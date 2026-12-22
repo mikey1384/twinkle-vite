@@ -11,6 +11,7 @@ const CliGuideRoute = lazyWithRetry(() => import('./CliGuideRoute'));
 const DomainCheckoutRoute = lazyWithRetry(() => import('./DomainCheckoutRoute'));
 const BuildAnalyticsRoute = lazyWithRetry(() => import('./Analytics'));
 const BuildList = lazyWithRetry(() => import('./List'));
+const Movies = lazyWithRetry(() => import('./Movies'));
 const New = lazyWithRetry(() => import('./New'));
 
 export default function Build() {
@@ -25,6 +26,8 @@ export default function Build() {
         <Suspense fallback={<Loading />}>
           <Routes>
             <Route path="/" element={<BuildList />} />
+            <Route path="/movies/:movieId/fund" element={<Movies funding />} />
+            <Route path="/movies/:movieId?" element={<Movies />} />
             <Route path="/new" element={<New />} />
             <Route path="/cli-guide" element={<CliGuideRoute />} />
             {buildListTabRoutes.map(({ path, tab, browseMode }) => (

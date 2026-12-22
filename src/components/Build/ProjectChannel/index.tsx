@@ -472,7 +472,8 @@ export default function ProjectChannel({
     setError('');
     try {
       const next = await activateStudioProjectChannel({
-        buildId: targetBuildId
+        buildId: targetBuildId,
+        lumineDutyMode: state?.build.projectKind === 'movie' ? 'off' : undefined
       });
       if (next?.build) {
         setState(next);
@@ -1203,6 +1204,7 @@ export default function ProjectChannel({
     return null;
   }
 
+  const isMovie = state.build.projectKind === 'movie';
   const archivedCount =
     studioBridge?.archivedForumThreadCount ??
     state.build.archivedForumThreadCount ??
@@ -1237,9 +1239,15 @@ export default function ProjectChannel({
             </div>
           </div>
           <p className={activationBodyClass}>
-            Chat with teammates and playtesters right here — Lumine stays quiet
-            until you tap <strong>Ask Lumine</strong> on any message. Synced
-            live with <strong>Twinkle Chat</strong>.
+            {isMovie ? (
+              'Talk through shots with your team in Studio and Twinkle Chat.'
+            ) : (
+              <>
+                Chat with teammates and playtesters right here — Lumine stays
+                quiet until you tap <strong>Ask Lumine</strong> on any message.
+                Synced live with <strong>Twinkle Chat</strong>.{' '}
+              </>
+            )}
           </p>
           {error ? <div className={errorBannerClass}>{error}</div> : null}
           {state.permissions.isFounder ? (
@@ -1448,8 +1456,15 @@ export default function ProjectChannel({
               padding: '1.6rem 0.8rem'
             }}
           >
-            Say hello or chat with your team — tap <strong>Ask Lumine</strong>{' '}
-            on any message when you want Lumine to jump in.
+            {isMovie ? (
+              'Say hello or discuss your next shot.'
+            ) : (
+              <>
+                Say hello or chat with your team — tap{' '}
+                <strong>Ask Lumine</strong> on any message when you want Lumine
+                to jump in.
+              </>
+            )}
           </div>
         ) : (
           state.messages.map((msg) => (
@@ -1481,7 +1496,9 @@ export default function ProjectChannel({
               }
               actionBusyId={actionBusyId}
               onAskLumine={
-                state.permissions.isFounder ? handleAskLumine : undefined
+                state.permissions.isFounder && !isMovie
+                  ? handleAskLumine
+                  : undefined
               }
               onApproveProposal={handleApproveProposal}
               onDismissProposal={handleDismissProposal}

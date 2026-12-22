@@ -439,6 +439,7 @@ export interface ProjectChannelSidebarSummary {
 
 export interface ProjectChannelState {
   build: {
+    projectKind?: 'movie' | null;
     id: number;
     title: string;
     slug: string;

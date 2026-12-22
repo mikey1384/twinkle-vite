@@ -2203,6 +2203,22 @@ export default function buildRequestHelpers({
         return handleBuildCanonicalActionError(error);
       }
     },
+    async movieRequest(
+      userId: number,
+      path: string,
+      method: 'get' | 'post' | 'put' = 'get',
+      body?: unknown
+    ) {
+      const binding = bindRequestToRequiredAccount(auth, userId);
+      const url = `${URL}/build/movies${path}`;
+      const response =
+        method === 'get'
+          ? await request.get(url, binding.config)
+          : await request[method](url, body, binding.config);
+      binding.assertStillBound();
+      return response.data;
+    },
+
     async createBuild({
       title,
       description

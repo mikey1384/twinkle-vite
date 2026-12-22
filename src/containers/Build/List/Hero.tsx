@@ -1,3 +1,4 @@
+import MovieEntry from '../Movies/MovieEntry';
 import React from 'react';
 import { css } from '@emotion/css';
 import FavoriteButton, {
@@ -223,17 +224,20 @@ export default function Hero({
       description="Create apps, review requests, and find projects to join or fork."
       action={
         // the welcome tour's Lumine stop points here
-        <span data-welcome-tour="lumine" style={{ display: 'inline-flex' }}>
-          <GameCTAButton
-            variant="primary"
-            size="lg"
-            shiny
-            icon="wand-magic-sparkles"
-            onClick={onNewBuild}
-          >
-            New Build
-          </GameCTAButton>
-        </span>
+        <div style={{ display: 'flex', gap: '0.7rem', flexWrap: 'wrap' }}>
+          <MovieEntry />
+          <span data-welcome-tour="lumine" style={{ display: 'inline-flex' }}>
+            <GameCTAButton
+              variant="primary"
+              size="lg"
+              shiny
+              icon="wand-magic-sparkles"
+              onClick={onNewBuild}
+            >
+              New Build
+            </GameCTAButton>
+          </span>
+        </div>
       }
     >
       <div className={discoveryContainerClass}>

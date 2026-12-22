@@ -104,6 +104,7 @@ registerMethods('inventory', [
 ]);
 
 registerMethods('build', [
+  'movieRequest',
   'loadProjectChannel',
   'loadProjectChannelScreenshot',
   'loadProjectChannelByChatId',

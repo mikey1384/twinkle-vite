@@ -246,7 +246,10 @@ export default function ProjectStrip({
         )}
 
         <div className={projectStripActionsClass}>
-          {state.link && state.permissions.isFounder && !isBranchRoom ? (
+          {state.build.projectKind !== 'movie' &&
+          state.link &&
+          state.permissions.isFounder &&
+          !isBranchRoom ? (
             <RunnerSelectorPill
               key={state.build.id}
               buildId={state.build.id}
@@ -266,6 +269,7 @@ export default function ProjectStrip({
             />
           ) : null}
           {state.link &&
+          state.build.projectKind !== 'movie' &&
           state.permissions.isFounder &&
           !isBranchRoom &&
           onToggleShareholderAskSetting ? (
@@ -295,14 +299,16 @@ export default function ProjectStrip({
                   Suggest to Main
                 </button>
               ) : (
-                <button
-                  type="button"
-                  className={playBtnClass}
-                  onClick={onOpenPlay}
-                >
-                  <Icon icon="play" />
-                  Play
-                </button>
+                state.build.projectKind !== 'movie' && (
+                  <button
+                    type="button"
+                    className={playBtnClass}
+                    onClick={onOpenPlay}
+                  >
+                    <Icon icon="play" />
+                    Play
+                  </button>
+                )
               )}
               <button
                 type="button"
@@ -361,6 +367,7 @@ export default function ProjectStrip({
               <div className={mobileOverflowMenuClass} role="menu">
                 <div className={mobileOnlyMenuSectionClass}>
                   {surface === 'chat' &&
+                  state.build.projectKind !== 'movie' &&
                   chatHeaderExtras?.onOpenInPlacePreview ? (
                     <button
                       type="button"
@@ -415,6 +422,7 @@ export default function ProjectStrip({
                 </div>
 
                 {surface === 'chat' &&
+                state.build.projectKind !== 'movie' &&
                 chatHeaderExtras?.onOpenInPlacePreview ? (
                   <button
                     type="button"
@@ -429,18 +437,20 @@ export default function ProjectStrip({
                   </button>
                 ) : null}
 
-                <button
-                  type="button"
-                  className={menuNativeItemBtnClass}
-                  aria-label="Use via Lumine CLI"
-                  onClick={() => {
-                    setOverflowOpen(false);
-                    onOpenCliGuide();
-                  }}
-                >
-                  <Icon icon="code" />
-                  <span>Use via Lumine CLI</span>
-                </button>
+                {state.build.projectKind !== 'movie' ? (
+                  <button
+                    type="button"
+                    className={menuNativeItemBtnClass}
+                    aria-label="Use via Lumine CLI"
+                    onClick={() => {
+                      setOverflowOpen(false);
+                      onOpenCliGuide();
+                    }}
+                  >
+                    <Icon icon="code" />
+                    <span>Use via Lumine CLI</span>
+                  </button>
+                ) : null}
 
                 {studioTeamMenuItems && studioTeamMenuItems.length > 0 ? (
                   <>
@@ -494,7 +504,7 @@ export default function ProjectStrip({
                   </>
                 ) : null}
 
-                {onUnlink ? (
+                {onUnlink && state.build.projectKind !== 'movie' ? (
                   <>
                     <div className={menuDividerClass} />
                     <button
@@ -517,6 +527,7 @@ export default function ProjectStrip({
         </div>
       </div>
       {state.link &&
+      state.build.projectKind !== 'movie' &&
       state.permissions.isFounder &&
       !isBranchRoom &&
       settingsOpen &&

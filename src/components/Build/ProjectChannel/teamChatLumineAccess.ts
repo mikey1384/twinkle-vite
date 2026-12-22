@@ -24,6 +24,7 @@ export function teamChatLumineChannel(
 ): number | null {
   if (
     !state?.link ||
+    state.build.projectKind === 'movie' ||
     !state.permissions.isFounder ||
     !(viewerId > 0) ||
     Number(state.build.ownerId) !== Number(viewerId)
@@ -39,7 +40,12 @@ export function teamChatLumineAccess(
   subchannelId = 0
 ): TeamChatLumineRoomAccess | null {
   const normalizedSubchannelId = Math.max(0, Math.floor(Number(subchannelId || 0)));
-  if (!state?.link || !state?.build?.id || !(viewerId > 0)) {
+  if (
+    !state?.link ||
+    state.build.projectKind === 'movie' ||
+    !state?.build?.id ||
+    !(viewerId > 0)
+  ) {
     return null;
   }
   const channelId = Number(state.link.channelId) || 0;

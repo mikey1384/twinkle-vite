@@ -238,6 +238,10 @@ export default function BuildEditorRoute() {
               fromWriter: true
             });
         if (cancelled) return;
+        if (data?.build?.projectKind === 'movie') {
+          navigate(`/build/movies/${numericBuildId}`, { replace: true });
+          return;
+        }
         const access = data?.access as BuildWorkspaceAccessResult | undefined;
         if (access?.kind === 'redirect-runtime' && access.runtimePath) {
           navigate(access.runtimePath, { replace: true });
