@@ -412,9 +412,8 @@ const otherWaysLabelClass = css`
 `;
 const otherWaysRowClass = css`
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 1rem;
-  @media (max-width: ${mobileMaxWidth}) {
-    grid-template-columns: 1fr;
-  }
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.8rem;
+  max-width: 42rem;
+  margin: 0 auto;
 `;
