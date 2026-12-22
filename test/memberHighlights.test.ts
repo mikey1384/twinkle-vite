@@ -90,6 +90,38 @@ test('studio includes editable hidden cards, choices and explicit privacy contro
   assert.equal(removed.spotlight, null);
   assert.deepEqual(toggle(removed, app, true), p);
 });
+test('covers show real work or words, and link to them', () => {
+  const words: Item = {
+    section: 'comments',
+    id: 9,
+    title: 'Is tracing okay?',
+    detail: '1 rec',
+    excerpt: 'Credit the artist.',
+    date: '2026-12-21'
+  };
+  const render = (v: Partial<Projection>) =>
+    renderToStaticMarkup(
+      React.createElement(Edition, { view: { ...view, spotlight: null, ...v } })
+    );
+  const quoted = render({
+    coverStyle: 'gradient',
+    groups: [{ section: 'comments', items: [words] }]
+  });
+  assert.match(quoted, /class="gradient quote" href="\/comments\/9"/);
+  assert.equal(quoted.split('Credit the artist.').length, 2);
+  assert.doesNotMatch(quoted, /No highlights to show/);
+  const pictured = { ...app, thumbnailUrl: 'https://example.com/a.png' };
+  const art = render({
+    coverStyle: 'banner',
+    banner: pictured,
+    groups: [{ section: 'builds', items: [pictured] }]
+  });
+  assert.equal(
+    art.match(/<img[^>]+src="https:\/\/example\.com\/a\.png"/g)?.length,
+    2
+  );
+  assert.doesNotMatch(render({ coverStyle: 'gradient' }), /class="gradient quote"/);
+});
 test('outsider renders the same edition as visitors plus only a return bar', () => {
   const visitor = renderToStaticMarkup(React.createElement(Edition, { view }));
   const outside = renderToStaticMarkup(
@@ -157,7 +189,10 @@ test('link remount, outsider preview, confirmed save and mint in the Studio', as
     bundle: true,
     write: false,
     outdir: 'out',
-    define: { 'process.env.NODE_ENV': '"production"' },
+    define: {
+      'process.env.NODE_ENV': '"production"',
+      'import.meta.env': '{}'
+    },
     stdin: {
       resolveDir: process.cwd(),
       loader: 'tsx',
@@ -281,6 +316,9 @@ test('link remount, outsider preview, confirmed save and mint in the Studio', as
   assert.ok(await button('Copy link').isEnabled());
   for (const width of [375, 1280]) {
     await page.setViewportSize({ width, height: 900 });
+    // Phones fold the settings behind one button; wider screens show them.
+    assert.equal(await page.getByLabel('Theme').isVisible(), width > 640);
+    if (width <= 640) await button('Page settings').click();
     for (const theme of ['clean', 'midnight', 'ink', 'pixel']) {
       await page.getByLabel('Theme').selectOption(theme);
       const badge = page.locator('.member-studio.' + theme + ' .percentile');

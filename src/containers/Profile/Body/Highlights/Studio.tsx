@@ -51,6 +51,34 @@ function Tile({ item }: { item: Item }) {
     </span>
   );
 }
+// The app's own picture, or its icon when there isn't one to show.
+function AppArt({ item, className }: { item: Item; className: string }) {
+  const [failedUrl, setFailedUrl] = useState('');
+  if (!item.thumbnailUrl || item.thumbnailUrl === failedUrl) return null;
+  return (
+    <img
+      className={className}
+      src={item.thumbnailUrl}
+      alt=""
+      onError={() => setFailedUrl(item.thumbnailUrl || '')}
+    />
+  );
+}
+function shortDate(date?: string) {
+  if (!date) return '';
+  const day = new Date(date + 'T00:00:00Z');
+  if (Number.isNaN(day.getTime())) return '';
+  return day.toLocaleDateString('en-US', {
+    month: 'short',
+    day: 'numeric',
+    timeZone: 'UTC',
+    ...(day.getUTCFullYear() === new Date().getUTCFullYear()
+      ? {}
+      : { year: 'numeric' })
+  });
+}
+const textLink = (item: Item) =>
+  (item.section === 'posts' ? '/subjects/' : '/comments/') + item.id;
 function Entry({ item }: { item: Item }) {
   if (item.section === 'builds')
     return (
@@ -60,8 +88,11 @@ function Entry({ item }: { item: Item }) {
         target="_blank"
         rel="noopener noreferrer"
       >
-        <div className="flex">
+        <span className="art" aria-hidden="true">
           <Tile item={item} />
+          <AppArt item={item} className="shot" />
+        </span>
+        <div className="flex">
           <div>
             <b>{item.title}</b>
             <span className="meta">
@@ -93,7 +124,7 @@ function Entry({ item }: { item: Item }) {
   return (
     <a
       className="story"
-      href={(item.section === 'posts' ? '/subjects/' : '/comments/') + item.id}
+      href={textLink(item)}
       target="_blank"
       rel="noopener noreferrer"
     >
@@ -104,7 +135,7 @@ function Entry({ item }: { item: Item }) {
       {item.excerpt && <p>{item.excerpt}</p>}
       <span className="meta">
         {icons['thumbs-up']}
-        {item.detail}
+        {[item.detail, shortDate(item.date)].filter(Boolean).join(' · ')}
       </span>
     </a>
   );
@@ -241,6 +272,23 @@ export function Edition({
 }) {
   const [open, setOpen] = useState<Section>();
   const order = editing?.p.sectionOrder || view.groups.map((g) => g.section);
+  // A plain color cover shows the member's own words instead of nothing.
+  const texts = view.groups.flatMap((g) => g.items).filter((i) => i.excerpt);
+  const quote =
+    view.coverStyle === 'gradient' &&
+    !view.groups.some((g) => g.section === 'builds')
+      ? texts.find((i) => i.section === 'comments') || texts[0]
+      : undefined;
+  const itemsOf = (k: Section) =>
+    editing?.p.hiddenSections.includes(k)
+      ? editing.studio.candidates.filter(
+          (i) => i.section === k && chosen(editing.p, i)
+        )
+      : (view.groups.find((g) => g.section === k)?.items || []).filter(
+          (i) => editing || i !== quote
+        );
+  const shown = order.filter((k) => itemsOf(k).length || open === k);
+  const empty = editing ? order.filter((k) => !shown.includes(k)) : [];
   return (
     <>
       {back && (
@@ -250,19 +298,42 @@ export function Edition({
         </div>
       )}
       <div className="hero">
-        <div className={view.coverStyle + ' flex'}>
-          {view.banner && (
-            <>
-              <Tile item={view.banner} />
-              {view.banner.title}
-            </>
-          )}
-          {view.coverStyle === 'horizon' && <Horizon />}
-        </div>
+        {quote ? (
+          <a
+            className="gradient quote"
+            href={textLink(quote)}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            <q>{quote.excerpt}</q>
+            <small>
+              {[quote.title, shortDate(quote.date)].filter(Boolean).join(' · ')}
+            </small>
+          </a>
+        ) : (
+          <div className={view.coverStyle + ' flex'}>
+            {view.banner && (
+              <>
+                <Tile item={view.banner} />
+                {view.banner.title}
+                <AppArt item={view.banner} className="cover-art" />
+              </>
+            )}
+            {view.coverStyle === 'horizon' && <Horizon />}
+          </div>
+        )}
         <div className="identity">
           <div>
             <div className="tag">{icons.star} Member highlights</div>
             <h1>{view.username}</h1>
+            {!!view.notes.length && (
+              <div className="intro">
+                <p>{view.notes.join(' ')}</p>
+                <small className="flex">
+                  {icons['pen-line']}Picked by the Twinkle Editors
+                </small>
+              </div>
+            )}
             {editing ? (
               <textarea
                 aria-label="Tagline"
@@ -278,14 +349,6 @@ export function Edition({
               view.tagline && <div className="bio">{view.tagline}</div>
             )}
           </div>
-          {!!view.notes.length && (
-            <div className="intro">
-              <strong className="flex">
-                {icons['pen-line']}Twinkle Editors
-              </strong>
-              <p>{view.notes.join(' ')}</p>
-            </div>
-          )}
         </div>
       </div>
       {view.spotlight && (
@@ -295,14 +358,9 @@ export function Edition({
         </div>
       )}
       <div className={'columns ' + view.layoutMode}>
-        {order.map((k) => {
+        {shown.map((k) => {
           const off = editing?.p.hiddenSections.includes(k);
-          const entries =
-            off && editing
-              ? editing.studio.candidates.filter(
-                  (i) => i.section === k && chosen(editing.p, i)
-                )
-              : view.groups.find((g) => g.section === k)?.items || [];
+          const entries = itemsOf(k);
           return (
             <section key={k} className={off ? 'off' : ''}>
               <h2>
@@ -317,19 +375,27 @@ export function Edition({
                   setOpen={setOpen}
                 />
               )}
-              <div className={'body ' + (k === 'builds' ? 'apps' : '')}>
+              <div className={'body ' + (k === 'builds' ? 'apps' : k)}>
                 {entries.map((i) => (
                   <Entry key={i.id} item={i} />
                 ))}
-                {editing && !entries.length && (
-                  <p>Choose items in Customize to show this section.</p>
-                )}
               </div>
             </section>
           );
         })}
         {!order.length && <p>No highlights to show.</p>}
       </div>
+      {!!empty.length && (
+        <div className="add flex">
+          <strong>Add a section</strong>
+          {empty.map((k) => (
+            <button key={k} onClick={() => setOpen(k)}>
+              {marks[k]}
+              {titles[k]}
+            </button>
+          ))}
+        </div>
+      )}
     </>
   );
 }
@@ -375,6 +441,7 @@ export default function StudioPage({
     'edit'
   );
   const [busy, setBusy] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const [status, setStatus] = useState('');
   const [link, setLink] = useState('');
   const pending = p !== verified;
@@ -500,10 +567,19 @@ export default function StudioPage({
           </div>
         )}
         {editing && mode === 'edit' && p && studio && (
-          <div className="controls">
+          <div className={'controls ' + (settingsOpen ? '' : 'folded')}>
             <div className="toolbar flex">
               <strong>Page settings</strong>
               <button
+                className="fold"
+                aria-expanded={settingsOpen}
+                onClick={() => setSettingsOpen(!settingsOpen)}
+              >
+                {icons['pen-line']}
+                {settingsOpen ? 'Close settings' : 'Page settings'}
+              </button>
+              <button
+                className="extra"
                 onClick={() => {
                   if (
                     window.confirm(
@@ -528,19 +604,25 @@ export default function StudioPage({
                 name="Theme"
                 choices={themes}
                 value={p.theme}
-                change={(theme) =>
+                change={(theme) => {
+                  // Lead with an app's picture, or with their words.
+                  const work =
+                    p.selectedBuildIds.length &&
+                    !p.hiddenSections.includes('builds')
+                      ? 'banner'
+                      : 'gradient';
                   update({
                     theme,
                     coverStyle: (
                       {
-                        clean: 'bar',
-                        midnight: 'gradient',
+                        clean: work,
+                        midnight: work,
                         ink: 'bar',
                         pixel: 'horizon'
                       } as const
                     )[theme]
-                  })
-                }
+                  });
+                }}
               />
               <Field
                 name="Cover style"
@@ -563,7 +645,7 @@ export default function StudioPage({
               />
             </div>
             <div className="toolbar flex">
-              <label className="toggle flex">
+              <label className="toggle flex extra">
                 <input
                   type="checkbox"
                   checked={p.showEditorNote}
@@ -597,7 +679,7 @@ export default function StudioPage({
               </button>
             </div>
             {p.layoutMode === 'spotlight' && (
-              <div className="pin">
+              <div className="pin extra">
                 {pins.length ? (
                   <Field
                     name="Spotlight"

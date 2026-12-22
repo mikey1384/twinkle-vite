@@ -11,7 +11,7 @@ export const covers = {
   gradient: 'Sleek Gradient'
 };
 export const layouts = {
-  balanced: 'Balanced 2-Column',
+  balanced: 'Balanced Grid',
   spotlight: 'Spotlight Hero',
   single: 'Single-Column Story'
 };
@@ -34,6 +34,8 @@ export interface Item {
   title: string;
   detail: string;
   excerpt?: string;
+  date?: string;
+  thumbnailUrl?: string;
   value?: string;
   badge?: string;
   unit?: string;
