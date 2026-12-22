@@ -62,6 +62,8 @@ function fixture(kind = 'modern', overrides = {}) {
     find(type){return nodes().find(n=>n.type===deps[type])?.props;},
     retry(){const node=nodes().find(n=>n.type===Status);assert.ok(node);node.props.onRetry();},
     more(){const node=nodes().find(n=>n.type===LoadMore);assert.ok(node);return node.props;},
+    allMore(){return nodes().filter(n=>n.type===LoadMore).map(n=>n.props);},
+    allTopics(){return nodes().filter(n=>n.type===Topic).map(n=>n.props);},
     nativeButton(label){return nodes().find(n=>n.type==='button'&&n.props.children===label)?.props;},
     flushTimers(){const pending=[...timers.values()];timers.clear();for(const fn of pending)fn();},
     dispose(){disposed=true;for(const slot of slots)slot?.cleanup?.();},
@@ -120,4 +122,53 @@ test('modern filters are native keyboard buttons and paging updates preserve ack
 test('pin limits use the whole canonical pin list, including topics outside the loaded page',()=>{
   const app=fixture('main',{isLoaded:true,canAddTopic:true,allTopicObj:loaded.allSubjects,pinnedTopicIds:[11,12,13,14,15]});
   app.render();assert.deepEqual(app.find('./TopicItem').pinnedTopicIds,[11,12,13,14,15]);
+});
+
+test('legacy View Topics Load More buttons keep vertical breathing room from the list floor',async()=>{
+  const withBoth={
+    mySubjects:{subjects:[{id:1,content:'Mine',timeStamp:100}],loadMoreButton:true},
+    allSubjects:{subjects:[{id:2,content:'All',timeStamp:90}],loadMoreButton:true}
+  };
+  const app=fixture('legacy');
+  app.render();
+  app.requests[0].resolve(withBoth);
+  await settle();
+  app.render();
+  const buttons=app.allMore();
+  assert.equal(buttons.length,2);
+  assert.ok(buttons[0].style.marginTop,'My Topics Load More must separate from the last row border');
+  assert.ok(buttons[0].style.marginBottom,'My Topics Load More must have bottom breathing room');
+  assert.ok(buttons[1].style.marginTop,'All Topics Load More must separate from the last row border');
+  assert.equal(buttons[1].style.marginBottom,'calc(20 * var(--px))','All Topics Load More must have generous bottom breathing room above the modal footer');
+});
+
+test('legacy View Topics surfaces failed topic selection with retry and preserves canonical loaded state in ChatReducer',async()=>{
+  let attempts=0;
+  const app=fixture('legacy',{onSelectSubject:async()=>{attempts++;return attempts>1;}});
+  app.render();
+  app.requests[0].resolve(loaded);
+  await settle();
+  app.render();
+  await app.allTopics()[0].onSelectSubject();
+  await settle();
+  const failedHtml=app.render();
+  assert.match(failedHtml,/position:sticky;top:0/);
+  assert.match(failedHtml,/Couldn&#x27;t switch to that topic/);
+  app.retry();
+  await settle();
+  assert.doesNotMatch(app.render(),/Couldn&#x27;t switch to that topic/);
+  assert.equal(attempts,2);
+
+  const reducerSource=readFileSync(path.resolve(__dirname,'../src/contexts/Chat/reducer.ts'),'utf8');
+  const reloadCase=reducerSource.slice(
+    reducerSource.indexOf("case 'RELOAD_SUBJECT':"),
+    reducerSource.indexOf("case 'RESET_CHAT':")
+  );
+  assert.match(reloadCase,/loaded:\s*true/);
+  assert.match(reloadCase,/prependUniqueChatMessageId/);
+  const changeCase=reducerSource.slice(
+    reducerSource.indexOf("case 'CHANGE_SUBJECT':"),
+    reducerSource.indexOf("case 'CLEAR_CHAT_SEARCH_RESULTS':")
+  );
+  assert.match(changeCase,/loaded:\s*true/);
 });

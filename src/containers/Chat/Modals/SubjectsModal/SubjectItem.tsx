@@ -21,6 +21,7 @@ export default function SubjectItem({
   displayedThemeColor,
   onDeleteSubject,
   onSelectSubject,
+  selectionDisabled,
   id,
   content,
   userId,
@@ -31,7 +32,8 @@ export default function SubjectItem({
   currentSubjectId: number;
   displayedThemeColor: string;
   onDeleteSubject: () => void;
-  onSelectSubject: () => void;
+  onSelectSubject: () => Promise<boolean | void> | boolean | void;
+  selectionDisabled?: boolean;
   id: number;
   content: string;
   userId: number;
@@ -91,7 +93,7 @@ export default function SubjectItem({
         color: 'darkerGray',
         opacity: 0.5,
         onClick: handleSelectSubject,
-        disabled: selectButtonDisabled,
+        disabled: selectButtonDisabled || Boolean(selectionDisabled),
         variant: 'ghost',
         tone: 'flat',
         label: 'Select'
@@ -101,11 +103,19 @@ export default function SubjectItem({
 
     function handleSelectSubject() {
       setSelectButtonDisabled(true);
-      onSelectSubject();
+      Promise.resolve(onSelectSubject())
+        .then((succeeded) => {
+          if (succeeded === false) {
+            setSelectButtonDisabled(false);
+          }
+        })
+        .catch(() => {
+          setSelectButtonDisabled(false);
+        });
     }
   }, [
     level, canDelete, currentSubjectId, id, userIsOwner, onDeleteSubject,
-    onSelectSubject, selectButtonDisabled
+    onSelectSubject, selectButtonDisabled, selectionDisabled
   ]);
 
   return (

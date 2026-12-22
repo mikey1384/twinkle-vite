@@ -2546,12 +2546,18 @@ export default function ChatReducer(
     }
     case 'CHANGE_SUBJECT': {
       const prevChannelObj = state.channelsObj[action.channelId];
+      const nextLegacyTopicObj = action.subject?.isSubject
+        ? action.subject
+        : {
+            ...action.subject,
+            loaded: true
+          };
       const subchannelObj = action.subchannelId
         ? {
             ...prevChannelObj?.subchannelObj,
             [action.subchannelId]: {
               ...prevChannelObj?.subchannelObj?.[action.subchannelId],
-              legacyTopicObj: action.subject
+              legacyTopicObj: nextLegacyTopicObj
             }
           }
         : prevChannelObj?.subchannelObj;
@@ -2575,7 +2581,7 @@ export default function ChatReducer(
                       [action.subject.id]: action.topicObj
                     }
                   : prevChannelObj?.topicObj,
-                legacyTopicObj: action.subject
+                legacyTopicObj: nextLegacyTopicObj
               }
         }
       };
@@ -6363,20 +6369,27 @@ export default function ChatReducer(
     }
     case 'RELOAD_SUBJECT': {
       const prevChannelObj = state.channelsObj[action.channelId];
+      const nextLegacyTopicObj = {
+        ...action.subject,
+        loaded: true
+      };
       const subchannelObj = action.subchannelId
         ? {
             ...prevChannelObj?.subchannelObj,
             [action.subchannelId]: {
               ...prevChannelObj?.subchannelObj?.[action.subchannelId],
-              messageIds: [action.message.id].concat(
-                prevChannelObj?.subchannelObj?.[action.subchannelId]?.messageIds
-              ),
+              messageIds: prependUniqueChatMessageId({
+                messageIds:
+                  prevChannelObj?.subchannelObj?.[action.subchannelId]
+                    ?.messageIds,
+                messageId: action.message.id
+              }),
               messagesObj: {
                 ...prevChannelObj?.subchannelObj?.[action.subchannelId]
                   ?.messagesObj,
                 [action.message.id]: action.message
               },
-              legacyTopicObj: action.subject
+              legacyTopicObj: nextLegacyTopicObj
             }
           }
         : prevChannelObj?.subchannelObj;
@@ -6397,14 +6410,15 @@ export default function ChatReducer(
               }
             : {
                 ...prevChannelObj,
-                messageIds: [action.message.id].concat(
-                  prevChannelObj?.messageIds
-                ),
+                messageIds: prependUniqueChatMessageId({
+                  messageIds: prevChannelObj?.messageIds,
+                  messageId: action.message.id
+                }),
                 messagesObj: {
                   ...prevChannelObj?.messagesObj,
                   [action.message.id]: action.message
                 },
-                legacyTopicObj: action.subject
+                legacyTopicObj: nextLegacyTopicObj
               }
         }
       };

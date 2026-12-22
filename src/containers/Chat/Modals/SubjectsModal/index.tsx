@@ -21,7 +21,7 @@ export default function SubjectsModal({
   currentSubjectId: number;
   displayedThemeColor: string;
   onHide: () => void;
-  onSelectSubject: (v: number) => void;
+  onSelectSubject: (v: number) => Promise<boolean | void> | boolean | void;
   userIsOwner: boolean;
 }) {
   const deleteChatSubject = useAppContext(
@@ -37,7 +37,23 @@ export default function SubjectsModal({
   const [loaded, setLoaded] = useState(false);
   const [loadError, setLoadError] = useState(false);
   const [retryCount, setRetryCount] = useState(0);
+  const [selectingSubjectId, setSelectingSubjectId] = useState<number | null>(
+    null
+  );
+  const [selectError, setSelectError] = useState<{
+    subjectId: number;
+    message: string;
+  } | null>(null);
+  const selectingRef = useRef(false);
+  const mountedRef = useRef(true);
   const pagingRef = useRef({ my: false, all: false });
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
   const [mySubjects, setMySubjects] = useState({
     subjects: [],
     loadMoreButton: false,
@@ -91,6 +107,23 @@ export default function SubjectsModal({
       }
     >
       <div style={{ width: '100%', fontSize: 'calc(16 * var(--px))', ...chatTopicThemeStyle(displayedThemeColor) }}>
+        {selectError && (
+          <div
+            style={{
+              position: 'sticky',
+              top: 0,
+              zIndex: 2,
+              background: '#fff',
+              borderBottom: '1px solid #e9edf2',
+              marginBottom: 'calc(8 * var(--px))'
+            }}
+          >
+            <TopicRequestStatus
+              message={selectError.message}
+              onRetry={() => handleSelectSubject(selectError.subjectId)}
+            />
+          </div>
+        )}
         {loadError && <TopicRequestStatus message="Couldn't load topics. Please try again." onRetry={() => setRetryCount(count => count + 1)} />}
         {!loaded && !loadError && <Loading text="Loading topics" innerStyle={{ fontSize: 'calc(14 * var(--px))' }} />}
         {loaded && mySubjects.subjects.length > 0 && (
@@ -111,8 +144,9 @@ export default function SubjectsModal({
                   key={subject.id}
                   currentSubjectId={currentSubjectId}
                   displayedThemeColor={displayedThemeColor}
+                  selectionDisabled={Boolean(selectingSubjectId)}
                   onDeleteSubject={() => setDeleteTarget(subject.id)}
-                  onSelectSubject={() => onSelectSubject(subject.id)}
+                  onSelectSubject={() => handleSelectSubject(subject.id)}
                   {...subject}
                 />
               )
@@ -120,7 +154,11 @@ export default function SubjectsModal({
             {mySubjects.error && <TopicRequestStatus message={mySubjects.error} onRetry={() => handleLoadMoreSubjects(true)} />}
             {mySubjects.loadMoreButton && !mySubjects.error && (
               <LoadMoreButton
-                style={chatTopicActionStyle}
+                style={{
+                  ...chatTopicActionStyle,
+                  marginTop: 'calc(16 * var(--px))',
+                  marginBottom: 'calc(8 * var(--px))'
+                }}
                 filled
                 loading={mySubjects.loading}
                 onClick={() => handleLoadMoreSubjects(true)}
@@ -157,8 +195,9 @@ export default function SubjectsModal({
               key={subject.id}
               currentSubjectId={currentSubjectId}
               displayedThemeColor={displayedThemeColor}
+              selectionDisabled={Boolean(selectingSubjectId)}
               onDeleteSubject={() => setDeleteTarget(subject.id)}
-              onSelectSubject={() => onSelectSubject(subject.id)}
+              onSelectSubject={() => handleSelectSubject(subject.id)}
               userIsOwner={userIsOwner}
               {...subject}
             />
@@ -168,7 +207,11 @@ export default function SubjectsModal({
         {loaded && allSubjects.loadMoreButton && !allSubjects.error && (
           <LoadMoreButton
             filled
-            style={{ ...chatTopicActionStyle, marginBottom: '1rem' }}
+            style={{
+              ...chatTopicActionStyle,
+              marginTop: 'calc(16 * var(--px))',
+              marginBottom: 'calc(20 * var(--px))'
+            }}
             loading={allSubjects.loading}
             onClick={() => handleLoadMoreSubjects(false)}
           />
@@ -184,6 +227,42 @@ export default function SubjectsModal({
       )}
     </Modal>
   );
+
+  async function handleSelectSubject(subjectId: number) {
+    if (selectingRef.current) return false;
+    selectingRef.current = true;
+    if (mountedRef.current) {
+      setSelectingSubjectId(subjectId);
+      setSelectError(null);
+    }
+    try {
+      const result = await onSelectSubject(subjectId);
+      if (result === false) {
+        if (mountedRef.current) {
+          setSelectError({
+            subjectId,
+            message: "Couldn't switch to that topic. Please try again."
+          });
+        }
+        return false;
+      }
+      return true;
+    } catch (error) {
+      console.error(error);
+      if (mountedRef.current) {
+        setSelectError({
+          subjectId,
+          message: "Couldn't switch to that topic. Please try again."
+        });
+      }
+      return false;
+    } finally {
+      selectingRef.current = false;
+      if (mountedRef.current) {
+        setSelectingSubjectId(null);
+      }
+    }
+  }
 
   async function handleDeleteSubject(subjectId: number) {
     await deleteChatSubject(subjectId);

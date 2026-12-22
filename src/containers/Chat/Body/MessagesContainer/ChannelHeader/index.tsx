@@ -476,7 +476,7 @@ export default function ChannelHeader({
       return result;
     }
     if (selectedChannelId === GENERAL_CHAT_ID) {
-      if (level >= MOD_LEVEL) {
+      if (level >= MOD_LEVEL && !banned?.chat) {
         pushSection({
           label: (
             <>
@@ -562,6 +562,7 @@ export default function ChannelHeader({
     return result;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
+    banned?.chat,
     showLumineTools,
     currentChannel.creatorId,
     currentChannel.id,

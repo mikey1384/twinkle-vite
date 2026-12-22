@@ -261,13 +261,17 @@ export default function LegacyTopic({
   }
 
   async function handleReloadChatSubject(subjectId: number) {
-    if (!reloadingChatSubject.current) {
-      reloadingChatSubject.current = true;
+    if (reloadingChatSubject.current) return false;
+    reloadingChatSubject.current = true;
+    try {
       const { message, subject } = await reloadChatSubject({
         channelId: selectedChannelId,
         subchannelId,
         subjectId
       });
+      if (!message || !subject) {
+        return false;
+      }
       onReloadChatSubject({
         channelId: selectedChannelId,
         subchannelId,
@@ -279,6 +283,11 @@ export default function LegacyTopic({
       if (!deviceIsMobile) {
         onInputFocus();
       }
+      return true;
+    } catch (error) {
+      console.error(error);
+      return false;
+    } finally {
       reloadingChatSubject.current = false;
     }
   }

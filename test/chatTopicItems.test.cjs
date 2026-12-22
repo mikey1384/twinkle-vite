@@ -115,6 +115,21 @@ test('legacy select really disables after selection without changing moderator r
   assert.doesNotMatch(fixture(legacy,{...base,currentSubjectId:1},{level:200,canDelete:true}).render(),/Remove|Select/);
 });
 
+test('legacy select re-enables if topic selection fails and respects shared selectionDisabled',async()=>{
+  let calls=0;
+  const app=fixture(legacy,{...base,onSelectSubject:()=>Promise.resolve(++calls===1?false:true)});
+  app.render();
+  app.buttons().find(node=>node.props.children==='Select').props.onClick();
+  app.render();
+  assert.equal(app.buttons().find(node=>node.props.children==='Select').props.disabled,true);
+  await Promise.resolve();
+  await Promise.resolve();
+  app.render();
+  assert.equal(app.buttons().find(node=>node.props.children==='Select').props.disabled,false);
+  app.render({selectionDisabled:true});
+  assert.equal(app.buttons().find(node=>node.props.children==='Select').props.disabled,true);
+});
+
 test('legacy titles render the sanitizer result and restrict markup to inline formatting',()=>{
   const content = '<b>Planning &amp; ideas</b><img src="preview-only" onerror="void 0">';
   const app = fixture(legacy, {...base, content}, {sanitizedTitle:'<b>Planning &amp; ideas</b>'});

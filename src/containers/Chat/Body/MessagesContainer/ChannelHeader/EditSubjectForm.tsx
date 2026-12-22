@@ -40,7 +40,7 @@ export default function EditSubjectForm({
   onChange: (input: string) => void;
   onClickOutSide: () => void;
   onEditSubmit: (input: string) => void;
-  onReloadChatSubject: (subjectId: number) => void;
+  onReloadChatSubject: (subjectId: number) => Promise<boolean> | boolean | void;
   searchResults: any[];
   title: string;
   theme?: string;
@@ -180,9 +180,12 @@ export default function EditSubjectForm({
             currentSubjectId={currentSubjectId}
             onHide={() => setSubjectsModalShown(false)}
             userIsOwner={userIsOwner}
-            onSelectSubject={(subjectId) => {
-              onReloadChatSubject(subjectId);
-              setSubjectsModalShown(false);
+            onSelectSubject={async (subjectId) => {
+              const succeeded = await onReloadChatSubject(subjectId);
+              if (succeeded !== false) {
+                setSubjectsModalShown(false);
+              }
+              return succeeded;
             }}
           />
         )}
