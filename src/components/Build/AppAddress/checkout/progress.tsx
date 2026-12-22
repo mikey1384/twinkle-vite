@@ -277,7 +277,7 @@ export function progressMenuItems(
       label: (
         <span className={menuStatusClass}>
           <strong>{oneStep ? t.oneStepTitle : support ? t.chipOnIt : t.settingUpTitle(progress.domain)}</strong>
-          <small>{oneStep ? resend.nudge : support ? t.onItBody : current ? stepLabel(t, current.key, current.state, progress.included) : ''}</small>
+          <small>{oneStep ? resend.nudge : support ? (progress.included ? t.includedSupportBody : t.onItBody) : current ? stepLabel(t, current.key, current.state, progress.included) : ''}</small>
           {resend.message ? <small role="status">{resend.message}</small> : null}
         </span>
       )

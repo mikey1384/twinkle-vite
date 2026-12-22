@@ -1479,7 +1479,10 @@ function ResumeView({
 // An address their membership covers that couldn't be registered: nothing was
 // paid, so nothing is refunded.
 function includedOrderStopped(order: DomainOrderView) {
-  return Boolean(order.included && order.failureReason) && ['refunded', 'refunding', 'stopped'].includes(order.stage);
+  return (
+    Boolean(order.included) &&
+    (['refunded', 'refunding'].includes(order.stage) || (order.stage === 'stopped' && Boolean(order.failureReason)))
+  );
 }
 
 export function orderStatusTitle(t: AddressText, order: DomainOrderView) {
@@ -2054,7 +2057,7 @@ export function OrderStatusView({
     const why =
       order.failureReason === 'taken'
         ? t.whyTaken(order.domain)
-        : order.failureReason === 'registrar_price_changed'
+        : order.failureReason === 'registrar_price_changed' && !stoppedIncluded
           ? t.whyPrice(order.domain)
           : t.whyOther(order.domain);
     return (
@@ -2090,9 +2093,9 @@ export function OrderStatusView({
         t={t}
         assistant={assistant}
         error={refreshError}
+        included={order.included}
         domain={order.domain}
         priceCents={order.priceCents}
-        included={order.included}
         reached={order.status === 'registered' ? 2 : 1}
         progress={effectiveProgress}
         onClose={onClose}

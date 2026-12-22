@@ -21,6 +21,8 @@ import ParentConsentView, {
 // The token lives in the #fragment and goes to the API in request bodies
 // only, so it never appears in a URL log or a Referer. The page shows the
 // order's real state and keeps it fresh while payment or setup is running.
+// said in the page's language, whichever is showing
+const INCLUDED_GONE = 'included_unavailable';
 const LANG_KEY = 'twinkle-guardian-lang';
 
 function initialMode(param: string | null): ParentLangMode {
@@ -116,7 +118,7 @@ export default function DomainParentConsent() {
       // used elsewhere meanwhile, or the membership changed: show the price
       if (e?.code === 'included_unavailable') {
         setOrder((prev) => (prev ? { ...prev, includedAvailable: false, includedRenews: false } : prev));
-        setError(PARENT_TEXT[mode === 'both' ? 'ko' : mode].includedGone);
+        setError(INCLUDED_GONE);
         return;
       }
       setError(e?.message || 'error');
@@ -182,7 +184,8 @@ export default function DomainParentConsent() {
     );
   const status = String(order?.status || '');
   const includedStopped =
-    Boolean(order?.included && order.failureReason) && ['failed', 'refunded', 'cancelled'].includes(status);
+    Boolean(order?.included) &&
+    (['failed', 'refunded'].includes(status) || (status === 'cancelled' && Boolean(order?.failureReason)));
   const isNotMyChildDone =
     done === 'not_my_child' || (status === 'parent_declined' && order?.failureReason === 'not_my_child');
   const stateMessage: { key?: string; title: React.ReactNode; body: React.ReactNode; verify?: string } | null = !order
@@ -237,7 +240,7 @@ export default function DomainParentConsent() {
       <div style={{ wordBreak: 'keep-all', overflowWrap: 'anywhere' }}>
       {error && (
         <div style={{ maxWidth: 640, margin: '0 auto 12px', padding: '0 20px' }}>
-          <Notice tone="error">{error}</Notice>
+          <Notice tone="error">{error === INCLUDED_GONE ? bothText((copy) => copy.includedGone) : error}</Notice>
         </div>
       )}
       {stateMessage ? (
