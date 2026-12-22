@@ -71,15 +71,11 @@ function SubmissionForm({
   const [team, setTeam] = useState<Team | null | undefined>();
   const [lookupFailed, setLookupFailed] = useState(false);
   const [lookup, setLookup] = useState(0);
-  const [audience, setAudience] = useState<'team' | 'private'>('team');
-  const [drafts, setDrafts] = useState<Record<string, string>>({});
+  const [note, setNote] = useState('');
   const request = useRef<{ key: string; id: string } | null>(null);
-  // With Team Chat on, a suggestion belongs in the project's main chat unless
-  // the member picks Private. If we couldn't check, the server decides.
-  const canChooseTeam = Boolean(team) || lookupFailed;
-  const toTeam = canChooseTeam && audience === 'team';
-  const shareTeam = toTeam ? team : null;
-  const note = drafts[audience] || '';
+  // With Team Chat on, a suggestion always goes to the project's main chat.
+  // If we couldn't check, the server decides.
+  const unsure = lookupFailed && !team;
 
   useEffect(() => {
     let active = true;
@@ -162,39 +158,15 @@ function SubmissionForm({
           <span>
             {team === undefined
               ? 'Finding where you can share…'
-              : shareTeam
-                ? `Everyone in this chat can read your note. ${ownerCopy.ownerName} can review your changes.`
-                : toTeam
+              : team
+                ? `Everyone in ${team.channelName || 'Team Chat'} can read your note. ${ownerCopy.ownerName} can review your changes.`
+                : unsure
                   ? `If Team Chat is on, everyone in it can read your note. If not, only ${ownerCopy.ownerName} gets it.`
                   : `Only ${ownerCopy.ownerName} will get your note and changes.`}
           </span>
         </div>
       </div>
-      {canChooseTeam && (
-        <div
-          className={audienceClass}
-          role="group"
-          aria-label="Who can read your note?"
-        >
-          <button
-            type="button"
-            disabled={sending}
-            aria-pressed={toTeam}
-            onClick={() => setAudience('team')}
-          >
-            Team Chat{team ? ` · ${team.channelName || 'Project team'}` : ''}
-          </button>
-          <button
-            type="button"
-            disabled={sending}
-            aria-pressed={!toTeam}
-            onClick={() => setAudience('private')}
-          >
-            Private · {ownerCopy.ownerName}
-          </button>
-        </div>
-      )}
-      {lookupFailed && !team && (
+      {unsure && (
         <div className={lookupFailedClass} role="status">
           <span>Couldn’t check for Team Chat.</span>
           <button
@@ -208,18 +180,12 @@ function SubmissionForm({
       )}
       {team !== undefined && (
         <Textarea
-          key={toTeam ? 'team' : 'private'}
           className={noteClass}
           minRows={2}
           placeholder="Tell them what you changed (optional)"
           value={note}
           onChange={(event: any) => {
-            if (sending) return;
-            // A note written while only the owner would get it stays private,
-            // even if Team Chat turns on before it's sent.
-            const writtenFor = toTeam ? 'team' : 'private';
-            setAudience(writtenFor);
-            setDrafts({ ...drafts, [writtenFor]: event.target.value });
+            if (!sending) setNote(event.target.value);
           }}
         />
       )}
@@ -272,9 +238,9 @@ function SubmissionForm({
             disabled={sending || team === undefined}
             onClick={handleSend}
           >
-            {shareTeam
+            {team
               ? 'Share in Team Chat'
-              : toTeam
+              : unsure
                 ? 'Share update'
                 : ownerCopy.actionLabel}
           </GameCTAButton>
@@ -290,7 +256,7 @@ function SubmissionForm({
     try {
       const key = JSON.stringify([
         revisionHash,
-        toTeam ? shareTeam?.bindingId || 'auto' : 'private',
+        team ? team.bindingId : unsure ? 'auto' : 'owner',
         note.trim()
       ]);
       if (request.current?.key !== key)
@@ -300,14 +266,13 @@ function SubmissionForm({
         contributionBuildId: branchBuildId,
         note: note.trim(),
         clientRequestId: request.current.id,
-        ...(shareTeam
+        ...(team
           ? {
-              team: {
-                channelId: shareTeam.channelId,
-                bindingId: shareTeam.bindingId
-              }
+              team: { channelId: team.channelId, bindingId: team.bindingId }
             }
-          : { delivery: toTeam ? ('auto' as const) : ('private' as const) })
+          : unsure
+            ? { delivery: 'auto' as const }
+            : {})
       });
       const canonicalMessageId = Number(result?.message?.id || 0);
       const canonicalSentAt = Math.floor(
@@ -323,7 +288,7 @@ function SubmissionForm({
           result.delivery === 'team'
             ? `Shared in ${result.channel?.channelName || 'Team Chat'}.`
             : result.delivery === 'private'
-              ? 'Sent privately.'
+              ? `Sent to ${ownerCopy.ownerName}.`
               : 'Ready for review.'
       });
       recordBranchSubmitReceipt({
@@ -332,8 +297,16 @@ function SubmissionForm({
         sentAt: canonicalSentAt
       });
       request.current = null;
-      setDrafts({ ...drafts, [audience]: '' });
+      setNote('');
     } catch (err: any) {
+      if (err?.response?.data?.code === 'team_chat_required') {
+        // Team Chat came on after this form said only the owner would read it.
+        setLookup((count) => count + 1);
+        setError(
+          'This project uses Team Chat now. Check your note, then share it there.'
+        );
+        return;
+      }
       setError(
         err?.response?.data?.error ||
           err?.message ||
@@ -499,23 +472,3 @@ const lookupFailedClass = css`
   }
 `;
 
-const audienceClass = css`
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-  button {
-    padding: 0.6rem 0.8rem;
-    background: white;
-    border-radius: 0.8rem;
-    border: 2px solid #dbeafe;
-    color: #334155;
-    overflow-wrap: anywhere;
-    font-weight: 800;
-    cursor: pointer;
-    &[aria-pressed='true'] {
-      color: #1d4ed8;
-      border-color: #418ceb;
-      background: #eff6ff;
-    }
-  }
-`;

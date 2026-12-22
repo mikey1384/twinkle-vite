@@ -5318,7 +5318,7 @@ export default function buildRequestHelpers({
       contributionBuildId: number;
       note: string;
       team?: { channelId: number; bindingId: number };
-      delivery?: 'auto' | 'private';
+      delivery?: 'auto';
       clientRequestId?: string;
     }) {
       try {
