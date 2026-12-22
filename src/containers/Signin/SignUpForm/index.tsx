@@ -13,7 +13,7 @@ import AskTeacher from '~/containers/Classrooms/AskTeacher';
 import { getClassAsk } from '~/containers/Classrooms/shared';
 import Icon from '~/components/Icon';
 import ModalFooter from '~/components/Modal/Footer';
-import { Color, mobileMaxWidth } from '~/constants/css';
+import { Color } from '~/constants/css';
 import { useAppContext } from '~/contexts';
 import {
   clearSignupInvite,
