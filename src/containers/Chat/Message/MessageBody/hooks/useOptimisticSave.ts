@@ -237,7 +237,10 @@ export default function useOptimisticSave({
           newState: {
             settings: {
               ...(message.settings || {}),
-              saveFailed: true
+              saveFailed: true,
+              ...(error?.code === 'chat_accept_first'
+                ? { saveFailedReason: 'chat_accept_first' }
+                : {})
             }
           }
         });
