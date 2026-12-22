@@ -72,7 +72,20 @@ const LAND_OPERATIONS: Record<
   'land:set-rules': {
     operation: 'set-rules',
     scope: 'land:write',
-    fields: ['key', 'build', 'use', 'visitor', 'switches', 'friends', 'allowed', 'signName', 'signWelcome']
+    fields: [
+      'key',
+      'keys',
+      'build',
+      'use',
+      'visitor',
+      'switches',
+      'friends',
+      'addFriends',
+      'removeFriends',
+      'allowed',
+      'signName',
+      'signWelcome'
+    ]
   },
   'land:entities': {
     operation: 'entities',

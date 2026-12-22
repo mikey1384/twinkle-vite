@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { css, keyframes } from '@emotion/css';
+import { APP_SHELL_TOP_OFFSET_VAR } from '~/constants/appShell';
 import { cloudFrontURL } from '~/constants/defaultValues';
 import { Z_INDEX } from '~/constants/zIndex';
 import { useAppContext } from '~/contexts';
@@ -59,7 +60,7 @@ const pulseAmber = keyframes`
 
 const overlayLayerClass = css`
   position: fixed;
-  top: calc(env(safe-area-inset-top, 0px) + 12px);
+  top: calc(env(safe-area-inset-top, 0px) + var(${APP_SHELL_TOP_OFFSET_VAR}, 0px) + 10px);
   left: 0;
   right: 0;
   z-index: ${OVERLAY_Z_INDEX};

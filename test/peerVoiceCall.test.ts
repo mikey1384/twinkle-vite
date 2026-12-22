@@ -804,7 +804,7 @@ test('host bridge guards, moderation error-code preservation, and global overlay
   assert.ok(bridge.includes("type: 'voice:state'"));
   assert.ok(bridge.includes("type: 'voice:incoming'"));
   assert.ok(bridge.includes('isEligibleForVoiceEvents'));
-  assert.ok(bridge.includes("payload?.moderate === true ? { moderate: true } : {}"));
+  assert.ok(bridge.includes('payload?.moderate === true ? { moderate: true } : {}'));
 
   // P1 #2: uploadBuildRuntimeFiles throws moderation error outside handleError
   const buildHelpers = readFileSync(
@@ -839,4 +839,28 @@ test('host bridge guards, moderation error-code preservation, and global overlay
   const assistantIdx = appSource.indexOf('<AssistantDock />');
   assert.ok(overlayIdx > outgoingIdx && overlayIdx < assistantIdx, 'PeerVoiceOverlay must mount next to global Incoming/Outgoing outside suppressShowcaseChrome');
   assert.ok(appSource.includes('resetPeerVoiceCallForAccountChange()'));
+
+  // PeerVoiceOverlay sits below the global top nav bar via APP_SHELL_TOP_OFFSET_VAR (--app-shell-top-offset)
+  const overlaySource = readFileSync(
+    new URL('../src/containers/App/PeerVoiceOverlay.tsx', import.meta.url),
+    'utf8'
+  );
+  const appShellSource = readFileSync(
+    new URL('../src/constants/appShell.ts', import.meta.url),
+    'utf8'
+  );
+  assert.ok(
+    appShellSource.includes("APP_SHELL_TOP_OFFSET_VAR = '--app-shell-top-offset'"),
+    'APP_SHELL_TOP_OFFSET_VAR must resolve to --app-shell-top-offset'
+  );
+  assert.ok(
+    overlaySource.includes("import { APP_SHELL_TOP_OFFSET_VAR } from '~/constants/appShell';"),
+    'PeerVoiceOverlay must import APP_SHELL_TOP_OFFSET_VAR'
+  );
+  assert.ok(
+    overlaySource.includes(
+      'top: calc(env(safe-area-inset-top, 0px) + var(${APP_SHELL_TOP_OFFSET_VAR}, 0px) + 10px);'
+    ),
+    'PeerVoiceOverlay overlayLayerClass must offset below APP_SHELL_TOP_OFFSET_VAR'
+  );
 });

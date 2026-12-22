@@ -41,6 +41,7 @@ const HOST_FEATURES = new Set([
   'land-terrain',
   'land-selection-and-rules',
   'land-visitor-rules',
+  'land-batch-rules',
   'land-area-plan',
   'site-presence',
   'general-chat',

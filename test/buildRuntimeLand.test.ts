@@ -449,3 +449,65 @@ test('unified multi-rect land plan forwards only region and area, requires sign-
   const bridge = readFileSync(new URL('../src/containers/Build/PreviewPanel/hooks/useHostBridge.ts', import.meta.url), 'utf8');
   assert.ok(bridge.includes("case 'land:plan':"));
 });
+
+test('land:set-rules forwards batch keys, friend deltas, and visitor teleport/exempt deltas while stripping disallowed fields and requiring sign-in', () => {
+  const batchPatch = {
+    keys: ['fw3:0:0', 'fw3:16:0'],
+    build: 'friends',
+    use: 'allow',
+    switches: { tnt: false },
+    addFriends: [11, 12],
+    removeFriends: [13],
+    visitor: {
+      allowFly: false,
+      allowTeleportIn: false,
+      addExemptUsers: [21, 22],
+      removeExemptUsers: [23]
+    },
+    signName: 'Town Square',
+    signWelcome: 'Welcome!'
+  };
+  const batchPlan = planLandRequest(
+    'land:set-rules',
+    { ...batchPatch, holderId: 9, userId: 42, grant: 'forged', isAdmin: true },
+    { signedIn: true, publicApp: true }
+  );
+  assert.deepEqual(batchPlan, {
+    operation: 'set-rules',
+    scope: 'land:write',
+    body: batchPatch,
+    publicRead: false,
+    guestToken: null
+  });
+  const guestPlan = planLandRequest('land:set-rules', batchPatch, {
+    signedIn: false,
+    publicApp: true,
+    guestToken: 'g.t.s'
+  });
+  assert.equal(guestPlan.publicRead, false);
+  assert.equal(guestPlan.guestToken, null);
+  assert.equal(isMutatingPreviewRequestType('land:set-rules'), true);
+  assert.equal(hostSupportsFeature('land-batch-rules'), true);
+
+  const singlePatch = {
+    key: 'fw3:0:0',
+    build: 'me',
+    use: 'friends',
+    friends: [4, 8],
+    allowed: [4],
+    visitor: { allowFly: true, allowTeleportIn: true, exemptUsers: [4] },
+    switches: { fluids: true },
+    signName: 'Home',
+    signWelcome: 'Hi!'
+  };
+  assert.deepEqual(
+    planLandRequest('land:set-rules', { ...singlePatch, holderId: 2, actorId: 7 }, { signedIn: true, publicApp: true }),
+    {
+      operation: 'set-rules',
+      scope: 'land:write',
+      body: singlePatch,
+      publicRead: false,
+      guestToken: null
+    }
+  );
+});
