@@ -138,9 +138,9 @@ test('lumine fallback lineup lists the five modes and preserves each mode defaul
       // Light's second choice; choosing the mode still picks Gemini Helium.
       ['gpt-6.1-terra', 'light', 'medium'],
       ['gemini-4-neon', 'medium', 'medium'],
-      ['claude-sonnet-5-5', 'medium', 'medium'],
+      ['claude-sonnet-5-6', 'medium', 'medium'],
       ['gpt-6.2-sol', 'medium', 'medium'],
-      ['claude-opus-5-5', 'heavy', 'medium'],
+      ['claude-opus-5-6', 'heavy', 'medium'],
       ['gpt-6.3-astra', 'superheavy', 'medium'],
       ['claude-fable-5-2', 'superheavy', 'medium']
     ]
@@ -149,7 +149,7 @@ test('lumine fallback lineup lists the five modes and preserves each mode defaul
     ['superlight', 'gpt-6-luna', 'medium'],
     ['light', 'gemini-helium', 'medium'],
     ['medium', 'gemini-4-neon', 'medium'],
-    ['heavy', 'claude-opus-5-5', 'medium'],
+    ['heavy', 'claude-opus-5-6', 'medium'],
     ['superheavy', 'gpt-6.3-astra', 'medium']
   ]) {
     assert.deepEqual(
@@ -254,11 +254,11 @@ test('lumine migrates retired stored choices to their replacement at its own thi
   for (const [selection, expected] of [
     [
       { model: 'gpt-6-sol', reasoningEffort: 'low', mode: 'medium' },
-      { model: 'claude-sonnet-5-5', reasoningEffort: 'medium', mode: 'medium' }
+      { model: 'claude-sonnet-5-6', reasoningEffort: 'medium', mode: 'medium' }
     ],
     [
       { model: 'gpt-6.1-sol', reasoningEffort: 'low', mode: 'medium' },
-      { model: 'claude-sonnet-5-5', reasoningEffort: 'medium', mode: 'medium' }
+      { model: 'claude-sonnet-5-6', reasoningEffort: 'medium', mode: 'medium' }
     ],
     // Luna and Haiku were Light before the five-mode lineup.
     [
@@ -283,16 +283,16 @@ test('lumine migrates retired stored choices to their replacement at its own thi
     ],
     [
       { model: 'gpt-5.6-sol', reasoningEffort: 'max', mode: 'superheavy' },
-      { model: 'claude-sonnet-5-5', reasoningEffort: 'medium', mode: 'medium' }
+      { model: 'claude-sonnet-5-6', reasoningEffort: 'medium', mode: 'medium' }
     ],
 
     [
       { model: 'gpt-6-astra', reasoningEffort: 'xhigh', mode: 'superheavy' },
-      { model: 'claude-opus-5-5', reasoningEffort: 'medium', mode: 'heavy' }
+      { model: 'claude-opus-5-6', reasoningEffort: 'medium', mode: 'heavy' }
     ],
     [
       { model: 'claude-fable-5', reasoningEffort: 'xhigh' },
-      { model: 'claude-opus-5-5', reasoningEffort: 'medium', mode: 'heavy' }
+      { model: 'claude-opus-5-6', reasoningEffort: 'medium', mode: 'heavy' }
     ]
   ]) {
     assert.deepEqual(
@@ -356,7 +356,7 @@ test('an older API catalog of retired models and Super Heavy falls back to the c
     ]
   );
   assert.deepEqual(resolveLumineModelSelectionFromPolicy(policy), {
-    model: 'claude-opus-5-5',
+    model: 'claude-opus-5-6',
     reasoningEffort: 'medium',
     mode: 'heavy',
     source: 'stored'

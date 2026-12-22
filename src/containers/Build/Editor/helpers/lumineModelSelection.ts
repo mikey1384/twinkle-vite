@@ -36,7 +36,7 @@ const DEFAULT_LUMINE_MODEL_BY_MODE: Record<BuildLumineMode, BuildLumineModel> =
     superlight: 'gpt-6-luna',
     light: 'gemini-helium',
     medium: 'gemini-4-neon',
-    heavy: 'claude-opus-5-5',
+    heavy: 'claude-opus-5-6',
     superheavy: 'gpt-6.3-astra'
   };
 
@@ -47,19 +47,21 @@ const DEFAULT_LUMINE_MODEL_BY_MODE: Record<BuildLumineMode, BuildLumineModel> =
 const RETIRED_LUMINE_MODEL_REPLACEMENTS: Partial<
   Record<BuildLumineModel, BuildLumineModel>
 > = {
-  'gpt-6.1-sol': 'claude-sonnet-5-5',
-  'gpt-6-sol': 'claude-sonnet-5-5',
+  'gpt-6.1-sol': 'claude-sonnet-5-6',
+  'gpt-6-sol': 'claude-sonnet-5-6',
   'gpt-5.6-luna': 'gpt-6-luna',
   'grok-4.6': 'gpt-6-luna',
   'grok-4.5': 'gpt-6-luna',
-  'gpt-5.6-terra': 'claude-sonnet-5-5',
-  'gpt-5.6-sol': 'claude-sonnet-5-5',
-  'claude-sonnet-5': 'claude-sonnet-5-5',
-  'claude-opus-5': 'claude-opus-5-5',
-  'claude-opus-4-8': 'claude-opus-5-5',
-  'gpt-6-astra': 'claude-opus-5-5',
-  'claude-fable-5-1': 'claude-opus-5-5',
-  'claude-fable-5': 'claude-opus-5-5'
+  'gpt-5.6-terra': 'claude-sonnet-5-6',
+  'gpt-5.6-sol': 'claude-sonnet-5-6',
+  'claude-sonnet-5-5': 'claude-sonnet-5-6',
+  'claude-sonnet-5': 'claude-sonnet-5-6',
+  'claude-opus-5-5': 'claude-opus-5-6',
+  'claude-opus-5': 'claude-opus-5-6',
+  'claude-opus-4-8': 'claude-opus-5-6',
+  'gpt-6-astra': 'claude-opus-5-6',
+  'claude-fable-5-1': 'claude-opus-5-6',
+  'claude-fable-5': 'claude-opus-5-6'
 };
 
 const ALL_LUMINE_THINK_LEVELS: BuildLumineThinkLevel[] = [
@@ -125,10 +127,10 @@ const FALLBACK_LUMINE_MODEL_OPTIONS: BuildLumineModelOption[] = [
   },
   {
     // Medium's second choice (Advanced); Gemini 4 Neon is the default.
-    model: 'claude-sonnet-5-5',
+    model: 'claude-sonnet-5-6',
     mode: 'medium',
-    label: 'Claude Sonnet 5.5',
-    description: 'Medium mode, second choice: Claude Sonnet 5.5.',
+    label: 'Claude Sonnet 5.6',
+    description: 'Medium mode, second choice: Claude Sonnet 5.6.',
     defaultReasoningEffort: 'medium',
     supportedReasoningEfforts: ['medium']
   },
@@ -142,9 +144,9 @@ const FALLBACK_LUMINE_MODEL_OPTIONS: BuildLumineModelOption[] = [
     supportedReasoningEfforts: ['medium']
   },
   {
-    model: 'claude-opus-5-5',
+    model: 'claude-opus-5-6',
     mode: 'heavy',
-    label: 'Claude Opus 5.5',
+    label: 'Claude Opus 5.6',
     description: 'Heavy mode: deepest reasoning for the hardest builds.',
     defaultReasoningEffort: 'medium',
     supportedReasoningEfforts: ['medium']
@@ -181,8 +183,8 @@ function isCurrentLumineModel(value: unknown): value is BuildLumineModel {
     value === 'gpt-6.1-terra' ||
     value === 'gemini-4-neon' ||
     value === 'gpt-6.2-sol' ||
-    value === 'claude-sonnet-5-5' ||
-    value === 'claude-opus-5-5' ||
+    value === 'claude-sonnet-5-6' ||
+    value === 'claude-opus-5-6' ||
     value === 'gpt-6.3-astra' ||
     value === 'claude-fable-5-2'
   );
@@ -344,7 +346,7 @@ export function resolveLumineMode({
   }
   if (
     currentModel === 'gemini-4-neon' ||
-    currentModel === 'claude-sonnet-5-5' ||
+    currentModel === 'claude-sonnet-5-6' ||
     currentModel === 'gpt-6.2-sol'
   ) {
     return 'medium';
