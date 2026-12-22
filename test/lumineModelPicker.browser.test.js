@@ -267,7 +267,7 @@ test(
         assert.equal(await model.isVisible(), true);
         assert.deepEqual(await model.locator('option').evaluateAll(
           items => items.map(item => item.value)
-        ), ['gemini-4-neon', 'claude-sonnet-5-5', 'gpt-6.2-sol']);
+        ), ['gemini-4-neon', 'claude-sonnet-5-6', 'gpt-6.2-sol']);
         assert.equal(await model.inputValue(), 'gemini-4-neon');
         await page.getByText('The default for building features with several parts.').waitFor();
         await model.selectOption('gpt-6.2-sol');

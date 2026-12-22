@@ -26,11 +26,11 @@ const option = (
 const OPTIONS = [
   option('auto', 'auto', 0, 0),
   option('gpt-6-luna', 'light', 3_300, 500),
-  option('claude-sonnet-5-5', 'medium', 41_000, 7_000),
-  option('claude-opus-5-5', 'heavy', 90_000, 90_000)
+  option('claude-sonnet-5-6', 'medium', 41_000, 7_000),
+  option('claude-opus-5-6', 'heavy', 90_000, 90_000)
 ];
 const heavy = {
-  model: 'claude-opus-5-5',
+  model: 'claude-opus-5-6',
   mode: 'heavy',
   reasoningEffort: 'medium'
 } as any;
@@ -49,7 +49,7 @@ test('a model that cannot read and then edit is offered the heaviest lighter mod
   });
   assert.equal(preflight.noStepAffordable, false);
   assert.equal(preflight.tightSelection?.currentSteps, 1);
-  assert.equal(preflight.tightSelection?.lighter.model, 'claude-sonnet-5-5');
+  assert.equal(preflight.tightSelection?.lighter.model, 'claude-sonnet-5-6');
   assert.equal(preflight.tightSelection?.lighterSteps, 4);
 });
 
