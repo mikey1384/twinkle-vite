@@ -3,6 +3,7 @@ import { css, cx } from '@emotion/css';
 import { Link } from 'react-router-dom';
 import Icon from '~/components/Icon';
 import { mobileMaxWidth } from '~/constants/css';
+import { saveScrollAnchorForElement } from '~/helpers/hooks/useScrollAnchorRestoration';
 import { newsprintClass } from '~/containers/Newspaper/Newsprint';
 import { formatShortUtcDateKey } from '~/containers/Newspaper/helpers';
 
@@ -92,7 +93,10 @@ export default function NewspaperFeature({
     <Link
       className={cx(newsprintClass, featureClass, compact && 'compact')}
       to={`/newspaper/${dayIndex}?${params}`}
-      onClick={(event) => event.stopPropagation()}
+      onClick={(event) => {
+        event.stopPropagation();
+        saveScrollAnchorForElement(event.currentTarget);
+      }}
     >
       <Icon icon="newspaper" />
       <span>
