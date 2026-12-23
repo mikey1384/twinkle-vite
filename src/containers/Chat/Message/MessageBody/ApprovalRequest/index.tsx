@@ -1,11 +1,9 @@
 import React, { useEffect, useState } from 'react';
-import Container from './Container';
+import Card from './Card';
 import Loading from '~/components/Loading';
 import { useAppContext, useChatContext, useKeyContext } from '~/contexts';
-import { borderRadius, Color } from '~/constants/css';
 import { socket } from '~/constants/sockets/api';
 import type { SignupReason } from '~/helpers/signupReason';
-import { useReplyCardPresentation } from '../ReplyCardPresentation';
 
 export default function ApprovalRequest({
   channelId,
@@ -24,7 +22,6 @@ export default function ApprovalRequest({
   userId: number;
   username: string;
 }) {
-  const inReply = useReplyCardPresentation();
   const myId = useKeyContext((v) => v.myState.userId);
   const loadApprovalItemById = useAppContext(
     (v) => v.requestHelpers.loadApprovalItemById
@@ -91,36 +88,21 @@ export default function ApprovalRequest({
 
   if (unavailable) return null;
 
+  if (!content) return <Loading />;
+
   return (
-    <div
-      style={{
-        width: '100%',
-        padding: inReply ? 0 : '1rem',
-        display: 'flex',
-        flexDirection: 'column',
-        alignItems: 'center'
-      }}
-    >
-      <div style={{ borderRadius, color: Color.darkGray() }}>
-        {userId === myId ? 'requested approval' : 'requests your approval'}
-      </div>
-      {content ? (
-        <Container
-          content={content}
-          signupReason={signupReason}
-          displayedThemeColor={displayedThemeColor}
-          messageId={messageId}
-          myId={myId}
-          userId={userId}
-          username={username}
-          status={confirmedStatus || status}
-          type={type}
-          onSetStatus={handleConfirmedStatus}
-        />
-      ) : (
-        <Loading />
-      )}
-    </div>
+    <Card
+      content={content}
+      signupReason={signupReason}
+      displayedThemeColor={displayedThemeColor}
+      messageId={messageId}
+      myId={myId}
+      userId={userId}
+      username={username}
+      status={confirmedStatus || status}
+      type={type}
+      onSetStatus={handleConfirmedStatus}
+    />
   );
 
   function handleConfirmedStatus(nextStatus: string) {

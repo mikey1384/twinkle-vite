@@ -1,7 +1,7 @@
 import React from 'react';
-import { Color } from '~/constants/css';
-import { getAge } from '~/helpers';
-import SignupReasonAnswer from '~/components/SignupReasonAnswer';
+import { css } from '@emotion/css';
+import LabeledFacts from '~/components/LabeledFacts';
+import { birthdateFact, signupReasonFacts } from '~/helpers/approvalFacts';
 import type { SignupReason } from '~/helpers/signupReason';
 
 export default function Dob({
@@ -14,37 +14,20 @@ export default function Dob({
   signupReason?: SignupReason | null;
 }) {
   return (
-    <div>
-      <div
-        style={{
-          fontWeight: 'bold',
-          fontSize: '2rem',
-          color: Color.logoBlue()
-        }}
-      >
-        {username}
-      </div>
-      <div
-        style={{
-          marginTop: '1.5rem',
-          textAlign: 'center',
-          lineHeight: 1.7
-        }}
-      >
-        <SignupReasonAnswer reason={signupReason} />
-        <p
-          style={{
-            color: Color.black(),
-            fontWeight: 'bold',
-            fontSize: '1.6rem'
-          }}
-        >
-          {content}
-        </p>
-        <p style={{ fontSize: '1.2rem', color: Color.darkerGray() }}>
-          ({getAge(content)} years old)
-        </p>
-      </div>
+    <div className={wrapClass}>
+      <h3>{username}</h3>
+      <LabeledFacts
+        facts={[birthdateFact(content), ...signupReasonFacts(signupReason)]}
+      />
     </div>
   );
 }
+
+const wrapClass = css`
+  width: 100%;
+  h3 {
+    margin: 0 0 calc(12 * var(--px));
+    font-size: 2rem;
+    font-weight: 900;
+  }
+`;
