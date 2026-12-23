@@ -3,6 +3,7 @@ import Icon from '~/components/Icon';
 import { useDailyPicture } from '~/components/DailyPictureViewer';
 import { borderRadius, Color } from '~/constants/css';
 import { cloudFrontURL } from '~/constants/defaultValues';
+import { getPlainPreviewText } from '~/helpers/stringHelpers';
 
 // Picture Day (10-24): the picture a member made, with its quiet type cue.
 // Shown wherever a Picture Day reflection is shown in full (its page, and the
@@ -73,7 +74,7 @@ export default function DailyReflectionPicture({
       >
         <img
           src={`${cloudFrontURL}/${shownPath}`}
-          alt={alt || 'Picture Day picture'}
+          alt={getPlainPreviewText(alt) || 'Picture Day picture'}
           loading="lazy"
           style={{
             display: 'block',

@@ -343,7 +343,12 @@ function compileGalleryPicture(pathname) {
     '~/constants/css': { mobileMaxWidth: '767px' },
     '~/containers/Home/Stories/FeedCard/helpers/typography': {
       HOME_FEED_MARKDOWN_FONT_REM: { desktop: 1.8, mobile: 1.7 },
-      HOME_FEED_MARKDOWN_LINE_HEIGHT: 1.36
+      HOME_FEED_MARKDOWN_LINE_HEIGHT: 1.36,
+      homeFeedMarkdownPreviewClass: 'markdown-preview'
+    },
+    '~/containers/Home/Stories/FeedCard/helpers/sizing': {
+      removeMarkdownImageEmbeds: (text) =>
+        text.replace(/!\[[^\]]*\]\([^)]*\)/g, '').trim()
     }
   }).default;
   return { ui, GalleryPicture };
@@ -408,8 +413,30 @@ test('a picture caption goes through RichText and its codes stay out of the alt 
   assert.equal(media.props.children.props.alt, 'first snow\ndec.4');
   const quoted = parts({ embedMode: 'inline', linked: false })[0].props.children;
   assert.equal(quoted.type, 'rich-text');
-  assert.equal(quoted.props.isPreview, false);
-  assert.notEqual(quoted.props.section, text.props.section);
+  // inside the card link: a short preview, never a Show more button
+  assert.equal(quoted.props.isPreview, true);
+  assert.equal(quoted.props.maxLines, 3);
+  const joined = parts({ embedMode: 'joined' })[0].props.children;
+  assert.equal(joined.props.isPreview, false);
+  assert.equal(joined.props.children, caption);
+  const sections = [text, quoted, joined].map((node) => node.props.section);
+  assert.equal(new Set(sections).size, 3);
+});
+
+test('picture previews leave embeds to the picture page', () => {
+  const { ui, GalleryPicture } = compileGalleryPicture('/');
+  const embed = '![snow](https://x.test/snow.png)';
+  const shown = (caption, props) =>
+    flat(
+      ui.render(() =>
+        GalleryPicture({ id: 837, src: '/p/garden.jpg', caption, ...props })
+      ).props.children
+    )[0];
+  for (const props of [{ compact: true }, { embedMode: 'inline' }]) {
+    assert.equal(shown(`Snow ${embed}`, props).props.children.props.children, 'Snow');
+    assert.notEqual(shown(embed, props).type, 'figcaption');
+  }
+  assert.equal(shown(embed, {}).props.children.props.children, embed);
 });
 
 test('home feed panels clamp the photo at 520px and open the permalink', () => {

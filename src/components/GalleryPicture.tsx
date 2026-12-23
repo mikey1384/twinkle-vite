@@ -14,9 +14,11 @@ import ImageModal from '~/components/Modals/ImageModal';
 import { galleryPictureUrl } from '~/helpers/profileGalleryPicture';
 import { getPlainPreviewText } from '~/helpers/stringHelpers';
 import { mobileMaxWidth } from '~/constants/css';
+import { removeMarkdownImageEmbeds } from '~/containers/Home/Stories/FeedCard/helpers/sizing';
 import {
   HOME_FEED_MARKDOWN_FONT_REM,
-  HOME_FEED_MARKDOWN_LINE_HEIGHT
+  HOME_FEED_MARKDOWN_LINE_HEIGHT,
+  homeFeedMarkdownPreviewClass
 } from '~/containers/Home/Stories/FeedCard/helpers/typography';
 
 // Picture posts read like a text post (Wave 2, 12-09): the caption comes
@@ -31,7 +33,8 @@ export default function GalleryPicture({
   caption,
   compact = false,
   embedMode,
-  linked = true
+  linked = true,
+  theme
 }: {
   id: number;
   src: string;
@@ -39,11 +42,18 @@ export default function GalleryPicture({
   compact?: boolean;
   embedMode?: 'inline' | 'joined';
   linked?: boolean;
+  theme?: string;
 }) {
   const { pathname } = useLocation();
   const [viewerShown, setViewerShown] = useState(false);
   const permalink = `/pictures/${id}`;
   const embedded = Boolean(embedMode);
+  // Inside a feed card the caption is a short preview: no Show more button, no
+  // embeds, and no height remembered for the full page.
+  const isPreview = compact || embedMode === 'inline';
+  const captionText = isPreview
+    ? removeMarkdownImageEmbeds(caption || '')
+    : caption;
   const onPermalink = !compact && !embedded && pathname === permalink;
   const imageSrc = galleryPictureUrl(src);
   const alt = getPlainPreviewText(caption) || 'Gallery picture';
@@ -66,18 +76,23 @@ export default function GalleryPicture({
       data-compact={compact}
       data-embedded={embedMode}
     >
-      {caption && (
+      {captionText && (
         <figcaption>
-          {/* feed slots are a fixed height: RichText itself stops at two lines */}
           <RichText
+            className={
+              isPreview
+                ? `${homeFeedMarkdownPreviewClass} home-feed-card__markdown-preview--secondary`
+                : undefined
+            }
             contentId={id}
             contentType="picture"
-            isPreview={compact}
+            isPreview={isPreview}
             lineHeight={embedded ? 1.25 : HOME_FEED_MARKDOWN_LINE_HEIGHT}
-            maxLines={compact ? 2 : 100}
-            section={embedded ? 'caption-embed' : 'caption'}
+            maxLines={compact ? 2 : isPreview ? 3 : 100}
+            section={embedMode ? `caption-${embedMode}` : 'caption'}
+            theme={theme}
           >
-            {caption}
+            {captionText}
           </RichText>
         </figcaption>
       )}

@@ -434,8 +434,8 @@ export const mobilePreviewStyles = `
       .home-feed-card__url-preview {
         grid-template-columns: minmax(0, 1fr) minmax(13rem, 40%);
       }
-      .home-feed-card__url-copy h3,
-      .home-feed-card__video-copy h3 {
+      .home-feed-card__url-copy > h3,
+      .home-feed-card__video-copy > h3 {
         font-size: max(1.8rem, 18px);
       }
       .home-feed-card__url-copy .home-feed-card__copy-text,

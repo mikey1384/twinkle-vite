@@ -252,7 +252,7 @@ export default function Body({
     }
 
     if (contentType === 'picture') {
-      return <GalleryPicture compact id={content.contentId || content.id} src={content.src} caption={content.caption} />;
+      return <GalleryPicture compact id={content.contentId || content.id} src={content.src} caption={content.caption} theme={theme} />;
     }
     if (contentType === 'bounty') {
       return <BountyContent bounty={content} compact theme={theme} />;
@@ -801,7 +801,9 @@ export default function Body({
 
   // Picture Day (10-24): the picture the member made, with their description
   function renderPictureDayPreview() {
-    const description = String(content?.description || '');
+    const description = removeMarkdownImageEmbeds(
+      String(content?.description || '')
+    );
     return (
       <div className="home-feed-card__picture-day-preview">
         <div className="home-feed-card__picture-day-frame">
@@ -823,7 +825,7 @@ export default function Body({
           </span>
           {description ? (
             <RichText
-              className={`home-feed-card__picture-day-prompt ${primaryPreviewTextClass}`}
+              className={`home-feed-card__picture-day-prompt ${primaryPreviewTextClass} ${homeFeedMarkdownPreviewClass} home-feed-card__markdown-preview--secondary`}
               contentId={contentId}
               contentType={contentType}
               isPreview
@@ -1101,7 +1103,9 @@ export default function Body({
       content?.actualDescription ||
       content?.linkDescription ||
       '';
-    const linkDescription = content?.description || '';
+    const linkDescription = removeMarkdownImageEmbeds(
+      String(content?.description || '')
+    );
     const siteLabel =
       liveContentState.siteUrl ||
       liveContentState.linkUrl ||
@@ -1116,7 +1120,7 @@ export default function Body({
           {siteLabel ? <span>{siteLabel}</span> : null}
           {linkDescription ? (
             <RichText
-              className={`home-feed-card__copy-text ${primaryPreviewTextClass}`}
+              className={`home-feed-card__copy-text ${primaryPreviewTextClass} ${homeFeedMarkdownPreviewClass} home-feed-card__markdown-preview--secondary`}
               contentId={contentId}
               contentType={contentType}
               isPreview
@@ -1149,7 +1153,7 @@ export default function Body({
   }
 
   function renderVideoPreview() {
-    return <VideoPreview content={content} contentId={contentId} />;
+    return <VideoPreview content={content} contentId={contentId} theme={theme} />;
   }
 
   function renderRichTextEmbedPreview({

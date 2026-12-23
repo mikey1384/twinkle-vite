@@ -1967,7 +1967,7 @@ export const mainPreviewStyles = `
     flex-shrink: 0;
     font-size: 1.2rem;
   }
-  .home-feed-card__url-copy h3 {
+  .home-feed-card__url-copy > h3 {
     font-size: max(2.4rem, 24px);
   }
   .home-feed-card__url-copy .home-feed-card__copy-text {

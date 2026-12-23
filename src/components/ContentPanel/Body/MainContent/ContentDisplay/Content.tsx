@@ -369,7 +369,7 @@ export default function Content({
           />
         );
       case 'picture':
-        return <GalleryPicture id={contentId} src={contentObj.src} caption={contentObj.caption} />;
+        return <GalleryPicture id={contentId} src={contentObj.src} caption={contentObj.caption} theme={theme} />;
       case 'bounty':
         return <BountyContent bounty={contentObj} theme={theme} />;
       case 'meetupQuestStep':

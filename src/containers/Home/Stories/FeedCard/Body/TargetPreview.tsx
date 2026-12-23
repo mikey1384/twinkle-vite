@@ -197,6 +197,7 @@ export default function TargetPreview({
         src={resolvedRootObj.src}
         caption={resolvedRootObj.caption}
         linked={false}
+        theme={theme}
       />
     );
   }
@@ -329,7 +330,7 @@ export default function TargetPreview({
   ) {
     return renderRootPanel(
       resolvedRootObj.loaded ? (
-        <TargetUrlPreview target={resolvedRootObj} />
+        <TargetUrlPreview target={resolvedRootObj} theme={theme} />
       ) : (
         <Loading theme={theme} />
       )
@@ -763,6 +764,7 @@ export default function TargetPreview({
       <VideoPreview
         content={target}
         contentId={Number(target?.id || 0)}
+        theme={theme}
         variant="target"
       />
     );
@@ -822,7 +824,13 @@ export default function TargetPreview({
   }
 }
 
-function TargetUrlPreview({ target }: { target: any }) {
+function TargetUrlPreview({
+  target,
+  theme
+}: {
+  target: any;
+  theme?: string;
+}) {
   // a site on Twinkle's blocked-site list: no title, text or picture from it
   const blocked = useLinkPreviewBlocked(target?.content || target?.url);
   if (blocked) {
@@ -838,11 +846,12 @@ function TargetUrlPreview({ target }: { target: any }) {
     target?.title ||
     target?.content ||
     'Link';
-  const description =
-    target?.actualDescription ||
-    target?.linkDescription ||
-    target?.description ||
-    '';
+  const siteDescription =
+    target?.actualDescription || target?.linkDescription || '';
+  // the member's own words, shown when the site gave no description
+  const description = siteDescription
+    ? ''
+    : removeMarkdownImageEmbeds(String(target?.description || ''));
   const siteLabel =
     target?.siteUrl ||
     target?.linkUrl ||
@@ -863,7 +872,21 @@ function TargetUrlPreview({ target }: { target: any }) {
           Link
         </span>
         <h4>{title}</h4>
-        {description ? <p>{description}</p> : null}
+        {siteDescription ? <p>{siteDescription}</p> : null}
+        {description ? (
+          <RichText
+            className="home-feed-card__target-subject-description"
+            contentId={Number(target?.id || 0)}
+            contentType="url"
+            isPreview
+            lineHeight={1.34}
+            maxLines={2}
+            section="description"
+            theme={theme}
+          >
+            {description}
+          </RichText>
+        ) : null}
         {siteLabel ? (
           <span className="home-feed-card__target-site">{siteLabel}</span>
         ) : null}

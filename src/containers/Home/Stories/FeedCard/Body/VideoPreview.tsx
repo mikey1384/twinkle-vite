@@ -8,6 +8,8 @@ import React, {
 import VideoThumbImage from '~/components/VideoThumbImage';
 import RichText from '~/components/Texts/RichText';
 import Icon from '~/components/Icon';
+import { removeMarkdownImageEmbeds } from '../helpers/sizing';
+import { homeFeedMarkdownPreviewClass } from '../helpers/typography';
 import { useKeyContext } from '~/contexts';
 import { videoRewardHash } from '~/constants/defaultValues';
 import { addCommasToNumber } from '~/helpers/stringHelpers';
@@ -17,17 +19,21 @@ const primaryPreviewTextClass = 'home-feed-card__primary-preview-text';
 export default function VideoPreview({
   content,
   contentId,
+  theme,
   variant = 'main'
 }: {
   content: any;
   contentId: number;
+  theme?: string;
   variant?: 'main' | 'target';
 }) {
   const rewardBoostLvl = useKeyContext((v) => v.myState.rewardBoostLvl);
   const videoCode = String(content?.content || '').trim();
   const rewardLevel = Number(content?.rewardLevel || 0);
   const channelName = String(content?.ytChannelName || '').trim();
-  const description = String(content?.description || '').trim();
+  const description = removeMarkdownImageEmbeds(
+    String(content?.description || '')
+  );
   const wrapperRef = useRef<HTMLDivElement | null>(null);
 
   // Mirrors XPVideoPlayer's per-minute reward math so the figure matches the
@@ -100,7 +106,7 @@ export default function VideoPreview({
             className={
               isTarget
                 ? 'home-feed-card__target-subject-description'
-                : `home-feed-card__copy-text ${primaryPreviewTextClass}`
+                : `home-feed-card__copy-text ${primaryPreviewTextClass} ${homeFeedMarkdownPreviewClass} home-feed-card__markdown-preview--secondary`
             }
             contentId={contentId}
             contentType="video"
@@ -108,6 +114,7 @@ export default function VideoPreview({
             lineHeight={1.34}
             maxLines={2}
             section="description"
+            theme={theme}
           >
             {description}
           </RichText>

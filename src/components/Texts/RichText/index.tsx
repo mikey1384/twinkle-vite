@@ -534,8 +534,16 @@ function RichText({
     () => /\n\s*\n/.test(String(text || '')),
     [text]
   );
+  // h[...]h and b[...]b lines are taller than the lines the preview has room
+  // for, so counting lines alone lets the slot cut one in half. The block
+  // preview measures how many whole lines fit.
+  const hasLargeText = useMemo(
+    () => /([hb])\[[^\s][^\n]*\]\1/i.test(String(text || '')),
+    [text]
+  );
   const isBlockPreservingPreview = Boolean(
-    isPreview && (hasStructuredMarkdown || hasMultipleParagraphs)
+    isPreview &&
+      (hasStructuredMarkdown || hasMultipleParagraphs || hasLargeText)
   );
   const isLineClampedPreview = Boolean(
     isPreview && !hasMarkdownEmbed && !isBlockPreservingPreview

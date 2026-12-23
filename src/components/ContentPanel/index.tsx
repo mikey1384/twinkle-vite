@@ -647,6 +647,7 @@ export default function ContentPanel({
                       id={rootObj.id}
                       src={rootObj.src}
                       caption={rootObj.caption}
+                      theme={theme || profileTheme}
                     />
                   )}
                 {contentType === 'comment' &&
