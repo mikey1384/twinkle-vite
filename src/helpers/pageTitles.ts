@@ -63,6 +63,8 @@ const sectionTitles = new Map([
   ['lumine-pass', 'Lumine Builder Pass'], ['pass', 'Lumine Builder Pass'],
   ['term-pass', 'Term Pass'], ['wand', 'Open Wand'],
   ['signup', 'Guardian Consent'],
+  // a parent approving an app's secret keys (link from the parent email)
+  ['app-secrets', 'App Secrets Approval'],
   ['sponsor', 'Sponsor'],
   ['subjects', 'Subjects'],
   ['teachers', 'Class Codes'],

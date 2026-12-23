@@ -145,7 +145,8 @@ function createAnalyticsRecorder(
     twinkleAnalyticsConfigured: configured,
     twinkleConfigureAnalytics() {},
     twinkleAnalyticsUrl: (input: string) => `${origin}${new URL(input, origin).pathname}`,
-    gtag: (...args: any[]) => calls.push(JSON.parse(JSON.stringify(args)))
+    // A copy that keeps undefined fields: gtag treats them unlike null.
+    gtag: (...args: any[]) => calls.push(structuredClone(args))
   };
   const context = vm.createContext({
     URL,
@@ -398,11 +399,23 @@ test('trackEvent emits a fresh canonical page_view without stale campaign after 
   );
 
   const rolloverConfig = afterRollover[0][2];
-  assert.equal(rolloverConfig.campaign_source, null);
-  assert.equal(rolloverConfig.campaign_medium, null);
-  assert.equal(rolloverConfig.campaign_name, null);
-  assert.equal(rolloverConfig.entry_source, null);
-  assert.equal(rolloverConfig.lang, null);
+  // Present and undefined: gtag then forgets the old campaign and sends no
+  // field. A null would be sent as an empty source on every later hit.
+  for (const key of [
+    'campaign_source',
+    'campaign_medium',
+    'campaign_name',
+    'entry_source',
+    'lang'
+  ]) {
+    assert.ok(key in rolloverConfig, key);
+    assert.equal(rolloverConfig[key], undefined, key);
+  }
+  for (const call of rec.calls) {
+    for (const [key, value] of Object.entries(call[2] || {})) {
+      assert.notStrictEqual(value, null, `${call[1]}.${key} must not be null`);
+    }
+  }
 
   const rolloverPageView = afterRollover[1][2];
   assert.equal(rolloverPageView.page_location, 'https://www.twin-kle.com/');

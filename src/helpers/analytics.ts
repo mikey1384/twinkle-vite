@@ -32,12 +32,15 @@ export type { AnalyticsEventName } from './analyticsEvents';
 // opens its rolled-over session with a fresh canonical page_view.
 export const GA_SESSION_ROLLOVER_MS = 28 * 60 * 1000;
 
+// Must be undefined, never null: gtag drops an undefined field, but sends null
+// as an empty value on every later hit (cs=&cm=), which overwrote the visit's
+// real source and filed it under Unassigned "(not set)" (2.8.13 to 2.8.63).
 const CLEARED_CAMPAIGN_CONFIG = {
-  campaign_source: null,
-  campaign_medium: null,
-  campaign_name: null,
-  entry_source: null,
-  lang: null
+  campaign_source: undefined,
+  campaign_medium: undefined,
+  campaign_name: undefined,
+  entry_source: undefined,
+  lang: undefined
 } as const;
 
 function gtagAvailable() {
