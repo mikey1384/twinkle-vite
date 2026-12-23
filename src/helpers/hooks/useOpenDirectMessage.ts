@@ -45,7 +45,8 @@ export default function useOpenDirectMessage(componentPath: string) {
         }
       });
     }
-    if (preselectChannel) onUpdateSelectedChannelId(channelId);
+    // A new chat has no channel yet; opening its tab already selected it.
+    if (preselectChannel && pathId) onUpdateSelectedChannelId(channelId);
     setTimeout(() => navigate(pathId ? `/chat/${pathId}` : `/chat/new`), 0);
   };
 }

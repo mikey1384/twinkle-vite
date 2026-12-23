@@ -101,8 +101,8 @@ const bioClass = css`
 `;
 
 // Buttons fill the column one under the other, or share one row where the
-// column has room for it.
-const oneRow = '@container (min-width: 300px)';
+// column has room for it, the friend button's spinner included.
+const oneRow = '@container (min-width: 350px)';
 const actionRowClass = css`
   display: flex;
   flex-wrap: wrap;
