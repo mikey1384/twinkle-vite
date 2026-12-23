@@ -12,6 +12,7 @@ const sectionClass = css`
   background: var(--tw-surface, #ffffff);
   box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
   overflow: hidden;
+  scroll-margin-top: 74px; /* clear of Explore's tab bar */
 `;
 
 const headerClass = css`

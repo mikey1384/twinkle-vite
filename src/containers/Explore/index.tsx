@@ -21,7 +21,7 @@ import { useExploreContext, useKeyContext } from '~/contexts';
 import DisplayedContent from './DisplayedContent';
 import ErrorBoundary from '~/components/ErrorBoundary';
 import Search from './Search';
-import Categories from './Categories';
+import Categories, { EXPLORE_TAB_BAR_HEIGHT } from './Categories';
 import {
   getSavedScrollAnchor,
   useScrollAnchorRestoration
@@ -142,7 +142,13 @@ export default function Explore({ category }: { category: ExploreCategory }) {
   useScrollAnchorRestoration({
     anchorKey,
     containerRef: contentRef,
-    initialScroll: arrival ? { type: 'anchor', ...arrival } : { type: 'top' },
+    initialScroll: arrival
+      ? {
+          type: 'anchor',
+          primaryId: arrival.primaryId,
+          topOffset: arrival.topOffset + EXPLORE_TAB_BAR_HEIGHT
+        }
+      : { type: 'top' },
     itemsReady
   });
 

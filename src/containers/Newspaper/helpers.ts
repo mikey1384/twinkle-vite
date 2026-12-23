@@ -541,7 +541,7 @@ export function newspaperArrival(
         // Leaves the end of the story in view above the reader's words.
         return {
           primaryId: newspaperQuoteAnchorId(story.key, quote.id),
-          topOffset: 160
+          topOffset: 140
         };
       }
     }

@@ -37,6 +37,9 @@ const headingClass = css`
   }
 `;
 
+// Stays over the top of every Explore page: 6 + 44 + 8.
+export const EXPLORE_TAB_BAR_HEIGHT = 58;
+
 const stickyTabsClass = css`
   position: sticky;
   top: 0;
