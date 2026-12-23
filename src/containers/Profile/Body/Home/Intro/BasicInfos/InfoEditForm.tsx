@@ -1,13 +1,13 @@
 import React, { useRef, useState } from 'react';
 import Input from '~/components/Texts/Input';
-import Button from '~/components/Button';
+import EditActions from '~/components/Texts/EditActions';
 import {
   isValidEmailAddress,
   isValidUrl,
   isValidYoutubeChannelUrl,
   stringIsEmpty
 } from '~/helpers/stringHelpers';
-import { useInputContext, useKeyContext } from '~/contexts';
+import { useInputContext } from '~/contexts';
 
 export default function InfoEditForm({
   email,
@@ -24,7 +24,6 @@ export default function InfoEditForm({
   youtubeName: string;
   youtubeUrl: string;
 }) {
-  const doneColor = useKeyContext((v) => v.theme.done.color);
   const [checking, setChecking] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const userInfo = useInputContext((v) => v.state.userInfo);
@@ -88,28 +87,18 @@ export default function InfoEditForm({
         value={editedWebsite}
       />
       {websiteError && <span style={{ color: 'red' }}>{websiteError}</span>}
-      <div
-        style={{
-          display: 'flex',
-          marginTop: '1rem',
-          justifyContent: 'center'
-        }}
-      >
-        <Button variant="ghost" onClick={onCancel}>
-          Cancel
-        </Button>
-        <Button
-          color={doneColor}
-          loading={isSubmitting}
-          disabled={
-            checking || emailError || websiteError || youtubeError || noChange()
-          }
-          style={{ marginLeft: '0.5rem' }}
-          onClick={handleSubmit}
-        >
-          Done
-        </Button>
-      </div>
+      <EditActions
+        onCancel={onCancel}
+        onSave={handleSubmit}
+        saving={isSubmitting}
+        disabled={
+          checking ||
+          !!emailError ||
+          !!websiteError ||
+          !!youtubeError ||
+          noChange()
+        }
+      />
     </div>
   );
 

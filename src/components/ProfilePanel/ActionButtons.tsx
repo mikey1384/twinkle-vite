@@ -1,10 +1,8 @@
 import React from 'react';
 import { cx } from '@emotion/css';
-import FriendButton, { type FriendState } from '~/components/FriendButton';
 import Icon from '~/components/Icon';
-import TactileActionButton, {
-  getTactileActionClass
-} from '~/components/ContentActions/TactileActionButton';
+import MemberActions from '~/components/MemberActions';
+import TactileActionButton from '~/components/ContentActions/TactileActionButton';
 import { timeSince } from '~/helpers/timeStampHelpers';
 import MessagesButton from './MessagesButton';
 import {
@@ -31,7 +29,6 @@ import {
 export default function ActionButtons({
   banned,
   canEdit,
-  chatLoading,
   commentsShown,
   expandable,
   isOnline,
@@ -44,14 +41,13 @@ export default function ActionButtons({
   onOpenCards,
   onOpenProfile,
   onOpenProfilePicModal,
-  onTalkClick,
   profileId,
+  profilePicUrl,
   profileUsername,
   userId
 }: {
   banned?: any;
   canEdit: boolean;
-  chatLoading: boolean;
   commentsShown: boolean;
   expandable?: boolean;
   isOnline: boolean;
@@ -64,8 +60,8 @@ export default function ActionButtons({
   onOpenCards: () => void;
   onOpenProfile: () => void;
   onOpenProfilePicModal: () => void;
-  onTalkClick: () => void;
   profileId: number;
+  profilePicUrl?: string;
   profileUsername: string;
   userId: number;
 }) {
@@ -121,21 +117,23 @@ export default function ActionButtons({
             <Icon icon="cards-blank" />
             <span>{cardsLabel}</span>
           </TactileActionButton>
-          {/* the one calm accent in the row */}
-          <TactileActionButton
-            variant="accent"
-            className={cx(panelActionClass, chatButtonClass)}
-            loading={chatLoading}
-            disabled={!profileUsername}
-            onClick={onTalkClick}
-          >
-            {chatLoading ? null : <Icon icon="comments" />}
-            <span>{chatLabel}</span>
-          </TactileActionButton>
-          <FriendButton
-            userId={profileId}
-            variant="panel"
-            buttonProps={getFriendButtonProps}
+          <MemberActions
+            buttonClassName={panelActionClass}
+            componentPath="ProfilePanel/index"
+            friendClassName={(state) =>
+              cx(
+                friendButtonClass,
+                state === 'incoming' && panelActionLongLabelClass
+              )
+            }
+            member={{
+              id: profileId,
+              username: profileUsername,
+              profilePicUrl
+            }}
+            messageClassName={chatButtonClass}
+            messageLabel={chatLabel}
+            preselectChannel
           />
           <MessagesButton
             className={cx(
@@ -168,20 +166,4 @@ export default function ActionButtons({
     }
     onOpenBioEditModal();
   }
-}
-
-// Neutral until there is a link; "Friends" / "Requested" get the soft tint.
-function getFriendButtonProps(state: FriendState) {
-  return {
-    uppercase: false,
-    className: getTactileActionClass({
-      variant:
-        state === 'friends' || state === 'requested' ? 'accentTint' : 'neutral',
-      className: cx(
-        panelActionClass,
-        friendButtonClass,
-        state === 'incoming' && panelActionLongLabelClass
-      )
-    })
-  };
 }

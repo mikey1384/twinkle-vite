@@ -88,7 +88,7 @@ export const rankBarWrapperClass = css`
 // passed to RankBar as className; && outranks RankBar's own card class
 export const rankBarClass = css`
   && {
-    margin-top: 0;
+    box-shadow: none;
     border: 1px solid #e2e8f0;
     border-radius: calc(14 * var(--px));
     padding: calc(14 * var(--px)) calc(22 * var(--px));

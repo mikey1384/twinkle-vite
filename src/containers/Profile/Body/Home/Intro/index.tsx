@@ -4,7 +4,9 @@ import StatusMsg from '~/components/UserDetails/StatusMsg';
 import StatusInput from '~/components/UserDetails/StatusInput';
 import RankBar from '~/components/RankBar';
 import ScopedTheme from '~/theme/ScopedTheme';
-import Button from '~/components/Button';
+import MemberActions from '~/components/MemberActions';
+import ProfileSafetyMenu from '~/components/ChatSafety/ProfileSafetyMenu';
+import { TactileActionButton } from '~/components/ContentActions';
 import Icon from '~/components/Icon';
 import DropDownButton from '~/components/Buttons/DropdownButton';
 import LoginToViewContent from '~/components/LoginToViewContent';
@@ -15,8 +17,7 @@ import Bio from '~/components/Texts/Bio';
 import ErrorBoundary from '~/components/ErrorBoundary';
 import request from 'axios';
 import URL from '~/constants/URL';
-import { css } from '@emotion/css';
-import { Color, mobileMaxWidth } from '~/constants/css';
+import { css, cx } from '@emotion/css';
 import {
   useAppContext,
   useChatContext,
@@ -38,6 +39,90 @@ import { isPresenceHidden } from '~/helpers/hiddenPresence';
 const editLabel = 'Edit';
 const enterMessageForVisitorsLabel = 'Enter a message for your visitors';
 const removeLabel = 'Remove';
+
+// One column in reading order (actions, status, facts, rank, bio) until there
+// is room for two: status, rank and bio, with actions and facts beside them.
+const wide = '@media (min-width: 1000px)';
+const layoutClass = css`
+  display: flex;
+  flex-direction: column;
+  gap: calc(16 * var(--px));
+  ${wide} {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 32rem;
+    align-items: start;
+    gap: calc(24 * var(--px));
+  }
+`;
+const singleColumnClass = css`
+  ${wide} {
+    grid-template-columns: 32rem;
+  }
+`;
+const columnClass = css`
+  display: contents;
+  ${wide} {
+    display: flex;
+    flex-direction: column;
+    gap: calc(16 * var(--px));
+    min-width: 0;
+  }
+`;
+const statusClass = css`
+  order: 1;
+  display: flex;
+  flex-direction: column;
+  gap: calc(10 * var(--px));
+  min-width: 0;
+`;
+const factsClass = css`
+  order: 2;
+  min-width: 0;
+`;
+const rankClass = css`
+  order: 3;
+`;
+const bioClass = css`
+  order: 4;
+  display: flex;
+  align-items: flex-start;
+  gap: calc(8 * var(--px));
+`;
+const ownerButtonsClass = css`
+  display: flex;
+  justify-content: flex-end;
+  gap: calc(8 * var(--px));
+`;
+
+const actionRowClass = css`
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: calc(8 * var(--px));
+  /* the friend button's undo link or note, and the "Blocked" mark */
+  > span {
+    order: 2;
+  }
+`;
+const actionSizeClass = css`
+  && {
+    --tw-action-h: calc(40 * var(--px));
+  }
+`;
+const actionButtonClass = css`
+  && {
+    --tw-action-h: calc(40 * var(--px));
+    flex: 1 1 0;
+    min-width: 0;
+  }
+`;
+// "Accept friend request" is too long to share the row with Message
+const ownRowClass = css`
+  && {
+    order: 1;
+    flex-basis: 100%;
+  }
+`;
 
 export default function Intro({
   profile,
@@ -94,19 +179,16 @@ export default function Intro({
     () => profileFirstRow || profileSecondRow || profileThirdRow,
     [profileFirstRow, profileSecondRow, profileThirdRow]
   );
-  const usernameColor = useMemo(() => Color[selectedTheme](), [selectedTheme]);
-  const defaultMessage = useMemo(() => {
-    return (
-      <p>
-        Welcome to <b style={{ color: usernameColor }}>{username}</b>
-        {`'s`} Profile Page
-      </p>
-    );
-  }, [username, usernameColor]);
+  const isOwner = userId === profile.id;
+  const online =
+    !isPresenceHidden(profile.id) && chatStatus[profile.id]?.isOnline;
   const displayedStatusColor =
     userId === profile.id ? editedStatusColor : statusColor;
   const displayedStatusMsg =
     userId === profile.id ? editedStatusMsg : statusMsg;
+  const statusShown = !stringIsEmpty(statusMsg) || !!displayedStatusMsg;
+  const rankShown = profile.twinkleXP > 0 && Number(profile.rank) > 0;
+  const hasMainColumn = isOwner || statusShown || rankShown || !!bioExists;
 
   return (
     <ErrorBoundary componentPath="Profile/Body/Home/Intro">
@@ -114,265 +196,201 @@ export default function Intro({
         elevated
         loaded
         customColorTheme={selectedTheme}
-        title={greeting || 'Welcome!'}
+        title={
+          greeting ||
+          (isOwner ? 'Welcome!' : `Welcome to ${username}'s Profile Page`)
+        }
+        innerStyle={{ minHeight: 0 }}
         canEdit={id === userId}
         placeholder={enterMessageForVisitorsLabel}
         onEditTitle={handleEditGreeting}
       >
-        <div
-          style={{
-            display: 'flex',
-            minHeight: '10rem',
-            width: '100%',
-            marginTop: '1rem',
-            paddingBottom: '4rem'
-          }}
-        >
-          <div
-            style={{
-              width: 'CALC(50% - 1rem)',
-              display: 'flex',
-              flexDirection: 'column',
-              alignItems: 'center',
-              marginRight: '1rem'
-            }}
-          >
-            <div
-              style={{
-                width: '90%',
-                height: '100%',
-                display: 'flex',
-                justifyContent: 'center',
-                flexDirection: 'column'
-              }}
-            >
-              {userId === profile.id && (
-                <StatusInput
-                  innerRef={StatusInputRef}
-                  profile={profile}
-                  statusColor={editedStatusColor || statusColor}
-                  editedStatusMsg={editedStatusMsg}
-                  setColor={(color) => onSetEditedStatusColor(color)}
-                  onTextChange={(text: string) => {
-                    onSetEditedStatusMsg(addEmoji(renderText(text)));
-                    if (!text) {
-                      onSetEditedStatusColor('');
-                    }
-                  }}
-                  onCancel={() => {
-                    onSetEditedStatusMsg('');
-                    onSetEditedStatusColor('');
-                  }}
-                  onStatusSubmit={handleStatusMsgSubmit}
-                  submitting={statusSubmitting}
-                />
-              )}
-              {(!stringIsEmpty(statusMsg) || displayedStatusMsg) && (
-                <StatusMsg
-                  style={{
-                    fontSize: '1.6rem',
-                    width: '100%',
-                    marginTop: profile.twinkleXP > 0 || bioExists ? '1rem' : 0,
-                    marginBottom:
-                      profile.twinkleXP > 0 || bioExists ? '2rem' : 0
-                  }}
-                  statusColor={
-                    displayedStatusColor || statusColor || 'logoBlue'
-                  }
-                  showApps
-                  statusMsg={displayedStatusMsg || statusMsg}
-                  // the status belongs to the profile being shown (userId is the viewer)
-                  userId={profile.id || 0}
-                />
-              )}
-              {userId === profile.id &&
-                !editedStatusMsg &&
-                !stringIsEmpty(statusMsg) && (
-                  <div
-                    style={{
-                      display: 'flex',
-                      justifyContent: 'center',
-                      marginTop: '-1rem',
-                      marginBottom:
-                        profile.twinkleXP > 0 || bioExists ? '1rem' : 0
-                    }}
-                  >
-                    <Button
-                      variant="ghost"
-                      onClick={() => {
-                        onSetEditedStatusMsg(
-                          replaceFakeAtSymbol(statusMsg || '')
-                        );
-                        StatusInputRef.current?.focus();
+        <div className={cx(layoutClass, !hasMainColumn && singleColumnClass)}>
+          {hasMainColumn && (
+            <div className={columnClass}>
+              {(isOwner || statusShown) && (
+                <div className={statusClass}>
+                  {isOwner && (
+                    <div>
+                      <StatusInput
+                        innerRef={StatusInputRef}
+                        profile={profile}
+                        statusColor={editedStatusColor || statusColor}
+                        editedStatusMsg={editedStatusMsg}
+                        setColor={(color) => onSetEditedStatusColor(color)}
+                        onTextChange={(text: string) => {
+                          onSetEditedStatusMsg(addEmoji(renderText(text)));
+                          if (!text) {
+                            onSetEditedStatusColor('');
+                          }
+                        }}
+                        onCancel={() => {
+                          onSetEditedStatusMsg('');
+                          onSetEditedStatusColor('');
+                        }}
+                        onStatusSubmit={handleStatusMsgSubmit}
+                        submitting={statusSubmitting}
+                      />
+                    </div>
+                  )}
+                  {statusShown && (
+                    <StatusMsg
+                      contrastSafe
+                      style={{
+                        fontSize: 'calc(15 * var(--px))',
+                        marginTop: 0,
+                        padding: 'calc(12 * var(--px)) calc(14 * var(--px))'
                       }}
-                    >
-                      <Icon icon="pencil-alt" />
-                      <span style={{ marginLeft: '0.7rem' }}>{editLabel}</span>
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      style={{ marginLeft: '0.5rem' }}
-                      onClick={() => setConfirmModalShown(true)}
-                    >
-                      <Icon icon="trash-alt" />
-                      <span style={{ marginLeft: '0.7rem' }}>
-                        {removeLabel}
-                      </span>
-                    </Button>
-                  </div>
-                )}
-              {userId !== profile.id && stringIsEmpty(statusMsg) && (
-                <div
-                  style={{
-                    width: '100%',
-                    fontSize: '2rem',
-                    display: 'flex',
-                    textAlign: 'center',
-                    alignItems: 'center'
-                  }}
-                >
-                  {defaultMessage}
+                      statusColor={
+                        displayedStatusColor || statusColor || 'logoBlue'
+                      }
+                      showApps
+                      statusMsg={displayedStatusMsg || statusMsg}
+                      // the status belongs to the profile being shown (userId is the viewer)
+                      userId={profile.id || 0}
+                    />
+                  )}
+                  {isOwner && !editedStatusMsg && !stringIsEmpty(statusMsg) && (
+                    <div className={ownerButtonsClass}>
+                      <TactileActionButton
+                        onClick={() => {
+                          onSetEditedStatusMsg(
+                            replaceFakeAtSymbol(statusMsg || '')
+                          );
+                          StatusInputRef.current?.focus();
+                        }}
+                      >
+                        <Icon icon="pencil-alt" />
+                        <span>{editLabel}</span>
+                      </TactileActionButton>
+                      <TactileActionButton
+                        onClick={() => setConfirmModalShown(true)}
+                      >
+                        <Icon icon="trash-alt" />
+                        <span>{removeLabel}</span>
+                      </TactileActionButton>
+                    </div>
+                  )}
+                </div>
+              )}
+              {rankShown && (
+                <div className={rankClass}>
+                  <ScopedTheme theme={(selectedTheme as any) || 'logoBlue'}>
+                    <RankBar profile={profile} />
+                  </ScopedTheme>
+                </div>
+              )}
+              {bioExists && (
+                <div className={bioClass}>
+                  <Bio
+                    style={{
+                      flex: 1,
+                      minWidth: 0,
+                      width: 'auto',
+                      fontSize: 'calc(15 * var(--px))',
+                      marginTop: 0,
+                      paddingLeft: 0
+                    }}
+                    userId={profile.id}
+                    firstRow={profileFirstRow}
+                    secondRow={profileSecondRow}
+                    thirdRow={profileThirdRow}
+                  />
+                  {isOwner && (
+                    <DropDownButton
+                      menuProps={[
+                        {
+                          label: (
+                            <>
+                              <Icon icon="pencil-alt" />
+                              <span style={{ marginLeft: '1rem' }}>
+                                {editLabel}
+                              </span>
+                            </>
+                          ),
+                          onClick: () => setBioEditModalShown(true)
+                        },
+                        {
+                          label: (
+                            <>
+                              <Icon icon="trash-alt" />
+                              <span style={{ marginLeft: '1rem' }}>
+                                {removeLabel}
+                              </span>
+                            </>
+                          ),
+                          onClick: async () => {
+                            const data = await uploadBio({
+                              firstLine: '',
+                              secondLine: '',
+                              thirdLine: ''
+                            });
+                            onSetUserState({
+                              userId: data.userId,
+                              newState: data.bio
+                            });
+                          }
+                        }
+                      ]}
+                    />
+                  )}
+                </div>
+              )}
+              {!bioExists && isOwner && (
+                <div className={bioClass}>
+                  <TactileActionButton
+                    onClick={() => setBioEditModalShown(true)}
+                  >
+                    <Icon icon="pencil-alt" />
+                    <span>Add a Bio</span>
+                  </TactileActionButton>
                 </div>
               )}
             </div>
-          </div>
-          {userId ? (
-            <BasicInfos
-              profileTheme={profileTheme}
-              className={css`
-                font-size: 1.7rem;
-                @media (max-width: ${mobileMaxWidth}) {
-                  font-size: 1.5rem;
-                }
-              `}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                flexDirection: 'column',
-                justifyContent: 'center',
-                width: 'CALC(50% - 1rem)',
-                marginLeft: '1rem',
-                marginBottom: '1rem'
-              }}
-              email={email}
-              verifiedEmail={verifiedEmail}
-              joinDate={joinDate}
-              online={
-                !isPresenceHidden(profile.id) && chatStatus[profile.id]?.isOnline
-              }
-              lastActive={isPresenceHidden(profile.id) ? '' : lastActive}
-              profilePicUrl={profilePicUrl}
-              userId={id}
-              username={username}
-              selectedTheme={selectedTheme}
-              website={website}
-              youtubeName={youtubeName}
-              youtubeUrl={youtubeUrl}
-            />
-          ) : (
-            <LoginToViewContent />
           )}
-        </div>
-        {profile.twinkleXP > 0 && (
-          <ScopedTheme theme={(selectedTheme as any) || 'logoBlue'}>
-            <RankBar profile={profile} variant="page" />
-          </ScopedTheme>
-        )}
-        {!profile.twinkleXP && bioExists && (
-          <hr
-            style={{
-              padding: '1px',
-              background: '#fff',
-              borderTop: `2px solid ${Color[selectedTheme || 'logoBlue'](0.6)}`,
-              borderBottom: `2px solid ${Color[selectedTheme || 'logoBlue'](
-                0.6
-              )}`
-            }}
-          />
-        )}
-        {bioExists && (
-          <div
-            style={{
-              display: 'flex',
-              justifyContent: 'center',
-              position: 'relative'
-            }}
-          >
-            <Bio
-              style={{
-                fontSize: '1.6rem',
-                marginBottom: '1rem',
-                width: '100%'
-              }}
-              userId={profile.id}
-              firstRow={profileFirstRow}
-              secondRow={profileSecondRow}
-              thirdRow={profileThirdRow}
-            />
-            {userId === profile.id && (
-              <DropDownButton
-                style={{
-                  right: 0,
-                  top: '1rem',
-                  position: 'absolute'
-                }}
-                variant="solid"
-                tone="raised"
-                color="darkerGray"
-                menuProps={[
-                  {
-                    label: (
-                      <>
-                        <Icon icon="pencil-alt" />
-                        <span style={{ marginLeft: '1rem' }}>{editLabel}</span>
-                      </>
-                    ),
-                    onClick: () => setBioEditModalShown(true)
-                  },
-                  {
-                    label: (
-                      <>
-                        <Icon icon="trash-alt" />
-                        <span style={{ marginLeft: '1rem' }}>
-                          {removeLabel}
-                        </span>
-                      </>
-                    ),
-                    onClick: async () => {
-                      const data = await uploadBio({
-                        firstLine: '',
-                        secondLine: '',
-                        thirdLine: ''
-                      });
-                      onSetUserState({
-                        userId: data.userId,
-                        newState: data.bio
-                      });
-                    }
-                  }
-                ]}
-              />
+          <div className={columnClass}>
+            {userId ? (
+              <>
+                {!isOwner && (
+                  <div className={actionRowClass}>
+                    <MemberActions
+                      buttonClassName={actionButtonClass}
+                      componentPath="Profile/Body/Home/Intro/index"
+                      friendClassName={(state) =>
+                        state === 'incoming' ? ownRowClass : undefined
+                      }
+                      member={{ id, username, profilePicUrl }}
+                      messageLabel={online ? 'Chat' : 'Message'}
+                    />
+                    <ProfileSafetyMenu
+                      buttonClassName={actionSizeClass}
+                      userId={id}
+                      username={username}
+                    />
+                  </div>
+                )}
+                <div className={factsClass}>
+                  <BasicInfos
+                    profileTheme={profileTheme}
+                    email={email}
+                    verifiedEmail={verifiedEmail}
+                    joinDate={joinDate}
+                    online={online}
+                    lastActive={isPresenceHidden(profile.id) ? '' : lastActive}
+                    userId={id}
+                    username={username}
+                    selectedTheme={selectedTheme}
+                    website={website}
+                    youtubeName={youtubeName}
+                    youtubeUrl={youtubeUrl}
+                  />
+                </div>
+              </>
+            ) : (
+              <LoginToViewContent />
             )}
           </div>
-        )}
-        {!bioExists && profile.id === userId && (
-          <div
-            style={{
-              width: '100%',
-              justifyContent: 'center',
-              display: 'flex',
-              marginTop: '1rem'
-            }}
-          >
-            <Button
-              style={{ fontSize: '2rem' }}
-              variant="ghost"
-              onClick={() => setBioEditModalShown(true)}
-            >
-              Add a Bio
-            </Button>
-          </div>
-        )}
+        </div>
       </SectionPanel>
       {bioEditModalShown && (
         <BioEditModal

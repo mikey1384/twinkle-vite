@@ -4,7 +4,6 @@ import RankBar from '~/components/RankBar';
 import ScopedTheme from '~/theme/ScopedTheme';
 import UserDetails from '~/components/UserDetails';
 import { css } from '@emotion/css';
-import { mobileMaxWidth } from '~/constants/css';
 import { useChatContext, useKeyContext } from '~/contexts';
 import { User } from '~/types';
 
@@ -27,11 +26,7 @@ const profilePicContainerCSS = css`
 `;
 
 const rankBarCSS = css`
-  @media (max-width: ${mobileMaxWidth}) {
-    margin-left: 0;
-    margin-right: 0;
-    border-radius: 0;
-  }
+  margin: 0 1rem 1rem;
 `;
 
 export default function Profile({ profile }: { profile: User }) {
@@ -66,7 +61,7 @@ export default function Profile({ profile }: { profile: User }) {
       </div>
       {!!profile.twinkleXP && (
         <ScopedTheme theme={(profile.profileTheme as any) || 'logoBlue'}>
-          <RankBar profile={profile} variant="page" className={rankBarCSS} />
+          <RankBar profile={profile} className={rankBarCSS} />
         </ScopedTheme>
       )}
     </div>

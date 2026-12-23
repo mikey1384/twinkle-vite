@@ -31,9 +31,14 @@ export default function StatusMsg({
         font-size: 1.7rem;
         padding: 1rem;
         margin-top: 1rem;
-        box-shadow: 0 5px 5px ${Color.lighterGray()};
+        border-radius: var(--tw-radius-md);
+        box-shadow: var(--tw-shadow-card);
         overflow-wrap: break-word;
         word-break: break-word;
+        ${contrastSafe
+          ? `/* text links carry an inline gold that many status colors hide */
+        a[style] { color: inherit !important; text-decoration: underline; }`
+          : ''}
       `}
       style={style}
     >

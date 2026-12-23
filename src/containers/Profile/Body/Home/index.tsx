@@ -10,7 +10,7 @@ import {
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import SectionPanel from '~/components/SectionPanel';
 import Comments from '~/components/Comments';
-import Button from '~/components/Button';
+import { TactileActionButton } from '~/components/ContentActions';
 import Icon from '~/components/Icon';
 import Intro from './Intro';
 import ReflectionStats from './ReflectionStats';
@@ -423,20 +423,15 @@ export default function Home({
               }
             `}
           >
-            <Button
-              color="darkerGray"
-              variant="solid"
-              tone="raised"
+            <TactileActionButton
               onClick={() => {
                 setSaveError('');
                 setArranging(true);
               }}
             >
               <Icon icon="sort" />
-              <span style={{ marginLeft: '0.7rem' }}>
-                {reorderSectionsLabel}
-              </span>
-            </Button>
+              <span>{reorderSectionsLabel}</span>
+            </TactileActionButton>
           </div>
         )}
         {isOwnProfile && arranging && (

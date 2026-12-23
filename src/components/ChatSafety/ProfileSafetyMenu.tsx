@@ -8,9 +8,12 @@ import BlockUserModal from './BlockUserModal';
 // "More" next to a profile's Message button. Block/Unblock lives behind it (and
 // behind a confirmation), never as a one-tap button.
 export default function ProfileSafetyMenu({
+  buttonClassName,
   userId,
   username
 }: {
+  // size only, so "..." matches the buttons beside it
+  buttonClassName?: string;
   userId: number;
   username: string;
 }) {
@@ -43,11 +46,9 @@ export default function ProfileSafetyMenu({
   return (
     <>
       <DropdownButton
-        variant="soft"
-        tone="raised"
-        color="darkerGray"
+        aria-label={`More options for ${username}`}
+        className={buttonClassName}
         icon="ellipsis-h"
-        text="More"
         listStyle={{ minWidth: '20rem' }}
         menuProps={menuProps}
       />

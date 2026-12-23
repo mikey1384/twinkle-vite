@@ -10,11 +10,11 @@ import UserTitle from '~/components/Texts/UserTitle';
 import MemberTenureBadge from '~/components/MemberTenureBadge';
 import Loading from '~/components/Loading';
 import UsernameHistoryModal from '~/components/Modals/UsernameHistoryModal';
-import { useNavigate, useLocation, Link } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { addCommasToNumber } from '~/helpers/stringHelpers';
 import { useAppContext, useChatContext, useKeyContext } from '~/contexts';
 import { User } from '~/types';
-import { getSectionFromPathname } from '~/helpers';
+import useOpenDirectMessage from '~/helpers/hooks/useOpenDirectMessage';
 import { saveScrollAnchorForElement } from '~/helpers/hooks/useScrollAnchorRestoration';
 import { borderRadius, Color, mobileMaxWidth } from '~/constants/css';
 import { css } from '@emotion/css';
@@ -109,13 +109,7 @@ export default function UserPopup({
   activityContext?: string;
   activityPoints?: number;
 }) {
-  const navigate = useNavigate();
-  const location = useLocation();
-  const usingChat = useMemo(
-    () => getSectionFromPathname(location?.pathname)?.section === 'chat',
-    [location?.pathname]
-  );
-
+  const openDirectMessage = useOpenDirectMessage('components/UserPopup/index');
   const authLevel = useAppContext(
     (v) => v.user.state.userObj[user.id]?.authLevel
   );
@@ -163,16 +157,9 @@ export default function UserPopup({
   );
 
   const userId = useKeyContext((v) => v.myState.userId);
-  const username = useKeyContext((v) => v.myState.username);
-  const profilePicUrl = useKeyContext((v) => v.myState.profilePicUrl);
-  const onUpdateSelectedChannelId = useChatContext(
-    (v) => v.actions.onUpdateSelectedChannelId
-  );
-  const onOpenNewChatTab = useChatContext((v) => v.actions.onOpenNewChatTab);
   const [usernameHistoryShown, setUsernameHistoryShown] = useState(false);
   const [titleModalShown, setTitleModalShown] = useState(false);
 
-  const reportError = useAppContext((v) => v.requestHelpers.reportError);
   const chatStatus = useChatContext((v) => v.state.chatStatus);
   const {
     isOnline: onlineFromStatus,
@@ -185,7 +172,6 @@ export default function UserPopup({
       : typeof user.isOnline === 'boolean'
       ? user.isOnline
       : false;
-  const loadDMChannel = useAppContext((v) => v.requestHelpers.loadDMChannel);
   const userRank = useMemo(() => {
     if (user.rank) {
       return Number(user.rank);
@@ -676,28 +662,6 @@ export default function UserPopup({
       return;
     }
 
-    const { channelId, pathId } = await loadDMChannel({ recipient: user });
-    if (!pathId) {
-      if (!user?.id) {
-        return reportError({
-          componentPath: 'components/UserPopup/index',
-          message: `handleLinkClick: recipient userId is null. recipient: ${JSON.stringify(
-            user
-          )}`
-        });
-      }
-      onOpenNewChatTab({
-        user: { username, id: userId, profilePicUrl },
-        recipient: {
-          username: user.username,
-          id: user.id,
-          profilePicUrl: user.profilePicUrl
-        }
-      });
-      if (!usingChat) {
-        onUpdateSelectedChannelId(channelId);
-      }
-    }
-    setTimeout(() => navigate(pathId ? `/chat/${pathId}` : `/chat/new`), 0);
+    await openDirectMessage(user);
   }
 }

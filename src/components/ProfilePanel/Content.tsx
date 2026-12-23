@@ -37,7 +37,6 @@ export default function Content({
   banned,
   bioEditModalShown,
   canEdit,
-  chatLoading,
   commentInputAreaRef,
   commentParent,
   comments,
@@ -75,7 +74,6 @@ export default function Content({
   onRemoveStatusMsg,
   onSelectProfileImage,
   onSubmitBio,
-  onTalkClick,
   onUpdateStatusMsg,
   onUploadComment,
   onUploadReply,
@@ -98,7 +96,6 @@ export default function Content({
   banned?: any;
   bioEditModalShown: boolean;
   canEdit: boolean;
-  chatLoading: boolean;
   commentInputAreaRef: React.RefObject<any>;
   commentParent: any;
   comments: any[];
@@ -144,7 +141,6 @@ export default function Content({
   onRemoveStatusMsg: (data: unknown) => void;
   onSelectProfileImage: (selectedImageUri: any) => void;
   onSubmitBio: (params: object) => void | Promise<void>;
-  onTalkClick: () => void;
   onUpdateStatusMsg: (data: any) => void;
   onUploadComment: any;
   onUploadReply: any;
@@ -246,7 +242,6 @@ export default function Content({
                     <ActionButtons
                       banned={banned}
                       canEdit={canEdit}
-                      chatLoading={chatLoading}
                       commentsShown={commentsShown}
                       expandable={expandable}
                       isOnline={isOnline}
@@ -259,8 +254,8 @@ export default function Content({
                       onOpenCards={onOpenCards}
                       onOpenProfile={onOpenProfile}
                       onOpenProfilePicModal={onOpenProfilePicModal}
-                      onTalkClick={onTalkClick}
                       profileId={profileId}
+                      profilePicUrl={profilePicUrl}
                       profileUsername={profileUsername}
                       userId={userId}
                     />

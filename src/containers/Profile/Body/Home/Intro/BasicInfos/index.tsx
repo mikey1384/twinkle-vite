@@ -1,20 +1,15 @@
 import React, { useCallback, useMemo, useState } from 'react';
-import usePendingAction from '~/helpers/hooks/usePendingAction';
-import Button from '~/components/Button';
-import FriendButton from '~/components/FriendButton';
+import { TactileActionButton } from '~/components/ContentActions';
 import Icon from '~/components/Icon';
 import InfoEditForm from './InfoEditForm';
 import PasswordInputModal from './PasswordInputModal';
-import ProfileSafetyMenu from '~/components/ChatSafety/ProfileSafetyMenu';
+import type { IconProp } from '@fortawesome/fontawesome-svg-core';
 import { css } from '@emotion/css';
-import { Color, mobileMaxWidth } from '~/constants/css';
 import { processedURL, stringIsEmpty, trimUrl } from '~/helpers/stringHelpers';
 import { timeSince } from '~/helpers/timeStampHelpers';
 import moment from 'moment';
-import { useNavigate } from 'react-router-dom';
 import {
   useAppContext,
-  useChatContext,
   useInputContext,
   useKeyContext
 } from '~/contexts';
@@ -31,28 +26,76 @@ const wasLastActiveLabel = 'Was last active';
 const websiteLabel = 'Website';
 const youtubeLabel = 'YouTube';
 
+const factsClass = css`
+  display: flex;
+  flex-direction: column;
+  gap: calc(8 * var(--px));
+  min-width: 0;
+  font-size: calc(14 * var(--px));
+  line-height: 1.5;
+  color: var(--tw-body);
+`;
+
+const factClass = css`
+  display: grid;
+  grid-template-columns: calc(16 * var(--px)) minmax(0, 1fr);
+  column-gap: calc(10 * var(--px));
+  > svg {
+    width: calc(14 * var(--px));
+    height: calc(14 * var(--px));
+    margin-top: 0.25em;
+    justify-self: center;
+    color: var(--tw-faint);
+  }
+  .fact-line {
+    display: flex;
+    align-items: center;
+    gap: calc(6 * var(--px));
+    min-width: 0;
+    /* one line each: a long address is cut, never wrapped */
+    > a,
+    > span {
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+  }
+  .fact-note {
+    grid-column: 2;
+    font-size: calc(12.5 * var(--px));
+    color: var(--tw-muted);
+  }
+`;
+
+const hintClass = css`
+  margin: 0;
+  color: var(--tw-muted);
+`;
+
+const editButtonClass = css`
+  && {
+    align-self: flex-start;
+  }
+`;
+
 export default function BasicInfos({
-  className,
   email,
   verifiedEmail,
   online,
   joinDate,
   lastActive,
-  profilePicUrl,
   profileTheme,
   selectedTheme,
   userId,
   username,
   website,
   youtubeName,
-  youtubeUrl,
-  style
+  youtubeUrl
 }: {
-  className?: string;
   email: string;
   verifiedEmail: string;
   online: boolean;
-  profilePicUrl: string;
   profileTheme: string;
   joinDate: number;
   lastActive: string;
@@ -62,13 +105,8 @@ export default function BasicInfos({
   website: string;
   youtubeName: string;
   youtubeUrl: string;
-  style?: React.CSSProperties;
 }) {
-  const { pendingAction, runAction } = usePendingAction();
-  const reportError = useAppContext((v) => v.requestHelpers.reportError);
-  const navigate = useNavigate();
   const myId = useKeyContext((v) => v.myState.userId);
-  const myUsername = useKeyContext((v) => v.myState.username);
   const banned = useKeyContext((v) => v.myState.banned);
 
   const { themeName, themeRoles } = useThemeTokens({
@@ -78,10 +116,6 @@ export default function BasicInfos({
   const buttonColorKey = useMemo(
     () => themeRoles.button?.color || themeName,
     [themeName, themeRoles]
-  );
-  const buttonHoverColorKey = useMemo(
-    () => themeRoles.buttonHovered?.color || buttonColorKey,
-    [buttonColorKey, themeRoles]
   );
 
   const resolveRoleColor = useCallback(
@@ -109,7 +143,6 @@ export default function BasicInfos({
       )})`,
     [buttonColorKey, resolveRoleColor, themeRoles]
   );
-  const loadDMChannel = useAppContext((v) => v.requestHelpers.loadDMChannel);
   const uploadProfileInfo = useAppContext(
     (v) => v.requestHelpers.uploadProfileInfo
   );
@@ -117,7 +150,6 @@ export default function BasicInfos({
   const sendVerificationEmail = useAppContext(
     (v) => v.requestHelpers.sendVerificationEmail
   );
-  const onOpenNewChatTab = useChatContext((v) => v.actions.onOpenNewChatTab);
   const userInfoOnEdit = useInputContext(
     (v) => v.state.userInfo.userInfoOnEdit
   );
@@ -138,24 +170,21 @@ export default function BasicInfos({
   const displayedTime = useMemo(() => {
     return moment.unix(joinDate).format('LL');
   }, [joinDate]);
-
-  const messageUserLabel = useMemo(() => {
-    return (
-      <span style={{ marginLeft: '0.7rem' }}>{online ? 'Chat' : 'Message'}</span>
-    );
-  }, [online]);
+  const isOwner = userId === myId;
+  const editing = userInfoOnEdit && isOwner;
 
   return (
     <ScopedTheme
       theme={themeName}
-      roles={['button', 'buttonHovered', 'link', 'verifyEmail']}
-      className={className}
-      style={style}
+      roles={['button', 'link', 'verifyEmail']}
+      className={factsClass}
     >
-      <div style={{ marginBottom: '0.5rem' }}>
-        {memberSinceLabel} {displayedTime}
-      </div>
-      {userInfoOnEdit && userId === myId && (
+      <Fact icon="calendar-day">
+        <span>
+          {memberSinceLabel} {displayedTime}
+        </span>
+      </Fact>
+      {editing && (
         <InfoEditForm
           email={email}
           youtubeUrl={youtubeUrl}
@@ -165,218 +194,93 @@ export default function BasicInfos({
           onSubmit={handleEditedInfoSubmit}
         />
       )}
-      {(!userInfoOnEdit || userId !== myId) &&
-        (email || youtubeUrl || website) && (
-          <div
-            className={css`
-              @media (max-width: ${mobileMaxWidth}) {
-                font-size: 1.4rem;
-              }
-            `}
-            style={{ textAlign: 'center' }}
+      {!editing && website && (
+        <Fact icon="globe">
+          <a
+            aria-label={`${websiteLabel}: ${trimUrl(website)}`}
+            style={{ color: linkColorVar }}
+            href={processedURL(website)}
+            target="_blank"
+            rel="noopener noreferrer"
           >
-            {email && (
-              <>
-                <div
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center'
-                  }}
-                >
-                  <div
-                    style={{
-                      lineHeight:
-                        myId === userId && !emailVerified ? '0.5rem' : undefined
-                    }}
-                  >
-                    <a
-                      href={`mailto:${email}`}
-                      style={{ color: linkColorVar }}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                    >
-                      {email}
-                    </a>
-                  </div>
-                  <Icon
-                    onMouseEnter={() =>
-                      setEmailCheckHighlighted(
-                        !verificationEmailSent && myId === userId
-                      )
-                    }
-                    onMouseLeave={() => setEmailCheckHighlighted(false)}
-                    className={css`
-                      margin-left: 0.5rem;
-                    `}
-                    style={{
-                      cursor:
-                        verificationEmailSent ||
-                        myId !== userId ||
-                        emailVerified
-                          ? 'default'
-                          : 'pointer',
-                      color:
-                        emailVerified || emailCheckHighlighted
-                          ? verifyEmailColorVar
-                          : Color.lighterGray()
-                    }}
-                    icon="check-circle"
-                    onClick={
-                      myId !== userId || emailVerified
-                        ? () => null
-                        : onVerifyEmail
-                    }
-                  />
-                </div>
-                {myId === userId && !emailVerified && (
-                  <div>
-                    <a
-                      onMouseEnter={() =>
-                        setEmailCheckHighlighted(!verificationEmailSent)
-                      }
-                      onMouseLeave={() => setEmailCheckHighlighted(false)}
-                      style={{
-                        textDecoration: emailCheckHighlighted
-                          ? 'underline'
-                          : undefined,
-                        cursor: 'pointer',
-                        fontSize: '1.2rem',
-                        color: verifyEmailColorVar
-                      }}
-                      onClick={
-                        verificationEmailSent ? goToEmail : onVerifyEmail
-                      }
-                    >
-                      {verificationEmailSent
-                        ? emailHasBeenSentLabel
-                        : pleaseVerifyEmailLabel}
-                    </a>
-                  </div>
-                )}
-                {myId !== userId && !emailVerified && (
-                  <div style={{ color: Color.gray(), fontSize: '1.2rem' }}>
-                    {userEmailNotVerifiedLabel}
-                  </div>
-                )}
-              </>
-            )}
-            {youtubeUrl && (
-              <div
-                style={{
-                  marginTop: '0.5rem'
-                }}
-              >
-                <span>{youtubeLabel}: </span>
-                <a
-                  style={{ color: linkColorVar }}
-                  href={processedURL(youtubeUrl)}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  {youtubeName || trimUrl(youtubeUrl)}
-                </a>
-              </div>
-            )}
-            {website && (
-              <div style={{ marginTop: '0.5rem' }}>
-                <span>{websiteLabel}: </span>
-                <a
-                  style={{ color: linkColorVar }}
-                  href={processedURL(website)}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  {trimUrl(website)}
-                </a>
-              </div>
-            )}
-          </div>
-        )}
-      {!userInfoOnEdit &&
-        myId === userId &&
-        (!email || !youtubeUrl || !website) && (
-          <div
-            style={{
-              height: '100%',
-              display: 'flex',
-              textAlign: 'center',
-              alignItems: 'center',
-              marginTop: email || youtubeUrl ? '1rem' : 0
-            }}
+            {trimUrl(website)}
+          </a>
+        </Fact>
+      )}
+      {!editing && youtubeUrl && (
+        <Fact icon={['fab', 'youtube']}>
+          <a
+            aria-label={`${youtubeLabel}: ${youtubeName || trimUrl(youtubeUrl)}`}
+            style={{ color: linkColorVar }}
+            href={processedURL(youtubeUrl)}
+            target="_blank"
+            rel="noopener noreferrer"
           >
-            {renderEditMessage({ email, youtubeUrl, website })}
-          </div>
-        )}
-      {myId === userId ? (
-        !userInfoOnEdit ? (
-          <Button
+            {youtubeName || trimUrl(youtubeUrl)}
+          </a>
+        </Fact>
+      )}
+      {!editing && email && (
+        <Fact icon="envelope" note={renderEmailNote()}>
+          <a
+            href={`mailto:${email}`}
+            style={{ color: linkColorVar }}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            {email}
+          </a>
+          <Icon
+            onMouseEnter={() =>
+              setEmailCheckHighlighted(!verificationEmailSent && isOwner)
+            }
+            onMouseLeave={() => setEmailCheckHighlighted(false)}
             style={{
-              marginTop: !email || !youtubeUrl || !website ? 0 : '1rem',
-              marginBottom: '0.5rem'
+              flexShrink: 0,
+              cursor:
+                verificationEmailSent || !isOwner || emailVerified
+                  ? 'default'
+                  : 'pointer',
+              color:
+                emailVerified || emailCheckHighlighted
+                  ? verifyEmailColorVar
+                  : 'var(--tw-line-strong)'
             }}
-            variant="ghost"
+            icon="check-circle"
+            onClick={
+              !isOwner || emailVerified ? () => null : onVerifyEmail
+            }
+          />
+        </Fact>
+      )}
+      {!isOwner && lastActive && (
+        <Fact icon="clock">
+          {online ? (
+            <span
+              style={{ fontWeight: 'bold', color: 'var(--tw-success-ink)' }}
+            >{`${username} is online`}</span>
+          ) : (
+            <span>
+              {wasLastActiveLabel} {timeSince(lastActive)}
+            </span>
+          )}
+        </Fact>
+      )}
+      {!editing && isOwner && (
+        <>
+          {(!email || !youtubeUrl || !website) && (
+            <p className={hintClass}>
+              {renderEditMessage({ email, youtubeUrl, website })}
+            </p>
+          )}
+          <TactileActionButton
+            className={editButtonClass}
             onClick={() => setPasswordInputModalShown(true)}
           >
             <Icon icon="pencil-alt" />
-            <span style={{ marginLeft: '0.7rem' }}>{editLabel}</span>
-          </Button>
-        ) : null
-      ) : lastActive ? (
-        <div
-          style={{
-            marginTop: email || youtubeUrl ? '1rem' : 0,
-            textAlign: 'center'
-          }}
-        >
-          <div>
-            {online ? (
-              <span
-                style={{ fontWeight: 'bold', color: Color.green() }}
-              >{`${username} is online`}</span>
-            ) : (
-              `${wasLastActiveLabel} ${timeSince(lastActive)}`
-            )}
-          </div>
-        </div>
-      ) : null}
-      {myId !== userId && (
-        <div
-          style={{
-            marginTop: '1.5rem',
-            display: 'flex',
-            flexWrap: 'wrap',
-            justifyContent: 'center',
-            alignItems: 'center',
-            gap: '0.8rem',
-            maxWidth: '100%'
-          }}
-        >
-          <Button
-            loading={pendingAction === 'handleTalkButtonClick'}
-            style={{ width: 'auto' }}
-            variant="soft"
-            tone="raised"
-            color={buttonColorKey}
-            hoverColor={buttonHoverColorKey}
-            onClick={handleTalkButtonClick}
-          >
-            <Icon icon="comments" />
-            {messageUserLabel}
-          </Button>
-          <FriendButton
-            userId={userId}
-            variant="panel"
-            buttonProps={{
-              style: { width: 'auto' },
-              color: buttonColorKey,
-              hoverColor: buttonHoverColorKey
-            }}
-          />
-          {!!myId && (
-            <ProfileSafetyMenu userId={userId} username={username} />
-          )}
-        </div>
+            <span>{editLabel}</span>
+          </TactileActionButton>
+        </>
       )}
       {passwordInputModalShown && (
         <PasswordInputModal
@@ -390,46 +294,23 @@ export default function BasicInfos({
     </ScopedTheme>
   );
 
-  function handleTalkButtonClick(
-
-    ...args: Parameters<typeof handleTalkButtonClickRequest>
-
-  ) {
-    return runAction('handleTalkButtonClick', () =>
-      handleTalkButtonClickRequest(...args)
+  function renderEmailNote() {
+    if (emailVerified) return null;
+    if (!isOwner) return userEmailNotVerifiedLabel;
+    return (
+      <a
+        onMouseEnter={() => setEmailCheckHighlighted(!verificationEmailSent)}
+        onMouseLeave={() => setEmailCheckHighlighted(false)}
+        style={{
+          textDecoration: emailCheckHighlighted ? 'underline' : undefined,
+          cursor: 'pointer',
+          color: verifyEmailColorVar
+        }}
+        onClick={verificationEmailSent ? goToEmail : onVerifyEmail}
+      >
+        {verificationEmailSent ? emailHasBeenSentLabel : pleaseVerifyEmailLabel}
+      </a>
     );
-  }
-
-  async function handleTalkButtonClickRequest() {
-    const { pathId } = await loadDMChannel({
-      recipient: { id: userId, username }
-    });
-    if (!pathId) {
-      if (!userId) {
-        return reportError({
-          componentPath: 'Profile/Body/Home/Intro/BasicInfos/index',
-          message: `handleTalkButtonClick: recipient userId is null. recipient: ${JSON.stringify(
-            {
-              userId,
-              username
-            }
-          )}`
-        });
-      }
-      onOpenNewChatTab({
-        user: {
-          username: myUsername,
-          id: myId,
-          profilePicUrl
-        },
-        recipient: {
-          username: username,
-          id: userId,
-          profilePicUrl: profilePicUrl
-        }
-      });
-    }
-    setTimeout(() => navigate(pathId ? `/chat/${pathId}` : `/chat/new`), 0);
   }
 
   function goToEmail() {
@@ -490,4 +371,22 @@ export default function BasicInfos({
       emptyItemsArray.length > 1 ? 'es' : ''
     } by tapping the "Edit" button below`;
   }
+}
+
+function Fact({
+  children,
+  icon,
+  note
+}: {
+  children: React.ReactNode;
+  icon: IconProp;
+  note?: React.ReactNode;
+}) {
+  return (
+    <div className={factClass}>
+      <Icon icon={icon} aria-hidden="true" />
+      <div className="fact-line">{children}</div>
+      {note ? <div className="fact-note">{note}</div> : null}
+    </div>
+  );
 }

@@ -32,8 +32,6 @@ function ProfilePanel({
   style?: React.CSSProperties;
 }) {
   const chatStatus = useChatContext((v) => v.state.chatStatus);
-  const [chatLoading, setChatLoading] = useState(false);
-  const reportError = useAppContext((v) => v.requestHelpers.reportError);
   const onSetUserState = useAppContext((v) => v.user.actions.onSetUserState);
   const navigate = useNavigate();
   const profilePanelState = useContentState({
@@ -63,10 +61,6 @@ function ProfilePanel({
     profileTheme
   } = profile;
 
-  const onOpenNewChatTab = useChatContext((v) => v.actions.onOpenNewChatTab);
-  const onUpdateSelectedChannelId = useChatContext(
-    (v) => v.actions.onUpdateSelectedChannelId
-  );
   const onDeleteComment = useContentContext((v) => v.actions.onDeleteComment);
   const onEditComment = useContentContext((v) => v.actions.onEditComment);
   const onEditRewardComment = useContentContext(
@@ -123,7 +117,6 @@ function ProfilePanel({
     };
   }, [profileId]);
 
-  const loadDMChannel = useAppContext((v) => v.requestHelpers.loadDMChannel);
   const loadComments = useAppContext((v) => v.requestHelpers.loadComments);
   const loadProfile = useAppContext((v) => v.requestHelpers.loadProfile);
   const uploadBio = useAppContext((v) => v.requestHelpers.uploadBio);
@@ -260,7 +253,6 @@ function ProfilePanel({
               banned={banned}
               bioEditModalShown={bioEditModalShown}
               canEdit={canEdit}
-              chatLoading={chatLoading}
               commentInputAreaRef={CommentInputAreaRef}
               commentParent={{
                 ...profile,
@@ -302,7 +294,6 @@ function ProfilePanel({
               onRemoveStatusMsg={handleRemoveStatusMsg}
               onSelectProfileImage={handleProfilePicSelect}
               onSubmitBio={handleUploadBio}
-              onTalkClick={handleTalkClick}
               onUpdateStatusMsg={handleUpdateStatusMsg}
               onUploadComment={onUploadComment}
               onUploadReply={onUploadReply}
@@ -394,32 +385,6 @@ function ProfilePanel({
     if (profileUsername) {
       navigate(`/ai-cards/?search[owner]=${profileUsername}`);
     }
-  }
-
-  async function handleTalkClick() {
-    setChatLoading(true);
-    const { channelId, pathId } = await loadDMChannel({ recipient: profile });
-    if (!pathId) {
-      if (!profile?.id) {
-        return reportError({
-          componentPath: 'ProfilePanel/index',
-          message: `handleTalkClick: recipient userId is null. recipient: ${JSON.stringify(
-            profile
-          )}`
-        });
-      }
-      onOpenNewChatTab({
-        user: { username, id: userId, profilePicUrl },
-        recipient: {
-          username: profile.username,
-          id: profile.id,
-          profilePicUrl: profile.profilePicUrl
-        }
-      });
-    }
-    onUpdateSelectedChannelId(channelId);
-    setTimeout(() => navigate(pathId ? `/chat/${pathId}` : `/chat/new`), 0);
-    setChatLoading(false);
   }
 
   async function onExpandComments() {
