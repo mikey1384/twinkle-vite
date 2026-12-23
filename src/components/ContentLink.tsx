@@ -1,7 +1,11 @@
 import React, { useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { Color } from '~/constants/css';
-import { removeLineBreaks, truncateTopic } from '~/helpers/stringHelpers';
+import {
+  getPlainPreviewText,
+  removeLineBreaks,
+  truncateTopic
+} from '~/helpers/stringHelpers';
 import { useRoleColor } from '~/theme/hooks/useRoleColor';
 import { getBuildDisplayTitle } from '~/helpers/buildRelationshipHelpers';
 
@@ -116,7 +120,7 @@ export default function ContentLink({
       return label || getBuildDisplayTitle(contentObj || {});
     }
     if (contentType === 'picture' && id) {
-      return label || title || truncateTopic(contentObj?.caption || '') || 'picture';
+      return label || title || truncateTopic(getPlainPreviewText(contentObj?.caption)) || 'picture';
     }
     return !label && contentType === 'user'
       ? username

@@ -1,6 +1,7 @@
 import React from 'react';
 import Icon from '~/components/Icon';
 import { css } from '@emotion/css';
+import { getPlainPreviewText } from '~/helpers/stringHelpers';
 import { galleryPictureUrl } from '~/helpers/profileGalleryPicture';
 import { Color, borderRadius, innerBorderRadius } from '~/constants/css';
 
@@ -42,7 +43,7 @@ export default function Picture({
       />
       <button
         type="button"
-        aria-label={`Remove ${picture.caption || 'picture'} from gallery`}
+        aria-label={`Remove ${getPlainPreviewText(picture.caption) || 'picture'} from gallery`}
         onClick={() => onDelete(picture.id)}
         style={{
           cursor: 'pointer',

@@ -330,6 +330,11 @@ function compileGalleryPicture(pathname) {
     '@emotion/css': { css },
     'react-router-dom': { Link: 'a', useLocation: () => ({ pathname }) },
     '~/components/MediaFrame': 'media-frame',
+    '~/components/Texts/RichText': 'rich-text',
+    '~/helpers/stringHelpers': {
+      // stand-in: the real one is covered by the string helper tests
+      getPlainPreviewText: (text) => (text || '').replace(/[a-z]\[|\][a-z]/g, '')
+    },
     '~/components/embedCardStyles': {},
     '~/components/Modals/ImageModal': 'image-modal',
     '~/helpers/profileGalleryPicture': {
@@ -353,7 +358,7 @@ test('feed picture posts put the caption above a flush frame that fills the slot
   assert.equal(figure.type, 'figure');
   const [caption, media] = flat(figure.props.children);
   assert.equal(caption.type, 'figcaption');
-  assert.equal(caption.props.children, 'Seeds');
+  assert.equal(caption.props.children.props.children, 'Seeds');
   assert.equal(media.type, 'a');
   assert.equal(media.props.to, '/pictures/837');
   assert.equal(media.props['aria-label'], 'Open picture post');
@@ -376,10 +381,35 @@ test('a picture target keeps the entire image inside one parent link', () => {
     })
   );
   const [caption, media] = flat(figure.props.children);
-  assert.equal(caption.props.children, 'Seeds');
+  assert.equal(caption.props.children.props.children, 'Seeds');
   assert.equal(media.type, 'div');
   assert.equal(media.props.children.props.fit, 'natural');
   assert.equal(media.props.children.props.zoomable, false);
+});
+
+test('a picture caption goes through RichText and its codes stay out of the alt text', () => {
+  const { ui, GalleryPicture } = compileGalleryPicture('/');
+  const caption = 's[first snow]s\ns[dec.4]s';
+  const parts = (props) =>
+    flat(
+      ui.render(() =>
+        GalleryPicture({ id: 837, src: '/p/garden.jpg', caption, ...props })
+      ).props.children
+    );
+  const [feed, media] = parts({ compact: true });
+  const text = feed.props.children;
+  assert.equal(text.type, 'rich-text');
+  assert.equal(text.props.children, caption);
+  assert.equal(text.props.contentType, 'picture');
+  assert.equal(text.props.contentId, 837);
+  // the fixed feed slot: RichText's own two-line limit, no second clamp
+  assert.equal(text.props.isPreview, true);
+  assert.equal(text.props.maxLines, 2);
+  assert.equal(media.props.children.props.alt, 'first snow\ndec.4');
+  const quoted = parts({ embedMode: 'inline', linked: false })[0].props.children;
+  assert.equal(quoted.type, 'rich-text');
+  assert.equal(quoted.props.isPreview, false);
+  assert.notEqual(quoted.props.section, text.props.section);
 });
 
 test('home feed panels clamp the photo at 520px and open the permalink', () => {

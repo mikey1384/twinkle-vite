@@ -48,6 +48,7 @@ import { useThemedCardVars } from '~/theme/hooks/useThemedCardVars';
 import {
   addCommasToNumber,
   getFileInfoFromFileName,
+  getPlainPreviewText,
   processInternalLink
 } from '~/helpers/stringHelpers';
 import { bodyClass, homeFeedSecretGuardBannerStyle } from './styles';
@@ -805,7 +806,7 @@ export default function Body({
       <div className="home-feed-card__picture-day-preview">
         <div className="home-feed-card__picture-day-frame">
           <img
-            alt={description || 'Picture Day picture'}
+            alt={getPlainPreviewText(description) || 'Picture Day picture'}
             className="home-feed-card__picture-day-image"
             decoding="async"
             loading="lazy"
@@ -821,11 +822,19 @@ export default function Body({
             ) : null}
           </span>
           {description ? (
-            <p
+            <RichText
               className={`home-feed-card__picture-day-prompt ${primaryPreviewTextClass}`}
+              contentId={contentId}
+              contentType={contentType}
+              isPreview
+              lineHeight={homeFeedPreviewLineHeight}
+              maxLines={7}
+              mobileMaxLines={2}
+              section="description"
+              theme={theme}
             >
               {description}
-            </p>
+            </RichText>
           ) : null}
         </div>
       </div>
@@ -1106,7 +1115,18 @@ export default function Body({
           <h3 className={primaryPreviewTextClass}>{linkTitle}</h3>
           {siteLabel ? <span>{siteLabel}</span> : null}
           {linkDescription ? (
-            <p className={primaryPreviewTextClass}>{linkDescription}</p>
+            <RichText
+              className={`home-feed-card__copy-text ${primaryPreviewTextClass}`}
+              contentId={contentId}
+              contentType={contentType}
+              isPreview
+              lineHeight={homeFeedPreviewLineHeight}
+              maxLines={2}
+              section="description"
+              theme={theme}
+            >
+              {linkDescription}
+            </RichText>
           ) : null}
         </div>
         <div className="home-feed-card__url-media">

@@ -8,9 +8,11 @@ import {
 import React, { useState } from 'react';
 import { css } from '@emotion/css';
 import { Link, useLocation } from 'react-router-dom';
+import RichText from '~/components/Texts/RichText';
 import MediaFrame from '~/components/MediaFrame';
 import ImageModal from '~/components/Modals/ImageModal';
 import { galleryPictureUrl } from '~/helpers/profileGalleryPicture';
+import { getPlainPreviewText } from '~/helpers/stringHelpers';
 import { mobileMaxWidth } from '~/constants/css';
 import {
   HOME_FEED_MARKDOWN_FONT_REM,
@@ -44,7 +46,7 @@ export default function GalleryPicture({
   const embedded = Boolean(embedMode);
   const onPermalink = !compact && !embedded && pathname === permalink;
   const imageSrc = galleryPictureUrl(src);
-  const alt = caption || 'Gallery picture';
+  const alt = getPlainPreviewText(caption) || 'Gallery picture';
   const frame = (
     <MediaFrame
       src={imageSrc}
@@ -64,7 +66,21 @@ export default function GalleryPicture({
       data-compact={compact}
       data-embedded={embedMode}
     >
-      {caption && <figcaption>{caption}</figcaption>}
+      {caption && (
+        <figcaption>
+          {/* feed slots are a fixed height: RichText itself stops at two lines */}
+          <RichText
+            contentId={id}
+            contentType="picture"
+            isPreview={compact}
+            lineHeight={embedded ? 1.25 : HOME_FEED_MARKDOWN_LINE_HEIGHT}
+            maxLines={compact ? 2 : 100}
+            section={embedded ? 'caption-embed' : 'caption'}
+          >
+            {caption}
+          </RichText>
+        </figcaption>
+      )}
       {onPermalink ? (
         <button
           type="button"
@@ -109,9 +125,6 @@ const figureClass = css`
     color: var(--tw-ink, #0f172a);
     font-size: ${HOME_FEED_MARKDOWN_FONT_REM.desktop}rem;
     font-weight: 400;
-    line-height: ${HOME_FEED_MARKDOWN_LINE_HEIGHT};
-    white-space: pre-wrap;
-    overflow-wrap: anywhere;
     @media (max-width: ${mobileMaxWidth}) {
       font-size: ${HOME_FEED_MARKDOWN_FONT_REM.mobile}rem;
     }
@@ -135,10 +148,6 @@ const figureClass = css`
     gap: 0.9rem;
     figcaption {
       flex-shrink: 0;
-      display: -webkit-box;
-      -webkit-line-clamp: 2;
-      -webkit-box-orient: vertical;
-      overflow: hidden;
     }
     > a,
     > div {

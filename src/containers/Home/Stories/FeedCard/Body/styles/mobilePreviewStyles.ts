@@ -438,8 +438,8 @@ export const mobilePreviewStyles = `
       .home-feed-card__video-copy h3 {
         font-size: max(1.8rem, 18px);
       }
-      .home-feed-card__url-copy p,
-      .home-feed-card__video-copy p {
+      .home-feed-card__url-copy .home-feed-card__copy-text,
+      .home-feed-card__video-copy .home-feed-card__copy-text {
         font-size: max(1.52rem, 15.2px);
       }
       .home-feed-card__url-thumb {

@@ -1340,19 +1340,7 @@ export const mainPreviewStyles = `
     white-space: nowrap;
   }
   .home-feed-card__picture-day-prompt {
-    display: -webkit-box;
-    margin: 0;
-    overflow: hidden;
     font-size: var(--home-feed-content-font-size);
-    line-height: 1.36;
-    text-overflow: ellipsis;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 7;
-  }
-  @media (max-width: ${mobileMaxWidth}) {
-    .home-feed-card__picture-day-prompt {
-      -webkit-line-clamp: 2;
-    }
   }
   /* Wins over the card's blanket mobile h3 rule so the prompt title keeps its
      place above the instructions text at every breakpoint. */
@@ -1571,15 +1559,10 @@ export const mainPreviewStyles = `
     ${embedCard}
     height: 100%;
   }
-  .home-feed-card__url-copy p,
-  .home-feed-card__video-copy p {
+  /* RichText owns the two-line limit */
+  .home-feed-card__copy-text {
     color: ${Color.darkGray()};
     font-size: var(--home-feed-content-font-size);
-    line-height: 1.34;
-    overflow: hidden;
-    display: -webkit-box;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
   }
     .home-feed-card__pass-preview {
       box-sizing: border-box;
@@ -1987,10 +1970,10 @@ export const mainPreviewStyles = `
   .home-feed-card__url-copy h3 {
     font-size: max(2.4rem, 24px);
   }
-  .home-feed-card__url-copy p {
+  .home-feed-card__url-copy .home-feed-card__copy-text {
     font-size: max(1.52rem, 15.2px);
   }
-  .home-feed-card__url-copy span {
+  .home-feed-card__url-copy > span {
     color: ${Color.logoBlue()};
     font-size: 1.1rem;
     font-weight: 800;

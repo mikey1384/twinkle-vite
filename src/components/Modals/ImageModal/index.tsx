@@ -10,7 +10,8 @@ import {
   exceedsCharLimit,
   stringIsEmpty,
   finalizeEmoji,
-  generateFileName
+  generateFileName,
+  getPlainPreviewText
 } from '~/helpers/stringHelpers';
 import { v1 as uuidv1 } from 'uuid';
 import type { UploadCompletionMeta } from '~/types';
@@ -275,7 +276,7 @@ export default function ImageModal({
           }}
         >
           <img
-            alt={altText || caption || fileName || 'Full-size image'}
+            alt={altText || getPlainPreviewText(caption) || fileName || 'Full-size image'}
             loading="lazy"
             style={{
               maxWidth: '100%',

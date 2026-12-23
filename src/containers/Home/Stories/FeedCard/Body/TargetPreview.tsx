@@ -19,7 +19,7 @@ import RichText from '~/components/Texts/RichText';
 import { homeFeedMarkdownPreviewClass } from '../helpers/typography';
 import { cloudFrontURL } from '~/constants/defaultValues';
 import DailyReflectionMetaBadges from '~/components/DailyReflectionMetaBadges';
-import { addCommasToNumber } from '~/helpers/stringHelpers';
+import { addCommasToNumber, getPlainPreviewText } from '~/helpers/stringHelpers';
 import { useThemedCardVars } from '~/theme/hooks/useThemedCardVars';
 import { isRenderableArenaChallenge } from '~/helpers/arenaChallengeCopy';
 import {
@@ -622,7 +622,7 @@ export default function TargetPreview({
           // Picture Day: the picture takes the question's place
           <div className="home-feed-card__target-daily-reflection-picture">
             <img
-              alt={answer || 'Picture Day picture'}
+              alt={getPlainPreviewText(answer) || 'Picture Day picture'}
               decoding="async"
               loading="lazy"
               src={`${cloudFrontURL}/${reflection.picturePath}`}

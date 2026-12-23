@@ -3,6 +3,7 @@ import ImageModal from '~/components/Modals/ImageModal';
 import { borderRadius, innerBorderRadius } from '~/constants/css';
 import { Link } from 'react-router-dom';
 import { galleryPictureUrl } from '~/helpers/profileGalleryPicture';
+import { getPlainPreviewText } from '~/helpers/stringHelpers';
 import { css } from '@emotion/css';
 import { useAppContext, useContentContext } from '~/contexts';
 import { useContentState } from '~/helpers/hooks';
@@ -26,6 +27,7 @@ export default function Frame({
     (v) => v.requestHelpers.updateUserPictureCaption
   );
   const imageUrl = galleryPictureUrl(picture?.src);
+  const captionText = getPlainPreviewText(picture?.caption);
   const [imageModalShown, setImageModalShown] = useState(false);
   // the gallery row's level on first paint, then the picture post's live
   // recommendation state: a higher-level recommender locks the caption
@@ -78,7 +80,7 @@ export default function Frame({
       {imageUrl && (
         <Link
           to={`/pictures/${picture.id}`}
-          aria-label={picture.caption || 'View gallery picture'}
+          aria-label={captionText || 'View gallery picture'}
           style={{
             position: 'absolute',
             inset: 0,
@@ -88,7 +90,7 @@ export default function Frame({
           }}
         >
           <img
-            alt={picture.caption || 'Gallery picture'}
+            alt={captionText || 'Gallery picture'}
             loading="lazy"
             draggable={false}
             style={{

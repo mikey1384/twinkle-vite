@@ -6,6 +6,7 @@ import React, {
   useState
 } from 'react';
 import VideoThumbImage from '~/components/VideoThumbImage';
+import RichText from '~/components/Texts/RichText';
 import Icon from '~/components/Icon';
 import { useKeyContext } from '~/contexts';
 import { videoRewardHash } from '~/constants/defaultValues';
@@ -95,9 +96,21 @@ export default function VideoPreview({
           </span>
         ) : null}
         {description ? (
-          <p className={isTarget ? undefined : primaryPreviewTextClass}>
+          <RichText
+            className={
+              isTarget
+                ? 'home-feed-card__target-subject-description'
+                : `home-feed-card__copy-text ${primaryPreviewTextClass}`
+            }
+            contentId={contentId}
+            contentType="video"
+            isPreview
+            lineHeight={1.34}
+            maxLines={2}
+            section="description"
+          >
             {description}
-          </p>
+          </RichText>
         ) : null}
       </div>
     </div>
