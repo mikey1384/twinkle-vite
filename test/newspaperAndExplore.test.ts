@@ -23,9 +23,16 @@ import {
 import {
   buildEditionShareText,
   findViewerMentions,
+  NEWSPAPER_TOP_ANCHOR_ID,
+  newspaperArrival,
+  newspaperEditionKey,
+  newspaperQuoteAnchorId,
+  newspaperStoryAnchorId,
   normalizeNewspaperEdition,
-  parseStoryTarget
+  parseStoryTarget,
+  requestedNewspaperEdition
 } from '../src/containers/Newspaper/helpers';
+import exploreReducer from '../src/contexts/Explore/reducer';
 import { getSpotlightItemTargetPath } from '../src/containers/Home/Stories/Featured/spotlightHighlights';
 import { getHomeFeedContentPath } from '../src/containers/Home/Stories/FeedCard/helpers/navigation';
 import {
@@ -160,12 +167,12 @@ test('analyticsEvents schemas avoid GA4_RESERVED_ATTRIBUTION_KEYS and validate n
     validateEvent('newspaper_story_open', {
       page_key: 'front',
       story_category: 'subject',
-      open_mode: 'drawer'
+      open_mode: 'route'
     }),
     {
       page_key: 'front',
       story_category: 'subject',
-      open_mode: 'drawer'
+      open_mode: 'route'
     }
   );
   assert.deepEqual(
@@ -240,20 +247,16 @@ test('Newspaper helpers normalize editions, find viewer mentions, build share te
   assert.equal(parseStoryTarget('/'), null);
   assert.equal(parseStoryTarget('https://www.twin-kle.com/'), null);
   assert.deepEqual(parseStoryTarget('/daily-reflections/8786'), {
-    mode: 'drawer',
-    contentType: 'dailyReflection',
-    contentId: 8786,
-    path: '/daily-reflections/8786'
+    path: '/daily-reflections/8786',
+    isPost: true
   });
   assert.deepEqual(parseStoryTarget('/subjects/1234'), {
-    mode: 'drawer',
-    contentType: 'subject',
-    contentId: 1234,
-    path: '/subjects/1234'
+    path: '/subjects/1234',
+    isPost: true
   });
   assert.deepEqual(parseStoryTarget('/app/363'), {
-    mode: 'route',
-    path: '/app/363'
+    path: '/app/363',
+    isPost: false
   });
 });
 
@@ -306,9 +309,89 @@ test('P0-2, P1-4, P2-11: newspaperEdition routes by dayIndex/deepPath, disables 
 
   assert.equal(parseStoryTarget('https://evil.example/subjects/1234'), null);
   assert.deepEqual(parseStoryTarget('https://www.twin-kle.com/subjects/1234'), {
-    mode: 'drawer',
-    contentType: 'subject',
-    contentId: 1234,
-    path: '/subjects/1234'
+    path: '/subjects/1234',
+    isPost: true
   });
+});
+
+test('a link that names a newspaper story opens the paper at that story', () => {
+  const story = (eventKey: string, x: any = {}) => ({
+    eventKey,
+    headline: eventKey,
+    url: '/subjects/1',
+    ...x
+  });
+  const edition = normalizeNewspaperEdition({
+    id: 1,
+    dayIndex: 5,
+    edition: {
+      pages: [
+        { key: 'front', lead: story('subject:1'), stories: [story('subject:2')] },
+        {
+          key: 'community',
+          stories: [
+            story('subject:3', { author: { userId: 7, username: 'turtle' } }),
+            story('subject:4', {
+              comments: [
+                { id: 8, userId: 9, username: 'ben', content: 'Hi' },
+                { id: 9, userId: 7, username: 'turtle', content: 'Me too' }
+              ]
+            })
+          ]
+        }
+      ]
+    }
+  });
+  const viewer = { userId: 7, username: 'turtle' };
+  const at = (search: string, who: any = viewer) =>
+    newspaperArrival(edition, search, who)?.primaryId;
+
+  assert.equal(at(''), undefined);
+  assert.equal(at('?page=community'), undefined);
+  assert.equal(newspaperArrival(null, '?story=subject:2', viewer), null);
+  assert.equal(at('?page=front&story=subject%3A2'), newspaperStoryAnchorId('subject:2'));
+  assert.equal(at('?page=community&focus=featured'), newspaperStoryAnchorId('subject:3'));
+  assert.equal(at('?page=community&focus=quoted'), newspaperQuoteAnchorId('subject:4', 9));
+  // Not in this edition, or not this reader's: the top of the paper.
+  assert.equal(at('?page=front&story=subject%3A99'), NEWSPAPER_TOP_ANCHOR_ID);
+  assert.equal(at('?page=community&focus=featured', { userId: 1 }), NEWSPAPER_TOP_ANCHOR_ID);
+});
+
+test('viewed newspaper editions are kept by viewer, day and run', () => {
+  const key = (path: string, search = '') => {
+    const { dayIndex, revision } = requestedNewspaperEdition(path, search);
+    return newspaperEditionKey(dayIndex, revision);
+  };
+  assert.equal(
+    new Set([
+      key('/newspaper'),
+      key('/newspaper/5'),
+      key('/newspaper/5', '?revision=1'),
+      key('/newspaper/5', '?revision=2'),
+      key('/newspaper/6')
+    ]).size,
+    5
+  );
+  assert.equal(key('/newspaper/5', '?page=front&story=subject:1'), key('/newspaper/5'));
+
+  let state: any = {};
+  const save = (viewerId: number, key: string, page: any) => {
+    state = exploreReducer(state, {
+      type: 'SAVE_NEWSPAPER_EDITION',
+      viewerId,
+      key,
+      page
+    });
+  };
+  save(7, 'a', { generationStatus: 'ready', poll: 1 });
+  save(7, 'a', { poll: 2 });
+  assert.deepEqual(state.newspaper.editions.a, {
+    generationStatus: 'ready',
+    poll: 2
+  });
+  for (const next of ['b', 'c', 'd', 'e']) save(7, next, {});
+  assert.deepEqual(Object.keys(state.newspaper.editions), ['b', 'c', 'd', 'e']);
+  // Another account starts with nothing of this one's.
+  save(8, 'a', {});
+  assert.deepEqual(state.newspaper, { viewerId: 8, editions: { a: {} } });
 });

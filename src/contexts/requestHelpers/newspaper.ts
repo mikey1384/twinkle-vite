@@ -63,14 +63,10 @@ export default function newspaperRequestHelpers({
       }
     },
 
-    async generateNewspaperEdition({
-      refresh = false
-    }: {
-      refresh?: boolean;
-    } = {}) {
+    async generateNewspaperEdition() {
       const { data } = await request.post(
         `${URL}/newspaper/generate`,
-        { refresh },
+        { refresh: false },
         auth()
       );
       return data;

@@ -1,8 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Link,
   useLocation,
   useNavigate,
-  useParams,
   useSearchParams
 } from 'react-router-dom';
 import { css } from '@emotion/css';
@@ -11,7 +11,8 @@ import Icon from '~/components/Icon';
 import Loading from '~/components/Loading';
 import RichText from '~/components/Texts/RichText';
 import { mobileMaxWidth, tabletMaxWidth } from '~/constants/css';
-import { useAppContext, useKeyContext } from '~/contexts';
+import { useAppContext, useExploreContext, useKeyContext } from '~/contexts';
+import type { SavedNewspaperEdition } from '~/contexts/Explore/savedNewspaper';
 import { trackEvent } from '~/helpers/analytics';
 import {
   isAnalyticsForegroundActive,
@@ -19,15 +20,15 @@ import {
 } from '~/helpers/analyticsActivity';
 import { reportFeatureHealth } from '~/helpers/featureHealthBeacon';
 import { saveScrollAnchorForElement } from '~/helpers/hooks/useScrollAnchorRestoration';
+import { resolveNewspaperNotificationTarget } from '~/helpers/newspaperLinks';
 import {
-  newspaperStoryKey,
-  resolveNewspaperNotificationTarget
-} from '~/helpers/newspaperLinks';
+  cancelScrollAnchorRestores,
+  releaseScrollAnchorTopPin
+} from '~/helpers/scrollAnchorRestorationCoordinator';
 import AlertPreferencesBar from './AlertPreferencesBar';
 import ArchiveDrawer from './ArchiveDrawer';
 import DailyPollCard, { type NewspaperPollData } from './DailyPollCard';
 import EditionComments from './EditionComments';
-import StoryDrawer from './StoryDrawer';
 import {
   NewspaperMasthead,
   newsprintClass,
@@ -39,18 +40,22 @@ import {
 import {
   buildEditionShareText,
   CATEGORY_LABELS,
+  findNewspaperPage,
   findViewerMentions,
   formatCoverageWindow,
   formatPrintTimestamp,
   formatUtcDateKey,
   isCommentByViewer,
   isStoryByViewer,
+  NEWSPAPER_TOP_ANCHOR_ID,
+  newspaperEditionKey,
+  newspaperQuoteAnchorId,
+  newspaperStoryAnchorId,
   normalizeNewspaperEdition,
   normalizeTelemetryPageKey,
   normalizeTelemetryStoryCategory,
   parseStoryTarget,
-  type NormalizedNewspaperEdition,
-  type NormalizedNewspaperPage,
+  requestedNewspaperEdition,
   type NormalizedNewspaperStory
 } from './helpers';
 
@@ -101,6 +106,12 @@ const toolbarClass = css`
   position: relative;
   @media (max-width: ${mobileMaxWidth}) {
     gap: 0 0.75rem;
+  }
+  /* The narrowest phones keep all four tools on one row. */
+  @container (max-width: 320px) {
+    .response-word {
+      display: none;
+    }
   }
 `;
 
@@ -199,7 +210,8 @@ const editorsNoteClass = css`
   }
 `;
 
-const mentionBannerClass = css`
+// One quiet line of the paper: your mentions, a day's runs, the way back.
+const noticeLineClass = css`
   display: flex;
   align-items: center;
   justify-content: center;
@@ -236,19 +248,14 @@ const pressBannerClass = css`
   }
 `;
 
-const revisionBarClass = css`
-  padding: 10px 26px;
-  border-bottom: 1px solid var(--tw-line, #e2e8f0);
-  background: #f8fafc;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
+const runsLineClass = css`
+  ${noticeLineClass}
   flex-wrap: wrap;
-  gap: 10px;
-  font-size: 12.5px;
-  color: #475569;
-  @media (max-width: ${mobileMaxWidth}) {
-    padding: 10px 16px;
+  row-gap: 0.4rem;
+  & > div {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
   }
 `;
 
@@ -544,11 +551,13 @@ function StoryArtwork({
 
 type OpenStory = (story: NormalizedNewspaperStory, el: HTMLElement) => void;
 
-// One target per story, both on the edition cover and inside the paper. Keep
-// the native button available for keyboard access and let readers tap the text.
+// One target per story, both on the edition cover and inside the paper: the
+// story's own page. The link serves the keyboard and a new tab; readers can
+// also tap the text.
 function storySource(
   story: NormalizedNewspaperStory | null,
-  onOpenStory: OpenStory
+  onOpenStory: OpenStory,
+  onVisitStory: OpenStory
 ) {
   const target = story && parseStoryTarget(story.url);
   if (!story || !target) return null;
@@ -571,14 +580,14 @@ function storySource(
       onOpenStory(story, event.currentTarget);
     },
     action: (
-      <button
-        type="button"
+      <Link
+        to={target.path}
         className={sourceButtonClass}
-        onClick={(event) => onOpenStory(story, event.currentTarget)}
+        onClick={(event) => onVisitStory(story, event.currentTarget)}
       >
-        {target.mode === 'drawer' ? 'Read original post' : 'Open on Twinkle'}
+        {target.isPost ? 'Read original post' : 'Open on Twinkle'}
         <Icon icon="arrow-right" />
-      </button>
+      </Link>
     )
   };
 }
@@ -587,21 +596,24 @@ function StoryCard({
   story,
   viewer,
   isLead = false,
-  onOpenStory
+  onOpenStory,
+  onVisitStory
 }: {
   story: NormalizedNewspaperStory;
   viewer: { userId?: number | null; username?: string | null };
   isLead?: boolean;
   onOpenStory: OpenStory;
+  onVisitStory: OpenStory;
 }) {
   const yours = isStoryByViewer(story, viewer);
-  const source = storySource(story, onOpenStory);
+  const source = storySource(story, onOpenStory, onVisitStory);
   const kicker = CATEGORY_LABELS[story.category] || 'Twinkle Story';
 
   return (
     <article
       className={`${storyCardClass} ${yours ? 'story-yours' : ''} ${source ? sourceClass : ''}`}
       data-story-key={story.key}
+      data-scroll-anchor-id={newspaperStoryAnchorId(story.key)}
       data-lead={isLead}
       onClick={source?.onClick}
     >
@@ -668,6 +680,9 @@ function StoryCard({
               <div
                 key={c.id}
                 className={mine ? 'quoted-comment-yours' : undefined}
+                data-scroll-anchor-id={
+                  mine ? newspaperQuoteAnchorId(story.key, c.id) : undefined
+                }
                 style={{ lineHeight: 1.45 }}
               >
                 <strong style={{ color: '#0f172a' }}>@{c.username}</strong>
@@ -684,8 +699,11 @@ function StoryCard({
   );
 }
 
+function toDayIndex(value: unknown) {
+  return Number.isInteger(Number(value)) ? Number(value) : null;
+}
+
 export default function Newspaper() {
-  const { dayIndex: dayIndexParam } = useParams<{ dayIndex?: string }>();
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
   const location = useLocation();
@@ -705,41 +723,39 @@ export default function Newspaper() {
     (v) => v.requestHelpers.loadBuildAppNotificationLaunchTarget
   );
 
-  const requestedDayIndex =
-    dayIndexParam != null && /^\d+$/.test(dayIndexParam)
-      ? Number(dayIndexParam)
-      : null;
-  const requestedRevision =
-    searchParams.get('revision') && /^\d+$/.test(searchParams.get('revision')!)
-      ? Number(searchParams.get('revision'))
-      : null;
+  const { dayIndex: requestedDayIndex, revision: requestedRevision } =
+    requestedNewspaperEdition(location.pathname, location.search);
   const requestedPage = searchParams.get('page') || '';
   const requestedArchive = searchParams.get('archive') === '1';
-  const requestedFocus = searchParams.get('focus') || '';
-  const requestedStory = newspaperStoryKey(searchParams.get('story'));
   const requestedNotificationId =
     searchParams.get('notificationId') &&
     /^\d+$/.test(searchParams.get('notificationId')!)
       ? Number(searchParams.get('notificationId'))
       : null;
 
-  const [loading, setLoading] = useState(true);
+  const viewerId = Number(userId || 0);
+  const editionKey = newspaperEditionKey(requestedDayIndex, requestedRevision);
+  // The edition lives with Explore's other pages, so a reader who comes back
+  // sees it at once and the page's scroll position has something to return to.
+  const saved: SavedNewspaperEdition | undefined = useExploreContext((v) =>
+    v.state.newspaper?.viewerId === viewerId
+      ? v.state.newspaper.editions[editionKey]
+      : undefined
+  );
+  const onSaveNewspaperEdition = useExploreContext(
+    (v) => v.actions.onSaveNewspaperEdition
+  );
+  const edition = saved?.edition ?? null;
+  const revisions = saved?.revisions ?? [];
+  const todayDayIndex = saved?.todayDayIndex ?? null;
+  const generationStatus = saved?.generationStatus ?? 'ready';
+  const selectedRevisionNumber = saved?.selectedRevisionNumber ?? null;
+  const poll: NewspaperPollData | null = saved?.poll ?? null;
+
   const [errorText, setErrorText] = useState('');
-  const [todayDayIndex, setTodayDayIndex] = useState<number | null>(null);
-  const [generationStatus, setGenerationStatus] = useState<string>('ready');
-  const [canRefresh, setCanRefresh] = useState(false);
-  const [edition, setEdition] = useState<NormalizedNewspaperEdition | null>(null);
-  const [revisions, setRevisions] = useState<any[]>([]);
-  const [selectedRevisionNumber, setSelectedRevisionNumber] = useState<number | null>(null);
-  const [poll, setPoll] = useState<NewspaperPollData | null>(null);
-  const [liveCommentCount, setLiveCommentCount] = useState<number>(0);
+  const [liveCommentCount, setLiveCommentCount] = useState<number | null>(null);
+  const responseCount = liveCommentCount ?? edition?.commentCount ?? 0;
   const [archiveOpen, setArchiveOpen] = useState(requestedArchive);
-  const [drawerTarget, setDrawerTarget] = useState<{
-    contentType: 'subject' | 'dailyReflection' | 'video' | 'url';
-    contentId: number;
-    path: string;
-    headline?: string;
-  } | null>(null);
   const [generatingBusy, setGeneratingBusy] = useState(false);
   const [shareFeedback, setShareFeedback] = useState('');
   const [manualShareText, setManualShareText] = useState('');
@@ -804,13 +820,14 @@ export default function Newspaper() {
     if (requestedArchive) setArchiveOpen(true);
   }, [requestedArchive]);
 
+  function saveEdition(page: Partial<SavedNewspaperEdition>) {
+    onSaveNewspaperEdition({ viewerId, key: editionKey, page });
+  }
+
   const loadCurrentOrArchive = useCallback(
     async ({ silent = false }: { silent?: boolean } = {}) => {
       const seq = ++loadSeqRef.current;
-      if (!silent) {
-        setLoading(true);
-        setErrorText('');
-      }
+      if (!silent) setErrorText('');
       try {
         if (requestedDayIndex != null) {
           const data = await getNewspaperEdition({
@@ -819,76 +836,75 @@ export default function Newspaper() {
           });
           if (seq !== loadSeqRef.current) return;
           const normalized = normalizeNewspaperEdition(data?.edition);
-          if (Number.isInteger(Number(data?.todayDayIndex))) {
-            setTodayDayIndex(Number(data.todayDayIndex));
-          }
-          setEdition(normalized);
-          setRevisions(Array.isArray(data?.revisions) ? data.revisions : []);
-          setSelectedRevisionNumber(
-            data?.selectedRevisionNumber ?? normalized?.revisionNumber ?? null
-          );
-          setCanRefresh(Boolean(data?.canRefresh));
-          setPoll(data?.poll ?? null);
-          setLiveCommentCount(normalized?.commentCount ?? 0);
-          setGenerationStatus('ready');
+          saveEdition({
+            edition: normalized,
+            todayDayIndex: toDayIndex(data?.todayDayIndex),
+            generationStatus: 'ready',
+            revisions: Array.isArray(data?.revisions) ? data.revisions : [],
+            selectedRevisionNumber:
+              data?.selectedRevisionNumber ?? normalized?.revisionNumber ?? null,
+            poll: data?.poll ?? null
+          });
         } else {
           const data = await getNewspaperCurrent();
           if (seq !== loadSeqRef.current) return;
           const normalized = normalizeNewspaperEdition(data?.edition);
-          setTodayDayIndex(
-            Number.isInteger(Number(data?.dayIndex))
-              ? Number(data.dayIndex)
-              : null
-          );
-          setGenerationStatus(String(data?.generationStatus || 'available'));
-          setCanRefresh(Boolean(data?.canRefresh));
-          setEdition(normalized);
-          setPoll(data?.poll ?? null);
-          setLiveCommentCount(normalized?.commentCount ?? 0);
-          if (normalized && normalized.revisionCount > 1) {
-            getNewspaperEdition({
-              dayIndex: normalized.dayIndex,
-              revisionNumber: requestedRevision,
-              includeYesterday: true
-            })
-              .then((revData: any) => {
-                if (seq !== loadSeqRef.current) return;
-                if (Array.isArray(revData?.revisions)) {
-                  setRevisions(revData.revisions);
-                }
-                if (requestedRevision && revData?.edition) {
-                  setEdition(normalizeNewspaperEdition(revData.edition));
-                  setSelectedRevisionNumber(revData.selectedRevisionNumber ?? null);
-                } else {
-                  setSelectedRevisionNumber(normalized.revisionNumber);
-                }
-              })
-              .catch(() => {});
-          } else {
-            setRevisions([]);
-            setSelectedRevisionNumber(normalized?.revisionNumber ?? null);
+          const current = {
+            edition: normalized,
+            todayDayIndex: toDayIndex(data?.dayIndex),
+            generationStatus: String(data?.generationStatus || 'available'),
+            selectedRevisionNumber: normalized?.revisionNumber ?? null,
+            poll: data?.poll ?? null
+          };
+          if (!normalized || normalized.revisionCount <= 1) {
+            saveEdition({ ...current, revisions: [] });
+            return;
           }
+          // The runs arrive a moment later. A requested run is shown only
+          // once it is here, never the newest one in its place.
+          if (!requestedRevision) saveEdition(current);
+          const runs = await getNewspaperEdition({
+            dayIndex: normalized.dayIndex,
+            revisionNumber: requestedRevision,
+            includeYesterday: true
+          }).catch(() => null);
+          if (seq !== loadSeqRef.current) return;
+          const run =
+            requestedRevision && normalizeNewspaperEdition(runs?.edition);
+          saveEdition({
+            ...current,
+            ...(run
+              ? {
+                  edition: run,
+                  selectedRevisionNumber: runs.selectedRevisionNumber ?? null
+                }
+              : {}),
+            ...(Array.isArray(runs?.revisions)
+              ? { revisions: runs.revisions }
+              : {})
+          });
         }
       } catch (err: any) {
-        if (seq !== loadSeqRef.current) return;
+        if (seq !== loadSeqRef.current || silent) return;
         setErrorText(
           err?.response?.data?.error ||
             'Could not load Twinkle Newspaper right now. Please try again.'
         );
-      } finally {
-        if (seq === loadSeqRef.current && !silent) {
-          setLoading(false);
-        }
       }
     },
-    // Only the requested edition and revision identify this loader.
+    // Only the viewer and the requested edition identify this loader.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [requestedDayIndex, requestedRevision]
+    [requestedDayIndex, requestedRevision, viewerId]
   );
 
+  // Coming back to an edition already on screen only refreshes it quietly.
   useEffect(() => {
-    void loadCurrentOrArchive();
-  }, [loadCurrentOrArchive, userId]);
+    void loadCurrentOrArchive({ silent: Boolean(saved) });
+    return () => {
+      loadSeqRef.current += 1;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loadCurrentOrArchive]);
 
   // 5s polling (max 36) when today's edition is pending or generating.
   useEffect(() => {
@@ -910,14 +926,10 @@ export default function Newspaper() {
     return () => window.clearInterval(timer);
   }, [generationStatus, loadCurrentOrArchive, requestedDayIndex]);
 
-  const activePage: NormalizedNewspaperPage | null = useMemo(() => {
-    if (!edition?.pages?.length) return null;
-    if (requestedPage) {
-      const match = edition.pages.find((p) => p.key === requestedPage);
-      if (match) return match;
-    }
-    return edition.pages[0];
-  }, [edition, requestedPage]);
+  const activePage = useMemo(
+    () => findNewspaperPage(edition, requestedPage),
+    [edition, requestedPage]
+  );
 
   const activePageIndex = useMemo(() => {
     if (!edition?.pages?.length || !activePage) return 0;
@@ -926,23 +938,6 @@ export default function Newspaper() {
       edition.pages.findIndex((p) => p.key === activePage.key)
     );
   }, [activePage, edition]);
-
-  // A post's credit points at the same story for every reader. Notification
-  // links without a story key still focus the signed-in reader's own mention.
-  useEffect(() => {
-    if (!edition || (!requestedStory && !requestedFocus)) return;
-    // The full post can also be open inside this very edition's drawer.
-    if (requestedStory) setDrawerTarget(null);
-    const selector = requestedStory
-      ? `[data-story-key="${CSS.escape(requestedStory)}"]`
-      : requestedFocus === 'quoted'
-        ? '.quoted-comment-yours'
-        : '.story-yours';
-    const el = document.querySelector(selector);
-    if (el) {
-      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    }
-  }, [activePage?.key, edition, location.key, requestedFocus, requestedStory]);
 
   // Keep the active section visible on mobile and offer a tap alternative to swiping.
   useEffect(() => {
@@ -1016,13 +1011,18 @@ export default function Newspaper() {
   );
 
   const frontLead = edition?.pages.find((page) => page.key === 'front')?.lead;
-  const coverSource = storySource(frontLead ?? null, handleOpenStory);
+  const coverSource = storySource(
+    frontLead ?? null,
+    handleOpenStory,
+    handleVisitStory
+  );
 
-  function selectPage(pageKey: string) {
+  function selectPage(pageKey: string, focus?: 'featured' | 'quoted') {
     const next = new URLSearchParams(searchParams);
     if (pageKey === 'front') next.delete('page');
     else next.set('page', pageKey);
-    next.delete('focus');
+    if (focus) next.set('focus', focus);
+    else next.delete('focus');
     next.delete('story');
     setSearchParams(next, { replace: false });
     reportFeatureHealth({
@@ -1050,12 +1050,12 @@ export default function Newspaper() {
     });
   }
 
-  function handleOpenStory(
+  // The story opens on its own page. Saving its place first is what lets Back
+  // return to this very story.
+  function handleVisitStory(
     story: NormalizedNewspaperStory,
-    triggerEl: HTMLElement | null
+    triggerEl: HTMLElement
   ) {
-    const target = parseStoryTarget(story.url);
-    if (!target) return;
     reportFeatureHealth({
       feature: 'explore_engagement',
       outcome: 'newspaper_action',
@@ -1065,28 +1065,30 @@ export default function Newspaper() {
     trackEvent('newspaper_story_open', {
       page_key: normalizeTelemetryPageKey(story.pageKey),
       story_category: normalizeTelemetryStoryCategory(story.category),
-      open_mode: target.mode
+      open_mode: 'route'
     });
-    if (target.mode === 'drawer') {
-      setDrawerTarget({
-        contentType: target.contentType,
-        contentId: target.contentId,
-        path: target.path,
-        headline: story.headline
-      });
-    } else {
-      if (triggerEl) saveScrollAnchorForElement(triggerEl);
-      navigate(target.path);
-    }
+    saveScrollAnchorForElement(triggerEl);
   }
 
-  async function handleGenerate(refresh: boolean) {
+  function handleOpenStory(
+    story: NormalizedNewspaperStory,
+    triggerEl: HTMLElement
+  ) {
+    const target = parseStoryTarget(story.url);
+    if (!target) return;
+    handleVisitStory(story, triggerEl);
+    navigate(target.path);
+  }
+
+  async function handleGenerate() {
     if (generatingBusy || !userId) return;
     setGeneratingBusy(true);
     setErrorText('');
     try {
-      const res = await generateNewspaperEdition({ refresh });
-      setGenerationStatus(String(res?.generationStatus || 'generating'));
+      const res = await generateNewspaperEdition();
+      saveEdition({
+        generationStatus: String(res?.generationStatus || 'generating')
+      });
       reportFeatureHealth({
         feature: 'explore_engagement',
         outcome: 'newspaper_action',
@@ -1132,18 +1134,25 @@ export default function Newspaper() {
       detail: 'mention_jump',
       attemptKey: `mention:${mentions.firstMatch.storyKey}`
     });
-    const jump = () => {
-      const el = document.querySelector(
-        `[data-story-key="${CSS.escape(mentions.firstMatch!.storyKey)}"]`
-      );
-      el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    };
-    if (activePage?.key !== mentions.firstMatch.pageKey) {
-      selectPage(mentions.firstMatch.pageKey);
-      window.setTimeout(jump, 120);
-    } else {
-      jump();
+    const { kind, pageKey, storyKey } = mentions.firstMatch;
+    if (activePage?.key !== pageKey) {
+      // Opens that page at the mention, like a notification link.
+      selectPage(pageKey, kind === 'comment' ? 'quoted' : 'featured');
+      return;
     }
+    scrollToElement(
+      document.querySelector(`[data-story-key="${CSS.escape(storyKey)}"]`),
+      'center'
+    );
+  }
+
+  function scrollToElement(
+    el: Element | null,
+    block: ScrollLogicalPosition
+  ) {
+    cancelScrollAnchorRestores();
+    releaseScrollAnchorTopPin();
+    el?.scrollIntoView({ behavior: 'smooth', block });
   }
 
   function handleJumpToComments() {
@@ -1153,9 +1162,7 @@ export default function Newspaper() {
       detail: 'comment_jump',
       attemptKey: `comments:${Date.now()}`
     });
-    document
-      .getElementById('newspaper-comments')
-      ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    scrollToElement(document.getElementById('newspaper-comments'), 'start');
   }
 
   function handleOpenArchive() {
@@ -1172,7 +1179,7 @@ export default function Newspaper() {
     });
   }
 
-  if (loading && !edition) {
+  if (!saved && !errorText) {
     return (
       <div style={{ padding: '48px 0' }}>
         <Loading text="Opening Twinkle Newspaper..." />
@@ -1184,14 +1191,17 @@ export default function Newspaper() {
     <ErrorBoundary componentPath="Newspaper">
       <div className={containerClass} data-testid="newspaper-view">
         <div className={newsprintClass}>
-          <header className={mastheadClass}>
+          <header
+            className={mastheadClass}
+            data-scroll-anchor-id={NEWSPAPER_TOP_ANCHOR_ID}
+          >
             <NewspaperMasthead
               title={edition?.masthead.brandTitle}
               motto={edition?.masthead.motto}
               date={edition?.dateKey ? formatUtcDateKey(edition.dateKey) : undefined}
               details={edition && (
                 <>
-                  {requestedDayIndex != null ? 'Archive · ' : ''}Edition #{edition.dayIndex} ·{' '}
+                  {isTodayEdition ? '' : 'Archive · '}Edition #{edition.dayIndex} ·{' '}
                   {edition.allStories.length} {edition.allStories.length === 1 ? 'story' : 'stories'}
                 </>
               )}
@@ -1201,12 +1211,17 @@ export default function Newspaper() {
                 <button
                   type="button"
                   className={utilityClass}
+                  aria-label={`${responseCount} ${
+                    responseCount === 1 ? 'response' : 'responses'
+                  }`}
                   onClick={handleJumpToComments}
                 >
                   <Icon icon="comments" style={{ color: 'var(--tw-accent-ink, #475569)' }} />
                   <span>
-                    {liveCommentCount}{' '}
-                    {liveCommentCount === 1 ? 'response' : 'responses'}
+                    {responseCount}
+                    <span className="response-word">
+                      {responseCount === 1 ? ' response' : ' responses'}
+                    </span>
                   </span>
                 </button>
               ) : null}
@@ -1229,27 +1244,6 @@ export default function Newspaper() {
                 </button>
               ) : null}
               <AlertPreferencesBar buttonClassName={utilityClass} />
-              {canRefresh && isTodayEdition ? (
-                <button
-                  type="button"
-                  className={utilityClass}
-                  disabled={
-                    generatingBusy ||
-                    generationStatus === 'pending' ||
-                    generationStatus === 'generating'
-                  }
-                  onClick={() => handleGenerate(true)}
-                >
-                  <Icon icon="redo" />
-                  <span>
-                    {generatingBusy ||
-                    generationStatus === 'pending' ||
-                    generationStatus === 'generating'
-                      ? 'Printing…'
-                      : 'Regenerate today’s edition'}
-                  </span>
-                </button>
-              ) : null}
             </div>
 
             {manualShareText ? (
@@ -1325,79 +1319,75 @@ export default function Newspaper() {
                 type="button"
                 className={primaryBtnClass}
                 disabled={generatingBusy}
-                onClick={() => handleGenerate(false)}
+                onClick={handleGenerate}
               >
                 {generatingBusy ? 'Starting…' : 'Print today’s edition'}
               </button>
             </div>
           ) : null}
 
-          {requestedDayIndex != null || (revisions.length > 1 && edition) ? (
-            <div className={revisionBarClass}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                {edition ? (
-                  <span>
-                    Press run {selectedRevisionNumber || edition.revisionNumber}{' '}
-                    of {edition.revisionCount}
-                    {edition.generatedAt
-                      ? ` · Printed ${formatPrintTimestamp(edition.generatedAt)}`
-                      : ''}
-                  </span>
-                ) : null}
-                {revisions.length > 1
-                  ? revisions.map((rev) => {
-                      const active =
-                        Number(rev.revisionNumber) ===
-                        Number(
-                          selectedRevisionNumber || edition?.revisionNumber
-                        );
-                      return (
-                        <button
-                          key={rev.revisionNumber}
-                          type="button"
-                          className={runChipClass}
-                          onClick={() =>
-                            handleSelectRevision(Number(rev.revisionNumber))
-                          }
-                          style={{
-                            background: active
-                              ? 'var(--tw-accent, #418ceb)'
-                              : 'var(--tw-surface, #ffffff)',
-                            borderColor: active
-                              ? 'var(--tw-accent-lip, #2b63a3)'
-                              : 'var(--tw-line, #cbd5e1)',
-                            color: active
-                              ? 'var(--tw-accent-fg, #ffffff)'
-                              : '#334155'
-                          }}
-                        >
-                          Run {rev.revisionNumber}
-                        </button>
-                      );
-                    })
-                  : null}
+          {edition && revisions.length > 1 ? (
+            <div className={runsLineClass} data-testid="newspaper-runs">
+              <span>
+                Press run {selectedRevisionNumber || edition.revisionNumber} of{' '}
+                {edition.revisionCount}
+                {edition.generatedAt
+                  ? ` · Printed ${formatPrintTimestamp(edition.generatedAt)}`
+                  : ''}
+              </span>
+              <div>
+                {revisions.map((rev) => {
+                  const active =
+                    Number(rev.revisionNumber) ===
+                    Number(selectedRevisionNumber || edition.revisionNumber);
+                  return (
+                    <button
+                      key={rev.revisionNumber}
+                      type="button"
+                      className={runChipClass}
+                      aria-pressed={active}
+                      onClick={() =>
+                        handleSelectRevision(Number(rev.revisionNumber))
+                      }
+                      style={{
+                        background: active
+                          ? 'var(--tw-accent, #418ceb)'
+                          : 'var(--tw-surface, #ffffff)',
+                        borderColor: active
+                          ? 'var(--tw-accent-lip, #2b63a3)'
+                          : 'var(--tw-line, #cbd5e1)',
+                        color: active ? 'var(--tw-accent-fg, #ffffff)' : '#334155'
+                      }}
+                    >
+                      Run {rev.revisionNumber}
+                    </button>
+                  );
+                })}
               </div>
-              {requestedDayIndex != null ? (
-                <button
-                  type="button"
-                  className={toolBtnClass}
-                  style={{ height: '30px', fontSize: '12.5px' }}
-                  onClick={() => {
-                    trackEvent('newspaper_archive_open', {
-                      action: 'back_to_today',
-                      day_index: todayDayIndex ?? 0
-                    });
-                    navigate('/newspaper');
-                  }}
-                >
-                  Back to today
-                </button>
-              ) : null}
+            </div>
+          ) : null}
+
+          {requestedDayIndex != null && !isTodayEdition ? (
+            <div className={noticeLineClass}>
+              {edition ? <span>You’re reading a past edition.</span> : null}
+              <button
+                type="button"
+                className={utilityClass}
+                onClick={() => {
+                  trackEvent('newspaper_archive_open', {
+                    action: 'back_to_today',
+                    day_index: todayDayIndex ?? 0
+                  });
+                  navigate('/newspaper');
+                }}
+              >
+                Back to today
+              </button>
             </div>
           ) : null}
 
           {mentions.firstMatch ? (
-            <div className={mentionBannerClass} data-testid="newspaper-mention-banner">
+            <div className={noticeLineClass} data-testid="newspaper-mention-banner">
               <span>
                 <Icon icon="sparkles" /> You’re in this edition!{' '}
                 {[
@@ -1428,7 +1418,10 @@ export default function Newspaper() {
 
           {edition ? (
             <>
-              <div className={editionHeadlineBlockClass}>
+              <div
+                className={editionHeadlineBlockClass}
+                data-scroll-anchor-id="newspaper:cover"
+              >
                 <div
                   className={coverSource ? sourceClass : undefined}
                   onClick={coverSource?.onClick}
@@ -1499,6 +1492,7 @@ export default function Newspaper() {
                             viewer={viewer}
                             isLead
                             onOpenStory={handleOpenStory}
+                            onVisitStory={handleVisitStory}
                           />
                         ) : null}
 
@@ -1511,6 +1505,7 @@ export default function Newspaper() {
                                 story={story}
                                 viewer={viewer}
                                 onOpenStory={handleOpenStory}
+                                onVisitStory={handleVisitStory}
                               />
                             ))}
                             {activePage.stories.slice(0, 2).map((story) => (
@@ -1519,6 +1514,7 @@ export default function Newspaper() {
                                 story={story}
                                 viewer={viewer}
                                 onOpenStory={handleOpenStory}
+                                onVisitStory={handleVisitStory}
                               />
                             ))}
                           </aside>
@@ -1533,6 +1529,7 @@ export default function Newspaper() {
                               story={story}
                               viewer={viewer}
                               onOpenStory={handleOpenStory}
+                              onVisitStory={handleVisitStory}
                             />
                           ))}
                         </div>
@@ -1546,6 +1543,7 @@ export default function Newspaper() {
                           viewer={viewer}
                           isLead
                           onOpenStory={handleOpenStory}
+                          onVisitStory={handleVisitStory}
                         />
                       ) : null}
                       {activePage.announcements.length > 0 ||
@@ -1560,6 +1558,7 @@ export default function Newspaper() {
                               story={story}
                               viewer={viewer}
                               onOpenStory={handleOpenStory}
+                              onVisitStory={handleVisitStory}
                             />
                           ))}
                         </div>
@@ -1626,7 +1625,7 @@ export default function Newspaper() {
             key={edition.id}
             poll={poll}
             isToday={isTodayEdition}
-            onPollChange={(nextPoll) => setPoll(nextPoll)}
+            onPollChange={(nextPoll) => saveEdition({ poll: nextPoll })}
           />
         ) : null}
 
@@ -1655,11 +1654,6 @@ export default function Newspaper() {
             });
             navigate(`/newspaper/${dayIndex}`);
           }}
-        />
-
-        <StoryDrawer
-          target={drawerTarget}
-          onClose={() => setDrawerTarget(null)}
         />
       </div>
     </ErrorBoundary>

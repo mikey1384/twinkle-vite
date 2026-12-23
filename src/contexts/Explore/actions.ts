@@ -1,4 +1,5 @@
 import { Dispatch } from '~/types';
+import type { SavedNewspaperEdition } from './savedNewspaper';
 
 export default function ExploreActions(dispatch: Dispatch) {
   return {
@@ -7,6 +8,14 @@ export default function ExploreActions(dispatch: Dispatch) {
     },
     onSaveReflectionPage(page: { viewerId: number; feeds: any[]; loadMoreButton: boolean; nextCursor: unknown }) {
       dispatch({ type: 'SAVE_REFLECTION_PAGE', page });
+    },
+    // One newspaper edition as last shown; `page` may hold only what changed.
+    onSaveNewspaperEdition(saved: {
+      viewerId: number;
+      key: string;
+      page: Partial<SavedNewspaperEdition>;
+    }) {
+      dispatch({ type: 'SAVE_NEWSPAPER_EDITION', ...saved });
     },
     // Discover: a new snapshot for this viewer (reset: true starts over).
     onPatchDiscover({

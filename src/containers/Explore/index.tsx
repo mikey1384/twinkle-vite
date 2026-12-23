@@ -5,6 +5,13 @@ import {
 } from './AICards/searchFilterUtils';
 import { parseTradeSearchParams } from './Trade/queryParams';
 import { isSavedAICardsView } from '~/contexts/Explore/savedAICards';
+import type { SavedNewspaperEdition } from '~/contexts/Explore/savedNewspaper';
+import {
+  newspaperArrival,
+  newspaperEditionKey,
+  requestedNewspaperEdition
+} from '~/containers/Newspaper/helpers';
+import { useAppNavigationType } from '~/helpers/hooks/useAppNavigationType';
 import type { ExploreCategory } from '~/helpers/exploreNav';
 import React, { useEffect, useMemo, useRef } from 'react';
 import { css } from '@emotion/css';
@@ -15,7 +22,10 @@ import DisplayedContent from './DisplayedContent';
 import ErrorBoundary from '~/components/ErrorBoundary';
 import Search from './Search';
 import Categories from './Categories';
-import { useScrollAnchorRestoration } from '~/helpers/hooks/useScrollAnchorRestoration';
+import {
+  getSavedScrollAnchor,
+  useScrollAnchorRestoration
+} from '~/helpers/hooks/useScrollAnchorRestoration';
 
 const pageShellClass = css`
   width: 100%;
@@ -42,6 +52,7 @@ export default function Explore({ category }: { category: ExploreCategory }) {
   const searchText = useExploreContext((v) => v.state.search.searchText);
   const onSetPrevUserId = useExploreContext((v) => v.actions.onSetPrevUserId);
   const userId = useKeyContext((v) => v.myState.userId);
+  const username = useKeyContext((v) => v.myState.username);
   const SearchBoxRef: React.RefObject<any> = useRef(null);
   const contentRef = useRef<HTMLDivElement | null>(null);
 
@@ -52,7 +63,7 @@ export default function Explore({ category }: { category: ExploreCategory }) {
 
   const showGlobalContentSearch =
     category === 'subjects' || category === 'videos' || category === 'links';
-  const { search, pathname } = useLocation();
+  const { search, pathname, key: locationKey } = useLocation();
   const viewerId = Number(userId || 0);
   const searching = showGlobalContentSearch && !stringIsEmpty(searchText);
   const filters = useMemo(() => readCardFilters(search), [search]);
@@ -69,11 +80,21 @@ export default function Explore({ category }: { category: ExploreCategory }) {
       return JSON.stringify([
         pathname,
         query.get('page'),
-        query.get('revision')
+        query.get('revision'),
+        query.get('story'),
+        query.get('focus')
       ]);
     }
     return 'browse';
   }, [category, filters, pathname, saved, search, searchText, searching]);
+  const edition: SavedNewspaperEdition | null = useExploreContext((v) => {
+    if (category !== 'newspaper') return null;
+    const { dayIndex, revision } = requestedNewspaperEdition(pathname, search);
+    return v.state.newspaper?.viewerId === viewerId
+      ? v.state.newspaper.editions[newspaperEditionKey(dayIndex, revision)] ||
+          null
+      : null;
+  });
   const itemsReady = useExploreContext((v) => {
     if (searching) {
       const page = v.state.search.pages?.[category];
@@ -94,16 +115,34 @@ export default function Explore({ category }: { category: ExploreCategory }) {
           ? v.state.aiCards.filteredLoaded &&
               !aiCardSearchFiltersDiffer(v.state.aiCards.prevFilters, filters)
           : v.state.aiCards.loaded;
+      case 'newspaper':
+        return Boolean(edition);
       default:
         return true;
     }
   });
 
   const anchorKey = `explore:${viewerId}:${category}:${view}`;
+  // A link to one newspaper story opens the paper there, once per visit: Back
+  // and Forward return to where the reader was, if this session knows it.
+  const navigationType = useAppNavigationType();
+  const followedLink = useMemo(
+    () => navigationType !== 'POP' || !getSavedScrollAnchor(anchorKey),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [locationKey]
+  );
+  const arrival = useMemo(
+    () =>
+      followedLink && edition
+        ? newspaperArrival(edition.edition, search, { userId, username })
+        : null,
+    [edition, followedLink, search, userId, username]
+  );
+
   useScrollAnchorRestoration({
     anchorKey,
     containerRef: contentRef,
-    initialScroll: { type: 'top' },
+    initialScroll: arrival ? { type: 'anchor', ...arrival } : { type: 'top' },
     itemsReady
   });
 

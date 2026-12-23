@@ -1,4 +1,7 @@
-import { ALLOWED_TWINKLE_HOSTS } from '../../helpers/newspaperLinks';
+import {
+  ALLOWED_TWINKLE_HOSTS,
+  newspaperStoryKey
+} from '../../helpers/newspaperLinks';
 
 export type NewspaperAttachmentKind = 'photo' | 'build' | 'ai_card' | 'arena_boss';
 
@@ -442,20 +445,12 @@ export function buildEditionShareText(edition: NormalizedNewspaperEdition): stri
   return lines.join('\n');
 }
 
-export type ParsedStoryTarget =
-  | {
-      mode: 'drawer';
-      contentType: 'subject' | 'dailyReflection' | 'video' | 'url';
-      contentId: number;
-      path: string;
-    }
-  | {
-      mode: 'route';
-      path: string;
-    }
-  | null;
+export interface ParsedStoryTarget {
+  path: string;
+  isPost: boolean;
+}
 
-export function parseStoryTarget(rawUrl: string): ParsedStoryTarget {
+export function parseStoryTarget(rawUrl: string): ParsedStoryTarget | null {
   const trimmed = String(rawUrl || '').trim();
   if (!trimmed) return null;
   let path = trimmed;
@@ -475,43 +470,93 @@ export function parseStoryTarget(rawUrl: string): ParsedStoryTarget {
   const cleanPathname = path.split(/[?#]/, 1)[0].replace(/\/+$/, '');
   // The original paper also uses "/" when no individual source is available.
   if (!cleanPathname) return null;
-  const subjectMatch = /^\/subjects\/(\d+)$/.exec(cleanPathname);
-  if (subjectMatch) {
-    return {
-      mode: 'drawer',
-      contentType: 'subject',
-      contentId: Number(subjectMatch[1]),
-      path
-    };
+  return {
+    path,
+    isPost: /^\/(subjects|daily-reflections|videos|links)\/\d+$/.test(
+      cleanPathname
+    )
+  };
+}
+
+// Which edition a newspaper URL asks for, and the name it is kept under.
+export function requestedNewspaperEdition(pathname: string, search: string) {
+  const day = /^\/newspaper\/(\d+)\/?$/.exec(pathname)?.[1];
+  const revision = new URLSearchParams(search).get('revision');
+  return {
+    dayIndex: day ? Number(day) : null,
+    revision: revision && /^\d+$/.test(revision) ? Number(revision) : null
+  };
+}
+
+export function newspaperEditionKey(
+  dayIndex: number | null,
+  revision: number | null
+) {
+  return `${dayIndex ?? 'today'}:${revision ?? 'latest'}`;
+}
+
+export function findNewspaperPage(
+  edition: NormalizedNewspaperEdition | null,
+  pageKey: string | null
+): NormalizedNewspaperPage | null {
+  if (!edition) return null;
+  return (
+    edition.pages.find((page) => page.key === pageKey) || edition.pages[0] || null
+  );
+}
+
+export const NEWSPAPER_TOP_ANCHOR_ID = 'newspaper:top';
+
+export function newspaperStoryAnchorId(storyKey: string) {
+  return `newspaper:story:${storyKey}`;
+}
+
+export function newspaperQuoteAnchorId(storyKey: string, commentId: number) {
+  return `newspaper:quote:${storyKey}:${commentId}`;
+}
+
+// Where a link that names a story opens the paper: a post's credit (story) is
+// the same for every reader, a notification (focus) finds the reader's own
+// mention. Null for a plain link. A mention that isn't on the page opens at
+// the top (the hook stops at the top when asked for more room than there is).
+export function newspaperArrival(
+  edition: NormalizedNewspaperEdition | null,
+  search: string,
+  viewer: { userId?: number | null; username?: string | null }
+): { primaryId: string; topOffset: number } | null {
+  const query = new URLSearchParams(search);
+  const storyKey = newspaperStoryKey(query.get('story'));
+  const focus = query.get('focus');
+  const page = findNewspaperPage(edition, query.get('page'));
+  if (!page || (!storyKey && !focus)) return null;
+  const stories = [
+    ...(page.lead ? [page.lead] : []),
+    ...page.announcements,
+    ...page.stories
+  ];
+  if (!storyKey && focus === 'quoted') {
+    for (const story of stories) {
+      const quote = story.comments.find((c) => isCommentByViewer(c, viewer));
+      if (quote) {
+        // Leaves the end of the story in view above the reader's words.
+        return {
+          primaryId: newspaperQuoteAnchorId(story.key, quote.id),
+          topOffset: 160
+        };
+      }
+    }
+  } else {
+    const story = stories.find((item) =>
+      storyKey ? item.key === storyKey : isStoryByViewer(item, viewer)
+    );
+    if (story) {
+      return { primaryId: newspaperStoryAnchorId(story.key), topOffset: 16 };
+    }
   }
-  const reflectionMatch = /^\/daily-reflections\/(\d+)$/.exec(cleanPathname);
-  if (reflectionMatch) {
-    return {
-      mode: 'drawer',
-      contentType: 'dailyReflection',
-      contentId: Number(reflectionMatch[1]),
-      path
-    };
-  }
-  const videoMatch = /^\/videos\/(\d+)$/.exec(cleanPathname);
-  if (videoMatch) {
-    return {
-      mode: 'drawer',
-      contentType: 'video',
-      contentId: Number(videoMatch[1]),
-      path
-    };
-  }
-  const linkMatch = /^\/links\/(\d+)$/.exec(cleanPathname);
-  if (linkMatch) {
-    return {
-      mode: 'drawer',
-      contentType: 'url',
-      contentId: Number(linkMatch[1]),
-      path
-    };
-  }
-  return { mode: 'route', path };
+  return {
+    primaryId: NEWSPAPER_TOP_ANCHOR_ID,
+    topOffset: Number.MAX_SAFE_INTEGER
+  };
 }
 
 export function normalizeTelemetryPageKey(

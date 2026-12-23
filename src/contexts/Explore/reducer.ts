@@ -14,6 +14,23 @@ export default function ExploreReducer(
     }
     case 'SAVE_REFLECTION_PAGE':
       return { ...state, reflectionPage: action.page };
+    case 'SAVE_NEWSPAPER_EDITION': {
+      // The last four editions this viewer opened; another viewer starts empty.
+      const { [action.key]: previous, ...others } =
+        state.newspaper?.viewerId === action.viewerId
+          ? state.newspaper.editions
+          : {};
+      return {
+        ...state,
+        newspaper: {
+          viewerId: action.viewerId,
+          editions: Object.fromEntries([
+            ...Object.entries(others).slice(-3),
+            [action.key, { ...previous, ...action.page }]
+          ])
+        }
+      };
+    }
     case 'PATCH_DISCOVER': {
       // A reset carries the whole initial snapshot (see discoverSnapshot.ts);
       // a patch for another viewer never merges into this one's shelves.
