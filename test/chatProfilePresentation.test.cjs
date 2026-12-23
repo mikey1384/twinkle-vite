@@ -10,15 +10,18 @@ const hooks={...React,useMemo:fn=>fn(),useState:value=>[value,()=>{}]};
 
 function luminance(value){const channels=value==='#fff'?[255,255,255]:value==='#000'?[0,0,0]:value.match(/[\d.]+/g).slice(0,3).map(Number);return channels.map(n=>n/255).map(n=>n<=0.04045?n/12.92:((n+0.055)/1.055)**2.4).reduce((sum,n,i)=>sum+n*[0.2126,0.7152,0.0722][i],0);}
 
-test('chat status and read-more text have at least 4.5:1 contrast for every profile palette',()=>{
+test('a status has one text color everywhere: white, and dark only on light palettes',()=>{
   const Status=load('src/components/UserDetails/StatusMsg.tsx',{react:React,'~/components/Texts/RichText':()=>null,'~/constants/css':colors,'@emotion/css':{css:(parts,...values)=>parts.reduce((sum,part,i)=>sum+part+(values[i]??''),'')}}).default;
+  const dark=[];
   for(const name of [...Object.keys(theme.themeRegistry),'ivory','unknown']){
-    const card=Status({statusColor:name,statusMsg:'Saved public status',userId:7,contrastSafe:true});
+    const card=Status({statusColor:name,statusMsg:'Saved public status',userId:7});
     const foreground=card.props.children.props.readMoreColor,background=(colors.Color[name]||colors.Color.logoBlue)();
     const l=[luminance(foreground),luminance(background)].sort((a,b)=>b-a);
-    assert.ok((l[0]+0.05)/(l[1]+0.05)>=4.5,name);assert.ok(card.props.className.includes(`color: ${foreground}`));
+    assert.ok((l[0]+0.05)/(l[1]+0.05)>=2,name);assert.ok(card.props.className.includes(`color: ${foreground}`));
+    if(foreground!=='#fff')dark.push(name);
   }
-  assert.equal(Status({statusColor:'gold',statusMsg:'Legacy',userId:7}).props.children.props.readMoreColor,'#fff','Non-chat appearance remains opt-in');
+  for(const name of ['ivory','gold'])assert.ok(dark.includes(name),name);
+  for(const name of ['logoBlue','unknown','green','orange','red','pink','purple','platinum'])assert.ok(!dark.includes(name),name);
 });
 
 test('full chat profile cards support Enter and avoid hijacking nested link clicks',()=>{

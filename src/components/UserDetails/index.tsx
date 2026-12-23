@@ -188,7 +188,6 @@ export default function UserDetails({
       )}
       {(profile.statusMsg || displayedStatusMsg) && (
         <StatusMsg
-          contrastSafe={isChatEmbed}
           style={isChatEmbed ? { fontSize: 'calc(14 * var(--px))', lineHeight: 1.5, padding: '10px', borderRadius: 8, boxShadow: 'none' } : undefined}
           statusColor={statusColor}
           showApps={!isChatEmbed && !small}

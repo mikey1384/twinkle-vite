@@ -235,7 +235,6 @@ export default function Intro({
                   )}
                   {statusShown && (
                     <StatusMsg
-                      contrastSafe
                       style={{
                         fontSize: 'calc(15 * var(--px))',
                         marginTop: 0,

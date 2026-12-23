@@ -6,23 +6,19 @@ import { css } from '@emotion/css';
 export default function StatusMsg({
   statusColor = 'logoBlue',
   statusMsg,
-  contrastSafe = false,
   showApps = false,
   style,
   userId
 }: {
   statusColor?: string;
   statusMsg: string;
-  contrastSafe?: boolean;
   // Lumine app links show as app cards (only where the box has room for them)
   showApps?: boolean;
   style?: React.CSSProperties;
   userId: number;
 }) {
   const background = Color[statusColor]?.() || Color.logoBlue();
-  const textColor = contrastSafe
-    ? readableStatusText(background)
-    : statusColor === 'ivory' ? Color.black() : '#fff';
+  const textColor = statusTextColor(background);
   return (
     <div
       className={css`
@@ -35,10 +31,11 @@ export default function StatusMsg({
         box-shadow: var(--tw-shadow-card);
         overflow-wrap: break-word;
         word-break: break-word;
-        ${contrastSafe
-          ? `/* text links carry an inline gold that many status colors hide */
-        a[style] { color: inherit !important; text-decoration: underline; }`
-          : ''}
+        /* text links carry an inline gold that many status colors hide */
+        a[style] {
+          color: inherit !important;
+          text-decoration: underline;
+        }
       `}
       style={style}
     >
@@ -47,7 +44,7 @@ export default function StatusMsg({
         isProfileComponent
         showProfileApps={showApps}
         theme={statusColor}
-        readMoreColor={contrastSafe ? textColor : statusColor === 'ivory' ? 'black' : '#fff'}
+        readMoreColor={textColor}
         contentType="user"
         contentId={userId}
       >
@@ -57,7 +54,9 @@ export default function StatusMsg({
   );
 }
 
-function readableStatusText(background: string) {
+// The one rule for text on a member's status color, on every surface: white,
+// except on light colors (ivory, gold) where white is under 2:1.
+function statusTextColor(background: string) {
   const channels = background.match(/[\d.]+/g)?.slice(0, 3).map(Number);
   if (!channels || channels.length !== 3) return '#000';
   const linear = channels.map(value => {
@@ -65,5 +64,5 @@ function readableStatusText(background: string) {
     return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
   });
   const luminance = 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2];
-  return 1.05 / (luminance + 0.05) >= 4.5 ? '#fff' : '#000';
+  return 1.05 / (luminance + 0.05) >= 2 ? '#fff' : '#000';
 }
