@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import SectionPanel from '~/components/SectionPanel';
-import Button from '~/components/Button';
+import { TactileActionButton } from '~/components/ContentActions';
 import DropdownButton from '~/components/Buttons/DropdownButton';
 import Frame from './Frame';
 import Icon from '~/components/Icon';
@@ -66,41 +66,30 @@ export default function Pictures({
   const menuButtons = useMemo(() => {
     if (userId !== profileId || !pictures) return null;
     return deleteMode || reorderMode ? (
-      <div style={{ display: 'flex' }}>
-        <Button color="vantaBlack" variant="ghost" onClick={handleCancel}>
-          Cancel
-        </Button>
-        <Button
+      <div style={{ display: 'flex', gap: 'calc(8 * var(--px))' }}>
+        <TactileActionButton onClick={handleCancel}>Cancel</TactileActionButton>
+        <TactileActionButton
+          variant="accent"
           loading={saveDisabled}
-          variant="soft"
-          tone="raised"
           disabled={saveDisabled}
-          style={{ marginLeft: '1rem' }}
           onClick={handleConfirm}
         >
           Save
-        </Button>
+        </TactileActionButton>
       </div>
     ) : (
-      <div style={{ display: 'flex' }}>
-        <Button
+      <div style={{ display: 'flex', gap: 'calc(8 * var(--px))' }}>
+        <TactileActionButton
           disabled={addPictureButtonDisabled}
-          color="darkerGray"
-          variant="solid"
-          tone="raised"
           onClick={() => setAddPictureModalShown(true)}
         >
           <Icon icon="plus" />
-          <span style={{ marginLeft: '0.7rem' }}>
+          <span>
             {addPictureLabel} ({pictures.length}/{numPics})
           </span>
-        </Button>
+        </TactileActionButton>
         <DropdownButton
-          variant="solid"
-          tone="raised"
           icon="ellipsis-h"
-          color="darkerGray"
-          style={{ marginLeft: '1rem' }}
           menuProps={[
             ...(pictures.length > 1
               ? [
@@ -256,16 +245,16 @@ export default function Pictures({
                   ))}
                 </div>
                 {pictures.length > 8 && (
-                  <Button
-                    variant="outline"
+                  <TactileActionButton
                     aria-expanded={expanded}
-                    style={{ width: '100%', marginTop: 12 }}
+                    size="block"
+                    style={{ marginTop: 12 }}
                     onClick={() => setExpanded(!expanded)}
                   >
                     {expanded
                       ? 'Show fewer pictures'
                       : `Show all ${pictures.length} pictures`}
-                  </Button>
+                  </TactileActionButton>
                 )}
               </>
             )}

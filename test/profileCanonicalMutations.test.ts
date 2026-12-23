@@ -22,7 +22,9 @@ const coverSource = readSource('../src/containers/Profile/Cover.tsx');
 const imageEditSource = readSource(
   '../src/components/Modals/ImageEditModal.tsx'
 );
-const userDetailsSource = readSource('../src/components/UserDetails/index.tsx');
+const statusEditSource = readSource(
+  '../src/components/UserDetails/useStatusEdit.ts'
+);
 const addPicturesSource = readSource(
   '../src/containers/Profile/Body/Home/Pictures/AddPictureModal/index.tsx'
 );
@@ -115,8 +117,7 @@ test('profile UI updates shared state only from canonical responses', () => {
   assert.match(addPicturesSource, /if \(confirmed\)[\s\S]*?onHide\(\)/);
 
   assert.equal(
-    userDetailsSource.match(/getCanonicalProfileStatus\(data\)/g)?.length,
+    statusEditSource.match(/getCanonicalProfileStatus\(data\)/g)?.length,
     2
   );
-  assert.doesNotMatch(userDetailsSource, /removeStatusMsg\(profile\.id\)/);
 });

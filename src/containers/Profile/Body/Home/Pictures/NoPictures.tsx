@@ -1,7 +1,7 @@
 import React from 'react';
 import ErrorBoundary from '~/components/ErrorBoundary';
 import Icon from '~/components/Icon';
-import Button from '~/components/Button';
+import { TactileActionButton } from '~/components/ContentActions';
 import { useKeyContext } from '~/contexts';
 
 export default function NoPictures({
@@ -29,14 +29,10 @@ export default function NoPictures({
             marginBottom: '2rem'
           }}
         >
-          <Button
-            onClick={onAddButtonClick}
-            variant="ghost"
-            style={{ fontSize: '2rem' }}
-          >
+          <TactileActionButton onClick={onAddButtonClick}>
             <Icon icon="plus" />
-            <span style={{ marginLeft: '0.7rem' }}>Add Pictures</span>
-          </Button>
+            <span>Add Pictures</span>
+          </TactileActionButton>
         </div>
       ) : null}
     </ErrorBoundary>

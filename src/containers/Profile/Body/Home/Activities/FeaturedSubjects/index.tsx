@@ -7,7 +7,7 @@ import SelectFeaturedSubjects from './SelectFeaturedSubjects';
 import ReorderFeaturedSubjects from './ReorderFeaturedSubjects';
 import FeaturedItemCard from './FeaturedItemCard';
 import { getFeaturedExpandLabel } from './FeaturedItemHelpers';
-import Button from '~/components/Button';
+import { TactileActionButton } from '~/components/ContentActions';
 import { desktopMinWidth, mobileMaxWidth } from '~/constants/css';
 import { useProfileContext, useKeyContext } from '~/contexts';
 import {
@@ -97,27 +97,19 @@ export default function FeaturedSubjects({
         customColorTheme={selectedTheme}
         button={
           isOwnProfile ? (
-            <div style={{ display: 'flex' }}>
-              <Button
-                variant="solid"
-                tone="raised"
-                color="darkerGray"
+            <div style={{ display: 'flex', gap: 'calc(8 * var(--px))' }}>
+              <TactileActionButton
                 disabled={!loaded}
-                style={{ marginLeft: 'auto' }}
                 onClick={() => setSelectModalShown(true)}
               >
                 {selectLabel}
-              </Button>
-              <Button
-                variant="solid"
-                tone="raised"
-                color="darkerGray"
+              </TactileActionButton>
+              <TactileActionButton
                 disabled={!loaded}
-                style={{ marginLeft: '1rem' }}
                 onClick={() => setReorderModalShown(true)}
               >
                 {reorderLabel}
-              </Button>
+              </TactileActionButton>
             </div>
           ) : null
         }

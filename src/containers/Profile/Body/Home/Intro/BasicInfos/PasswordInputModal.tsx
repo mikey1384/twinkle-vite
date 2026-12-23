@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import usePendingAction from '~/helpers/hooks/usePendingAction';
 import Modal from '~/components/Modal';
 import LegacyModalLayout from '~/components/Modal/LegacyModalLayout';
-import Button from '~/components/Button';
+import { TactileActionButton } from '~/components/ContentActions';
 import GoogleAuthButton from '~/components/GoogleAuthButton';
 import Input from '~/components/Texts/Input';
 import { useAppContext, useKeyContext } from '~/contexts';
@@ -16,7 +16,6 @@ export default function PasswordInputModal({
   onConfirm: () => any;
 }) {
   const { pendingAction, runAction } = usePendingAction();
-  const doneColor = useKeyContext((v) => v.theme.done.color);
   const hasPassword = useKeyContext((v) => v.myState.hasPassword);
   const isPasswordless = hasPassword === false;
   const [password, setPassword] = useState('');
@@ -76,18 +75,15 @@ export default function PasswordInputModal({
           ) : null}
         </main>
         <footer>
-          <Button onClick={onHide} variant="ghost">
-            Cancel
-          </Button>
+          <TactileActionButton onClick={onHide}>Cancel</TactileActionButton>
           {!isPasswordless && (
-            <Button
+            <TactileActionButton
+              variant="accent"
               loading={pendingAction === 'handleConfirmPassword'}
-              style={{ marginLeft: '1rem' }}
-              color={doneColor}
               onClick={handleConfirmPassword}
             >
               Done
-            </Button>
+            </TactileActionButton>
           )}
         </footer>
       </LegacyModalLayout>

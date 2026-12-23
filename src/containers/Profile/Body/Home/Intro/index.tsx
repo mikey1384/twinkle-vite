@@ -1,7 +1,11 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import SectionPanel from '~/components/SectionPanel';
 import StatusMsg from '~/components/UserDetails/StatusMsg';
 import StatusInput from '~/components/UserDetails/StatusInput';
+import StatusEditButtons from '~/components/UserDetails/StatusEditButtons';
+import useStatusEdit, {
+  type SavedStatus
+} from '~/components/UserDetails/useStatusEdit';
 import RankBar from '~/components/RankBar';
 import ScopedTheme from '~/theme/ScopedTheme';
 import MemberActions from '~/components/MemberActions';
@@ -11,31 +15,14 @@ import Icon from '~/components/Icon';
 import DropDownButton from '~/components/Buttons/DropdownButton';
 import LoginToViewContent from '~/components/LoginToViewContent';
 import BasicInfos from './BasicInfos';
-import ConfirmModal from '~/components/Modals/ConfirmModal';
 import BioEditModal from '~/components/Modals/BioEditModal';
 import Bio from '~/components/Texts/Bio';
 import ErrorBoundary from '~/components/ErrorBoundary';
-import request from 'axios';
-import URL from '~/constants/URL';
 import { css } from '@emotion/css';
 import { Color } from '~/constants/css';
-import {
-  useAppContext,
-  useChatContext,
-  useInputContext,
-  useKeyContext
-} from '~/contexts';
-import {
-  addEmoji,
-  renderText,
-  stringIsEmpty,
-  finalizeEmoji,
-  replaceFakeAtSymbol
-} from '~/helpers/stringHelpers';
-import {
-  getCanonicalProfileGreeting,
-  getCanonicalProfileStatus
-} from '~/helpers/profileCanonicalState';
+import { useAppContext, useChatContext, useKeyContext } from '~/contexts';
+import { stringIsEmpty, replaceFakeAtSymbol } from '~/helpers/stringHelpers';
+import { getCanonicalProfileGreeting } from '~/helpers/profileCanonicalState';
 import { isPresenceHidden } from '~/helpers/hiddenPresence';
 const editLabel = 'Edit';
 const enterMessageForVisitorsLabel = 'Enter a message for your visitors';
@@ -84,15 +71,6 @@ const defaultMessageClass = css`
   font-size: 2rem;
   text-align: center;
   overflow-wrap: anywhere;
-`;
-const ownerButtonsClass = css`
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: calc(8 * var(--px));
-  && > button {
-    min-width: calc(92 * var(--px));
-  }
 `;
 const bioClass = css`
   display: flex;
@@ -178,26 +156,19 @@ export default function Intro({
 }) {
   const chatStatus = useChatContext((v) => v.state.chatStatus);
   const onSetUserState = useAppContext((v) => v.user.actions.onSetUserState);
-  const auth = useAppContext((v) => v.requestHelpers.auth);
   const uploadGreeting = useAppContext((v) => v.requestHelpers.uploadGreeting);
   const uploadBio = useAppContext((v) => v.requestHelpers.uploadBio);
-  const editedStatusMsg = useInputContext((v) => v.state.editedStatusMsg);
-  const editedStatusColor = useInputContext((v) => v.state.editedStatusColor);
-  const onSetEditedStatusColor = useInputContext(
-    (v) => v.actions.onSetEditedStatusColor
-  );
-  const onSetEditedStatusMsg = useInputContext(
-    (v) => v.actions.onSetEditedStatusMsg
-  );
   const userId = useKeyContext((v) => v.myState.userId);
   const banned = useKeyContext((v) => v.myState.banned);
   const [bioEditModalShown, setBioEditModalShown] = useState(false);
-  const [confirmModalShown, setConfirmModalShown] = useState(false);
-  const [statusSubmitting, setStatusSubmitting] = useState(false);
-  useEffect(() => {
-    onSetEditedStatusColor('');
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [userId]);
+  const statusEdit = useStatusEdit({
+    profile,
+    submitBlocked: !!banned?.posting,
+    userId,
+    onSaved: handleStatusChange,
+    onRemoved: handleStatusChange
+  });
+  const { editedStatusColor, editedStatusMsg } = statusEdit;
 
   const {
     email,
@@ -219,7 +190,6 @@ export default function Intro({
     youtubeUrl
   } = profile;
 
-  const StatusInputRef: React.RefObject<any> = useRef(null);
   const bioExists = useMemo(
     () => profileFirstRow || profileSecondRow || profileThirdRow,
     [profileFirstRow, profileSecondRow, profileThirdRow]
@@ -253,23 +223,8 @@ export default function Intro({
               <div>
                 {isOwner && (
                   <StatusInput
-                    innerRef={StatusInputRef}
-                    profile={profile}
+                    {...statusEdit.inputProps}
                     statusColor={editedStatusColor || statusColor}
-                    editedStatusMsg={editedStatusMsg}
-                    setColor={(color) => onSetEditedStatusColor(color)}
-                    onTextChange={(text: string) => {
-                      onSetEditedStatusMsg(addEmoji(renderText(text)));
-                      if (!text) {
-                        onSetEditedStatusColor('');
-                      }
-                    }}
-                    onCancel={() => {
-                      onSetEditedStatusMsg('');
-                      onSetEditedStatusColor('');
-                    }}
-                    onStatusSubmit={handleStatusMsgSubmit}
-                    submitting={statusSubmitting}
                   />
                 )}
                 {statusShown && (
@@ -290,28 +245,15 @@ export default function Intro({
                   />
                 )}
                 {isOwner && !editedStatusMsg && !stringIsEmpty(statusMsg) && (
-                  <div
-                    className={ownerButtonsClass}
-                    style={{ marginTop: hasMore ? '-0.5rem' : '1rem' }}
-                  >
-                    <TactileActionButton
-                      onClick={() => {
-                        onSetEditedStatusMsg(
-                          replaceFakeAtSymbol(statusMsg || '')
-                        );
-                        StatusInputRef.current?.focus();
-                      }}
-                    >
-                      <Icon icon="pencil-alt" />
-                      <span>{editLabel}</span>
-                    </TactileActionButton>
-                    <TactileActionButton
-                      onClick={() => setConfirmModalShown(true)}
-                    >
-                      <Icon icon="trash-alt" />
-                      <span>{removeLabel}</span>
-                    </TactileActionButton>
-                  </div>
+                  <StatusEditButtons
+                    editLabel={editLabel}
+                    onEdit={statusEdit.onEdit}
+                    onRemove={statusEdit.onRemove}
+                    style={{
+                      justifyContent: 'center',
+                      marginTop: hasMore ? '-0.5rem' : '1rem'
+                    }}
+                  />
                 )}
                 {!isOwner && !statusShown && (
                   <p className={defaultMessageClass}>
@@ -443,13 +385,6 @@ export default function Intro({
           onHide={() => setBioEditModalShown(false)}
         />
       )}
-      {confirmModalShown && (
-        <ConfirmModal
-          onConfirm={handleRemoveStatus}
-          onHide={() => setConfirmModalShown(false)}
-          title={`Remove Status Message`}
-        />
-      )}
     </ErrorBoundary>
   );
 
@@ -474,50 +409,7 @@ export default function Intro({
     });
   }
 
-  async function handleRemoveStatus() {
-    const { data } = await request.delete(`${URL}/user/statusMsg`, auth());
-    const canonicalStatus = getCanonicalProfileStatus(data);
-    onSetUserState({
-      userId: canonicalStatus.userId,
-      newState: {
-        statusMsg: canonicalStatus.statusMsg,
-        statusColor: canonicalStatus.statusColor
-      }
-    });
-    setConfirmModalShown(false);
-  }
-
-  async function handleStatusMsgSubmit(isAiPolished: boolean) {
-    if (banned?.posting || statusSubmitting) {
-      return;
-    }
-    const statusMsg = finalizeEmoji(editedStatusMsg);
-    const statusColor = editedStatusColor || profile.statusColor;
-    setStatusSubmitting(true);
-    try {
-      const { data } = await request.post(
-        `${URL}/user/statusMsg`,
-        {
-          statusMsg,
-          statusColor,
-          isAiPolished
-        },
-        auth()
-      );
-      const canonicalStatus = getCanonicalProfileStatus(data);
-      onSetUserState({
-        userId: canonicalStatus.userId,
-        newState: {
-          statusMsg: canonicalStatus.statusMsg,
-          statusColor: canonicalStatus.statusColor
-        }
-      });
-      onSetEditedStatusColor('');
-      onSetEditedStatusMsg('');
-    } catch (error) {
-      console.error(error);
-    } finally {
-      setStatusSubmitting(false);
-    }
+  function handleStatusChange({ userId, statusMsg, statusColor }: SavedStatus) {
+    onSetUserState({ userId, newState: { statusMsg, statusColor } });
   }
 }

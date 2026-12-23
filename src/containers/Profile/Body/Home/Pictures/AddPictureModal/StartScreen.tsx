@@ -1,5 +1,8 @@
 import React, { useState } from 'react';
-import Button from '~/components/Button';
+import {
+  getTactileActionClass,
+  TactileActionButton
+} from '~/components/ContentActions';
 import Icon from '~/components/Icon';
 import AlertModal from '~/components/Modals/AlertModal';
 import ErrorBoundary from '~/components/ErrorBoundary';
@@ -57,10 +60,10 @@ export default function StartScreen({
           }}
         >
           <UploadButton
+            variant="composer"
             icon="upload"
             accept="image/*"
-            color="blue"
-            style={{ fontSize: '3.5rem', padding: '1.5rem' }}
+            className={getTactileActionClass()}
             onFileSelect={handlePicture}
           />
         </div>
@@ -92,15 +95,12 @@ export default function StartScreen({
             marginTop: '1.5rem'
           }}
         >
-          <Button
-            variant="soft"
-            tone="raised"
-            style={{ fontSize: '3.5rem', padding: '1.5rem' }}
-            color="pink"
+          <TactileActionButton
+            aria-label="from Archive"
             onClick={() => navigateTo('archive')}
           >
             <Icon icon="image" />
-          </Button>
+          </TactileActionButton>
         </div>
       </div>
       {alertModalShown && (

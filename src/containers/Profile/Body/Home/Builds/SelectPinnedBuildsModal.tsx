@@ -2,13 +2,12 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { css } from '@emotion/css';
 import Modal from '~/components/Modal';
 import LegacyModalLayout from '~/components/Modal/LegacyModalLayout';
-import Button from '~/components/Button';
+import { TactileActionButton } from '~/components/ContentActions';
 import Loading from '~/components/Loading';
 import Icon from '~/components/Icon';
 import type { BuildProjectListItemData } from '~/components/Build/ProjectListItem';
 import { useAppContext } from '~/contexts';
 import { Color } from '~/constants/css';
-import { useRoleColor } from '~/theme/hooks/useRoleColor';
 
 const MAX_PINNED_PROFILE_BUILDS = 10;
 
@@ -23,11 +22,6 @@ export default function SelectPinnedBuildsModal({
 }) {
   const loadMyPublicBuildsForPinning = useAppContext(
     (v) => v.requestHelpers.loadMyPublicBuildsForPinning
-  );
-  const doneRole = useRoleColor('done', { fallback: 'blue' });
-  const doneColor = useMemo(
-    () => doneRole.getColor() || Color.blue(),
-    [doneRole]
   );
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
@@ -153,17 +147,16 @@ export default function SelectPinnedBuildsModal({
           )}
         </main>
         <footer>
-          <Button
-            variant="ghost"
-            style={{ marginRight: '0.7rem' }}
-            disabled={submitting}
-            onClick={onHide}
-          >
+          <TactileActionButton disabled={submitting} onClick={onHide}>
             Cancel
-          </Button>
-          <Button loading={submitting} color={doneColor} onClick={handleSubmit}>
+          </TactileActionButton>
+          <TactileActionButton
+            variant="accent"
+            loading={submitting}
+            onClick={handleSubmit}
+          >
             Done
-          </Button>
+          </TactileActionButton>
         </footer>
       </LegacyModalLayout>
     </Modal>

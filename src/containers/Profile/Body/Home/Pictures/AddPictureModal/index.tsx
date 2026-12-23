@@ -1,10 +1,8 @@
-import React, { useMemo, useState } from 'react';
-import Button from '~/components/Button';
+import React, { useState } from 'react';
+import { TactileActionButton } from '~/components/ContentActions';
 import StartScreen from './StartScreen';
 import SelectFromArchive from './SelectFromArchive';
 import Modal from '~/components/Modal';
-import { useRoleColor } from '~/theme/hooks/useRoleColor';
-import { Color } from '~/constants/css';
 
 export default function AddPictureModal({
   currentPictures,
@@ -17,11 +15,6 @@ export default function AddPictureModal({
   onConfirm: (arg0: any) => Promise<boolean>;
   onHide: () => any;
 }) {
-  const doneRole = useRoleColor('done', { fallback: 'blue' });
-  const doneColor = useMemo(
-    () => doneRole.getColor() || Color.blue(),
-    [doneRole]
-  );
   const [section, setSection] = useState('start');
   const [selectedPictureIds, setSelectedPictureIds] = useState([]);
   const [submitting, setSubmitting] = useState(false);
@@ -37,9 +30,8 @@ export default function AddPictureModal({
       modalLevel={0}
       footer={
         <>
-          <Button
+          <TactileActionButton
             disabled={submitting}
-            variant="ghost"
             onClick={
               section === 'start'
                 ? onHide
@@ -50,23 +42,22 @@ export default function AddPictureModal({
             }
           >
             {section === 'start' ? 'Cancel' : 'Back'}
-          </Button>
+          </TactileActionButton>
           {section !== 'start' && (
-            <Button
+            <TactileActionButton
+              variant="accent"
               disabled={
                 submitting ||
                 selectedPictureIds.length === 0 ||
                 selectedPictureIds.length > maxNumSelectable
               }
               loading={submitting}
-              color={doneColor}
-              style={{ marginLeft: '0.7rem' }}
               onClick={handleConfirm}
             >
               {selectedPictureIds.length > maxNumSelectable
                 ? `Cannot select more than ${maxNumSelectable}`
                 : 'Confirm'}
-            </Button>
+            </TactileActionButton>
           )}
         </>
       }

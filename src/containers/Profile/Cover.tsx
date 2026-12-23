@@ -3,7 +3,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { useMatch, useNavigate } from 'react-router-dom';
 import ProfilePic from '~/components/ProfilePic';
 import ColorSelector from '~/components/ColorSelector';
-import Button from '~/components/Button';
+import { TactileActionButton } from '~/components/ContentActions';
 import Icon from '~/components/Icon';
 import AlertModal from '~/components/Modals/AlertModal';
 import ReportMessageModal from '~/components/ChatSafety/ReportMessageModal';
@@ -191,7 +191,6 @@ export default function Cover({
   const coverTextColor =
     resolveColor(themeRoles.coverText?.color, 'white') || '#fff';
   const coverTextShadowColor = resolveColor(themeRoles.coverText?.shadow, '');
-  const doneButtonColor = themeRoles.done?.color || 'blue';
 
   const isOwner = profile.id === userId;
   const canEditCover = !useMatch('/users/:username/highlights') && isOwner;
@@ -589,26 +588,19 @@ export default function Cover({
                       justifyContent: 'flex-end'
                     }}
                   >
-                    <Button
+                    <TactileActionButton
                       disabled={themeSubmitting}
-                      style={{ fontSize: '1.2rem' }}
-                      variant="solid"
-                      tone="raised"
-                      color="darkerGray"
                       onClick={handleColorSelectCancel}
                     >
                       Cancel
-                    </Button>
-                    <Button
+                    </TactileActionButton>
+                    <TactileActionButton
+                      variant="accent"
                       loading={themeSubmitting}
-                      style={{ fontSize: '1.2rem' }}
-                      color={doneButtonColor}
-                      variant="soft"
-                      tone="raised"
                       onClick={handleSetTheme}
                     >
                       Apply theme
-                    </Button>
+                    </TactileActionButton>
                   </div>
                 </div>
               )}

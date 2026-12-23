@@ -1,8 +1,23 @@
 import React from 'react';
-import { borderRadius, Color, desktopMinWidth } from '~/constants/css';
+import { css, cx } from '@emotion/css';
+import { TactileActionButton } from '~/components/ContentActions';
+import SurfaceCard from '~/components/SurfaceCard';
 import { useAppContext } from '~/contexts';
-import { css } from '@emotion/css';
-const mustLogInToViewContentLabel = 'You must log in to view this content';
+
+const cardClass = css`
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: calc(10 * var(--px));
+  margin: calc(8 * var(--px)) 0;
+  padding: calc(12 * var(--px));
+  color: var(--tw-muted, #64748b);
+  font-size: calc(15 * var(--px));
+  line-height: 1.4;
+  text-align: center;
+  cursor: pointer;
+`;
 
 export default function LoginToViewContent({
   className
@@ -13,33 +28,11 @@ export default function LoginToViewContent({
     (v) => v.user.actions.onOpenSigninModal
   );
 
+  // The whole card opens sign-in; the button's own click lands here too.
   return (
-    <div
-      onClick={onOpenSigninModal}
-      className={`${className} ${css`
-        width: CALC(100% - 2rem);
-        cursor: pointer;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        margin: 1rem;
-        padding: 1rem;
-        font-size: 1.7rem;
-        border-radius: ${borderRadius};
-        border: 1px solid ${Color.black()};
-      `}`}
-    >
-      <span
-        className={css`
-          @media (min-width: ${desktopMinWidth}) {
-            &:hover {
-              text-decoration: underline;
-            }
-          }
-        `}
-      >
-        {mustLogInToViewContentLabel}
-      </span>
-    </div>
+    <SurfaceCard className={cx(cardClass, className)} onClick={onOpenSigninModal}>
+      <span>You must log in to view this content</span>
+      <TactileActionButton variant="accent">Log In</TactileActionButton>
+    </SurfaceCard>
   );
 }

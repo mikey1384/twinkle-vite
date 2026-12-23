@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { css } from '@emotion/css';
-import Button from '~/components/Button';
+import { TactileActionButton } from '~/components/ContentActions';
 import useDragSort from '~/helpers/hooks/useDragSort';
 import Icon from '~/components/Icon';
 import {
@@ -179,11 +179,10 @@ export default function ArrangeProfile({
       <header>
         <h2>Arrange my profile</h2>
         <div className="controls">
-          <Button variant="ghost" disabled={submitting} onClick={onHide}>
+          <TactileActionButton disabled={submitting} onClick={onHide}>
             Cancel
-          </Button>
-          <Button
-            variant="outline"
+          </TactileActionButton>
+          <TactileActionButton
             disabled={submitting}
             onClick={() => {
               setOrder(normalizeSectionOrder(null));
@@ -191,14 +190,14 @@ export default function ArrangeProfile({
             }}
           >
             Reset
-          </Button>
-          <Button
-            color="theme"
+          </TactileActionButton>
+          <TactileActionButton
+            variant="accent"
             loading={submitting}
             onClick={() => onSubmit(order, modes)}
           >
             Done
-          </Button>
+          </TactileActionButton>
         </div>
       </header>
       <p>Pick a look or move shelves and choose how much each one shows.</p>

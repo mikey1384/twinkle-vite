@@ -1,12 +1,10 @@
 import React, { useMemo, useState } from 'react';
 import Modal from '~/components/Modal';
 import LegacyModalLayout from '~/components/Modal/LegacyModalLayout';
-import Button from '~/components/Button';
+import { TactileActionButton } from '~/components/ContentActions';
 import SortableListGroup from '~/components/SortableListGroup';
 import type { BuildProjectListItemData } from '~/components/Build/ProjectListItem';
 import { isEqual } from 'lodash';
-import { useRoleColor } from '~/theme/hooks/useRoleColor';
-import { Color } from '~/constants/css';
 
 const titleLabel = 'Reorder Pinned Builds';
 
@@ -21,11 +19,6 @@ export default function ReorderPinnedBuildsModal({
   onHide: () => void;
   onSubmit: (buildIds: number[]) => Promise<void> | void;
 }) {
-  const doneRole = useRoleColor('done', { fallback: 'blue' });
-  const doneColor = useMemo(
-    () => doneRole.getColor() || Color.blue(),
-    [doneRole]
-  );
   const [buildIds, setBuildIds] = useState(initialBuildIds);
   const [submitting, setSubmitting] = useState(false);
   const listItemObj = useMemo(() => {
@@ -62,22 +55,17 @@ export default function ReorderPinnedBuildsModal({
           />
         </main>
         <footer>
-          <Button
-            variant="ghost"
-            style={{ marginRight: '0.7rem' }}
-            disabled={submitting}
-            onClick={onHide}
-          >
+          <TactileActionButton disabled={submitting} onClick={onHide}>
             Cancel
-          </Button>
-          <Button
+          </TactileActionButton>
+          <TactileActionButton
+            variant="accent"
             disabled={isEqual(buildIds, initialBuildIds)}
             loading={submitting}
-            color={doneColor}
             onClick={handleSubmit}
           >
             Done
-          </Button>
+          </TactileActionButton>
         </footer>
       </LegacyModalLayout>
     </Modal>

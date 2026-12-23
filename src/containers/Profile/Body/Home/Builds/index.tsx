@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { css } from '@emotion/css';
 import ErrorBoundary from '~/components/ErrorBoundary';
 import SectionPanel from '~/components/SectionPanel';
-import Button from '~/components/Button';
+import { TactileActionButton } from '~/components/ContentActions';
 import Icon from '~/components/Icon';
 import ProjectListItem, {
   BuildProjectListItemData
@@ -248,32 +248,20 @@ export default function Builds({
             <div
               className={css`
                 display: flex;
-                gap: 1rem;
+                gap: calc(8 * var(--px));
                 flex-wrap: wrap;
                 justify-content: flex-end;
               `}
             >
-              <Button
-                color="darkerGray"
-                variant="solid"
-                tone="raised"
-                onClick={() => setSelectModalShown(true)}
-              >
+              <TactileActionButton onClick={() => setSelectModalShown(true)}>
                 <Icon icon={['fas', 'thumbtack']} />
-                <span style={{ marginLeft: '0.7rem' }}>{buttonLabel}</span>
-              </Button>
+                <span>{buttonLabel}</span>
+              </TactileActionButton>
               {reorderButtonShown ? (
-                <Button
-                  color="darkerGray"
-                  variant="solid"
-                  tone="raised"
-                  onClick={() => setReorderModalShown(true)}
-                >
+                <TactileActionButton onClick={() => setReorderModalShown(true)}>
                   <Icon icon="sort" />
-                  <span style={{ marginLeft: '0.7rem' }}>
-                    {reorderBuildsLabel}
-                  </span>
-                </Button>
+                  <span>{reorderBuildsLabel}</span>
+                </TactileActionButton>
               ) : null}
             </div>
           ) : null

@@ -3,7 +3,7 @@ import SectionPanel from '~/components/SectionPanel';
 import MonthlyGrowth from './MonthlyGrowth';
 import Sources from './Sources';
 import ErrorBoundary from '~/components/ErrorBoundary';
-import Button from '~/components/Button';
+import { TactileActionButton } from '~/components/ContentActions';
 import { css } from '@emotion/css';
 import { useAppContext } from '~/contexts';
 import { contentClass } from './styles';
@@ -79,13 +79,9 @@ export default function XPAnalysis({
             `}
           >
             <span>XP activity couldn’t be loaded.</span>
-            <Button
-              variant="soft"
-              color={selectedTheme}
-              onClick={() => setRetry((value) => value + 1)}
-            >
+            <TactileActionButton onClick={() => setRetry((value) => value + 1)}>
               Try again
-            </Button>
+            </TactileActionButton>
           </div>
         ) : currentResult ? (
           <div key={userId} className={contentClass}>

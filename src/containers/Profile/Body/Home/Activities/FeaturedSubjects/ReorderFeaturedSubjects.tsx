@@ -1,12 +1,10 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import Modal from '~/components/Modal';
-import Button from '~/components/Button';
+import { TactileActionButton } from '~/components/ContentActions';
 import Loading from '~/components/Loading';
 import SortableListGroup from '~/components/SortableListGroup';
 import { isEqual } from 'lodash';
 import { useAppContext } from '~/contexts';
-import { useRoleColor } from '~/theme/hooks/useRoleColor';
-import { Color } from '~/constants/css';
 import { getPlainPreviewText } from '~/helpers/stringHelpers';
 import { profileFeaturedItemKey } from '~/helpers/profileFeatured';
 import Banner from '~/components/Banner';
@@ -25,11 +23,6 @@ export default function ReorderFeaturedSubjects({
   onHide: () => void;
   onSubmit: (saved: { items: any[]; refs?: any[] }) => void;
 }) {
-  const doneRole = useRoleColor('done', { fallback: 'blue' });
-  const doneColor = useMemo(
-    () => doneRole.getColor() || Color.blue(),
-    [doneRole]
-  );
   const saveProfileFeaturedItems = useAppContext(
     (v) => v.requestHelpers.saveProfileFeaturedItems
   );
@@ -66,17 +59,15 @@ export default function ReorderFeaturedSubjects({
       title="Reorder Featured"
       footer={
         <>
-          <Button variant="ghost" onClick={onHide}>
-            Cancel
-          </Button>
-          <Button
+          <TactileActionButton onClick={onHide}>Cancel</TactileActionButton>
+          <TactileActionButton
+            variant="accent"
             disabled={!manage.loaded || isEqual(itemKeys, initialKeys)}
             loading={isReordering}
-            color={doneColor}
             onClick={handleSubmit}
           >
             Done
-          </Button>
+          </TactileActionButton>
         </>
       }
     >
@@ -94,16 +85,14 @@ export default function ReorderFeaturedSubjects({
           onMove={handleMove}
           renderItemActions={(item, key) =>
             item?.unavailable ? (
-              <Button
-                variant="ghost"
-                size="sm"
-                color="rose"
+              <TactileActionButton
+                size="compact"
                 onClick={() =>
                   setItemKeys((current) => current.filter((k) => k !== key))
                 }
               >
                 Remove
-              </Button>
+              </TactileActionButton>
             ) : null
           }
         />

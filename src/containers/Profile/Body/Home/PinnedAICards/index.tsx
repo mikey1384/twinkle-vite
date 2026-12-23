@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import SectionPanel from '~/components/SectionPanel';
-import Button from '~/components/Button';
+import { TactileActionButton } from '~/components/ContentActions';
 import Icon from '~/components/Icon';
 import AICardsPreview from '~/components/AICardsPreview';
 import AICardModal from '~/components/Modals/AICardModal';
@@ -220,15 +220,10 @@ export default function PinnedAICards({
         emptyMessage={isOwnProfile ? emptyOwnLabel : emptyLabel}
         button={
           isOwnProfile ? (
-            <Button
-              color="darkerGray"
-              variant="solid"
-              tone="raised"
-              onClick={() => setSelectModalShown(true)}
-            >
+            <TactileActionButton onClick={() => setSelectModalShown(true)}>
               <Icon icon={['fas', 'thumbtack']} />
-              <span style={{ marginLeft: '0.7rem' }}>{buttonLabel}</span>
-            </Button>
+              <span>{buttonLabel}</span>
+            </TactileActionButton>
           ) : null
         }
       >

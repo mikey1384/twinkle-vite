@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import Button from '~/components/Button';
+import { TactileActionButton } from '~/components/ContentActions';
 import Modal from '~/components/Modal';
 import ContentListItem from '~/components/ContentListItem';
 import LoadMoreButton from '~/components/Buttons/LoadMoreButton';
@@ -14,8 +14,6 @@ import {
   profileFeaturedItemKey
 } from '~/helpers/profileFeatured';
 import { stringIsEmpty } from '~/helpers/stringHelpers';
-import { useRoleColor } from '~/theme/hooks/useRoleColor';
-import { Color } from '~/constants/css';
 import UnavailableFeaturedItem from './UnavailableFeaturedItem';
 import {
   FEATURED_STALE_CODE,
@@ -65,11 +63,6 @@ export default function SelectFeaturedSubjectsModal({
   onHide: () => void;
   onSubmit: (saved: { items: any[]; refs?: any[] }) => void;
 }) {
-  const doneRole = useRoleColor('done', { fallback: 'blue' });
-  const doneColor = useMemo(
-    () => doneRole.getColor() || Color.blue(),
-    [doneRole]
-  );
   const loadUploads = useAppContext((v) => v.requestHelpers.loadUploads);
   const searchContent = useAppContext((v) => v.requestHelpers.searchContent);
   const loadMyCommentsForFeatured = useAppContext(
@@ -224,19 +217,17 @@ export default function SelectFeaturedSubjectsModal({
       title="Select Featured"
       footer={
         <>
-          <Button variant="ghost" onClick={onHide}>
-            Cancel
-          </Button>
-          <Button
+          <TactileActionButton onClick={onHide}>Cancel</TactileActionButton>
+          <TactileActionButton
+            variant="accent"
             disabled={!subjectsLoaded || !manage.loaded || overLimit}
             loading={submitting}
-            color={doneColor}
             onClick={handleSubmit}
           >
             {overLimit
               ? `Cannot select more than ${MAX_PROFILE_FEATURED_ITEMS}`
               : 'Done'}
-          </Button>
+          </TactileActionButton>
         </>
       }
     >

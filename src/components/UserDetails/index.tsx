@@ -1,30 +1,17 @@
-import React, { useMemo, useRef, useState, useEffect } from 'react';
+import React, { useMemo } from 'react';
 import Link from '~/components/Link';
 import StatusInput from './StatusInput';
+import StatusEditButtons from './StatusEditButtons';
+import useStatusEdit from './useStatusEdit';
 import Button from '~/components/Button';
 import Icon from '~/components/Icon';
-import ConfirmModal from '~/components/Modals/ConfirmModal';
 import UserTitle from '~/components/Texts/UserTitle';
-import request from 'axios';
 import ErrorBoundary from '~/components/ErrorBoundary';
 import StatusMsg from './StatusMsg';
 import Bio from '~/components/Texts/Bio';
 import { css } from '@emotion/css';
 import { Color, tabletMaxWidth } from '~/constants/css';
-import {
-  addEmoji,
-  finalizeEmoji,
-  renderText,
-  replaceFakeAtSymbol
-} from '~/helpers/stringHelpers';
-import URL from '~/constants/URL';
-import {
-  useAppContext,
-  useContentContext,
-  useInputContext,
-  useProfileContext
-} from '~/contexts';
-import { getCanonicalProfileStatus } from '~/helpers/profileCanonicalState';
+import { useContentContext, useProfileContext } from '~/contexts';
 import { resolvePaletteColorKey } from '~/theme/resolveColor';
 const doesNotHaveBioLabel = ' does not have a bio, yet';
 
@@ -53,25 +40,16 @@ export default function UserDetails({
   userId?: number;
   small?: boolean;
 }) {
-  const auth = useAppContext((v) => v.requestHelpers.auth);
   const onReloadContent = useContentContext((v) => v.actions.onReloadContent);
-  const editedStatusColor = useInputContext((v) => v.state.editedStatusColor);
-  const editedStatusMsg = useInputContext((v) => v.state.editedStatusMsg);
-  const onSetEditedStatusColor = useInputContext(
-    (v) => v.actions.onSetEditedStatusColor
-  );
-  const onSetEditedStatusMsg = useInputContext(
-    (v) => v.actions.onSetEditedStatusMsg
-  );
   const onResetProfile = useProfileContext((v) => v.actions.onResetProfile);
-  const [confirmModalShown, setConfirmModalShown] = useState(false);
-  const [statusSubmitting, setStatusSubmitting] = useState(false);
-  useEffect(() => {
-    if (!unEditable) onSetEditedStatusColor('');
-    // onSetEditedStatusColor is a stable context action.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [userId, unEditable]);
-  const StatusInputRef: React.RefObject<any> = useRef(null);
+  const statusEdit = useStatusEdit({
+    profile,
+    readOnly: unEditable,
+    userId,
+    onSaved: updateStatusMsg,
+    onRemoved: removeStatusMsg
+  });
+  const { editedStatusColor, editedStatusMsg } = statusEdit;
   const { profileFirstRow, profileSecondRow, profileThirdRow } = profile;
   const profileThemeColorKey = resolvePaletteColorKey(profile.profileTheme);
   const statusColor = useMemo(() => {
@@ -166,25 +144,7 @@ export default function UserDetails({
         {identityBadge}
       </div>
       {userId === profile.id && !unEditable && (
-        <StatusInput
-          innerRef={StatusInputRef}
-          profile={profile}
-          statusColor={statusColor}
-          editedStatusMsg={editedStatusMsg}
-          setColor={onSetEditedStatusColor}
-          onTextChange={(text: string) => {
-            onSetEditedStatusMsg(addEmoji(renderText(text)));
-            if (!text) {
-              onSetEditedStatusColor('');
-            }
-          }}
-          onCancel={() => {
-            onSetEditedStatusMsg('');
-            onSetEditedStatusColor('');
-          }}
-          onStatusSubmit={onStatusMsgSubmit}
-          submitting={statusSubmitting}
-        />
+        <StatusInput {...statusEdit.inputProps} statusColor={statusColor} />
       )}
       {(profile.statusMsg || displayedStatusMsg) && (
         <StatusMsg
@@ -201,34 +161,12 @@ export default function UserDetails({
         !editedStatusMsg &&
         userId === profile.id &&
         !unEditable && (
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              marginTop: '0.5rem'
-            }}
-          >
-            <Button
-              variant="ghost"
-              onClick={() => {
-                onSetEditedStatusMsg(
-                  replaceFakeAtSymbol(profile.statusMsg || '')
-                );
-                StatusInputRef.current.focus();
-              }}
-            >
-              <Icon icon="pencil-alt" />
-              <span style={{ marginLeft: '0.7rem' }}>Change</span>
-            </Button>
-            <Button
-              variant="ghost"
-              style={{ marginLeft: '1rem' }}
-              onClick={() => setConfirmModalShown(true)}
-            >
-              <Icon icon="trash-alt" />
-              <span style={{ marginLeft: '0.7rem' }}>Remove</span>
-            </Button>
-          </div>
+          <StatusEditButtons
+            editLabel="Change"
+            onEdit={statusEdit.onEdit}
+            onRemove={statusEdit.onRemove}
+            style={{ marginTop: '0.8rem' }}
+          />
         )}
       {!noProfile && (
         <Bio
@@ -279,13 +217,6 @@ export default function UserDetails({
             </span>
           </div>
         ))}
-      {confirmModalShown && (
-        <ConfirmModal
-          onConfirm={onRemoveStatus}
-          onHide={() => setConfirmModalShown(false)}
-          title={`Remove Status Message`}
-        />
-      )}
     </ErrorBoundary>
   );
 
@@ -295,40 +226,5 @@ export default function UserDetails({
       contentType: 'user'
     });
     onResetProfile(profile.username);
-  }
-
-  async function onRemoveStatus() {
-    const { data } = await request.delete(`${URL}/user/statusMsg`, auth());
-    const canonicalStatus = getCanonicalProfileStatus(data);
-    removeStatusMsg(canonicalStatus);
-    setConfirmModalShown(false);
-  }
-
-  async function onStatusMsgSubmit(isAiPolished: boolean) {
-    if (statusSubmitting) return;
-    const statusMsg = finalizeEmoji(editedStatusMsg);
-    const statusColor = editedStatusColor || profile.statusColor;
-    setStatusSubmitting(true);
-    try {
-      const { data } = await request.post(
-        `${URL}/user/statusMsg`,
-        {
-          statusMsg,
-          statusColor,
-          isAiPolished
-        },
-        auth()
-      );
-      const canonicalStatus = getCanonicalProfileStatus(data);
-      if (typeof updateStatusMsg === 'function') {
-        updateStatusMsg(canonicalStatus);
-      }
-      onSetEditedStatusColor('');
-      onSetEditedStatusMsg('');
-    } catch (error) {
-      console.error(error);
-    } finally {
-      setStatusSubmitting(false);
-    }
   }
 }

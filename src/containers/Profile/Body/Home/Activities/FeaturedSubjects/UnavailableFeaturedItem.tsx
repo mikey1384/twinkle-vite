@@ -1,6 +1,6 @@
 import React from 'react';
 import { css } from '@emotion/css';
-import Button from '~/components/Button';
+import { TactileActionButton } from '~/components/ContentActions';
 import Icon from '~/components/Icon';
 import { borderRadius, Color } from '~/constants/css';
 
@@ -35,9 +35,9 @@ export default function UnavailableFeaturedItem({
       <span style={{ flex: 1, minWidth: 0 }}>
         This featured {kind} is unavailable right now.
       </span>
-      <Button variant="ghost" size="sm" color="rose" onClick={onRemove}>
+      <TactileActionButton size="compact" onClick={onRemove}>
         Remove
-      </Button>
+      </TactileActionButton>
     </div>
   );
 }
