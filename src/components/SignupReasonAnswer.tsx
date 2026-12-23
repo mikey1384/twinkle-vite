@@ -12,7 +12,9 @@ export default function SignupReasonAnswer({
   const option = findSignupReason(reason?.choice);
   if (!reason || !option) return null;
   // a former student's answers come as one line (reasonFromParts): each on its own
-  const lines = (option.parts ? reason.detail.split(' · ') : [reason.detail])
+  const lines = (
+    option.parts ? (reason.detail || '').split(' · ') : [reason.detail]
+  )
     .filter(Boolean)
     .map((text) => {
       const name = option.parts

@@ -40,6 +40,11 @@ export const pageClass = css`
       box-shadow: 0 0 0 3px var(--tw-accent-ring, rgba(65, 140, 235, 0.22));
     }
   }
+  textarea:focus {
+    /* seen only where the system replaces the page's colors */
+    outline: 2px solid transparent;
+    box-shadow: 0 0 0 3px var(--tw-accent-ring, rgba(65, 140, 235, 0.22));
+  }
 `;
 
 export const stepClass = css`

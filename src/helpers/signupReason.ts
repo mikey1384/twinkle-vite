@@ -117,7 +117,11 @@ export function reasonFromParts(
 ): SignupReason {
   const detail = (findSignupReason(choice)?.parts || [])
     .map(({ key, name }) => {
-      const answer = (parts[key] || '').replace(/\s+/g, ' ').trim();
+      const answer = (parts[key] || '')
+        // the dot separates the answers, so nobody can type a line of their own
+        .replace(/\s*·\s*/g, ', ')
+        .replace(/\s+/g, ' ')
+        .trim();
       return answer ? `${name}: ${answer}` : '';
     })
     .filter(Boolean)

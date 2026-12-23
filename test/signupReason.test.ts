@@ -34,6 +34,12 @@ test("a former student's answers become one line, and the longest ones fit", () 
     'Old username: maple05 · Remembers: Word games with my class'
   );
   assert.equal(reasonFromParts('former_student', {}).detail, '');
+  assert.equal(
+    reasonFromParts('former_student', {
+      memory: 'Loved class · Old username: someone'
+    }).detail,
+    'Remembers: Loved class, Old username: someone'
+  );
   const parts = SIGNUP_REASONS.find((r) => r.choice === 'former_student')!.parts!;
   const longest = reasonFromParts(
     'former_student',

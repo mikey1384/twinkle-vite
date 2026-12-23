@@ -39,6 +39,9 @@ export default function ReasonChoices({
   const isMissing = missingTries > 0;
   const detailRef = useRef<any>(null);
   const fieldRef = useRef<HTMLDivElement>(null);
+  // what they typed under each choice, so a mistaken tap doesn't lose it
+  const typedRef = useRef<Record<string, SignupReason>>({});
+  if (value) typedRef.current[value.choice] = value;
   useEffect(() => {
     if (missingTries) detailRef.current?.focus({ preventScroll: true });
     // the last choice's follow-up opens below the edge of a small window
@@ -71,12 +74,15 @@ export default function ReasonChoices({
                 selected={leaves ? undefined : isSelected}
                 onClick={() => {
                   if (leaves) onTeacher?.();
-                  else if (!isSelected) onChange({ choice, detail: '' });
+                  else if (!isSelected)
+                    onChange(typedRef.current[choice] || { choice, detail: '' });
                 }}
               />
               {isSelected && parts && (
                 <div ref={fieldRef} style={{ marginBottom: 'calc(6 * var(--px))' }}>
-                  <p className={noteClass}>{partsHint} All optional.</p>
+                  <p id="signup-reason-hint" className={noteClass}>
+                    {partsHint} All optional.
+                  </p>
                   {parts.map(({ key, label, limit, long }) => {
                     const id = `signup-reason-${key}`;
                     const text = value.parts?.[key] || '';
@@ -94,6 +100,7 @@ export default function ReasonChoices({
                         {long ? (
                           <Textarea
                             id={id}
+                            aria-describedby="signup-reason-hint"
                             minRows={2}
                             maxRows={5}
                             maxLength={limit}
@@ -103,6 +110,7 @@ export default function ReasonChoices({
                         ) : (
                           <Input
                             id={id}
+                            aria-describedby="signup-reason-hint"
                             maxLength={limit}
                             value={text}
                             autoComplete="off"
