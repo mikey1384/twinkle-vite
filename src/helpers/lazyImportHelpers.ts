@@ -4,8 +4,11 @@ import { SITE_NAME } from '~/constants/siteBrand';
 import {
   hasRecentLazyImportReload,
   isTruncatedScriptError,
+  LAZY_IMPORT_MANUAL_RECOVERY_PARAM,
   LAZY_IMPORT_RELOAD_PARAM,
-  extractEntryScriptPaths
+  extractEntryScriptPaths,
+  extractLazyAssetPathname,
+  extractScriptSrcs
 } from '~/helpers/lazyChunkErrors';
 import { noteClientReload } from '~/helpers/clientTraceBus';
 import { hasActiveTimedGameplay } from '~/helpers/clientUpdate';
@@ -16,7 +19,6 @@ const lazyImportRetryDelays = [400, 1200, 2500];
 const LAZY_IMPORT_OVERLAY_ID = 'twinkle-lazy-import-reload-overlay';
 const LAZY_IMPORT_RELOAD_STORAGE_KEY = 'twinkleLazyImportReloadAt';
 const LAZY_IMPORT_RELOAD_COOLDOWN_MS = 60 * 1000;
-const LAZY_IMPORT_MANUAL_RECOVERY_PARAM = '_twinkleLazyImportRecovery';
 const LAZY_IMPORT_RELOAD_COUNTS_KEY = 'twinkleLazyImportReloadCounts';
 // Reloading can only fix a stale bundle. If a page keeps failing for another
 // reason (device memory pressure, content blockers), more reloads make it
@@ -31,6 +33,24 @@ const LAZY_IMPORT_PROBE_TIMEOUT_MS = 8000;
 const LAZY_IMPORT_FRESH_COPY_PARAM = 'twinkleRetry';
 const LAZY_IMPORT_OFFLINE_WAIT_MS = 30 * 1000;
 const LAZY_IMPORT_OVERLAY_MAX_MS = 15 * 1000;
+// How long a recovery reload waits for the failed files to be downloaded
+// again. The member is looking at the "Reloading..." overlay meanwhile.
+const LAZY_IMPORT_REVALIDATE_TIMEOUT_MS = 2500;
+const MAX_TRACKED_FAILED_LAZY_ASSETS = 8;
+const MAX_REVALIDATED_ENTRY_SCRIPTS = 4;
+const MAX_TRACED_REVALIDATED_CHUNKS = 4;
+
+// Our own built files that failed to load on this page, oldest first. A
+// recovery reload downloads them again past the HTTP cache first: they are
+// served as immutable, so a cut-off copy Safari cached would otherwise come
+// back on every reload (12-23).
+const failedLazyAssetUrls = new Set<string>();
+let manualRecoveryPromise: Promise<void> | null = null;
+
+export function resetLazyImportRecoveryStateForTests() {
+  failedLazyAssetUrls.clear();
+  manualRecoveryPromise = null;
+}
 
 function fetchWithProbeTimeout(url: string, init: RequestInit) {
   const controller = new AbortController();
@@ -82,6 +102,7 @@ export async function importWithRecovery<T>(
 ): Promise<T> {
   let lastError: unknown;
   let freshCopyUrl: string | null = null;
+  let failedChunkUrl: string | null = null;
   let offlineDeadline = 0;
   const waitForUsablePage = () => {
     if (!offlineDeadline) {
@@ -107,6 +128,7 @@ export async function importWithRecovery<T>(
       if (!isLazyImportLoadError(error)) {
         throw error;
       }
+      const failedAssetUrls = collectFailedLazyAssetUrls(error, importer);
       const truncated = isTruncatedScriptError(error);
       const exportMismatch = isChunkExportError(error);
       // Chromium names the failed file; Safari does not, so read the chunk
@@ -117,6 +139,7 @@ export async function importWithRecovery<T>(
           freshCopyUrl ||
           getImporterChunkUrl(importer);
       }
+      failedChunkUrl = failedAssetUrls[0] || failedChunkUrl || freshCopyUrl;
       const canRetry =
         !exportMismatch &&
         attempt < lazyImportRetryDelays.length &&
@@ -129,7 +152,7 @@ export async function importWithRecovery<T>(
           confirmedStaleOnly: canRetry && !truncated
         })
       ) {
-        return await waitForReloadOrGiveUp<T>(error);
+        return await waitForReloadOrGiveUp<T>(error, failedChunkUrl);
       }
       if (!canRetry) {
         // decide once the page is usable, so the stale check can reach the
@@ -137,7 +160,7 @@ export async function importWithRecovery<T>(
         if (!isPageUsable()) {
           await waitForUsablePage();
           if (await recoverFromLazyImportLoadError(error)) {
-            return await waitForReloadOrGiveUp<T>(error);
+            return await waitForReloadOrGiveUp<T>(error, failedChunkUrl);
           }
         }
         break;
@@ -146,17 +169,17 @@ export async function importWithRecovery<T>(
       await waitForUsablePage();
     }
   }
-  throw new LazyLoadConnectionError(lastError);
+  throw new LazyLoadConnectionError(lastError, failedChunkUrl);
 }
 
 // A reload is under way: the caller waits for the new page. If this page is
 // still here when the overlay gives up (a "Leave site?" prompt answered Stay,
 // or a stalled load), the load fails in plain words instead of hanging.
-function waitForReloadOrGiveUp<T>(error: unknown) {
+function waitForReloadOrGiveUp<T>(error: unknown, chunkUrl: string | null) {
   return new Promise<T>((_, reject) => {
     if (typeof window === 'undefined') return;
     const timer = window.setTimeout(
-      () => reject(new LazyLoadConnectionError(error)),
+      () => reject(new LazyLoadConnectionError(error, chunkUrl)),
       LAZY_IMPORT_OVERLAY_MAX_MS
     );
     window.addEventListener('pagehide', () => window.clearTimeout(timer), {
@@ -170,12 +193,15 @@ function waitForReloadOrGiveUp<T>(error: unknown) {
 // show error.message, so it is written for members.
 export class LazyLoadConnectionError extends Error {
   cause: unknown;
-  constructor(cause: unknown) {
+  // the file that failed, when known (Safari's own error does not name it)
+  readonly chunkUrl: string | null;
+  constructor(cause: unknown, chunkUrl?: string | null) {
     super(
       `Part of ${SITE_NAME} didn't load because the connection dropped. Please reload the page and try again.`
     );
     this.name = 'LazyLoadConnectionError';
     this.cause = cause;
+    this.chunkUrl = chunkUrl ?? null;
   }
 }
 
@@ -234,6 +260,9 @@ export async function recoverFromLazyImportLoadError(
   if (!isLazyImportLoadError(error)) return false;
   // importWithRecovery already applied the reload policy to this failure
   if (isLazyLoadConnectionError(error)) return false;
+  collectFailedLazyAssetUrls(error);
+  // the member's own Reload is already on its way
+  if (manualRecoveryPromise) return false;
   const reason = await getLazyImportReloadReason(error, {
     confirmedStaleOnly
   });
@@ -241,16 +270,143 @@ export async function recoverFromLazyImportLoadError(
   return reloadAfterLazyImportFailure(reason, error);
 }
 
-export function reloadForLazyImportRecovery() {
-  noteClientReload('lazy-chunk-recovery-button');
+// The member's own Reload button. Takes no arguments on purpose: it is passed
+// straight to onClick. Repeat taps share the reload already under way.
+export function reloadForLazyImportRecovery(): Promise<void> {
+  if (!manualRecoveryPromise) {
+    manualRecoveryPromise = runManualLazyImportRecovery().finally(() => {
+      manualRecoveryPromise = null;
+    });
+  }
+  return manualRecoveryPromise;
+}
+
+async function runManualLazyImportRecovery() {
   try {
+    showLazyImportReloadOverlay('manual');
     clearLazyImportReloadGuards();
+    const revalidation = await revalidateFailedLazyAssets();
+    noteClientReload(
+      'lazy-chunk-recovery-button',
+      describeRevalidation(revalidation)
+    );
+    replacePageForLazyImportRecovery({
+      param: LAZY_IMPORT_MANUAL_RECOVERY_PARAM,
+      staleParam: LAZY_IMPORT_RELOAD_PARAM
+    });
+  } catch {
+    // callers never await this: no unhandled rejection
+  }
+}
+
+function replacePageForLazyImportRecovery({
+  param,
+  staleParam
+}: {
+  param: string;
+  staleParam: string;
+}) {
+  try {
     const url = new URL(window.location.href);
-    url.searchParams.set(LAZY_IMPORT_MANUAL_RECOVERY_PARAM, String(Date.now()));
+    url.searchParams.delete(staleParam);
+    url.searchParams.set(param, String(Date.now()));
     window.location.replace(url.toString());
   } catch {
     window.location.reload();
   }
+}
+
+interface LazyAssetRevalidation {
+  attempted: number;
+  refreshed: number;
+  timedOut: boolean;
+  chunks: string[];
+}
+
+// Downloads the failed files again with `cache: 'reload'`, which overwrites
+// the browser's HTTP cache entry. The request matches a module script's own
+// (CORS, same-origin credentials) so it lands on the same entry. Bounded by one
+// timeout and never rejects: the reload always goes ahead.
+async function revalidateFailedLazyAssets(
+  extraUrls: string[] = []
+): Promise<LazyAssetRevalidation> {
+  const result: LazyAssetRevalidation = {
+    attempted: 0,
+    refreshed: 0,
+    timedOut: false,
+    chunks: []
+  };
+  if (typeof window === 'undefined' || typeof fetch !== 'function') {
+    return result;
+  }
+  // offline, nothing can be refreshed: never make the member wait for it
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    return result;
+  }
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    const known = [
+      ...extraUrls.map(toOwnLazyAssetUrl),
+      ...Array.from(failedLazyAssetUrls).reverse()
+    ].filter((url): url is string => !!url);
+    let urls = Array.from(new Set(known)).slice(
+      0,
+      MAX_TRACKED_FAILED_LAZY_ASSETS
+    );
+    if (urls.length === 0) urls = extractOwnEntryScriptUrls();
+    if (urls.length === 0) return result;
+    result.attempted = urls.length;
+    result.chunks = Array.from(
+      new Set(
+        urls
+          .map(extractLazyAssetPathname)
+          .filter((path): path is string => !!path)
+      )
+    ).slice(0, MAX_TRACED_REVALIDATED_CHUNKS);
+    const controller = new AbortController();
+    const refreshes = urls.map(async (url) => {
+      const response = await fetch(url, {
+        cache: 'reload',
+        mode: 'cors',
+        credentials: 'same-origin',
+        signal: controller.signal
+      });
+      if (!response.ok) return;
+      // read to the end, or the browser may not commit it to its cache
+      await response.arrayBuffer();
+      if (!result.timedOut) result.refreshed += 1;
+    });
+    // raced, not only aborted: a fetch that ignores the abort cannot hold the
+    // reload
+    const timeout = new Promise<void>((resolve) => {
+      timer = setTimeout(() => {
+        result.timedOut = true;
+        controller.abort();
+        resolve();
+      }, LAZY_IMPORT_REVALIDATE_TIMEOUT_MS);
+    });
+    await Promise.race([Promise.allSettled(refreshes), timeout]);
+  } catch {
+    // best effort: the reload goes ahead either way
+  } finally {
+    clearTimeout(timer);
+  }
+  return result;
+}
+
+function describeRevalidation({
+  attempted,
+  refreshed,
+  timedOut,
+  chunks
+}: LazyAssetRevalidation) {
+  return {
+    revalidated: refreshed > 0,
+    attempted,
+    refreshed,
+    ...(timedOut ? { timedOut: true } : {}),
+    ...(chunks.length ? { chunks } : {})
+  };
 }
 
 type LazyImportReloadReason = 'update' | 'truncated' | 'export';
@@ -342,7 +498,9 @@ function readLazyImportReloadCounts(): Record<string, number> {
 // Rendered with plain DOM because this runs outside the React tree and the
 // document is about to be replaced; it also blocks repeat taps that would
 // otherwise stack history entries while the reload is in flight.
-function showLazyImportReloadOverlay(reason: LazyImportReloadReason) {
+function showLazyImportReloadOverlay(
+  reason: LazyImportReloadReason | 'manual'
+) {
   try {
     if (typeof document === 'undefined' || !document.body) return;
     if (document.getElementById(LAZY_IMPORT_OVERLAY_ID)) return;
@@ -411,29 +569,49 @@ function isAutomaticLazyReloadDeferred() {
 }
 
 // The automatic (silent) recovery reload. Returns false when it was deferred.
-function reloadAfterLazyImportFailure(
+async function reloadAfterLazyImportFailure(
   reason: LazyImportReloadReason,
   error: unknown
 ) {
   // checked again here: a game can start while the stale probes run
   if (isAutomaticLazyReloadDeferred()) return false;
   showLazyImportReloadOverlay(reason);
+  // A broken file may sit in the HTTP cache, where a reload alone would find
+  // it again. After an update the old file is simply gone.
+  const revalidation =
+    reason === 'update'
+      ? null
+      : await revalidateFailedLazyAssets(collectFailedLazyAssetUrls(error));
+  // and once more: a game can start while the files download
+  if (revalidation && isAutomaticLazyReloadDeferred()) {
+    removeLazyImportReloadOverlay();
+    return false;
+  }
   noteClientReload('lazy-chunk-recovery', {
     truncated: reason === 'truncated',
     reason,
-    msg: String((error as Error)?.message || error || '').slice(0, 160)
+    msg: String((error as Error)?.message || error || '').slice(0, 160),
+    ...(revalidation ? describeRevalidation(revalidation) : {})
   });
-  try {
-    const url = new URL(window.location.href);
-    url.searchParams.set(LAZY_IMPORT_RELOAD_PARAM, String(Date.now()));
-    window.location.replace(url.toString());
-  } catch {
-    window.location.reload();
-  }
+  replacePageForLazyImportRecovery({
+    param: LAZY_IMPORT_RELOAD_PARAM,
+    staleParam: LAZY_IMPORT_MANUAL_RECOVERY_PARAM
+  });
   return true;
 }
 
-function getLazyImportFailureUrl(error: unknown) {
+function removeLazyImportReloadOverlay() {
+  try {
+    document.getElementById(LAZY_IMPORT_OVERLAY_ID)?.remove();
+  } catch {
+    // cosmetic, like the overlay itself
+  }
+}
+
+// The URL of the file that failed, and only that: an error's sourceURL can be
+// the healthy entry bundle, which would hide a new deploy from
+// getLazyImportReloadReason (see collectFailedLazyAssetUrls for those).
+export function getLazyImportFailureUrl(error: unknown) {
   const request = (error as { request?: unknown })?.request;
   if (typeof request === 'string' && request.trim()) {
     return request.trim();
@@ -449,10 +627,118 @@ function getLazyImportFailureUrl(error: unknown) {
   const message = String((error as Error)?.message || error || '');
   return (
     message.match(
-      /(?:https?:\/\/[^\s"'`<>)]*|\/[^\s"'`<>)]*|(?:\.{1,2}\/)?assets\/[^\s"'`<>)]*)\.(?:js|css)\b[^\s"'`<>)]*/i
+      /(?:https?:\/\/[^\s"'`<>)]*|\.\/[\w.-]+|\/[^\s"'`<>)]*|(?:\.{1,2}\/)?assets\/[^\s"'`<>)]*)\.(?:js|css)\b[^\s"'`<>)]*/i
     )?.[0] ||
     null
   );
+}
+
+// Every own built file this failure points at, most specific first; all are
+// remembered for the next recovery reload.
+function collectFailedLazyAssetUrls(
+  error: unknown,
+  importer?: unknown
+): string[] {
+  if (typeof window === 'undefined') return [];
+  const candidates: unknown[] = [getLazyImportFailureUrl(error)];
+  // A file that arrived but would not parse or link is named here (Safari,
+  // Firefox). For a failed download these name the healthy importing file.
+  if (isTruncatedScriptError(error) || isChunkExportError(error)) {
+    const source = error as { sourceURL?: unknown; fileName?: unknown } | null;
+    candidates.push(source?.sourceURL, source?.fileName);
+  }
+  const urls = Array.from(
+    new Set([
+      ...candidates.map(toOwnLazyAssetUrl),
+      ...(importer ? getImporterAssetUrls(importer) : [])
+    ])
+  ).filter((url): url is string => !!url);
+  // the most specific is recorded last, so the cap drops it last
+  [...urls].reverse().forEach(recordFailedLazyAssetUrl);
+  return urls;
+}
+
+function recordFailedLazyAssetUrl(rawUrl: string | null | undefined) {
+  const url = toOwnLazyAssetUrl(rawUrl);
+  if (!url) return;
+  failedLazyAssetUrls.delete(url);
+  failedLazyAssetUrls.add(url);
+  if (failedLazyAssetUrls.size > MAX_TRACKED_FAILED_LAZY_ASSETS) {
+    const oldest = failedLazyAssetUrls.values().next().value;
+    if (oldest) failedLazyAssetUrls.delete(oldest);
+  }
+}
+
+// The exact URL the browser loads (and caches) one of our built files under,
+// or null when rawUrl is not one of them.
+function toOwnLazyAssetUrl(rawUrl: unknown): string | null {
+  if (typeof window === 'undefined' || typeof rawUrl !== 'string') return null;
+  const trimmed = rawUrl.trim();
+  if (!trimmed) return null;
+  try {
+    if (/^\.\/[\w.-]+\.(?:js|css)$/i.test(trimmed)) {
+      const base = getLazyAssetBaseUrl();
+      return base ? cleanOwnLazyAssetUrl(new URL(trimmed, base)) : null;
+    }
+    if (/^(?:\.\/)?assets\//.test(trimmed)) {
+      const assetOrigin = getAssetOrigin();
+      return cleanOwnLazyAssetUrl(
+        new URL(
+          `/${trimmed.replace(/^\.\//, '')}`,
+          // a file: module (tests) has the opaque origin 'null'
+          assetOrigin && assetOrigin !== 'null'
+            ? assetOrigin
+            : window.location.origin
+        )
+      );
+    }
+    return cleanOwnLazyAssetUrl(new URL(trimmed, window.location.href));
+  } catch {
+    return null;
+  }
+}
+
+function cleanOwnLazyAssetUrl(url: URL): string | null {
+  if (!isOwnAssetOrigin(url.origin)) return null;
+  if (!url.pathname.startsWith('/assets/')) return null;
+  if (!getLazyImportAssetExtension(url.pathname)) return null;
+  // a retry's copy: the cached file is the one without the param
+  url.searchParams.delete(LAZY_IMPORT_FRESH_COPY_PARAM);
+  url.hash = '';
+  return url.toString();
+}
+
+// What a chunk's `./other-chunk.js` is relative to: this module's own URL in a
+// build (every chunk sits in /assets/), or null in development (/src/...).
+// The entry script stands in when this module has no web URL (tests).
+function getLazyAssetBaseUrl(): string | null {
+  try {
+    const url = new URL(import.meta.url);
+    if (/^https?:$/.test(url.protocol) && url.pathname.startsWith('/assets/')) {
+      return import.meta.url;
+    }
+  } catch {
+    // fall through to the entry script
+  }
+  return extractOwnEntryScriptUrls()[0] || null;
+}
+
+function extractOwnEntryScriptUrls(): string[] {
+  try {
+    if (typeof document === 'undefined') return [];
+    const urls = extractScriptSrcs(document.documentElement?.outerHTML || '')
+      .map((src) => {
+        try {
+          return cleanOwnLazyAssetUrl(new URL(src, window.location.href));
+        } catch {
+          return null;
+        }
+      })
+      .filter((url): url is string => !!url);
+    return Array.from(new Set(urls)).slice(0, MAX_REVALIDATED_ENTRY_SCRIPTS);
+  } catch {
+    return [];
+  }
 }
 
 async function isLikelyStaleLazyImportAsset(rawUrl: string) {
@@ -509,19 +795,47 @@ function getFreshCopyChunkUrl(error: unknown) {
   }
 }
 
-// The chunk an importer loads, read from its built source: Vite emits
-// `import("./content-CA8FY4Cc.js")` there, and every chunk sits next to this
-// module in /assets/. Development imports (/src/...ts) never match.
+// The `./chunk.js` specifiers in an importer's built source: Vite emits
+// `import("./content-CA8FY4Cc.js")` there. Development imports (/src/...ts)
+// never match.
+function getImporterChunkSpecifiers(source: string) {
+  return Array.from(
+    source.matchAll(/\bimport\(\s*["'`](\.\/[\w.-]+\.js)["'`]\s*\)/g),
+    (match) => match[1]
+  );
+}
+
+// The built files an importer names: its chunks first, then any preload list
+// written out in it (Vite usually keeps that list in a shared table instead,
+// `__vite__mapDeps([0,1])`, which cannot be read from here).
+function getImporterAssetUrls(importer: unknown): string[] {
+  if (typeof window === 'undefined') return [];
+  try {
+    const source = Function.prototype.toString.call(importer);
+    const literals = Array.from(
+      source.matchAll(
+        /["'`]((?:(?:\.\/|\/)?assets\/[\w./-]+\.(?:js|css))|(?:\.\/[\w.-]+\.(?:js|css)))["'`]/gi
+      ),
+      (match) => match[1]
+    );
+    const urls = [...getImporterChunkSpecifiers(source), ...literals]
+      .map(toOwnLazyAssetUrl)
+      .filter((url): url is string => !!url);
+    return Array.from(new Set(urls)).slice(0, MAX_TRACKED_FAILED_LAZY_ASSETS);
+  } catch {
+    return [];
+  }
+}
+
+// The one chunk an importer loads, or null when it loads several.
 function getImporterChunkUrl(importer: unknown) {
   if (typeof window === 'undefined') return null;
   try {
     const source = Function.prototype.toString.call(importer);
-    const specifiers = Array.from(
-      source.matchAll(/\bimport\(\s*["'`](\.\/[\w.-]+\.js)["'`]\s*\)/g),
-      (match) => match[1]
-    );
+    const specifiers = getImporterChunkSpecifiers(source);
     if (new Set(specifiers).size !== 1) return null;
-    return toFreshCopyCandidate(new URL(specifiers[0], import.meta.url));
+    const base = getLazyAssetBaseUrl();
+    return base ? toFreshCopyCandidate(new URL(specifiers[0], base)) : null;
   } catch {
     return null;
   }
@@ -529,11 +843,8 @@ function getImporterChunkUrl(importer: unknown) {
 
 // only our own built JS chunks are ever imported again
 function toFreshCopyCandidate(url: URL) {
-  if (!isOwnAssetOrigin(url.origin)) return null;
-  if (!url.pathname.startsWith('/assets/')) return null;
   if (getLazyImportAssetExtension(url.pathname) !== 'js') return null;
-  url.searchParams.delete(LAZY_IMPORT_FRESH_COPY_PARAM);
-  return url.toString();
+  return cleanOwnLazyAssetUrl(url);
 }
 
 // Never reused: the browser keeps a failed fresh copy under its URL too.

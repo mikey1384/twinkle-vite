@@ -5,11 +5,15 @@ import { clientVersion } from '~/constants/defaultValues';
 import { css } from '@emotion/css';
 import API_URL from '~/constants/URL';
 import {
+  getLazyImportFailureUrl,
   isLazyImportLoadError,
   isLazyLoadConnectionError,
+  type LazyLoadConnectionError,
   reloadForLazyImportRecovery
 } from '~/helpers/lazyImportHelpers';
 import {
+  describeErrorCause,
+  extractLazyAssetPathname,
   isTruncatedScriptError,
   LAZY_CHUNK_UNRECOVERABLE_MARKER,
   wasOpenedByLazyImportReload
@@ -42,6 +46,7 @@ const MAX_RECOVERIES_PER_WINDOW = 3;
 // suppression for this otherwise-silenced class. Keep in sync with
 // twinkle-api/helpers/errorReporting.ts.
 const DOM_MUTATION_UNRECOVERABLE_MARKER = '[dom-mutation-unrecoverable]';
+const MAX_CAUSE_STACK_CHARS = 1500;
 
 interface State {
   hasError: boolean;
@@ -133,14 +138,25 @@ export default class ErrorBoundary extends Component<
     }
 
     const lazyImportLoadError = isLazyImportLoadError(error);
-    const truncatedChunk = isTruncatedScriptError(error);
+    // A LazyLoadConnectionError only carries words for the member; the
+    // browser's own error, which says what went wrong, is its cause.
+    const rawCause = isLazyLoadConnectionError(error)
+      ? (error as LazyLoadConnectionError).cause
+      : (error as Error & { cause?: unknown })?.cause;
+    const truncatedChunk =
+      isTruncatedScriptError(error) || isTruncatedScriptError(rawCause);
+    const { causeName, causeMsg } = describeErrorCause(rawCause);
+    const chunk = getFailedChunkPathname(error, rawCause);
     // the client traces: which error screen appeared (a member's error screen
     // and its Reload button are part of a reload loop's story)
     recordClientTrace('boundary-error', {
       at: String(this.props.componentPath || '').slice(0, 60),
       msg: String(error?.message || error || '').slice(0, 200),
       ...(lazyImportLoadError ? { lazy: true } : {}),
-      ...(truncatedChunk ? { truncated: true } : {})
+      ...(truncatedChunk ? { truncated: true } : {}),
+      ...(causeName ? { causeName } : {}),
+      ...(causeMsg ? { causeMsg } : {}),
+      ...(chunk ? { chunk } : {})
     });
     if (!shouldSuppressErrorReport(error)) {
       reportError({
@@ -149,16 +165,20 @@ export default class ErrorBoundary extends Component<
         info: buildErrorInfo(errorInfo)
       });
     } else if (
-      truncatedChunk &&
+      (truncatedChunk || isLazyLoadConnectionError(error)) &&
       !isLocalDevelopmentRuntime() &&
+      isBrowserOnline() &&
       wasOpenedByLazyImportReload(window.location.href)
     ) {
-      // A cut-off chunk normally recovers with one reload. Still failing
-      // after it means something keeps serving a broken file (a cache or
-      // edge): report past the server's lazy-chunk suppression.
+      // A chunk normally recovers with one reload. Still failing after it, on
+      // a device that is online, means something keeps serving a broken file
+      // (a cache or edge): report past the server's lazy-chunk suppression.
       reportError({
         componentPath: this.props.componentPath,
-        message: `${LAZY_CHUNK_UNRECOVERABLE_MARKER} ${buildErrorMessage(error)}`,
+        message: `${LAZY_CHUNK_UNRECOVERABLE_MARKER} ${buildErrorMessage(error, {
+          cause: rawCause,
+          chunk
+        })}`,
         info: buildErrorInfo(errorInfo)
       });
     }
@@ -306,12 +326,50 @@ export default class ErrorBoundary extends Component<
   }
 }
 
-function buildErrorMessage(error: Error) {
+function buildErrorMessage(
+  error: Error,
+  { cause, chunk }: { cause?: unknown; chunk?: string | null } = {}
+) {
   const message = error.message || String(error);
-  if (!error.stack) {
-    return message;
+  const sections = [
+    error.stack ? `Message: ${message}\n\nStack: ${error.stack}` : message
+  ];
+  if (chunk) sections.push(`Chunk: ${chunk}`);
+  const { causeName, causeMsg } = describeErrorCause(cause);
+  if (causeName || causeMsg) {
+    sections.push(`Cause: ${[causeName, causeMsg].filter(Boolean).join(': ')}`);
+    const causeStack = (cause as Error).stack;
+    if (typeof causeStack === 'string' && causeStack.trim()) {
+      sections.push(
+        `Cause stack: ${causeStack.trim().slice(0, MAX_CAUSE_STACK_CHARS)}`
+      );
+    }
   }
-  return `Message: ${message}\n\nStack: ${error.stack}`;
+  return sections.join('\n\n');
+}
+
+// The built file behind a failure, from the most to the least specific source.
+function getFailedChunkPathname(error: unknown, cause: unknown) {
+  const candidates: unknown[] = [
+    isLazyLoadConnectionError(error)
+      ? (error as LazyLoadConnectionError).chunkUrl
+      : null,
+    getLazyImportFailureUrl(error),
+    getLazyImportFailureUrl(cause)
+  ];
+  for (const source of [cause, error]) {
+    const located = source as { sourceURL?: unknown; fileName?: unknown } | null;
+    candidates.push(located?.sourceURL, located?.fileName);
+  }
+  for (const candidate of candidates) {
+    const pathname = extractLazyAssetPathname(candidate);
+    if (pathname) return pathname;
+  }
+  return null;
+}
+
+function isBrowserOnline() {
+  return typeof navigator === 'undefined' || navigator.onLine !== false;
 }
 
 function isRecoverableDomMutationError(error: Error) {

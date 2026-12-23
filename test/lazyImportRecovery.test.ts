@@ -13,12 +13,14 @@ function chunkError(url = CHUNK) {
   return new TypeError(`Failed to fetch dynamically imported module: ${url}`);
 }
 
-function installBrowserStubs({ chunkStatus = 200 } = {}) {
+function installBrowserStubs({ chunkStatus = 200, html = '' } = {}) {
+  helpers.resetLazyImportRecoveryStateForTests();
   const store = new Map<string, string>();
   const replaced: string[] = [];
   const doc = Object.assign(new EventTarget(), {
     visibilityState: 'visible',
     body: null,
+    documentElement: { outerHTML: html },
     getElementById: () => null
   });
   const win = Object.assign(new EventTarget(), {
@@ -72,6 +74,7 @@ function freshCopies(results: unknown[]) {
 
 const factory = () => ({});
 const helpers = await import('../src/helpers/lazyImportHelpers');
+const { setClientTraceSink } = await import('../src/helpers/clientTraceBus');
 
 test('a request helper retries with a fresh copy and loads without a reload', async () => {
   const browser = installBrowserStubs();
@@ -277,4 +280,300 @@ test('app syntax errors pass through unchanged and never enter export recovery',
     assert.equal(await helpers.recoverFromLazyImportLoadError(error), false);
   }
   assert.deepEqual(browser.replaced, []);
+});
+
+// 12-23: Safari cached a cut-off chunk under its immutable URL, so every tap
+// on Reload fetched a new index.html and then the same broken file.
+
+// Records the order of everything a recovery reload does.
+function installRecoveryLog(
+  browser: ReturnType<typeof installBrowserStubs>,
+  respond?: (url: string, init: RequestInit) => Promise<unknown>
+) {
+  const steps: string[] = [];
+  const requests: { url: string; init: RequestInit }[] = [];
+  const reloads: { reason: string; data: any }[] = [];
+  const replace = window.location.replace;
+  window.location.replace = (url: string | URL) => {
+    steps.push('replace');
+    replace(String(url));
+  };
+  setClientTraceSink({
+    record() {},
+    recordMember() {},
+    reload(reason, data) {
+      steps.push('note');
+      reloads.push({ reason, data });
+    }
+  });
+  (globalThis as any).fetch = async (url: string, init: RequestInit) => {
+    requests.push({ url, init });
+    steps.push('fetch');
+    if (respond) return respond(url, init);
+    return {
+      ok: true,
+      arrayBuffer: async () => {
+        await new Promise((resolve) => setTimeout(resolve, 5));
+        steps.push('body');
+        return new ArrayBuffer(1);
+      }
+    };
+  };
+  return { steps, requests, reloads, replaced: browser.replaced };
+}
+
+function assertRevalidates(request: { url: string; init: RequestInit }) {
+  assert.equal(request.init.cache, 'reload');
+  assert.equal(request.init.mode, 'cors');
+  assert.equal(request.init.credentials, 'same-origin');
+}
+
+async function withOnline(onLine: boolean, run: () => Promise<void>) {
+  const original = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
+  Object.defineProperty(globalThis, 'navigator', {
+    configurable: true,
+    value: { onLine }
+  });
+  try {
+    await run();
+  } finally {
+    if (original) Object.defineProperty(globalThis, 'navigator', original);
+    else delete (globalThis as any).navigator;
+  }
+}
+
+const ENTRY = `${PAGE}/assets/index-Entry123.js`;
+const BUILT_HTML = `<script src="/js/load-image.all.min.js"></script><script type="module" crossorigin src="${ENTRY}"></script>`;
+
+test('Reload downloads the failed chunk past the cache before it navigates', async (t) => {
+  t.after(() => setClientTraceSink(null));
+  const browser = installBrowserStubs();
+  await assert.rejects(
+    helpers.importWithRecovery(async () => {
+      throw chunkError();
+    })
+  );
+  window.location.href = `${PAGE}/chat/reflections?_twinkleLazyImportReload=5&keep=1`;
+  const log = installRecoveryLog(browser);
+  await helpers.reloadForLazyImportRecovery();
+  assert.deepEqual(log.steps, ['fetch', 'body', 'note', 'replace']);
+  assert.equal(log.requests[0].url, CHUNK);
+  assertRevalidates(log.requests[0]);
+  const next = new URL(log.replaced[0]);
+  assert.ok(Number(next.searchParams.get('_twinkleLazyImportRecovery')) > 0);
+  assert.equal(next.searchParams.has('_twinkleLazyImportReload'), false);
+  assert.equal(next.searchParams.get('keep'), '1');
+  assert.deepEqual(log.reloads, [
+    {
+      reason: 'lazy-chunk-recovery-button',
+      data: {
+        revalidated: true,
+        attempted: 1,
+        refreshed: 1,
+        chunks: ['/assets/content-CA8FY4Cc.js']
+      }
+    }
+  ]);
+});
+
+test('only the last eight failed files are downloaded again', async (t) => {
+  t.after(() => setClientTraceSink(null));
+  const browser = installBrowserStubs();
+  for (let index = 0; index < 10; index += 1) {
+    await helpers.recoverFromLazyImportLoadError(
+      chunkError(`${PAGE}/assets/chunk-${index}.js`)
+    );
+  }
+  await helpers.recoverFromLazyImportLoadError(
+    chunkError('https://other.test/assets/foreign.js')
+  );
+  const log = installRecoveryLog(browser);
+  await helpers.reloadForLazyImportRecovery();
+  assert.deepEqual(
+    log.requests.map(({ url }) => url).sort(),
+    [2, 3, 4, 5, 6, 7, 8, 9].map((index) => `${PAGE}/assets/chunk-${index}.js`)
+  );
+  assert.equal(log.reloads[0].data.chunks.length, 4);
+});
+
+test('Reload refreshes the entry scripts when no chunk is known', async (t) => {
+  t.after(() => setClientTraceSink(null));
+  const log = installRecoveryLog(installBrowserStubs({ html: BUILT_HTML }));
+  await helpers.reloadForLazyImportRecovery();
+  assert.deepEqual(
+    log.requests.map(({ url }) => url),
+    [ENTRY]
+  );
+  assertRevalidates(log.requests[0]);
+  assert.equal(log.replaced.length, 1);
+});
+
+test('Reload never waits for a download while offline', async (t) => {
+  t.after(() => setClientTraceSink(null));
+  const log = installRecoveryLog(installBrowserStubs({ html: BUILT_HTML }));
+  await withOnline(false, () => helpers.reloadForLazyImportRecovery());
+  assert.deepEqual(log.steps, ['note', 'replace']);
+  assert.deepEqual(log.reloads[0].data, {
+    revalidated: false,
+    attempted: 0,
+    refreshed: 0
+  });
+});
+
+test('Reload still happens when the download fails', async (t) => {
+  t.after(() => setClientTraceSink(null));
+  const log = installRecoveryLog(
+    installBrowserStubs({ html: BUILT_HTML }),
+    async () => {
+      throw new TypeError('Load failed');
+    }
+  );
+  await helpers.reloadForLazyImportRecovery();
+  assert.deepEqual(log.steps, ['fetch', 'note', 'replace']);
+  assert.equal(log.reloads[0].data.revalidated, false);
+  assert.equal(log.reloads[0].data.attempted, 1);
+});
+
+test('a hung download holds Reload for 2.5 seconds at most', async (t) => {
+  t.after(() => setClientTraceSink(null));
+  const log = installRecoveryLog(
+    installBrowserStubs({ html: BUILT_HTML }),
+    // ignores the abort signal
+    () => new Promise(() => {})
+  );
+  const originalSet = globalThis.setTimeout;
+  const originalClear = globalThis.clearTimeout;
+  const pending = new Set<unknown>();
+  t.after(() => {
+    globalThis.setTimeout = originalSet;
+    globalThis.clearTimeout = originalClear;
+  });
+  (globalThis as any).setTimeout = (run: () => void, ms: number) => {
+    const timer = originalSet(run, ms);
+    pending.add(timer);
+    return timer;
+  };
+  (globalThis as any).clearTimeout = (timer: any) => {
+    pending.delete(timer);
+    originalClear(timer);
+  };
+  const started = Date.now();
+  await helpers.reloadForLazyImportRecovery();
+  const elapsed = Date.now() - started;
+  assert.ok(elapsed >= 2_400 && elapsed < 4_000, `${elapsed} ms`);
+  assert.equal(log.requests[0].init.signal?.aborted, true);
+  assert.equal(log.reloads[0].data.timedOut, true);
+  assert.equal(log.reloads[0].data.refreshed, 0);
+  assert.equal(log.replaced.length, 1);
+  assert.equal(pending.size, 0, 'every timer was cleared');
+
+  // and a quick one clears its timer as well
+  const quick = installRecoveryLog(
+    installBrowserStubs({ html: BUILT_HTML }),
+    async () => new Response('ok')
+  );
+  await helpers.reloadForLazyImportRecovery();
+  assert.equal(quick.reloads[0].data.refreshed, 1);
+  assert.equal(pending.size, 0);
+});
+
+test('two taps on Reload share one recovery', async (t) => {
+  t.after(() => setClientTraceSink(null));
+  const log = installRecoveryLog(installBrowserStubs({ html: BUILT_HTML }));
+  await Promise.all([
+    helpers.reloadForLazyImportRecovery(),
+    helpers.reloadForLazyImportRecovery()
+  ]);
+  assert.deepEqual(log.steps, ['fetch', 'body', 'note', 'replace']);
+});
+
+test('the automatic reload also replaces a broken cached file first', async (t) => {
+  t.after(() => setClientTraceSink(null));
+  const truncated = Object.assign(
+    new SyntaxError('Unexpected end of script'),
+    { sourceURL: CHUNK }
+  );
+  const mismatch = new SyntaxError(
+    "The requested module './content-CA8FY4Cc.js' does not provide an export named 'u'"
+  );
+  for (const [reason, error] of [
+    ['truncated', truncated],
+    ['export', mismatch]
+  ] as const) {
+    const browser = installBrowserStubs({ html: BUILT_HTML });
+    window.location.href = `${PAGE}/chat/reflections?_twinkleLazyImportRecovery=5`;
+    const log = installRecoveryLog(browser);
+    assert.equal(await helpers.recoverFromLazyImportLoadError(error), true);
+    assert.deepEqual(log.steps, ['fetch', 'body', 'note', 'replace'], reason);
+    assert.equal(log.requests[0].url, CHUNK);
+    assertRevalidates(log.requests[0]);
+    const next = new URL(log.replaced[0]);
+    assert.ok(Number(next.searchParams.get('_twinkleLazyImportReload')) > 0);
+    assert.equal(next.searchParams.has('_twinkleLazyImportRecovery'), false);
+    assert.equal(log.reloads[0].reason, 'lazy-chunk-recovery');
+    assert.equal(log.reloads[0].data.reason, reason);
+    assert.equal(log.reloads[0].data.revalidated, true);
+    assert.deepEqual(log.reloads[0].data.chunks, [
+      '/assets/content-CA8FY4Cc.js'
+    ]);
+  }
+});
+
+test('a timed game that starts during the download holds the automatic reload', async (t) => {
+  t.after(() => setClientTraceSink(null));
+  const browser = installBrowserStubs();
+  let live = false;
+  (document as any).querySelectorAll = () => (live ? [{}] : []);
+  const log = installRecoveryLog(browser, async () => {
+    live = true;
+    return new Response('ok');
+  });
+  const error = Object.assign(new SyntaxError('Unexpected end of script'), {
+    sourceURL: CHUNK
+  });
+  assert.equal(await helpers.recoverFromLazyImportLoadError(error), false);
+  assert.deepEqual(log.steps, ['fetch']);
+});
+
+test('the connection error keeps its cause and names the chunk', async (t) => {
+  t.after(() => setClientTraceSink(null));
+  installBrowserStubs();
+  const named = chunkError();
+  await assert.rejects(
+    helpers.importWithRecovery(async () => {
+      throw named;
+    }),
+    (error: any) => error.cause === named && error.chunkUrl === CHUNK
+  );
+
+  // Safari names no file: it is read from the importer's built source
+  const browser = installBrowserStubs({ html: BUILT_HTML });
+  const unnamed = new TypeError('Importing a module script failed.');
+  const importer = async () => {
+    throw unnamed;
+  };
+  const originalToString = Function.prototype.toString;
+  Function.prototype.toString = function (this: unknown) {
+    return this === importer
+      ? '()=>p(()=>import("./Home-abc123.js"),["assets/Home-abc123.js","assets/Home-abc123.css"])'
+      : originalToString.call(this as any);
+  };
+  t.after(() => {
+    Function.prototype.toString = originalToString;
+  });
+  // the deployed index.html has the same entry: not a new deploy
+  (globalThis as any).fetch = async () =>
+    new Response(BUILT_HTML, { headers: { 'content-type': 'text/html' } });
+  await assert.rejects(
+    helpers.importWithRecovery(importer),
+    (error: any) =>
+      error.cause === unnamed &&
+      error.chunkUrl === `${PAGE}/assets/Home-abc123.js`
+  );
+  const log = installRecoveryLog(browser);
+  await helpers.reloadForLazyImportRecovery();
+  assert.deepEqual(
+    log.requests.map(({ url }) => url).sort(),
+    [`${PAGE}/assets/Home-abc123.css`, `${PAGE}/assets/Home-abc123.js`]
+  );
 });

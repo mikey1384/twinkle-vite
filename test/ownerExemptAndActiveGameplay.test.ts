@@ -556,7 +556,7 @@ test('stale-chunk recovery defers its silent reload during live gameplay, keeps 
     assert.equal(browser.store.size, 0, 'the reload budget is untouched');
 
     // the member's own Reload button is never held back
-    helpers.reloadForLazyImportRecovery();
+    await helpers.reloadForLazyImportRecovery();
     assert.equal(browser.replaced.length, 1);
     assert.match(browser.replaced[0], /_twinkleLazyImportRecovery=/);
     browser.replaced.length = 0;

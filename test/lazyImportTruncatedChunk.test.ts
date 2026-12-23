@@ -2,9 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
+  extractLazyAssetPathname,
   hasRecentLazyImportReload,
   isTruncatedScriptError,
   LAZY_CHUNK_UNRECOVERABLE_MARKER,
+  LAZY_IMPORT_MANUAL_RECOVERY_PARAM,
   wasOpenedByLazyImportReload
 } from '../src/helpers/lazyChunkErrors';
 
@@ -85,6 +87,71 @@ test('the reload param stops a loop even without sessionStorage', () => {
   assert.equal(wasOpenedByLazyImportReload(base, now), false);
 });
 
+test("the member's own Reload counts as a recovery reload, but not as the automatic one", () => {
+  assert.equal(LAZY_IMPORT_MANUAL_RECOVERY_PARAM, '_twinkleLazyImportRecovery');
+  const now = 1_800_000_000_000;
+  const page = (params: Record<string, number>) => {
+    const url = new URL('https://www.twin-kle.com/app/2813?viewSource=x');
+    for (const [key, value] of Object.entries(params)) {
+      url.searchParams.set(key, String(value));
+    }
+    return url.toString();
+  };
+  const auto = '_twinkleLazyImportReload';
+  const manual = '_twinkleLazyImportRecovery';
+  const fresh = now - 5_000;
+  const stale = now - 11 * 60_000;
+  const future = now + 30_000;
+  for (const param of [auto, manual]) {
+    assert.equal(wasOpenedByLazyImportReload(page({ [param]: fresh }), now), true);
+    assert.equal(wasOpenedByLazyImportReload(page({ [param]: stale }), now), false);
+    assert.equal(wasOpenedByLazyImportReload(page({ [param]: future }), now), false);
+  }
+  // a stale or future value on one param never hides a fresh one on the other
+  for (const old of [stale, future]) {
+    assert.equal(
+      wasOpenedByLazyImportReload(page({ [auto]: old, [manual]: fresh }), now),
+      true
+    );
+    assert.equal(
+      wasOpenedByLazyImportReload(page({ [auto]: fresh, [manual]: old }), now),
+      true
+    );
+  }
+  assert.equal(hasRecentLazyImportReload(page({ [manual]: fresh }), now), false);
+  assert.equal(hasRecentLazyImportReload(page({ [auto]: fresh }), now), true);
+});
+
+test('a built file is named by its /assets/ path only', () => {
+  for (const url of [
+    'https://twinkle-vite-abc.vercel.app/assets/Home-abc.js?foo=1#top',
+    '/assets/Home-abc.js',
+    'assets/Home-abc.js',
+    './Home-abc.js',
+    ' ./Home-abc.js?twinkleRetry=1 '
+  ]) {
+    assert.equal(extractLazyAssetPathname(url), '/assets/Home-abc.js', url);
+  }
+  assert.equal(extractLazyAssetPathname('./Home-abc.css'), '/assets/Home-abc.css');
+  for (const value of [
+    null,
+    undefined,
+    7,
+    '',
+    'https://www.twin-kle.com/users/mikey',
+    'https://www.twin-kle.com/src/index.js',
+    '/assets/photo.png',
+    '/assets/.js/',
+    '/assets/../secret.js',
+    '/assets/../assets/Home-abc.js',
+    '/assets/%2e%2e/secret.js',
+    '/assets/..%2fsecret.js',
+    `/assets/${'a'.repeat(200)}.js`
+  ]) {
+    assert.equal(extractLazyAssetPathname(value), null, String(value));
+  }
+});
+
 const helpers = readFileSync(
   new URL('../src/helpers/lazyImportHelpers.ts', import.meta.url),
   'utf8'
@@ -119,7 +186,7 @@ test('still failing after its reload, the boundary reports past the suppression'
   assert.equal(LAZY_CHUNK_UNRECOVERABLE_MARKER, '[lazy-chunk-unrecoverable]');
   assert.match(
     boundary,
-    /truncatedChunk &&\s*!isLocalDevelopmentRuntime\(\) &&\s*wasOpenedByLazyImportReload\(window\.location\.href\)[\s\S]*?\$\{LAZY_CHUNK_UNRECOVERABLE_MARKER\}/m
+    /\(truncatedChunk \|\| isLazyLoadConnectionError\(error\)\) &&\s*!isLocalDevelopmentRuntime\(\) &&\s*isBrowserOnline\(\) &&\s*wasOpenedByLazyImportReload\(window\.location\.href\)[\s\S]*?\$\{LAZY_CHUNK_UNRECOVERABLE_MARKER\}/m
   );
   assert.match(boundary, /title="Didn't Finish Loading"/);
   // a chunk the connection kept from loading gets the same notice, not
