@@ -105,9 +105,10 @@ export function getTopicNavigation({
     null;
   const shownLastTopicId = lastTopic?.subjectId || lastTopic?.id;
   const additionalTopics = Object.values(topics).filter((topic) => {
-    if (!topic?.content) return false;
-    const topicId = topic.subjectId || topic.id;
+    const topicId = topic?.subjectId || topic?.id;
     return (
+      !!topic?.content &&
+      !!topicId &&
       !pinnedIds.includes(topicId) &&
       topicId !== appliedFeaturedTopicId &&
       topicId !== shownLastTopicId
