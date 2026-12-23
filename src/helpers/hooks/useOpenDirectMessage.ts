@@ -1,5 +1,7 @@
 import { useNavigate } from 'react-router-dom';
 import { useAppContext, useChatContext, useKeyContext } from '~/contexts';
+import { useToast } from '~/contexts/Toast';
+import { browserReportsOffline } from '~/helpers/browserNetwork';
 
 export interface DirectMessageRecipient {
   id: number;
@@ -8,10 +10,15 @@ export interface DirectMessageRecipient {
 }
 
 // The one way a member button opens a direct message: go to the chat the two
-// already share, or start a new one. `componentPath` names the caller in error
+// already share, or start a new one. Signed out it opens the sign-in window,
+// and a failed lookup says so. `componentPath` names the caller in error
 // reports. `preselectChannel` selects the channel before the chat page mounts.
 export default function useOpenDirectMessage(componentPath: string) {
   const navigate = useNavigate();
+  const showToast = useToast();
+  const onOpenSigninModal = useAppContext(
+    (v) => v.user.actions.onOpenSigninModal
+  );
   const loadDMChannel = useAppContext((v) => v.requestHelpers.loadDMChannel);
   const reportError = useAppContext((v) => v.requestHelpers.reportError);
   const onOpenNewChatTab = useChatContext((v) => v.actions.onOpenNewChatTab);
@@ -26,7 +33,29 @@ export default function useOpenDirectMessage(componentPath: string) {
     recipient: DirectMessageRecipient,
     { preselectChannel = false }: { preselectChannel?: boolean } = {}
   ) {
-    const { channelId, pathId } = await loadDMChannel({ recipient });
+    if (!userId) {
+      onOpenSigninModal();
+      return;
+    }
+    // Requests retry for a while before they fail, so say it now. Still try:
+    // the browser's offline flag can be out of date.
+    const saidOffline = browserReportsOffline();
+    if (saidOffline) {
+      showToast({ message: "You're offline. Check your connection." });
+    }
+    let channelId: number;
+    let pathId: number | null;
+    try {
+      ({ channelId, pathId } = await loadDMChannel({ recipient }));
+    } catch (error: any) {
+      if (saidOffline) return;
+      showToast({
+        message: error?.isTransportError
+          ? "Couldn't open this chat. Check your connection and try again."
+          : "Couldn't open this chat. Please try again."
+      });
+      return;
+    }
     if (!pathId) {
       if (!recipient?.id) {
         return reportError({

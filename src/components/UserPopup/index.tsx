@@ -654,10 +654,6 @@ export default function UserPopup({
     handleSaveScrollAnchor();
     onSetPopupContext(null);
 
-    if (!userId) {
-      return;
-    }
-
     if (user.id === userId) {
       return;
     }
