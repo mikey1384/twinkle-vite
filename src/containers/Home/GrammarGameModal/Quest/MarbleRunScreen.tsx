@@ -1097,6 +1097,7 @@ export default function MarbleRunScreen({
           // a type that showed the sentence changed (cracked, jammed, in
           // chunks): the bank's own sentence, sent once answered
           questionText={question ? questPresentationText(question) : feedback?.prompt}
+          presentation={question || undefined}
           savedReview={savedReview}
           questKind={run.kind}
           questRef={

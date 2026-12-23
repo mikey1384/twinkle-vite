@@ -231,6 +231,7 @@ export default function QuestMisses({
           onClose={() => setOpen(null)}
           questionId={open.challenge.questionId}
           questionText={open.questionText}
+          presentation={open.presentation}
           savedReview={getSavedChallengeReview(
             open.challenge.checked,
             open.challenge.review

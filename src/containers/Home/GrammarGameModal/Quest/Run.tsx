@@ -244,7 +244,7 @@ export default function Run({ run, onFinished, onQuit }: {
       </div>
       {challengeOpen && challenge && <ChallengeModal isOpen
         questionId={challenge.questionId} questionText={questPresentationText(question)}
-        savedReview={savedReview} questKind="nemesis" questRef={{ runId: run.runId, position: question.position }}
+        presentation={question} savedReview={savedReview} questKind="nemesis" questRef={{ runId: run.runId, position: question.position }}
         returnLabel="Back to question" onClose={() => setChallengeOpen(false)} />}
     </div>, document.body
   );

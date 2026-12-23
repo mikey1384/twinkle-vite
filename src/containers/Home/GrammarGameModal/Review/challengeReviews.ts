@@ -1,5 +1,12 @@
-export interface ChallengeResult {
+// What a fix changed. Older API responses leave both out.
+export interface QuestionFix {
+  changes?: { label: string; before: string; after: string }[];
+  fixNotes?: string[];
+}
+
+export interface ChallengeResult extends QuestionFix {
   justified: boolean;
+  // the reviewer's reply to this learner
   explanation: string;
   newBalance?: number;
   newXp?: number;
@@ -10,8 +17,9 @@ export interface ChallengeResult {
   questPosition?: number;
 }
 
-export interface SavedChallengeReview {
+export interface SavedChallengeReview extends QuestionFix {
   outcome: 'accepted' | 'rejected' | null;
+  // a note about the question, the same for everyone
   explanation: string;
 }
 

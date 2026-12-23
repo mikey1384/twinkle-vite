@@ -420,6 +420,7 @@ export default function Result({
           isOpen
           questionId={challengeId}
           questionText={selectedChallenge?.questionText}
+          presentation={selectedChallenge?.presentation}
           savedReview={getSavedChallengeReview(
             selectedChallenge?.challenge?.checked,
             selectedChallenge?.challenge?.review

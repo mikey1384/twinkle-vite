@@ -19,6 +19,7 @@ import {
 } from '../Quest/pixelUi';
 import useChallengeReviews from './useChallengeReviews';
 import type { SavedChallengeReview } from './challengeReviews';
+import QuestQuestionReview, { type QuestPresentation } from './QuestQuestionReview';
 import ReportQuestionButton from './ReportQuestionButton';
 
 export default function ChallengeModal({
@@ -26,6 +27,7 @@ export default function ChallengeModal({
   onClose,
   questionId,
   questionText,
+  presentation,
   savedReview,
   questKind,
   questCounter = false,
@@ -38,6 +40,8 @@ export default function ChallengeModal({
   onClose: () => void;
   questionId: number;
   questionText?: string;
+  // the question as Quest showed it, to lay it out with its choices
+  presentation?: QuestPresentation;
   savedReview?: SavedChallengeReview | null;
   questKind?: 'stop' | 'fort' | 'castle' | 'nemesis';
   questCounter?: boolean;
@@ -68,7 +72,7 @@ export default function ChallengeModal({
   const title = reviewed
     ? outcome === 'accepted'
       ? previous
-        ? 'Question corrected'
+        ? 'This question was fixed'
         : 'Good catch!'
       : outcome === 'rejected'
         ? 'The answer checks out'
@@ -144,9 +148,13 @@ export default function ChallengeModal({
             ×
           </button>
         </div>
-        {questionText && (
-          <blockquote className={questionCls}>{questionText}</blockquote>
-        )}
+        {presentation ? (
+          <div className={questionCls}>
+            <QuestQuestionReview question={presentation} />
+          </div>
+        ) : questionText ? (
+          <p className={questionCls}>{questionText}</p>
+        ) : null}
         <div aria-live="polite" aria-atomic="true">
           {reviewed ? (
             <>
@@ -155,44 +163,56 @@ export default function ChallengeModal({
                   name={outcome === 'accepted' ? 'flag' : 'check'}
                   scale={3}
                 />
-                <div>
-                  <b>
-                    {outcome === 'accepted'
-                      ? 'Challenge accepted · question fixed'
-                      : outcome === 'rejected'
-                        ? 'Challenge rejected · answer confirmed'
-                        : 'Already reviewed'}
-                  </b>
-                  <p>
-                    {outcome === 'accepted'
+                <p>
+                  {outcome === 'accepted'
+                    ? previous
+                      ? 'Someone challenged it, and it had a problem. It’s fixed now.'
+                      : 'You were right: this question had a problem. Thanks for helping fix it.'
+                    : outcome === 'rejected'
                       ? previous
-                        ? 'An earlier challenge found a problem, and the question was corrected.'
-                        : 'Thanks for helping improve Grammarbles.'
-                      : outcome === 'rejected'
-                        ? 'The reviewer found the question and its answer correct. Here’s why.'
-                        : 'This question was checked previously. Its saved explanation is below.'}
-                  </p>
-                </div>
-              </div>
-              {previous && (
-                <p className={smallCls}>
-                  Already reviewed questions can’t be challenged again. Reading
-                  this explanation uses no AI Energy.
+                        ? 'Someone challenged it, and the answer turned out to be right.'
+                        : 'The question and its answer are right.'
+                      : 'This question has already been checked.'}
                 </p>
-              )}
+              </div>
               {completed?.justified &&
               typeof completed.newBalance === 'number' ? (
                 <div className={rewardCls}>
                   <PixelIcon name="coin" scale={3} /> 50,000 Coins earned
                 </div>
               ) : null}
+              {reviewed.changes?.length || reviewed.fixNotes?.length ? (
+                <div className={explanationCls}>
+                  <h3>What changed</h3>
+                  {reviewed.changes?.map((change, i) => (
+                    <div key={i} className={changeCls}>
+                      <small>{change.label}</small>
+                      <div>
+                        <del>{change.before}</del>
+                        <span>
+                          <span aria-hidden="true">→</span>{' '}
+                          <ins>{change.after}</ins>
+                        </span>
+                      </div>
+                    </div>
+                  ))}
+                  {reviewed.fixNotes?.map((note, i) => (
+                    <p key={i}>{note}</p>
+                  ))}
+                </div>
+              ) : null}
               <div className={explanationCls}>
-                <h3>Reviewer’s explanation</h3>
+                <h3>{previous ? 'Why this answer is right' : 'Reviewer’s reply'}</h3>
                 <p>
                   {reviewed.explanation ||
                     'No explanation was saved for this earlier review.'}
                 </p>
               </div>
+              {previous && (
+                <p className={smallCls}>
+                  Each question can be challenged once.
+                </p>
+              )}
               {completed?.justified && questKind && (
                 <p className={nextStepCls}>
                   {completed.questMissForgiven !== true
@@ -404,10 +424,19 @@ const closeCls = css`
 const questionCls = css`
   margin: 0 0 1.4rem;
   padding: 1rem 1.2rem;
-  border-left: 4px solid #b28c41;
   background: rgba(255, 255, 255, 0.42);
   font-weight: 700;
   line-height: 1.5;
+  /* Single words sit two across, as in the game. */
+  [data-question-format='blank'] ol {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.6rem 2.6rem;
+    li {
+      margin: 0;
+      font-weight: 500;
+    }
+  }
 `;
 const energyCls = css`
   padding: 1.1rem 1.3rem;
@@ -438,6 +467,32 @@ const outcomeCls = css`
   margin: 1.4rem 0 0.6rem;
   img {
     margin-top: 0.4rem;
+  }
+  > p {
+    margin: 0;
+    font-weight: 700;
+  }
+`;
+const changeCls = css`
+  margin-top: 0.9rem;
+  small {
+    display: block;
+    font-size: 1.2rem;
+    font-weight: 700;
+    color: #665438;
+  }
+  > div {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.2rem 0.8rem;
+  }
+  del {
+    color: #665438;
+  }
+  ins {
+    font-weight: 700;
+    text-decoration: none;
   }
 `;
 const explanationCls = css`
