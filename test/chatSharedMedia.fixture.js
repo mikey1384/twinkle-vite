@@ -16,8 +16,10 @@ export async function sharedMediaFixture() {
     '~/helpers':
       'export const isMobile=nav=>/iPhone|Android/i.test(nav.userAgent);export const isTablet=()=>false;export const objectify=rows=>Object.fromEntries(rows.map(row=>[row.id,row]));',
     '~/helpers/stringHelpers':
-      'export const stringIsEmpty=s=>!s?.trim();export const exceedsCharLimit=()=>false;export const finalizeEmoji=s=>s;export const generateFileName=()=>"fixture.png";',
+      'export const stringIsEmpty=s=>!s?.trim();export const getPlainPreviewText=s=>s||"";export const exceedsCharLimit=()=>false;export const finalizeEmoji=s=>s;export const generateFileName=()=>"fixture.png";',
     '~/helpers/imageHelpers': 'export const downloadImage=async()=>{};',
+    '~/helpers/hooks/useBlockedUsers':
+      'const blockedIds=new Set();export default ()=>({blockedIds});',
     './ImageEditModal': 'export default ()=>null;',
     './Caption': 'export default ()=>null;',
     './PinsDialog': 'export default ()=>null;'

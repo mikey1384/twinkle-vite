@@ -1,5 +1,8 @@
 import { cloudFrontURL, GENERAL_CHAT_ID } from '~/constants/defaultValues';
-import { WORLD_ORIGIN_BUILD_ID } from '~/helpers/generalChatFeed';
+import {
+  getMessageWorldOrigin,
+  WORLD_ORIGIN_BUILD_ID
+} from '~/helpers/generalChatFeed';
 import { isPresenceHidden } from '~/helpers/hiddenPresence';
 import { isPlayerWorld, type PlayerWorld } from './worldFrame';
 
@@ -214,6 +217,39 @@ export function playerRegionLabel(
     return FIRESTAR_REGION_LABEL_MAP.get(cleanId) || humanizeLandmarkSlug(cleanId);
   }
   return humanizeLandmarkSlug(cleanId);
+}
+
+// Someone live in the game can be joined from their newest game message only.
+// What they typed on the website or have not finished sending does not count.
+// Newest message first.
+export function newestGameMessages(messages: readonly any[]) {
+  const messageIds = new Set<number>();
+  const senderIds = new Set<number>();
+  for (const message of messages) {
+    const senderId = Number(message?.userId || 0);
+    if (
+      !senderId ||
+      senderIds.has(senderId) ||
+      !Number.isSafeInteger(message.id) ||
+      message.id <= 0 ||
+      getMessageWorldOrigin(message.settings)?.buildId !== WORLD_ORIGIN_BUILD_ID
+    )
+      continue;
+    senderIds.add(senderId);
+    messageIds.add(message.id);
+  }
+  return { messageIds, senderIds };
+}
+
+// Both messages were sent from the game, and from the same place in it.
+export function isSameGamePlace(settings: unknown, previous: unknown) {
+  const origin = getMessageWorldOrigin(settings);
+  const before = getMessageWorldOrigin(previous);
+  return (
+    origin?.buildId === WORLD_ORIGIN_BUILD_ID &&
+    before?.buildId === WORLD_ORIGIN_BUILD_ID &&
+    origin.landmarkId === before.landmarkId
+  );
 }
 
 export function buildPlayerPlayHref(

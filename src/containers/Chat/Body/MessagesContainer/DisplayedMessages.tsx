@@ -36,7 +36,9 @@ import LumineDialoguePhase from './LumineDialoguePhase';
 import PlayerHistoryTimeline from './PlayerHistoryTimeline';
 import {
   getActivePlayerWorld,
+  isSameGamePlace,
   matchesPlayerRegionFilter,
+  newestGameMessages,
   playerRegionLabel,
   type PlayerRegionOption
 } from '~/contexts/Chat/playerRooms';
@@ -295,6 +297,16 @@ export default function DisplayedMessages({
     searchedMessageIds
   ]);
 
+  // An older game message opens on its own, like an older pinned message.
+  const playerFocus = pins?.playerHistory || null;
+  const wasPlayerFocus = useRef(false);
+  useEffect(() => {
+    if (playerFocus) onClearPlayerRegion?.();
+    else if (wasPlayerFocus.current) onScrollToBottom();
+    wasPlayerFocus.current = !!playerFocus;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [playerFocus?.key]);
+
   const pinJumpKey = pins?.history?.jumpKey;
   const wasInPinHistory = useRef(false);
   const pinScrollAnchor = useRef<{ id: number; top: number } | null>(null);
@@ -388,6 +400,7 @@ export default function DisplayedMessages({
   }, [messages, unseenMessageScopeKey, userId]);
 
   const loadMoreButtonShown = useMemo(() => {
+    if (playerFocus) return false;
     if (pins?.history) return pins.history.hasOlder;
     if (selectedTab === 'topic') {
       return isSearchActive
@@ -399,6 +412,7 @@ export default function DisplayedMessages({
     }
     return isSearchActive ? searchedLoadMoreButton : messagesLoadMoreButton;
   }, [
+    playerFocus,
     pins?.history,
     appliedTopicId,
     currentChannel.topicObj,
@@ -865,6 +879,7 @@ export default function DisplayedMessages({
   );
 
   const visibleMessages = useMemo(() => {
+    if (playerFocus && playerWorld) return [];
     if (!playerWorld || !selectedPlayerRegion || pins?.history || isSearchActive) {
       return messages;
     }
@@ -874,16 +889,30 @@ export default function DisplayedMessages({
         selectedPlayerRegion
       )
     );
-  }, [isSearchActive, messages, pins?.history, playerWorld, selectedPlayerRegion]);
+  }, [
+    isSearchActive,
+    messages,
+    pins?.history,
+    playerFocus,
+    playerWorld,
+    selectedPlayerRegion
+  ]);
+
+  const newestGame = useMemo(
+    () => newestGameMessages(visibleMessages),
+    [visibleMessages]
+  );
 
   const showInlinePlayerHistory = Boolean(
     playerWorld &&
       !pageLoading &&
-      !pins?.history &&
-      !isSearchActive &&
-      !subchannel?.id &&
-      selectedTab === 'all' &&
-      !loadMoreButtonShown
+      // An opened message shows over a search too, as an opened pin does.
+      (playerFocus ||
+        (!pins?.history &&
+          !isSearchActive &&
+          !subchannel?.id &&
+          selectedTab === 'all' &&
+          !loadMoreButtonShown))
   );
 
   const activeRegionLabel =
@@ -931,13 +960,13 @@ export default function DisplayedMessages({
                 zIndex: 1000
               }}
             >
-              {pins?.history ? (
+              {pins?.history || playerFocus ? (
                 <Button
                   size="sm"
                   shape="pill"
                   color={displayedThemeColor || profileTheme}
                   uppercase={false}
-                  onClick={pins.leaveHistory}
+                  onClick={pins?.leaveHistory}
                 >
                   Back to latest <Icon icon="arrow-down" />
                 </Button>
@@ -1045,6 +1074,11 @@ export default function DisplayedMessages({
                         )?.meta
                       })
                     }
+                    samePlace={isSameGamePlace(
+                      message?.settings,
+                      visibleMessages[index + 1]?.settings
+                    )}
+                    canJoinSender={newestGame.messageIds.has(message.id)}
                     nextMessageHasTopic={
                       index !== 0
                         ? !!(
@@ -1136,12 +1170,15 @@ export default function DisplayedMessages({
                 </div>
               ) : showInlinePlayerHistory && playerWorld ? (
                 <PlayerHistoryTimeline
-                  key={`${userId}:${selectedChannelId}:${playerWorld}`}
+                  key={`${userId}:${selectedChannelId}:${playerWorld}:${playerFocus?.key || 0}`}
                   userId={userId}
                   world={playerWorld}
                   channelId={selectedChannelId}
                   hasLiveMessages={visibleMessages.length > 0}
-                  selectedRegion={selectedPlayerRegion}
+                  roomSenderIds={newestGame.senderIds}
+                  displayedThemeColor={displayedThemeColor}
+                  focus={playerFocus}
+                  selectedRegion={playerFocus ? '' : selectedPlayerRegion}
                   onClearRegionFilter={onClearPlayerRegion}
                   onObservedRegionsChange={onObservedAtlasRegionsChange}
                 />

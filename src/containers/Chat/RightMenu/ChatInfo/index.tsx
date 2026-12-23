@@ -563,6 +563,7 @@ function ChatInfo({
         <SharedMedia
           key={`${myId}:${selectedChannelId}`}
           compact
+          gameRoom
           channelId={selectedChannelId}
           channelPath={String(currentChannel.pathId)}
           channelName={displayedChannelName}

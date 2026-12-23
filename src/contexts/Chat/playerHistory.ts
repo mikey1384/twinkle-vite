@@ -116,6 +116,16 @@ export function mergePlayerHistoryPages(
   return merged;
 }
 
+// One reveal for each request, once its page has loaded. A failed load is not
+// an answer: "Try again" still has to end at the message.
+export function shouldRevealFocus(
+  focus: { key: number } | null,
+  revealedKey: number,
+  status: 'loading' | 'ready' | 'error'
+) {
+  return !!focus && status === 'ready' && revealedKey !== focus.key;
+}
+
 export function toChronologicalHistory(
   messages: EarlierMessage[]
 ): EarlierMessage[] {

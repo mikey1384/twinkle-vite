@@ -1,9 +1,10 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { css } from '@emotion/css';
 import { useLocation, useNavigate } from 'react-router-dom';
 import Icon from '~/components/Icon';
 import { Color } from '~/constants/css';
 import { useAppContext } from '~/contexts';
+import useBlockedUsers from '~/helpers/hooks/useBlockedUsers';
 import { useChatPins } from '../Pins/context';
 import Panel from './Panel';
 import Browser from './Browser';
@@ -15,17 +16,29 @@ import {
   type SharedMediaKind
 } from '~/helpers/chatSharedMedia';
 
+function showInChat(
+  pins: NonNullable<ReturnType<typeof useChatPins>>,
+  item: SharedAttachment
+) {
+  if (item.game?.fromHistory)
+    pins.openPlayerHistory(item.id, item.game.historyBefore ?? null);
+  else void pins.jump(item.id);
+}
+
 export default function SharedMedia({
   channelId,
   channelPath,
   currentTopic,
-  compact = false
+  compact = false,
+  gameRoom = false
 }: {
   channelId: number;
   channelPath: string;
   channelName?: string;
   currentTopic?: { id: number; title: string };
   compact?: boolean;
+  // Asks for the pictures of the game that people sent with their messages.
+  gameRoom?: boolean;
 }) {
   const readItem = useAppContext(
     (v) => v.requestHelpers.loadChatSharedMediaItem
@@ -44,8 +57,18 @@ export default function SharedMedia({
   const [action, setAction] = useState('');
   const [error, setError] = useState('');
   const media = useSharedMedia(
-    { channelId, kind, topicId },
+    { channelId, kind, topicId, ...(gameRoom && { games: true as const }) },
     { enabled: !compact || shown || Boolean(selected) }
+  );
+  const { blockedIds } = useBlockedUsers();
+  const page = useMemo(
+    () => ({
+      ...media.page,
+      items: media.page.items.filter(
+        (item) => !item.game || !blockedIds.has(item.userId)
+      )
+    }),
+    [blockedIds, media.page]
   );
   const actionRequest = useRef(0);
   const actionVisibility = useRef<{
@@ -90,7 +113,7 @@ export default function SharedMedia({
       pins.snapshot.subchannelId === pending.item.subchannelId
     ) {
       pendingJump.current = null;
-      void pins.jump(pending.item.id);
+      showInChat(pins, pending.item);
     }
   }, [location.pathname, pins, channelId]);
 
@@ -159,13 +182,13 @@ export default function SharedMedia({
         </div>
       ) : (
         <Panel
-          items={media.page.items}
+          items={page.items}
           loading={media.loading}
           error={media.error}
           onSelect={select}
           onOpen={open}
           autoFill={!shown && !selected}
-          nextCursor={media.page.nextCursor}
+          nextCursor={page.nextCursor}
           onNeedMore={media.loadMore}
         />
       )}
@@ -183,7 +206,7 @@ export default function SharedMedia({
       )}
       {shown && (
         <Browser
-          page={media.page}
+          page={page}
           loading={media.loading}
           error={error || media.error}
           kind={kind}
@@ -312,7 +335,7 @@ export default function SharedMedia({
           pins.snapshot?.topicId === fresh.topicId &&
           pins.snapshot?.subchannelId === fresh.subchannelId
         ) {
-          void pins.jump(fresh.id);
+          showInChat(pins, fresh);
         } else {
           pendingJump.current = { item: fresh, path };
           navigate(path);

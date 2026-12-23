@@ -1,4 +1,6 @@
-export type SharedMediaKind = 'all' | 'media' | 'files';
+import type { PlayerWorld } from '~/contexts/Chat/worldFrame';
+
+export type SharedMediaKind = 'all' | 'game' | 'media' | 'files';
 export interface SharedAttachment {
   id: number;
   channelId: number;
@@ -15,16 +17,28 @@ export interface SharedAttachment {
   thumbUrl: string;
   topicTitle: string;
   downloadUrl?: string;
+  // A picture of the game world that went out with a message.
+  game?: {
+    world: PlayerWorld;
+    landmarkId: string;
+    // The message is in the older history above the room's own messages.
+    fromHistory: boolean;
+    // Only when one item is opened: where that history page starts.
+    historyBefore?: string | null;
+  };
 }
 export interface SharedMediaPage {
   items: SharedAttachment[];
   nextCursor: number | null;
+  // Set by the server when this chat has a game pictures section.
+  gamePictures?: true;
 }
 export interface SharedMediaQuery {
   channelId: number;
   topicId?: number;
   kind?: SharedMediaKind;
   beforeId?: number;
+  games?: true;
 }
 export interface SharedMediaCacheEntry {
   channelId: number;
@@ -41,9 +55,24 @@ export const sharedMediaRemovalEvents = [
   'message_attachment_hid'
 ];
 
+// Answers with and without the game section are different pages.
+export function sharedMediaCacheKey(userId: number, query: SharedMediaQuery) {
+  return `${userId}:${query.channelId}:${query.topicId || 0}:${query.kind || 'all'}${query.games ? ':games' : ''}`;
+}
+
 export function sharedMediaEventChannel(event: any) {
   return Number(
     event?.channelId || event?.channel?.id || event?.message?.channelId
+  );
+}
+
+// Pictures from General Chat also show in the game chats.
+export function refreshGamePicturePages(cache: SharedMediaCache) {
+  return Object.fromEntries(
+    Object.entries(cache).map(([key, entry]) => [
+      key,
+      entry.page.gamePictures ? { ...entry, checkedAt: 0 } : entry
+    ])
   );
 }
 
@@ -64,15 +93,15 @@ export function invalidateSharedMediaCache(
   );
 }
 
+// Message ids are unique across chats, and a game chat also lists pictures from
+// General Chat, so the id alone decides.
 export function removeSharedMediaMessage(
   cache: SharedMediaCache,
-  channelId: number,
   messageId: number
 ): SharedMediaCache {
   return Object.fromEntries(
     Object.entries(cache).map(([key, entry]) => [
       key,
-      entry.channelId === channelId &&
       entry.page.items.some((item) => item.id === messageId)
         ? {
             ...entry,
@@ -96,7 +125,8 @@ export function mergeSharedMedia(
         [...current.items, ...next.items].map((item) => [item.id, item])
       ).values()
     ].sort((a, b) => b.id - a.id),
-    nextCursor: next.nextCursor
+    nextCursor: next.nextCursor,
+    ...(next.gamePictures && { gamePictures: true as const })
   };
 }
 
@@ -122,7 +152,7 @@ export function refreshSharedMediaPage(
       nextCursor: null
     },
     {
-      items: head.items,
+      ...head,
       nextCursor:
         current.nextCursor === null
           ? null

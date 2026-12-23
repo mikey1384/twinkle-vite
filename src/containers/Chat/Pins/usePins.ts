@@ -16,7 +16,8 @@ import {
 import type {
   ChatPinHistoryView,
   ChatPinLiveReveal,
-  ChatPinsController
+  ChatPinsController,
+  PlayerHistoryFocus
 } from './context';
 
 export default function usePins(scope: ChatPinScope): ChatPinsController {
@@ -44,6 +45,8 @@ export default function usePins(scope: ChatPinScope): ChatPinsController {
   const [liveReveal, setLiveReveal] = useState<ChatPinLiveReveal | null>(
     null
   );
+  const [playerHistory, setPlayerHistory] =
+    useState<PlayerHistoryFocus | null>(null);
   const alive = useRef(true);
   const reading = useRef(0);
   const historyRequest = useRef(0);
@@ -201,6 +204,7 @@ export default function usePins(scope: ChatPinScope): ChatPinsController {
     setHistoryLoading(false);
     setHighlightId(0);
     setLiveReveal(null);
+    setPlayerHistory(null);
     reading.current++;
     historyRequest.current++;
     pending.current = false;
@@ -220,6 +224,13 @@ export default function usePins(scope: ChatPinScope): ChatPinsController {
       historyLoading,
       highlightId,
       liveReveal,
+      playerHistory,
+      openPlayerHistory: (messageId: number, before: string | null) => {
+        exitHistory({ keepHighlight: false });
+        setDialogShown(false);
+        setLiveReveal(null);
+        setPlayerHistory({ messageId, before, key: historyRequest.current });
+      },
       showDialog: () => {
         setDialogShown(true);
         void refresh();
@@ -249,6 +260,7 @@ export default function usePins(scope: ChatPinScope): ChatPinsController {
       historyLoading,
       highlightId,
       liveReveal,
+      playerHistory,
       userId,
       scope.channelId,
       scope.subchannelId,
@@ -259,6 +271,7 @@ export default function usePins(scope: ChatPinScope): ChatPinsController {
   function exitHistory({ keepHighlight }: { keepHighlight: boolean }) {
     historyRequest.current++;
     setHistory(null);
+    setPlayerHistory(null);
     if (!keepHighlight) setHighlightId(0);
     setHistoryLoading(false);
   }
@@ -358,6 +371,7 @@ export default function usePins(scope: ChatPinScope): ChatPinsController {
       const result = await readHistoryContext({ ...scope, messageId }, version);
       if (!result) return;
       setHighlightId(messageId);
+      setPlayerHistory(null);
       setDialogShown(false);
       // The pin's context already reaches the latest messages: hand off to
       // the live list now (even from a detached window, and whether or not

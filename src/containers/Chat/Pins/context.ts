@@ -21,6 +21,17 @@ export interface ChatPinLiveReveal {
   key: number;
 }
 
+/**
+ * A game chat shows older messages that live in another table. Opening one of
+ * them shows that part of the history on its own. `before` is the server's
+ * cursor for the page that holds it. Null is the newest page.
+ */
+export interface PlayerHistoryFocus {
+  messageId: number;
+  before: string | null;
+  key: number;
+}
+
 export interface ChatPinsController {
   snapshot: ChatPinSnapshot | null;
   loading: boolean;
@@ -42,6 +53,8 @@ export interface ChatPinsController {
   returnToLive: () => void;
   liveReveal: ChatPinLiveReveal | null;
   clearLiveReveal: (key: number) => void;
+  playerHistory: PlayerHistoryFocus | null;
+  openPlayerHistory: (messageId: number, before: string | null) => void;
   historyView: { current: ChatPinHistoryView | null };
 }
 

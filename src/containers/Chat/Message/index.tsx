@@ -36,6 +36,8 @@ function Message({
   displayedThemeColor,
   groupObjs,
   groupWithPrevious = false,
+  samePlace,
+  canJoinSender,
   onSetGroupObjs,
   index,
   isAICardModalShown,
@@ -82,6 +84,8 @@ function Message({
   displayedThemeColor: string;
   groupObjs: any;
   groupWithPrevious?: boolean;
+  samePlace?: boolean;
+  canJoinSender?: boolean;
   onSetGroupObjs: (v: any) => void;
   index: number;
   isAICardModalShown: boolean;
@@ -356,6 +360,8 @@ function Message({
                 groupWithPrevious={
                   groupWithPrevious && !isAIMessage && !isProjectChannelLumine
                 }
+                samePlace={samePlace}
+                canJoinSender={canJoinSender}
                 channelId={channelId}
                 isChessCountdownActive={isChessCountdownActive}
                 isOmokCountdownActive={isOmokCountdownActive}

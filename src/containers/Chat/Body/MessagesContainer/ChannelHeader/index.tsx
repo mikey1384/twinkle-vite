@@ -766,7 +766,10 @@ export default function ChannelHeader({
           memberCount={playerMemberCount}
           selectedRegion={selectedPlayerRegion}
           regionOptions={playerRegionOptions}
-          onSelectRegion={(regionId) => onSelectPlayerRegion?.(regionId)}
+          onSelectRegion={(regionId) => {
+            pins?.leaveHistory();
+            onSelectPlayerRegion?.(regionId);
+          }}
           onOpenLand={
             playerWorld === 'firestar'
               ? () =>

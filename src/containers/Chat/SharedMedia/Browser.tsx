@@ -12,6 +12,14 @@ import {
   type SharedMediaKind,
   type SharedMediaPage
 } from '~/helpers/chatSharedMedia';
+import { playerRegionLabel } from '~/contexts/Chat/playerRooms';
+
+// A game picture is named after its place.
+export function sharedAttachmentName(item: SharedAttachment) {
+  return item.game
+    ? playerRegionLabel(item.game.world, item.game.landmarkId)
+    : item.name;
+}
 
 export const sharedMediaModalClass = cx(
   chatTopicModalClass,
@@ -67,6 +75,10 @@ export default function SharedMediaBrowser({
     const scrollport = contentRef.current?.parentElement;
     if (scrollport) scrollport.scrollTop = 0;
   }, [kind, topicId]);
+  // Kept once known, so the tab does not blink while a section loads.
+  const gameSection = useRef(false);
+  if (page.gamePictures) gameSection.current = true;
+  const hasGameSection = gameSection.current || kind === 'game';
   return (
     <Modal
       isOpen
@@ -167,6 +179,9 @@ export default function SharedMediaBrowser({
           .media-card:hover .media-picture {
             box-shadow: 0 0 0 2px #418ceb;
           }
+          .media-grid[data-game-room] .media-picture {
+            aspect-ratio: 16 / 10;
+          }
           .media-picture {
             display: block;
             width: 100%;
@@ -261,6 +276,11 @@ export default function SharedMediaBrowser({
               padding: 6px 10px;
               min-height: 44px;
             }
+            .media-tabs[data-tabs='4'] button {
+              flex: 1 1 auto;
+              padding: 6px 2px;
+              font-size: clamp(11.5px, 3.45vw, 14px);
+            }
             .media-topic,
             select {
               width: 100%;
@@ -273,12 +293,16 @@ export default function SharedMediaBrowser({
           <div className="media-filters">
             <div
               className="media-tabs"
+              data-tabs={hasGameSection ? 4 : 3}
               role="group"
               aria-label="Attachment type"
             >
               {(
                 [
                   ['all', 'All'],
+                  ...(hasGameSection
+                    ? ([['game', 'Game pictures']] as const)
+                    : []),
                   ['media', 'Photos & videos'],
                   ['files', 'Files']
                 ] as const
@@ -322,7 +346,9 @@ export default function SharedMediaBrowser({
                   : 'Nothing shared here yet'}
               </strong>
               <p>
-                {page.nextCursor
+                {kind === 'game' && !page.nextCursor
+                  ? 'Pictures of the game that are sent with a message will appear here.'
+                  : page.nextCursor
                   ? 'Look further back in this conversation.'
                   : topicId
                     ? 'Try all topics, or share an attachment in this topic.'
@@ -330,7 +356,10 @@ export default function SharedMediaBrowser({
               </p>
             </div>
           )}
-          <div className={kind === 'files' ? 'media-list' : 'media-grid'}>
+          <div
+            className={kind === 'files' ? 'media-list' : 'media-grid'}
+            data-game-room={hasGameSection ? '' : undefined}
+          >
             {page.items.map((item) => (
               <button
                 key={item.id}
@@ -338,7 +367,7 @@ export default function SharedMediaBrowser({
                 className={kind === 'files' ? 'media-file' : 'media-card'}
                 onClick={() => onSelect(item)}
                 disabled={pendingId !== null}
-                aria-label={`Open ${item.name}, shared by ${item.username}`}
+                aria-label={`Open ${sharedAttachmentName(item)}, shared by ${item.username}`}
               >
                 <span
                   className={
@@ -348,7 +377,7 @@ export default function SharedMediaBrowser({
                   <Thumbnail item={item} />
                 </span>
                 <span>
-                  <span className="media-name">{item.name}</span>
+                  <span className="media-name">{sharedAttachmentName(item)}</span>
                   <span className="media-meta">
                     <span>{item.username}</span>
                     <span>

@@ -11,7 +11,7 @@ import {
   attachmentSize,
   type SharedAttachment
 } from '~/helpers/chatSharedMedia';
-import { sharedMediaModalClass } from './Browser';
+import { sharedAttachmentName, sharedMediaModalClass } from './Browser';
 import PdfPreview from '~/components/PdfAttachment';
 import { getPdfAttachmentName } from '~/helpers/pdfAttachment';
 
@@ -84,7 +84,7 @@ export default function AttachmentDialog({
     return (
       <ImageModal
         src={item.url}
-        fileName={item.name}
+        fileName={sharedAttachmentName(item)}
         onHide={onClose}
         downloadable={false}
         extraActions={actions}

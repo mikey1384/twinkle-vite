@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { WORLD_ORIGIN_BUILD_ID } from '~/helpers/generalChatFeed';
 import Button from '~/components/Button';
+import { css } from '@emotion/css';
 import { useChatContext } from '~/contexts';
 import { useToast } from '~/contexts/Toast';
 import { PRESENCE_HIDDEN_USER_IDS } from '~/helpers/hiddenPresence';
@@ -9,10 +10,31 @@ import { useWalkUp } from '~/helpers/hooks/useSocialWalkups';
 import { readLiveNowEntry } from '~/helpers/liveNow';
 import { primaryJoinAction } from '~/helpers/socialWalkups';
 
+// Inside a message the button stays the height of its line. The touch target
+// is full size and reaches down, never over the sender's name above.
+const compactJoinClass = css`
+  && {
+    position: relative;
+    flex: none;
+    height: calc(24 * var(--px));
+    min-height: 0;
+    padding: 0 calc(10 * var(--px));
+    font-size: calc(12 * var(--px));
+    overflow: visible;
+    &::after {
+      content: '';
+      position: absolute;
+      inset: 0 -3px auto;
+      height: 44px;
+    }
+  }
+`;
+
 export function useWorldJoin(
   myId: number,
   senderUserId: number,
-  onJoined?: () => void
+  onJoined?: () => void,
+  compact = false
 ) {
   const [joining, setJoining] = useState(false);
   const walkUp = useWalkUp();
@@ -44,6 +66,7 @@ export function useWorldJoin(
       size="sm"
       shape="pill"
       tone="flat"
+      className={compact ? compactJoinClass : undefined}
       style={{ flexShrink: 0 }}
       title={joinTitle}
       aria-label={joinTitle}
@@ -73,7 +96,7 @@ export function useWorldJoin(
       }}
     >
       {joining ? 'Joining…' : 'Join now'}
-      {!onJoined && !joining && host.joinable?.label && (
+      {!compact && !onJoined && !joining && host.joinable?.label && (
         <span className="room"> · {host.joinable.label}</span>
       )}
     </Button>

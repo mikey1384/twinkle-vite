@@ -7,6 +7,8 @@ export interface MessageBodyProps {
   displayedThemeColor: string;
   groupObjs: any;
   groupWithPrevious?: boolean;
+  samePlace?: boolean;
+  canJoinSender?: boolean;
   isAIMessage: boolean;
   isCielMessage?: boolean;
   isAICardModalShown: boolean;

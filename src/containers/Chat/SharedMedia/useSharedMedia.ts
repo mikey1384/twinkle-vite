@@ -4,6 +4,7 @@ import { useAppContext, useChatContext, useKeyContext } from '~/contexts';
 import {
   mergeSharedMedia,
   refreshSharedMediaPage,
+  sharedMediaCacheKey,
   sharedMediaEventChannel,
   sharedMediaInvalidationEvents,
   sharedMediaRemovalEvents,
@@ -24,7 +25,7 @@ export default function useSharedMedia(
   const load = useAppContext((v) => v.requestHelpers.loadChatSharedMedia);
   const cachePage = useChatContext((v) => v.actions.onCacheChatSharedMedia);
   const userId = useKeyContext((v) => v.myState.userId);
-  const key = `${userId}:${query.channelId}:${query.topicId || 0}:${query.kind || 'all'}`;
+  const key = sharedMediaCacheKey(userId, query);
   const cached = useChatContext(
     (v) => v.state.sharedMediaByKey?.[key]
   ) as SharedMediaCacheEntry | undefined;
@@ -101,9 +102,17 @@ export default function useSharedMedia(
     function thumbnailChanged(event: any) {
       if (sharedMediaEventChannel(event) === query.channelId) scheduleRefresh();
     }
+    function worldPictureChanged() {
+      // A picture can arrive or go away after its message, in this chat or in
+      // General Chat, whose pictures a game chat shows too.
+      if (cache.current?.page.gamePictures) scheduleRefresh();
+    }
     function removed(event: any) {
-      if (sharedMediaEventChannel(event) !== query.channelId) return;
       const messageId = Number(event?.messageId);
+      // A game chat also lists General Chat pictures, and those events name
+      // General Chat. Note every one, as a page may be loading right now.
+      if (!query.games && sharedMediaEventChannel(event) !== query.channelId)
+        return;
       if (!Number.isSafeInteger(messageId) || messageId <= 0) return changed(event);
       removals.current.set(messageId, ++removalSequence.current);
       const previous = cache.current;
@@ -140,6 +149,7 @@ export default function useSharedMedia(
     for (const name of sharedMediaRemovalEvents) socket.on(name, removed);
     socket.on('chat_attachment_thumbnail_updated', thumbnailChanged);
     socket.on('new_message_received', received);
+    socket.on('chat_world_frame', worldPictureChanged);
     socket.on('connect', reconnect);
     window.addEventListener('focus', focus);
     document.addEventListener('visibilitychange', focus);
@@ -153,6 +163,7 @@ export default function useSharedMedia(
       for (const name of sharedMediaRemovalEvents) socket.off(name, removed);
       socket.off('chat_attachment_thumbnail_updated', thumbnailChanged);
       socket.off('new_message_received', received);
+      socket.off('chat_world_frame', worldPictureChanged);
       socket.off('connect', reconnect);
       window.removeEventListener('focus', focus);
       document.removeEventListener('visibilitychange', focus);

@@ -31,6 +31,7 @@ const {
   mergePlayerHistoryPages,
   playerHistoryPage,
   reloadPlayerHistoryCursors,
+  shouldRevealFocus,
   toChronologicalHistory
 } = loadModule('src/contexts/Chat/playerHistory.ts');
 
@@ -45,7 +46,9 @@ const {
   getActivePlayerWorld,
   getPlayerChannelInfo,
   isPlayerRoomJoined,
+  isSameGamePlace,
   matchesPlayerRegionFilter,
+  newestGameMessages,
   PLAYER_WORLD_LABELS,
   playerRegionLabel,
   sanitizePlayerThumbUrl
@@ -736,9 +739,8 @@ test('Gate 2 P2 & Gate 1 P1/P2: thumbnail URL validation, CSS quoting, onOpenMen
     'utf8'
   );
 
-  // Gate 1 P1: WorldOriginBanner coarse specificity beats button.action.
-  assert.ok(worldOriginBanner.includes('button.action {'));
-  assert.ok(worldOriginBanner.includes('a,\n    button.action {'));
+  // The quiet place line keeps a full-size target for a finger.
+  assert.ok(worldOriginBanner.includes('height: 44px'));
   // Gate 2 P2: ChannelDetails safely quotes url("...").
   assert.ok(channelDetails.includes('url("${cssThumbUrl}")'));
   // Gate 2 P2: PlayerWorldStrip onOpenMenu refreshes desktop notification status.
@@ -833,6 +835,52 @@ test('PlayerWorldStrip, ChannelHeader early-return, FirestarMarket tabs, sidebar
   // DisplayedMessages filters by selectedPlayerRegion and renders PlayerHistoryTimeline inline.
   assert.ok(displayedMessages.includes('<PlayerHistoryTimeline'));
   assert.ok(displayedMessages.includes('matchesPlayerRegionFilter'));
+
+  // Picking a region leaves an opened older message, or the pick shows nothing.
+  assert.match(
+    channelHeader,
+    /onSelectRegion=\{\(regionId\) => \{\s*pins\?\.leaveHistory\(\);\s*onSelectPlayerRegion\?\.\(regionId\);/
+  );
+  // An opened older message shows even while a search is open.
+  assert.match(displayedMessages, /\(playerFocus \|\|\s*\(!pins\?\.history &&\s*!isSearchActive/);
+});
+
+test('Join now goes to the newest sent game message, not to one typed on the website or still sending', () => {
+  const game = (landmarkId?: string) => ({
+    worldOrigin: { buildId: 363, ...(landmarkId ? { landmarkId } : {}) }
+  });
+  const { messageIds, senderIds } = newestGameMessages([
+    { id: 'temp-1', userId: 12, settings: game('firestar.main') },
+    { userId: 12, settings: game('firestar.main') },
+    { id: 9, userId: 12, settings: {} },
+    { id: 8, userId: 12, settings: JSON.stringify(game('firestar.main')) },
+    { id: 7, userId: 12, settings: game('firestar.main') },
+    { id: 6, userId: 13, settings: { worldOrigin: { buildId: 1 } } },
+    { id: 5, userId: 14, settings: game('firestar.ocean-world') }
+  ]);
+  assert.deepEqual([...messageIds], [8, 5]);
+  assert.deepEqual([...senderIds], [12, 14]);
+});
+
+test('a place is left out only when the message above named the same one', () => {
+  const at = (landmarkId?: string, buildId = 363) => ({
+    worldOrigin: { buildId, ...(landmarkId ? { landmarkId } : {}) }
+  });
+  assert.equal(isSameGamePlace(at('firestar.main'), at('firestar.main')), true);
+  assert.equal(isSameGamePlace(at('firestar.main'), at('firestar.maze')), false);
+  assert.equal(isSameGamePlace(at(), at()), true);
+  assert.equal(isSameGamePlace(at(), {}), false, 'a website message names no place');
+  assert.equal(isSameGamePlace(at(), at(undefined, 1)), false);
+  assert.equal(isSameGamePlace({}, {}), false);
+});
+
+test('a failed load keeps the request to reveal a message until a retry works', () => {
+  const focus = { key: 3 };
+  assert.equal(shouldRevealFocus(focus, 0, 'loading'), false);
+  assert.equal(shouldRevealFocus(focus, 0, 'error'), false);
+  assert.equal(shouldRevealFocus(focus, 0, 'ready'), true);
+  assert.equal(shouldRevealFocus(focus, 3, 'ready'), false);
+  assert.equal(shouldRevealFocus(null, 0, 'ready'), false);
 });
 
 test('Emerald PLAYER_CHAT_TOKENS and canonical-only live presence dot distinguish Player from Studio without guessing', () => {

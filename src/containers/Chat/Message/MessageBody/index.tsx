@@ -111,6 +111,8 @@ function MessageBody({
   displayedThemeColor,
   groupObjs,
   groupWithPrevious = false,
+  samePlace,
+  canJoinSender,
   index,
   isAIMessage,
   isCielMessage,
@@ -1219,6 +1221,8 @@ function MessageBody({
               settings={message?.settings}
               senderUserId={userId}
               myId={myId}
+              samePlace={isGrouped && samePlace}
+              canJoin={canJoinSender}
             />
             <SponsoredHelpStartChip
               settings={message?.settings}

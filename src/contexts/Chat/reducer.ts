@@ -6,6 +6,7 @@ import { applyUserActivityEvent } from '~/helpers/userActivity';
 import { applyUserPlaceEvent } from '~/helpers/userPlace';
 import {
   invalidateSharedMediaCache,
+  refreshGamePicturePages,
   removeSharedMediaMessage
 } from '~/helpers/chatSharedMedia';
 import { clearDeletedReplyTarget, clearDeletedReplyTargets } from '~/helpers/chatReplyTargetDeletion';
@@ -1819,8 +1820,14 @@ export default function ChatReducer(
         ...state,
         sharedMediaByKey: removeSharedMediaMessage(
           state.sharedMediaByKey || {},
-          action.channelId,
           action.messageId
+        )
+      };
+    case 'REFRESH_CHAT_GAME_PICTURES':
+      return {
+        ...state,
+        sharedMediaByKey: refreshGamePicturePages(
+          state.sharedMediaByKey || {}
         )
       };
     case 'INVALIDATE_CHAT_SHARED_MEDIA':

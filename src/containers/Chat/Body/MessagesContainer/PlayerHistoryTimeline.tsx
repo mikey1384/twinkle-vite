@@ -1,10 +1,16 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import moment from 'moment';
-import { css } from '@emotion/css';
+import { css, cx } from '@emotion/css';
+import Button from '~/components/Button';
+import LoadMoreButton from '~/components/Buttons/LoadMoreButton';
 import Icon from '~/components/Icon';
 import ProfilePic from '~/components/ProfilePic';
 import UsernameText from '~/components/Texts/UsernameText';
-import { Color, mobileMaxWidth } from '~/constants/css';
+import RichText from '~/components/Texts/RichText';
+import Spoiler from '../../Message/MessageBody/Spoiler';
+import { useToast } from '~/contexts/Toast';
+import { isValidSpoiler } from '~/helpers/stringHelpers';
+import { Color } from '~/constants/css';
 import { socket } from '~/constants/sockets/api';
 import { useAppContext } from '~/contexts';
 import {
@@ -13,6 +19,7 @@ import {
   mergeHeadPlayerHistoryRefresh,
   mergePlayerHistoryPages,
   reloadPlayerHistoryCursors,
+  shouldRevealFocus,
   toChronologicalHistory,
   type EarlierMessage
 } from '~/contexts/Chat/playerHistory';
@@ -32,7 +39,14 @@ import {
 import useBlockedUsers from '~/helpers/hooks/useBlockedUsers';
 import WorldOriginBanner from '../../Message/MessageBody/WorldOriginBanner';
 import { MessageStyle } from '../../Styles';
-import { chatAuthorClass } from '../../typography';
+import type { PlayerHistoryFocus } from '../../Pins/context';
+import { canGroupChatMessages } from '../../Message/helpers/messageGrouping';
+import {
+  CHAT_TEXT_LINE_HEIGHT,
+  chatAuthorClass,
+  chatCompactTimestampClass,
+  chatTextClass
+} from '../../typography';
 
 interface HistoryState {
   status: 'loading' | 'ready' | 'error';
@@ -57,11 +71,25 @@ const revokedHistoryState: HistoryState = {
 
 const BACKGROUND_POLL_INTERVAL_MS = 120_000;
 
+// The fields the ordinary grouping rule looks at. Runtime IDs can be larger
+// than a safe integer, and the rule only needs one that is present.
+function asChatMessage(row: EarlierMessage) {
+  return {
+    id: 1,
+    userId: row.userId,
+    content: row.content,
+    timeStamp: row.timeStamp
+  };
+}
+
 export default function PlayerHistoryTimeline({
   userId,
   world,
   channelId,
   hasLiveMessages,
+  roomSenderIds,
+  displayedThemeColor,
+  focus = null,
   selectedRegion = '',
   onClearRegionFilter,
   onObservedRegionsChange
@@ -70,6 +98,11 @@ export default function PlayerHistoryTimeline({
   world: PlayerWorld;
   channelId: number;
   hasLiveMessages: boolean;
+  // People whose newest message is already below, in the room itself.
+  roomSenderIds: ReadonlySet<number>;
+  displayedThemeColor: string;
+  // Shows only the part of the history around this message.
+  focus?: PlayerHistoryFocus | null;
   selectedRegion?: string;
   onClearRegionFilter?: () => void;
   onObservedRegionsChange?: (regions: PlayerRegionOption[]) => void;
@@ -93,9 +126,39 @@ export default function PlayerHistoryTimeline({
   const loadingMoreRef = useRef(false);
 
   const loadPage = useCallback(
-    (before?: string) => loadPlayerHistory(userId, world, before),
-    [loadPlayerHistory, userId, world]
+    (before?: string) =>
+      loadPlayerHistory(userId, world, before ?? focus?.before ?? undefined),
+    [focus?.before, loadPlayerHistory, userId, world]
   );
+  const toast = useToast();
+  const rowRefs = useRef(new Map<string, HTMLElement>());
+  const revealed = useRef(0);
+  const [highlightedKey, setHighlightedKey] = useState('');
+  useEffect(() => {
+    if (!focus || !shouldRevealFocus(focus, revealed.current, state.status))
+      return;
+    revealed.current = focus.key;
+    const key = `general:${GENERAL_CHAT_ID}:${focus.messageId}`;
+    const row = rowRefs.current.get(key);
+    if (!row) {
+      toast({
+        message: 'Couldn’t open this message. It may have been removed.'
+      });
+      return;
+    }
+    setHighlightedKey(key);
+    const frame = requestAnimationFrame(() => {
+      row.scrollIntoView({ block: 'center' });
+      row.focus({ preventScroll: true });
+    });
+    const timer = setTimeout(() => setHighlightedKey(''), 3500);
+    return () => {
+      cancelAnimationFrame(frame);
+      clearTimeout(timer);
+    };
+    // One reveal for each request, once its page is on screen.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focus?.key, state.status]);
 
   useEffect(() => {
     let active = true;
@@ -322,6 +385,19 @@ export default function PlayerHistoryTimeline({
     return toChronologicalHistory(matching);
   }, [selectedRegion, unblockedMessages]);
 
+  // Someone live in the game can be joined from their newest message only.
+  const newestKeys = useMemo(() => {
+    const seen = new Set(roomSenderIds);
+    const keys = new Set<string>();
+    if (focus) return keys;
+    for (const row of [...chronologicalMessages].reverse()) {
+      if (seen.has(row.userId)) continue;
+      seen.add(row.userId);
+      keys.add(row.key);
+    }
+    return keys;
+  }, [chronologicalMessages, focus, roomSenderIds]);
+
   const worldLabel = PLAYER_WORLD_LABELS[world];
   const activeRegionLabel = selectedRegion
     ? playerRegionLabel(world, selectedRegion)
@@ -342,29 +418,21 @@ export default function PlayerHistoryTimeline({
         ) : state.status === 'error' && chronologicalMessages.length === 0 ? (
           <div className="history-status error" role="status">
             <span>Earlier messages are unavailable.</span>
-            <button
-              type="button"
-              className="history-action-btn"
+            <Button
+              variant="soft"
+              size="sm"
+              uppercase={false}
               onClick={() => setRetryCount((n) => n + 1)}
             >
               Try again
-            </button>
+            </Button>
           </div>
         ) : state.nextCursor ? (
           <div className="history-load-more-wrap">
-            <button
-              type="button"
-              className="history-action-btn"
-              disabled={loadingMore}
+            <LoadMoreButton
+              loading={loadingMore}
               onClick={handleLoadEarlier}
-            >
-              <Icon icon="clock-rotate-left" />
-              <span>
-                {loadingMore
-                  ? 'Loading earlier messages…'
-                  : 'Load earlier messages'}
-              </span>
-            </button>
+            />
             {loadMoreError && (
               <span className="history-inline-error" role="status">
                 Could not load earlier messages. Try again.
@@ -390,58 +458,95 @@ export default function PlayerHistoryTimeline({
           <div className="history-status" role="status">
             <span>No messages in {activeRegionLabel}.</span>
             {onClearRegionFilter ? (
-              <button
-                type="button"
-                className="history-action-btn"
+              <Button
+                variant="soft"
+                size="sm"
+                uppercase={false}
                 onClick={onClearRegionFilter}
               >
                 Show all regions
-              </button>
+              </Button>
             ) : null}
           </div>
         ) : null}
       </div>
 
-      {chronologicalMessages.map((row) => {
-        const displayedTimeStamp = moment.unix(row.timeStamp).format('lll');
-        const sourceLabel = row.kind === 'general' ? 'General' : worldLabel;
+      {chronologicalMessages.map((row, index) => {
+        const previous = chronologicalMessages[index - 1];
+        const isGrouped = canGroupChatMessages(
+          previous && asChatMessage(previous),
+          asChatMessage(row)
+        );
+        const time = moment.unix(row.timeStamp);
+        const isOwn = row.userId === userId;
         return (
           <article
             key={row.key}
+            ref={(element) => {
+              if (element) rowRefs.current.set(row.key, element);
+              else rowRefs.current.delete(row.key);
+            }}
+            tabIndex={focus && row.sourceId === String(focus.messageId) ? -1 : undefined}
             data-player-history-key={row.key}
+            data-message-grouped={isGrouped}
             aria-label={`Earlier message from ${row.username}`}
             className={historyRowClass}
+            style={
+              highlightedKey === row.key
+                ? { background: 'var(--tw-accent-tint, #eaf3fe)' }
+                : undefined
+            }
           >
-            <div className={MessageStyle.container}>
+            <div
+              className={MessageStyle.container}
+              style={
+                isGrouped
+                  ? { paddingTop: '0.3rem', paddingBottom: '0.3rem' }
+                  : undefined
+              }
+            >
               <div className={MessageStyle.profilePic}>
-                <ProfilePic
-                  style={{ width: '100%' }}
-                  userId={row.userId}
-                  profilePicUrl={row.profilePicUrl || ''}
-                />
+                {isGrouped ? (
+                  <span
+                    title={time.format('lll')}
+                    aria-label={time.format('lll')}
+                    className={chatCompactTimestampClass}
+                  >
+                    {time.format('HH:mm')}
+                  </span>
+                ) : (
+                  <ProfilePic
+                    style={{ width: '100%' }}
+                    userId={row.userId}
+                    profilePicUrl={row.profilePicUrl || ''}
+                  />
+                )}
               </div>
               <div className={MessageStyle.content}>
-                <div className={MessageStyle.authorRow}>
-                  <UsernameText
-                    className={chatAuthorClass}
-                    color="#334155"
-                    textStyle={{ fontWeight: 600 }}
-                    user={{
-                      id: row.userId,
-                      username: row.username
-                    }}
-                  />
-                  <span className="history-source-badge">{sourceLabel}</span>
-                  <span className={MessageStyle.timeStamp}>
-                    {displayedTimeStamp}
-                  </span>
-                </div>
+                {!isGrouped && (
+                  <div className={MessageStyle.authorRow}>
+                    <UsernameText
+                      className={chatAuthorClass}
+                      color="#334155"
+                      textStyle={{ fontWeight: 600 }}
+                      user={{
+                        id: row.userId,
+                        username: row.username
+                      }}
+                    />
+                    <span className={MessageStyle.timeStamp}>
+                      {time.format('lll')}
+                    </span>
+                  </div>
+                )}
                 <WorldOriginBanner
                   settings={{
                     worldOrigin: {
                       buildId: WORLD_ORIGIN_BUILD_ID,
                       landmarkId: row.landmarkId,
-                      landmarkLabel: row.landmarkLabel,
+                      landmarkLabel:
+                        row.landmarkLabel ||
+                        playerRegionLabel(world, row.landmarkId),
                       frame: row.frame
                     }
                   }}
@@ -453,30 +558,43 @@ export default function PlayerHistoryTimeline({
                   playerWorld={world}
                   senderUserId={row.userId}
                   myId={userId}
+                  samePlace={isGrouped && previous?.landmarkId === row.landmarkId}
+                  canJoin={newestKeys.has(row.key)}
                 />
-                <div className={MessageStyle.messageWrapper}>
-                  <div
-                    className={MessageStyle.messageSurface}
-                    data-message-surface={
-                      row.userId === userId ? 'own' : undefined
-                    }
-                  >
-                    <p className="history-message-text">{row.content}</p>
+                {isValidSpoiler(row.content) ? (
+                  <div className={MessageStyle.messageWrapper}>
+                    <Spoiler content={row.content} />
                   </div>
-                </div>
+                ) : (
+                  <div
+                    className={cx(
+                      MessageStyle.messageWrapper,
+                      MessageStyle.messageSurface
+                    )}
+                    data-message-surface={isOwn ? 'own' : 'peer'}
+                  >
+                    <RichText
+                      className={chatTextClass}
+                      lineHeight={CHAT_TEXT_LINE_HEIGHT}
+                      readMoreHeightFixed
+                      contentId={row.key}
+                      contentType="chat"
+                      section="player-history"
+                      theme={displayedThemeColor}
+                    >
+                      {row.content.trimEnd()}
+                    </RichText>
+                  </div>
+                )}
               </div>
             </div>
           </article>
         );
       })}
 
-      {chronologicalMessages.length > 0 && (
+      {chronologicalMessages.length > 0 && hasLiveMessages && (
         <div className="history-divider" role="separator">
-          <span>
-            {hasLiveMessages
-              ? 'Live Player Chat starts here'
-              : `Earlier messages from ${activeRegionLabel || worldLabel}`}
-          </span>
+          <span>Newer messages</span>
         </div>
       )}
     </section>
@@ -520,41 +638,6 @@ const timelineClass = css`
     font-weight: 500;
   }
 
-  .history-action-btn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 0.55rem;
-    min-height: 3.6rem;
-    padding: 0.65rem 1.3rem;
-    border-radius: 8px;
-    border: 1px solid var(--tw-line, ${Color.borderGray(0.85)});
-    background: var(--tw-surface, ${Color.white()});
-    color: var(--tw-ink, ${Color.blackGray()});
-    font: inherit;
-    font-size: max(13px, 1.3rem);
-    font-weight: 600;
-    cursor: pointer;
-    transition: background 0.15s ease, border-color 0.15s ease;
-    &:disabled {
-      opacity: 0.65;
-      cursor: default;
-    }
-    &:focus-visible {
-      outline: 2px solid ${Color.logoBlue()};
-      outline-offset: 2px;
-    }
-    @media (hover: hover) and (pointer: fine) {
-      &:hover:not(:disabled) {
-        background: ${Color.highlightGray(0.75)};
-        border-color: ${Color.logoBlue(0.55)};
-      }
-    }
-    @media (pointer: coarse) {
-      min-height: 44px;
-    }
-  }
-
   .history-inline-error {
     font-size: max(12px, 1.2rem);
     color: var(--tw-muted, ${Color.darkerGray()});
@@ -591,29 +674,6 @@ const timelineClass = css`
 const historyRowClass = css`
   width: 100%;
   display: block;
-
-  .history-source-badge {
-    display: inline-flex;
-    align-items: center;
-    padding: 0.1rem 0.55rem;
-    border-radius: 6px;
-    border: 1px solid var(--tw-line, ${Color.borderGray(0.75)});
-    background: var(--tw-surface-2, ${Color.whiteGray()});
-    color: var(--tw-ink, ${Color.blackGray()});
-    font-size: max(11px, 1.1rem);
-    font-weight: 600;
-    line-height: 1.3;
-  }
-
-  .history-message-text {
-    margin: 0;
-    line-height: 1.5;
-    white-space: pre-wrap;
-    overflow-wrap: anywhere;
-    color: var(--tw-ink, ${Color.black()});
-    font-size: 1.45rem;
-    @media (max-width: ${mobileMaxWidth}) {
-      font-size: 1.4rem;
-    }
-  }
+  outline: none;
+  transition: background 0.35s ease;
 `;

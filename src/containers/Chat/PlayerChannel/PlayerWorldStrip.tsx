@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { css } from '@emotion/css';
+import { css, cx } from '@emotion/css';
 import Icon from '~/components/Icon';
 import { Color } from '~/constants/css';
 import { renderText } from '~/helpers/stringHelpers';
@@ -90,6 +90,8 @@ export default function PlayerWorldStrip({
         : 'Player Chat';
   const showRegionFilter =
     playerChannel.capabilities.regionFilter && regionOptions.length > 0;
+  const showLand = playerChannel.capabilities.landMarket && !!onOpenLand;
+  const showTrade = playerChannel.capabilities.summonTrade && !!onOpenTrade;
 
   return (
     <div
@@ -116,7 +118,6 @@ export default function PlayerWorldStrip({
           <div className={metaClass}>
             <div className={titleRowClass} data-testid="player-chat-header-title">
               <h2 className={titleClass}>{playerChannel.displayName}</h2>
-              <span className={rolePillClass}>Player Chat</span>
             </div>
             <div className={subRowClass}>
               {onlineCount > 0 ? (
@@ -128,9 +129,19 @@ export default function PlayerWorldStrip({
         </div>
 
         <div className={actionsClass}>
+          <button
+            type="button"
+            aria-label="Search messages"
+            title="Search messages"
+            aria-expanded={isSearchActive}
+            onClick={isSearchActive ? onCloseSearch : onToggleSearch}
+            className={cx(subtleBtnClass, controlClass, squareClass)}
+          >
+            <Icon icon="search" />
+          </button>
           <Link
             to={playHref}
-            className={`${playBtnClass} ${playLinkOverrideClass}`}
+            className={cx(playBtnClass, controlClass, playLinkClass)}
             data-testid="player-strip-play-link"
           >
             <Icon icon="play" />
@@ -140,7 +151,7 @@ export default function PlayerWorldStrip({
           <div ref={menuContainerRef} className={unifiedMenuWrapClass}>
             <button
               type="button"
-              className={`${subtleBtnClass} ${overflowTriggerClass}`}
+              className={cx(subtleBtnClass, controlClass, squareClass)}
               aria-label="Player chat options"
               aria-expanded={overflowOpen}
               onClick={() => {
@@ -182,64 +193,9 @@ export default function PlayerWorldStrip({
         </div>
       </div>
 
-      {/* Band 2: App-Specific World Tools Bar */}
-      <div className={bandTwoClass} data-testid="player-world-tools">
-        {showRegionFilter ? (
-          <select
-            aria-label="Filter by region"
-            data-testid="player-region-select"
-            value={selectedRegion}
-            onChange={(event) => onSelectRegion(event.target.value)}
-            className={`${regionSelectClass}${
-              isSearchActive ? ' tools-hide-when-searching' : ''
-            }`}
-          >
-            <option value="">All regions</option>
-            {regionOptions.map((option) => (
-              <option key={option.id} value={option.id}>
-                {option.label}
-              </option>
-            ))}
-          </select>
-        ) : null}
-
-        {playerChannel.capabilities.landMarket && onOpenLand ? (
-          <button
-            type="button"
-            data-testid="player-land-btn"
-            title="Buy land plots or send land offers"
-            onClick={onOpenLand}
-            className={`${landBtnClass}${
-              isSearchActive ? ' tools-hide-when-searching' : ''
-            }`}
-          >
-            <Icon icon="map" />
-            <span>Land</span>
-          </button>
-        ) : null}
-
-        {playerChannel.capabilities.summonTrade && onOpenTrade ? (
-          <button
-            type="button"
-            data-testid="player-trade-btn"
-            title="Trade Firestar summons"
-            onClick={onOpenTrade}
-            className={`${tradeBtnClass}${
-              isSearchActive ? ' tools-hide-when-searching' : ''
-            }`}
-          >
-            <Icon icon="exchange-alt" />
-            <span>Trade</span>
-          </button>
-        ) : null}
-
-        <div
-          className={`${spacerClass}${
-            isSearchActive ? ' tools-hide-when-searching' : ''
-          }`}
-        />
-
-        {isSearchActive ? (
+      {/* Band 2: the world's own tools, or the search field while searching */}
+      {isSearchActive ? (
+        <div className={bandTwoClass} data-testid="player-world-tools">
           <div className={searchInlineWrapClass}>
             <Icon icon="search" className={searchInlineIconClass} />
             <input
@@ -261,18 +217,58 @@ export default function PlayerWorldStrip({
               <Icon icon="times" />
             </button>
           </div>
-        ) : (
-          <button
-            type="button"
-            aria-label="Search messages"
-            title="Search messages"
-            onClick={onToggleSearch}
-            className={searchToggleBtnClass}
-          >
-            <Icon icon="search" />
-          </button>
-        )}
-      </div>
+        </div>
+      ) : showRegionFilter || showLand || showTrade ? (
+        <div className={bandTwoClass} data-testid="player-world-tools">
+          {showRegionFilter ? (
+            <span className={cx(subtleBtnClass, controlClass, toolClass, regionClass)}>
+              {/* The native list opens from a full-size target over this. */}
+              <span aria-hidden="true">
+                {regionOptions.find((option) => option.id === selectedRegion)
+                  ?.label || 'All regions'}
+              </span>
+              <Icon icon="chevron-down" />
+              <select
+                aria-label="Filter by region"
+                data-testid="player-region-select"
+                value={selectedRegion}
+                onChange={(event) => onSelectRegion(event.target.value)}
+              >
+                <option value="">All regions</option>
+                {regionOptions.map((option) => (
+                  <option key={option.id} value={option.id}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
+            </span>
+          ) : null}
+          {showLand ? (
+            <button
+              type="button"
+              data-testid="player-land-btn"
+              title="Buy land plots or send land offers"
+              onClick={onOpenLand}
+              className={cx(subtleBtnClass, controlClass, toolClass)}
+            >
+              <Icon icon="map" />
+              <span>Land</span>
+            </button>
+          ) : null}
+          {showTrade ? (
+            <button
+              type="button"
+              data-testid="player-trade-btn"
+              title="Trade Firestar summons"
+              onClick={onOpenTrade}
+              className={cx(subtleBtnClass, controlClass, toolClass)}
+            >
+              <Icon icon="exchange-alt" />
+              <span>Trade</span>
+            </button>
+          ) : null}
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -313,9 +309,9 @@ const identityClass = css`
 `;
 
 const thumbClass = css`
-  width: 36px;
-  height: 36px;
-  border-radius: 10px;
+  width: calc(36 * var(--px));
+  height: calc(36 * var(--px));
+  border-radius: calc(10 * var(--px));
   object-fit: cover;
   flex-shrink: 0;
   background-color: ${PLAYER_CHAT_TOKENS.accent};
@@ -365,24 +361,6 @@ const titleClass = css`
   }
 `;
 
-const rolePillClass = css`
-  display: inline-flex;
-  align-items: center;
-  padding: 0.15rem 0.65rem;
-  border-radius: 999px;
-  background: ${PLAYER_CHAT_TOKENS.pillBg};
-  border: 1px solid ${PLAYER_CHAT_TOKENS.pillBorder};
-  color: ${PLAYER_CHAT_TOKENS.pillText};
-  font-size: 1.12rem;
-  font-weight: 700;
-  line-height: 1.25;
-  flex-shrink: 0;
-  white-space: nowrap;
-  @container (max-width: 400px) {
-    display: none;
-  }
-`;
-
 const subRowClass = css`
   display: inline-flex;
   align-items: center;
@@ -413,209 +391,104 @@ const actionsClass = css`
   flex-shrink: 0;
   flex-wrap: nowrap;
   @container (max-width: 520px) {
-    gap: 0.45rem;
+    gap: 0.8rem;
   }
 `;
 
-const playLinkOverrideClass = css`
-  text-decoration: none;
-  border-radius: 10px;
-  height: 36px;
-  min-height: 36px;
-  padding: 0 1.2rem;
-  &:focus-visible {
-    outline: 2px solid ${Color.green()};
-    outline-offset: 2px;
-  }
-  @media (hover: hover) and (pointer: fine) {
-    &:hover {
-      color: ${Color.white()};
-      text-decoration: none;
+// One height and corner for every control in both rows. A finger gets a 44px
+// target around the button, not a bigger button.
+const controlClass = css`
+  && {
+    position: relative;
+    height: calc(36 * var(--px));
+    min-height: calc(36 * var(--px));
+    border-radius: calc(10 * var(--px));
+    &::after {
+      content: '';
+      position: absolute;
+      inset: -5px -3px;
+    }
+    &:focus-visible,
+    &:has(select:focus-visible) {
+      outline: 2px solid var(--tw-focus-border, #64748b);
+      outline-offset: 2px;
     }
   }
-  @container (max-width: 520px) {
-    padding: 0 0.9rem;
-    font-size: 1.2rem;
-  }
-  @media (pointer: coarse) {
-    min-height: 44px;
-    height: 44px;
-    min-width: 44px;
+`;
+
+const squareClass = css`
+  && {
+    width: calc(38 * var(--px));
+    min-width: calc(38 * var(--px));
+    padding: 0;
   }
 `;
 
-const overflowTriggerClass = css`
-  border-radius: 8px;
-  height: 36px;
-  min-height: 36px;
-  min-width: 36px;
-  padding: 0;
-  justify-content: center;
-  &:focus-visible {
-    outline: 2px solid ${Color.logoBlue()};
-    outline-offset: 2px;
-  }
-  @media (pointer: coarse) {
-    min-height: 44px;
-    height: 44px;
-    min-width: 44px;
+const playLinkClass = css`
+  && {
+    text-decoration: none;
+    @media (hover: hover) and (pointer: fine) {
+      &:hover {
+        color: ${Color.white()};
+        text-decoration: none;
+      }
+    }
   }
 `;
 
 const bandTwoClass = css`
   display: flex;
   align-items: center;
-  gap: 0.55rem;
-  padding: 0.55rem 1.2rem 0.7rem;
-  border-top: 1px solid var(--tw-line, ${Color.borderGray(0.45)});
-  background: var(--tw-surface-2, ${Color.whiteGray()});
+  gap: 0.8rem;
+  padding: 4px 1.2rem 1rem;
   min-width: 0;
   @container (max-width: 520px) {
-    padding: 0.5rem 0.85rem 0.6rem;
-    gap: 0.4rem;
-    .tools-hide-when-searching {
-      display: none !important;
+    padding: 4px 0.9rem 0.9rem;
+  }
+`;
+
+// Three matching buttons. They share a phone's row and stay natural on desktop.
+const toolClass = css`
+  && {
+    min-width: 0;
+    padding: 0 1.2rem;
+    font-weight: 600;
+    @container (max-width: 520px) {
+      flex: 1 1 0;
     }
   }
 `;
 
-const regionSelectClass = css`
-  min-width: 0;
-  max-width: 19rem;
-  flex: 0 1 auto;
-  height: 36px;
-  min-height: 36px;
-  padding: 0 0.85rem;
-  border-radius: 8px;
-  border: 1px solid var(--tw-line, ${Color.borderGray(0.75)});
-  background: var(--tw-surface, ${Color.white()});
-  color: var(--tw-ink, ${Color.blackGray()});
-  font: inherit;
-  font-size: 1.25rem;
-  font-weight: 600;
-  cursor: pointer;
-  transition: border-color 0.15s ease, background 0.15s ease;
-  &:focus-visible {
-    outline: 2px solid ${Color.logoBlue()};
-    outline-offset: 2px;
-  }
-  @media (hover: hover) and (pointer: fine) {
-    &:hover {
-      border-color: ${Color.logoBlue(0.55)};
-      background: ${Color.highlightGray(0.45)};
+const regionClass = css`
+  && {
+    justify-content: space-between;
+    gap: 1rem;
+    max-width: 19rem;
+    > span {
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
-  }
-  @container (max-width: 520px) {
-    max-width: 14rem;
-    padding: 0 0.6rem;
-    font-size: 1.2rem;
-  }
-  @media (pointer: coarse) {
-    min-height: 44px;
-    height: 44px;
-    min-width: 44px;
-  }
-`;
-
-const toolActionBase = `
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.45rem;
-  flex: 0 0 auto;
-  height: 36px;
-  min-height: 36px;
-  padding: 0 0.95rem;
-  border-radius: 8px;
-  font: inherit;
-  font-size: 1.25rem;
-  font-weight: 700;
-  line-height: 1;
-  white-space: nowrap;
-  cursor: pointer;
-  transition: background 0.15s ease, border-color 0.15s ease;
-  @container (max-width: 520px) {
-    padding: 0 0.72rem;
-    font-size: 1.2rem;
-    gap: 0.35rem;
-  }
-  @media (pointer: coarse) {
-    min-height: 44px;
-    height: 44px;
-    min-width: 44px;
-  }
-`;
-
-const landBtnClass = css`
-  ${toolActionBase}
-  background: ${Color.logoBlue(0.1)};
-  border: 1px solid ${Color.logoBlue(0.32)};
-  color: ${Color.darkOceanBlue()};
-  &:focus-visible {
-    outline: 2px solid ${Color.logoBlue()};
-    outline-offset: 2px;
-  }
-  @media (hover: hover) and (pointer: fine) {
-    &:hover {
-      background: ${Color.logoBlue(0.17)};
-      border-color: ${Color.logoBlue(0.55)};
+    > select {
+      position: absolute;
+      inset: -5px -3px;
+      z-index: 1;
+      width: calc(100% + 6px);
+      height: calc(100% + 10px);
+      opacity: 0;
+      cursor: pointer;
+      /* 16px keeps iOS from zooming in when the list opens */
+      font-size: 16px;
     }
-  }
-`;
-
-const tradeBtnClass = css`
-  ${toolActionBase}
-  background: ${Color.violet(0.1)};
-  border: 1px solid ${Color.violet(0.32)};
-  color: ${Color.darkPurple()};
-  &:focus-visible {
-    outline: 2px solid ${Color.violet()};
-    outline-offset: 2px;
-  }
-  @media (hover: hover) and (pointer: fine) {
-    &:hover {
-      background: ${Color.violet(0.17)};
-      border-color: ${Color.violet(0.55)};
+    > svg {
+      flex: none;
+      font-size: 1rem;
+      color: var(--tw-muted, #64748b);
     }
-  }
-`;
-
-const spacerClass = css`
-  flex: 1 1 auto;
-  min-width: 0;
-`;
-
-const searchToggleBtnClass = css`
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex: 0 0 auto;
-  height: 36px;
-  min-height: 36px;
-  min-width: 36px;
-  padding: 0 0.85rem;
-  border-radius: 8px;
-  border: 1px solid var(--tw-line, ${Color.borderGray(0.75)});
-  background: var(--tw-surface, ${Color.white()});
-  color: var(--tw-ink, ${Color.blackGray()});
-  font: inherit;
-  font-size: 1.25rem;
-  cursor: pointer;
-  transition: background 0.15s ease, border-color 0.15s ease;
-  &:focus-visible {
-    outline: 2px solid ${Color.logoBlue()};
-    outline-offset: 2px;
-  }
-  @media (hover: hover) and (pointer: fine) {
-    &:hover {
-      background: ${Color.highlightGray(0.75)};
-      border-color: ${Color.logoBlue(0.5)};
+    @container (max-width: 520px) {
+      flex: 1.35 1 0;
+      max-width: none;
     }
-  }
-  @media (pointer: coarse) {
-    min-height: 44px;
-    min-width: 44px;
-    height: 44px;
   }
 `;
 
@@ -623,23 +496,18 @@ const searchInlineWrapClass = css`
   display: flex;
   align-items: center;
   gap: 0.45rem;
-  flex: 1 1 18rem;
+  flex: 1 1 100%;
   min-width: 0;
-  max-width: 26rem;
-  height: 36px;
-  min-height: 36px;
+  height: calc(36 * var(--px));
+  min-height: calc(36 * var(--px));
   padding: 0 0.25rem 0 0.8rem;
-  border-radius: 8px;
+  border-radius: calc(10 * var(--px));
   border: 1px solid ${Color.logoBlue(0.55)};
   background: var(--tw-surface, ${Color.white()});
   &:focus-within {
     border-color: ${Color.logoBlue()};
     outline: none;
     box-shadow: 0 0 0 1px ${Color.logoBlue()};
-  }
-  @container (max-width: 520px) {
-    flex: 1 1 100%;
-    max-width: 100%;
   }
   @media (pointer: coarse) {
     min-height: 44px;
