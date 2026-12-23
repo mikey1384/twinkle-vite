@@ -166,7 +166,7 @@ function imageModalFixture() {
       } }),
       useContentContext: (select) => select({ actions: { onEditContent: noop } })
     },
-    '~/helpers/stringHelpers': { exceedsCharLimit: () => false, stringIsEmpty: (s) => !s, finalizeEmoji: (s) => s, generateFileName: (s) => s },
+    '~/helpers/stringHelpers': { exceedsCharLimit: () => false, stringIsEmpty: (s) => !s, getPlainPreviewText: (s) => s || '', finalizeEmoji: (s) => s, generateFileName: (s) => s },
     uuid: { v1: () => 'uuid' },
     '~/helpers/imageHelpers': { downloadImage: noop },
     '~/constants/css': { Color: { rose: () => 'red' } },
