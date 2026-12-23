@@ -20,6 +20,8 @@ function fixture() {
     // image history, image models and batched feed reads: unused here
     '~/helpers/aiImageHistory': {},
     '~/helpers/aiImageModels': {},
+    // Subject Spark forum helpers: unused here
+    '~/helpers/subjectSparkForum': {},
     // recommendation response shapes and feed impressions: unused here
     '~/helpers/recommendationResponses': {},
     '~/helpers/homeFeedImpressions': {},
