@@ -3,10 +3,15 @@ export interface KarmaGainPage {
   cursor: number;
   hasMore: boolean;
   karmaPoints: number;
+  // The server's clock (seconds) when it answered. Older APIs leave it out.
+  serverTime?: number;
+  // This device's clocks when it asked, from readGainClocks.
+  askedAt?: { wall: number; steady: number };
   gains: {
     id: number;
     amount: number;
     label: string;
+    createdAt?: number;
     posterXp?: number;
     posterUsername?: string;
   }[];
@@ -44,6 +49,34 @@ export function advanceGainCursor(userId: number, id: number) {
   }
 }
 
+// The banner is for a gain happening now. Anything older stays in Karma
+// history. Two minutes still covers a note being checked on a locked phone.
+const FRESH_SECONDS = 2 * 60;
+// Rows and the answer can come from servers a few seconds apart.
+const CLOCK_SLACK_SECONDS = 30;
+
+// Read before asking for a page, so time spent asleep while waiting for the
+// answer counts too.
+export function readGainClocks() {
+  return { wall: Date.now(), steady: performance.now() };
+}
+
+// Age by the server's clock, plus the time this device has held the page. The
+// wall clock runs through sleep and the steady one ignores clock changes, so
+// the larger of the two is the time that really passed. A gain with no date, or
+// one dated ahead of the answer, counts as old.
+function isFreshGain(page: KarmaGainPage, createdAt?: number) {
+  const clocks = readGainClocks();
+  const asked = page.askedAt ?? clocks;
+  const held =
+    Math.max(clocks.wall - asked.wall, clocks.steady - asked.steady, 0) / 1000;
+  const answeredAt = Number.isFinite(page.serverTime)
+    ? (page.serverTime as number)
+    : asked.wall / 1000;
+  const age = answeredAt - Number(createdAt || NaN);
+  return age >= -CLOCK_SLACK_SECONDS && age + held <= FRESH_SECONDS;
+}
+
 // A second tab may already have shown part of this page while another
 // completion was ahead in the queue. Count each ledger entry only once.
 export function describeGains(page: KarmaGainPage, afterId: number) {
@@ -60,7 +93,8 @@ export function describeGains(page: KarmaGainPage, afterId: number) {
       gain.id > page.cursor ||
       seen.has(gain.id) ||
       !Number.isSafeInteger(gain.amount) ||
-      gain.amount <= 0
+      gain.amount <= 0 ||
+      !isFreshGain(page, gain.createdAt)
     )
       continue;
     seen.add(gain.id);

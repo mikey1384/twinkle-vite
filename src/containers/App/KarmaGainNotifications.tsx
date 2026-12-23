@@ -5,6 +5,8 @@ import { useToast } from '~/contexts/Toast';
 import {
   gainCursor,
   advanceGainCursor,
+  describeGains,
+  readGainClocks,
   type KarmaGainPage
 } from '~/helpers/karmaGains';
 
@@ -33,7 +35,9 @@ export default function KarmaGainNotifications() {
     }
 
     // Socket events and balance changes are hints. Only the member's
-    // ledger can establish a gain or a poster reward.
+    // ledger can establish a gain or a poster reward. Opening the site, waking
+    // the phone and reconnecting catch the cursor up through every page, but
+    // only a gain from the last moments earns a banner (describeGains).
     async function sync() {
       if (!active || document.hidden) return;
       if (busy) {
@@ -46,6 +50,7 @@ export default function KarmaGainNotifications() {
           pending = false;
           const stored = gainCursor(userId);
           if (stored !== undefined) after = Math.max(after ?? 0, stored);
+          const askedAt = readGainClocks();
           const page: KarmaGainPage = await load(after);
           if (
             !active ||
@@ -61,11 +66,12 @@ export default function KarmaGainNotifications() {
           if (after === undefined) {
             advanceGainCursor(userId, page.cursor);
           } else if (page.cursor > after) {
-            if (page.gains.length) {
+            const received = { ...page, askedAt };
+            if (describeGains(received, after)) {
               showToast({
                 kind: 'karma',
                 ownerUserId: userId,
-                page,
+                page: received,
                 linkTo: '/settings'
               });
             } else if (gainCursor(userId) === after) {
