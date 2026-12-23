@@ -1747,7 +1747,7 @@ export default function Main({
         (MessagesRef.current || {}).scrollTop = 1000;
         if (deviceIsTablet) {
           await new Promise((resolve) => setTimeout(resolve, 10));
-          const lastMessage = MessagesRef.current.lastElementChild;
+          const lastMessage = MessagesRef.current?.lastElementChild;
           if (lastMessage) {
             lastMessage.scrollIntoView({ block: 'end' });
           }
