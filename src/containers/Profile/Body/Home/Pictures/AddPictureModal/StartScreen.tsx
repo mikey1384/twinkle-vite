@@ -9,12 +9,11 @@ import ErrorBoundary from '~/components/ErrorBoundary';
 import ImageEditModal from '~/components/Modals/ImageEditModal';
 import { useAppContext } from '~/contexts';
 import { isMobile } from '~/helpers';
-import { Color } from '~/constants/css';
 import { MAX_PROFILE_PIC_SIZE } from '~/constants/defaultValues';
 import UploadButton from '~/components/Buttons/UploadButton';
 import { getCanonicalProfilePictureState } from '~/helpers/profileCanonicalState';
 
-const deviceIsMobile = isMobile(navigator);
+const uploadLabel = `From your ${isMobile(navigator) ? 'device' : 'computer'}`;
 
 export default function StartScreen({
   navigateTo,
@@ -31,78 +30,28 @@ export default function StartScreen({
   return (
     <ErrorBoundary
       componentPath="Profile/Body/Home/Pictures/AddPictureModal/StartScreen/index"
-      style={{ display: 'flex', width: '100%' }}
+      style={{
+        display: 'flex',
+        flexWrap: 'wrap',
+        justifyContent: 'center',
+        gap: '1rem',
+        width: '100%'
+      }}
     >
-      <div
-        style={{
-          width: '50%',
-          display: 'flex',
-          flexDirection: 'column',
-          alignItems: 'center'
-        }}
-      >
-        <div
-          style={{
-            fontWeight: 'bold',
-            fontSize: '2rem',
-            color: Color.black()
-          }}
-        >
-          from Your {deviceIsMobile ? 'Device' : 'Computer'}
-        </div>
-        <div
-          style={{
-            display: 'flex',
-            flexDirection: 'column',
-            justifyContent: 'center',
-            alignItems: 'center',
-            marginTop: '1.5rem'
-          }}
-        >
-          <UploadButton
-            variant="composer"
-            icon="upload"
-            accept="image/*"
-            className={getTactileActionClass()}
-            onFileSelect={handlePicture}
-          />
-        </div>
-      </div>
-      <div
-        style={{
-          width: '50%',
-          flexDirection: 'column',
-          alignItems: 'center',
-          display: 'flex',
-          marginLeft: '1rem'
-        }}
-      >
-        <div
-          style={{
-            fontWeight: 'bold',
-            fontSize: '2rem',
-            color: Color.black()
-          }}
-        >
-          from Archive
-        </div>
-        <div
-          style={{
-            display: 'flex',
-            flexDirection: 'column',
-            justifyContent: 'center',
-            alignItems: 'center',
-            marginTop: '1.5rem'
-          }}
-        >
-          <TactileActionButton
-            aria-label="from Archive"
-            onClick={() => navigateTo('archive')}
-          >
-            <Icon icon="image" />
-          </TactileActionButton>
-        </div>
-      </div>
+      <UploadButton
+        variant="composer"
+        icon="upload"
+        iconSize="1x"
+        text={uploadLabel}
+        aria-label={uploadLabel}
+        accept="image/*"
+        className={getTactileActionClass()}
+        onFileSelect={handlePicture}
+      />
+      <TactileActionButton onClick={() => navigateTo('archive')}>
+        <Icon icon="image" />
+        <span>From your archive</span>
+      </TactileActionButton>
       {alertModalShown && (
         <AlertModal
           title="Image is too large (limit: 10mb)"

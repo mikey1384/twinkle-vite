@@ -30,6 +30,7 @@ const youtubeLabel = 'YouTube';
 const factsClass = css`
   display: flex;
   flex-direction: column;
+  align-items: center;
   gap: calc(8 * var(--px));
   min-width: 0;
   font-size: calc(14 * var(--px));
@@ -38,6 +39,14 @@ const factsClass = css`
   @media (max-width: ${mobileMaxWidth}) {
     font-size: calc(13 * var(--px));
   }
+`;
+
+// The list is centered as one block, so its icons still line up.
+const factListClass = css`
+  display: flex;
+  flex-direction: column;
+  gap: calc(8 * var(--px));
+  max-width: 100%;
 `;
 
 const factClass = css`
@@ -76,12 +85,7 @@ const factClass = css`
 const hintClass = css`
   margin: 0;
   color: var(--tw-muted);
-`;
-
-const editButtonClass = css`
-  && {
-    align-self: flex-start;
-  }
+  text-align: center;
 `;
 
 export default function BasicInfos({
@@ -184,91 +188,95 @@ export default function BasicInfos({
       roles={['button', 'link', 'verifyEmail']}
       className={factsClass}
     >
-      <Fact icon="calendar-day">
-        <span>
-          {memberSinceLabel} {displayedTime}
-        </span>
-      </Fact>
+      <div className={factListClass}>
+        <Fact icon="calendar-day">
+          <span>
+            {memberSinceLabel} {displayedTime}
+          </span>
+        </Fact>
+        {!editing && website && (
+          <Fact icon="globe">
+            <a
+              aria-label={`${websiteLabel}: ${trimUrl(website)}`}
+              style={{ color: linkColorVar }}
+              href={processedURL(website)}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              {withBreaks(trimUrl(website) || '')}
+            </a>
+          </Fact>
+        )}
+        {!editing && youtubeUrl && (
+          <Fact icon={['fab', 'youtube']}>
+            <a
+              aria-label={`${youtubeLabel}: ${youtubeName || trimUrl(youtubeUrl)}`}
+              style={{ color: linkColorVar }}
+              href={processedURL(youtubeUrl)}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              {youtubeName || trimUrl(youtubeUrl)}
+            </a>
+          </Fact>
+        )}
+        {!editing && email && (
+          <Fact icon="envelope" note={renderEmailNote()}>
+            <a
+              href={`mailto:${email}`}
+              style={{ color: linkColorVar }}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              {withBreaks(email)}
+            </a>
+            <Icon
+              onMouseEnter={() =>
+                setEmailCheckHighlighted(!verificationEmailSent && isOwner)
+              }
+              onMouseLeave={() => setEmailCheckHighlighted(false)}
+              style={{
+                cursor:
+                  verificationEmailSent || !isOwner || emailVerified
+                    ? 'default'
+                    : 'pointer',
+                color:
+                  emailVerified || emailCheckHighlighted
+                    ? verifyEmailColorVar
+                    : 'var(--tw-line-strong)'
+              }}
+              icon="check-circle"
+              onClick={
+                !isOwner || emailVerified ? () => null : onVerifyEmail
+              }
+            />
+          </Fact>
+        )}
+        {!isOwner && lastActive && (
+          <Fact icon="clock">
+            {online ? (
+              <span
+                style={{ fontWeight: 'bold', color: 'var(--tw-success-ink)' }}
+              >{`${username} is online`}</span>
+            ) : (
+              <span>
+                {wasLastActiveLabel} {timeSince(lastActive)}
+              </span>
+            )}
+          </Fact>
+        )}
+      </div>
       {editing && (
-        <InfoEditForm
-          email={email}
-          youtubeUrl={youtubeUrl}
-          youtubeName={youtubeName}
-          website={website}
-          onCancel={() => onSetUserInfoOnEdit(false)}
-          onSubmit={handleEditedInfoSubmit}
-        />
-      )}
-      {!editing && website && (
-        <Fact icon="globe">
-          <a
-            aria-label={`${websiteLabel}: ${trimUrl(website)}`}
-            style={{ color: linkColorVar }}
-            href={processedURL(website)}
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            {withBreaks(trimUrl(website) || '')}
-          </a>
-        </Fact>
-      )}
-      {!editing && youtubeUrl && (
-        <Fact icon={['fab', 'youtube']}>
-          <a
-            aria-label={`${youtubeLabel}: ${youtubeName || trimUrl(youtubeUrl)}`}
-            style={{ color: linkColorVar }}
-            href={processedURL(youtubeUrl)}
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            {youtubeName || trimUrl(youtubeUrl)}
-          </a>
-        </Fact>
-      )}
-      {!editing && email && (
-        <Fact icon="envelope" note={renderEmailNote()}>
-          <a
-            href={`mailto:${email}`}
-            style={{ color: linkColorVar }}
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            {withBreaks(email)}
-          </a>
-          <Icon
-            onMouseEnter={() =>
-              setEmailCheckHighlighted(!verificationEmailSent && isOwner)
-            }
-            onMouseLeave={() => setEmailCheckHighlighted(false)}
-            style={{
-              cursor:
-                verificationEmailSent || !isOwner || emailVerified
-                  ? 'default'
-                  : 'pointer',
-              color:
-                emailVerified || emailCheckHighlighted
-                  ? verifyEmailColorVar
-                  : 'var(--tw-line-strong)'
-            }}
-            icon="check-circle"
-            onClick={
-              !isOwner || emailVerified ? () => null : onVerifyEmail
-            }
+        <div style={{ width: '100%' }}>
+          <InfoEditForm
+            email={email}
+            youtubeUrl={youtubeUrl}
+            youtubeName={youtubeName}
+            website={website}
+            onCancel={() => onSetUserInfoOnEdit(false)}
+            onSubmit={handleEditedInfoSubmit}
           />
-        </Fact>
-      )}
-      {!isOwner && lastActive && (
-        <Fact icon="clock">
-          {online ? (
-            <span
-              style={{ fontWeight: 'bold', color: 'var(--tw-success-ink)' }}
-            >{`${username} is online`}</span>
-          ) : (
-            <span>
-              {wasLastActiveLabel} {timeSince(lastActive)}
-            </span>
-          )}
-        </Fact>
+        </div>
       )}
       {!editing && isOwner && (
         <>
@@ -278,7 +286,6 @@ export default function BasicInfos({
             </p>
           )}
           <TactileActionButton
-            className={editButtonClass}
             onClick={() => setPasswordInputModalShown(true)}
           >
             <Icon icon="pencil-alt" />
