@@ -119,8 +119,9 @@ export function reasonFromParts(
     .map(({ key, name }) => {
       const answer = (parts[key] || '')
         // the dot separates the answers, so nobody can type a line of their own
-        .replace(/\s*·\s*/g, ', ')
-        .replace(/\s+/g, ' ')
+        // (never longer than what was typed: the server has a limit)
+        .replace(/\s*·/g, ',')
+        .replace(/[\s\p{Cc}]+/gu, ' ')
         .trim();
       return answer ? `${name}: ${answer}` : '';
     })

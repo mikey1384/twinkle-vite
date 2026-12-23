@@ -41,10 +41,19 @@ test("a former student's answers become one line, and the longest ones fit", () 
     'Remembers: Loved class, Old username: someone'
   );
   const parts = SIGNUP_REASONS.find((r) => r.choice === 'former_student')!.parts!;
-  const longest = reasonFromParts(
-    'former_student',
-    Object.fromEntries(parts.map(({ key, limit }) => [key, 'a'.repeat(limit)]))
+  for (const letter of ['a', '·', '가']) {
+    const { detail } = reasonFromParts(
+      'former_student',
+      Object.fromEntries(
+        parts.map(({ key, limit }) => [key, letter.repeat(limit)])
+      )
+    );
+    // twinkle-api signupReason.ts DETAIL_LIMIT
+    assert.ok(detail.length <= 450);
+  }
+  assert.equal(
+    reasonFromParts('former_student', { username: '\u0007', person: 'Kim · Lee' })
+      .detail,
+    'Knows: Kim, Lee'
   );
-  // twinkle-api signupReason.ts DETAIL_LIMIT
-  assert.ok(longest.detail.length <= 450);
 });
