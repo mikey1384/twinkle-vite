@@ -57,13 +57,14 @@ const TEXT: Record<
     expiresOn: (date: string) => string;
     declineHint: string;
     approvedTitle: string;
-    approvedBody: (child: string) => string;
+    // the server names the child only while the request is waiting
+    approvedBody: string;
     declinedTitle: string;
-    declinedBody: (child: string) => string;
+    declinedBody: string;
     expiredTitle: string;
-    expiredBody: (child: string) => string;
+    expiredBody: string;
     usedTitle: string;
-    usedBody: (child: string) => string;
+    usedBody: string;
     invalidTitle: string;
     invalidBody: string;
     error: string;
@@ -106,17 +107,16 @@ const TEXT: Record<
     declineHint:
       'You chose Decline in the email. Press Decline below to confirm.',
     approvedTitle: 'Thank you for approving',
-    approvedBody: (child) =>
-      `${child} can now finish creating their account.`,
+    approvedBody: 'Your child can now finish creating their account.',
     declinedTitle: 'You declined',
-    declinedBody: (child) =>
-      `No account will be made for ${child}. If you change your mind, ${child} can send you a new request.`,
+    declinedBody:
+      'No account will be made for your child. If you change your mind, your child can send you a new request.',
     expiredTitle: 'This request has expired',
-    expiredBody: (child) =>
-      `${child} can send you a new request from the sign-up page.`,
+    expiredBody:
+      'Your child can send you a new request from the sign-up page.',
     usedTitle: 'The account has been created',
-    usedBody: (child) =>
-      `${child}'s account was created with your approval. Thank you.`,
+    usedBody:
+      "Your child's account was created with your approval. Thank you.",
     invalidTitle: "This link isn't valid",
     invalidBody:
       'Part of the link may be missing. Please open the link in the email again.',
@@ -159,14 +159,14 @@ const TEXT: Record<
     declineHint:
       "이메일에서 '동의하지 않기'를 누르셨습니다. 아래 버튼을 눌러 한 번 더 확인해 주세요.",
     approvedTitle: '동의해 주셔서 감사합니다',
-    approvedBody: () => '이제 자녀분이 계정 만들기를 마칠 수 있습니다.',
+    approvedBody: '이제 자녀분이 계정 만들기를 마칠 수 있습니다.',
     declinedTitle: '동의하지 않으셨습니다',
-    declinedBody: () =>
+    declinedBody:
       '자녀분의 계정은 만들어지지 않습니다. 마음이 바뀌시면 자녀분이 새 요청을 보낼 수 있습니다.',
     expiredTitle: '만료된 요청입니다',
-    expiredBody: () => '자녀분이 가입 페이지에서 새 요청을 보낼 수 있습니다.',
+    expiredBody: '자녀분이 가입 페이지에서 새 요청을 보낼 수 있습니다.',
     usedTitle: '계정이 만들어졌습니다',
-    usedBody: () =>
+    usedBody:
       '보호자님의 동의로 자녀분의 계정이 만들어졌습니다. 감사합니다.',
     invalidTitle: '유효하지 않은 링크입니다',
     invalidBody:
@@ -371,25 +371,25 @@ export default function GuardianConsentPage() {
       > = {
         approved: {
           title: t.approvedTitle,
-          body: t.approvedBody(child),
+          body: t.approvedBody,
           icon: 'check',
           color: Color.green()
         },
         used: {
           title: t.usedTitle,
-          body: t.usedBody(child),
+          body: t.usedBody,
           icon: 'check',
           color: Color.green()
         },
         declined: {
           title: t.declinedTitle,
-          body: t.declinedBody(child),
+          body: t.declinedBody,
           icon: 'times',
           color: Color.darkGray()
         },
         expired: {
           title: t.expiredTitle,
-          body: t.expiredBody(child),
+          body: t.expiredBody,
           icon: 'clock',
           color: Color.darkGray()
         }
