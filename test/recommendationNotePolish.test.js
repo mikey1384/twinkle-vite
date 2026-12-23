@@ -124,7 +124,7 @@ test('Polish on a private note’s public line never sends or replaces the priva
   const render = () => view.render(() => Status({
     contentType: 'subject', contentId: 5, uploaderId: 2, recommendations: [row]
   }));
-  assert.match(renderToStaticMarkup(render()), /Edited/);
+  assert.doesNotMatch(renderToStaticMarkup(render()), /Edited/, 'recommendation notes carry no Edited label');
   find(render(), n => n.props?.children === 'Edit public line').props.onClick();
   const polish = () => find(render(), n => n.props?.['aria-label'] === 'Polish public line with AI');
   const input = () => find(render(), n => n.props?.['aria-label'] === 'What others see');

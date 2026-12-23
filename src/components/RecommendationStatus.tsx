@@ -7,7 +7,6 @@ import { RECOMMENDATION_BOOST_MULTIPLIERS } from '~/constants/defaultValues';
 import type { Recommendation, RecommendationNoteReward } from '~/types';
 import UserListModal from '~/components/Modals/UserListModal';
 import RecommendationNoteText from '~/components/RecommendationNoteText';
-import EditedBadge from '~/components/EditedBadge';
 import PublicAuthorReply from '~/components/RecommendationResponse/PublicAuthorReply';
 import ClampedText from '~/components/ClampedText';
 import {
@@ -529,8 +528,6 @@ const notesListCss = css`
 
 const noteRowCss = css`
   min-width: 0;
-  padding-left: calc(9 * var(--px));
-  border-left: 2px solid var(--tw-karma-border, #fde68a);
 `;
 
 const noteMetaCss = css`
@@ -792,7 +789,6 @@ export default function RecommendationStatus({
     userId: number;
     username: string;
     reason?: string;
-    noteEditedAt?: number;
     note?: string;
     promotedCommentId?: number | null;
     // Home gemPick carries the author's response to this note (2.7.68).
@@ -806,7 +802,6 @@ export default function RecommendationStatus({
     userId: number;
     username: string;
     reason?: string;
-    noteEditedAt?: number;
     promotedCommentId?: number | null;
     authorThanked?: boolean;
     authorReply?: string | null;
@@ -1591,8 +1586,7 @@ export default function RecommendationStatus({
                   Friend pick from <b>{friendPick.username}</b>
                   {friendNote && (
                     <>
-                      : <RecommendationNoteText text={friendNote} />{' '}
-                      <EditedBadge editedAt={friendPick.noteEditedAt} />
+                      : <RecommendationNoteText text={friendNote} />
                       <PublicAuthorReply
                         row={friendResponseRow}
                         authorName={uploaderName}
@@ -1607,8 +1601,7 @@ export default function RecommendationStatus({
               {showTopPick && topPick && (
                 <span data-top-pick="">
                   Top pick from <b>{topPick.username}</b>:{' '}
-                  <RecommendationNoteText text={topPickNote || ''} />{' '}
-                  <EditedBadge editedAt={topPick.noteEditedAt} />
+                  <RecommendationNoteText text={topPickNote || ''} />
                   <PublicAuthorReply
                     row={topPick}
                     authorName={uploaderName}
@@ -1979,8 +1972,6 @@ export default function RecommendationStatus({
                   ) : !user.promotedCommentDeleted && user.reason?.trim() ? (
                     <span className={noteQuoteCss}>
                       <RecommendationNoteText text={user.reason} />
-                      {user.noteEditedAt ? ' ' : null}
-                      <EditedBadge editedAt={user.noteEditedAt} />
                       <PublicAuthorReply
                         row={user}
                         authorName={uploaderName}
@@ -2009,7 +2000,6 @@ export default function RecommendationStatus({
       <div key={recommendation.userId} className={noteRowCss}>
         <div className={noteMetaCss}>
           <b>{isMine ? 'Your note' : recommendation.username}</b>
-          <EditedBadge editedAt={recommendation.noteEditedAt} />
           {weight > 1 && (
             <span
               className={weightPillCss}
@@ -2062,11 +2052,9 @@ export default function RecommendationStatus({
           <div className={ownPartCss} data-part="public">
             <div className={ownPartHeadCss}>
               <span className={ownPartLabelCss}>What others see</span>
-              {publicLine ? (
-                <EditedBadge editedAt={recommendation.noteEditedAt} />
-              ) : !publicLineEditing ? (
+              {!publicLine && !publicLineEditing && (
                 <span className={ownPartCaptionCss}>· Nothing shown publicly</span>
-              ) : null}
+              )}
               {canEditNote && !publicLineEditing && (
                 <button
                   type="button"
@@ -2169,7 +2157,6 @@ export default function RecommendationStatus({
               <span className={ownPartLabelCss}>
                 <Icon icon="lock" />
                 Your private note
-                <EditedBadge editedAt={recommendation.privateNoteEditedAt} />
               </span>
               <span className={ownPartCaptionCss}>Hidden from other members</span>
             </div>

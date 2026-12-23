@@ -385,7 +385,6 @@ test('Thanks ♥ waits for the canonical response (pending, then merged by the p
   const view = driver();
   const Controls = compile('src/components/RecommendationResponse/AuthorResponseControls.tsx', {
     '~/components/Button': 'button',
-    '~/components/EditedBadge': statusHarness.EditedBadge,
     './useRecommendationPolish': statusHarness.loadPolish(view, {
       polishWriting: async () => ({ polishedText: 'Thanks for the example!', unchanged: false })
     }),
@@ -456,7 +455,7 @@ test('Thanks ♥ waits for the canonical response (pending, then merged by the p
   await find(render(), (n: any) => n.type === 'form').props.onSubmit({ preventDefault() {} });
   assert.deepEqual(replies.at(-1), { recommendationId: 41, replyText: 'Thanks for the example!', editAiPolished: true });
   props.response = { ...seen.at(-1), authorReplyEditedAt: 1791500200 };
-  assert.match(renderToStaticMarkup(render()), /Edited/);
+  assert.doesNotMatch(renderToStaticMarkup(render()), /Edited/);
   find(render(), (n: any) => n.type === 'button' && textOf(n) === 'Edit').props.onClick();
   await find(render(), (n: any) => n.type === 'button' && /Clear/.test(textOf(n))).props.onClick();
   assert.deepEqual(replies.at(-1), { recommendationId: 41, replyText: null });

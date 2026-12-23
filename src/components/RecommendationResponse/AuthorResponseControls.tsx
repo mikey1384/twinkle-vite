@@ -2,7 +2,6 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { css, cx } from '@emotion/css';
 import Button from '~/components/Button';
-import EditedBadge from '~/components/EditedBadge';
 import useRecommendationPolish from './useRecommendationPolish';
 import { isAccountChangedError } from '~/helpers/authTokenIdentity';
 import {
@@ -101,7 +100,6 @@ export default function AuthorResponseControls({
           </span>
           <span className={quoteTextCls}>
             <b>You:</b> {reply}
-            {response?.authorReplyEditedAt ? <> <EditedBadge editedAt={response.authorReplyEditedAt} /></> : null}
           </span>
           <Button
             size="sm"

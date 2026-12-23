@@ -1,6 +1,5 @@
 import React from 'react';
 import { css } from '@emotion/css';
-import EditedBadge from '~/components/EditedBadge';
 import { getPublicAuthorResponse } from '~/helpers/recommendationAuthorResponses';
 
 // The public line under a recommendation note on posts, comments, Home and
@@ -32,7 +31,6 @@ export default function PublicAuthorReply({
         </span>
         <span className={textCls}>
           <b>{name}:</b> {reply}
-          {row?.authorReplyEditedAt ? <> <EditedBadge editedAt={row.authorReplyEditedAt} /></> : null}
         </span>
       </span>
     );

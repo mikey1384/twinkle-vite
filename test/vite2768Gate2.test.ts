@@ -577,7 +577,6 @@ test('the reply field takes 300 emoji (code points), not 150 UTF-16 pairs, and c
   const view = driver();
   const Controls = compile('src/components/RecommendationResponse/AuthorResponseControls.tsx', {
     '~/components/Button': 'button',
-    '~/components/EditedBadge': statusHarness.EditedBadge,
     './useRecommendationPolish': statusHarness.loadPolish(view),
     react: view.hooks,
     '@emotion/css': emotion,

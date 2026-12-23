@@ -6,7 +6,6 @@ const writingProvenanceHelper = bundle('helpers/hooks/useWritingProvenance.ts');
 const authTokenIdentity = bundle('helpers/authTokenIdentity.ts');
 const RecommendationNoteText = bundle('components/RecommendationNoteText.tsx');
 const ClampedText = bundle('components/ClampedText.tsx');
-const EditedBadge = bundle('components/EditedBadge.tsx');
 const responses = bundle('helpers/recommendationAuthorResponses.ts');
 const PublicAuthorReply = bundle('components/RecommendationResponse/PublicAuthorReply.tsx');
 
@@ -43,7 +42,6 @@ function loadStatus(view, saveNote = noop, loadRecommendationNoteStatus = noop, 
     'react-router-dom': { Link: 'a' },
     '~/contexts': context(account, { recommendContent: saveNote, editRecommendationNote: saveNote, loadRecommendationNoteStatus, classifyRecommendationNoteAudience: async () => ({ audience: null }), ...extraHelpers }, { onSetUserState }),
     '~/components/Icon': noop,
-    '~/components/EditedBadge': EditedBadge,
     './RecommendationResponse/useRecommendationPolish': loadPolish(view, extraHelpers),
     '~/components/Modals/UserListModal': Modal,
     '~/components/RecommendationNoteText': RecommendationNoteText,
@@ -60,4 +58,4 @@ function loadStatus(view, saveNote = noop, loadRecommendationNoteStatus = noop, 
 
 function Modal() { return null; }
 
-module.exports = { EditedBadge, loadPolish, authTokenIdentity, bundle, ClampedText, context, loadStatus, Modal, PublicAuthorReply, recommendationNotes, RecommendationNoteText };
+module.exports = { loadPolish, authTokenIdentity, bundle, ClampedText, context, loadStatus, Modal, PublicAuthorReply, recommendationNotes, RecommendationNoteText };

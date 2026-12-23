@@ -107,8 +107,6 @@ export function readRecommendationNoteEligibility(
 export const PRIVATE_NOTE_DEFAULT_TAKEAWAY = 'I thought this was worth sharing!';
 
 export interface OwnRecommendationNote {
-  noteEditedAt?: number;
-  privateNoteEditedAt?: number;
   reason: string | null;
   isNotePrivate: boolean;
   privateReason?: string;
@@ -206,8 +204,6 @@ export function readOwnRecommendationNote(
     promotedCommentId,
     ...(note.promotedCommentDeleted === true ? { promotedCommentDeleted: true } : {}),
     ...(!isNotePrivate && noteAudience ? { noteAudience } : {}),
-    ...(note.noteEditedAt ? { noteEditedAt: Number(note.noteEditedAt) } : {}),
-    ...(isNotePrivate && note.privateNoteEditedAt ? { privateNoteEditedAt: Number(note.privateNoteEditedAt) } : {}),
     ...(isNotePrivate
       ? { privateReason: typeof note.privateReason === 'string' ? note.privateReason : '' }
       : {})
@@ -228,8 +224,6 @@ export function applyOwnRecommendationNote<T extends { userId?: number }>(
     if (Number(row?.userId) !== viewer) return row;
     const {
       privateReason: _old,
-      noteEditedAt: _oldPublicEdit,
-      privateNoteEditedAt: _oldPrivateEdit,
       promotedCommentId: _oldPromotedId,
       promotedCommentDeleted: _oldPromotedDeleted,
       noteAudience: _oldAudience,
@@ -242,15 +236,11 @@ export function applyOwnRecommendationNote<T extends { userId?: number }>(
       ...(note.promotedCommentId ? { promotedCommentId: note.promotedCommentId } : {}),
       ...(note.promotedCommentDeleted ? { promotedCommentDeleted: true } : {}),
       ...(!note.isNotePrivate && note.noteAudience ? { noteAudience: note.noteAudience } : {}),
-      ...(note.noteEditedAt ? { noteEditedAt: note.noteEditedAt } : {}),
-      ...(note.isNotePrivate && note.privateNoteEditedAt ? { privateNoteEditedAt: note.privateNoteEditedAt } : {}),
       ...(note.isNotePrivate ? { privateReason: note.privateReason ?? '' } : {})
     };
     if (
       row.reason !== patched.reason ||
       row.isNotePrivate !== patched.isNotePrivate ||
-      row.noteEditedAt !== patched.noteEditedAt ||
-      row.privateNoteEditedAt !== patched.privateNoteEditedAt ||
       row.privateReason !== patched.privateReason ||
       (row.promotedCommentId || undefined) !== patched.promotedCommentId ||
       Boolean(row.promotedCommentDeleted) !== Boolean(patched.promotedCommentDeleted) ||

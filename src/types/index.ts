@@ -178,8 +178,6 @@ export interface Playlist {
 }
 
 export interface Recommendation {
-  noteEditedAt?: number;
-  privateNoteEditedAt?: number;
   promotedCommentId?: number | null;
   promotedCommentDeleted?: boolean;
   noteAudience?: 'author_reply' | 'karma_justification' | null;

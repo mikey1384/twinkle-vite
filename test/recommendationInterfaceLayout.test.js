@@ -35,7 +35,6 @@ test('one recommender opens an accessible list with weight and note beside their
     '@emotion/css': { css: () => 'test-style' }, '~/components/Icon': stub,
     '~/constants/css': { mobileMaxWidth: '767px' },
     '~/constants/defaultValues': { RECOMMENDATION_BOOST_MULTIPLIERS: [1, 2, 3, 5] },
-    '~/components/EditedBadge': stub,
     './RecommendationResponse/useRecommendationPolish': statusHarness.loadPolish(view),
     '~/components/ContentActions': { TactileActionButton: stub, getTactileActionClass: () => 'tw-tactile-btn' },
     '~/components/Modals/UserListModal': modal,
