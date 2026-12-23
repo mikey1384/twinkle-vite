@@ -16,6 +16,25 @@ const MAX_ASSET_PATHNAME_CHARS = 120;
 const MAX_CAUSE_NAME_CHARS = 60;
 const MAX_CAUSE_MESSAGE_CHARS = 200;
 
+// Anything can be thrown or set as a cause: an object with a throwing getter,
+// or one that cannot become a string (Object.create(null)). Reading it for a
+// trace or report must never throw a second error.
+export function readErrorField(source: unknown, field: string): unknown {
+  try {
+    return (source as Record<string, unknown> | null | undefined)?.[field];
+  } catch {
+    return undefined;
+  }
+}
+
+function readErrorMessage(error: unknown) {
+  try {
+    return String(readErrorField(error, 'message') || error || '');
+  } catch {
+    return '';
+  }
+}
+
 // A lazy chunk that arrived cut off (a dropped connection mid-download, seen
 // from a Naver in-app browser on iPhone, 10-20) fails to parse instead of
 // failing to fetch. Safari: "Unexpected end of script"; Chrome: "Unexpected
@@ -23,9 +42,9 @@ const MAX_CAUSE_MESSAGE_CHARS = 200;
 // browser keeps the failed module for the page's life, so retrying cannot fix
 // it; a reload can, without any new deploy.
 export function isTruncatedScriptError(error: unknown) {
-  const name = (error as Error | null)?.name;
+  const name = readErrorField(error, 'name');
   if (typeof name === 'string' && name && name !== 'SyntaxError') return false;
-  const message = String((error as Error)?.message || error || '');
+  const message = readErrorMessage(error);
   return (
     message.includes('Unexpected end of script') ||
     message.includes('Unexpected end of input') ||
@@ -110,13 +129,11 @@ export function describeErrorCause(cause: unknown) {
   if (cause === undefined || cause === null) {
     return { causeName: '', causeMsg: '' };
   }
-  const name = (cause as Error).name;
+  const name = readErrorField(cause, 'name');
   return {
     causeName:
       typeof name === 'string' ? name.trim().slice(0, MAX_CAUSE_NAME_CHARS) : '',
-    causeMsg: String((cause as Error).message || cause)
-      .trim()
-      .slice(0, MAX_CAUSE_MESSAGE_CHARS)
+    causeMsg: readErrorMessage(cause).trim().slice(0, MAX_CAUSE_MESSAGE_CHARS)
   };
 }
 

@@ -46,10 +46,16 @@ const MAX_TRACED_REVALIDATED_CHUNKS = 4;
 // back on every reload (12-23).
 const failedLazyAssetUrls = new Set<string>();
 let manualRecoveryPromise: Promise<void> | null = null;
+// how many manual recoveries this page has started
+let manualRecoveryCount = 0;
+// one automatic recovery at a time: the reload budget is only spent at its end
+let autoRecoveryInFlight = false;
 
 export function resetLazyImportRecoveryStateForTests() {
   failedLazyAssetUrls.clear();
   manualRecoveryPromise = null;
+  manualRecoveryCount = 0;
+  autoRecoveryInFlight = false;
 }
 
 function fetchWithProbeTimeout(url: string, init: RequestInit) {
@@ -263,17 +269,19 @@ export async function recoverFromLazyImportLoadError(
   collectFailedLazyAssetUrls(error);
   // the member's own Reload is already on its way
   if (manualRecoveryPromise) return false;
+  const manualRecoveriesBefore = manualRecoveryCount;
   const reason = await getLazyImportReloadReason(error, {
     confirmedStaleOnly
   });
   if (!reason) return false;
-  return reloadAfterLazyImportFailure(reason, error);
+  return reloadAfterLazyImportFailure(reason, error, manualRecoveriesBefore);
 }
 
 // The member's own Reload button. Takes no arguments on purpose: it is passed
 // straight to onClick. Repeat taps share the reload already under way.
 export function reloadForLazyImportRecovery(): Promise<void> {
   if (!manualRecoveryPromise) {
+    manualRecoveryCount += 1;
     manualRecoveryPromise = runManualLazyImportRecovery().finally(() => {
       manualRecoveryPromise = null;
     });
@@ -411,7 +419,7 @@ function describeRevalidation({
 
 type LazyImportReloadReason = 'update' | 'truncated' | 'export';
 
-// Why a reload can fix this failure, or null when it can't or isn't allowed.
+// Why a reload can fix this failure, or null when it can't.
 // - truncated: the chunk arrived cut off; the browser keeps it broken.
 // - update: a newer deploy replaced the chunk (or the entry assets).
 // A chunk that merely failed to download never reloads by itself (it could
@@ -441,26 +449,43 @@ async function getLazyImportReloadReason(
   } else {
     return null;
   }
-  // a live timed game holds the reload before it spends the reload budget,
-  // so recovery still works once the game ends
-  if (isAutomaticLazyReloadDeferred()) return null;
-  if (hasRecentLazyImportReload(window.location.href)) return null;
+  // the probes above can take seconds: another reload may own the page by now
+  if (manualRecoveryPromise || autoRecoveryInFlight) return null;
+  return reason;
+}
+
+// Whether the caps above allow one more automatic reload. Reads only: the
+// budget is spent just before the page is replaced, so a recovery that backs
+// off (a live timed game, the member's own Reload) leaves it whole.
+function canSpendLazyImportReloadBudget(reason: LazyImportReloadReason) {
+  if (hasRecentLazyImportReload(window.location.href)) return false;
   try {
-    if (typeof window.sessionStorage === 'undefined') return null;
+    if (typeof window.sessionStorage === 'undefined') return false;
     const lastReload =
       Number(
         window.sessionStorage.getItem(LAZY_IMPORT_RELOAD_STORAGE_KEY)
       ) || 0;
-    const now = Date.now();
-    if (lastReload && now - lastReload <= LAZY_IMPORT_RELOAD_COOLDOWN_MS) {
-      return null;
+    if (
+      lastReload &&
+      Date.now() - lastReload <= LAZY_IMPORT_RELOAD_COOLDOWN_MS
+    ) {
+      return false;
     }
+    const limit = reason === 'export' ? 1 : LAZY_IMPORT_MAX_RELOADS_PER_PATH;
+    const spent = readLazyImportReloadCounts()[window.location.pathname] || 0;
+    return spent < limit;
+  } catch {
+    return false;
+  }
+}
+
+// False when the reload is not allowed or could not be recorded: an unrecorded
+// reload could loop.
+function spendLazyImportReloadBudget(reason: LazyImportReloadReason) {
+  if (!canSpendLazyImportReloadBudget(reason)) return false;
+  try {
     const reloadCounts = readLazyImportReloadCounts();
     const pathname = window.location.pathname;
-    const limit = reason === 'export' ? 1 : LAZY_IMPORT_MAX_RELOADS_PER_PATH;
-    if ((reloadCounts[pathname] || 0) >= limit) {
-      return null;
-    }
     reloadCounts[pathname] = (reloadCounts[pathname] || 0) + 1;
     window.sessionStorage.setItem(
       LAZY_IMPORT_RELOAD_COUNTS_KEY,
@@ -468,11 +493,11 @@ async function getLazyImportReloadReason(
     );
     window.sessionStorage.setItem(
       LAZY_IMPORT_RELOAD_STORAGE_KEY,
-      String(now)
+      String(Date.now())
     );
-    return reason;
+    return true;
   } catch {
-    return null;
+    return false;
   }
 }
 
@@ -568,36 +593,60 @@ function isAutomaticLazyReloadDeferred() {
   }
 }
 
-// The automatic (silent) recovery reload. Returns false when it was deferred.
+// The automatic (silent) recovery reload. Returns false when it was deferred,
+// not allowed, or another reload owns the page. `manualRecoveriesBefore` is the
+// count when this recovery began: a manual reload that already finished its
+// downloads is still navigating, and must not be preempted either.
 async function reloadAfterLazyImportFailure(
   reason: LazyImportReloadReason,
-  error: unknown
+  error: unknown,
+  manualRecoveriesBefore: number
 ) {
-  // checked again here: a game can start while the stale probes run
-  if (isAutomaticLazyReloadDeferred()) return false;
-  showLazyImportReloadOverlay(reason);
-  // A broken file may sit in the HTTP cache, where a reload alone would find
-  // it again. After an update the old file is simply gone.
-  const revalidation =
-    reason === 'update'
-      ? null
-      : await revalidateFailedLazyAssets(collectFailedLazyAssetUrls(error));
-  // and once more: a game can start while the files download
-  if (revalidation && isAutomaticLazyReloadDeferred()) {
-    removeLazyImportReloadOverlay();
+  const manualTookOver = () =>
+    !!manualRecoveryPromise || manualRecoveryCount !== manualRecoveriesBefore;
+  // a game can start while the stale probes run
+  if (
+    manualTookOver() ||
+    autoRecoveryInFlight ||
+    isAutomaticLazyReloadDeferred()
+  ) {
     return false;
   }
-  noteClientReload('lazy-chunk-recovery', {
-    truncated: reason === 'truncated',
-    reason,
-    msg: String((error as Error)?.message || error || '').slice(0, 160),
-    ...(revalidation ? describeRevalidation(revalidation) : {})
-  });
-  replacePageForLazyImportRecovery({
-    param: LAZY_IMPORT_RELOAD_PARAM,
-    staleParam: LAZY_IMPORT_MANUAL_RECOVERY_PARAM
-  });
-  return true;
+  if (!canSpendLazyImportReloadBudget(reason)) return false;
+  autoRecoveryInFlight = true;
+  try {
+    showLazyImportReloadOverlay(reason);
+    // A broken file may sit in the HTTP cache, where a reload alone would find
+    // it again. After an update the old file is simply gone.
+    const revalidation =
+      reason === 'update'
+        ? null
+        : await revalidateFailedLazyAssets(collectFailedLazyAssetUrls(error));
+    // the member tapped Reload meanwhile: the overlay is theirs now
+    if (manualTookOver()) return false;
+    // a game can also start while the files download; the budget is spent only
+    // once nothing else can stop the reload
+    if (
+      isAutomaticLazyReloadDeferred() ||
+      !spendLazyImportReloadBudget(reason)
+    ) {
+      removeLazyImportReloadOverlay();
+      return false;
+    }
+    noteClientReload('lazy-chunk-recovery', {
+      truncated: reason === 'truncated',
+      reason,
+      msg: String((error as Error)?.message || error || '').slice(0, 160),
+      ...(revalidation ? describeRevalidation(revalidation) : {})
+    });
+    replacePageForLazyImportRecovery({
+      param: LAZY_IMPORT_RELOAD_PARAM,
+      staleParam: LAZY_IMPORT_MANUAL_RECOVERY_PARAM
+    });
+    return true;
+  } finally {
+    autoRecoveryInFlight = false;
+  }
 }
 
 function removeLazyImportReloadOverlay() {

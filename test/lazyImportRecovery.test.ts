@@ -519,20 +519,175 @@ test('the automatic reload also replaces a broken cached file first', async (t) 
   }
 });
 
-test('a timed game that starts during the download holds the automatic reload', async (t) => {
-  t.after(() => setClientTraceSink(null));
-  const browser = installBrowserStubs();
-  let live = false;
-  (document as any).querySelectorAll = () => (live ? [{}] : []);
-  const log = installRecoveryLog(browser, async () => {
-    live = true;
-    return new Response('ok');
-  });
-  const error = Object.assign(new SyntaxError('Unexpected end of script'), {
+function truncatedError() {
+  return Object.assign(new SyntaxError('Unexpected end of script'), {
     sourceURL: CHUNK
   });
-  assert.equal(await helpers.recoverFromLazyImportLoadError(error), false);
-  assert.deepEqual(log.steps, ['fetch']);
+}
+
+function exportError() {
+  return new SyntaxError(
+    "The requested module './content-CA8FY4Cc.js' does not provide an export named 'u'"
+  );
+}
+
+function deferredResponse() {
+  let resolve: (response: Response) => void = () => {};
+  const promise = new Promise<Response>((done) => {
+    resolve = done;
+  });
+  return { promise, resolve };
+}
+
+function nextTask() {
+  return new Promise((resolve) => setTimeout(resolve, 0));
+}
+
+function readReloadGuards() {
+  return {
+    at: window.sessionStorage.getItem('twinkleLazyImportReloadAt'),
+    counts: window.sessionStorage.getItem('twinkleLazyImportReloadCounts')
+  };
+}
+
+const NO_RELOAD_GUARDS = { at: null, counts: null };
+
+// Just enough DOM for the reload overlay to be shown and removed.
+function installOverlayDom() {
+  const shown = new Map<string, any>();
+  Object.assign(document, {
+    body: { appendChild: (node: any) => shown.set(node.id, node) },
+    createElement: () => {
+      const node: any = {
+        id: '',
+        style: {},
+        setAttribute() {},
+        append() {},
+        remove: () => shown.delete(node.id)
+      };
+      return node;
+    },
+    getElementById: (id: string) => shown.get(id) ?? null
+  });
+  // the overlay's own 15 s timer must not hold the test process open
+  (window as any).setTimeout = (run: () => void, ms: number) =>
+    setTimeout(run, ms).unref();
+  return { isShown: () => shown.has('twinkle-lazy-import-reload-overlay') };
+}
+
+function assertOnlyManualNavigation(replaced: string[]) {
+  assert.equal(replaced.length, 1);
+  const { searchParams } = new URL(replaced[0]);
+  assert.equal(searchParams.has('_twinkleLazyImportRecovery'), true);
+  assert.equal(searchParams.has('_twinkleLazyImportReload'), false);
+}
+
+for (const manualFinishesFirst of [false, true]) {
+  const timing = manualFinishesFirst ? 'already navigating' : 'under way';
+
+  test(`a stale probe that ends with Reload ${timing} never preempts it`, async (t) => {
+    t.after(() => setClientTraceSink(null));
+    const probe = deferredResponse();
+    const download = deferredResponse();
+    const log = installRecoveryLog(installBrowserStubs(), (_, init) =>
+      init.method === 'HEAD' ? probe.promise : download.promise
+    );
+    const automatic = helpers.recoverFromLazyImportLoadError(chunkError());
+    assert.equal(log.requests[0].init.method, 'HEAD');
+    const manual = helpers.reloadForLazyImportRecovery();
+    if (manualFinishesFirst) {
+      download.resolve(new Response('ok'));
+      await manual;
+    }
+    probe.resolve(new Response('', { status: 404 }));
+    assert.equal(await automatic, false);
+    assert.equal(log.replaced.length, manualFinishesFirst ? 1 : 0);
+    download.resolve(new Response('ok'));
+    await manual;
+    assertOnlyManualNavigation(log.replaced);
+    assert.deepEqual(readReloadGuards(), NO_RELOAD_GUARDS);
+  });
+
+  test(`an automatic download that ends with Reload ${timing} never preempts it`, async (t) => {
+    t.after(() => setClientTraceSink(null));
+    const downloads = [deferredResponse(), deferredResponse()];
+    let started = 0;
+    const browser = installBrowserStubs();
+    const overlay = installOverlayDom();
+    const log = installRecoveryLog(browser, () => downloads[started++].promise);
+    const automatic = helpers.recoverFromLazyImportLoadError(truncatedError());
+    await nextTask();
+    assert.equal(started, 1, 'the automatic download is pending');
+    const manual = helpers.reloadForLazyImportRecovery();
+    assert.equal(started, 2);
+    if (manualFinishesFirst) {
+      downloads[1].resolve(new Response('ok'));
+      await manual;
+    }
+    downloads[0].resolve(new Response('ok'));
+    assert.equal(await automatic, false);
+    assert.equal(overlay.isShown(), true, 'the manual reload keeps it');
+    assert.equal(log.replaced.length, manualFinishesFirst ? 1 : 0);
+    downloads[1].resolve(new Response('ok'));
+    await manual;
+    assertOnlyManualNavigation(log.replaced);
+    assert.deepEqual(readReloadGuards(), NO_RELOAD_GUARDS);
+  });
+}
+
+test('a timed game that starts during the download holds the automatic reload and keeps its budget', async (t) => {
+  t.after(() => setClientTraceSink(null));
+  for (const makeError of [truncatedError, exportError]) {
+    const browser = installBrowserStubs({ html: BUILT_HTML });
+    const overlay = installOverlayDom();
+    let live = false;
+    (document as any).querySelectorAll = (selector: string) =>
+      live && selector.includes('data-active-gameplay') ? [{}] : [];
+    let gameStarts = true;
+    const log = installRecoveryLog(browser, async () => {
+      assert.equal(overlay.isShown(), true);
+      live = gameStarts;
+      return new Response('ok');
+    });
+    assert.equal(
+      await helpers.recoverFromLazyImportLoadError(makeError()),
+      false
+    );
+    assert.deepEqual(log.steps, ['fetch']);
+    assert.equal(overlay.isShown(), false);
+    assert.deepEqual(readReloadGuards(), NO_RELOAD_GUARDS);
+
+    // the game ends: the next failure recovers at once
+    live = false;
+    gameStarts = false;
+    assert.equal(
+      await helpers.recoverFromLazyImportLoadError(makeError()),
+      true
+    );
+    assert.deepEqual(log.steps, ['fetch', 'fetch', 'note', 'replace']);
+    assert.match(log.replaced[0], /_twinkleLazyImportReload=\d+/);
+    const guards = readReloadGuards();
+    assert.ok(Number(guards.at) > 0);
+    assert.deepEqual(JSON.parse(guards.counts || ''), {
+      '/chat/reflections': 1
+    });
+  }
+});
+
+test('two automatic recoveries at once navigate only once', async (t) => {
+  t.after(() => setClientTraceSink(null));
+  const log = installRecoveryLog(installBrowserStubs());
+  assert.deepEqual(
+    await Promise.all([
+      helpers.recoverFromLazyImportLoadError(truncatedError()),
+      helpers.recoverFromLazyImportLoadError(exportError())
+    ]),
+    [true, false]
+  );
+  assert.deepEqual(log.steps, ['fetch', 'body', 'note', 'replace']);
+  assert.deepEqual(JSON.parse(readReloadGuards().counts || ''), {
+    '/chat/reflections': 1
+  });
 });
 
 test('the connection error keeps its cause and names the chunk', async (t) => {

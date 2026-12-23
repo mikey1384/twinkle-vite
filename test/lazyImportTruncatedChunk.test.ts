@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
+  describeErrorCause,
   extractLazyAssetPathname,
   hasRecentLazyImportReload,
   isTruncatedScriptError,
@@ -152,6 +153,52 @@ test('a built file is named by its /assets/ path only', () => {
   }
 });
 
+test('a cause that cannot be read or made a string never throws', () => {
+  const empty = { causeName: '', causeMsg: '' };
+  const unprintable = {
+    toString() {
+      throw new Error('no string');
+    }
+  };
+  const throwingGetters = Object.defineProperties(
+    {},
+    {
+      name: {
+        get() {
+          throw new Error('no name');
+        }
+      },
+      message: {
+        get() {
+          throw new Error('no message');
+        }
+      },
+      toString: {
+        get() {
+          throw new Error('no string');
+        }
+      }
+    }
+  );
+  for (const cause of [Object.create(null), unprintable, throwingGetters]) {
+    assert.deepEqual(describeErrorCause(cause), empty);
+    assert.equal(isTruncatedScriptError(cause), false);
+  }
+  // what can be read is still described
+  assert.deepEqual(
+    describeErrorCause(Object.assign(Object.create(null), { name: 'Odd' })),
+    { causeName: 'Odd', causeMsg: '' }
+  );
+  assert.deepEqual(describeErrorCause(new TypeError('Load failed')), {
+    causeName: 'TypeError',
+    causeMsg: 'Load failed'
+  });
+  assert.deepEqual(describeErrorCause('plain'), {
+    causeName: '',
+    causeMsg: 'plain'
+  });
+});
+
 const helpers = readFileSync(
   new URL('../src/helpers/lazyImportHelpers.ts', import.meta.url),
   'utf8'
@@ -173,7 +220,7 @@ test('a truncated chunk reloads at once, capped, never twice in a minute', () =>
   // every reload kind, truncated included, is held off by the URL param
   assert.match(
     helpers,
-    /if \(hasRecentLazyImportReload\(window\.location\.href\)\) return null;/
+    /if \(hasRecentLazyImportReload\(window\.location\.href\)\) return false;/
   );
   assert.match(helpers, /LAZY_IMPORT_MAX_RELOADS_PER_PATH = 2/);
   assert.match(

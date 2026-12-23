@@ -211,3 +211,85 @@ test('an ordinary error is reported exactly as before', async () => {
   );
   assert.equal(state.lastErrorDidNotFinishLoading, false);
 });
+
+// The error is recent-reload eligible, so a misclassified one would also skip
+// or change its report.
+async function assertOrdinaryRenderError(error: Error, traceExtras = {}) {
+  const { state, trace, reports } = await catchError(error, {
+    param: '_twinkleLazyImportReload'
+  });
+  assert.deepEqual(trace.data, {
+    at: 'App/Home',
+    msg: error.message,
+    ...traceExtras
+  });
+  assert.equal(state.hasError, true);
+  assert.equal(state.lastErrorIsLazyImportLoadError, false);
+  assert.equal(state.lastErrorDidNotFinishLoading, false);
+  assert.equal(reports.length, 1);
+  assert.equal(
+    reports[0].body.message,
+    `Message: ${error.message}\n\nStack: ${error.stack}`
+  );
+}
+
+test('a render error located in a built file is not a chunk failure', async () => {
+  const url = 'https://www.twin-kle.com/assets/App-abc.js';
+  // Safari, then Firefox
+  for (const location of [{ sourceURL: url }, { fileName: url }]) {
+    await assertOrdinaryRenderError(
+      Object.assign(new TypeError('x is undefined'), location)
+    );
+  }
+});
+
+test('a render error caused by a cut-off script error is not a truncated chunk', async () => {
+  await assertOrdinaryRenderError(
+    Object.assign(new Error('Could not run the snippet'), {
+      cause: new SyntaxError('Unexpected end of input')
+    }),
+    { causeName: 'SyntaxError', causeMsg: 'Unexpected end of input' }
+  );
+});
+
+test('an unreadable cause never breaks the boundary or its report', async () => {
+  const causes = [
+    Object.create(null),
+    {
+      toString() {
+        throw new Error('no string');
+      }
+    },
+    // enough to describe, but its other fields throw
+    Object.defineProperties(
+      { name: 'Odd', message: 'odd cause' },
+      Object.fromEntries(
+        ['stack', 'request', 'sourceURL', 'fileName'].map((field) => [
+          field,
+          {
+            get() {
+              throw new Error(`no ${field}`);
+            }
+          }
+        ])
+      )
+    )
+  ];
+  for (const cause of causes) {
+    const lazy = await catchError(
+      new lazyImportHelpers.LazyLoadConnectionError(cause),
+      { param: '_twinkleLazyImportReload' }
+    );
+    assert.equal(lazy.state.lastErrorDidNotFinishLoading, true);
+    assert.equal('chunk' in lazy.trace.data, false);
+    assert.equal(lazy.reports.length, 1);
+    assert.ok(lazy.reports[0].body.message.startsWith(MARKER));
+
+    const ordinary = await catchError(
+      Object.assign(new Error('boom'), { cause })
+    );
+    assert.equal(ordinary.state.hasError, true);
+    assert.equal(ordinary.state.lastErrorDidNotFinishLoading, false);
+    assert.equal(ordinary.reports.length, 1);
+  }
+});

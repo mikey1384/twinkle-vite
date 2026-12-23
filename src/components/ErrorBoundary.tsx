@@ -16,6 +16,7 @@ import {
   extractLazyAssetPathname,
   isTruncatedScriptError,
   LAZY_CHUNK_UNRECOVERABLE_MARKER,
+  readErrorField,
   wasOpenedByLazyImportReload
 } from '~/helpers/lazyChunkErrors';
 import reportDomMutationEvent from '~/helpers/reportDomMutationEvent';
@@ -143,10 +144,15 @@ export default class ErrorBoundary extends Component<
     const rawCause = isLazyLoadConnectionError(error)
       ? (error as LazyLoadConnectionError).cause
       : (error as Error & { cause?: unknown })?.cause;
+    // Only a lazy failure is about a chunk. Safari and Firefox put a
+    // sourceURL/fileName on every error, and a render error can have any cause.
     const truncatedChunk =
-      isTruncatedScriptError(error) || isTruncatedScriptError(rawCause);
+      isTruncatedScriptError(error) ||
+      (isLazyLoadConnectionError(error) && isTruncatedScriptError(rawCause));
     const { causeName, causeMsg } = describeErrorCause(rawCause);
-    const chunk = getFailedChunkPathname(error, rawCause);
+    const chunk = lazyImportLoadError
+      ? getFailedChunkPathname(error, rawCause)
+      : null;
     // the client traces: which error screen appeared (a member's error screen
     // and its Reload button are part of a reload loop's story)
     recordClientTrace('boundary-error', {
@@ -338,7 +344,7 @@ function buildErrorMessage(
   const { causeName, causeMsg } = describeErrorCause(cause);
   if (causeName || causeMsg) {
     sections.push(`Cause: ${[causeName, causeMsg].filter(Boolean).join(': ')}`);
-    const causeStack = (cause as Error).stack;
+    const causeStack = readErrorField(cause, 'stack');
     if (typeof causeStack === 'string' && causeStack.trim()) {
       sections.push(
         `Cause stack: ${causeStack.trim().slice(0, MAX_CAUSE_STACK_CHARS)}`
@@ -350,20 +356,25 @@ function buildErrorMessage(
 
 // The built file behind a failure, from the most to the least specific source.
 function getFailedChunkPathname(error: unknown, cause: unknown) {
-  const candidates: unknown[] = [
-    isLazyLoadConnectionError(error)
-      ? (error as LazyLoadConnectionError).chunkUrl
-      : null,
-    getLazyImportFailureUrl(error),
-    getLazyImportFailureUrl(cause)
+  const candidates: (() => unknown)[] = [
+    () =>
+      isLazyLoadConnectionError(error)
+        ? (error as LazyLoadConnectionError).chunkUrl
+        : null,
+    () => getLazyImportFailureUrl(error),
+    () => getLazyImportFailureUrl(cause),
+    () => readErrorField(cause, 'sourceURL'),
+    () => readErrorField(cause, 'fileName'),
+    () => readErrorField(error, 'sourceURL'),
+    () => readErrorField(error, 'fileName')
   ];
-  for (const source of [cause, error]) {
-    const located = source as { sourceURL?: unknown; fileName?: unknown } | null;
-    candidates.push(located?.sourceURL, located?.fileName);
-  }
-  for (const candidate of candidates) {
-    const pathname = extractLazyAssetPathname(candidate);
-    if (pathname) return pathname;
+  for (const readCandidate of candidates) {
+    try {
+      const pathname = extractLazyAssetPathname(readCandidate());
+      if (pathname) return pathname;
+    } catch {
+      // an unreadable cause (see readErrorField): try the next source
+    }
   }
   return null;
 }
