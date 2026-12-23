@@ -35,7 +35,7 @@ const NAME_MAX = 30;
 const POLL_MS = 6000;
 
 // "Ask my teacher for an account" in sign-up (Mikey 11-15). Someone with no
-// account finds their Twinkle teacher by username or name and asks. The
+// account finds their Twinkle teacher by username and asks. The
 // teacher hears from Ciel and answers on My classes. Their yes gives THIS
 // browser a pass for one account in their class: the waiting screen turns
 // into a Join button. A class code is never sent here (it works for a whole
@@ -279,7 +279,7 @@ export default function AskTeacher({
         autoFocus
         value={searchText}
         maxLength={40}
-        placeholder="Your teacher’s username or name"
+        placeholder="Your teacher’s username"
         onChange={(text: string) => setSearchText(text)}
       />
       <div className={resultsClass}>

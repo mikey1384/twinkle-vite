@@ -471,6 +471,8 @@ function withoutViewerData(state: any) {
       friendStatus: _friendStatus,
       email: _email,
       verifiedEmail: _verifiedEmail,
+      // members only: a visitor's answers never carry it
+      realName: _realName,
       ...rest
     } = user as Record<string, any>;
     // reloaded for the next viewer (a profile page refetches only when not loaded)

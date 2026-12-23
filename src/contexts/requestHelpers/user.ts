@@ -3798,7 +3798,8 @@ export default function userRequestHelpers({
       return data;
     },
     // ---- "Ask my teacher for an account" (sign-up, no account yet) ----
-    // approved teachers by username or name; username and picture only
+    // approved teachers by username (by name only when signed in); username and
+    // picture only
     async searchTeachersForAsk(text: string) {
       try {
         const { data } = await request.get(

@@ -411,21 +411,24 @@ export default function Cover({
                 `}`}
               />
             </div>
-            <div
-              className={css`
-                margin-bottom: 0;
-                margin-top: 0.5rem;
-                font-size: 1.7rem;
-                line-height: 1.15;
-                @media (max-width: ${mobileMaxWidth}) {
-                  font-size: 1.1rem;
+            {/* signed-out visitors get no real name: no empty brackets */}
+            {realName ? (
+              <div
+                className={css`
                   margin-bottom: 0;
-                  margin-top: 0.25rem;
-                }
-              `}
-            >
-              ({realName})
-            </div>
+                  margin-top: 0.5rem;
+                  font-size: 1.7rem;
+                  line-height: 1.15;
+                  @media (max-width: ${mobileMaxWidth}) {
+                    font-size: 1.1rem;
+                    margin-bottom: 0;
+                    margin-top: 0.25rem;
+                  }
+                `}
+              >
+                ({realName})
+              </div>
+            ) : null}
             <div
               style={{
                 display: 'flex',
