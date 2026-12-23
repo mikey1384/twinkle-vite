@@ -5,6 +5,7 @@ import { css } from '@emotion/css';
 import useUserPopupTrigger from '~/components/UserPopup/useUserPopupTrigger';
 import type { User } from '~/types';
 import QuickAccessAvatar from './Avatar';
+import { quickAccessButtonClass, quickAccessCircleClass } from './styles';
 import type { ChatQuickAccessPartner } from './types';
 import useQuickAccessPartnerIdentity from './usePartnerIdentity';
 
@@ -41,52 +42,30 @@ export default function QuickAccessPortrait({
         hide();
         onClick(displayedPartner);
       }}
-      className={css`
-        position: relative;
-        flex: 0 0 auto;
-        width: 3.75rem;
-        height: 3.75rem;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        padding: 2px;
-        border-radius: 50%;
-        border: 2px solid ${selected ? Color.logoBlue() : 'transparent'};
-        background: #fff;
-        cursor: ${isDisabled ? 'default' : 'pointer'};
-        opacity: ${isDisabled ? 0.5 : 1};
-        transition:
-          transform 0.18s ease,
-          box-shadow 0.18s ease,
-          border-color 0.18s ease;
-
-        &:hover:not(:disabled) {
-          transform: translateY(-2px);
-          box-shadow: 0 4px 8px rgba(0, 0, 0, 0.15);
-        }
-
-        &:active:not(:disabled) {
-          transform: translateY(0);
-        }
-      `}
+      className={quickAccessButtonClass}
     >
-      <QuickAccessAvatar partner={displayedPartner} size="100%" />
-      {loading ? (
-        <span
-          className={css`
-            position: absolute;
-            inset: 0.125rem;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            border-radius: 50%;
-            background: rgba(255, 255, 255, 0.78);
-            color: ${Color.black()};
-          `}
-        >
-          <Icon icon="spinner" pulse />
-        </span>
-      ) : null}
+      <span
+        className={quickAccessCircleClass}
+        data-selected={selected}
+      >
+        <QuickAccessAvatar partner={displayedPartner} size="100%" />
+        {loading ? (
+          <span
+            className={css`
+              position: absolute;
+              inset: 0.125rem;
+              display: flex;
+              align-items: center;
+              justify-content: center;
+              border-radius: 50%;
+              background: rgba(255, 255, 255, 0.78);
+              color: ${Color.black()};
+            `}
+          >
+            <Icon icon="spinner" pulse />
+          </span>
+        ) : null}
+      </span>
       {popup}
     </button>
   );

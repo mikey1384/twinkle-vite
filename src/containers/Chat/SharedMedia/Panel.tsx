@@ -223,6 +223,9 @@ export default function SharedMediaPanel({
         }
         .media-mobile {
           display: none;
+          white-space: nowrap;
+          /* one line even in the narrowest panel */
+          font-size: clamp(7.5px, calc(10cqi - 3.4px), max(11px, 1.1rem));
         }
         @media (max-width: 1023px), (max-height: 640px) {
           flex: 0 0 auto;
@@ -238,6 +241,12 @@ export default function SharedMediaPanel({
           }
           .media-row {
             min-height: 44px;
+          }
+          @container chat-context (max-width: 180px) {
+            margin-inline: 4px;
+            .media-all {
+              gap: 3px;
+            }
           }
         }
         @media (pointer: coarse) {

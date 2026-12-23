@@ -11,6 +11,7 @@ import CrewHubPanel from '../CrewChat/CrewHubPanel';
 import ChatQuickAccess from './QuickAccess';
 import ChatFlatButton from '../FlatButton';
 import Layout from './Layout';
+import { NARROW_CONTROLS_INSET, narrowChannelsPanel } from './styles';
 import WorkshopMenuNote, { useWorkshopMenuNote } from './WorkshopMenuNote';
 import { getTopicNavigation } from './helpers/topicNavigation';
 import { getActivePlayerWorld } from '~/contexts/Chat/playerRooms';
@@ -156,42 +157,16 @@ export default function LeftMenu({
                 flex-direction: column;
                 padding: 1rem;
                 border-bottom: 1px solid var(--ui-border);
-                @container chat-channels (max-width: 180px) {
-                  /* Narrow panel: the customize gear shares New Group's row
-                     (QuickAccess flattens itself), portraits get their own. */
-                  flex-direction: row;
-                  flex-wrap: wrap;
-                  align-items: center;
-                  gap: 0.6rem 0.2rem;
-                  padding: 0.7rem 0.6rem;
+                ${narrowChannelsPanel(`
+                  gap: calc(6 * var(--px));
+                  padding: calc(7 * var(--px)) ${NARROW_CONTROLS_INSET};
                   > button {
-                    flex: 1 1 0;
-                    width: auto;
-                    min-width: 0;
-                    min-height: 36px;
-                    padding: 0.6rem 0.3rem;
-                    font-size: calc(13 * var(--px));
+                    min-height: calc(36 * var(--px));
+                    padding-inline: calc(8 * var(--px));
+                    font-size: clamp(9px, 9.5cqi, calc(14 * var(--px)));
                     white-space: nowrap;
                   }
-                }
-@media (width > 1512px) { @container chat-channels (max-width: 18rem) {
-                  /* Narrow panel: the customize gear shares New Group's row
-                     (QuickAccess flattens itself), portraits get their own. */
-                  flex-direction: row;
-                  flex-wrap: wrap;
-                  align-items: center;
-                  gap: 0.6rem 0.2rem;
-                  padding: 0.7rem 0.6rem;
-                  > button {
-                    flex: 1 1 0;
-                    width: auto;
-                    min-width: 0;
-                    min-height: 36px;
-                    padding: 0.6rem 0.3rem;
-                    font-size: calc(13 * var(--px));
-                    white-space: nowrap;
-                  }
-                } }
+                `)}
                 @media (pointer: coarse) {
                   > button { min-height: 44px; }
                 }

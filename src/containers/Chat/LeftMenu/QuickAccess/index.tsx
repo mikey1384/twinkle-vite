@@ -1,13 +1,19 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import Icon from '~/components/Icon';
 import { useAppContext, useChatContext, useKeyContext } from '~/contexts';
-import { Color } from '~/constants/css';
 import { useNavigate } from 'react-router-dom';
-import { css } from '@emotion/css';
+import { cx } from '@emotion/css';
 import QuickAccessPortrait from './Portrait';
 import QuickAccessSettingsModal from './SettingsModal';
 import useChatQuickAccessRefresh from '~/helpers/hooks/useChatQuickAccessRefresh';
-import { COMPACT_CONTROLS_MEDIA_QUERY } from '../../constants/layout';
+import {
+  getQuickAccessGridVars,
+  MAX_GRID_FACES,
+  MAX_TINY_GRID_FACES,
+  quickAccessButtonClass,
+  quickAccessCircleClass,
+  quickAccessClass
+} from './styles';
 import type { ChatQuickAccessMode, ChatQuickAccessPartner } from './types';
 
 export default function ChatQuickAccess() {
@@ -30,57 +36,23 @@ export default function ChatQuickAccess() {
   const refreshChatQuickAccess = useChatQuickAccessRefresh();
   const [loadingPartnerId, setLoadingPartnerId] = useState<number | null>(null);
   const [settingsShown, setSettingsShown] = useState(false);
+  const [atEnd, setAtEnd] = useState(false);
+  const facesRef = useRef<HTMLDivElement>(null);
   const navigate = useNavigate();
 
   return (
     <>
       <div
-        className={css`
-          display: flex;
-          align-items: center;
-          gap: 0.55rem;
-          width: 100%;
-          margin-top: 1rem;
-          @container chat-channels (max-width: 180px) {
-            /* Flatten into the parent row: gear joins New Group, portraits wrap below. */
-            display: contents;
-          }
-@media (width > 1512px) { @container chat-channels (max-width: 18rem) {
-            /* Flatten into the parent row: gear joins New Group, portraits wrap below. */
-            display: contents;
-          } }
-        `}
+        className={quickAccessClass}
+        style={getQuickAccessGridVars(partners.length)}
+        data-scrolls={partners.length > MAX_GRID_FACES}
+        data-scrolls-tiny={partners.length > MAX_TINY_GRID_FACES}
       >
         <div
+          ref={facesRef}
           aria-label="Chat quick access"
-          className={css`
-            min-width: 0;
-            flex: 1;
-            display: flex;
-            align-items: center;
-            justify-content: safe center;
-            gap: 0.7rem;
-            overflow-x: auto;
-            overflow-y: hidden;
-            padding: 0.3rem 0.15rem 0.45rem;
-            touch-action: pan-x;
-            scrollbar-width: thin;
-            overscroll-behavior-x: contain;
-            @container chat-channels (max-width: 180px) {
-              order: 1;
-              flex: 1 0 100%;
-            }
-@media (width > 1512px) { @container chat-channels (max-width: 18rem) {
-              order: 1;
-              flex: 1 0 100%;
-            } }
-            @media (pointer: coarse) {
-              > button { width: 44px; height: 44px; }
-            }
-            @media ${COMPACT_CONTROLS_MEDIA_QUERY} {
-              padding: 0.2rem 0.15rem;
-            }
-          `}
+          className="quick-access-faces"
+          onScroll={handleScroll}
         >
           {partners.map((partner) => (
             <QuickAccessPortrait
@@ -98,66 +70,25 @@ export default function ChatQuickAccess() {
         </div>
         <button
           type="button"
+          aria-label={atEnd ? 'Back to the first faces' : 'Show more faces'}
+          title={atEnd ? 'Back to the first faces' : 'Show more faces'}
+          onClick={handleShowMore}
+          className={cx(quickAccessButtonClass, 'quick-access-more')}
+        >
+          <span className={quickAccessCircleClass}>
+            <Icon icon={atEnd ? 'chevron-left' : 'chevron-right'} />
+          </span>
+        </button>
+        <button
+          type="button"
           aria-label="Customize chat quick access"
           title="Customize quick access"
           onClick={() => setSettingsShown(true)}
-          className={css`
-            width: 2.6rem;
-            height: 2.6rem;
-            flex: 0 0 auto;
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            padding: 0;
-            border: 1px solid var(--ui-border);
-            border-radius: 50%;
-            background: #fff;
-            color: ${Color.darkGray()};
-            cursor: pointer;
-
-            &:hover {
-              color: ${Color.logoBlue()};
-              border-color: ${Color.logoBlue(0.5)};
-            }
-            @container chat-channels (max-width: 180px) {
-              /* Sits beside New Group: same height and corners, visually quiet. */
-              width: 36px;
-              height: 36px;
-              border-color: transparent;
-              border-radius: 5px;
-              background: transparent;
-              font-size: calc(16 * var(--px));
-              &:hover {
-                border-color: transparent;
-                background: ${Color.highlightGray()};
-              }
-            }
-@media (width > 1512px) { @container chat-channels (max-width: 18rem) {
-              /* Sits beside New Group: same height and corners, visually quiet. */
-              width: 36px;
-              height: 36px;
-              border-color: transparent;
-              border-radius: 5px;
-              background: transparent;
-              font-size: calc(16 * var(--px));
-              &:hover {
-                border-color: transparent;
-                background: ${Color.highlightGray()};
-              }
-            } }
-            @media (pointer: coarse) {
-              min-width: 44px;
-              min-height: 44px;
-            }
-            @container chat-channels (max-width: 180px) {
-              min-width: 36px;
-            }
-@media (width > 1512px) { @container chat-channels (max-width: 18rem) {
-              min-width: 36px;
-            } }
-          `}
+          className={cx(quickAccessButtonClass, 'quick-access-gear')}
         >
-          <Icon icon="cog" />
+          <span className={quickAccessCircleClass}>
+            <Icon icon="cog" />
+          </span>
         </button>
       </div>
       {settingsShown ? (
@@ -169,6 +100,23 @@ export default function ChatQuickAccess() {
       ) : null}
     </>
   );
+
+  function handleScroll() {
+    const faces = facesRef.current;
+    if (!faces) return;
+    setAtEnd(
+      faces.scrollWidth > faces.clientWidth &&
+        faces.scrollLeft + faces.clientWidth >= faces.scrollWidth - 2
+    );
+  }
+
+  function handleShowMore() {
+    const faces = facesRef.current;
+    faces?.scrollTo({
+      left: atEnd ? 0 : faces.scrollLeft + faces.clientWidth,
+      behavior: 'smooth'
+    });
+  }
 
   async function handlePartnerClick(partner: ChatQuickAccessPartner) {
     if (loadingPartnerId !== null) return;

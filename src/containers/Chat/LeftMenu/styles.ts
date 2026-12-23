@@ -2,6 +2,21 @@ import { css } from '@emotion/css';
 import { mobileMaxWidth } from '~/constants/css';
 import { COMPACT_NAVIGATION_WIDTH } from './helpers/navigationSizing';
 
+// The narrow chat list panel. Past 1512px the page scales with rem, so the same
+// width is also asked in rem there.
+export function narrowChannelsPanel(rules: string) {
+  return `
+    @container chat-channels (max-width: ${COMPACT_NAVIGATION_WIDTH}px) { ${rules} }
+    @media (width > 1512px) {
+      @container chat-channels (max-width: ${COMPACT_NAVIGATION_WIDTH / 10}rem) { ${rules} }
+    }
+  `;
+}
+
+// Side space of the New Group block in a narrow panel; QuickAccess sizes its
+// circles from what is left.
+export const NARROW_CONTROLS_INSET = 'calc(5 * var(--px))';
+
 export const contextGroupClass = css`
   @media (max-width: 1023px) {
     &,
