@@ -1,9 +1,16 @@
 import React, { useEffect, useRef } from 'react';
 import Input from '~/components/Texts/Input';
+import Textarea from '~/components/Texts/Textarea';
 import ChoiceRow from './ChoiceRow';
 import focusOnMount from './focusOnMount';
-import { choiceListClass, errorClass, fieldClass } from './SignUpForm/stepStyles';
 import {
+  choiceListClass,
+  errorClass,
+  fieldClass,
+  noteClass
+} from './SignUpForm/stepStyles';
+import {
+  reasonFromParts,
   SIGNUP_REASON_DETAIL_LIMIT,
   SIGNUP_REASON_TITLE,
   SIGNUP_REASONS,
@@ -41,7 +48,18 @@ export default function ReasonChoices({
   return (
     <div className={choiceListClass} role="group" aria-label={SIGNUP_REASON_TITLE}>
       {SIGNUP_REASONS.map(
-        ({ choice, icon, title, detailLabel, detailRequired }, index) => {
+        (
+          {
+            choice,
+            icon,
+            title,
+            detailLabel,
+            detailRequired,
+            parts,
+            partsHint
+          },
+          index
+        ) => {
           const isSelected = value?.choice === choice;
           const leaves = choice === 'teacher' && !!onTeacher;
           return (
@@ -56,6 +74,46 @@ export default function ReasonChoices({
                   else if (!isSelected) onChange({ choice, detail: '' });
                 }}
               />
+              {isSelected && parts && (
+                <div ref={fieldRef} style={{ marginBottom: 'calc(6 * var(--px))' }}>
+                  <p className={noteClass}>{partsHint} All optional.</p>
+                  {parts.map(({ key, label, limit, long }) => {
+                    const id = `signup-reason-${key}`;
+                    const text = value.parts?.[key] || '';
+                    const onText = (next: string) =>
+                      onChange(
+                        reasonFromParts(choice, { ...value.parts, [key]: next })
+                      );
+                    return (
+                      <div
+                        key={key}
+                        className={fieldClass}
+                        style={{ marginTop: 'calc(12 * var(--px))' }}
+                      >
+                        <label htmlFor={id}>{label}</label>
+                        {long ? (
+                          <Textarea
+                            id={id}
+                            minRows={2}
+                            maxRows={5}
+                            maxLength={limit}
+                            value={text}
+                            onChange={(event: any) => onText(event.target.value)}
+                          />
+                        ) : (
+                          <Input
+                            id={id}
+                            maxLength={limit}
+                            value={text}
+                            autoComplete="off"
+                            onChange={onText}
+                          />
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
               {isSelected && detailLabel && (
                 <div ref={fieldRef} className={fieldClass} style={{ marginBottom: 'calc(6 * var(--px))' }}>
                   <label htmlFor="signup-reason-detail">

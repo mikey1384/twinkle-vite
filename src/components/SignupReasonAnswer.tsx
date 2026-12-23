@@ -11,16 +11,29 @@ export default function SignupReasonAnswer({
 }) {
   const option = findSignupReason(reason?.choice);
   if (!reason || !option) return null;
+  // a former student's answers come as one line (reasonFromParts): each on its own
+  const lines = (option.parts ? reason.detail.split(' · ') : [reason.detail])
+    .filter(Boolean)
+    .map((text) => {
+      const name = option.parts
+        ? option.parts.find((part) => text.startsWith(`${part.name}: `))?.name
+        : option.detailName;
+      return {
+        name,
+        text: option.parts && name ? text.slice(name.length + 2) : text
+      };
+    });
   return (
     <div className={answerClass}>
       <p>
         They say: <b>“{option.title}”</b>
       </p>
-      {reason.detail && (
-        <p>
-          {option.detailName}: <b>{reason.detail}</b>
+      {lines.map(({ name, text }, index) => (
+        <p key={index}>
+          {name && `${name}: `}
+          <b>{text}</b>
         </p>
-      )}
+      ))}
     </div>
   );
 }

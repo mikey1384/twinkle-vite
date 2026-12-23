@@ -1,0 +1,44 @@
+import assert from 'node:assert/strict';
+import path from 'node:path';
+import test from 'node:test';
+import { readFileSync } from 'node:fs';
+import { transformSync } from 'esbuild';
+
+// It imports getAge from helpers/index, which pulls in the browser app, so the
+// file is loaded without its imports.
+const source = readFileSync(path.resolve('src/helpers/signupReason.ts'), 'utf8');
+const { reasonFromParts, SIGNUP_REASONS } = new Function(
+  `${
+    transformSync(source.replace(/^import .*$/gm, '').replace(/^export /gm, ''), {
+      loader: 'ts'
+    }).code
+  }; return { reasonFromParts, SIGNUP_REASONS };`
+)() as {
+  reasonFromParts: (
+    choice: string,
+    parts: Record<string, string>
+  ) => { detail: string };
+  SIGNUP_REASONS: {
+    choice: string;
+    parts?: { key: string; limit: number }[];
+  }[];
+};
+
+test("a former student's answers become one line, and the longest ones fit", () => {
+  assert.equal(
+    reasonFromParts('former_student', {
+      username: ' maple05 ',
+      person: '',
+      memory: 'Word games\nwith my class'
+    }).detail,
+    'Old username: maple05 · Remembers: Word games with my class'
+  );
+  assert.equal(reasonFromParts('former_student', {}).detail, '');
+  const parts = SIGNUP_REASONS.find((r) => r.choice === 'former_student')!.parts!;
+  const longest = reasonFromParts(
+    'former_student',
+    Object.fromEntries(parts.map(({ key, limit }) => [key, 'a'.repeat(limit)]))
+  );
+  // twinkle-api signupReason.ts DETAIL_LIMIT
+  assert.ok(longest.detail.length <= 450);
+});

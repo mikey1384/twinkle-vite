@@ -8,9 +8,13 @@ import type { IconProp } from '@fortawesome/fontawesome-svg-core';
 export interface SignupReason {
   choice: string;
   detail: string;
+  // the separate answers `detail` is written from (see `parts` below)
+  parts?: Record<string, string>;
 }
 
 export const SIGNUP_REASON_TITLE = 'What brings you to Twinkle?';
+// the most the server keeps is 450 characters; a former student's three
+// answers and their names fit in it
 export const SIGNUP_REASON_DETAIL_LIMIT = 200;
 const ADULT_AGE = 18;
 
@@ -22,6 +26,16 @@ export const SIGNUP_REASONS: {
   detailLabel?: string;
   detailName?: string;
   detailRequired?: boolean;
+  // several short questions instead of one, none required
+  partsHint?: string;
+  parts?: {
+    key: string;
+    label: string;
+    // how the approval card names it
+    name: string;
+    limit: number;
+    long?: boolean;
+  }[];
 }[] = [
   {
     choice: 'parent',
@@ -34,8 +48,31 @@ export const SIGNUP_REASONS: {
     choice: 'former_student',
     icon: 'user-graduate',
     title: 'I used to be a Twinkle student',
-    detailLabel: 'Which branch or teacher?',
-    detailName: 'Branch or teacher'
+    // Mikey, 2026-12-24: "former students should be able to mention any specific
+    // person or teacher they know - and their experience with the website
+    // (preferrably their old account usernames)"
+    partsHint: 'Any of these helps us recognize you.',
+    parts: [
+      {
+        key: 'username',
+        label: 'Your old username',
+        name: 'Old username',
+        limit: 40
+      },
+      {
+        key: 'person',
+        label: 'A teacher or friend who knows you',
+        name: 'Knows',
+        limit: 80
+      },
+      {
+        key: 'memory',
+        label: 'What do you remember about Twinkle?',
+        name: 'Remembers',
+        limit: 280,
+        long: true
+      }
+    ]
   },
   {
     choice: 'referral',
@@ -71,6 +108,21 @@ export function asksSignupReason(birthDate?: string | null) {
 
 export function findSignupReason(choice?: string) {
   return SIGNUP_REASONS.find((reason) => reason.choice === choice);
+}
+
+// One line for the approval card: "Old username: mina05 · Knows: Ms. Lee"
+export function reasonFromParts(
+  choice: string,
+  parts: Record<string, string>
+): SignupReason {
+  const detail = (findSignupReason(choice)?.parts || [])
+    .map(({ key, name }) => {
+      const answer = (parts[key] || '').replace(/\s+/g, ' ').trim();
+      return answer ? `${name}: ${answer}` : '';
+    })
+    .filter(Boolean)
+    .join(' · ');
+  return { choice, detail, parts };
 }
 
 export function isSignupReasonComplete(reason: SignupReason | null) {
