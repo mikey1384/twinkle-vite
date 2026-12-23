@@ -302,7 +302,9 @@ export default function DisplayedMessages({
   const wasPlayerFocus = useRef(false);
   useEffect(() => {
     if (playerFocus) onClearPlayerRegion?.();
-    else if (wasPlayerFocus.current) onScrollToBottom();
+    // A pin opened from here scrolls to its own message.
+    else if (wasPlayerFocus.current && !pins?.history && !pins?.liveReveal)
+      onScrollToBottom();
     wasPlayerFocus.current = !!playerFocus;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [playerFocus?.key]);
@@ -898,9 +900,19 @@ export default function DisplayedMessages({
     selectedPlayerRegion
   ]);
 
+  // Only the live room knows a player's newest message: a pin, a search or a
+  // topic shows a part of it, and a region filter can hide a newer one.
   const newestGame = useMemo(
-    () => newestGameMessages(visibleMessages),
-    [visibleMessages]
+    () =>
+      newestGameMessages(
+        pins?.history ||
+          isSearchActive ||
+          subchannel?.id ||
+          selectedTab !== 'all'
+          ? []
+          : messages
+      ),
+    [isSearchActive, messages, pins?.history, selectedTab, subchannel?.id]
   );
 
   const showInlinePlayerHistory = Boolean(
@@ -1178,6 +1190,7 @@ export default function DisplayedMessages({
                   roomSenderIds={newestGame.senderIds}
                   displayedThemeColor={displayedThemeColor}
                   focus={playerFocus}
+                  onFocusMissing={pins?.leaveHistory}
                   selectedRegion={playerFocus ? '' : selectedPlayerRegion}
                   onClearRegionFilter={onClearPlayerRegion}
                   onObservedRegionsChange={onObservedAtlasRegionsChange}

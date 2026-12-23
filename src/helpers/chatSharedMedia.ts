@@ -126,7 +126,9 @@ export function mergeSharedMedia(
       ).values()
     ].sort((a, b) => b.id - a.id),
     nextCursor: next.nextCursor,
-    ...(next.gamePictures && { gamePictures: true as const })
+    ...((current.gamePictures || next.gamePictures) && {
+      gamePictures: true as const
+    })
   };
 }
 

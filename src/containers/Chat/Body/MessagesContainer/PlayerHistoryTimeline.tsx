@@ -90,6 +90,7 @@ export default function PlayerHistoryTimeline({
   roomSenderIds,
   displayedThemeColor,
   focus = null,
+  onFocusMissing,
   selectedRegion = '',
   onClearRegionFilter,
   onObservedRegionsChange
@@ -103,6 +104,7 @@ export default function PlayerHistoryTimeline({
   displayedThemeColor: string;
   // Shows only the part of the history around this message.
   focus?: PlayerHistoryFocus | null;
+  onFocusMissing?: () => void;
   selectedRegion?: string;
   onClearRegionFilter?: () => void;
   onObservedRegionsChange?: (regions: PlayerRegionOption[]) => void;
@@ -144,6 +146,7 @@ export default function PlayerHistoryTimeline({
       toast({
         message: 'Couldn’t open this message. It may have been removed.'
       });
+      onFocusMissing?.();
       return;
     }
     setHighlightedKey(key);
@@ -373,8 +376,11 @@ export default function PlayerHistoryTimeline({
 
   useEffect(() => {
     if (world !== 'atlas' || !onObservedRegionsChange) return;
+    // A page that is loading, or only the part around one message, must not
+    // shorten the list of regions.
+    if (focus || state.status === 'loading') return;
     onObservedRegionsChange(collectAtlasRegionOptions(unblockedMessages));
-  }, [onObservedRegionsChange, unblockedMessages, world]);
+  }, [focus, onObservedRegionsChange, state.status, unblockedMessages, world]);
 
   const chronologicalMessages = useMemo(() => {
     const matching = selectedRegion
@@ -390,13 +396,13 @@ export default function PlayerHistoryTimeline({
     const seen = new Set(roomSenderIds);
     const keys = new Set<string>();
     if (focus) return keys;
-    for (const row of [...chronologicalMessages].reverse()) {
+    for (const row of toChronologicalHistory(unblockedMessages).reverse()) {
       if (seen.has(row.userId)) continue;
       seen.add(row.userId);
       keys.add(row.key);
     }
     return keys;
-  }, [chronologicalMessages, focus, roomSenderIds]);
+  }, [focus, roomSenderIds, unblockedMessages]);
 
   const worldLabel = PLAYER_WORLD_LABELS[world];
   const activeRegionLabel = selectedRegion

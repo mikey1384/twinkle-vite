@@ -41,14 +41,12 @@ const lineClass = css`
     font: inherit;
     cursor: pointer;
     text-decoration: none;
-    /* A quiet line with a full-size touch target. It reaches down from the
-       line, behind the message, and never up over the sender's name. */
+    /* The whole height of the line is the target, and it ends there: the
+       sender's name is right above, a reply or a file right below. */
     &::after {
       content: '';
       position: absolute;
-      inset: 0 -3px auto;
-      min-width: 44px;
-      height: 44px;
+      inset: 0 -3px;
     }
     &:focus-visible {
       outline: 2px solid var(--tw-focus-border, #64748b);
@@ -92,13 +90,10 @@ const lineClass = css`
     button:not(.place) {
       margin-left: auto;
     }
-    /* Here the room above is the picture. */
-    a::after,
-    button.place::after {
-      top: -8px;
-    }
     button:not(.place)::after {
-      top: -14px;
+      content: '';
+      position: absolute;
+      inset: calc(-6 * var(--px)) -3px;
     }
   }
 `;
@@ -122,9 +117,6 @@ const pictureClass = css`
     position: absolute;
     right: calc(8 * var(--px));
     bottom: calc(8 * var(--px));
-    &::after {
-      top: -12px;
-    }
   }
   @media (max-width: ${mobileMaxWidth}) {
     border-radius: 4px 12px 12px 12px;

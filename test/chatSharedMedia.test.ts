@@ -49,6 +49,7 @@ test('a game chat keeps its section through paging and head checks, and an old A
   const current = { items: [item(9), item(8)], nextCursor: 8, ...game };
   assert.equal(mergeSharedMedia(current, { items: [item(7)], nextCursor: null, ...game }).gamePictures, true);
   assert.equal(refreshSharedMediaPage(current, { items: [item(9)], nextCursor: 9, ...game }).gamePictures, true);
+  assert.equal(mergeSharedMedia(current, { items: [item(7)], nextCursor: null }).gamePictures, true, 'an older server answering page 2 does not take the section away');
   assert.equal('gamePictures' in mergeSharedMedia({ items: [item(9)], nextCursor: 9 }, { items: [item(8)], nextCursor: null }), false);
 });
 

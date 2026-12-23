@@ -10,8 +10,8 @@ import { useWalkUp } from '~/helpers/hooks/useSocialWalkups';
 import { readLiveNowEntry } from '~/helpers/liveNow';
 import { primaryJoinAction } from '~/helpers/socialWalkups';
 
-// Inside a message the button stays the height of its line. The touch target
-// is full size and reaches down, never over the sender's name above.
+// Inside a message the button stays the height of its line, clear of the
+// sender's name above and of a reply or a file below.
 const compactJoinClass = css`
   && {
     position: relative;
@@ -21,12 +21,6 @@ const compactJoinClass = css`
     padding: 0 calc(10 * var(--px));
     font-size: calc(12 * var(--px));
     overflow: visible;
-    &::after {
-      content: '';
-      position: absolute;
-      inset: 0 -3px auto;
-      height: 44px;
-    }
   }
 `;
 

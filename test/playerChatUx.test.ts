@@ -739,8 +739,9 @@ test('Gate 2 P2 & Gate 1 P1/P2: thumbnail URL validation, CSS quoting, onOpenMen
     'utf8'
   );
 
-  // The quiet place line keeps a full-size target for a finger.
-  assert.ok(worldOriginBanner.includes('height: 44px'));
+  // The place line's targets end with the line, so they never cover the
+  // sender's name above or a reply or a file below.
+  assert.match(worldOriginBanner, /&::after \{\s*content: '';\s*position: absolute;\s*inset: 0 -3px;\s*\}/);
   // Gate 2 P2: ChannelDetails safely quotes url("...").
   assert.ok(channelDetails.includes('url("${cssThumbUrl}")'));
   // Gate 2 P2: PlayerWorldStrip onOpenMenu refreshes desktop notification status.
@@ -842,6 +843,10 @@ test('PlayerWorldStrip, ChannelHeader early-return, FirestarMarket tabs, sidebar
     /onSelectRegion=\{\(regionId\) => \{\s*pins\?\.leaveHistory\(\);\s*onSelectPlayerRegion\?\.\(regionId\);/
   );
   // An opened older message shows even while a search is open.
+  // Join now is worked out from the live room, before a region hides anything.
+  assert.match(displayedMessages, /isSearchActive \|\|\s*subchannel\?\.id \|\|\s*selectedTab !== 'all'\s*\? \[\]\s*: messages\b/);
+  // A message that is gone returns to the live chat.
+  assert.ok(displayedMessages.includes('onFocusMissing={pins?.leaveHistory}'));
   assert.match(displayedMessages, /\(playerFocus \|\|\s*\(!pins\?\.history &&\s*!isSearchActive/);
 });
 
