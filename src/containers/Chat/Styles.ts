@@ -86,7 +86,6 @@ export const MessageStyle = {
   `,
   timeStamp: chatTimestampClass,
   relatedConversationsButton: css`
-    margin-top: 2rem;
-    margin-bottom: -1rem;
+    margin: 1rem 0 0.4rem;
   `
 };

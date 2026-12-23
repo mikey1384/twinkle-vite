@@ -108,17 +108,21 @@ export default function UserReducer(
     case 'INIT_MY_STATE': {
       const nextUserId = Number(action.data?.id || action.data?.userId);
       const prevUserId = Number(state.myState?.id || state.myState?.userId);
-      // The saved sign-in came back after an interruption (what loaded since
-      // then was a visitor's copy), or another tab switched the account. The
-      // member's own entry was set from this same session answer: keep it.
+      const accountChanged = Boolean(prevUserId && prevUserId !== nextUserId);
+      // The saved sign-in came back after an interruption, or another tab
+      // signed in on an open signed-out page (what loaded until then was a
+      // visitor's copy), or another tab switched the account. The member's own
+      // entry was set from this same session answer: keep it.
       const viewerChanged = Boolean(
-        state.sessionInterruption || (prevUserId && prevUserId !== nextUserId)
+        accountChanged ||
+          state.sessionInterruption ||
+          (state.loaded && nextUserId && !prevUserId)
       );
       return {
         ...state,
         ...(viewerChanged ? withoutViewerData(state, nextUserId) : {}),
         myState: {
-          ...state.myState,
+          ...(accountChanged ? initialMyState : state.myState),
           ...normalizeCommunityFundsState(action.data)
         },
         missions: action.data.state?.missions || {},

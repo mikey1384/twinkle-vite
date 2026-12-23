@@ -562,6 +562,10 @@ function RichText({
     maxLines: previewMobileMaxLines,
     subjectPreviewVariant: appliedSubjectPreviewVariant
   });
+  // One line of h[...]h is 3rem tall text: a small preview must still have
+  // room for that first line.
+  const withLargeLineRoom = (height: string) =>
+    hasLargeText ? `max(${height}, 4.2rem)` : height;
   const shouldUseBlockPreviewMaxHeight =
     isBlockPreservingPreview && !isExpanded;
   const handleMeasureContainerNode = useCallback(
@@ -914,7 +918,7 @@ function RichText({
                 ${richTextPreviewClampLinesVar},
                 var(--rich-text-preview-max-lines)
               );
-              max-height: ${previewCollapsedMaxHeight};
+              max-height: ${withLargeLineRoom(previewCollapsedMaxHeight)};
 
               ${
                 previewMobileMaxLines !== maxLines
@@ -924,7 +928,7 @@ function RichText({
                         ${richTextPreviewClampLinesVar},
                         var(--rich-text-preview-mobile-max-lines)
                       );
-                      max-height: ${previewMobileCollapsedMaxHeight};
+                      max-height: ${withLargeLineRoom(previewMobileCollapsedMaxHeight)};
                     }
                   `
                   : ''

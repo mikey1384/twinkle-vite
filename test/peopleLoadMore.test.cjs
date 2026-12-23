@@ -549,4 +549,19 @@ test('what one viewer was served about others does not outlive the session', () 
   assert.equal(back.userObj[8].loaded, false);
   assert.equal(back.userObj[7], me);
   assert.equal(back.sessionInterruption, null);
+
+  // another tab signs in on an open signed-out page: visitor copies reload
+  const visitor = { ...state, loaded: true, myState: {} };
+  const init = { type: 'INIT_MY_STATE', data: { id: 7 } };
+  assert.equal(UserReducer(visitor, init).userObj[8].loaded, false);
+  // the first answer of a fresh page has nothing to clear
+  assert.equal(UserReducer({ ...visitor, loaded: false }, init).userObj, state.userObj);
+
+  // a switched account starts clean, without the last member's own settings
+  const switched = UserReducer(
+    { ...state, myState: { id: 7, userId: 7, lastChatPath: '/abc' } },
+    { type: 'INIT_MY_STATE', data: { id: 9 } }
+  );
+  assert.equal(switched.myState.id, 9);
+  assert.notEqual(switched.myState.lastChatPath, '/abc');
 });
