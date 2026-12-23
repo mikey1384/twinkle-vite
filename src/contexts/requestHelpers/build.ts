@@ -8173,6 +8173,42 @@ export default function buildRequestHelpers({
       }
     },
 
+    // A member's report of another player's message in an app's chat. The
+    // server looks the message up itself; minecraft = Twinkle World's chat.
+    async reportBuildChatMessage({
+      buildId,
+      target,
+      reason,
+      note,
+      screenshot,
+      token
+    }: {
+      buildId: number;
+      target:
+        | { source: 'app'; roomKey: string; messageId: number }
+        | { source: 'minecraft'; seq: number; at: string };
+      reason: string;
+      note?: string;
+      screenshot?: string;
+      token?: string;
+    }) {
+      const { source, ...message } = target;
+      try {
+        const { data } = await request.post(
+          `${URL}/build/${buildId}/api/${
+            source === 'minecraft'
+              ? 'minecraft/chat/report'
+              : 'chat/messages/report'
+          }`,
+          { ...message, reason, note, screenshot },
+          getBuildApiConfig(token)
+        );
+        return data;
+      } catch (error) {
+        return handleError(error);
+      }
+    },
+
     async deleteBuildRuntimeChatMessage({
       buildId,
       messageId,

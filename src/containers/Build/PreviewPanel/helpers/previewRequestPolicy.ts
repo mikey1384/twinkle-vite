@@ -93,6 +93,7 @@ const MUTATING_PREVIEW_REQUEST_TYPES = new Set([
   'chat:delete-message',
   'chat:leave-room',
   'chat:remove-members',
+  'chat:report-message',
   'chat:send-message',
   'content:comment:create',
   'content:comment:edit',

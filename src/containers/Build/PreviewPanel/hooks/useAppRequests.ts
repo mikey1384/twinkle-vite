@@ -448,6 +448,9 @@ export default function useAppRequests({
   const deleteBuildRuntimeChatMessage = useAppContext(
     (v) => v.requestHelpers.deleteBuildRuntimeChatMessage
   );
+  const reportBuildChatMessage = useAppContext(
+    (v) => v.requestHelpers.reportBuildChatMessage
+  );
   const getPrivateDbItem = useAppContext(
     (v) => v.requestHelpers.getPrivateDbItem
   );
@@ -642,6 +645,7 @@ export default function useAppRequests({
   const deleteBuildRuntimeChatMessageRef = useRef(
     deleteBuildRuntimeChatMessage
   );
+  const reportBuildChatMessageRef = useRef(reportBuildChatMessage);
   const getPrivateDbItemRef = useRef(getPrivateDbItem);
   const listPrivateDbItemsRef = useRef(listPrivateDbItems);
   const setPrivateDbItemRef = useRef(setPrivateDbItem);
@@ -796,6 +800,7 @@ export default function useAppRequests({
     listBuildChatMessagesRef,
     sendBuildChatMessageRef,
     deleteBuildRuntimeChatMessageRef,
+    reportBuildChatMessageRef,
     getPrivateDbItemRef,
     listPrivateDbItemsRef,
     setPrivateDbItemRef,

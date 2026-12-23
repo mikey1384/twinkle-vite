@@ -4,6 +4,7 @@ import Modal from '~/components/Modal';
 import Button from '~/components/Button';
 import Icon from '~/components/Icon';
 import { useAppContext, useKeyContext } from '~/contexts';
+import type { AppChatReportRequest } from '~/containers/Build/PreviewPanel/helpers/appChatReport';
 import useBlockedUsers, { canBlockUser } from '~/helpers/hooks/useBlockedUsers';
 import BlockUserModal from './BlockUserModal';
 import {
@@ -44,24 +45,29 @@ const NOTE_MAX_LENGTH = 500;
 const RECEIVED_MESSAGE = 'Thanks. Our team will look at this.';
 
 // Reports one chat message, (subject "cover") a member's platinum cover
-// photo, or (subject "notice") a shared-moment notice in a DM; all go through
-// the same report pipeline.
+// photo, (subject "notice") a shared-moment notice in a DM, or (subject "app")
+// a message in an app's own chat; all go through the same report pipeline.
 export default function ReportMessageModal({
   messageId = 0,
   subject = 'message',
   coverKey = '',
   momentId = 0,
   revision = 0,
-  reportedUser,
+  appReport,
+  reportedUser: givenUser,
+  canBlock = true,
   onHide
 }: {
   messageId?: number;
-  subject?: 'message' | 'cover' | 'notice';
+  subject?: 'message' | 'cover' | 'notice' | 'app';
   // the cover photo on screen when the form opened
   coverKey?: string;
   // the notice and the revision on screen when the form opened
   momentId?: number;
   revision?: number;
+  // what the app handed over, and how to send it
+  appReport?: AppChatReportRequest;
+  canBlock?: boolean;
   reportedUser: { id: number; username: string };
   onHide: () => void;
 }) {
@@ -77,7 +83,16 @@ export default function ReportMessageModal({
   const subjectLabel =
     subject === 'cover' ? 'cover photo' : subject === 'notice' ? 'notice' : 'message';
   const myId = Number(useKeyContext((v) => v.myState.userId) || 0);
-  const blockList = useBlockedUsers();
+  const blockList = useBlockedUsers(canBlock);
+  // An app only says who it thinks wrote the message: Block uses the member
+  // the server names once the report is in.
+  const [confirmedUser, setConfirmedUser] = useState<{
+    id: number;
+    username: string;
+  } | null>(null);
+  const reportedUser = confirmedUser || givenUser;
+  const reportedName = reportedUser.username || 'The other player';
+  const [includeScreenshot, setIncludeScreenshot] = useState(true);
   const groupName = useId();
   const noteId = useId();
   const doneButtonRef = useRef<HTMLButtonElement>(null);
@@ -88,6 +103,8 @@ export default function ReportMessageModal({
   const [sent, setSent] = useState(false);
   const [blockModalShown, setBlockModalShown] = useState(false);
   const canOfferBlock =
+    canBlock &&
+    reportedUser.id > 0 &&
     canBlockUser(blockList, reportedUser.id, myId) &&
     blockList.status === 'loaded' &&
     !blockList.blockedIds.has(reportedUser.id);
@@ -151,7 +168,7 @@ export default function ReportMessageModal({
           <div role="status" className={safetyTextClass}>
             <p style={{ margin: 0, fontWeight: 700 }}>{RECEIVED_MESSAGE}</p>
             <p className={safetyHintClass} style={{ marginTop: '0.8rem' }}>
-              {reportedUser.username} won’t be told who reported them.
+              {reportedName} won’t be told who reported them.
             </p>
           </div>
         ) : (
@@ -162,6 +179,28 @@ export default function ReportMessageModal({
               if (reason && !submitting) handleSubmit();
             }}
           >
+            {appReport && (
+              <blockquote className={quoteClass}>
+                <b>{reportedName}</b>
+                <span>{appReport.text}</span>
+              </blockquote>
+            )}
+            {appReport?.screenshot && (
+              <label className={screenshotClass}>
+                <input
+                  type="checkbox"
+                  checked={includeScreenshot}
+                  onChange={(event) =>
+                    setIncludeScreenshot(event.target.checked)
+                  }
+                />
+                <img src={appReport.screenshot} alt="Your game screen" />
+                <span>
+                  <span className="label">Send this screenshot too</span>
+                  <span className="hint">Only our safety team can see it.</span>
+                </span>
+              </label>
+            )}
             <fieldset className={safetyFieldsetClass}>
               <legend>What’s wrong with this {subjectLabel}?</legend>
               {CHAT_REPORT_REASON_OPTIONS.map((option) => (
@@ -196,7 +235,7 @@ export default function ReportMessageModal({
               onChange={(event) => setNote(event.target.value)}
             />
             <p className={safetyHintClass}>
-              {reportedUser.username} won’t be told who reported them.
+              {reportedName} won’t be told who reported them.
             </p>
             {error && (
               <p role="alert" className={errorClass}>
@@ -222,7 +261,14 @@ export default function ReportMessageModal({
     setSubmitting(true);
     setError('');
     try {
-      if (subject === 'notice') {
+      if (appReport) {
+        const result = await appReport.send({
+          reason,
+          note: note.trim() || undefined,
+          includeScreenshot
+        });
+        if (result?.reported) setConfirmedUser(result.reported);
+      } else if (subject === 'notice') {
         await reportSocialMoment({
           momentId,
           revision,
@@ -271,6 +317,51 @@ const textareaClass = css`
   &:focus-visible {
     outline: 2px solid #334155;
     outline-offset: 1px;
+  }
+`;
+
+const quoteClass = css`
+  margin: 0 0 1.2rem;
+  padding: 0.9rem 1.2rem;
+  border-left: 3px solid #94a3b8;
+  border-radius: 4px;
+  background: #f1f5f9;
+  overflow-wrap: anywhere;
+  b {
+    margin-right: 0.8rem;
+  }
+`;
+
+const screenshotClass = css`
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin-bottom: 1.4rem;
+  padding: 0.8rem 0.9rem;
+  border: 1px solid var(--ui-border, #cbd5e1);
+  border-radius: 8px;
+  cursor: pointer;
+  input {
+    flex: none;
+    width: 2rem;
+    height: 2rem;
+  }
+  img {
+    flex: none;
+    width: 8rem;
+    height: 5.4rem;
+    object-fit: contain;
+    border-radius: 4px;
+    background: #0f172a;
+  }
+  .label {
+    display: block;
+    font-weight: 700;
+  }
+  .hint {
+    display: block;
+    font-size: 1.3rem;
+    color: #475569;
   }
 `;
 

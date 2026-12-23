@@ -6,7 +6,10 @@ import {
 } from '~/helpers/aiImageModels';
 import { useAppContext } from '~/contexts';
 import useConfirmModal from '~/components/Modals/hooks/useConfirmModal';
-import useCoinConfirm from '~/components/Build/Coins/useCoinConfirm';
+import useCoinConfirm, {
+  leaveFullscreenAndPointerLock,
+  makeInert
+} from '~/components/Build/Coins/useCoinConfirm';
 import type { CoinConfirmRequest } from '~/components/Build/Coins/coinConfirmText';
 import useAppLinkConfirm, {
   type AppLinkRequest,
@@ -27,6 +30,8 @@ import type {
   BuildRuntimeMusicGenerationConfirmationRequest
 } from '../helpers/buildRuntimeImageGeneration';
 import CardCraftModal from '../CardCraftModal';
+import ReportMessageModal from '~/components/ChatSafety/ReportMessageModal';
+import type { AppChatReportRequest } from '../helpers/appChatReport';
 import type { AiCardSummonHost } from '../helpers/aiCardSummonBridge';
 
 const imageGenerationConfirmationClass = css`
@@ -57,11 +62,15 @@ const imageGenerationPromptClass = css`
 export default function useHostConfirmations({
   build,
   keyUserId,
-  previewRootRef
+  previewRootRef,
+  isLiteHost = false
 }: {
   build: any;
   keyUserId: number | null | undefined;
   previewRootRef: React.RefObject<HTMLDivElement | null>;
+  // an app's own address holds an app pass, which can't change the member's
+  // block list
+  isLiteHost?: boolean;
 }) {
   const {
     confirmModal: imageGenerationConfirmModal,
@@ -368,8 +377,46 @@ export default function useHostConfirmations({
       setCardCraftSelection(null);
     };
   }, [build.id, keyUserId]);
+  // Twinkle.chat.reportMessage: the website's report window, with the app
+  // frame inert behind it.
+  const [appChatReport, setAppChatReport] =
+    useState<AppChatReportRequest | null>(null);
+  const appChatReportOpenRef = useRef(false);
+  const requestAppChatReportRef = useRef<
+    ((request: AppChatReportRequest) => boolean) | null
+  >(null);
+  requestAppChatReportRef.current = (request) => {
+    if (appChatReportOpenRef.current) return false;
+    appChatReportOpenRef.current = true;
+    leaveFullscreenAndPointerLock(document);
+    setAppChatReport(request);
+    return true;
+  };
+  useEffect(() => {
+    if (!appChatReport) return;
+    return makeInert(previewRootRef.current);
+  }, [appChatReport, previewRootRef]);
+  useEffect(
+    () => () => {
+      appChatReportOpenRef.current = false;
+      setAppChatReport(null);
+    },
+    [build.id, keyUserId]
+  );
   const hostConfirmationModals = (
     <>
+    {appChatReport ? (
+      <ReportMessageModal
+        subject="app"
+        appReport={appChatReport}
+        reportedUser={{ id: 0, username: appChatReport.username }}
+        canBlock={!isLiteHost}
+        onHide={() => {
+          appChatReportOpenRef.current = false;
+          setAppChatReport(null);
+        }}
+      />
+    ) : null}
     {imageGenerationConfirmModal}
     {musicGenerationConfirmModal}
     {mediaActionConfirmModal}
@@ -396,6 +443,7 @@ export default function useHostConfirmations({
     requestBuildMusicGenerationConfirmationRef,
     requestBuildCoinConfirmationRef,
     requestBuildAppLinkRef,
+    requestAppChatReportRef,
     requestBuildMediaActionConfirmationRef,
     requestCardCraftSelectionRef,
     aiCardSummonHostRef,

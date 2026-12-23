@@ -9,6 +9,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createRequire } from 'node:module';
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
@@ -62,6 +63,8 @@ export function createMockHelpers() {
     addSharedDbEntry: (a) => ({ entry: { id: 2, data: a.data, userId: ${VIEWER.id} } }),
     callBuildRuntimeAiChat: (a) => ({ text: 'Echo: ' + a.message, model: 'test-model' }),
     createLumineAppCoinConfirmation: () => ({ nonce: 'confirm-nonce-1', expiresAt: 4102444800 }),
+    loadBlockedUsers: () => ({ blockedUsers: [] }),
+    reportBuildChatMessage: () => ({ success: true, reportId: 7, reported: { id: 42, username: 'Cara' } }),
     requestBuildCoins: (a) => {
       if (a.operation === 'balance') return { coins: 100 };
       if (a.operation === 'quote') return { mode: 'live', available: true, canAfford: true, coins: 5, priceCoins: 5, balance: 100, destination: 'owner', recipient: { id: 9, username: 'maker' }, price: { title: 'Star gem' }, appTitle: 'Fixture App', key: null, builders: [] };
@@ -88,6 +91,7 @@ import React, { useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { AppContext } from './src/contexts/AppContext';
 import { KeyContext } from './src/contexts/KeyContext';
+import { ChatContext } from './src/contexts/Chat';
 import useAppRequests from './src/containers/Build/PreviewPanel/hooks/useAppRequests';
 import useHostConfirmations from './src/containers/Build/PreviewPanel/hooks/useHostConfirmations';
 import { buildEmptyRuntimeObservationState, useHostBridge } from './src/containers/Build/PreviewPanel/hooks/useHostBridge';
@@ -131,6 +135,7 @@ function PreviewPanelHost({ frame, nonce, loadId }) {
     requestBuildMediaActionConfirmationRef: confirmations.requestBuildMediaActionConfirmationRef,
     requestBuildCoinConfirmationRef: confirmations.requestBuildCoinConfirmationRef,
     requestBuildAppLinkRef: confirmations.requestBuildAppLinkRef,
+    requestAppChatReportRef: confirmations.requestAppChatReportRef,
     requestCardCraftSelectionRef: confirmations.requestCardCraftSelectionRef,
     onBuildLiveSafetyHostSessionsChange: confirmations.setActiveBuildLiveSafetyHostSessions,
     requestBuildLiveSafetyStopRef: confirmations.requestBuildLiveSafetyStopRef,
@@ -156,7 +161,9 @@ if (host === 'preview') {
   createRoot(root).render(
     <AppContext.Provider value={{ ...defaults, requestHelpers: helpers }}>
       <KeyContext.Provider value={{ myState: { userId: viewer.id, username: viewer.username, settings: {} }, theme: getThemeRoles('logoBlue'), helpers: {} }}>
-        <PreviewPanelHost frame={frame} nonce={nonce} loadId={loadId} />
+        <ChatContext.Provider value={{ actions: { onChatWorldFrame() {} } }}>
+          <PreviewPanelHost frame={frame} nonce={nonce} loadId={loadId} />
+        </ChatContext.Provider>
       </KeyContext.Provider>
     </AppContext.Provider>
   );
@@ -402,6 +409,80 @@ test('the lite host answers every SDK call exactly like the twin-kle.com app fra
       const denied = await runHost(browser, script, mode === 'app-only' ? 'lite' : 'preview', mode);
       assert.equal(denied.results['secrets:fetch'].errorCode, 'secret_unavailable', mode);
       assert.equal(denied.calls.some((call) => call.method === 'fetchBuildSecret'), false);
+    }
+  } finally {
+    await browser.close();
+  }
+});
+
+// The page's own styles, so the window looks (and scrolls) as members see it.
+function siteCss(host) {
+  const file = path.join(repo, host === 'lite' ? 'src/liteHost/host.css' : 'src/styles.css');
+  return readFileSync(file, 'utf8').replace(/@import\s+(?:url\()?['"](\.[^'"]+)['"]\)?;/g, (_all, name) =>
+    readFileSync(path.join(path.dirname(file), name), 'utf8')
+  );
+}
+
+test('an app opens the report window and only the member’s Send files it', { timeout: 120000 }, async () => {
+  const picture = process.env.REPORT_PICTURE
+    ? 'data:image/jpeg;base64,' + readFileSync(process.env.REPORT_PICTURE, 'base64')
+    : 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+  const script = await bundle();
+  const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH });
+  const shot = (page, name) =>
+    process.env.REPORT_SHOTS ? page.screenshot({ path: path.join(process.env.REPORT_SHOTS, name + '.png') }) : null;
+  try {
+    for (const [host, width, height] of [['preview', 1280, 720], ['preview', 834, 1194], ['lite', 375, 812]]) {
+      const page = await browser.newPage({ viewport: { width, height } });
+      const errors = [];
+      page.on('pageerror', (error) => errors.push(String(error)));
+      await page.route('http://host.test/**', (route) =>
+        route.fulfill({ contentType: 'text/html', body: `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>${siteCss(host)}iframe{position:fixed;inset:0;width:100vw;height:100vh;border:0;background:#0f172a}</style>` })
+      );
+      await page.route('http://app.test/**', (route) =>
+        route.fulfill({ contentType: 'text/html', body: frameHtml.replace('of steps)', 'of steps.slice(0, 1))') })
+      );
+      await page.goto(`http://host.test/?host=${host}`);
+      await page.addScriptTag({ content: script });
+      const frame = await (await page.waitForSelector('#app')).contentFrame();
+      await frame.waitForFunction(() => window.done === true, null, { timeout: 20000 });
+      const report = (payload) => frame.evaluate((p) => call('chat:report-message', p), payload);
+      const sent = () => page.evaluate(() => window.__calls.filter((c) => c.method === 'reportBuildChatMessage'));
+
+      assert.match((await report({ messageId: 0 })).error, /Choose a message/);
+      const message = { roomKey: 'ocean', messageId: 1564, username: 'Cara', text: 'this is a mean test message', screenshot: picture };
+      assert.deepEqual(await report(message), { payload: { opened: true } });
+      assert.deepEqual(await report(message), { payload: { opened: false } });
+      const send = page.getByRole('button', { name: /Send report/ });
+      await send.waitFor();
+      await page.waitForTimeout(400);
+      await shot(page, `window-${width}`);
+      assert.deepEqual(await sent(), []);
+      await page.getByText('Bullying or harassment').click();
+      await send.click();
+      await page.getByText(/won’t be told|Thanks/).first().waitFor();
+      await page.waitForTimeout(200);
+      await shot(page, `sent-${width}`);
+      const [first] = await sent();
+      assert.equal(first.args.screenshot, picture);
+      assert.deepEqual(first.args.target, { source: 'app', roomKey: 'ocean', messageId: 1564 });
+      assert.equal(first.args.reason, 'harassment');
+      assert.equal(first.args.token, 'tok-' + BUILD_ID);
+      // Block needs the member's own session: never on an app's own address
+      assert.equal(await page.getByRole('button', { name: /^Block/ }).count(), host === 'lite' ? 0 : 1);
+      await page.getByRole('button', { name: /^(Done|Close)$/ }).first().click();
+
+      // Twinkle World's chat, with the picture left out
+      await report({ source: 'minecraft', seq: 9, at: '2026-12-23T12:00:00.000Z', username: 'Steve', text: 'x', screenshot: picture });
+      await page.getByText('Send this screenshot too').click();
+      await page.getByText('Bullying or harassment').click();
+      await send.click();
+      await page.getByText(/won’t be told|Thanks/).first().waitFor();
+      const second = (await sent())[1];
+      assert.equal(second.args.screenshot, undefined);
+      assert.deepEqual(second.args.target, { source: 'minecraft', seq: 9, at: '2026-12-23T12:00:00.000Z' });
+      assert.deepEqual(errors, []);
+      await page.close();
     }
   } finally {
     await browser.close();

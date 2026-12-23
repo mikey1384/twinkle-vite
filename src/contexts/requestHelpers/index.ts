@@ -463,6 +463,7 @@ registerMethods('build', [
   'uploadWorldChatFrame',
   'sendBuildChatMessage',
   'deleteBuildRuntimeChatMessage',
+  'reportBuildChatMessage',
   'getPrivateDbItem',
   'listPrivateDbItems',
   'setPrivateDbItem',

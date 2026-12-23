@@ -60,7 +60,8 @@ function ensureLoaded(
   inflight = { ownerId, promise };
 }
 
-export default function useBlockedUsers() {
+// enabled = false: don't load the list (an app's own address can't)
+export default function useBlockedUsers(enabled = true) {
   const myId = Number(useKeyContext((v) => v.myState.userId) || 0);
   const loadBlockedUsers = useAppContext(
     (v) => v.requestHelpers.loadBlockedUsers
@@ -68,11 +69,11 @@ export default function useBlockedUsers() {
   const snapshot = useSyncExternalStore(subscribeBlockList, getBlockListSnapshot);
 
   useEffect(() => {
-    if (!myId) return;
+    if (!myId || !enabled) return;
     ensureLoaded(myId, loadBlockedUsers);
     // The request helper is stable and intentionally omitted.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [myId]);
+  }, [myId, enabled]);
 
   return snapshot.ownerId === myId && myId ? snapshot : EMPTY_BLOCK_LIST_STATE;
 }

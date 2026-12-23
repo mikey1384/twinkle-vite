@@ -113,6 +113,7 @@ export interface PreviewHostBridgeRequestRefs {
   listBuildChatMessagesRef: AsyncRequestRef;
   sendBuildChatMessageRef: AsyncRequestRef;
   deleteBuildRuntimeChatMessageRef: AsyncRequestRef;
+  reportBuildChatMessageRef: AsyncRequestRef;
   getPrivateDbItemRef: AsyncRequestRef;
   listPrivateDbItemsRef: AsyncRequestRef;
   setPrivateDbItemRef: AsyncRequestRef;

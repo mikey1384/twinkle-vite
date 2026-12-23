@@ -1,3 +1,4 @@
+import type { AppChatReportRequest } from '../helpers/appChatReport';
 import type { CoinConfirmRequest } from '~/components/Build/Coins/coinConfirmText';
 import type {
   Dispatch,
@@ -156,6 +157,11 @@ export interface UsePreviewHostBridgeArgs {
   // Twinkle.app.openLink: the website's own "Open example.com?" sheet.
   requestBuildAppLinkRef?: RefObject<
     ((request: AppLinkBridgeHandlerRequest) => Promise<AppLinkBridgeResult>) | null
+  >;
+  // Twinkle.chat.reportMessage / Twinkle.minecraft.reportChat: the website's
+  // own report window. False when one is already open.
+  requestAppChatReportRef?: RefObject<
+    ((request: AppChatReportRequest) => boolean) | null
   >;
   // Twinkle.coins: the website's own purchase / offer confirmation.
   requestBuildCoinConfirmationRef: RefObject<

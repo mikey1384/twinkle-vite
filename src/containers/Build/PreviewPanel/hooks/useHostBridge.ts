@@ -72,6 +72,10 @@ import {
   viewerBoardGamesSignature
 } from '~/helpers/activeBoardGamesFeed';
 import {
+  checkedAppReportScreenshot,
+  parseAppChatReportTarget
+} from '../helpers/appChatReport';
+import {
   dispatchWorldModalRequest,
   hasWorldModalRequestListener,
   type WorldModalRequest
@@ -376,6 +380,7 @@ export function useHostBridge({
   requestBuildMediaActionConfirmationRef,
   requestBuildCoinConfirmationRef,
   requestBuildAppLinkRef,
+  requestAppChatReportRef,
   requestCardCraftSelectionRef,
   aiCardSummonHostRef,
   isInstance = false,
@@ -6616,6 +6621,45 @@ export function useHostBridge({
             break;
           }
 
+          // Twinkle.chat.reportMessage / Twinkle.minecraft.reportChat: opens
+          // the website's report window and answers at once. Only the
+          // member's own press on Send there files the report, and the app is
+          // never told whether one was sent.
+          case 'chat:report-message': {
+            const target = parseAppChatReportTarget(payload);
+            if (!getViewerInfo(previewAuth).isLoggedIn) {
+              throw new Error('Sign in to report a message');
+            }
+            const buildId = activeBuild.id;
+            const screenshot = checkedAppReportScreenshot(payload?.screenshot);
+            response = {
+              opened: Boolean(
+                requestAppChatReportRef?.current?.({
+                  username: String(payload?.username || '').slice(0, 40),
+                  text: String(payload?.text || '').slice(0, 300),
+                  screenshot,
+                  send: async ({ reason, note, includeScreenshot }) =>
+                    requestRefs.reportBuildChatMessageRef.current({
+                      buildId,
+                      target,
+                      reason,
+                      note,
+                      screenshot: includeScreenshot ? screenshot : undefined,
+                      token: await ensureBuildApiToken(
+                        [
+                          target.source === 'minecraft'
+                            ? 'content:read'
+                            : 'chat:read'
+                        ],
+                        previewAuth
+                      )
+                    })
+                })
+              )
+            };
+            break;
+          }
+
           case 'chat:subscribe': {
             const chatReadToken = await ensureBuildApiToken(
               ['chat:read'],
@@ -9654,6 +9698,7 @@ export function useHostBridge({
     requestBuildMediaActionConfirmationRef,
     requestBuildCoinConfirmationRef,
     requestBuildAppLinkRef,
+    requestAppChatReportRef,
     requestBuildLiveSafetyStopRef,
     requestCardCraftSelectionRef,
     aiCardSummonHostRef,

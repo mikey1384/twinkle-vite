@@ -25,6 +25,7 @@ import React, {
 import { useAppContext } from '~/contexts';
 import { AppContext } from '~/contexts/AppContext';
 import { KeyContext } from '~/contexts/KeyContext';
+import { ChatContext } from '~/contexts/Chat';
 import { getThemeRoles } from '~/theme';
 import { DEFAULT_PROFILE_THEME } from '~/constants/defaultValues';
 import useAppRequests from '~/containers/Build/PreviewPanel/hooks/useAppRequests';
@@ -179,6 +180,10 @@ export function installLiteFrameReloadWatch({
 
 const defaultAppContextValue = (AppContext as any)._defaultStore.snapshot.value;
 
+// The shared app bridge updates Twinkle's chat page through this context.
+// An app's own address has no chat page, so there is nothing to update.
+const LITE_CHAT_CONTEXT = { state: {}, actions: { onChatWorldFrame() {} } };
+
 export function LiteHostProviders({
   requestHelpers,
   viewer,
@@ -227,7 +232,7 @@ export function LiteHostProviders({
   return (
     <AppContext.Provider value={appValue}>
       <KeyContext.Provider value={keyValue as any}>
-        {children}
+        <ChatContext.Provider value={LITE_CHAT_CONTEXT}>{children}</ChatContext.Provider>
       </KeyContext.Provider>
     </AppContext.Provider>
   );
@@ -297,13 +302,15 @@ export function LiteHostBridge({
     requestBuildMusicGenerationConfirmationRef,
     requestBuildCoinConfirmationRef,
     requestBuildAppLinkRef,
+    requestAppChatReportRef,
     requestBuildMediaActionConfirmationRef,
     requestCardCraftSelectionRef,
     hostConfirmationModals
   } = useHostConfirmations({
     build,
     keyUserId: viewer?.id || null,
-    previewRootRef: frameRootRef
+    previewRootRef: frameRootRef,
+    isLiteHost: true
   });
 
   // Coins: the shared box, then the server's one-time confirmation, then the
@@ -538,6 +545,7 @@ export function LiteHostBridge({
     requestBuildMediaActionConfirmationRef,
     requestBuildCoinConfirmationRef: coinConfirmRef,
     requestBuildAppLinkRef,
+    requestAppChatReportRef,
     requestCardCraftSelectionRef,
     onBuildLiveSafetyHostSessionsChange: setActiveBuildLiveSafetyHostSessions,
     requestBuildLiveSafetyStopRef,
