@@ -105,9 +105,18 @@ export default function UserReducer(
         ...state,
         signinModalShown: false
       };
-    case 'INIT_MY_STATE':
+    case 'INIT_MY_STATE': {
+      const nextUserId = Number(action.data?.id || action.data?.userId);
+      const prevUserId = Number(state.myState?.id || state.myState?.userId);
+      // The saved sign-in came back after an interruption (what loaded since
+      // then was a visitor's copy), or another tab switched the account. The
+      // member's own entry was set from this same session answer: keep it.
+      const viewerChanged = Boolean(
+        state.sessionInterruption || (prevUserId && prevUserId !== nextUserId)
+      );
       return {
         ...state,
+        ...(viewerChanged ? withoutViewerData(state, nextUserId) : {}),
         myState: {
           ...state.myState,
           ...normalizeCommunityFundsState(action.data)
@@ -117,6 +126,7 @@ export default function UserReducer(
         sessionInterruption: null,
         signinModalShown: false
       };
+    }
     case 'LOAD_USERS': {
       const { profiles, loadMoreButton } = sliceUsersDirectoryPage<{
         id?: number | string;
@@ -167,6 +177,7 @@ export default function UserReducer(
     case 'SESSION_INTERRUPTED':
       return {
         ...state,
+        ...withoutViewerData(state),
         loaded: true,
         sessionInterruption: action.interruption,
         signinModalShown: true,
@@ -202,6 +213,7 @@ export default function UserReducer(
     case 'SIGNUP':
       return {
         ...state,
+        ...withoutViewerData(state),
         myState: {
           ...initialMyState,
           ...normalizeCommunityFundsState(action.data)
@@ -460,10 +472,10 @@ export default function UserReducer(
 // emails shown only to members) must not outlive that viewer's session: on a
 // shared classroom computer the next account would see it. Drops it from every
 // stored profile, and the Users page list (it reloads for whoever is signed in).
-function withoutViewerData(state: any) {
+function withoutViewerData(state: any, keepUserId?: number) {
   const userObj: Record<string, any> = {};
   for (const [id, user] of Object.entries(state.userObj || {})) {
-    if (!user || typeof user !== 'object') {
+    if (!user || typeof user !== 'object' || Number(id) === keepUserId) {
       userObj[id] = user;
       continue;
     }

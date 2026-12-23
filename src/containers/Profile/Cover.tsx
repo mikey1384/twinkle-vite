@@ -412,7 +412,7 @@ export default function Cover({
               />
             </div>
             {/* signed-out visitors get no real name: no empty brackets */}
-            {realName ? (
+            {realName?.trim() ? (
               <div
                 className={css`
                   margin-bottom: 0;

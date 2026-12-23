@@ -47,12 +47,12 @@ function makePage(startId, count, { nullTail = false } = {}) {
   });
 }
 
-function createPeopleFixture(initialUserState = {}) {
+function loadUserReducer() {
   const directoryPagination = loadTsModule(
     'src/contexts/User/directoryPagination.ts',
     {}
   );
-  const UserReducer = loadTsModule('src/contexts/User/reducer.ts', {
+  return loadTsModule('src/contexts/User/reducer.ts', {
     '../AppContext': { initialMyState: {} },
     '~/constants/defaultValues': {
       achievementTypeToId: {},
@@ -67,6 +67,14 @@ function createPeopleFixture(initialUserState = {}) {
       reconcileProfileAppearancePatch: (_prev, next) => next
     }
   }).default;
+}
+
+function createPeopleFixture(initialUserState = {}) {
+  const directoryPagination = loadTsModule(
+    'src/contexts/User/directoryPagination.ts',
+    {}
+  );
+  const UserReducer = loadUserReducer();
 
   let userState = {
     loadMoreButton: false,
@@ -484,4 +492,61 @@ test('People changing orderUsersBy invalidates stale load-more and init response
   app.requests[3].resolve(makePage(489, 5));
   await settle();
   assert.equal(app.updatesAfterDispose, 0);
+});
+
+test('what one viewer was served about others does not outlive the session', () => {
+  const UserReducer = loadUserReducer();
+  const member = {
+    id: 8,
+    username: 'kairos',
+    realName: 'Made Up',
+    email: 'made@up.test',
+    verifiedEmail: 'made@up.test',
+    friendStatus: 'friends',
+    twinkleXP: 50,
+    loaded: true
+  };
+  const me = { ...member, id: 7, username: 'turtle' };
+  const state = {
+    myState: { id: 7, userId: 7 },
+    userObj: { 7: me, 8: member },
+    profiles: [member],
+    profilesLoaded: true,
+    searchedProfiles: [member]
+  };
+  const publicPart = { id: 8, username: 'kairos', twinkleXP: 50, loaded: false };
+  const interruption = { code: 'session_token_invalid' };
+  for (const action of [
+    { type: 'LOGOUT' },
+    { type: 'SESSION_INTERRUPTED', interruption },
+    { type: 'SIGNUP', data: { id: 9 } },
+    { type: 'LOGIN', data: { id: 9 } },
+    { type: 'INIT_MY_STATE', data: { id: 9 } }
+  ]) {
+    const next = UserReducer(state, action);
+    assert.deepEqual(next.userObj[8], publicPart, action.type);
+    assert.deepEqual(next.profiles, [], action.type);
+    assert.deepEqual(next.searchedProfiles, [], action.type);
+  }
+
+  // the same session answering again keeps everything
+  const again = UserReducer(state, { type: 'INIT_MY_STATE', data: { id: 7 } });
+  assert.equal(again.userObj, state.userObj);
+  assert.equal(again.profiles, state.profiles);
+
+  // the saved sign-in coming back reloads visitor copies, keeps the member's own
+  const interrupted = UserReducer(state, {
+    type: 'SESSION_INTERRUPTED',
+    interruption
+  });
+  assert.equal(interrupted.sessionInterruption, interruption);
+  assert.equal(interrupted.signinModalShown, true);
+  const visited = {
+    ...interrupted,
+    userObj: { 7: me, 8: { id: 8, username: 'kairos', loaded: true } }
+  };
+  const back = UserReducer(visited, { type: 'INIT_MY_STATE', data: { id: 7 } });
+  assert.equal(back.userObj[8].loaded, false);
+  assert.equal(back.userObj[7], me);
+  assert.equal(back.sessionInterruption, null);
 });
