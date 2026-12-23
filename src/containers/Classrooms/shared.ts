@@ -181,8 +181,10 @@ export const quietLinkClass = css`
   font-weight: 700;
   color: ${Color.logoBlue()};
   cursor: pointer;
-  &:hover {
-    text-decoration: underline;
+  @media (hover: hover) and (pointer: fine) {
+    &:hover {
+      text-decoration: underline;
+    }
   }
 `;
 

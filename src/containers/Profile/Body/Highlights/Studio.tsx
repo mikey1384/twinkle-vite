@@ -507,7 +507,9 @@ export default function StudioPage({
       ? 'Friends only · Admin preview'
       : initial.visibility === 'link'
         ? 'Share link · Admin preview'
-        : 'Private · Admin preview';
+        : initial.visibility === 'public'
+          ? 'Public · Admin preview'
+          : 'Private · Admin preview';
   function update(changes: Partial<Preferences>) {
     if (!p || busy) return;
     setP({ ...p, ...changes });
@@ -578,9 +580,11 @@ export default function StudioPage({
     .flatMap((g) => g.items);
   const sharing = mode === 'save' || mode === 'mint';
   const audience =
-    p?.visibility === 'friends'
-      ? 'your Twinkle friends'
-      : 'signed-in members with the link';
+    p?.visibility === 'public'
+      ? 'everyone on Twinkle'
+      : p?.visibility === 'friends'
+        ? 'your Twinkle friends'
+        : 'signed-in members with the link';
   function privacy(visibility: Visibility) {
     update({ visibility });
   }
@@ -684,11 +688,13 @@ export default function StudioPage({
               </label>
               <span className="hint">
                 Now visible to{' '}
-                {saved === 'friends'
-                  ? 'Twinkle friends'
-                  : active
-                    ? 'members with the link'
-                    : 'only you'}
+                {saved === 'public'
+                  ? 'everyone on Twinkle'
+                  : saved === 'friends'
+                    ? 'Twinkle friends'
+                    : active
+                      ? 'members with the link'
+                      : 'only you'}
                 .
               </span>
               <button
@@ -704,7 +710,9 @@ export default function StudioPage({
                     : 'Make private'
                   : p.visibility === 'link' && !active
                     ? 'Create link'
-                    : 'Review & share'}
+                    : p.visibility === saved
+                      ? 'Review & save'
+                      : 'Review & share'}
               </button>
             </div>
             {p.layoutMode === 'spotlight' && (

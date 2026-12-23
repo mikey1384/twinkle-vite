@@ -1325,6 +1325,17 @@
     transform: translateY(14px);
   }
 }
+@media (pointer: coarse) {
+  .member-studio .edition button,
+  .member-studio .edition select,
+  .member-studio .edition label.flex,
+  .member-studio .edition a {
+    min-height: 44px;
+  }
+  .member-studio .edition button {
+    min-width: 44px;
+  }
+}
 @media (hover: hover) and (pointer: fine) {
   .member-studio .app:hover .shot {
     transform: scale(1.04);

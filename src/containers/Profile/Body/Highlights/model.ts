@@ -16,9 +16,10 @@ export const layouts = {
   single: 'Single-Column Story'
 };
 export const audiences = {
-  private: 'Only me',
+  public: 'Everyone on Twinkle',
   friends: 'Twinkle Friends',
-  link: 'Share Link'
+  link: 'Share Link',
+  private: 'Only me'
 };
 export const titles = {
   builds: 'Built with Lumine',

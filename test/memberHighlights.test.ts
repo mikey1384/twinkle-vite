@@ -75,6 +75,7 @@ test('studio includes editable hidden cards, choices and explicit privacy contro
     'Hidden comment',
     'Customize',
     'Outsider View',
+    'Everyone on Twinkle',
     'Share Link',
     'Only me',
     'Twinkle Friends',
@@ -89,6 +90,22 @@ test('studio includes editable hidden cards, choices and explicit privacy contro
   assert.equal(removed.heroBuildId, null);
   assert.equal(removed.spotlight, null);
   assert.deepEqual(toggle(removed, app, true), p);
+});
+test('public highlights show public status and one-click save options', () => {
+  const publicPrefs: Preferences = { ...p, visibility: 'public' };
+  const html = renderToStaticMarkup(
+    React.createElement(StudioPage, {
+      initial: {
+        projection: view,
+        studio: { ...studio, memberCustomizationJson: publicPrefs },
+        previewHash: 'pub-hash'
+      },
+      api: {} as HighlightsApi
+    })
+  );
+  assert.match(html, /Now visible to everyone on Twinkle\./);
+  assert.match(html, /Review &amp; save/);
+  assert.match(html, /value="public" selected=""/);
 });
 test('covers show real work or words, and link to them', () => {
   const words: Item = {
@@ -138,7 +155,7 @@ test('outsider renders the same edition as visitors plus only a return bar', () 
 });
 test('only confirmed nonempty previews can be shared', () => {
   const preview = { projection: view, previewHash: 'proof' };
-  for (const visibility of ['friends', 'link'] as const) {
+  for (const visibility of ['public', 'friends', 'link'] as const) {
     const prefs = { ...p, visibility };
     assert.equal(consentChange(2, prefs, preview, false), null);
     assert.equal(
@@ -295,6 +312,7 @@ test('link remount, outsider preview, confirmed save and mint in the Studio', as
   }
   await outside('private', /Private preview/);
   for (const [visibility, action, kind] of [
+    ['public', 'Review & share', 'save'],
     ['friends', 'Review & share', 'save'],
     ['link', 'Create link', 'mint']
   ]) {
@@ -305,6 +323,9 @@ test('link remount, outsider preview, confirmed save and mint in the Studio', as
     await outside(visibility, /unsaved changes/);
     await button(action).click();
     assert.deepEqual((await calls()).at(-1), ['preview', visibility]);
+    if (visibility === 'public') {
+      await page.getByText(/everyone on Twinkle/i).first().waitFor();
+    }
     await button('Confirm sharing').click();
     await page.getByText('Saved', { exact: true }).waitFor();
     const [method, change] = (await calls()).at(-1);
@@ -313,6 +334,30 @@ test('link remount, outsider preview, confirmed save and mint in the Studio', as
     assert.equal(change.confirmVisibilityChange, true);
     await outside(visibility, /exactly what visitors see/);
   }
+  // Switching back to Only me saves immediately without a share-confirmation step.
+  await page
+    .locator('select')
+    .filter({ has: page.locator('option[value="friends"]') })
+    .selectOption('public');
+  await button('Review & share').click();
+  await button('Confirm sharing').click();
+  await page.getByText('Now visible to everyone on Twinkle.').waitFor();
+  await page
+    .locator('select')
+    .filter({ has: page.locator('option[value="friends"]') })
+    .selectOption('private');
+  await button('Make private').click();
+  await page.getByText('Saved', { exact: true }).waitFor();
+  await page.getByText('Now visible to only you.').waitFor();
+  await outside('private', /Private preview/);
+  // Re-mint link so Copy link check below stays exercised.
+  await page
+    .locator('select')
+    .filter({ has: page.locator('option[value="friends"]') })
+    .selectOption('link');
+  await button('Create link').click();
+  await button('Confirm sharing').click();
+  await page.getByText('Saved', { exact: true }).waitFor();
   assert.ok(await button('Copy link').isEnabled());
   for (const width of [375, 1280]) {
     await page.setViewportSize({ width, height: 900 });

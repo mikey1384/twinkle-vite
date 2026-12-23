@@ -196,11 +196,7 @@ export default function ClassCard({
                     color="darkerGray"
                     loading={busy === 'off'}
                     disabled={!!busy}
-                    onClick={() =>
-                      classroom.studentCards?.length
-                        ? setConfirming({ kind: 'off' })
-                        : handleCode('off')
-                    }
+                    onClick={() => setConfirming({ kind: 'off' })}
                   >
                     Turn off
                   </Button>
@@ -256,7 +252,9 @@ export default function ClassCard({
             <Confirm
               text={
                 confirming.kind === 'off'
-                  ? 'Turn off the class code? All pending student cards will stop working.'
+                  ? classroom.studentCards?.length
+                    ? 'Turn off the class code? All pending student cards will stop working.'
+                    : 'Turn off the class code? Students won’t be able to join until you make a new code.'
                   : classroom.studentCards?.length
                     ? 'Make a new code? The current class code, link and all pending student cards will stop working.'
                     : 'Make a new code? The QR code, board code and link you have now stop working.'
@@ -364,7 +362,11 @@ export default function ClassCard({
           <div className={footerClass}>
             {confirming?.kind === 'class' ? (
               <Confirm
-                text={`Remove ${classroom.className}? Its code stops working. Students keep their accounts.`}
+                text={`Remove ${classroom.className} from My classes? The class and its student list go away for good, and its code stops working. Students keep their accounts.${
+                  codeUp
+                    ? ' To only stop new students from joining, use Turn off instead.'
+                    : ''
+                }`}
                 action="Remove class"
                 busy={busy === 'class'}
                 onConfirm={handleRemoveClass}
@@ -517,6 +519,9 @@ const headerClass = css`
   color: inherit;
   text-align: left;
   cursor: pointer;
+  @media (pointer: coarse) {
+    min-height: 44px;
+  }
 `;
 const nameClass = css`
   font-size: 1.9rem;
@@ -535,6 +540,12 @@ const bodyClass = css`
   flex-direction: column;
   gap: 1.2rem;
   margin-top: 1.4rem;
+  /* every action in the open card, shared Buttons and quiet links alike */
+  @media (pointer: coarse) {
+    button {
+      min-height: 44px;
+    }
+  }
 `;
 const codeRowClass = css`
   display: flex;
