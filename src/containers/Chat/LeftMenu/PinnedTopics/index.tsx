@@ -296,7 +296,13 @@ function PinnedTopics({
                 <Icon icon="gear" size="lg" className={aiIconClassName} />
               </>
             ) : (
-              <Icon icon="plus" />
+              <>
+                <Icon icon="plus" />
+                {/* alone in the menu, a bare plus wouldn't say what it adds */}
+                {!hasTopics && (
+                  <span style={{ marginLeft: '0.6rem' }}>Add a topic</span>
+                )}
+              </>
             )}
           </button>
         )}
