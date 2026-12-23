@@ -89,6 +89,7 @@ export default function BottomInterface({
   onRecommendClick,
   recommendLoading,
   recommendBurstNonce = 0,
+  recommendationsCount = 0,
   onSetUserListModalShown,
   onSetXpRewardInterfaceShown,
   rewardColor: _rewardColor,
@@ -118,6 +119,7 @@ export default function BottomInterface({
   onRecommendClick: (event?: React.MouseEvent<HTMLButtonElement>) => void;
   recommendLoading?: boolean;
   recommendBurstNonce?: number;
+  recommendationsCount?: number;
   onSetRewardLevel: (level: number) => void;
   onSetUserListModalShown: (arg: boolean) => void;
   onSetXpRewardInterfaceShown: (state: object) => void;
@@ -408,7 +410,7 @@ export default function BottomInterface({
             contentType !== 'domainLaunch' && (
               <RecommendActionButton
                 isRecommendedByUser={isRecommendedByUser}
-                count={recommendations.length}
+                count={recommendationsCount}
                 showLabel={!deviceIsTablet}
                 showCount
                 loading={recommendLoading}

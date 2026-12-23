@@ -664,7 +664,6 @@ function HomeFeedCard({
   const likesCount = Number(
     appliedContent.likes?.length || appliedContent.numLikes || 0
   );
-  const recommendationsCount = recommendations.length;
   const viewCount =
     contentType === 'build'
       ? undefined
@@ -841,7 +840,7 @@ function HomeFeedCard({
                   recommendDisabled={recommendDisabled}
                   recommendLoading={recommendAction.loading}
                   recommendShown={recommendShown}
-                  recommendationsCount={recommendationsCount}
+                  recommendationsCount={recommendAction.recommendationsCount}
                   rootType={appliedContent.rootType || feed?.rootType}
                   signInRequired={signInRequired}
                   theme={appliedTheme}
@@ -857,7 +856,7 @@ function HomeFeedCard({
               )}
               {!showcase &&
               !secretHidden &&
-              (friendPick || topPick || recommendations.length > 0) ? (
+              (friendPick || topPick || recommendAction.recommendationsCount > 0) ? (
                 <div
                   data-feed-card-interactive="true"
                   onClick={(e) => e.stopPropagation()}
@@ -882,12 +881,13 @@ function HomeFeedCard({
                           ) || null
                         : null
                     }
-                    recommendations={recommendations}
+                    recommendations={recommendAction.recommendations}
                     {...recommendAction.noteEligibility}
                     theme={appliedTheme}
                     allowNoteEdit
                     justRecommended={recommendAction.justRecommended}
                     welcomeKarma={recommendAction.welcomeKarma}
+                    waitForRecommendation={recommendAction.waitForRecommendation}
                     onNoteSaved={recommendAction.handleNoteSaved}
                     onDismissNote={recommendAction.dismissNote}
                     style={{ marginTop: '0.65rem', marginBottom: 0 }}

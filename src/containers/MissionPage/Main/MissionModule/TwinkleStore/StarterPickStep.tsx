@@ -65,7 +65,7 @@ function StarterPickCard({
           onDismiss={recommendAction.dismissNotice}
         />
       ) : null}
-      {recommendations.length > 0 ? (
+      {recommendAction.recommendationsCount > 0 ? (
         <RecommendationStatus
           compact
           contentId={Number(post.id)}
@@ -73,11 +73,12 @@ function StarterPickCard({
           rootType={post.rootType}
           uploaderId={uploaderId}
           uploaderName={post.uploader?.username}
-          recommendations={recommendations}
+          recommendations={recommendAction.recommendations}
           {...recommendAction.noteEligibility}
           allowNoteEdit
           justRecommended={recommendAction.justRecommended}
           welcomeKarma={recommendAction.welcomeKarma}
+          waitForRecommendation={recommendAction.waitForRecommendation}
           onNoteSaved={recommendAction.handleNoteSaved}
           onDismissNote={recommendAction.dismissNote}
           style={{ marginTop: 0, marginBottom: 0 }}

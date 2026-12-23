@@ -1,11 +1,14 @@
 import { recommendationResult } from '~/helpers/analyticsEvents';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { socket } from '~/constants/sockets/api';
 import { useAppContext, useContentContext, useKeyContext } from '~/contexts';
 import { trackEvent } from '~/helpers/analytics';
 import {
   applyPickResponse,
   formatFreePicksUsed,
-  usePicksState
+  getPicksState,
+  usePicksState,
+  type PicksStatus
 } from '~/helpers/picksStore';
 import {
   isBotPostRecommendation,
@@ -43,6 +46,45 @@ function rememberPaidRecommendAcknowledged(userId: number, resetAt: number) {
   }
 }
 
+// A second tap this soon after the first is a double tap, not an undo.
+const DOUBLE_TAP_MS = 600;
+
+// A tap whose result is shown before the server answers. `desired` is what the
+// member wants now: undoing (or redoing) while the save is out changes it, and
+// the save loop ends only when the server agrees with it. Unmounting the card
+// does not stop that loop.
+interface PendingRun {
+  desired: boolean;
+  // true once the server confirmed a recommendation the member still wants
+  done: Promise<boolean>;
+}
+
+type SaveOutcome = 'saved' | 'needs_confirmation' | 'failed';
+
+// Shown at once only where the server cannot charge Coins or ask first: an
+// undo, or a free pick the server already said is left today. Everything else
+// waits for the answer, so a charge that did not happen never appears.
+function canShowAtOnce({
+  picks,
+  picksV2,
+  shouldRecommend,
+  userId
+}: {
+  picks: PicksStatus | null;
+  picksV2: boolean;
+  shouldRecommend: boolean;
+  userId: number;
+}) {
+  if (!shouldRecommend) return true;
+  return Boolean(
+    picksV2 &&
+      picks &&
+      picks.resetAt * 1000 > Date.now() &&
+      (picks.picksLeft === null || picks.picksLeft > 0) &&
+      !hasAcknowledgedPaidRecommend(userId, picks.resetAt)
+  );
+}
+
 export interface UseRecommendActionParams {
   contentId: number;
   contentType: string;
@@ -67,6 +109,7 @@ export function useRecommendAction({
   onUpdated
 }: UseRecommendActionParams) {
   const userId = useKeyContext((v) => v.myState.userId);
+  const username = useKeyContext((v) => v.myState.username);
   const checkUserChange = useKeyContext((v) => v.helpers.checkUserChange);
   const recommendContent = useAppContext(
     (v) => v.requestHelpers.recommendContent
@@ -154,6 +197,15 @@ export function useRecommendAction({
   });
 
   const [loading, setLoading] = useState(false);
+  // This card's own display of a save in flight. It never enters the shared
+  // store: the server's list replaces it when the answer arrives.
+  const [pending, setPending] = useState<{
+    key: string;
+    desired: boolean;
+    timeStamp: number;
+  } | null>(null);
+  const activeRun = useRef<PendingRun | null>(null);
+  const lastTapAt = useRef(0);
   const [justRecommended, setJustRecommended] = useState(false);
   const [welcomeKarma, setWelcomeKarma] = useState(0);
   const intentKey = JSON.stringify([userId, contentType, contentId, rootType]);
@@ -174,6 +226,9 @@ export function useRecommendAction({
   }, []);
 
   useEffect(() => {
+    activeRun.current = null;
+    lastTapAt.current = 0;
+    setPending(null);
     setLoading(false);
     setJustRecommended(false);
     setWelcomeKarma(0);
@@ -206,13 +261,35 @@ export function useRecommendAction({
     ]
   );
 
+  const pendingDesired = pending?.key === intentKey ? pending.desired : null;
+  const pendingTimeStamp = pending?.timeStamp;
+  const viewerWeight = picks?.weight;
+  // the server's rows, plus or minus the viewer's own while a save is out
+  const shownRecommendations = useMemo<any[]>(() => {
+    const rows = Array.isArray(recommendations) ? recommendations : [];
+    if (pendingDesired === null) return rows;
+    const isMine = (rec: any) => Number(rec?.userId) === Number(userId);
+    if (!pendingDesired) return rows.filter((rec) => !isMine(rec));
+    if (rows.some(isMine)) return rows;
+    return [
+      ...rows,
+      { userId, username, weight: viewerWeight, timeStamp: pendingTimeStamp }
+    ];
+  }, [
+    pendingDesired,
+    pendingTimeStamp,
+    recommendations,
+    userId,
+    username,
+    viewerWeight
+  ]);
+
   const isRecommendedByUser = useMemo(
     () =>
-      Array.isArray(recommendations) &&
-      recommendations.some(
+      shownRecommendations.some(
         (rec: any) => Number(rec?.userId) === Number(userId)
       ),
-    [recommendations, userId]
+    [shownRecommendations, userId]
   );
 
   const isOwnContent = useMemo(
@@ -229,6 +306,39 @@ export function useRecommendAction({
     noteEligibility.noteRewardSkipReason !== 'self' &&
     noteEligibility.noteRewardSkipReason !== 'bot_account';
 
+  // The server grants the welcome bonus after it answers the pick, and says so
+  // with this member's live Karma event.
+  const awaitsWelcome =
+    !isOwnContent && (loading || justRecommended || pendingDesired === true);
+  useEffect(() => {
+    if (!awaitsWelcome || !userId) return;
+    socket.on('karma_points_updated', handleKarmaUpdate);
+    return () => {
+      socket.off('karma_points_updated', handleKarmaUpdate);
+    };
+
+    function handleKarmaUpdate(update: {
+      userId?: number;
+      karmaPoints?: number;
+      delta?: number;
+      source?: string;
+    }) {
+      if (
+        update?.source === 'welcome_scout' &&
+        Number(update.userId) === Number(userId) &&
+        Number(update.delta) > 0
+      ) {
+        setWelcomeKarma(Number(update.delta));
+        if (typeof update.karmaPoints === 'number') {
+          onSetUserState({
+            userId,
+            newState: { karmaPoints: update.karmaPoints }
+          });
+        }
+      }
+    }
+  }, [awaitsWelcome, onSetUserState, userId]);
+
   const updateRecommendation = useCallback(
     async (quotedResetAt?: number) => {
       const confirmPaid = quotedResetAt !== undefined;
@@ -239,125 +349,231 @@ export function useRecommendAction({
       if (disabled || loading || !contentId || !contentType) return;
 
       const requestUserId = userId;
-      const nextRecommended = confirmPaid || !isRecommendedByUser;
-      const autoConfirmPaid =
-        confirmPaid ||
-        (nextRecommended &&
-          !isOwnContent &&
-          hasAcknowledgedPaidRecommend(requestUserId, picks?.resetAt));
-      setPaidIntent(null);
-      setLoading(true);
-      setNotice('');
-      try {
+      const running = activeRun.current;
+      const nextRecommended =
+        confirmPaid || !(running ? running.desired : isRecommendedByUser);
+      if (!confirmPaid) {
+        const now = Date.now();
+        if (now - lastTapAt.current < DOUBLE_TAP_MS) return;
+        if (running) {
+          lastTapAt.current = now;
+          running.desired = nextRecommended;
+          showAtOnce(nextRecommended);
+          return;
+        }
         if (
-          !autoConfirmPaid &&
-          nextRecommended &&
-          uploaderId &&
-          !isOwnContent &&
-          picksV2 &&
-          picks?.picksLeft === 0 &&
-          picks.resetAt * 1000 > Date.now()
+          canShowAtOnce({
+            picks,
+            picksV2,
+            shouldRecommend: nextRecommended,
+            userId: requestUserId
+          })
         ) {
-          const current = await loadPicksStatus();
+          lastTapAt.current = now;
+          const run = { desired: nextRecommended } as PendingRun;
+          activeRun.current = run;
+          setPaidIntent(null);
+          setNotice('');
+          showAtOnce(nextRecommended);
+          run.done = settle(run);
+          await run.done;
+          return;
+        }
+      }
+      await saveAndWait(nextRecommended, quotedResetAt);
+
+      function isCurrent() {
+        return (
+          mountedRef.current &&
+          currentTarget.current === intentKey &&
+          !checkUserChange(requestUserId)
+        );
+      }
+
+      function showAtOnce(desired: boolean) {
+        setPending({
+          key: intentKey,
+          desired,
+          timeStamp: Math.floor(Date.now() / 1000)
+        });
+        setJustRecommended(desired);
+        setWelcomeKarma(0);
+        if (desired) setBurstNonce((n) => n + 1);
+      }
+
+      // Sends one request at a time until the server holds what the member
+      // last asked for.
+      async function settle(run: PendingRun) {
+        let sending = run.desired;
+        let outcome = await save(sending, { run });
+        while (run.desired !== sending && !checkUserChange(requestUserId)) {
+          // nothing was saved, and nothing is wanted any more
+          if (outcome === 'needs_confirmation') break;
+          sending = run.desired;
+          const latest = getPicksState(requestUserId);
+          if (
+            !canShowAtOnce({
+              picks: latest.picks,
+              picksV2: latest.picksV2,
+              shouldRecommend: sending,
+              userId: requestUserId
+            })
+          ) {
+            // The free picks ran out meanwhile: recommending again goes
+            // through the ordinary wait and price confirmation.
+            finish(run);
+            if (!isCurrent()) return false;
+            setJustRecommended(false);
+            return (await saveAndWait(sending)) === 'saved';
+          }
+          outcome = await save(sending, { run });
+        }
+        finish(run);
+        return outcome === 'saved' && run.desired;
+      }
+
+      function finish(run: PendingRun) {
+        if (activeRun.current !== run) return;
+        activeRun.current = null;
+        if (mountedRef.current) setPending(null);
+      }
+
+      async function saveAndWait(
+        shouldRecommend: boolean,
+        paidResetAt?: number
+      ) {
+        setPaidIntent(null);
+        setLoading(true);
+        setNotice('');
+        try {
+          return await save(shouldRecommend, { paidResetAt });
+        } finally {
+          if (isCurrent()) setLoading(false);
+        }
+      }
+
+      async function save(
+        shouldRecommend: boolean,
+        { run, paidResetAt }: { run?: PendingRun; paidResetAt?: number } = {}
+      ): Promise<SaveOutcome> {
+        const autoConfirmPaid =
+          paidResetAt !== undefined ||
+          (shouldRecommend &&
+            !run &&
+            !isOwnContent &&
+            hasAcknowledgedPaidRecommend(requestUserId, picks?.resetAt));
+        try {
+          if (
+            !autoConfirmPaid &&
+            shouldRecommend &&
+            uploaderId &&
+            !isOwnContent &&
+            picksV2 &&
+            picks?.picksLeft === 0 &&
+            picks.resetAt * 1000 > Date.now()
+          ) {
+            const current = await loadPicksStatus();
+            if (
+              !mountedRef.current ||
+              currentTarget.current !== intentKey ||
+              checkUserChange(requestUserId)
+            )
+              return 'failed';
+            if (current?.picks?.picksLeft === 0 && current.picks.paidQuote) {
+              showPaidQuote({ ...current.picks.paidQuote, picks: current.picks });
+              return 'needs_confirmation';
+            }
+          }
+          const response = await recommendContent({
+            contentId,
+            contentType,
+            rootType,
+            uploaderId,
+            shouldRecommend,
+            ...(autoConfirmPaid ? { confirmPaid: true, confirmPaidResetAt: paidResetAt ?? picks?.resetAt } : {})
+          });
+          if (checkUserChange(requestUserId)) return 'failed';
+          if (paidResetAt !== undefined && Number(response?.chargedCoins) > 0) {
+            rememberPaidRecommendAcknowledged(requestUserId, response.picks?.resetAt);
+          }
+          // Navigation can unmount a card while a confirmed purchase is settling.
+          // Apply account-wide balances even if that particular card is gone.
+          applyPickResponse(response);
+          if (typeof response?.coins === 'number') {
+            onSetUserState({
+              userId: requestUserId,
+              newState: { twinkleCoins: response.coins }
+            });
+          }
+          if (typeof response?.karmaPoints === 'number') {
+            onSetUserState({
+              userId: requestUserId,
+              newState: { karmaPoints: response.karmaPoints }
+            });
+          }
+          if (!mountedRef.current || currentTarget.current !== intentKey)
+            return 'saved';
+          const result =
+            response?.noteReward?.status === 'skipped' &&
+            !response.noteReward.rejectCode
+              ? 'no_note'
+              : recommendationResult(response?.noteReward);
+          if (shouldRecommend && result)
+            trackEvent('recommendation_outcome', { action: 'recommend', result });
+          trackEvent('content_recommend', {
+            content_type: contentType,
+            is_unrecommend: !shouldRecommend
+          });
+          if (response?.recommendations) {
+            onRecommendContent({
+              contentId,
+              contentType,
+              rootType,
+              recommendations: response.recommendations,
+              maxRecommenderLevel: response.maxRecommenderLevel
+            });
+          }
+          syncPromotedCommentState(response);
+          setResponseNoteEligibility(readRecommendationNoteEligibility(response));
+          onUpdated?.(response);
+          // changed their mind while this was out: the next request settles it
+          if (run && run.desired !== shouldRecommend) return 'saved';
+          if (shouldRecommend) {
+            if (!run) {
+              setJustRecommended(true);
+              setBurstNonce((n) => n + 1);
+            }
+            // An API that grants the bonus before it answers reports it here;
+            // otherwise it arrives with the live Karma event.
+            if (!isOwnContent && response?.welcomeScout?.granted) {
+              setWelcomeKarma(Number(response.welcomeScout.amount || 0));
+            }
+          } else {
+            setJustRecommended(false);
+            setWelcomeKarma(0);
+          }
+          return 'saved';
+        } catch (error: any) {
           if (
             !mountedRef.current ||
             currentTarget.current !== intentKey ||
             checkUserChange(requestUserId)
           )
-            return;
-          if (current?.picks?.picksLeft === 0 && current.picks.paidQuote) {
-            showPaidQuote({ ...current.picks.paidQuote, picks: current.picks });
-            return;
+            return error?.quote ? 'needs_confirmation' : 'failed';
+          const changedMind = Boolean(run && run.desired !== shouldRecommend);
+          if (run && shouldRecommend && !changedMind) setJustRecommended(false);
+          const quote = error?.quote;
+          if (quote) {
+            if (!changedMind) showPaidQuote(quote);
+            return 'needs_confirmation';
           }
-        }
-        const response = await recommendContent({
-          contentId,
-          contentType,
-          rootType,
-          uploaderId,
-          shouldRecommend: nextRecommended,
-          ...(autoConfirmPaid ? { confirmPaid: true, confirmPaidResetAt: quotedResetAt ?? picks?.resetAt } : {})
-        });
-        if (checkUserChange(requestUserId)) return;
-        if (confirmPaid && Number(response?.chargedCoins) > 0) {
-          rememberPaidRecommendAcknowledged(requestUserId, response.picks?.resetAt);
-        }
-        // Navigation can unmount a card while a confirmed purchase is settling.
-        // Apply account-wide balances even if that particular card is gone.
-        applyPickResponse(response);
-        if (typeof response?.coins === 'number') {
-          onSetUserState({
-            userId: requestUserId,
-            newState: { twinkleCoins: response.coins }
-          });
-        }
-        if (typeof response?.karmaPoints === 'number') {
-          onSetUserState({
-            userId: requestUserId,
-            newState: { karmaPoints: response.karmaPoints }
-          });
-        }
-        if (!mountedRef.current || currentTarget.current !== intentKey) return;
-        const result =
-          response?.noteReward?.status === 'skipped' &&
-          !response.noteReward.rejectCode
-            ? 'no_note'
-            : recommendationResult(response?.noteReward);
-        if (nextRecommended && result)
-          trackEvent('recommendation_outcome', { action: 'recommend', result });
-        trackEvent('content_recommend', {
-          content_type: contentType,
-          is_unrecommend: !nextRecommended
-        });
-        if (response?.recommendations) {
-          onRecommendContent({
-            contentId,
-            contentType,
-            rootType,
-            recommendations: response.recommendations,
-            maxRecommenderLevel: response.maxRecommenderLevel
-          });
-        }
-        syncPromotedCommentState(response);
-        setResponseNoteEligibility(readRecommendationNoteEligibility(response));
-        onUpdated?.(response);
-        if (nextRecommended) {
-          setJustRecommended(true);
-          setBurstNonce((n) => n + 1);
-          setWelcomeKarma(
-            !isOwnContent && response?.welcomeScout?.granted
-              ? Number(response.welcomeScout.amount || 0)
-              : 0
-          );
-        } else {
-          setJustRecommended(false);
-          setWelcomeKarma(0);
-        }
-      } catch (error: any) {
-        if (
-          !mountedRef.current ||
-          currentTarget.current !== intentKey ||
-          checkUserChange(requestUserId)
-        )
-          return;
-        const quote = error?.quote;
-        if (quote) {
-          showPaidQuote(quote);
-          return;
-        }
-        console.error(error);
-        const message =
-          typeof error?.message === 'string' && error.message.length < 140
-            ? error.message
-            : 'Could not update recommendation. Please try again.';
-        setNotice(message);
-      } finally {
-        if (
-          mountedRef.current &&
-          currentTarget.current === intentKey &&
-          !checkUserChange(requestUserId)
-        ) {
-          setLoading(false);
+          console.error(error);
+          const message =
+            typeof error?.message === 'string' && error.message.length < 140
+              ? error.message
+              : 'Could not update recommendation. Please try again.';
+          if (!changedMind) setNotice(message);
+          return 'failed';
         }
       }
 
@@ -459,6 +675,13 @@ export function useRecommendAction({
     ]
   );
 
+  // A note belongs to a saved recommendation: its Save waits here for one that
+  // is still on its way. False means there is nothing to attach it to.
+  const waitForRecommendation = useCallback(
+    async () => activeRun.current?.done ?? true,
+    []
+  );
+
   const dismissNote = useCallback(() => {
     setJustRecommended(false);
     setWelcomeKarma(0);
@@ -477,9 +700,10 @@ export function useRecommendAction({
     burstNonce,
     isRecommendedByUser,
     isOwnContent,
-    recommendationsCount: Array.isArray(recommendations)
-      ? recommendations.length
-      : 0,
+    // what to draw: use these, never the raw rows, beside the button
+    recommendations: shownRecommendations,
+    recommendationsCount: shownRecommendations.length,
+    waitForRecommendation,
     toggleRecommend,
     confirmPaid:
       paidIntent?.key === intentKey ? () => updateRecommendation(paidIntent.resetAt) : undefined,

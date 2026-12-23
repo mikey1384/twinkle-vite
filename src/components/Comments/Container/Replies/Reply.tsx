@@ -611,7 +611,7 @@ function Reply({
                               isRecommendedByUser={
                                 recommendAction.isRecommendedByUser
                               }
-                              count={recommendations.length}
+                              count={recommendAction.recommendationsCount}
                               showLabel={false}
                               showCount
                               loading={recommendAction.loading}
@@ -677,12 +677,13 @@ function Reply({
                     contentType="comment"
                     uploaderId={uploader?.id}
                     uploaderName={uploader?.username}
-                    recommendations={recommendations}
+                    recommendations={recommendAction.recommendations}
                     {...recommendAction.noteEligibility}
                     theme={theme}
                     allowNoteEdit
                     justRecommended={recommendAction.justRecommended}
                     welcomeKarma={recommendAction.welcomeKarma}
+                    waitForRecommendation={recommendAction.waitForRecommendation}
                     onNoteSaved={recommendAction.handleNoteSaved}
                     onDismissNote={recommendAction.dismissNote}
                   />

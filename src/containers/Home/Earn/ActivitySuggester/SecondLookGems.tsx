@@ -171,7 +171,7 @@ function SecondLookPostCard({
         </div>
       ) : null}
 
-      {recommendations.length > 0 && (!preview || recommendAction.isRecommendedByUser) ? (
+      {recommendAction.recommendationsCount > 0 && (!preview || recommendAction.isRecommendedByUser) ? (
         <div onClick={(e) => e.stopPropagation()}>
           <RecommendationStatus
             compact
@@ -180,7 +180,7 @@ function SecondLookPostCard({
             rootType={post.rootType}
             uploaderId={uploaderId}
             uploaderName={post.uploader?.username}
-            recommendations={recommendations}
+            recommendations={recommendAction.recommendations}
             {...recommendAction.noteEligibility}
             allowNoteEdit
             justRecommended={recommendAction.justRecommended}
@@ -189,6 +189,7 @@ function SecondLookPostCard({
             initialSession={note}
             onSessionChange={preview ? rememberNote : undefined}
             shortSaveLabel={preview}
+            waitForRecommendation={recommendAction.waitForRecommendation}
             onNoteSaved={recommendAction.handleNoteSaved}
             onDismissNote={recommendAction.dismissNote}
             style={{ marginTop: 0, marginBottom: 0 }}

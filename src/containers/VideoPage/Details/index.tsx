@@ -379,7 +379,7 @@ export default function Details({
                 />
                 <RecommendActionButton
                   isRecommendedByUser={recommendAction.isRecommendedByUser}
-                  count={recommendations.length}
+                  count={recommendAction.recommendationsCount}
                   showLabel
                   showCount
                   loading={recommendAction.loading}
@@ -453,11 +453,12 @@ export default function Details({
               contentType="video"
               uploaderId={uploader?.id}
               uploaderName={uploader?.username}
-              recommendations={recommendations}
+              recommendations={recommendAction.recommendations}
               {...recommendAction.noteEligibility}
               allowNoteEdit
               justRecommended={recommendAction.justRecommended}
               welcomeKarma={recommendAction.welcomeKarma}
+              waitForRecommendation={recommendAction.waitForRecommendation}
               onNoteSaved={recommendAction.handleNoteSaved}
               onDismissNote={recommendAction.dismissNote}
             />

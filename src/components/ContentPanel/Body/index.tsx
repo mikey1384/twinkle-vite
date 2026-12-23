@@ -512,6 +512,7 @@ export default function Body({
             onRecommendClick={recommendAction.toggleRecommend}
             recommendLoading={recommendAction.loading}
             recommendBurstNonce={recommendAction.burstNonce}
+            recommendationsCount={recommendAction.recommendationsCount}
             onSetUserListModalShown={setUserListModalShown}
             onSetXpRewardInterfaceShown={onSetXpRewardInterfaceShown}
             rewardColor={rewardColor}
@@ -537,12 +538,13 @@ export default function Body({
             rootType={rootType}
             uploaderId={uploader.id}
             uploaderName={uploader.username}
-            recommendations={recommendations}
+            recommendations={recommendAction.recommendations}
             {...recommendAction.noteEligibility}
             theme={theme}
             allowNoteEdit
             justRecommended={recommendAction.justRecommended}
             welcomeKarma={recommendAction.welcomeKarma}
+            waitForRecommendation={recommendAction.waitForRecommendation}
             onNoteSaved={recommendAction.handleNoteSaved}
             onDismissNote={recommendAction.dismissNote}
           />

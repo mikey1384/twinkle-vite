@@ -510,7 +510,7 @@ export default function TargetContent({
                               isRecommendedByUser={
                                 recommendAction.isRecommendedByUser
                               }
-                              count={comment.recommendations?.length || 0}
+                              count={recommendAction.recommendationsCount}
                               showLabel={false}
                               showCount
                               loading={recommendAction.loading}
@@ -577,13 +577,14 @@ export default function TargetContent({
                       contentType="comment"
                       uploaderId={comment.uploader?.id}
                       uploaderName={comment.uploader?.username}
-                      recommendations={comment.recommendations}
+                      recommendations={recommendAction.recommendations}
                       {...recommendAction.noteEligibility}
                       theme={theme}
                       compact={deviceIsMobile}
                       allowNoteEdit
                       justRecommended={recommendAction.justRecommended}
                       welcomeKarma={recommendAction.welcomeKarma}
+                      waitForRecommendation={recommendAction.waitForRecommendation}
                       onNoteSaved={recommendAction.handleNoteSaved}
                       onDismissNote={recommendAction.dismissNote}
                     />

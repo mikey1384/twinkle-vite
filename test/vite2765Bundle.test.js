@@ -944,7 +944,7 @@ test('P2 the paid confirmation promises +100 KP only where a note can earn it', 
     };
     const store = compile('src/helpers/picksStore.ts', deps);
     const { useRecommendAction } = compile('src/components/ContentActions/useRecommendAction.ts', {
-      ...deps, '~/helpers/analyticsEvents': { recommendationResult: () => undefined }, '~/helpers/analytics': { trackEvent: noop }, '~/helpers/picksStore': store
+      ...deps, '~/constants/sockets/api': { socket: { on: noop, off: noop } }, '~/helpers/analyticsEvents': { recommendationResult: () => undefined }, '~/helpers/analytics': { trackEvent: noop }, '~/helpers/picksStore': store
     }, { window: { localStorage: { getItem: () => null, setItem: noop } } });
     const render = () => view.render(() => useRecommendAction({
       contentId: 41, contentType: 'subject', uploaderId, recommendations: [], noteEligibility: eligibility

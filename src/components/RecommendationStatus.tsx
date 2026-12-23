@@ -766,6 +766,7 @@ export default function RecommendationStatus({
   className,
   compact = false,
   justRecommended = false,
+  waitForRecommendation,
   welcomeKarma = 0,
   allowNoteEdit = true,
   isBotAuthor,
@@ -814,6 +815,9 @@ export default function RecommendationStatus({
   className?: string;
   compact?: boolean;
   justRecommended?: boolean;
+  // resolves once a recommendation shown before the server answered is saved;
+  // false means it was not, so there is nothing to attach a note to
+  waitForRecommendation?: () => Promise<boolean>;
   welcomeKarma?: number;
   allowNoteEdit?: boolean;
   // note-reward eligibility from the content or the recommend response; a
@@ -2337,6 +2341,8 @@ export default function RecommendationStatus({
     );
     let privateStep: any = null;
     try {
+      if (waitForRecommendation && !(await waitForRecommendation())) return;
+      if (!isCurrent()) return;
       let response: any;
       if (save.kind === 'public') {
         // Edit-only: a recommendation withdrawn in another tab answers 404

@@ -56,7 +56,7 @@ test('paid confirmation requires a debit and expires at the canonical website-da
   const deps = { react: hooks, '~/contexts': contexts, '~/helpers/recommendationNotes': statusHarness.recommendationNotes };
   const store = compile('src/helpers/picksStore.ts', deps);
   const { useRecommendAction } = compile('src/components/ContentActions/useRecommendAction.ts', {
-    ...deps, '~/helpers/analyticsEvents': { recommendationResult: () => undefined }, '~/helpers/analytics': { trackEvent: noop }, '~/helpers/picksStore': store
+    ...deps, '~/constants/sockets/api': { socket: { on: noop, off: noop } }, '~/helpers/analyticsEvents': { recommendationResult: () => undefined }, '~/helpers/analytics': { trackEvent: noop }, '~/helpers/picksStore': store
   }, { window: {localStorage: {getItem: k => storage.get(k), setItem: (k,v) => storage.set(k,v)}} });
   const render = () => view.render(() => useRecommendAction({
     contentId: 41, contentType: 'subject', uploaderId: 22, recommendations: []
@@ -101,6 +101,7 @@ test('paid confirmation requires a debit and expires at the canonical website-da
   assert.equal(writes.length, 4);
   assert.equal(available, 0);
   assert.ok(reads > 0);
+  t.mock.timers.tick(700); // past the double-tap guard of the free pick
   coins = 1200;
   await render().toggleRecommend();
   assert.equal(confirmModal().props.title, 'Recommend for 1,000 Coins?');
