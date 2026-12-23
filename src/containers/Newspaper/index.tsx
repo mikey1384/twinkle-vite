@@ -1078,6 +1078,7 @@ export default function Newspaper() {
     const next = new URLSearchParams(searchParams);
     next.set('revision', String(revisionNumber));
     next.delete('story');
+    next.delete('focus');
     next.delete('notificationId');
     setSearchParams(next, { replace: false });
     reportFeatureHealth({
@@ -1670,7 +1671,9 @@ export default function Newspaper() {
             poll={poll}
             isToday={isTodayEdition}
             onPollChange={(nextPoll) => {
-              pollChangesRef.current += 1;
+              if (shownRef.current.key === shownKey) {
+                pollChangesRef.current += 1;
+              }
               saveEdition({ poll: nextPoll });
             }}
           />
