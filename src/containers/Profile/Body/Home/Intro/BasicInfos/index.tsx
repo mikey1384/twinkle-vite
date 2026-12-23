@@ -5,6 +5,7 @@ import InfoEditForm from './InfoEditForm';
 import PasswordInputModal from './PasswordInputModal';
 import type { IconProp } from '@fortawesome/fontawesome-svg-core';
 import { css } from '@emotion/css';
+import { mobileMaxWidth } from '~/constants/css';
 import { processedURL, stringIsEmpty, trimUrl } from '~/helpers/stringHelpers';
 import { timeSince } from '~/helpers/timeStampHelpers';
 import moment from 'moment';
@@ -34,6 +35,9 @@ const factsClass = css`
   font-size: calc(14 * var(--px));
   line-height: 1.5;
   color: var(--tw-body);
+  @media (max-width: ${mobileMaxWidth}) {
+    font-size: calc(13 * var(--px));
+  }
 `;
 
 const factClass = css`
@@ -47,18 +51,19 @@ const factClass = css`
     justify-self: center;
     color: var(--tw-faint);
   }
+  /* the column is narrow on phones: a long address wraps, and the check mark
+     follows its last word */
   .fact-line {
-    display: flex;
-    align-items: center;
-    gap: calc(6 * var(--px));
     min-width: 0;
-    /* one line each: a long address is cut, never wrapped */
-    > a,
-    > span {
-      min-width: 0;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
+    overflow-wrap: anywhere;
+    /* the address holds the check mark's room, so they never part */
+    > a:not(:last-child) {
+      padding-right: 1.4em;
+    }
+    > svg {
+      width: 1em;
+      height: 1em;
+      margin-left: -1em;
     }
   }
   .fact-note {
@@ -203,7 +208,7 @@ export default function BasicInfos({
             target="_blank"
             rel="noopener noreferrer"
           >
-            {trimUrl(website)}
+            {withBreaks(trimUrl(website) || '')}
           </a>
         </Fact>
       )}
@@ -228,7 +233,7 @@ export default function BasicInfos({
             target="_blank"
             rel="noopener noreferrer"
           >
-            {email}
+            {withBreaks(email)}
           </a>
           <Icon
             onMouseEnter={() =>
@@ -236,7 +241,6 @@ export default function BasicInfos({
             }
             onMouseLeave={() => setEmailCheckHighlighted(false)}
             style={{
-              flexShrink: 0,
               cursor:
                 verificationEmailSent || !isOwner || emailVerified
                   ? 'default'
@@ -371,6 +375,16 @@ export default function BasicInfos({
       emptyItemsArray.length > 1 ? 'es' : ''
     } by tapping the "Edit" button below`;
   }
+}
+
+// Addresses wrap before "@", "." or "/" rather than in the middle of a word.
+function withBreaks(address: string) {
+  return address.split(/(?=[@./])/).map((part, index) => (
+    <React.Fragment key={index}>
+      {index > 0 && <wbr />}
+      {part}
+    </React.Fragment>
+  ));
 }
 
 function Fact({

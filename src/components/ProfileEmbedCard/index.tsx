@@ -88,6 +88,7 @@ export default function ProfileEmbedCard({
           {profile?.statusMsg ? (
             <div className="profile-embed-card__status">
               <StatusMsg
+                contrastSafe={isChat}
                 statusColor={statusColor}
                 statusMsg={profile.statusMsg}
                 userId={profile.id}
