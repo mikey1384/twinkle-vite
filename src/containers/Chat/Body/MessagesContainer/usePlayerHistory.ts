@@ -39,6 +39,7 @@ export default function usePlayerHistory({
   );
   const { blockedIds } = useBlockedUsers();
   const blockedIdsRef = useRef(blockedIds);
+  blockedIdsRef.current = blockedIds;
   const feedRef = useRef<ReturnType<typeof createPlayerHistoryFeed> | null>(
     null
   );
@@ -51,18 +52,13 @@ export default function usePlayerHistory({
 
   useEffect(() => {
     if (!world) return;
-    const messageKeys = new Set<string>();
     const feed = createPlayerHistoryFeed({
       loadPage: (before) =>
         loadPlayerHistory(userId, world, before ?? focus?.before ?? undefined),
       world,
       channelId,
       getBlocked: () => blockedIdsRef.current,
-      onChange: (next) => {
-        messageKeys.clear();
-        for (const { key } of next.messages) messageKeys.add(key);
-        setLoaded({ scope, state: next });
-      }
+      onChange: (next) => setLoaded({ scope, state: next })
     });
     feedRef.current = feed;
 
@@ -70,16 +66,17 @@ export default function usePlayerHistory({
       if (!document.hidden) feed.refresh(reach);
     };
     const catchUp = () => refresh('oldest');
-    const isLoaded = (messageId: number) =>
-      messageKeys.has(`general:${GENERAL_CHAT_ID}:${messageId}`);
     // A picture follows its message a moment later.
     const handleFrame = (update: WorldFrameUpdate) => {
-      if (Number(update?.channelId) === GENERAL_CHAT_ID) refresh('newest');
+      if (!focus && Number(update?.channelId) === GENERAL_CHAT_ID)
+        refresh('newest');
     };
     const unsubscribe = subscribeGeneralChatFeed((event) => {
       if (event.type === 'message') {
         const origin = getMessageWorldOrigin(event.rawMessage.settings);
+        // An opened older message is a part of the past. Nothing arrives there.
         if (
+          !focus &&
           event.subchannelId === 0 &&
           origin?.buildId === WORLD_ORIGIN_BUILD_ID &&
           matchesWorld(world, origin.landmarkId)
@@ -87,18 +84,18 @@ export default function usePlayerHistory({
           refresh('newest');
       } else if (
         (event.type === 'delete' || event.type === 'edit') &&
-        event.subchannelId === 0 &&
-        // A page on its way may still hold the message as it was.
-        (feed.isLoading() || isLoaded(event.messageId))
+        event.subchannelId === 0
       )
-        refresh('oldest');
+        feed.reread(`general:${GENERAL_CHAT_ID}:${event.messageId}`);
     });
 
     refresh('newest');
-    const timer = window.setInterval(
-      () => refresh('newest'),
-      BACKGROUND_POLL_INTERVAL_MS
-    );
+    const timer = focus
+      ? 0
+      : window.setInterval(
+          () => refresh('newest'),
+          BACKGROUND_POLL_INTERVAL_MS
+        );
     document.addEventListener('visibilitychange', catchUp);
     window.addEventListener('online', catchUp);
     socket.on('connect', catchUp);
@@ -118,15 +115,6 @@ export default function usePlayerHistory({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loadPlayerHistory, scope]);
 
-  useEffect(() => {
-    const previous = blockedIdsRef.current;
-    blockedIdsRef.current = blockedIds;
-    // Someone who is blocked is hidden below. The messages of someone who no
-    // longer is were never kept, so they have to be read again.
-    if ([...previous].some((id) => !blockedIds.has(id)))
-      feedRef.current?.refresh('oldest');
-  }, [blockedIds]);
-
   const messages = useMemo(
     () => state.messages.filter((row) => !blockedIds.has(row.userId)),
     [blockedIds, state.messages]
@@ -134,5 +122,13 @@ export default function usePlayerHistory({
   const loadEarlier = useCallback(() => feedRef.current?.loadEarlier(), []);
   const retry = useCallback(() => feedRef.current?.retry(), []);
 
-  return { ...state, messages, loadEarlier, retry };
+  // `loaded` still has the messages of blocked people, which `messages` hides.
+  return {
+    ...state,
+    messages,
+    loaded: state.messages,
+    blockedIds,
+    loadEarlier,
+    retry
+  };
 }

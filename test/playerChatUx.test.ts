@@ -442,6 +442,8 @@ test('inline Player Chat history skips empty pages, orders chronologically, hono
       Boolean(m.frame)
     ]),
     [
+      // Kept, for the list to hide: it still counts for how far back this goes.
+      ['30', undefined, false],
       ['20', '/avatars/9.jpg', true],
       ['19', undefined, false]
     ]
@@ -457,13 +459,13 @@ test('inline Player Chat history skips empty pages, orders chronologically, hono
     blocked: new Set([8])
   });
   assert.equal(secondSlice.nextCursor, null);
-  const merged = mergePlayerHistoryPages(
-    [firstSlice.messages, secondSlice.messages],
-    new Set([8])
-  );
+  const merged = mergePlayerHistoryPages([
+    firstSlice.messages,
+    secondSlice.messages
+  ]);
   assert.deepEqual(
     merged.map((m: any) => m.sourceId),
-    ['20', '19', '10']
+    ['30', '20', '19', '10']
   );
 
   // Live edit + hidden attachment + deletion on reload are honored canonically.
@@ -488,8 +490,7 @@ test('inline Player Chat history skips empty pages, orders chronologically, hono
     nextCursor: null,
     reach: 'oldest',
     world: 'firestar',
-    channelId: 71,
-    blocked: new Set([8])
+    channelId: 71
   });
   assert.deepEqual(
     reloaded.messages.map((m: any) => [
@@ -498,6 +499,7 @@ test('inline Player Chat history skips empty pages, orders chronologically, hono
       Boolean(m.frame)
     ]),
     [
+      ['30', reloaded.messages[0].content, false],
       ['20', 'Edited text', false],
       ['10', 'Oldest message', false]
     ]

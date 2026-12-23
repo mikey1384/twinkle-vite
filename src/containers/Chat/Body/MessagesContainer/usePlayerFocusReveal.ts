@@ -46,6 +46,7 @@ export default function usePlayerFocusReveal({
     return () => {
       cancelAnimationFrame(frame);
       clearTimeout(timer);
+      setHighlightedKey('');
     };
     // One reveal for each request, once its page is on screen.
     // eslint-disable-next-line react-hooks/exhaustive-deps

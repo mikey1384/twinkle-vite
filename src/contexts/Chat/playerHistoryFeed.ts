@@ -48,12 +48,15 @@ export function createPlayerHistoryFeed({
   let stopped = false;
   let running: 'first' | 'older' | Reach | null = null;
   let waiting: Reach | null = null;
+  const changed = new Set<string>();
 
-  return { refresh, loadEarlier, retry, stop, isLoading: () => !!running };
+  return { refresh, reread, loadEarlier, retry, stop };
 
   function refresh(reach: Reach): void {
     if (stopped) return;
     if (running) wait(reach);
+    // Once it has failed, or access is gone, only coming back tries again.
+    else if (state.status === 'error' && reach === 'newest') return;
     else if (state.status !== 'ready') loadFirst();
     else {
       const { messages, nextCursor } = state;
@@ -61,6 +64,16 @@ export function createPlayerHistoryFeed({
         refreshPlayerHistory({ ...source, messages, nextCursor, reach })
       );
     }
+  }
+
+  // A message was edited or deleted. A page on its way may hold it as it was.
+  function reread(key: string) {
+    if (isLoaded(key)) refresh('oldest');
+    else if (running) changed.add(key);
+  }
+
+  function isLoaded(key: string) {
+    return state.messages.some((row) => row.key === key);
   }
 
   function loadEarlier() {
@@ -76,10 +89,7 @@ export function createPlayerHistoryFeed({
         startCursor: nextCursor
       });
       return {
-        messages: mergePlayerHistoryPages(
-          [messages, older.messages],
-          getBlocked()
-        ),
+        messages: mergePlayerHistoryPages([messages, older.messages]),
         nextCursor: older.nextCursor
       };
     });
@@ -124,6 +134,8 @@ export function createPlayerHistoryFeed({
     if (request !== latest) return;
     running = null;
     set({ ...result, loadingMore: false });
+    if ([...changed].some(isLoaded)) wait('oldest');
+    changed.clear();
     if (!waiting) return;
     const reach = waiting;
     waiting = null;

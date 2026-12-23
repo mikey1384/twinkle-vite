@@ -101,14 +101,13 @@ export function isPlayerHistoryAccessError(error: unknown): boolean {
 }
 
 export function mergePlayerHistoryPages(
-  pages: EarlierMessage[][],
-  blocked: ReadonlySet<number>
+  pages: EarlierMessage[][]
 ): EarlierMessage[] {
   const seen = new Set<string>();
   const merged: EarlierMessage[] = [];
   for (const page of pages) {
     for (const row of page) {
-      if (blocked.has(row.userId) || seen.has(row.key)) continue;
+      if (seen.has(row.key)) continue;
       seen.add(row.key);
       merged.push(row);
     }
@@ -126,6 +125,10 @@ export function shouldRevealFocus(
   return !!focus && status === 'ready' && revealedKey !== focus.key;
 }
 
+const NOBODY: ReadonlySet<number> = new Set();
+
+// Reads on past pages that hold nothing to show. The rows of blocked people
+// are kept, for the list to hide: they still say how far back it is loaded.
 export async function loadPlayerHistorySlice({
   loadPage,
   startCursor,
@@ -147,21 +150,23 @@ export async function loadPlayerHistorySlice({
 }> {
   let cursor = startCursor;
   const cursorsUsed: (string | undefined)[] = [];
+  const pages: EarlierMessage[][] = [];
   const seenNextCursors = new Set<string>();
   if (cursor) seenNextCursors.add(cursor);
 
   for (let attempt = 0; attempt < Math.max(1, maxEmptyPages); attempt++) {
     const data = await loadPage(cursor);
-    const page = playerHistoryPage(data, world, channelId, blocked);
+    const page = playerHistoryPage(data, world, channelId, NOBODY);
+    pages.push(page.messages);
     cursorsUsed.push(cursor);
     const nextCursor = page.before;
     if (
-      page.messages.length > 0 ||
+      page.messages.some((row) => !blocked.has(row.userId)) ||
       !nextCursor ||
       seenNextCursors.has(nextCursor)
     ) {
       return {
-        messages: page.messages,
+        messages: mergePlayerHistoryPages(pages),
         cursorsUsed,
         nextCursor: nextCursor && !seenNextCursors.has(nextCursor) ? nextCursor : null
       };
@@ -171,7 +176,7 @@ export async function loadPlayerHistorySlice({
   }
 
   return {
-    messages: [],
+    messages: mergePlayerHistoryPages(pages),
     cursorsUsed,
     nextCursor: cursor ?? null
   };
@@ -201,8 +206,7 @@ export async function refreshPlayerHistory({
   nextCursor,
   reach,
   world,
-  channelId,
-  blocked
+  channelId
 }: {
   loadPage: (before?: string) => Promise<any>;
   messages: EarlierMessage[];
@@ -210,7 +214,6 @@ export async function refreshPlayerHistory({
   reach: 'newest' | 'oldest';
   world: PlayerWorld;
   channelId: number;
-  blocked: ReadonlySet<number>;
 }): Promise<{ messages: EarlierMessage[]; nextCursor: string | null }> {
   const target = messages[reach === 'newest' ? 0 : messages.length - 1];
   const budget =
@@ -225,12 +228,12 @@ export async function refreshPlayerHistory({
       await loadPage(cursor),
       world,
       channelId,
-      blocked
+      NOBODY
     );
     pages.push(page.messages);
     last = page.messages[page.messages.length - 1] || last;
     if (!page.before || seenCursors.has(page.before)) {
-      return { messages: mergePlayerHistoryPages(pages, blocked), nextCursor: null };
+      return { messages: mergePlayerHistoryPages(pages), nextCursor: null };
     }
     cursor = page.before;
     seenCursors.add(cursor);
@@ -238,13 +241,13 @@ export async function refreshPlayerHistory({
       const floor = last;
       const kept = messages.filter((row) => compareHistory(row, floor) < 0);
       return {
-        messages: mergePlayerHistoryPages([...pages, kept], blocked),
+        messages: mergePlayerHistoryPages([...pages, kept]),
         nextCursor: kept.length ? nextCursor : cursor
       };
     }
   }
   return {
-    messages: mergePlayerHistoryPages(pages, blocked),
+    messages: mergePlayerHistoryPages(pages),
     nextCursor: cursor ?? null
   };
 }

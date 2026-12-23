@@ -50,7 +50,7 @@ const game = (pairs: any[], hasOlder = false) => ({
   hasOlder
 });
 const list = (r: any, g: any) => {
-  const { entries, behind } = mergeTimeline(r, g);
+  const { entries, behind } = mergeTimeline(r, g, new Set());
   return [
     entries.map((e: any) => (e.row ? 'g' : 'r') + e.message.id).join(' '),
     [behind.room && 'room', behind.game && 'game'].filter(Boolean).join(' ')
@@ -216,6 +216,39 @@ test('a message deleted while a page is on its way does not come back', async ()
   await calls[0].reply([gameRow(5, 50), gameRow(4, 40)], null);
   await calls[1].reply([gameRow(4, 40)], null);
   assert.deepEqual(now(), ['ready', '4', null, false, false]);
+});
+
+test('blocked players are hidden without cutting the list short', () => {
+  const blocked = new Set([8]);
+  const theirs = [50, 40, 30].map((at) =>
+    toGameEntry(gameRow(at, at, { userId: 8 }), 'firestar', 71)
+  );
+  const merged = mergeTimeline(
+    room([[1, 45], [2, 35], [3, 20]], false),
+    { entries: theirs, hasOlder: true },
+    blocked
+  );
+  assert.deepEqual(merged.entries.map((e: any) => e.key), ['room:1', 'room:2']);
+  assert.deepEqual(merged.behind, { room: false, game: true });
+});
+
+test('an edit reads again only what holds the message, and a failure waits for coming back', async () => {
+  const { feed, calls, now } = manualFeed();
+  feed.refresh('newest');
+  feed.reread('runtime:363:99');
+  await calls[0].reply([gameRow(5, 50)], null);
+  feed.reread('runtime:363:99');
+  assert.equal(calls.length, 1);
+  feed.refresh('newest');
+  feed.reread('runtime:363:6');
+  await calls[1].reply([gameRow(6, 60), gameRow(5, 50)], null);
+  assert.equal(calls.length, 3);
+  await calls[2].fail({ status: 403 });
+  assert.equal(now()[0], 'error');
+  feed.refresh('newest');
+  assert.equal(calls.length, 3);
+  feed.refresh('oldest');
+  assert.equal(calls.length, 4);
 });
 
 test('a reply after the chat or the account changed is dropped', async () => {

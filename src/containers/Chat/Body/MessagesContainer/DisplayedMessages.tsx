@@ -317,7 +317,8 @@ export default function DisplayedMessages({
   });
   const highlightedGameKey = usePlayerFocusReveal({
     focus: playerFocus,
-    status: focusedGame.status,
+    // Its line is on screen only once the list itself is.
+    status: pageLoading || isSearching ? 'loading' : focusedGame.status,
     rowsRef: MessagesDomRef,
     onMissing: pins?.leaveHistory
   });
@@ -332,14 +333,16 @@ export default function DisplayedMessages({
           hasOlder: messagesLoadMoreButton
         },
         {
-          entries: liveGame.messages.map((row) =>
+          entries: liveGame.loaded.map((row) =>
             toGameEntry(row, playerWorld, selectedChannelId)
           ),
           hasOlder: liveGame.status === 'loading' || !!liveGame.nextCursor
-        }
+        },
+        liveGame.blockedIds
       ),
     [
-      liveGame.messages,
+      liveGame.blockedIds,
+      liveGame.loaded,
       liveGame.nextCursor,
       liveGame.status,
       messageIds,
@@ -477,7 +480,12 @@ export default function DisplayedMessages({
   const prevNewestMessageIdRef = useRef<number | string | null>(null);
   const unseenMessageScopeKey = `${selectedChannelId}:${selectedTab}:${
     selectedTab === 'topic' ? appliedTopicId || 0 : subchannel?.id || 0
-  }:${isSearchActive ? 'search' : 'live'}`;
+  }:${isSearchActive ? 'search' : 'live'}:${
+    // Older messages that come into view with these are not arrivals.
+    playerWorld
+      ? `${liveGame.status}:${liveGame.blockedIds.size}:${playerFocus?.key || 0}:${!!pins?.history}`
+      : ''
+  }`;
   const prevUnseenMessageScopeKeyRef = useRef(unseenMessageScopeKey);
   useEffect(() => {
     const shown = entries.map((entry) => entry.message);
@@ -1268,7 +1276,7 @@ export default function DisplayedMessages({
             {gameTimeline && shownGame.status === 'loading' ? (
               <MessagesSkeleton />
             ) : olderShown ? (
-              <div>
+              <div style={gameTimeline ? { overflowAnchor: 'none' } : undefined}>
                 <div style={{ width: '100%', height: '1rem' }} />
                 <div
                   style={{

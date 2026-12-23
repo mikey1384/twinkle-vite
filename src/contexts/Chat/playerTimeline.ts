@@ -58,7 +58,12 @@ interface TimelineSource {
 // either source runs out with older messages still to load, because one of
 // those could belong before the next line. `behind` says which to load.
 // Each source keeps its own order. At the same second the room's is newer.
-export function mergeTimeline(room: TimelineSource, game: TimelineSource) {
+// The lines of `hidden` people count for how far it reaches, but never show.
+export function mergeTimeline(
+  room: TimelineSource,
+  game: TimelineSource,
+  hidden: ReadonlySet<number> = new Set()
+) {
   const entries: TimelineEntry[] = [];
   const seen = new Set<string>();
   let r = 0;
@@ -85,7 +90,8 @@ export function mergeTimeline(room: TimelineSource, game: TimelineSource) {
     const entry = takeRoom ? fromRoom : fromGame;
     if (takeRoom) r += 1;
     else g += 1;
-    if (seen.has(entry.key)) continue;
+    if (seen.has(entry.key) || (entry.row && hidden.has(entry.row.userId)))
+      continue;
     seen.add(entry.key);
     entries.push(entry);
   }
