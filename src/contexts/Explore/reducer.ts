@@ -20,6 +20,8 @@ export default function ExploreReducer(
         state.newspaper?.viewerId === action.viewerId
           ? state.newspaper.editions
           : {};
+      // A late partial change (a vote) for a paper no longer kept is dropped.
+      if (!previous && !('edition' in action.page)) return state;
       return {
         ...state,
         newspaper: {

@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom';
 import Icon from '~/components/Icon';
 import { mobileMaxWidth } from '~/constants/css';
 import { saveScrollAnchorForElement } from '~/helpers/hooks/useScrollAnchorRestoration';
+import { isPlainClick } from '~/helpers/plainClick';
 import { newsprintClass } from '~/containers/Newspaper/Newsprint';
 import { formatShortUtcDateKey } from '~/containers/Newspaper/helpers';
 
@@ -95,7 +96,9 @@ export default function NewspaperFeature({
       to={`/newspaper/${dayIndex}?${params}`}
       onClick={(event) => {
         event.stopPropagation();
-        saveScrollAnchorForElement(event.currentTarget);
+        if (isPlainClick(event)) {
+          saveScrollAnchorForElement(event.currentTarget);
+        }
       }}
     >
       <Icon icon="newspaper" />

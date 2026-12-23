@@ -21,6 +21,7 @@ import {
 import { reportFeatureHealth } from '~/helpers/featureHealthBeacon';
 import { saveScrollAnchorForElement } from '~/helpers/hooks/useScrollAnchorRestoration';
 import { resolveNewspaperNotificationTarget } from '~/helpers/newspaperLinks';
+import { isPlainClick } from '~/helpers/plainClick';
 import {
   cancelScrollAnchorRestores,
   releaseScrollAnchorTopPin
@@ -567,6 +568,7 @@ function storySource(
       const selection = window.getSelection();
       if (
         event.defaultPrevented ||
+        !isPlainClick(event) ||
         !(el instanceof Element) ||
         !event.currentTarget.contains(el) ||
         el.closest(
@@ -583,7 +585,9 @@ function storySource(
       <Link
         to={target.path}
         className={sourceButtonClass}
-        onClick={(event) => onVisitStory(story, event.currentTarget)}
+        onClick={(event) => {
+          if (isPlainClick(event)) onVisitStory(story, event.currentTarget);
+        }}
       >
         {target.isPost ? 'Read original post' : 'Open on Twinkle'}
         <Icon icon="arrow-right" />
@@ -753,8 +757,11 @@ export default function Newspaper() {
   const poll: NewspaperPollData | null = saved?.poll ?? null;
 
   const [errorText, setErrorText] = useState('');
-  const [liveCommentCount, setLiveCommentCount] = useState<number | null>(null);
-  const responseCount = liveCommentCount ?? edition?.commentCount ?? 0;
+  const [liveResponses, setLiveResponses] = useState({ editionId: 0, count: 0 });
+  const responseCount =
+    edition && liveResponses.editionId === edition.id
+      ? liveResponses.count
+      : (edition?.commentCount ?? 0);
   const [archiveOpen, setArchiveOpen] = useState(requestedArchive);
   const [generatingBusy, setGeneratingBusy] = useState(false);
   const [shareFeedback, setShareFeedback] = useState('');
@@ -763,6 +770,17 @@ export default function Newspaper() {
   const pageTabsRef = useRef<HTMLDivElement | null>(null);
   const [pageTabsOverflow, setPageTabsOverflow] = useState(false);
   const loadSeqRef = useRef(0);
+  const pollChangesRef = useRef(0);
+  // What is on screen now, for requests that finish after the reader moved on.
+  const shownKey = `${viewerId}:${editionKey}`;
+  const shownRef = useRef({ key: shownKey, saved });
+  shownRef.current = { key: shownKey, saved };
+  useEffect(
+    () => () => {
+      shownRef.current = { key: '', saved: undefined };
+    },
+    []
+  );
   const resolvedNotificationRef = useRef<number | null>(null);
   const lastTrackedReadRef = useRef('');
 
@@ -827,6 +845,12 @@ export default function Newspaper() {
   const loadCurrentOrArchive = useCallback(
     async ({ silent = false }: { silent?: boolean } = {}) => {
       const seq = ++loadSeqRef.current;
+      const pollChanges = pollChangesRef.current;
+      // A vote cast while this was loading is newer than what it brings.
+      const loadedPoll = (data: any) =>
+        pollChanges === pollChangesRef.current
+          ? { poll: data?.poll ?? null }
+          : {};
       if (!silent) setErrorText('');
       try {
         if (requestedDayIndex != null) {
@@ -843,7 +867,7 @@ export default function Newspaper() {
             revisions: Array.isArray(data?.revisions) ? data.revisions : [],
             selectedRevisionNumber:
               data?.selectedRevisionNumber ?? normalized?.revisionNumber ?? null,
-            poll: data?.poll ?? null
+            ...loadedPoll(data)
           });
         } else {
           const data = await getNewspaperCurrent();
@@ -853,35 +877,50 @@ export default function Newspaper() {
             edition: normalized,
             todayDayIndex: toDayIndex(data?.dayIndex),
             generationStatus: String(data?.generationStatus || 'available'),
-            selectedRevisionNumber: normalized?.revisionNumber ?? null,
-            poll: data?.poll ?? null
+            selectedRevisionNumber: normalized?.revisionNumber ?? null
           };
           if (!normalized || normalized.revisionCount <= 1) {
-            saveEdition({ ...current, revisions: [] });
+            saveEdition({ ...current, ...loadedPoll(data), revisions: [] });
             return;
           }
+          const shown = shownRef.current.saved;
+          const knownRuns =
+            shown?.edition?.dayIndex === normalized.dayIndex
+              ? shown.revisions
+              : [];
           // The runs arrive a moment later. A requested run is shown only
           // once it is here, never the newest one in its place.
-          if (!requestedRevision) saveEdition(current);
+          if (!requestedRevision) {
+            saveEdition({
+              ...current,
+              ...loadedPoll(data),
+              revisions: knownRuns
+            });
+          }
           const runs = await getNewspaperEdition({
             dayIndex: normalized.dayIndex,
             revisionNumber: requestedRevision,
             includeYesterday: true
-          }).catch(() => null);
+          }).catch((error: unknown) => {
+            if (requestedRevision) throw error;
+            return null;
+          });
           if (seq !== loadSeqRef.current) return;
           const run =
             requestedRevision && normalizeNewspaperEdition(runs?.edition);
+          if (requestedRevision && !run) throw new Error('Run not found');
           saveEdition({
             ...current,
+            ...loadedPoll(data),
             ...(run
               ? {
                   edition: run,
                   selectedRevisionNumber: runs.selectedRevisionNumber ?? null
                 }
               : {}),
-            ...(Array.isArray(runs?.revisions)
-              ? { revisions: runs.revisions }
-              : {})
+            revisions: Array.isArray(runs?.revisions)
+              ? runs.revisions
+              : knownRuns
           });
         }
       } catch (err: any) {
@@ -899,6 +938,7 @@ export default function Newspaper() {
 
   // Coming back to an edition already on screen only refreshes it quietly.
   useEffect(() => {
+    setErrorText('');
     void loadCurrentOrArchive({ silent: Boolean(saved) });
     return () => {
       loadSeqRef.current += 1;
@@ -1019,6 +1059,7 @@ export default function Newspaper() {
 
   function selectPage(pageKey: string, focus?: 'featured' | 'quoted') {
     const next = new URLSearchParams(searchParams);
+    next.delete('notificationId');
     if (pageKey === 'front') next.delete('page');
     else next.set('page', pageKey);
     if (focus) next.set('focus', focus);
@@ -1037,6 +1078,7 @@ export default function Newspaper() {
     const next = new URLSearchParams(searchParams);
     next.set('revision', String(revisionNumber));
     next.delete('story');
+    next.delete('notificationId');
     setSearchParams(next, { replace: false });
     reportFeatureHealth({
       feature: 'explore_engagement',
@@ -1086,6 +1128,7 @@ export default function Newspaper() {
     setErrorText('');
     try {
       const res = await generateNewspaperEdition();
+      if (shownRef.current.key !== shownKey) return;
       saveEdition({
         generationStatus: String(res?.generationStatus || 'generating')
       });
@@ -1097,6 +1140,7 @@ export default function Newspaper() {
       });
       await loadCurrentOrArchive({ silent: true });
     } catch (err: any) {
+      if (shownRef.current.key !== shownKey) return;
       setErrorText(
         err?.response?.data?.error ||
           'Could not start the newspaper press right now.'
@@ -1625,14 +1669,24 @@ export default function Newspaper() {
             key={edition.id}
             poll={poll}
             isToday={isTodayEdition}
-            onPollChange={(nextPoll) => saveEdition({ poll: nextPoll })}
+            onPollChange={(nextPoll) => {
+              pollChangesRef.current += 1;
+              saveEdition({ poll: nextPoll });
+            }}
           />
         ) : null}
 
         {edition && edition.id > 0 ? (
           <EditionComments
+            key={edition.id}
             edition={edition}
-            onCountChange={(count) => setLiveCommentCount(count)}
+            onCountChange={(count) =>
+              setLiveResponses((current) =>
+                current.editionId === edition.id && current.count === count
+                  ? current
+                  : { editionId: edition.id, count }
+              )
+            }
           />
         ) : null}
 

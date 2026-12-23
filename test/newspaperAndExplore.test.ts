@@ -383,15 +383,23 @@ test('viewed newspaper editions are kept by viewer, day and run', () => {
       page
     });
   };
-  save(7, 'a', { generationStatus: 'ready', poll: 1 });
+  save(7, 'a', { edition: null, poll: 1 });
   save(7, 'a', { poll: 2 });
   assert.deepEqual(state.newspaper.editions.a, {
-    generationStatus: 'ready',
+    edition: null,
     poll: 2
   });
-  for (const next of ['b', 'c', 'd', 'e']) save(7, next, {});
+  for (const next of ['b', 'c', 'd', 'e']) save(7, next, { edition: null });
   assert.deepEqual(Object.keys(state.newspaper.editions), ['b', 'c', 'd', 'e']);
+  // A vote that lands after its paper is gone, or for another account, is dropped.
+  const kept = state;
+  save(7, 'a', { poll: 3 });
+  save(8, 'a', { poll: 3 });
+  assert.equal(state, kept);
   // Another account starts with nothing of this one's.
-  save(8, 'a', {});
-  assert.deepEqual(state.newspaper, { viewerId: 8, editions: { a: {} } });
+  save(8, 'a', { edition: null });
+  assert.deepEqual(state.newspaper, {
+    viewerId: 8,
+    editions: { a: { edition: null } }
+  });
 });
