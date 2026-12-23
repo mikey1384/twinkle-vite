@@ -71,6 +71,10 @@ export default function usePlayerHistory({
       if (!focus && Number(update?.channelId) === GENERAL_CHAT_ID)
         refresh('newest');
     };
+    // Typed or deleted in the game itself, which General never hears about.
+    const handleGameChange = (update: { channelId?: number }) => {
+      if (!focus && Number(update?.channelId) === channelId) refresh('newest');
+    };
     const unsubscribe = subscribeGeneralChatFeed((event) => {
       if (event.type === 'message') {
         const origin = getMessageWorldOrigin(event.rawMessage.settings);
@@ -100,6 +104,7 @@ export default function usePlayerHistory({
     window.addEventListener('online', catchUp);
     socket.on('connect', catchUp);
     socket.on('chat_world_frame', handleFrame);
+    socket.on('player_history_changed', handleGameChange);
     return () => {
       feed.stop();
       feedRef.current = null;
@@ -110,6 +115,7 @@ export default function usePlayerHistory({
       window.removeEventListener('online', catchUp);
       socket.off('connect', catchUp);
       socket.off('chat_world_frame', handleFrame);
+      socket.off('player_history_changed', handleGameChange);
     };
     // The scope names the account, the room, the world and the focus.
     // eslint-disable-next-line react-hooks/exhaustive-deps
