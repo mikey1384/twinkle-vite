@@ -378,13 +378,18 @@ export default function usePins(scope: ChatPinScope): ChatPinsController {
       // the target is rendered yet) and let it reveal the requested message.
       // A detached copy of the newest messages could never exit on its own
       // when it is too short to scroll.
-      if (pinJumpDestination(result) === 'live') {
+      const heldBack = !!historyView.current?.isHeldBack(messageId);
+      if (pinJumpDestination(result) === 'live' && !heldBack) {
         setHistory(null);
         setLiveReveal({ messageId, key: version });
         return;
       }
       setLiveReveal(null);
-      setHistory({ ...result, jumpKey: version });
+      setHistory({
+        ...result,
+        hasNewer: result.hasNewer || heldBack,
+        jumpKey: version
+      });
     } catch {
       if (isCurrentScope() && version === historyRequest.current) {
         setHistory(null);

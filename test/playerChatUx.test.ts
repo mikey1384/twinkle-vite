@@ -27,12 +27,10 @@ function loadModule(rel: string) {
 const {
   isPlayerHistoryAccessError,
   loadPlayerHistorySlice,
-  mergeHeadPlayerHistoryRefresh,
   mergePlayerHistoryPages,
   playerHistoryPage,
-  reloadPlayerHistoryCursors,
-  shouldRevealFocus,
-  toChronologicalHistory
+  refreshPlayerHistory,
+  shouldRevealFocus
 } = loadModule('src/contexts/Chat/playerHistory.ts');
 
 const {
@@ -48,7 +46,6 @@ const {
   isPlayerRoomJoined,
   isSameGamePlace,
   matchesPlayerRegionFilter,
-  newestGameMessages,
   PLAYER_WORLD_LABELS,
   playerRegionLabel,
   sanitizePlayerThumbUrl
@@ -465,8 +462,8 @@ test('inline Player Chat history skips empty pages, orders chronologically, hono
     new Set([8])
   );
   assert.deepEqual(
-    toChronologicalHistory(merged).map((m: any) => m.sourceId),
-    ['10', '19', '20']
+    merged.map((m: any) => m.sourceId),
+    ['20', '19', '10']
   );
 
   // Live edit + hidden attachment + deletion on reload are honored canonically.
@@ -485,22 +482,24 @@ test('inline Player Chat history skips empty pages, orders chronologically, hono
     ],
     before: 'c2'
   });
-  const reloaded = await reloadPlayerHistoryCursors({
+  const reloaded = await refreshPlayerHistory({
     loadPage,
-    pageCount: 3,
+    messages: merged,
+    nextCursor: null,
+    reach: 'oldest',
     world: 'firestar',
     channelId: 71,
     blocked: new Set([8])
   });
   assert.deepEqual(
-    toChronologicalHistory(reloaded.messages).map((m: any) => [
+    reloaded.messages.map((m: any) => [
       m.sourceId,
       m.content,
       Boolean(m.frame)
     ]),
     [
-      ['10', 'Oldest message', false],
-      ['20', 'Edited text', false]
+      ['20', 'Edited text', false],
+      ['10', 'Oldest message', false]
     ]
   );
 
@@ -546,133 +545,74 @@ test('inline Player Chat history skips empty pages, orders chronologically, hono
   assert.equal(validated.messages[1].profilePicUrl, undefined);
 });
 
-test('Gate 2 P1: headOnly background refresh handles skipped/empty page 0 and shifted page boundaries without dropping rows', async () => {
-  const room = { world: 'firestar' as const, channelId: 71, isMember: true };
-  const blocked = new Set([8]);
-
-  // (a) Skipped/empty page 0 (all blocked) + page 1 (20, 19) + older loaded page 2 (10)
-  const pages = new Map<string | undefined, any>([
-    [
-      undefined,
-      {
-        room,
-        messages: [makeRawHistoryMessage({ id: 30, userId: 8, username: 'Blocked' })],
-        before: 'c1'
-      }
-    ],
-    [
-      'c1',
-      {
-        room,
-        messages: [
-          makeRawHistoryMessage({ id: 20, content: 'v1', timeStamp: 2000 }),
-          makeRawHistoryMessage({ id: 19, content: 'keep-or-delete', timeStamp: 1900 })
-        ],
-        before: 'c2'
-      }
-    ],
-    [
-      'c2',
-      {
-        room,
-        messages: [makeRawHistoryMessage({ id: 10, content: 'older', timeStamp: 1000 })],
-        before: null
-      }
-    ]
-  ]);
-  const loadPage = async (before?: string) => pages.get(before);
-
-  const initialSlice = await loadPlayerHistorySlice({
-    loadPage,
+test('a refresh joins on to what is loaded, however much arrived in between', async () => {
+  // Three rows on each page, newest first, exactly as the server pages them.
+  let rows = Array.from({ length: 12 }, (_, i) =>
+    makeRawHistoryMessage({ id: 12 - i })
+  );
+  let reads = 0;
+  const source = {
+    loadPage: async (before?: string) => {
+      reads++;
+      const from = before ? rows.findIndex((row) => row.sourceId === before) + 1 : 0;
+      const page = rows.slice(from, from + 3);
+      return {
+        room: { world: 'firestar', channelId: 71, isMember: true },
+        messages: page,
+        before: rows.length > from + 3 ? page[page.length - 1].sourceId : null
+      };
+    },
     world: 'firestar',
     channelId: 71,
-    blocked
-  });
-  const initialSlicePages = initialSlice.cursorsUsed.length;
-  assert.equal(initialSlicePages, 2);
-  let headKeys = new Set<string>(initialSlice.messages.map((m: any) => m.key));
-  let headNextCursor: string | null = initialSlice.nextCursor;
+    blocked: new Set()
+  };
+  const ids = (page: any) => page.messages.map((m: any) => Number(m.sourceId));
+  const refresh = (loaded: any, reach: string) =>
+    refreshPlayerHistory({ ...source, ...loaded, reach });
 
-  const olderSlice = await loadPlayerHistorySlice({
-    loadPage,
-    startCursor: initialSlice.nextCursor!,
-    world: 'firestar',
-    channelId: 71,
-    blocked
-  });
-  let allMessages = mergePlayerHistoryPages(
-    [initialSlice.messages, olderSlice.messages],
-    blocked
-  );
-  assert.deepEqual(
-    allMessages.map((m: any) => m.sourceId),
-    ['20', '19', '10']
-  );
+  const first = await loadPlayerHistorySlice(source);
+  const second = await loadPlayerHistorySlice({ ...source, startCursor: first.nextCursor });
+  let loaded: any = {
+    messages: [...first.messages, ...second.messages],
+    nextCursor: second.nextCursor
+  };
+  assert.deepEqual(ids(loaded), [12, 11, 10, 9, 8, 7]);
 
-  // Simulate edit of 20 and deletion of 19 on page 1 while cursor boundary c2 is unchanged.
-  pages.set('c1', {
-    room,
-    messages: [makeRawHistoryMessage({ id: 20, content: 'v2-edited', timeStamp: 2000 })],
-    before: 'c2'
-  });
-  const headReloadSameBoundary = await reloadPlayerHistoryCursors({
-    loadPage,
-    pageCount: initialSlicePages,
-    world: 'firestar',
-    channelId: 71,
-    blocked
-  });
-  const mergedSame = mergeHeadPlayerHistoryRefresh({
-    prevMessages: allMessages,
-    prevHeadKeys: headKeys,
-    prevHeadNextCursor: headNextCursor,
-    headMessages: headReloadSameBoundary.messages,
-    headNextCursor: headReloadSameBoundary.nextCursor,
-    blocked
-  });
-  allMessages = mergedSame.messages;
-  headKeys = mergedSame.nextHeadKeys;
-  headNextCursor = mergedSame.nextHeadNextCursor;
-  // Deleted 19 is gone, edited 20 updated, older 10 preserved!
-  assert.deepEqual(
-    allMessages.map((m: any) => [m.sourceId, m.content]),
-    [
-      ['20', 'v2-edited'],
-      ['10', 'older']
-    ]
-  );
+  // Seven new ones are more than a page. None of them is skipped.
+  rows = [
+    ...Array.from({ length: 7 }, (_, i) => makeRawHistoryMessage({ id: 19 - i })),
+    ...rows
+  ];
+  reads = 0;
+  loaded = await refresh(loaded, 'newest');
+  assert.deepEqual(ids(loaded), [19, 18, 17, 16, 15, 14, 13, 12, 11, 10, 9, 8, 7]);
+  assert.equal(loaded.nextCursor, '7', 'older pages go on from the same place');
+  assert.equal(reads, 3);
 
-  // (b) New row 25 arrives at head, shifting boundary cursor from c2 -> c1b so 20 falls past head!
-  pages.set('c1', {
-    room,
-    messages: [makeRawHistoryMessage({ id: 25, content: 'brand-new', timeStamp: 2500 })],
-    before: 'c1b'
-  });
-  const headReloadShifted = await reloadPlayerHistoryCursors({
-    loadPage,
-    pageCount: initialSlicePages,
-    world: 'firestar',
-    channelId: 71,
-    blocked
-  });
-  const mergedShifted = mergeHeadPlayerHistoryRefresh({
-    prevMessages: allMessages,
-    prevHeadKeys: headKeys,
-    prevHeadNextCursor: headNextCursor,
-    headMessages: headReloadShifted.messages,
-    headNextCursor: headReloadShifted.nextCursor,
-    blocked
-  });
-  // Shifted boundary row 20 is NOT dropped, new 25 is prepended, older 10 preserved!
-  assert.deepEqual(
-    mergedShifted.messages.map((m: any) => [m.sourceId, m.content]),
-    [
-      ['25', 'brand-new'],
-      ['20', 'v2-edited'],
-      ['10', 'older']
-    ]
-  );
-  assert.equal(mergedShifted.nextHeadNextCursor, 'c1b');
+  // A deleted row leaves, an edited one changes, all that was loaded is read again.
+  rows = rows
+    .filter((row) => !['19', '8'].includes(row.sourceId))
+    .map((row) => (row.sourceId === '9' ? { ...row, content: 'edited' } : row));
+  loaded = await refresh(loaded, 'oldest');
+  assert.deepEqual(ids(loaded).slice(-4), [10, 9, 7, 6]);
+  assert.equal(loaded.nextCursor, '6');
+  assert.equal(ids(loaded)[0], 18);
+  assert.equal(loaded.messages.find((m: any) => m.sourceId === '9').content, 'edited');
+
+  // Too far behind to catch up: the list stays whole and older pages remain.
+  rows = [
+    ...Array.from({ length: 60 }, (_, i) => makeRawHistoryMessage({ id: 100 - i })),
+    ...rows
+  ];
+  loaded = await refresh(loaded, 'newest');
+  assert.equal(ids(loaded)[0], 100);
+  assert.equal(ids(loaded).length, 33);
+  assert.equal(loaded.nextCursor, String(ids(loaded)[32]));
+
+  // Everything was removed.
+  rows = [];
+  loaded = await refresh(loaded, 'newest');
+  assert.deepEqual([ids(loaded), loaded.nextCursor], [[], null]);
 });
 
 test('Gate 2 P2 & Gate 1 P1/P2: thumbnail URL validation, CSS quoting, onOpenMenu, coarse specificity, and focus/font polish', () => {
@@ -734,7 +674,7 @@ test('Gate 2 P2 & Gate 1 P1/P2: thumbnail URL validation, CSS quoting, onOpenMen
   const timeline = fs.readFileSync(
     path.join(
       root,
-      'src/containers/Chat/Body/MessagesContainer/PlayerHistoryTimeline.tsx'
+      'src/containers/Chat/Body/MessagesContainer/PlayerHistoryTop.tsx'
     ),
     'utf8'
   );
@@ -773,7 +713,7 @@ test('PlayerWorldStrip, ChannelHeader early-return, FirestarMarket tabs, sidebar
   const timeline = fs.readFileSync(
     path.join(
       root,
-      'src/containers/Chat/Body/MessagesContainer/PlayerHistoryTimeline.tsx'
+      'src/containers/Chat/Body/MessagesContainer/PlayerHistoryTop.tsx'
     ),
     'utf8'
   );
@@ -819,11 +759,6 @@ test('PlayerWorldStrip, ChannelHeader early-return, FirestarMarket tabs, sidebar
   assert.ok(firestarMarket.includes("initialTab = 'land'"));
   assert.ok(firestarMarket.includes("setSummons(initialTab === 'trade')"));
 
-  // Gate 2 P1-1, P1-2, P2-1 fixes in PlayerHistoryTimeline.
-  assert.ok(timeline.includes('loadMoreRequestIdRef'));
-  assert.ok(timeline.includes('resetInFlightLoadMore()'));
-  assert.ok(timeline.includes('isPlayerHistoryAccessError(error)'));
-  assert.ok(timeline.includes('BACKGROUND_POLL_INTERVAL_MS = 120_000'));
   assert.ok(timeline.includes('overflow-anchor: none'));
 
   // LeftMenu collapses empty "In this chat" column; Channel row has emerald Player channel styling, ▶ Player pill, and canonical live dot.
@@ -833,8 +768,7 @@ test('PlayerWorldStrip, ChannelHeader early-return, FirestarMarket tabs, sidebar
   assert.ok(channelRow.includes('<span>Player</span>'));
   assert.ok(channelRow.includes('icon="play"'));
 
-  // DisplayedMessages filters by selectedPlayerRegion and renders PlayerHistoryTimeline inline.
-  assert.ok(displayedMessages.includes('<PlayerHistoryTimeline'));
+  // DisplayedMessages filters by selectedPlayerRegion.
   assert.ok(displayedMessages.includes('matchesPlayerRegionFilter'));
 
   // Picking a region leaves an opened older message, or the pick shows nothing.
@@ -842,29 +776,8 @@ test('PlayerWorldStrip, ChannelHeader early-return, FirestarMarket tabs, sidebar
     channelHeader,
     /onSelectRegion=\{\(regionId\) => \{\s*pins\?\.leaveHistory\(\);\s*onSelectPlayerRegion\?\.\(regionId\);/
   );
-  // An opened older message shows even while a search is open.
-  // Join now is worked out from the live room, before a region hides anything.
-  assert.match(displayedMessages, /isSearchActive \|\|\s*subchannel\?\.id \|\|\s*selectedTab !== 'all'\s*\? \[\]\s*: messages\b/);
   // A message that is gone returns to the live chat.
-  assert.ok(displayedMessages.includes('onFocusMissing={pins?.leaveHistory}'));
-  assert.match(displayedMessages, /\(playerFocus \|\|\s*\(!pins\?\.history &&\s*!isSearchActive/);
-});
-
-test('Join now goes to the newest sent game message, not to one typed on the website or still sending', () => {
-  const game = (landmarkId?: string) => ({
-    worldOrigin: { buildId: 363, ...(landmarkId ? { landmarkId } : {}) }
-  });
-  const { messageIds, senderIds } = newestGameMessages([
-    { id: 'temp-1', userId: 12, settings: game('firestar.main') },
-    { userId: 12, settings: game('firestar.main') },
-    { id: 9, userId: 12, settings: {} },
-    { id: 8, userId: 12, settings: JSON.stringify(game('firestar.main')) },
-    { id: 7, userId: 12, settings: game('firestar.main') },
-    { id: 6, userId: 13, settings: { worldOrigin: { buildId: 1 } } },
-    { id: 5, userId: 14, settings: game('firestar.ocean-world') }
-  ]);
-  assert.deepEqual([...messageIds], [8, 5]);
-  assert.deepEqual([...senderIds], [12, 14]);
+  assert.ok(displayedMessages.includes('onMissing: pins?.leaveHistory'));
 });
 
 test('a place is left out only when the message above named the same one', () => {

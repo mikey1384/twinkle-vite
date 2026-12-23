@@ -126,12 +126,6 @@ export function shouldRevealFocus(
   return !!focus && status === 'ready' && revealedKey !== focus.key;
 }
 
-export function toChronologicalHistory(
-  messages: EarlierMessage[]
-): EarlierMessage[] {
-  return [...messages].reverse();
-}
-
 export async function loadPlayerHistorySlice({
   loadPage,
   startCursor,
@@ -183,91 +177,74 @@ export async function loadPlayerHistorySlice({
   };
 }
 
-export function mergeHeadPlayerHistoryRefresh({
-  prevMessages,
-  prevHeadKeys,
-  prevHeadNextCursor,
-  headMessages,
-  headNextCursor,
-  blocked
-}: {
-  prevMessages: EarlierMessage[];
-  prevHeadKeys: ReadonlySet<string>;
-  prevHeadNextCursor: string | null;
-  headMessages: EarlierMessage[];
-  headNextCursor: string | null;
-  blocked: ReadonlySet<number>;
-}): {
-  messages: EarlierMessage[];
-  nextHeadKeys: Set<string>;
-  nextHeadNextCursor: string | null;
-} {
-  const boundaryUnchanged = headNextCursor === prevHeadNextCursor;
-  const retainedOlder = boundaryUnchanged
-    ? prevMessages.filter((row) => !prevHeadKeys.has(row.key))
-    : prevMessages;
-  return {
-    messages: mergePlayerHistoryPages([headMessages, retainedOlder], blocked),
-    nextHeadKeys: new Set(headMessages.map((row) => row.key)),
-    nextHeadNextCursor: headNextCursor
-  };
+// The server's order: time, then source, then id. Positive when a is newer.
+// Runtime IDs can be larger than a safe integer, so they stay strings.
+function compareHistory(a: EarlierMessage, b: EarlierMessage) {
+  if (a.timeStamp !== b.timeStamp) return a.timeStamp - b.timeStamp;
+  if (a.kind !== b.kind) return a.kind > b.kind ? 1 : -1;
+  if (a.sourceId.length !== b.sourceId.length)
+    return a.sourceId.length - b.sourceId.length;
+  return a.sourceId === b.sourceId ? 0 : a.sourceId > b.sourceId ? 1 : -1;
 }
 
-export async function reloadPlayerHistoryCursors({
+const HISTORY_PAGE_SIZE = 20;
+// Pages read past what is already loaded before the older part is let go.
+const HISTORY_CATCH_UP_PAGES = 10;
+
+// Reads from the newest page down until it meets what is already loaded: its
+// newest row picks up arrivals, its oldest row re-reads all of it for edits and
+// deletions. Rows below the last page read are kept, so nothing that arrived in
+// between is ever skipped.
+export async function refreshPlayerHistory({
   loadPage,
-  pageCount,
-  headPageCount,
+  messages,
+  nextCursor,
+  reach,
   world,
   channelId,
   blocked
 }: {
   loadPage: (before?: string) => Promise<any>;
-  pageCount: number;
-  headPageCount?: number;
+  messages: EarlierMessage[];
+  nextCursor: string | null;
+  reach: 'newest' | 'oldest';
   world: PlayerWorld;
   channelId: number;
   blocked: ReadonlySet<number>;
-}): Promise<{
-  messages: EarlierMessage[];
-  pagesLoaded: number;
-  nextCursor: string | null;
-  headMessages: EarlierMessage[];
-  headNextCursor: string | null;
-}> {
-  const targetPages = Math.max(1, pageCount);
-  const headTarget = Math.min(
-    targetPages,
-    Math.max(1, headPageCount ?? targetPages)
-  );
+}): Promise<{ messages: EarlierMessage[]; nextCursor: string | null }> {
+  const target = messages[reach === 'newest' ? 0 : messages.length - 1];
+  const budget =
+    Math.ceil(messages.length / HISTORY_PAGE_SIZE) + HISTORY_CATCH_UP_PAGES;
   const pages: EarlierMessage[][] = [];
-  const headPages: EarlierMessage[][] = [];
-  const seenNextCursors = new Set<string>();
+  const seenCursors = new Set<string>();
   let cursor: string | undefined;
-  let nextCursor: string | null = null;
-  let headNextCursor: string | null = null;
-  let pagesLoaded = 0;
+  let last: EarlierMessage | undefined;
 
-  for (let i = 0; i < targetPages; i++) {
-    const data = await loadPage(cursor);
-    const page = playerHistoryPage(data, world, channelId, blocked);
+  while (pages.length < budget) {
+    const page = playerHistoryPage(
+      await loadPage(cursor),
+      world,
+      channelId,
+      blocked
+    );
     pages.push(page.messages);
-    pagesLoaded++;
-    nextCursor =
-      page.before && !seenNextCursors.has(page.before) ? page.before : null;
-    if (pagesLoaded <= headTarget) {
-      headPages.push(page.messages);
-      headNextCursor = nextCursor;
+    last = page.messages[page.messages.length - 1] || last;
+    if (!page.before || seenCursors.has(page.before)) {
+      return { messages: mergePlayerHistoryPages(pages, blocked), nextCursor: null };
     }
-    if (!nextCursor) break;
-    seenNextCursors.add(nextCursor);
-    cursor = nextCursor;
+    cursor = page.before;
+    seenCursors.add(cursor);
+    if (last && (!target || compareHistory(last, target) <= 0)) {
+      const floor = last;
+      const kept = messages.filter((row) => compareHistory(row, floor) < 0);
+      return {
+        messages: mergePlayerHistoryPages([...pages, kept], blocked),
+        nextCursor: kept.length ? nextCursor : cursor
+      };
+    }
   }
-
   return {
     messages: mergePlayerHistoryPages(pages, blocked),
-    pagesLoaded,
-    nextCursor,
-    headMessages: mergePlayerHistoryPages(headPages, blocked),
-    headNextCursor
+    nextCursor: cursor ?? null
   };
 }

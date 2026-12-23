@@ -49,7 +49,7 @@ export function readFrame(raw: unknown, id: number): WorldFrame | null {
   return { width, height, url };
 }
 
-function matchesWorld(world: PlayerWorld, landmarkId: unknown) {
+export function matchesWorld(world: PlayerWorld, landmarkId: unknown) {
   if (typeof landmarkId !== 'string' || !landmarkId) return false;
   return landmarkId.startsWith('firestar.') === (world === 'firestar');
 }

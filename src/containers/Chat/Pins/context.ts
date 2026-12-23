@@ -9,6 +9,11 @@ import type { ChatPinHistory, ChatPinSnapshot } from '~/helpers/chatPins';
  */
 export interface ChatPinHistoryView {
   captureScrollAnchor: () => void;
+  /**
+   * The live list does not show this message, because newer ones from the
+   * game are not all loaded yet. It opens in its own window instead.
+   */
+  isHeldBack: (messageId: number) => boolean;
 }
 
 /**

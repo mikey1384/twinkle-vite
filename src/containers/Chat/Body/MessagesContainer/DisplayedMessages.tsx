@@ -33,12 +33,21 @@ import {
   getChatMessageIdentity
 } from './newMessageIndicator';
 import LumineDialoguePhase from './LumineDialoguePhase';
-import PlayerHistoryTimeline from './PlayerHistoryTimeline';
+import PlayerHistoryRow, { historyRowClass } from './PlayerHistoryRow';
+import PlayerHistoryTop from './PlayerHistoryTop';
+import usePlayerFocusReveal, { playerFocusKey } from './usePlayerFocusReveal';
+import usePlayerHistory from './usePlayerHistory';
 import {
+  mergeTimeline,
+  newestGameMessages,
+  toGameEntry,
+  toRoomEntry
+} from '~/contexts/Chat/playerTimeline';
+import {
+  collectAtlasRegionOptions,
   getActivePlayerWorld,
   isSameGamePlace,
   matchesPlayerRegionFilter,
-  newestGameMessages,
   playerRegionLabel,
   type PlayerRegionOption
 } from '~/contexts/Chat/playerRooms';
@@ -272,18 +281,7 @@ export default function DisplayedMessages({
     } else {
       displayedMessagesObj = messagesObj;
     }
-    const result = [];
-    const dupe: Record<string, any> = {};
-    for (const messageId of displayedMessageIds) {
-      if (!dupe[messageId]) {
-        const message = displayedMessagesObj[messageId];
-        if (message) {
-          result.push(message);
-          dupe[messageId] = true;
-        }
-      }
-    }
-    return result;
+    return pickMessages(displayedMessageIds, displayedMessagesObj);
   }, [
     pins?.history,
     appliedTopicId,
@@ -297,8 +295,102 @@ export default function DisplayedMessages({
     searchedMessageIds
   ]);
 
+  const playerWorld = useMemo(
+    () =>
+      userId && !banned?.chat
+        ? getActivePlayerWorld(currentChannel, selectedChannelId)
+        : null,
+    [banned?.chat, currentChannel, selectedChannelId, userId]
+  );
   // An older game message opens on its own, like an older pinned message.
-  const playerFocus = pins?.playerHistory || null;
+  const playerFocus = (playerWorld && pins?.playerHistory) || null;
+  const liveGame = usePlayerHistory({
+    userId,
+    world: playerWorld,
+    channelId: selectedChannelId
+  });
+  const focusedGame = usePlayerHistory({
+    userId,
+    world: playerFocus && playerWorld,
+    channelId: selectedChannelId,
+    focus: playerFocus
+  });
+  const highlightedGameKey = usePlayerFocusReveal({
+    focus: playerFocus,
+    status: focusedGame.status,
+    rowsRef: MessagesDomRef,
+    onMissing: pins?.leaveHistory
+  });
+  // The room's own messages and the ones typed in the game, as one list. It
+  // is kept up while a pin, a search or a topic covers it.
+  const liveTimeline = useMemo(
+    () =>
+      playerWorld &&
+      mergeTimeline(
+        {
+          entries: pickMessages(messageIds, messagesObj).map(toRoomEntry),
+          hasOlder: messagesLoadMoreButton
+        },
+        {
+          entries: liveGame.messages.map((row) =>
+            toGameEntry(row, playerWorld, selectedChannelId)
+          ),
+          hasOlder: liveGame.status === 'loading' || !!liveGame.nextCursor
+        }
+      ),
+    [
+      liveGame.messages,
+      liveGame.nextCursor,
+      liveGame.status,
+      messageIds,
+      messagesLoadMoreButton,
+      messagesObj,
+      playerWorld,
+      selectedChannelId
+    ]
+  );
+  const focusedTimeline = useMemo(
+    () =>
+      playerFocus &&
+      playerWorld && {
+        entries: focusedGame.messages.map((row) =>
+          toGameEntry(row, playerWorld, selectedChannelId)
+        ),
+        behind: { room: false, game: !!focusedGame.nextCursor }
+      },
+    [
+      focusedGame.messages,
+      focusedGame.nextCursor,
+      playerFocus,
+      playerWorld,
+      selectedChannelId
+    ]
+  );
+  const liveTimelineShown =
+    !pins?.history &&
+    !isSearchActive &&
+    !subchannel?.id &&
+    selectedTab === 'all';
+  // An opened message shows over a search too, as an opened pin does.
+  const gameTimeline =
+    focusedTimeline || (liveTimelineShown ? liveTimeline : null);
+  const shownGame = playerFocus ? focusedGame : liveGame;
+  const roomEntries = useMemo(() => messages.map(toRoomEntry), [messages]);
+  const entries = gameTimeline?.entries || roomEntries;
+
+  useEffect(() => {
+    // A page that is loading must not shorten the list of regions.
+    if (playerWorld !== 'atlas' || liveGame.status === 'loading') return;
+    onObservedAtlasRegionsChange?.(
+      collectAtlasRegionOptions(liveGame.messages)
+    );
+  }, [
+    liveGame.messages,
+    liveGame.status,
+    onObservedAtlasRegionsChange,
+    playerWorld
+  ]);
+
   const wasPlayerFocus = useRef(false);
   useEffect(() => {
     if (playerFocus) onClearPlayerRegion?.();
@@ -325,7 +417,14 @@ export default function DisplayedMessages({
   useEffect(() => {
     if (!pins) return;
     const view = pins.historyView;
-    view.current = { captureScrollAnchor: capturePinScrollAnchor };
+    view.current = {
+      captureScrollAnchor: capturePinScrollAnchor,
+      isHeldBack: (messageId) =>
+        !!liveTimeline &&
+        !liveTimeline.entries.some(
+          ({ message, row }) => !row && Number(message.id) === messageId
+        )
+    };
     return () => {
       view.current = null;
     };
@@ -381,7 +480,8 @@ export default function DisplayedMessages({
   }:${isSearchActive ? 'search' : 'live'}`;
   const prevUnseenMessageScopeKeyRef = useRef(unseenMessageScopeKey);
   useEffect(() => {
-    const newestMessageId = getChatMessageIdentity(messages[0]);
+    const shown = entries.map((entry) => entry.message);
+    const newestMessageId = getChatMessageIdentity(shown[0]);
     if (prevUnseenMessageScopeKeyRef.current !== unseenMessageScopeKey) {
       prevUnseenMessageScopeKeyRef.current = unseenMessageScopeKey;
       prevNewestMessageIdRef.current = newestMessageId;
@@ -392,17 +492,16 @@ export default function DisplayedMessages({
     prevNewestMessageIdRef.current = newestMessageId;
     if (scrolledToBottomRef.current) return;
     const arrivedCount = countConfirmedRealtimeMessageArrivals({
-      messages,
+      messages: shown,
       previousNewestMessageId: prevNewestMessageId,
       viewerUserId: userId
     });
     if (arrivedCount > 0) {
       setUnseenMessageCount((count) => count + arrivedCount);
     }
-  }, [messages, unseenMessageScopeKey, userId]);
+  }, [entries, unseenMessageScopeKey, userId]);
 
   const loadMoreButtonShown = useMemo(() => {
-    if (playerFocus) return false;
     if (pins?.history) return pins.history.hasOlder;
     if (selectedTab === 'topic') {
       return isSearchActive
@@ -414,7 +513,6 @@ export default function DisplayedMessages({
     }
     return isSearchActive ? searchedLoadMoreButton : messagesLoadMoreButton;
   }, [
-    playerFocus,
     pins?.history,
     appliedTopicId,
     currentChannel.topicObj,
@@ -451,6 +549,12 @@ export default function DisplayedMessages({
     [currentChannel?.creatorId, selectedChannelId, userId]
   );
 
+  // The oldest loaded message, where the next older page has to join on.
+  const roomEdge = `${userId}:${selectedChannelId}:${subchannel?.id || 0}:${
+    messages[messages.length - 1]?.id || 0
+  }`;
+  const roomEdgeRef = useRef(roomEdge);
+  roomEdgeRef.current = roomEdge;
   const handleLoadMore = useCallback(async () => {
     if (pins?.history) {
       await handleLoadPinHistory('older');
@@ -513,6 +617,9 @@ export default function DisplayedMessages({
             channelId: selectedChannelId,
             subchannelId: subchannel?.id
           });
+        // The chat was read again in the meantime, or another one or another
+        // account is open. This page no longer follows what is loaded.
+        if (roomEdgeRef.current !== roomEdge) return;
         onLoadMoreMessages({
           messageIds,
           messagesObj,
@@ -557,6 +664,15 @@ export default function DisplayedMessages({
     userId,
     subchannel?.id
   ]);
+
+  // A game's chat loads whichever of its two sources ends the list.
+  const olderShown = gameTimeline
+    ? gameTimeline.behind.room || gameTimeline.behind.game
+    : loadMoreButtonShown;
+  function handleLoadOlder() {
+    if (!gameTimeline || gameTimeline.behind.room) void handleLoadMore();
+    if (gameTimeline?.behind.game) shownGame.loadEarlier();
+  }
 
   const handleLoadMoreRecentMessages = useCallback(async () => {
     if (messages.length === 0) return;
@@ -727,7 +843,7 @@ export default function DisplayedMessages({
 
       const distanceFromTop = scrollHeight - offsetHeight + scrollTop;
       if (distanceFromTop < 3) {
-        handleLoadMore();
+        handleLoadOlder();
       }
 
       // A detached pin window that already reaches the latest messages hands
@@ -872,59 +988,21 @@ export default function DisplayedMessages({
     [onSetSubjectMsgsModalShown]
   );
 
-  const playerWorld = useMemo(
-    () =>
-      userId && !banned?.chat
-        ? getActivePlayerWorld(currentChannel, selectedChannelId)
-        : null,
-    [banned?.chat, currentChannel, selectedChannelId, userId]
-  );
-
-  const visibleMessages = useMemo(() => {
-    if (playerFocus && playerWorld) return [];
-    if (!playerWorld || !selectedPlayerRegion || pins?.history || isSearchActive) {
-      return messages;
-    }
-    return messages.filter((message) =>
+  const visibleEntries = useMemo(() => {
+    if (!gameTimeline || !selectedPlayerRegion || playerFocus) return entries;
+    return entries.filter(({ message }) =>
       matchesPlayerRegionFilter(
         getMessageWorldOrigin(message?.settings)?.landmarkId,
         selectedPlayerRegion
       )
     );
-  }, [
-    isSearchActive,
-    messages,
-    pins?.history,
-    playerFocus,
-    playerWorld,
-    selectedPlayerRegion
-  ]);
+  }, [entries, gameTimeline, playerFocus, selectedPlayerRegion]);
 
-  // Only the live room knows a player's newest message: a pin, a search or a
+  // Only the live chat knows a player's newest message: a pin, a search or a
   // topic shows a part of it, and a region filter can hide a newer one.
-  const newestGame = useMemo(
-    () =>
-      newestGameMessages(
-        pins?.history ||
-          isSearchActive ||
-          subchannel?.id ||
-          selectedTab !== 'all'
-          ? []
-          : messages
-      ),
-    [isSearchActive, messages, pins?.history, selectedTab, subchannel?.id]
-  );
-
-  const showInlinePlayerHistory = Boolean(
-    playerWorld &&
-      !pageLoading &&
-      // An opened message shows over a search too, as an opened pin does.
-      (playerFocus ||
-        (!pins?.history &&
-          !isSearchActive &&
-          !subchannel?.id &&
-          selectedTab === 'all' &&
-          !loadMoreButtonShown))
+  const newestGameKeys = useMemo(
+    () => newestGameMessages(liveTimelineShown && !playerFocus ? entries : []),
+    [entries, liveTimelineShown, playerFocus]
   );
 
   const activeRegionLabel =
@@ -1035,7 +1113,60 @@ export default function DisplayedMessages({
                 !pins?.history && !isSearchActive && !subchannel?.id
               }
             />
-            {visibleMessages.map((message, index) => {
+            {visibleEntries.map((entry, index) => {
+              const { key, message, row } = entry;
+              const previous = visibleEntries[index + 1]?.message;
+              const next = visibleEntries[index - 1]?.message;
+              const isGrouped =
+                !isSearchActive &&
+                canGroupChatMessages(previous, message, {
+                  previousProjectMeta: projectChannelChat?.messagesById.get(
+                    Number(previous?.id || 0)
+                  )?.meta,
+                  currentProjectMeta: projectChannelChat?.messagesById.get(
+                    Number(message?.id || 0)
+                  )?.meta
+                });
+              const samePlace = isSameGamePlace(
+                message?.settings,
+                previous?.settings
+              );
+              if (row && playerWorld) {
+                return (
+                  <article
+                    key={key}
+                    ref={(ref) => {
+                      MessagesDomRef.current[key] = ref;
+                    }}
+                    tabIndex={
+                      playerFocus && key === playerFocusKey(playerFocus)
+                        ? -1
+                        : undefined
+                    }
+                    data-player-history-key={key}
+                    data-message-grouped={isGrouped}
+                    aria-label={`Message from ${row.username}`}
+                    className={historyRowClass}
+                    style={
+                      highlightedGameKey === key
+                        ? { background: 'var(--tw-accent-tint, #eaf3fe)' }
+                        : undefined
+                    }
+                  >
+                    <PlayerHistoryRow
+                      row={row}
+                      settings={message.settings}
+                      userId={userId}
+                      world={playerWorld}
+                      channelId={selectedChannelId}
+                      displayedThemeColor={displayedThemeColor}
+                      isGrouped={isGrouped}
+                      samePlace={samePlace}
+                      canJoin={newestGameKeys.has(key)}
+                    />
+                  </article>
+                );
+              }
               return message.id || message.tempMessageId ? (
                 <div
                   tabIndex={
@@ -1067,7 +1198,7 @@ export default function DisplayedMessages({
                     event.preventDefault();
                     event.stopPropagation();
                   }}
-                  key={message.id || message.tempMessageId}
+                  key={key}
                   ref={(ref) => {
                     MessagesDomRef.current[
                       message.id || message.tempMessageId
@@ -1075,37 +1206,14 @@ export default function DisplayedMessages({
                   }}
                 >
                   <Message
-                    groupWithPrevious={
-                      !isSearchActive &&
-                      canGroupChatMessages(visibleMessages[index + 1], message, {
-                        previousProjectMeta: projectChannelChat?.messagesById.get(
-                          Number(visibleMessages[index + 1]?.id || 0)
-                        )?.meta,
-                        currentProjectMeta: projectChannelChat?.messagesById.get(
-                          Number(message?.id || 0)
-                        )?.meta
-                      })
-                    }
-                    samePlace={isSameGamePlace(
-                      message?.settings,
-                      visibleMessages[index + 1]?.settings
-                    )}
-                    canJoinSender={newestGame.messageIds.has(message.id)}
+                    groupWithPrevious={isGrouped}
+                    samePlace={samePlace}
+                    canJoinSender={newestGameKeys.has(key)}
                     nextMessageHasTopic={
-                      index !== 0
-                        ? !!(
-                            visibleMessages[index - 1]?.subjectId ||
-                            visibleMessages[index - 1]?.isSubject
-                          )
-                        : false
+                      !!(next?.subjectId || next?.isSubject)
                     }
                     prevMessageHasTopic={
-                      index !== visibleMessages.length - 1
-                        ? !!(
-                            visibleMessages[index + 1]?.subjectId ||
-                            visibleMessages[index + 1]?.isSubject
-                          )
-                        : false
+                      !!(previous?.subjectId || previous?.isSubject)
                     }
                     channelId={selectedChannelId}
                     isChessCountdownActive={isChessCountdownActive}
@@ -1157,52 +1265,52 @@ export default function DisplayedMessages({
                 </div>
               ) : null;
             })}
-            {!pageLoading &&
-              (loadMoreButtonShown ? (
-                <div>
-                  <div style={{ width: '100%', height: '1rem' }} />
-                  <div
-                    style={{
-                      marginBottom: '1rem',
-                      display: 'flex',
-                      justifyContent: 'center',
-                      width: '100%'
-                    }}
-                  >
-                    <LoadMoreButton
-                      filled
-                      color={loadMoreButtonColor}
-                      label={pins?.history ? 'Older messages' : undefined}
-                      loading={
-                        pins?.history ? pins.historyLoading : loadingMore
-                      }
-                      onClick={handleLoadMore}
-                    />
-                  </div>
+            {gameTimeline && shownGame.status === 'loading' ? (
+              <MessagesSkeleton />
+            ) : olderShown ? (
+              <div>
+                <div style={{ width: '100%', height: '1rem' }} />
+                <div
+                  style={{
+                    marginBottom: '1rem',
+                    display: 'flex',
+                    justifyContent: 'center',
+                    width: '100%'
+                  }}
+                >
+                  <LoadMoreButton
+                    filled
+                    color={loadMoreButtonColor}
+                    label={pins?.history ? 'Older messages' : undefined}
+                    loading={
+                      pins?.history
+                        ? pins.historyLoading
+                        : loadingMore ||
+                          (!!gameTimeline && shownGame.loadingMore)
+                    }
+                    onClick={handleLoadOlder}
+                  />
                 </div>
-              ) : showInlinePlayerHistory && playerWorld ? (
-                <PlayerHistoryTimeline
-                  key={`${userId}:${selectedChannelId}:${playerWorld}:${playerFocus?.key || 0}`}
-                  userId={userId}
-                  world={playerWorld}
-                  channelId={selectedChannelId}
-                  hasLiveMessages={visibleMessages.length > 0}
-                  roomSenderIds={newestGame.senderIds}
-                  displayedThemeColor={displayedThemeColor}
-                  focus={playerFocus}
-                  onFocusMissing={pins?.leaveHistory}
-                  selectedRegion={playerFocus ? '' : selectedPlayerRegion}
-                  onClearRegionFilter={onClearPlayerRegion}
-                  onObservedRegionsChange={onObservedAtlasRegionsChange}
-                />
-              ) : (
-                <div style={{ paddingTop: '20rem' }} />
-              ))}
-            {!pageLoading &&
-              playerWorld &&
+              </div>
+            ) : !gameTimeline ? (
+              <div style={{ paddingTop: '20rem' }} />
+            ) : null}
+            {gameTimeline && playerWorld && shownGame.status !== 'loading' && (
+              <PlayerHistoryTop
+                world={playerWorld}
+                history={shownGame}
+                hasOlder={olderShown}
+                isEmpty={visibleEntries.length === 0}
+                selectedRegion={playerFocus ? '' : selectedPlayerRegion}
+                onRetry={shownGame.retry}
+                onClearRegionFilter={onClearPlayerRegion}
+              />
+            )}
+            {gameTimeline &&
+              shownGame.status !== 'loading' &&
               selectedPlayerRegion &&
-              loadMoreButtonShown &&
-              visibleMessages.length === 0 && (
+              olderShown &&
+              visibleEntries.length === 0 && (
                 <div
                   role="status"
                   className={css`
@@ -1313,4 +1421,14 @@ export default function DisplayedMessages({
       messageId
     });
   }
+}
+
+// Newest first, as stored. A message that is listed twice shows once.
+function pickMessages(
+  messageIds: readonly any[],
+  messagesObj: Record<string, any>
+): any[] {
+  return [...new Set(messageIds)]
+    .map((messageId) => messagesObj[messageId])
+    .filter(Boolean);
 }

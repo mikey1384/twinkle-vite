@@ -78,7 +78,7 @@ test('unseen count is diffed from the newest edge and reset at exact UI scopes',
   // newest message id and must ignore my own and non-realtime messages.
   const countEffect =
     displayedMessagesSource.match(
-      /const prevNewestMessageIdRef[\s\S]*?\[messages, unseenMessageScopeKey, userId\]\);/
+      /const prevNewestMessageIdRef[\s\S]*?\[entries, unseenMessageScopeKey, userId\]\);/
     )?.[0] || '';
   assert.match(countEffect, /countConfirmedRealtimeMessageArrivals/);
   assert.match(countEffect, /scrolledToBottomRef\.current\) return;/);

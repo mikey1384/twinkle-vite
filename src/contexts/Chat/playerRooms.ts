@@ -219,28 +219,6 @@ export function playerRegionLabel(
   return humanizeLandmarkSlug(cleanId);
 }
 
-// Someone live in the game can be joined from their newest game message only.
-// What they typed on the website or have not finished sending does not count.
-// Newest message first.
-export function newestGameMessages(messages: readonly any[]) {
-  const messageIds = new Set<number>();
-  const senderIds = new Set<number>();
-  for (const message of messages) {
-    const senderId = Number(message?.userId || 0);
-    if (
-      !senderId ||
-      senderIds.has(senderId) ||
-      !Number.isSafeInteger(message.id) ||
-      message.id <= 0 ||
-      getMessageWorldOrigin(message.settings)?.buildId !== WORLD_ORIGIN_BUILD_ID
-    )
-      continue;
-    senderIds.add(senderId);
-    messageIds.add(message.id);
-  }
-  return { messageIds, senderIds };
-}
-
 // Both messages were sent from the game, and from the same place in it.
 export function isSameGamePlace(settings: unknown, previous: unknown) {
   const origin = getMessageWorldOrigin(settings);
