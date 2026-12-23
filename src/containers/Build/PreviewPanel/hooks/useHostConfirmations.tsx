@@ -1,4 +1,9 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState
+} from 'react';
 import { css } from '@emotion/css';
 import {
   getImageModelLabel,
@@ -7,6 +12,7 @@ import {
 import { useAppContext } from '~/contexts';
 import useConfirmModal from '~/components/Modals/hooks/useConfirmModal';
 import useCoinConfirm, {
+  isFullscreen,
   leaveFullscreenAndPointerLock,
   makeInert
 } from '~/components/Build/Coins/useCoinConfirm';
@@ -382,19 +388,51 @@ export default function useHostConfirmations({
   const [appChatReport, setAppChatReport] =
     useState<AppChatReportRequest | null>(null);
   const appChatReportOpenRef = useRef(false);
+  const appChatReportClosedAtRef = useRef(0);
+  const appChatReportTimesRef = useRef<number[]>([]);
   const requestAppChatReportRef = useRef<
     ((request: AppChatReportRequest) => boolean) | null
   >(null);
   requestAppChatReportRef.current = (request) => {
     if (appChatReportOpenRef.current) return false;
+    // An app can't keep putting the window back: a short pause after it
+    // closes, and only so many a minute.
+    const now = Date.now();
+    const recent = appChatReportTimesRef.current.filter(
+      (time) => now - time < 60_000
+    );
+    if (now - appChatReportClosedAtRef.current < 800 || recent.length >= 8) {
+      return false;
+    }
+    appChatReportTimesRef.current = [...recent, now];
     appChatReportOpenRef.current = true;
-    leaveFullscreenAndPointerLock(document);
     setAppChatReport(request);
     return true;
   };
-  useEffect(() => {
+  function closeAppChatReport() {
+    appChatReportOpenRef.current = false;
+    appChatReportClosedAtRef.current = Date.now();
+    setAppChatReport(null);
+  }
+  // Same as the website's other windows over an app (useAppLinkConfirm): leave
+  // fullscreen, and close if the app takes it back and would hide the window.
+  useLayoutEffect(() => {
     if (!appChatReport) return;
-    return makeInert(previewRootRef.current);
+    const doc = document;
+    leaveFullscreenAndPointerLock(doc);
+    const releaseFrame = makeInert(previewRootRef.current);
+    const closeIfHidden = () => {
+      if (isFullscreen(doc)) closeAppChatReport();
+    };
+    const stillFullscreen = window.setTimeout(closeIfHidden, 1500);
+    doc.addEventListener('fullscreenchange', closeIfHidden);
+    doc.addEventListener('webkitfullscreenchange', closeIfHidden);
+    return () => {
+      window.clearTimeout(stillFullscreen);
+      doc.removeEventListener('fullscreenchange', closeIfHidden);
+      doc.removeEventListener('webkitfullscreenchange', closeIfHidden);
+      releaseFrame();
+    };
   }, [appChatReport, previewRootRef]);
   useEffect(
     () => () => {
@@ -411,10 +449,7 @@ export default function useHostConfirmations({
         appReport={appChatReport}
         reportedUser={{ id: 0, username: appChatReport.username }}
         canBlock={!isLiteHost}
-        onHide={() => {
-          appChatReportOpenRef.current = false;
-          setAppChatReport(null);
-        }}
+        onHide={closeAppChatReport}
       />
     ) : null}
     {imageGenerationConfirmModal}

@@ -93,6 +93,7 @@ export default function ReportMessageModal({
   const reportedUser = confirmedUser || givenUser;
   const reportedName = reportedUser.username || 'The other player';
   const [includeScreenshot, setIncludeScreenshot] = useState(true);
+  const [screenshotBroken, setScreenshotBroken] = useState(false);
   const groupName = useId();
   const noteId = useId();
   const doneButtonRef = useRef<HTMLButtonElement>(null);
@@ -123,6 +124,8 @@ export default function ReportMessageModal({
         title={sent ? 'Report sent' : `Report this ${subjectLabel}`}
         size="sm"
         closeOnBackdropClick={!submitting}
+        closeOnEscape={!submitting}
+        showCloseButton={!submitting}
         footer={
           sent ? (
             <>
@@ -148,6 +151,7 @@ export default function ReportMessageModal({
               <Button
                 variant="ghost"
                 style={{ marginRight: '0.7rem' }}
+                disabled={submitting}
                 onClick={onHide}
               >
                 Cancel
@@ -179,13 +183,13 @@ export default function ReportMessageModal({
               if (reason && !submitting) handleSubmit();
             }}
           >
-            {appReport && (
+            {appReport?.text.trim() && (
               <blockquote className={quoteClass}>
                 <b>{reportedName}</b>
                 <span>{appReport.text}</span>
               </blockquote>
             )}
-            {appReport?.screenshot && (
+            {appReport?.screenshot && !screenshotBroken && (
               <label className={screenshotClass}>
                 <input
                   type="checkbox"
@@ -194,7 +198,11 @@ export default function ReportMessageModal({
                     setIncludeScreenshot(event.target.checked)
                   }
                 />
-                <img src={appReport.screenshot} alt="Your game screen" />
+                <img
+                  src={appReport.screenshot}
+                  alt="Your game screen"
+                  onError={() => setScreenshotBroken(true)}
+                />
                 <span>
                   <span className="label">Send this screenshot too</span>
                   <span className="hint">Only our safety team can see it.</span>
@@ -265,7 +273,7 @@ export default function ReportMessageModal({
         const result = await appReport.send({
           reason,
           note: note.trim() || undefined,
-          includeScreenshot
+          includeScreenshot: includeScreenshot && !screenshotBroken
         });
         if (result?.reported) setConfirmedUser(result.reported);
       } else if (subject === 'notice') {
@@ -292,7 +300,7 @@ export default function ReportMessageModal({
       setSent(true);
     } catch (submitError: any) {
       setError(
-        submitError?.message && submitError.status !== 500
+        submitError?.message && !(submitError.status >= 500)
           ? submitError.message
           : 'The report couldn’t be sent. Please try again.'
       );

@@ -1,7 +1,8 @@
 // Twinkle.chat.reportMessage / Twinkle.minecraft.reportChat: what an app may
 // hand the website's report window. The app names a message; the server looks
 // it up and keeps its own copy.
-const SCREENSHOT_MAX_CHARS = 4 * 1024 * 1024 * 1.37;
+// 4 MB of picture as base64, plus the data URL's own prefix
+const SCREENSHOT_MAX_CHARS = Math.ceil((4 * 1024 * 1024) / 3) * 4 + 23;
 
 export type AppChatReportTarget =
   | { source: 'app'; roomKey: string; messageId: number }
@@ -22,13 +23,13 @@ export interface AppChatReportRequest {
 export function parseAppChatReportTarget(payload: any): AppChatReportTarget {
   if (payload?.source === 'minecraft') {
     const seq = Number(payload.seq);
-    const at = String(payload.at || '');
+    const at = String(payload.at || '').trim();
     if (Number.isSafeInteger(seq) && seq > 0 && Number.isFinite(Date.parse(at))) {
       return { source: 'minecraft', seq, at };
     }
   } else {
     const messageId = Number(payload?.messageId);
-    const roomKey = String(payload?.roomKey || '');
+    const roomKey = String(payload?.roomKey || '').trim();
     if (Number.isSafeInteger(messageId) && messageId > 0 && roomKey) {
       return { source: 'app', roomKey, messageId };
     }

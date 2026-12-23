@@ -6627,8 +6627,22 @@ export function useHostBridge({
           // never told whether one was sent.
           case 'chat:report-message': {
             const target = parseAppChatReportTarget(payload);
-            if (!getViewerInfo(previewAuth).isLoggedIn) {
-              throw new Error('Sign in to report a message');
+            // Only from the member's own tap, never during a capture or while
+            // an AI helper drives the app, and never over another window.
+            if (
+              !previewHostVisibleRef.current ||
+              captureScratchStore ||
+              appMcpControlsThisTab() ||
+              modalStack.getOpenCount() > 0 ||
+              navigator.userActivation?.isActive === false
+            ) {
+              response = { opened: false };
+              break;
+            }
+            if (isGuestViewerActive(previewAuth)) {
+              triggerGuestRestriction(previewAuth, {
+                message: 'Sign in to report a message'
+              });
             }
             const buildId = activeBuild.id;
             const screenshot = checkedAppReportScreenshot(payload?.screenshot);
@@ -6638,22 +6652,29 @@ export function useHostBridge({
                   username: String(payload?.username || '').slice(0, 40),
                   text: String(payload?.text || '').slice(0, 300),
                   screenshot,
-                  send: async ({ reason, note, includeScreenshot }) =>
-                    requestRefs.reportBuildChatMessageRef.current({
-                      buildId,
-                      target,
-                      reason,
-                      note,
-                      screenshot: includeScreenshot ? screenshot : undefined,
-                      token: await ensureBuildApiToken(
-                        [
-                          target.source === 'minecraft'
-                            ? 'content:read'
-                            : 'chat:read'
-                        ],
-                        previewAuth
-                      )
-                    })
+                  send: async ({ reason, note, includeScreenshot }) => {
+                    const token = await ensureBuildApiToken(
+                      [
+                        target.source === 'minecraft'
+                          ? 'content:read'
+                          : 'chat:read'
+                      ],
+                      previewAuth
+                    );
+                    const report = { buildId, target, reason, note, token };
+                    const reportMessage =
+                      requestRefs.reportBuildChatMessageRef.current;
+                    if (!includeScreenshot || !screenshot) {
+                      return reportMessage(report);
+                    }
+                    try {
+                      return await reportMessage({ ...report, screenshot });
+                    } catch (error: any) {
+                      // a picture that is too big must not lose the report
+                      if (error?.status !== 413) throw error;
+                      return reportMessage(report);
+                    }
+                  }
                 })
               )
             };

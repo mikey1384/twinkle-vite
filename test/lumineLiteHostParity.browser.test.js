@@ -446,13 +446,30 @@ test('an app opens the report window and only the member’s Send files it', { t
       await page.addScriptTag({ content: script });
       const frame = await (await page.waitForSelector('#app')).contentFrame();
       await frame.waitForFunction(() => window.done === true, null, { timeout: 20000 });
-      const report = (payload) => frame.evaluate((p) => call('chat:report-message', p), payload);
+      // like the game: the call comes out of the member's own tap
+      const report = async (payload) => {
+        await frame.evaluate((p) => {
+          window.answer = null;
+          document.documentElement.onclick = () => call('chat:report-message', p).then((a) => (window.answer = a));
+        }, payload);
+        await page.mouse.click(5, 5);
+        await frame.waitForFunction(() => window.answer, null, { timeout: 5000 });
+        return frame.evaluate(() => window.answer);
+      };
+      // no tap, no window (Playwright's own calls count as a tap, so say there was none)
+      await page.evaluate(() => Object.defineProperty(navigator, 'userActivation', { configurable: true, value: { isActive: false } }));
+      assert.deepEqual(
+        await frame.evaluate(() => call('chat:report-message', { roomKey: 'ocean', messageId: 1 })),
+        { payload: { opened: false } }
+      );
+      await page.evaluate(() => delete navigator.userActivation);
       const sent = () => page.evaluate(() => window.__calls.filter((c) => c.method === 'reportBuildChatMessage'));
 
       assert.match((await report({ messageId: 0 })).error, /Choose a message/);
       const message = { roomKey: 'ocean', messageId: 1564, username: 'Cara', text: 'this is a mean test message', screenshot: picture };
       assert.deepEqual(await report(message), { payload: { opened: true } });
-      assert.deepEqual(await report(message), { payload: { opened: false } });
+      // a second call while it is open changes nothing
+      assert.deepEqual(await frame.evaluate((p) => call('chat:report-message', p), message), { payload: { opened: false } });
       const send = page.getByRole('button', { name: /Send report/ });
       await send.waitFor();
       await page.waitForTimeout(400);
@@ -471,6 +488,10 @@ test('an app opens the report window and only the member’s Send files it', { t
       // Block needs the member's own session: never on an app's own address
       assert.equal(await page.getByRole('button', { name: /^Block/ }).count(), host === 'lite' ? 0 : 1);
       await page.getByRole('button', { name: /^(Done|Close)$/ }).first().click();
+
+      // it can't be put straight back
+      assert.deepEqual(await frame.evaluate((p) => call('chat:report-message', p), message), { payload: { opened: false } });
+      await page.waitForTimeout(900);
 
       // Twinkle World's chat, with the picture left out
       await report({ source: 'minecraft', seq: 9, at: '2026-12-23T12:00:00.000Z', username: 'Steve', text: 'x', screenshot: picture });
