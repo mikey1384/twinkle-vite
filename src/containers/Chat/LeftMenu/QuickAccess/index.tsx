@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import Icon from '~/components/Icon';
 import { useAppContext, useChatContext, useKeyContext } from '~/contexts';
 import { useNavigate } from 'react-router-dom';
@@ -39,6 +39,14 @@ export default function ChatQuickAccess() {
   const [atEnd, setAtEnd] = useState(false);
   const facesRef = useRef<HTMLDivElement>(null);
   const navigate = useNavigate();
+
+  useEffect(() => {
+    const faces = facesRef.current;
+    if (!faces) return;
+    const observer = new ResizeObserver(() => setAtEnd(isScrolledToEnd(faces)));
+    observer.observe(faces);
+    return () => observer.disconnect();
+  }, [partners.length]);
 
   return (
     <>
@@ -104,16 +112,16 @@ export default function ChatQuickAccess() {
   function handleScroll() {
     const faces = facesRef.current;
     if (!faces) return;
-    setAtEnd(
-      faces.scrollWidth > faces.clientWidth &&
-        faces.scrollLeft + faces.clientWidth >= faces.scrollWidth - 2
-    );
+    setAtEnd(isScrolledToEnd(faces));
   }
 
   function handleShowMore() {
     const faces = facesRef.current;
-    faces?.scrollTo({
-      left: atEnd ? 0 : faces.scrollLeft + faces.clientWidth,
+    if (!faces) return;
+    // measured now: the row can resize or change without scrolling
+    const isAtEnd = isScrolledToEnd(faces);
+    faces.scrollTo({
+      left: isAtEnd ? 0 : faces.scrollLeft + faces.clientWidth,
       behavior: 'smooth'
     });
   }
@@ -155,3 +163,10 @@ export default function ChatQuickAccess() {
 }
 
 const EMPTY_PARTNERS: ChatQuickAccessPartner[] = [];
+
+function isScrolledToEnd(faces: HTMLDivElement) {
+  return (
+    faces.scrollWidth > faces.clientWidth &&
+    faces.scrollLeft + faces.clientWidth >= faces.scrollWidth - 2
+  );
+}

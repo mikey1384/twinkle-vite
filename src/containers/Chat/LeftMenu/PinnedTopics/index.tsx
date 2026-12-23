@@ -74,6 +74,7 @@ function PinnedTopics({
   canAddTopic,
   canShowMore,
   isHomeShown,
+  isTeamChat,
   selectedTab,
   selectedTopicId,
   onSetTopicSelectorModalShown,
@@ -88,6 +89,7 @@ function PinnedTopics({
   canAddTopic: boolean;
   canShowMore: boolean;
   isHomeShown: boolean;
+  isTeamChat: boolean;
   selectedTopicId: number;
   onSetTopicSelectorModalShown: (v: boolean) => void;
   pathId: string;
@@ -270,6 +272,26 @@ function PinnedTopics({
                 {lastTopic.content}
               </TopicItem>
             )}
+            {/* a team chat has no topic window: every used topic is a row */}
+            {isTeamChat &&
+              additionalTopics.map((topic) => (
+                <TopicItem
+                  key={topic.subjectId || topic.id}
+                  icon="comments"
+                  isSelected={
+                    selectedTab === 'topic' &&
+                    selectedTopicId === (topic.subjectId || topic.id)
+                  }
+                  onClick={() =>
+                    handleTopicNavClick(topic.subjectId || topic.id)
+                  }
+                  onIntent={() =>
+                    handleTopicIntent(topic.subjectId || topic.id)
+                  }
+                >
+                  {topic.content}
+                </TopicItem>
+              ))}
           </div>
         )}
         {additionalTopics.length > 0 && canShowMore && (

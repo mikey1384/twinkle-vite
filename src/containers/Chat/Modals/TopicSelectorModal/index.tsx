@@ -310,7 +310,7 @@ export default function TopicSelectorModal({
             isAIChannel={isAIChannel}
             isTwoPeopleChat={isTwoPeopleChat}
             maxTopicLength={maxTopicLength}
-            searchedTopics={searchedTopics.filter(isListed)}
+            searchedTopics={searchedTopics}
             onHide={onHide}
             onSelectTopic={onSelectTopic}
             pinnedTopicIds={pinnedTopicIds}

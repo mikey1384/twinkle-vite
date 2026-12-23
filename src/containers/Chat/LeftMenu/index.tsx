@@ -252,6 +252,7 @@ export default function LeftMenu({
                   isAIChat={isAIChat}
                   canAddTopic={canAddTopic}
                   canShowMore={!isOwner && !isAIChat && !isTeamChat}
+                  isTeamChat={isTeamChat}
                   isHomeShown={!subchannelsShown && topicNavigation.isVisible}
                   onSetTopicSelectorModalShown={onSetTopicSelectorModalShown}
                   pathId={String(currentChannel?.pathId)}

@@ -36,6 +36,7 @@ const scrollingFaces = `
     overflow-x: auto;
     overflow-y: hidden;
     scroll-snap-type: x mandatory;
+    scroll-padding-inline: 0;
     scrollbar-width: none;
     &::-webkit-scrollbar { display: none; }
   }
@@ -138,7 +139,8 @@ export const quickAccessClass = css`
     .quick-access-gear {
       width: 100%;
       min-width: 0;
-      height: 44px;
+      /* on wide screens the circles outgrow 44px */
+      height: max(44px, calc(var(--circle) + 6px));
     }
     .quick-access-gear {
       grid-column: -2;

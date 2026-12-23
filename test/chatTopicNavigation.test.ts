@@ -95,3 +95,26 @@ test('the topic bar skips an unused Welcome! topic', () => {
   assert.equal(getHeaderTopicId({ featuredTopicId: 2, lastTopicId: 1, topicObj }), 2);
   assert.equal(getHeaderTopicId({ selectedTab: 'topic', selectedTopicId: 1, topicObj }), 1);
 });
+
+test('used topics stay in the menu when the featured one is an unused Welcome!', () => {
+  const topicObj = {
+    1: { id: 1, content: 'Welcome!', hasMessages: false },
+    2: { id: 2, content: 'Boss ideas' },
+    3: { id: 3, content: 'New music' },
+    undefined: { messageIds: [5] }
+  };
+  for (const isTeamChat of [false, true]) {
+    const nav = getTopicNavigation({ featuredTopicId: 1, isTeamChat, topicObj });
+    assert.equal(nav.isVisible, true);
+    assert.equal(nav.lastTopic?.id, 3);
+    assert.deepEqual(nav.additionalTopics.map(({ id }: any) => id), [2]);
+  }
+});
+
+test('an entry without a title never becomes a menu row', () => {
+  for (const key of ['undefined', '0']) {
+    const nav = getTopicNavigation({ isTeamChat: true, topicObj: { [key]: { messageIds: [5] } } });
+    assert.equal(nav.isVisible, false);
+    assert.deepEqual(nav.additionalTopics, []);
+  }
+});

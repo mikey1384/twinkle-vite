@@ -72,8 +72,13 @@ export function getTopicNavigation({
     )
   );
   const pinnedIds = pinnedTopicIds || [];
-  const topicKeys = Object.keys(topics).filter((key) => key !== 'null');
-  const latestTopic = topics[topicKeys[topicKeys.length - 1]];
+  // posting outside a topic can leave an entry without a title
+  const topicKeys = Object.keys(topics).filter(
+    (key) => key !== 'null' && topics[key]?.content
+  );
+  const latestTopic = topicKeys.length
+    ? topics[topicKeys[topicKeys.length - 1]]
+    : null;
   const featuredTopic = featuredTopicId
     ? topics[featuredTopicId] || null
     : latestTopic?.content
@@ -86,19 +91,26 @@ export function getTopicNavigation({
       (topic) =>
         !!topic && (topic.subjectId || topic.id) !== appliedFeaturedTopicId
     );
-  const lastTopic =
+  const openedTopic =
     lastTopicId &&
     lastTopicId !== appliedFeaturedTopicId &&
     !pinnedIds.includes(lastTopicId)
       ? topics[lastTopicId] || null
       : null;
+  // When the featured topic is an unused Welcome!, the newest topic stands in,
+  // so the menu never hides topics people do use.
+  const lastTopic =
+    openedTopic ||
+    (!featuredTopic && !pinnedTopics.length && latestTopic) ||
+    null;
+  const shownLastTopicId = lastTopic?.subjectId || lastTopic?.id;
   const additionalTopics = Object.values(topics).filter((topic) => {
-    if (!topic) return false;
+    if (!topic?.content) return false;
     const topicId = topic.subjectId || topic.id;
     return (
       !pinnedIds.includes(topicId) &&
       topicId !== appliedFeaturedTopicId &&
-      topicId !== lastTopicId
+      topicId !== shownLastTopicId
     );
   });
 
