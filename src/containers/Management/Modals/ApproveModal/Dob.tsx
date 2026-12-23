@@ -1,13 +1,17 @@
 import React from 'react';
 import { Color } from '~/constants/css';
 import { getAge } from '~/helpers';
+import SignupReasonAnswer from '~/components/SignupReasonAnswer';
+import type { SignupReason } from '~/helpers/signupReason';
 
 export default function Dob({
   username,
-  content
+  content,
+  signupReason
 }: {
   username: string;
   content: string;
+  signupReason?: SignupReason | null;
 }) {
   return (
     <div>
@@ -27,6 +31,7 @@ export default function Dob({
           lineHeight: 1.7
         }}
       >
+        <SignupReasonAnswer reason={signupReason} />
         <p
           style={{
             color: Color.black(),

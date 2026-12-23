@@ -30,6 +30,7 @@ import { getErrorMessage } from '~/helpers/errorMessageHelpers';
 import { setAnalyticsUser, trackEvent } from '~/helpers/analytics';
 import { borderRadius } from '~/constants/css';
 import { clearGuardianConsent, clearSignupInvite } from '~/helpers/signupPasses';
+import type { SignupReason } from '~/helpers/signupReason';
 import {
   clearAmbassadorAttribution,
   getStoredAmbassadorAttribution,
@@ -88,6 +89,7 @@ export default function MainForm({
   birthYear,
   birthMonth,
   birthDate,
+  signupReason,
   guardianConsent,
   userType
 }: {
@@ -131,6 +133,7 @@ export default function MainForm({
   birthYear?: number;
   birthMonth?: number;
   birthDate?: string;
+  signupReason?: SignupReason;
   guardianConsent?: { consentId: number; secret: string };
   userType: string;
 }) {
@@ -613,6 +616,7 @@ export default function MainForm({
         birthYear,
         birthMonth,
         birthDate,
+        signupReason,
         guardianConsent,
         referralBuildId: getReferralBuildId(),
         userType,

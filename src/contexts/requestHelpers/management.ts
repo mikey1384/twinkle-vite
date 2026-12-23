@@ -1,3 +1,4 @@
+import type { SignupReason } from '~/helpers/signupReason';
 import request from './axiosInstance';
 import URL from '~/constants/URL';
 import { RequestHelpers } from '~/types';
@@ -982,12 +983,13 @@ export default function managementRequestHelpers({
     async checkDobApprovalSubmission() {
       try {
         const {
-          data: { isSubmitted, content, status }
+          data: { isSubmitted, content, status, hasSignupReason }
         } = await request.get(`${URL}/management/approval/dob`, auth());
         return {
           isSubmitted,
           content,
-          status
+          status,
+          hasSignupReason
         };
       } catch (error) {
         return handleError(error);
@@ -1285,13 +1287,13 @@ export default function managementRequestHelpers({
         return handleError(error);
       }
     },
-    async retryDobApproval(dob: string) {
+    async retryDobApproval(dob: string, signupReason?: SignupReason) {
       try {
         const {
           data: { status }
         } = await request.put(
           `${URL}/management/approval/dob/retry`,
-          { dob },
+          { dob, signupReason },
           auth()
         );
         return status;
@@ -1321,11 +1323,11 @@ export default function managementRequestHelpers({
         return handleError(error);
       }
     },
-    async submitDobForApproval(dob: string) {
+    async submitDobForApproval(dob: string, signupReason?: SignupReason) {
       try {
         const data = await request.post(
           `${URL}/management/approval/dob`,
-          { dob },
+          { dob, signupReason },
           auth()
         );
         return data;

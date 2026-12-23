@@ -7,6 +7,7 @@ import SecretPassPhrase from './SecretPassPhrase';
 import InvitePass from './InvitePass';
 import AgeCheck, { type BirthAnswer } from './AgeCheck';
 import UnderFourteen from './UnderFourteen';
+import WhatBringsYou from './WhatBringsYou';
 import ChoiceRow from '../ChoiceRow';
 import { choiceListClass, dividerClass, pageClass } from './stepStyles';
 import GuardianConsent from './GuardianConsent';
@@ -25,6 +26,7 @@ import {
   needsGuardianConsent,
   type SignupInvite
 } from '~/helpers/signupPasses';
+import { asksSignupReason, type SignupReason } from '~/helpers/signupReason';
 import { css } from '@emotion/css';
 const iAlreadyHaveAnAccountLabel = 'I already have an account';
 // The sign-up page of the sign-in window, in the standard Modal layout: the
@@ -35,7 +37,8 @@ const iAlreadyHaveAnAccountLabel = 'I already have an account';
 // The steps (Mikey, 2026-12-22): anyone joins with their birth date and a
 // verified email or Google account. Under 14 also needs either the Twinkle
 // students' question or a parent's or guardian's approval by email. Teachers
-// always answer the question, then wait for approval as before.
+// always answer the question, then wait for approval as before. Grown-ups also
+// say what brings them here (2026-12-24).
 
 export default function SignUpForm({
   branchName,
@@ -118,6 +121,9 @@ export default function SignUpForm({
   );
   const [birth, setBirth] = useState<BirthAnswer | null>(resumed);
   const [birthAnswered, setBirthAnswered] = useState(!!resumed);
+  // 18 and older: what brings them here
+  const [reason, setReason] = useState<SignupReason | null>(null);
+  const [reasonAnswered, setReasonAnswered] = useState(false);
   // under 14: the students' question, or a parent's or guardian's approval
   const [youngPath, setYoungPath] = useState<'' | 'student' | 'parent'>(
     resumed ? 'parent' : ''
@@ -130,6 +136,8 @@ export default function SignUpForm({
   const isYoung =
     serverSaysYoung ||
     (!!birth && needsGuardianConsent(birth.birthYear, birth.birthMonth));
+  const needsReason =
+    birthAnswered && !reasonAnswered && asksSignupReason(birth?.birthDate);
   const passphraseAnswered = isPassphraseValid && !!passphrase;
   const activeInvite = inviteAccepted ? invite : null;
 
@@ -187,6 +195,7 @@ export default function SignUpForm({
       ? 'mentor'
       : ''
     : birthAnswered &&
+        !needsReason &&
         (!isYoung ||
           (youngPath === 'student' && passphraseAnswered) ||
           (youngPath === 'parent' && guardianConsent))
@@ -259,6 +268,7 @@ export default function SignUpForm({
             birthYear={isTeacher ? undefined : birth?.birthYear}
             birthMonth={isTeacher ? undefined : birth?.birthMonth}
             birthDate={isTeacher ? undefined : birth?.birthDate}
+            signupReason={(reasonAnswered && !isTeacher && reason) || undefined}
             guardianConsent={
               isYoung && youngPath === 'parent' && guardianConsent
                 ? guardianConsent
@@ -285,6 +295,13 @@ export default function SignUpForm({
           <AgeCheck
             initial={birth}
             onContinue={handleBirthAnswer}
+          />
+        ) : needsReason ? (
+          <WhatBringsYou
+            reason={reason}
+            onSetReason={setReason}
+            onTeacher={() => setIsTeacher(true)}
+            onContinue={() => setReasonAnswered(true)}
           />
         ) : youngPath === 'parent' ? (
           <GuardianConsent
@@ -360,6 +377,7 @@ export default function SignUpForm({
       setServerSaysYoung(false);
       setYoungPath('');
     }
+    setReasonAnswered(false);
     setBirth(answer);
     setBirthAnswered(true);
   }
@@ -381,6 +399,7 @@ export default function SignUpForm({
     if (isTeacher || (isYoung && youngPath === 'student')) {
       handleLeaveQuestion();
     } else if (guardianConsent) setGuardianConsent(null);
+    else if (reasonAnswered) setReasonAnswered(false);
     else setBirthAnswered(false);
   }
 }

@@ -12,6 +12,7 @@ import ApprovalButtons from './ApprovalButtons';
 import ApprovalResult from './ApprovalResult';
 import ApprovalResultForRequester from './ApprovalResultForRequester';
 import Details from './Details';
+import type { SignupReason } from '~/helpers/signupReason';
 import { useReplyCardPresentation } from '../../ReplyCardPresentation';
 
 export default function Container({
@@ -19,6 +20,7 @@ export default function Container({
   messageId,
   username,
   content,
+  signupReason,
   userId,
   myId,
   status,
@@ -27,6 +29,7 @@ export default function Container({
 }: {
   username: string;
   content: string;
+  signupReason: SignupReason | null;
   userId: number;
   myId: number;
   status: string;
@@ -76,6 +79,7 @@ export default function Container({
       </div>}
       <Details
         content={content}
+        signupReason={signupReason}
         type={type}
         messageId={messageId}
         displayedThemeColor={displayedThemeColor}

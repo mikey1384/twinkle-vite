@@ -10,6 +10,7 @@ import MeetupReview from '~/containers/BridgeBuilderQuest/MeetupReview';
 import { useAppContext, useManagementContext } from '~/contexts';
 import { borderRadius, Color } from '~/constants/css';
 import { css } from '@emotion/css';
+import type { SignupReason } from '~/helpers/signupReason';
 import { parseGuardianItem } from '../../Main/Approvals';
 
 export default function ApproveModal({
@@ -21,6 +22,7 @@ export default function ApproveModal({
     userId: number;
     username: string;
     content: string;
+    signupReason?: SignupReason | null;
     status: string;
     type: string;
     ownAltIds?: number[];
@@ -66,7 +68,11 @@ export default function ApproveModal({
             }}
           >
             {target.type === 'dob' && (
-              <Dob username={target.username} content={target.content} />
+              <Dob
+                username={target.username}
+                content={target.content}
+                signupReason={target.signupReason}
+              />
             )}
             {target.type === 'mentor' && <Mentor content={target.content} />}
             {target.type === 'domainGuardian' && (() => {

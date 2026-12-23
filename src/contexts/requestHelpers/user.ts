@@ -30,6 +30,7 @@ import type {
 } from '~/types/chat';
 import { SITE_NAME } from '~/constants/siteBrand';
 import { getEmailTicket, rememberEmailTicket } from '~/helpers/signupPasses';
+import type { SignupReason } from '~/helpers/signupReason';
 import {
   buildLoadUsersQueryString,
   type LoadUsersParams
@@ -2951,6 +2952,7 @@ export default function userRequestHelpers({
       birthYear,
       birthMonth,
       birthDate,
+      signupReason,
       guardianConsent,
       referralBuildId,
       userType,
@@ -2972,6 +2974,7 @@ export default function userRequestHelpers({
       birthYear?: number;
       birthMonth?: number;
       birthDate?: string;
+      signupReason?: SignupReason;
       guardianConsent?: { consentId: number; secret: string };
       referralBuildId?: number;
       userType: string;
@@ -3008,6 +3011,8 @@ export default function userRequestHelpers({
             birthYear,
             birthMonth,
             birthDate,
+            // what brings a grown-up here, for the same approval
+            signupReason,
             guardianConsentId: guardianConsent?.consentId,
             guardianConsentSecret: guardianConsent?.secret,
             password,

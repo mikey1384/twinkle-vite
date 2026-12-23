@@ -5,13 +5,15 @@ import Button from '~/components/Button';
 import Icon from '~/components/Icon';
 
 // One choice in the sign-in window: icon tile, what it is, a short
-// explanation, and an arrow. Built on the shared Button.
+// explanation, and an arrow (or a check mark, where one of several is picked and
+// stays on the page). Built on the shared Button.
 export default function ChoiceRow({
   icon,
   title,
   description,
   disabled,
   loading,
+  selected,
   onClick
 }: {
   icon: IconProp;
@@ -19,6 +21,7 @@ export default function ChoiceRow({
   description?: string;
   disabled?: boolean;
   loading?: boolean;
+  selected?: boolean;
   onClick: () => void;
 }) {
   return (
@@ -29,7 +32,17 @@ export default function ChoiceRow({
       stretch
       disabled={disabled}
       loading={loading}
-      style={{ height: 'auto', padding: 'calc(12 * var(--px))' }}
+      aria-pressed={selected}
+      style={{
+        height: 'auto',
+        padding: 'calc(12 * var(--px))',
+        ...(selected
+          ? {
+              borderColor: 'var(--tw-accent, #418ceb)',
+              background: 'var(--tw-accent-tint, #eaf3fe)'
+            }
+          : {})
+      }}
       onClick={onClick}
     >
       <span className={rowClass}>
@@ -40,7 +53,13 @@ export default function ChoiceRow({
           <b>{title}</b>
           {description ? <small>{description}</small> : null}
         </span>
-        <Icon icon="chevron-right" className={arrowClass} />
+        {selected === undefined ? (
+          <Icon icon="chevron-right" className={arrowClass} />
+        ) : selected ? (
+          <Icon icon="check-circle" className={checkClass} />
+        ) : (
+          <span className={ringClass} aria-hidden="true" />
+        )}
       </span>
     </Button>
   );
@@ -89,4 +108,16 @@ const arrowClass = css`
   flex-shrink: 0;
   font-size: calc(13 * var(--px));
   color: var(--tw-faint, #94a3b8);
+`;
+const checkClass = css`
+  flex-shrink: 0;
+  font-size: calc(20 * var(--px));
+  color: var(--tw-accent-ink, #2563eb);
+`;
+const ringClass = css`
+  flex-shrink: 0;
+  width: calc(20 * var(--px));
+  height: calc(20 * var(--px));
+  border: 1.5px solid var(--tw-line-strong, #cbd5e1);
+  border-radius: 50%;
 `;

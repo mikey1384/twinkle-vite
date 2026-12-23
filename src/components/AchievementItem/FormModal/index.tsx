@@ -7,6 +7,15 @@ import Loading from '~/components/Loading';
 import Submitted from './Submitted';
 import { ADMIN_MANAGEMENT_LEVEL } from '~/constants/defaultValues';
 import { useAppContext, useKeyContext } from '~/contexts';
+import ReasonChoices from '~/containers/Signin/ReasonChoices';
+import StepHeading from '~/containers/Signin/StepHeading';
+import { pageClass, stepClass } from '~/containers/Signin/SignUpForm/stepStyles';
+import {
+  asksSignupReason,
+  isSignupReasonComplete,
+  SIGNUP_REASON_TITLE,
+  type SignupReason
+} from '~/helpers/signupReason';
 
 export default function FormModal({
   header = 'Submit for Approval',
@@ -37,9 +46,10 @@ export default function FormModal({
         isSubmitted: boolean;
         content: string | null;
         status: string | null;
+        hasSignupReason?: boolean;
       }>;
-      submitForApproval: (value: string) => Promise<void>;
-      retryApproval: (value: string) => Promise<void>;
+      submitForApproval: (value: string, reason?: SignupReason) => Promise<void>;
+      retryApproval: (value: string, reason?: SignupReason) => Promise<void>;
     };
   } = {
     dob: {
@@ -55,8 +65,11 @@ export default function FormModal({
     value: '',
     isSubmitted: null as boolean | null,
     submitStatus: null as string | null,
-    submittedValue: null as string | null
+    submittedValue: null as string | null,
+    hasSignupReason: false
   });
+  const [reason, setReason] = useState<SignupReason | null>(null);
+  const [isReasonMissing, setIsReasonMissing] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [tryingAgain, setTryingAgain] = useState(false);
 
@@ -66,12 +79,14 @@ export default function FormModal({
     async function init() {
       const config = approvalTypeConfigs[type];
       if (config) {
-        const { isSubmitted, content, status } = await config.checkSubmission();
+        const { isSubmitted, content, status, hasSignupReason } =
+          await config.checkSubmission();
         setApprovalItem({
           value: '',
           isSubmitted,
           submitStatus: status,
-          submittedValue: content
+          submittedValue: content,
+          hasSignupReason: !!hasSignupReason
         });
       }
     }
@@ -79,6 +94,11 @@ export default function FormModal({
   }, []);
 
   const config = approvalTypeConfigs[type];
+  // grown-ups who joined before sign-up asked it
+  const asksReason =
+    type === 'dob' &&
+    !approvalItem.hasSignupReason &&
+    asksSignupReason(approvalItem.value);
 
   if (!config) {
     console.error(`Unknown approval type: ${type}`);
@@ -103,14 +123,34 @@ export default function FormModal({
               onTryAgain={handleTryAgain}
             />
           ) : (
-            <Form
-              type={config.inputType}
-              label={config.label}
-              value={approvalItem.value}
-              onChange={(value) =>
-                setApprovalItem((prev) => ({ ...prev, value }))
-              }
-            />
+            <>
+              <Form
+                type={config.inputType}
+                label={config.label}
+                value={approvalItem.value}
+                onChange={(value) =>
+                  setApprovalItem((prev) => ({ ...prev, value }))
+                }
+              />
+              {asksReason && (
+                <div
+                  className={pageClass}
+                  style={{ marginTop: 'calc(20 * var(--px))' }}
+                >
+                  <div className={stepClass}>
+                    <StepHeading title={SIGNUP_REASON_TITLE} />
+                    <ReasonChoices
+                      value={reason}
+                      isMissing={isReasonMissing}
+                      onChange={(next) => {
+                        setIsReasonMissing(false);
+                        setReason(next);
+                      }}
+                    />
+                  </div>
+                </div>
+              )}
+            </>
           )}
         </main>
         <footer>
@@ -123,7 +163,10 @@ export default function FormModal({
           </Button>
           <Button
             loading={isSubmitting}
-            disabled={!(approvalItem.value && !approvalItem.isSubmitted)}
+            disabled={
+              !(approvalItem.value && !approvalItem.isSubmitted) ||
+              (asksReason && !reason)
+            }
             color={doneColor}
             onClick={handleSubmit}
           >
@@ -144,13 +187,18 @@ export default function FormModal({
   }
 
   async function handleSubmit() {
+    if (asksReason && !isSignupReasonComplete(reason)) {
+      setIsReasonMissing(true);
+      return;
+    }
+    const answer = (asksReason && reason) || undefined;
     setIsSubmitting(true);
     try {
       if (approvalItem.value && !approvalItem.isSubmitted) {
         if (tryingAgain) {
-          await config.retryApproval(approvalItem.value);
+          await config.retryApproval(approvalItem.value, answer);
         } else {
-          await config.submitForApproval(approvalItem.value);
+          await config.submitForApproval(approvalItem.value, answer);
         }
         setApprovalItem((prev) => ({
           ...prev,

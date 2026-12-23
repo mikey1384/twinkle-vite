@@ -2,17 +2,20 @@ import React, { useMemo } from 'react';
 import Dob from './Dob';
 import Mentor from './Mentor';
 import RichText from '~/components/Texts/RichText';
+import type { SignupReason } from '~/helpers/signupReason';
 import { v1 as uuidv1 } from 'uuid';
 import { useReplyCardPresentation } from '../../../ReplyCardPresentation';
 
 export default function Details({
   content,
   displayedThemeColor,
+  signupReason,
   type,
   messageId
 }: {
   content: string;
   displayedThemeColor: string;
+  signupReason: SignupReason | null;
   type: string;
   messageId: number;
 }) {
@@ -31,7 +34,7 @@ export default function Details({
         textAlign: 'center'
       }}
     >
-      {type === 'dob' && <Dob content={content} />}
+      {type === 'dob' && <Dob content={content} signupReason={signupReason} />}
       {type === 'mentor' && <Mentor content={content} />}
       {type === 'meetup' && (
         <RichText

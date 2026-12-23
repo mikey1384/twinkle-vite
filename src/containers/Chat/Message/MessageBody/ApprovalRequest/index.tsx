@@ -4,6 +4,7 @@ import Loading from '~/components/Loading';
 import { useAppContext, useChatContext, useKeyContext } from '~/contexts';
 import { borderRadius, Color } from '~/constants/css';
 import { socket } from '~/constants/sockets/api';
+import type { SignupReason } from '~/helpers/signupReason';
 import { useReplyCardPresentation } from '../ReplyCardPresentation';
 
 export default function ApprovalRequest({
@@ -33,6 +34,7 @@ export default function ApprovalRequest({
   );
   const [type, setType] = useState('');
   const [content, setContent] = useState(null);
+  const [signupReason, setSignupReason] = useState<SignupReason | null>(null);
   const [status, setStatus] = useState('');
   const [unavailable, setUnavailable] = useState(false);
   const confirmedStatus = typeof cardSettings?.approvalCardStatus === 'string'
@@ -52,6 +54,7 @@ export default function ApprovalRequest({
         const requestItem = await loadApprovalItemById(requestId);
         setType(requestItem.type);
         setContent(requestItem.content);
+        setSignupReason(requestItem.signupReason || null);
         setStatus(requestItem.status);
       } catch (error) {
         // Not visible to this viewer (or gone): render nothing rather than an
@@ -104,6 +107,7 @@ export default function ApprovalRequest({
       {content ? (
         <Container
           content={content}
+          signupReason={signupReason}
           displayedThemeColor={displayedThemeColor}
           messageId={messageId}
           myId={myId}
