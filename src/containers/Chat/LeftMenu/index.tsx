@@ -13,7 +13,11 @@ import ChatFlatButton from '../FlatButton';
 import Layout from './Layout';
 import { NARROW_CONTROLS_INSET, narrowChannelsPanel } from './styles';
 import WorkshopMenuNote, { useWorkshopMenuNote } from './WorkshopMenuNote';
-import { getTopicNavigation } from './helpers/topicNavigation';
+import {
+  getOpenTopicId,
+  getTopicNavigation,
+  isLumineTeamChat
+} from './helpers/topicNavigation';
 import { getActivePlayerWorld } from '~/contexts/Chat/playerRooms';
 import { COMPACT_CONTROLS_MEDIA_QUERY } from '../constants/layout';
 import { css } from '@emotion/css';
@@ -101,6 +105,8 @@ export default function LeftMenu({
     );
   }, [chatType, loadingVocabulary, loadingAICardChat, subchannelIds?.length]);
 
+  const isTeamChat = isLumineTeamChat(currentChannel);
+  const openTopicId = getOpenTopicId(currentChannel);
   const topicNavigation = useMemo(
     () =>
       getTopicNavigation({
@@ -108,7 +114,9 @@ export default function LeftMenu({
           currentChannel?.twoPeople && !isAIChat
             ? null
             : currentChannel?.featuredTopicId,
+        isTeamChat,
         lastTopicId: currentChannel?.lastTopicId,
+        openTopicId,
         pinnedTopicIds: currentChannel?.pinnedTopicIds,
         topicObj: currentChannel?.topicObj
       }),
@@ -118,7 +126,9 @@ export default function LeftMenu({
       currentChannel?.lastTopicId,
       currentChannel?.pinnedTopicIds,
       currentChannel?.topicObj,
-      isAIChat
+      isAIChat,
+      isTeamChat,
+      openTopicId
     ]
   );
   // a Bridge Builder crew's chat fills the empty "In this chat" column with
@@ -130,9 +140,13 @@ export default function LeftMenu({
   const isPlayerChatRoom =
     !chatType &&
     getActivePlayerWorld(currentChannel, selectedChannelId) !== null;
+  const isOwner = Number(currentChannel?.creatorId) === Number(userId);
+  const canAddTopic =
+    !isTeamChat && (isAIChat || (!currentChannel?.twoPeople && isOwner));
   const isTopicMenuAvailable =
     !isPlayerChatRoom &&
-    topicNavigation.isVisible &&
+    (topicNavigation.isVisible ||
+      (canAddTopic && topicNavigation.hasUnlistedTopic)) &&
     selectedChannelId === currentChannel?.id &&
     selectedChannelId !== GENERAL_CHAT_ID;
   const sharedMediaAvailable = !!userId && !chatType && !isAIChat &&
@@ -221,6 +235,9 @@ export default function LeftMenu({
                   subchannelIds={subchannelIds}
                   subchannelObj={subchannelObj}
                   selectedChannelId={selectedChannelId}
+                  isTopicOpen={
+                    selectedChannelId === currentChannel?.id && !!openTopicId
+                  }
                   subchannelPath={subchannelPath}
                 />
               ) : null}
@@ -233,8 +250,9 @@ export default function LeftMenu({
                   selectedTab={currentChannel?.selectedTab}
                   selectedTopicId={currentChannel?.selectedTopicId}
                   isAIChat={isAIChat}
-                  isTwoPeopleChat={currentChannel?.twoPeople}
-                  isOwner={Number(currentChannel?.creatorId) === Number(userId)}
+                  canAddTopic={canAddTopic}
+                  canShowMore={!isOwner && !isAIChat && !isTeamChat}
+                  isHomeShown={!subchannelsShown && topicNavigation.isVisible}
                   onSetTopicSelectorModalShown={onSetTopicSelectorModalShown}
                   pathId={String(currentChannel?.pathId)}
                 />

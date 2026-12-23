@@ -21,8 +21,10 @@ const deviceIsMobile = isMobile(navigator);
 export default function ChatFilterBar({
   canChangeTopic,
   channelId,
+  channelName,
   isOwner,
   isSearchActive,
+  isTeamChat,
   onSaveScrollPositionForAll,
   onSearch,
   onShowTopicSelectorModal,
@@ -39,8 +41,10 @@ export default function ChatFilterBar({
 }: {
   canChangeTopic: boolean;
   channelId: number;
+  channelName: string;
   isOwner: boolean;
   isSearchActive: boolean;
+  isTeamChat: boolean;
   onSaveScrollPositionForAll?: () => void;
   onSearch: (text: string) => void;
   onShowTopicSelectorModal: () => void;
@@ -131,230 +135,248 @@ export default function ChatFilterBar({
             }
           `}
         >
-          <div
-            className={css`
-              height: 100%;
-              flex: 0 0 auto;
-              padding: 0 1.2rem;
-              border-radius: ${borderRadius};
-              display: flex;
-              align-items: center;
-              background: #fff;
-              cursor: pointer;
-              touch-action: manipulation;
-              border: 1px solid var(--ui-border);
-              box-shadow: 0 12px 20px -16px rgba(15, 23, 42, 0.16);
-              transition:
-                background 0.18s ease,
-                color 0.18s ease,
-                border-color 0.18s ease,
-                box-shadow 0.18s ease,
-                transform 0.06s ease;
-              ${
-                selectedTab === 'all'
-                  ? `background-color: ${chatTopicColorVar};`
-                  : ''
-              };
-              ${
-                selectedTab === 'all' ? `color: ${chatTopicTextColorVar};` : ''
-              };
-              &:hover {
-                color: ${chatTopicTextColorVar};
-                background-color: ${chatTopicColorVar};
-                box-shadow: 0 16px 26px -18px rgba(15, 23, 42, 0.22);
-                transform: translateY(-1px);
-              }
-              @media (max-width: ${mobileMaxWidth}) {
-                padding: 0;
-                border-radius: ${innerBorderRadius};
-              }
-            `}
-            onClick={() => handleTabClick('all')}
-          >
-            <span
+          {/* A Lumine team chat has no topics: only its name, until the
+              project header takes over. */}
+          {isTeamChat ? (
+            <strong
               className={css`
-                padding: 1rem;
-                font-weight: bold;
+                flex: 1 1 auto;
+                min-width: 0;
+                overflow: hidden;
+                text-overflow: ellipsis;
+                white-space: nowrap;
               `}
             >
-              All
-            </span>
-          </div>
-          <div
-            className={css`
-              height: 100%;
-              flex: 1 1 auto;
-              min-width: 0;
-              border-radius: ${borderRadius};
-              display: flex;
-              align-items: center;
-              background: #fff;
-              border: 1px solid var(--ui-border);
-              box-shadow: 0 12px 20px -16px rgba(15, 23, 42, 0.16);
-              transition:
-                box-shadow 0.18s ease,
-                transform 0.06s ease;
-              @media (max-width: ${mobileMaxWidth}) {
-                border-radius: ${innerBorderRadius};
-              }
-            `}
-          >
-            <div
-              className={css`
-                display: none;
-                flex: 0 0 auto;
-                @media (min-width: ${mobileMaxWidth}) {
-                  display: flex;
-                }
-              `}
-            >
-              <BackForwardButtons
-                channelId={channelId}
-                topicHistory={topicHistory}
-                currentTopicIndex={currentTopicIndex}
-                pathId={pathId}
-              />
-            </div>
-            {topic && (
-              <div
-                ref={topicButtonRef}
-                title={topic}
-                onClick={() => {
-                  handleTabClick('topic');
-                }}
-                className={css`
-                  cursor: pointer;
-                  touch-action: manipulation;
-                  background: #fff;
-                  height: 100%;
-                  min-width: 0;
-                  flex: 1 1 auto;
-                  display: flex;
-                  align-items: center;
-                  ${
-                    selectedTab === 'topic'
-                      ? `background-color: ${chatTopicColorVar};`
-                      : ''
-                  }
-                  ${
-                    selectedTab === 'topic'
-                      ? `color: ${chatTopicTextColorVar};`
-                      : ''
-                  }
-              &:hover {
-                    color: ${chatTopicTextColorVar};
-                    background-color: ${chatTopicColorVar};
-                  }
-                  max-width: 20vw;
-                  @media (max-width: ${mobileMaxWidth}) {
-                    border-top-left-radius: ${innerBorderRadius};
-                    border-bottom-left-radius: ${innerBorderRadius};
-                  }
-                `}
-              >
-                <span
-                  className={`unselectable ${css`
-                    padding: 0.5rem 1.5rem;
-                    min-width: 0;
-                    font-weight: bold;
-                    white-space: nowrap;
-                    overflow: hidden;
-                    text-overflow: ellipsis;
-                  `}`}
-                >
-                  {topic}
-                </span>
-              </div>
-            )}
-            {canChangeTopic ? (
+              {channelName}
+            </strong>
+          ) : (
+            <>
               <div
                 className={css`
-                  cursor: pointer;
-                  touch-action: manipulation;
-                  display: flex;
-                  justify-content: center;
-                  align-items: center;
                   height: 100%;
                   flex: 0 0 auto;
                   padding: 0 1.2rem;
-                  &:hover {
-                    color: #007bff;
-                  }
-                `}
-                onClick={onShowTopicSelectorModal}
-              >
-                <Icon icon="caret-down" />
-                {!topic ? (
-                  <span
-                    className={css`
-                      font-weight: bold;
-                      margin-left: 1rem;
-                    `}
-                  >
-                    Topics
-                  </span>
-                ) : (
-                  ''
-                )}
-              </div>
-            ) : isOwner ? (
-              <div
-                className={css`
+                  border-radius: ${borderRadius};
+                  display: flex;
+                  align-items: center;
+                  background: #fff;
                   cursor: pointer;
                   touch-action: manipulation;
-                  display: flex;
-                  font-weight: bold;
-                  justify-content: center;
-                  align-items: center;
-                  height: 100%;
-                  min-width: 0;
-                  padding: 0 1.2rem;
+                  border: 1px solid var(--ui-border);
+                  box-shadow: 0 12px 20px -16px rgba(15, 23, 42, 0.16);
+                  transition:
+                    background 0.18s ease,
+                    color 0.18s ease,
+                    border-color 0.18s ease,
+                    box-shadow 0.18s ease,
+                    transform 0.06s ease;
+                  ${
+                    selectedTab === 'all'
+                      ? `background-color: ${chatTopicColorVar};`
+                      : ''
+                  };
+                  ${
+                    selectedTab === 'all' ? `color: ${chatTopicTextColorVar};` : ''
+                  };
                   &:hover {
-                    color: #007bff;
+                    color: ${chatTopicTextColorVar};
+                    background-color: ${chatTopicColorVar};
+                    box-shadow: 0 16px 26px -18px rgba(15, 23, 42, 0.22);
+                    transform: translateY(-1px);
+                  }
+                  @media (max-width: ${mobileMaxWidth}) {
+                    padding: 0;
+                    border-radius: ${innerBorderRadius};
                   }
                 `}
-                onClick={() => onSetBuyTopicModalShown(true)}
+                onClick={() => handleTabClick('all')}
               >
-                <Icon icon="caret-down" />
                 <span
                   className={css`
+                    padding: 1rem;
                     font-weight: bold;
-                    margin-left: 1rem;
-                    overflow: hidden;
-                    white-space: nowrap;
-                    text-overflow: ellipsis;
                   `}
                 >
-                  Enable Topics
+                  All
                 </span>
               </div>
-            ) : (
               <div
-                title="Topics Not Enabled"
                 className={css`
-                  cursor: not-allowed;
-                  display: flex;
-                  font-weight: bold;
-                  justify-content: center;
-                  align-items: center;
-                  color: #ccc;
                   height: 100%;
+                  flex: 1 1 auto;
                   min-width: 0;
-                  padding: 0 1.2rem;
+                  border-radius: ${borderRadius};
+                  display: flex;
+                  align-items: center;
+                  background: #fff;
+                  border: 1px solid var(--ui-border);
+                  box-shadow: 0 12px 20px -16px rgba(15, 23, 42, 0.16);
+                  transition:
+                    box-shadow 0.18s ease,
+                    transform 0.06s ease;
+                  @media (max-width: ${mobileMaxWidth}) {
+                    border-radius: ${innerBorderRadius};
+                  }
                 `}
               >
-                <span
+                <div
                   className={css`
-                    overflow: hidden;
-                    white-space: nowrap;
-                    text-overflow: ellipsis;
+                    display: none;
+                    flex: 0 0 auto;
+                    @media (min-width: ${mobileMaxWidth}) {
+                      display: flex;
+                    }
                   `}
                 >
-                  Topics Not Enabled
-                </span>
+                  <BackForwardButtons
+                    channelId={channelId}
+                    topicHistory={topicHistory}
+                    currentTopicIndex={currentTopicIndex}
+                    pathId={pathId}
+                  />
+                </div>
+                {topic && (
+                  <div
+                    ref={topicButtonRef}
+                    title={topic}
+                    onClick={() => {
+                      handleTabClick('topic');
+                    }}
+                    className={css`
+                      cursor: pointer;
+                      touch-action: manipulation;
+                      background: #fff;
+                      height: 100%;
+                      min-width: 0;
+                      flex: 1 1 auto;
+                      display: flex;
+                      align-items: center;
+                      ${
+                        selectedTab === 'topic'
+                          ? `background-color: ${chatTopicColorVar};`
+                          : ''
+                      }
+                      ${
+                        selectedTab === 'topic'
+                          ? `color: ${chatTopicTextColorVar};`
+                          : ''
+                      }
+                  &:hover {
+                        color: ${chatTopicTextColorVar};
+                        background-color: ${chatTopicColorVar};
+                      }
+                      max-width: 20vw;
+                      @media (max-width: ${mobileMaxWidth}) {
+                        border-top-left-radius: ${innerBorderRadius};
+                        border-bottom-left-radius: ${innerBorderRadius};
+                      }
+                    `}
+                  >
+                    <span
+                      className={`unselectable ${css`
+                        padding: 0.5rem 1.5rem;
+                        min-width: 0;
+                        font-weight: bold;
+                        white-space: nowrap;
+                        overflow: hidden;
+                        text-overflow: ellipsis;
+                      `}`}
+                    >
+                      {topic}
+                    </span>
+                  </div>
+                )}
+                {canChangeTopic ? (
+                  <div
+                    className={css`
+                      cursor: pointer;
+                      touch-action: manipulation;
+                      display: flex;
+                      justify-content: center;
+                      align-items: center;
+                      height: 100%;
+                      flex: 0 0 auto;
+                      padding: 0 1.2rem;
+                      &:hover {
+                        color: #007bff;
+                      }
+                    `}
+                    onClick={onShowTopicSelectorModal}
+                  >
+                    <Icon icon="caret-down" />
+                    {!topic ? (
+                      <span
+                        className={css`
+                          font-weight: bold;
+                          margin-left: 1rem;
+                        `}
+                      >
+                        Topics
+                      </span>
+                    ) : (
+                      ''
+                    )}
+                  </div>
+                ) : isOwner ? (
+                  <div
+                    className={css`
+                      cursor: pointer;
+                      touch-action: manipulation;
+                      display: flex;
+                      font-weight: bold;
+                      justify-content: center;
+                      align-items: center;
+                      height: 100%;
+                      min-width: 0;
+                      padding: 0 1.2rem;
+                      &:hover {
+                        color: #007bff;
+                      }
+                    `}
+                    onClick={() => onSetBuyTopicModalShown(true)}
+                  >
+                    <Icon icon="caret-down" />
+                    <span
+                      className={css`
+                        font-weight: bold;
+                        margin-left: 1rem;
+                        overflow: hidden;
+                        white-space: nowrap;
+                        text-overflow: ellipsis;
+                      `}
+                    >
+                      Enable Topics
+                    </span>
+                  </div>
+                ) : (
+                  <div
+                    title="Topics Not Enabled"
+                    className={css`
+                      cursor: not-allowed;
+                      display: flex;
+                      font-weight: bold;
+                      justify-content: center;
+                      align-items: center;
+                      color: #ccc;
+                      height: 100%;
+                      min-width: 0;
+                      padding: 0 1.2rem;
+                    `}
+                  >
+                    <span
+                      className={css`
+                        overflow: hidden;
+                        white-space: nowrap;
+                        text-overflow: ellipsis;
+                      `}
+                    >
+                      Topics Not Enabled
+                    </span>
+                  </div>
+                )}
               </div>
-            )}
-          </div>
+            </>
+          )}
           <div
             ref={searchButtonRef}
             className={css`

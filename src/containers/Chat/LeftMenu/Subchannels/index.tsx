@@ -51,6 +51,7 @@ function SubChannels({
   currentChannel,
   currentPathId,
   displayedThemeColor,
+  isTopicOpen,
   selectedChannelId,
   subchannelIds,
   subchannelObj,
@@ -59,6 +60,7 @@ function SubChannels({
   currentChannel: any;
   currentPathId: string | number;
   displayedThemeColor: string;
+  isTopicOpen: boolean;
   selectedChannelId: number;
   subchannelIds: number[];
   subchannelObj: any;
@@ -70,6 +72,9 @@ function SubChannels({
     fallback: 'logoBlue'
   });
   const reportError = useAppContext((v) => v.requestHelpers.reportError);
+  const updateLastTopicId = useAppContext(
+    (v) => v.requestHelpers.updateLastTopicId
+  );
   const onUpdateLastSubchannelPath = useChatContext(
     (v) => v.actions.onUpdateLastSubchannelPath
   );
@@ -141,6 +146,7 @@ function SubChannels({
   const currentChannelNumUnreads = useMemo(() => {
     return currentChannel?.numUnreads || 0;
   }, [currentChannel?.numUnreads]);
+  const isMainOpen = !subchannelPath && !isTopicOpen;
   const badgeShown = useMemo(() => {
     return currentChannelNumUnreads > 0 && !!subchannelPath;
   }, [currentChannelNumUnreads, subchannelPath]);
@@ -190,14 +196,20 @@ function SubChannels({
       >
         <Link
           title={mainLabel}
-          className={cx(chatSubnavRowClass, contextRowClass, !subchannelPath && 'active')}
-          aria-current={!subchannelPath ? 'page' : undefined}
-          onClick={() =>
+          className={cx(chatSubnavRowClass, contextRowClass, isMainOpen && 'active')}
+          aria-current={isMainOpen ? 'page' : undefined}
+          onClick={() => {
             onUpdateLastSubchannelPath({
               channelId: selectedChannelId,
               path: ''
-            })
-          }
+            });
+            if (isTopicOpen) {
+              updateLastTopicId({
+                channelId: selectedChannelId,
+                topicId: 0
+              }).catch(() => {});
+            }
+          }}
           to={`/chat/${currentPathId}`}
         >
             <Icon icon="home" />

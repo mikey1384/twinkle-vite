@@ -1,6 +1,7 @@
 import React, { useMemo } from 'react';
 import ErrorBoundary from '~/components/ErrorBoundary';
 import ChatFilterBar from './Bar';
+import { isTopicListed } from '../../../../LeftMenu/helpers/topicNavigation';
 import TopicSelectorModal from '../../../../Modals/TopicSelectorModal';
 import { useAppContext, useKeyContext } from '~/contexts';
 import { css } from '@emotion/css';
@@ -15,6 +16,7 @@ export default function ChatFilter({
   isTwoPeopleChat,
   isAIChannel,
   isSearchActive,
+  isTeamChat,
   featuredTopicId,
   onSaveScrollPositionForAll,
   onSearch,
@@ -41,6 +43,7 @@ export default function ChatFilter({
   isTwoPeopleChat: boolean;
   isAIChannel: boolean;
   isSearchActive: boolean;
+  isTeamChat: boolean;
   featuredTopicId: number;
   onSaveScrollPositionForAll?: () => void;
   onSearch: (text: string) => void;
@@ -75,6 +78,14 @@ export default function ChatFilter({
     }
     return '';
   }, [topicId, topicObj]);
+  const openTopicId = selectedTab === 'topic' ? topicId : 0;
+  const unlistedTopicIds = useMemo(
+    () =>
+      Object.values(topicObj || {})
+        .filter((topic) => !isTopicListed({ openTopicId, topic }))
+        .map((topic) => Number(topic.id)),
+    [openTopicId, topicObj]
+  );
   const currentTopic = useMemo(() => {
     return topicObj?.[topicId] || {};
   }, [topicId, topicObj]);
@@ -94,6 +105,8 @@ export default function ChatFilter({
           themeColor={themeColor}
           channelId={channelId}
           canChangeTopic={canChangeTopic}
+          channelName={channelName}
+          isTeamChat={isTeamChat}
           onSaveScrollPositionForAll={onSaveScrollPositionForAll}
           onShowTopicSelectorModal={() => onSetTopicSelectorModalShown(true)}
           searchText={searchText}
@@ -108,7 +121,7 @@ export default function ChatFilter({
           pathId={pathId}
         />
       </div>
-      {topicSelectorModalShown && (
+      {topicSelectorModalShown && !isTeamChat && (
         <TopicSelectorModal
           channelId={channelId}
           channelName={channelName}
@@ -117,7 +130,12 @@ export default function ChatFilter({
           isAIChannel={isAIChannel}
           displayedThemeColor={themeColor}
           canChangeSubject={canChangeSubject}
-          featuredTopic={topicObj?.[featuredTopicId]}
+          featuredTopic={
+            unlistedTopicIds.includes(Number(featuredTopicId))
+              ? undefined
+              : topicObj?.[featuredTopicId]
+          }
+          unlistedTopicIds={unlistedTopicIds}
           currentTopic={currentTopic}
           onSelectTopic={handleSelectTopic}
           onHide={() => onSetTopicSelectorModalShown(false)}

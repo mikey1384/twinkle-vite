@@ -13,6 +13,7 @@ import TopicRequestStatus from '../TopicRequestStatus';
 import { chatTopicModalClass, chatTopicSectionClass, chatTopicThemeStyle } from '../topicStyles';
 
 const maxTopicLength = charLimit.chat.topic;
+const NO_TOPIC_IDS: number[] = [];
 
 export default function TopicSelectorModal({
   channelId,
@@ -27,7 +28,8 @@ export default function TopicSelectorModal({
   onHide,
   onSelectTopic,
   pinnedTopicIds,
-  pathId
+  pathId,
+  unlistedTopicIds = NO_TOPIC_IDS
 }: {
   channelId: number;
   channelName: string;
@@ -41,6 +43,7 @@ export default function TopicSelectorModal({
   onHide: () => void;
   onSelectTopic: (v: number) => void;
   pinnedTopicIds: number[];
+  unlistedTopicIds?: number[];
   pathId: string;
 }) {
   const {
@@ -195,19 +198,30 @@ export default function TopicSelectorModal({
     }
   }, [mainSectionShown]);
 
+  const listedMyTopicObj = useMemo(
+    () => withoutUnlisted(myTopicObj),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [myTopicObj, unlistedTopicIds]
+  );
+  const listedAllTopicObj = useMemo(
+    () => withoutUnlisted(allTopicObj),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [allTopicObj, unlistedTopicIds]
+  );
+
   const noTopicPostedYet = useMemo(() => {
     if (isAIChannel) {
       return (
-        !allTopicObj?.subjects?.length &&
+        !listedAllTopicObj.subjects.length &&
         !sharedTopicObj.subjects.length &&
         loaded &&
         !sharedTopicObj.loading &&
         !sharedTopicObj.error
       );
     }
-    return !allTopicObj?.subjects?.length && loaded;
+    return !listedAllTopicObj.subjects.length && loaded;
   }, [
-    allTopicObj?.subjects?.length,
+    listedAllTopicObj.subjects.length,
     isAIChannel,
     loaded,
     sharedTopicObj.loading,
@@ -272,8 +286,8 @@ export default function TopicSelectorModal({
             isAIChannel={isAIChannel}
             displayedThemeColor={displayedThemeColor}
             isLoaded={loaded}
-            allTopicObj={allTopicObj}
-            myTopicObj={myTopicObj}
+            allTopicObj={listedAllTopicObj}
+            myTopicObj={listedMyTopicObj}
             sharedTopicObj={sharedTopicObj}
             onSelectTopic={onSelectTopic}
             onDeleteTopic={handleDeleteTopic}
@@ -296,7 +310,7 @@ export default function TopicSelectorModal({
             isAIChannel={isAIChannel}
             isTwoPeopleChat={isTwoPeopleChat}
             maxTopicLength={maxTopicLength}
-            searchedTopics={searchedTopics}
+            searchedTopics={searchedTopics.filter(isListed)}
             onHide={onHide}
             onSelectTopic={onSelectTopic}
             pinnedTopicIds={pinnedTopicIds}
@@ -310,6 +324,14 @@ export default function TopicSelectorModal({
       </div>
     </Modal>
   );
+
+  function isListed({ id }: { id: number }) {
+    return !unlistedTopicIds.includes(Number(id));
+  }
+
+  function withoutUnlisted<T extends { subjects: any[] }>(topics: T): T {
+    return { ...topics, subjects: (topics.subjects || []).filter(isListed) };
+  }
 
   function handleDeleteTopic(topicId: number) {
     setAllTopicObj(prev => ({ ...prev, subjects: prev.subjects.filter((subject: { id: number }) => subject.id !== topicId) }));

@@ -67,7 +67,7 @@ export const TRADE_CHAT_TYPE = 'trade';
 export const WORD_MASTER_BREAK_INTERVAL = 30;
 export const MAX_AI_CALL_DURATION = 60 * 15;
 export const GITHUB_APP_ID = import.meta.env.VITE_GITHUB_CLIENT_ID;
-export const defaultChatSubject = 'Welcome!';
+export { defaultChatSubject } from './chatTopics';
 export const reactionsObj: Record<string, any> = {
   thumb: {
     label: 'thumb',

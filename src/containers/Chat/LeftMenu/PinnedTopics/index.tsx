@@ -71,8 +71,9 @@ function PinnedTopics({
   channelName,
   displayedThemeColor,
   isAIChat,
-  isTwoPeopleChat,
-  isOwner,
+  canAddTopic,
+  canShowMore,
+  isHomeShown,
   selectedTab,
   selectedTopicId,
   onSetTopicSelectorModalShown,
@@ -84,8 +85,9 @@ function PinnedTopics({
   channelName: string;
   displayedThemeColor: string;
   isAIChat: boolean;
-  isTwoPeopleChat: boolean;
-  isOwner: boolean;
+  canAddTopic: boolean;
+  canShowMore: boolean;
+  isHomeShown: boolean;
   selectedTopicId: number;
   onSetTopicSelectorModalShown: (v: boolean) => void;
   pathId: string;
@@ -108,7 +110,8 @@ function PinnedTopics({
     appliedFeaturedTopicId,
     pinnedTopics,
     lastTopic,
-    additionalTopics
+    additionalTopics,
+    isVisible: hasTopics
   } = navigation;
   const borderColor = useMemo(
     () =>
@@ -162,7 +165,7 @@ function PinnedTopics({
     [isAIChat]
   );
 
-  if (!featuredTopic && !pinnedTopics.length && !lastTopic) return null;
+  if (!hasTopics && !canAddTopic) return null;
 
   return (
     <ErrorBoundary componentPath="Chat/LeftMenu/PinnedTopics">
@@ -171,7 +174,10 @@ function PinnedTopics({
           css`
             margin-top: 1rem;
             width: CALC(100% - 2rem);
-            border: 1px solid var(--chat-panel-border, ${borderColor});
+            /* With no topics the add button stands alone, without the box. */
+            border: ${hasTopics
+              ? `1px solid var(--chat-panel-border, ${borderColor})`
+              : 0};
             border-radius: 10px;
             display: flex;
             flex-direction: column;
@@ -187,82 +193,86 @@ function PinnedTopics({
           contextGroupClass
         )}
       >
-        <div
-          aria-label="Pinned topics"
-          tabIndex={0}
-          className={css`
-            width: 100%;
-            flex: 0 1 auto;
-            min-height: 0;
-            overflow-y: auto;
-            overflow-x: hidden;
-            overscroll-behavior-y: contain;
-            scrollbar-width: thin;
-            transition: height 0.3s ease-in-out;
-            @media (max-width: 1023px) {
-              flex: 0 0 auto;
-              overflow: visible;
-            }
-            a {
-              &:hover {
-                text-decoration: none;
+        {hasTopics && (
+          <div
+            aria-label="Pinned topics"
+            tabIndex={0}
+            className={css`
+              width: 100%;
+              flex: 0 1 auto;
+              min-height: 0;
+              overflow-y: auto;
+              overflow-x: hidden;
+              overscroll-behavior-y: contain;
+              scrollbar-width: thin;
+              transition: height 0.3s ease-in-out;
+              @media (max-width: 1023px) {
+                flex: 0 0 auto;
+                overflow: visible;
               }
-            }
-          `}
-        >
-          <TopicItem
-            icon="home"
-            onClick={handleMainNavClick}
-            isSelected={selectedTab !== 'topic'}
+              a {
+                &:hover {
+                  text-decoration: none;
+                }
+              }
+            `}
           >
-            {channelName}
-          </TopicItem>
-          {featuredTopic && (
-            <TopicItem
-              icon="star"
-              onClick={() => handleTopicNavClick(appliedFeaturedTopicId)}
-              onIntent={() => handleTopicIntent(appliedFeaturedTopicId)}
-              isSelected={
-                selectedTab === 'topic' &&
-                selectedTopicId === appliedFeaturedTopicId
-              }
-            >
-              {featuredTopic.content}
-            </TopicItem>
-          )}
-          {pinnedTopics.map((topic) => (
-            <TopicItem
-              key={topic.subjectId || topic.id}
-              icon="thumb-tack"
-              isSelected={
-                selectedTab === 'topic' &&
-                selectedTopicId === (topic.subjectId || topic.id)
-              }
-              onClick={() => handleTopicNavClick(topic.subjectId || topic.id)}
-              onIntent={() => handleTopicIntent(topic.subjectId || topic.id)}
-            >
-              {topic.content}
-            </TopicItem>
-          ))}
-          {lastTopic && (
-            <TopicItem
-              icon="left-to-line"
-              onClick={() =>
-                handleTopicNavClick(lastTopic.subjectId || lastTopic.id)
-              }
-              onIntent={() =>
-                handleTopicIntent(lastTopic.subjectId || lastTopic.id)
-              }
-              isSelected={
-                selectedTab === 'topic' &&
-                selectedTopicId === (lastTopic.subjectId || lastTopic.id)
-              }
-            >
-              {lastTopic.content}
-            </TopicItem>
-          )}
-        </div>
-        {additionalTopics.length > 0 && !isOwner && !isAIChat && (
+            {isHomeShown && (
+              <TopicItem
+                icon="home"
+                onClick={handleMainNavClick}
+                isSelected={selectedTab !== 'topic'}
+              >
+                {channelName}
+              </TopicItem>
+            )}
+            {featuredTopic && (
+              <TopicItem
+                icon="star"
+                onClick={() => handleTopicNavClick(appliedFeaturedTopicId)}
+                onIntent={() => handleTopicIntent(appliedFeaturedTopicId)}
+                isSelected={
+                  selectedTab === 'topic' &&
+                  selectedTopicId === appliedFeaturedTopicId
+                }
+              >
+                {featuredTopic.content}
+              </TopicItem>
+            )}
+            {pinnedTopics.map((topic) => (
+              <TopicItem
+                key={topic.subjectId || topic.id}
+                icon="thumb-tack"
+                isSelected={
+                  selectedTab === 'topic' &&
+                  selectedTopicId === (topic.subjectId || topic.id)
+                }
+                onClick={() => handleTopicNavClick(topic.subjectId || topic.id)}
+                onIntent={() => handleTopicIntent(topic.subjectId || topic.id)}
+              >
+                {topic.content}
+              </TopicItem>
+            ))}
+            {lastTopic && (
+              <TopicItem
+                icon="left-to-line"
+                onClick={() =>
+                  handleTopicNavClick(lastTopic.subjectId || lastTopic.id)
+                }
+                onIntent={() =>
+                  handleTopicIntent(lastTopic.subjectId || lastTopic.id)
+                }
+                isSelected={
+                  selectedTab === 'topic' &&
+                  selectedTopicId === (lastTopic.subjectId || lastTopic.id)
+                }
+              >
+                {lastTopic.content}
+              </TopicItem>
+            )}
+          </div>
+        )}
+        {additionalTopics.length > 0 && canShowMore && (
           <button
             type="button"
             className={buttonStyle}
@@ -271,7 +281,7 @@ function PinnedTopics({
             Show more...
           </button>
         )}
-        {((!isTwoPeopleChat && isOwner) || isAIChat) && (
+        {canAddTopic && (
           <button
             type="button"
             aria-label={isAIChat ? 'Manage AI topics' : 'Add a topic'}

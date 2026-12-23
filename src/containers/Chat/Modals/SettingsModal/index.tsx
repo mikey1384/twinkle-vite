@@ -28,6 +28,7 @@ export default function SettingsModal({
   channelId,
   channelName,
   canChangeSubject,
+  isTeamChat,
   description,
   isClass,
   isPublic,
@@ -47,6 +48,7 @@ export default function SettingsModal({
   channelId: number;
   channelName?: string;
   canChangeSubject: string;
+  isTeamChat: boolean;
   description?: string;
   isClass: boolean;
   isPublic: boolean;
@@ -292,7 +294,7 @@ export default function SettingsModal({
                 <label><input type="checkbox" role="switch" checked={Boolean(editedOnlyOwnerCanPost)} disabled={isSubmitting}
                   onChange={event => setEditedOnlyOwnerCanPost(event.target.checked)} />Only the owner can post on Main</label>
               </div>
-              <div className="setting">
+              {!isTeamChat && <div className="setting">
                 <label><input type="checkbox" role="switch" checked={editedCanChangeSubject === 'all'} disabled={isSubmitting || !canChangeSubject}
                   onChange={event => setEditedCanChangeSubject(event.target.checked ? 'all' : 'owner')} />Anyone can add topics</label>
                 {!canChangeSubject && <>
@@ -302,7 +304,7 @@ export default function SettingsModal({
                   </Button>
                   {insufficientFunds && <p className="field-hint">You need {priceTable.chatSubject - twinkleCoins} more {SITE_NAME} Coins.</p>}
                 </>}
-              </div>
+              </div>}
             </section>
             <section aria-label="Channel appearance">
               <h3>Channel color</h3>

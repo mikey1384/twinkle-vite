@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { getTopicNavigation } from '../src/containers/Chat/LeftMenu/helpers/topicNavigation';
+import {
+  getHeaderTopicId,
+  getTopicNavigation
+} from '../src/containers/Chat/LeftMenu/helpers/topicNavigation';
 
 test('empty and unloaded topics do not reserve a second navigation column', () => {
   for (const options of [
@@ -49,4 +52,46 @@ test('DM fallback ignores the main-chat placeholder and preserves subject IDs', 
   assert.equal(result.featuredTopic, topic);
   assert.equal(result.appliedFeaturedTopicId, 18);
   assert.deepEqual(result.pinnedTopics, []);
+});
+
+test('an unused Welcome! topic is not listed until it is used or open', () => {
+  const welcome = { id: 1, content: 'Welcome!', hasMessages: false };
+  const named = { id: 2, content: 'Named but empty', hasMessages: false };
+  const nav = (topic: any, x = {}) => getTopicNavigation({
+    featuredTopicId: 1, pinnedTopicIds: [1, 2], lastTopicId: 1,
+    topicObj: { 1: topic, 2: named }, ...x
+  });
+  const hidden = nav(welcome);
+  assert.equal(hidden.featuredTopic, null);
+  assert.equal(hidden.lastTopic, null);
+  assert.deepEqual(hidden.pinnedTopics, [named]);
+  assert.deepEqual(hidden.additionalTopics, []);
+  assert.equal(hidden.hasUnlistedTopic, true);
+  for (const shown of [
+    nav({ ...welcome, hasMessages: true }),
+    nav({ ...welcome, messageIds: [9] }),
+    nav({ ...welcome, hasMessages: undefined }),
+    nav(welcome, { openTopicId: 1 })
+  ]) {
+    assert.equal(shown.featuredTopic?.id, 1);
+    assert.equal(shown.hasUnlistedTopic, false);
+  }
+});
+
+test('a Lumine team chat hides Welcome! even before the server says it is unused', () => {
+  const topicObj = { 1: { id: 1, content: 'Welcome!' } };
+  assert.equal(getTopicNavigation({ featuredTopicId: 1, topicObj, isTeamChat: true }).isVisible, false);
+  assert.equal(getTopicNavigation({
+    featuredTopicId: 1, isTeamChat: true, topicObj: { 1: { ...topicObj[1], hasMessages: true } }
+  }).isVisible, true);
+});
+
+test('the topic bar skips an unused Welcome! topic', () => {
+  const topicObj = {
+    1: { id: 1, content: 'Welcome!', hasMessages: false },
+    2: { id: 2, content: 'Boss ideas' }
+  };
+  assert.equal(getHeaderTopicId({ featuredTopicId: 1, topicObj }), 0);
+  assert.equal(getHeaderTopicId({ featuredTopicId: 2, lastTopicId: 1, topicObj }), 2);
+  assert.equal(getHeaderTopicId({ selectedTab: 'topic', selectedTopicId: 1, topicObj }), 1);
 });

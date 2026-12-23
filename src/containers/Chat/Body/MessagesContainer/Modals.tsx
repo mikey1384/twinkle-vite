@@ -1,5 +1,6 @@
 import React from 'react';
 import ConfirmModal from '~/components/Modals/ConfirmModal';
+import { isLumineTeamChat } from '../../LeftMenu/helpers/topicNavigation';
 import BuyTopicsModal from '../../Modals/BuyTopicsModal';
 import InviteUsersModal from '../../Modals/InviteUsers';
 import SelectNewOwnerModal from '../../Modals/SelectNewOwnerModal';
@@ -212,7 +213,7 @@ export default function Modals({
           isOwner={Number(currentChannel.creatorId) === Number(userId)}
         />
       )}
-      {buyTopicModalShown && (
+      {buyTopicModalShown && !isLumineTeamChat(currentChannel) && (
         <BuyTopicsModal
           key={`${userId}:${selectedChannelId}`}
           canChangeSubject={currentChannel.canChangeSubject}
@@ -236,6 +237,7 @@ export default function Modals({
         <SettingsModal
           key={userId + ':' + selectedChannelId}
           canChangeSubject={currentChannel.canChangeSubject}
+          isTeamChat={isLumineTeamChat(currentChannel)}
           channelName={channelName}
           description={currentChannel.description}
           isClass={currentChannel.isClass}

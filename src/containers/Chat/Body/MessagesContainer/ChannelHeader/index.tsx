@@ -32,6 +32,10 @@ import { chatHeaderClass } from '../../../containers';
 import { useAppContext, useChatContext, useKeyContext } from '~/contexts';
 import { useToast } from '~/contexts/Toast';
 import LocalContext from '../../../Context';
+import {
+  getHeaderTopicId,
+  isLumineTeamChat
+} from '../../../LeftMenu/helpers/topicNavigation';
 import { useChatPins } from '../../../Pins/context';
 import PinsButton from '../../../Pins/PinsButton';
 import BlockUserModal from '~/components/ChatSafety/BlockUserModal';
@@ -910,11 +914,8 @@ export default function ChannelHeader({
               onSetIsSearchActive={onSetIsSearchActive}
               onSetTopicSelectorModalShown={onSetTopicSelectorModalShown}
               searchText={searchText}
-              topicId={
-                currentChannel.selectedTopicId ||
-                currentChannel.lastTopicId ||
-                currentChannel.featuredTopicId
-              }
+              topicId={getHeaderTopicId(currentChannel)}
+              isTeamChat={isLumineTeamChat(currentChannel)}
             />
           ) : null}
         </div>
