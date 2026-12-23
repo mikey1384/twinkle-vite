@@ -4,6 +4,7 @@ import { useLocation } from 'react-router-dom';
 import InvalidPage from '~/components/InvalidPage';
 import Loading from '~/components/Loading';
 import LoggedOutPrompt from '~/components/LoggedOutPrompt';
+import { mobileNavClearanceClass } from '../mobileNavClearance';
 import StudioPage from './Studio';
 import type { HighlightsApi, ResponseData } from './model';
 import './studio.css';
@@ -18,7 +19,12 @@ export default function Highlights({ username }: { username: string }) {
   const viewer = useKeyContext((v) => v.myState.userId);
   const location = useLocation();
   if (!viewer) {
-    return <LoggedOutPrompt title="Sign in to see these highlights" />;
+    return (
+      <LoggedOutPrompt
+        className={mobileNavClearanceClass}
+        title="Sign in to see these highlights"
+      />
+    );
   }
   return (
     <Loader
@@ -51,6 +57,7 @@ function Loader({ username }: { username: string }) {
     return (
       <InvalidPage
         compact
+        className={mobileNavClearanceClass}
         title="Highlights Unavailable"
         text="These highlights aren’t available."
         role="status"

@@ -1,6 +1,7 @@
 import React from 'react';
 import InvalidPage from '~/components/InvalidPage';
 import Feeds from './Feeds';
+import { mobileNavClearanceClass } from '../mobileNavClearance';
 import { useParams } from 'react-router-dom';
 import { useProfileState } from '~/helpers/hooks';
 
@@ -28,7 +29,9 @@ export default function LikedPosts({
     }
   } = useProfileState(username);
 
-  if (!profileFeeds) return <InvalidPage compact />;
+  if (!profileFeeds) {
+    return <InvalidPage compact className={mobileNavClearanceClass} />;
+  }
 
   return (
     <Feeds

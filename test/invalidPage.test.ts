@@ -119,7 +119,7 @@ test('DRY unification across Highlights, Chat/Main, and Profile Achievements', (
   assert.doesNotMatch(studioCss, /\.highlight-status\b/);
   assert.match(
     highlightsSrc,
-    /<LoggedOutPrompt\s+title="Sign in to see these highlights"\s*\/>/
+    /<LoggedOutPrompt[^>]*\stitle="Sign in to see these highlights"\s*\/>/
   );
   assert.match(
     highlightsSrc,
@@ -161,6 +161,6 @@ test('DRY unification across Highlights, Chat/Main, and Profile Achievements', (
   const likedPostsSrc = readRepoFile(
     'src/containers/Profile/Body/LikedPosts/index.tsx'
   );
-  assert.match(postsSrc, /<InvalidPage compact \/>/);
-  assert.match(likedPostsSrc, /<InvalidPage compact \/>/);
+  assert.match(postsSrc, /<InvalidPage compact\b[^>]*\/>/);
+  assert.match(likedPostsSrc, /<InvalidPage compact\b[^>]*\/>/);
 });

@@ -885,6 +885,13 @@
   width: min(1060px, 96%);
   margin: auto;
 }
+/* Clear the fixed bottom nav, like the other profile tabs. Kept inside the
+   studio so its theme background reaches the end of the page. */
+@media (max-width: 767px) {
+  .member-studio .edition {
+    padding-bottom: calc(var(--mobile-nav-total-height) + 2.5rem);
+  }
+}
 .member-studio .return,
 .member-studio .confirm {
   position: sticky;
