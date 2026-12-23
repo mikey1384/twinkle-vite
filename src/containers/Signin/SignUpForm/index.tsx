@@ -268,7 +268,7 @@ export default function SignUpForm({
             birthYear={isTeacher ? undefined : birth?.birthYear}
             birthMonth={isTeacher ? undefined : birth?.birthMonth}
             birthDate={isTeacher ? undefined : birth?.birthDate}
-            signupReason={(reasonAnswered && !isTeacher && reason) || undefined}
+            signupReason={(reasonAnswered && !isTeacher && !isYoung && reason) || undefined}
             guardianConsent={
               isYoung && youngPath === 'parent' && guardianConsent
                 ? guardianConsent

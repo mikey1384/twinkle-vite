@@ -442,7 +442,12 @@ export function returnImageFileFromUrl({
 }
 
 export function getAge(dateString: string) {
-  const birthDate = new Date(dateString);
+  // A date alone is read as UTC, which is the day before west of it.
+  const birthDate = new Date(
+    /^\d{4}-\d{2}-\d{2}$/.test(dateString)
+      ? `${dateString}T00:00`
+      : dateString
+  );
   const today = new Date();
   let age = today.getFullYear() - birthDate.getFullYear();
   const m = today.getMonth() - birthDate.getMonth();

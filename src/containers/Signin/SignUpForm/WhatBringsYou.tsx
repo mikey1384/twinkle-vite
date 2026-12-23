@@ -22,16 +22,17 @@ export default function WhatBringsYou({
   onTeacher: () => void;
   onContinue: () => void;
 }) {
-  const [isMissing, setIsMissing] = useState(false);
+  const [missingTries, setMissingTries] = useState(0);
 
   return (
     <form className={stepClass} onSubmit={handleSubmit}>
       <StepHeading title={SIGNUP_REASON_TITLE} />
       <ReasonChoices
         value={reason}
-        isMissing={isMissing}
+        autoFocus
+        missingTries={missingTries}
         onChange={(next) => {
-          setIsMissing(false);
+          setMissingTries(0);
           onSetReason(next);
         }}
         onTeacher={onTeacher}
@@ -45,6 +46,6 @@ export default function WhatBringsYou({
   function handleSubmit(event: React.FormEvent) {
     event.preventDefault();
     if (isSignupReasonComplete(reason)) onContinue();
-    else if (reason) setIsMissing(true);
+    else if (reason) setMissingTries((tries) => tries + 1);
   }
 }

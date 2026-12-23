@@ -14,6 +14,7 @@ export default function ChoiceRow({
   disabled,
   loading,
   selected,
+  buttonRef,
   onClick
 }: {
   icon: IconProp;
@@ -22,6 +23,7 @@ export default function ChoiceRow({
   disabled?: boolean;
   loading?: boolean;
   selected?: boolean;
+  buttonRef?: React.Ref<HTMLButtonElement>;
   onClick: () => void;
 }) {
   return (
@@ -33,6 +35,7 @@ export default function ChoiceRow({
       disabled={disabled}
       loading={loading}
       aria-pressed={selected}
+      buttonRef={buttonRef}
       style={{
         height: 'auto',
         padding: 'calc(12 * var(--px))',

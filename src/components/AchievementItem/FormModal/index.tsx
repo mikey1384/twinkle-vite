@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import Modal from '~/components/Modal';
 import LegacyModalLayout from '~/components/Modal/LegacyModalLayout';
 import Button from '~/components/Button';
@@ -7,6 +7,7 @@ import Loading from '~/components/Loading';
 import Submitted from './Submitted';
 import { ADMIN_MANAGEMENT_LEVEL } from '~/constants/defaultValues';
 import { useAppContext, useKeyContext } from '~/contexts';
+import { useToast } from '~/contexts/Toast';
 import ReasonChoices from '~/containers/Signin/ReasonChoices';
 import StepHeading from '~/containers/Signin/StepHeading';
 import { pageClass, stepClass } from '~/containers/Signin/SignUpForm/stepStyles';
@@ -69,8 +70,10 @@ export default function FormModal({
     hasSignupReason: false
   });
   const [reason, setReason] = useState<SignupReason | null>(null);
-  const [isReasonMissing, setIsReasonMissing] = useState(false);
+  const [missingTries, setMissingTries] = useState(0);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const submittingRef = useRef(false);
+  const toast = useToast();
   const [tryingAgain, setTryingAgain] = useState(false);
 
   useEffect(() => {
@@ -109,7 +112,13 @@ export default function FormModal({
     <Modal modalKey="FormModal" isOpen onClose={onHide} hasHeader={false} bodyPadding={0}>
       <LegacyModalLayout>
         <header>{header}</header>
-        <main style={{ justifyContent: 'center', minHeight: '20vh' }}>
+        <main
+          style={{
+            // centering a list taller than the window would cut off its top
+            justifyContent: asksReason ? 'flex-start' : 'center',
+            minHeight: '20vh'
+          }}
+        >
           {managementLevel >= ADMIN_MANAGEMENT_LEVEL ? (
             <div style={{ fontSize: '1.7rem' }}>
               {`You run this website. You don't need verification`}
@@ -128,9 +137,10 @@ export default function FormModal({
                 type={config.inputType}
                 label={config.label}
                 value={approvalItem.value}
-                onChange={(value) =>
-                  setApprovalItem((prev) => ({ ...prev, value }))
-                }
+                onChange={(value) => {
+                  setMissingTries(0);
+                  setApprovalItem((prev) => ({ ...prev, value }));
+                }}
               />
               {asksReason && (
                 <div
@@ -141,9 +151,9 @@ export default function FormModal({
                     <StepHeading title={SIGNUP_REASON_TITLE} />
                     <ReasonChoices
                       value={reason}
-                      isMissing={isReasonMissing}
+                      missingTries={missingTries}
                       onChange={(next) => {
-                        setIsReasonMissing(false);
+                        setMissingTries(0);
                         setReason(next);
                       }}
                     />
@@ -187,11 +197,13 @@ export default function FormModal({
   }
 
   async function handleSubmit() {
+    if (submittingRef.current) return;
     if (asksReason && !isSignupReasonComplete(reason)) {
-      setIsReasonMissing(true);
+      setMissingTries((tries) => tries + 1);
       return;
     }
     const answer = (asksReason && reason) || undefined;
+    submittingRef.current = true;
     setIsSubmitting(true);
     try {
       if (approvalItem.value && !approvalItem.isSubmitted) {
@@ -210,7 +222,9 @@ export default function FormModal({
       setTryingAgain(false);
     } catch (error) {
       console.error(`Error submitting ${type} approval:`, error);
+      toast({ message: 'Couldn’t send this. Please try again.' });
     } finally {
+      submittingRef.current = false;
       setIsSubmitting(false);
     }
   }

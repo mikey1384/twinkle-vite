@@ -1,6 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 import Input from '~/components/Texts/Input';
 import ChoiceRow from './ChoiceRow';
+import focusOnMount from './focusOnMount';
 import { choiceListClass, errorClass, fieldClass } from './SignUpForm/stepStyles';
 import {
   SIGNUP_REASON_DETAIL_LIMIT,
@@ -15,29 +16,32 @@ import {
 // child's username exists.
 export default function ReasonChoices({
   value,
-  isMissing,
+  missingTries,
+  autoFocus,
   onChange,
   onTeacher
 }: {
   value: SignupReason | null;
-  // they tried to go on without the explanation it needs
-  isMissing: boolean;
+  // how often they tried to go on without the explanation it needs
+  missingTries: number;
+  autoFocus?: boolean;
   onChange: (reason: SignupReason) => void;
   // teachers go on to their own steps instead of answering here
   onTeacher?: () => void;
 }) {
+  const isMissing = missingTries > 0;
   const detailRef = useRef<any>(null);
   const fieldRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (isMissing) detailRef.current?.focus({ preventScroll: true });
+    if (missingTries) detailRef.current?.focus({ preventScroll: true });
     // the last choice's follow-up opens below the edge of a small window
     fieldRef.current?.scrollIntoView({ block: 'nearest' });
-  }, [isMissing, value?.choice]);
+  }, [missingTries, value?.choice]);
 
   return (
     <div className={choiceListClass} role="group" aria-label={SIGNUP_REASON_TITLE}>
       {SIGNUP_REASONS.map(
-        ({ choice, icon, title, detailLabel, detailRequired }) => {
+        ({ choice, icon, title, detailLabel, detailRequired }, index) => {
           const isSelected = value?.choice === choice;
           const leaves = choice === 'teacher' && !!onTeacher;
           return (
@@ -45,6 +49,7 @@ export default function ReasonChoices({
               <ChoiceRow
                 icon={icon}
                 title={title}
+                buttonRef={autoFocus && index === 0 ? focusOnMount : undefined}
                 selected={leaves ? undefined : isSelected}
                 onClick={() => {
                   if (leaves) onTeacher?.();
@@ -65,10 +70,14 @@ export default function ReasonChoices({
                     hasError={isMissing}
                     aria-required={detailRequired}
                     aria-invalid={isMissing}
+                    aria-describedby={
+                      isMissing ? 'signup-reason-error' : undefined
+                    }
                     onChange={(detail) => onChange({ choice, detail })}
                   />
                   {isMissing && (
                     <p
+                      id="signup-reason-error"
                       role="alert"
                       className={errorClass}
                       style={{ marginTop: 'calc(6 * var(--px))' }}
