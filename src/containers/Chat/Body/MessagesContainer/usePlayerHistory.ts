@@ -65,11 +65,18 @@ export default function usePlayerHistory({
     const refresh = (reach: 'newest' | 'oldest') => {
       if (!document.hidden) feed.refresh(reach);
     };
+    const reread = (messageId: number) => {
+      if (!document.hidden)
+        feed.reread(`general:${GENERAL_CHAT_ID}:${messageId}`);
+    };
     const catchUp = () => refresh('oldest');
     // A picture follows its message a moment later.
     const handleFrame = (update: WorldFrameUpdate) => {
-      if (!focus && Number(update?.channelId) === GENERAL_CHAT_ID)
-        refresh('newest');
+      if (
+        Number(update?.channelId) === GENERAL_CHAT_ID &&
+        !update.subchannelId
+      )
+        reread(update.messageId);
     };
     // Typed or deleted in the game itself, which General never hears about.
     const handleGameChange = (update: { channelId?: number }) => {
@@ -82,6 +89,7 @@ export default function usePlayerHistory({
         if (
           !focus &&
           event.subchannelId === 0 &&
+          !blockedIdsRef.current.has(Number(event.rawMessage.userId)) &&
           origin?.buildId === WORLD_ORIGIN_BUILD_ID &&
           matchesWorld(world, origin.landmarkId)
         )
@@ -90,7 +98,7 @@ export default function usePlayerHistory({
         (event.type === 'delete' || event.type === 'edit') &&
         event.subchannelId === 0
       )
-        feed.reread(`general:${GENERAL_CHAT_ID}:${event.messageId}`);
+        reread(event.messageId);
     });
 
     refresh('newest');

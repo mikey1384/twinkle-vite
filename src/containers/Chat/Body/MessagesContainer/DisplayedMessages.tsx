@@ -424,6 +424,8 @@ export default function DisplayedMessages({
       captureScrollAnchor: capturePinScrollAnchor,
       isHeldBack: (messageId) =>
         !!liveTimeline &&
+        selectedTab === 'all' &&
+        !subchannel?.id &&
         !liveTimeline.entries.some(
           ({ message, row }) => !row && Number(message.id) === messageId
         )
@@ -562,7 +564,13 @@ export default function DisplayedMessages({
     messages[messages.length - 1]?.id || 0
   }`;
   const roomEdgeRef = useRef(roomEdge);
-  roomEdgeRef.current = roomEdge;
+  useLayoutEffect(() => {
+    roomEdgeRef.current = roomEdge;
+    // A page still on its way when this list closes belongs to nothing.
+    return () => {
+      roomEdgeRef.current = '';
+    };
+  }, [roomEdge]);
   const handleLoadMore = useCallback(async () => {
     if (pins?.history) {
       await handleLoadPinHistory('older');
