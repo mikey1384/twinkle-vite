@@ -491,7 +491,7 @@ test('an app opens the report window and only the member’s Send files it', { t
 
       // it can't be put straight back
       assert.deepEqual(await frame.evaluate((p) => call('chat:report-message', p), message), { payload: { opened: false } });
-      await page.waitForTimeout(900);
+      await page.waitForTimeout(5600);
 
       // Twinkle World's chat, with the picture left out
       await report({ source: 'minecraft', seq: 9, at: '2026-12-23T12:00:00.000Z', username: 'Steve', text: 'x', screenshot: picture });

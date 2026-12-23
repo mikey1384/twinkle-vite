@@ -60,11 +60,16 @@ const imageGenerationPromptClass = css`
   font-size: 1.1rem;
 `;
 
+// Longer than the ~5s a browser lets one tap count, so the tap on Cancel can't
+// be used to open the window again.
+const APP_CHAT_REPORT_REOPEN_MS = 5500;
+
 // Twinkle's own confirmation boxes for a running app (image and music
 // generation, media actions, Coins, outside links, card crafting, live
 // safety), shared by the twin-kle.com app frame (PreviewPanel) and the
 // lumine.app lite host, so both ask the member the same way. Moved verbatim
 // out of PreviewPanel/index.tsx.
+
 export default function useHostConfirmations({
   build,
   keyUserId,
@@ -395,13 +400,13 @@ export default function useHostConfirmations({
   >(null);
   requestAppChatReportRef.current = (request) => {
     if (appChatReportOpenRef.current) return false;
-    // An app can't keep putting the window back: a short pause after it
-    // closes, and only so many a minute.
+    // An app can't keep putting the window back: a pause after it closes, and
+    // only so many a minute.
     const now = Date.now();
     const recent = appChatReportTimesRef.current.filter(
       (time) => now - time < 60_000
     );
-    if (now - appChatReportClosedAtRef.current < 800 || recent.length >= 8) {
+    if (now - appChatReportClosedAtRef.current < APP_CHAT_REPORT_REOPEN_MS || recent.length >= 8) {
       return false;
     }
     appChatReportTimesRef.current = [...recent, now];
