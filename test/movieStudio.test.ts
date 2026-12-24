@@ -42,6 +42,7 @@ test('only an unanswered press repeats the same request', () => {
   // Too many presses leaves an earlier unanswered request open; a refusal
   // for lack of Battery has the same status but ends it.
   assert.equal(settles(reply(429, 'rate_limited')), false);
+  assert.equal(settles(reply(425)), false);
   assert.equal(settles(reply(429)), true);
   assert.equal(settles(reply(409, 'movie_fund_shortfall')), true);
   assert.equal(settles(new Error('offline')), false);

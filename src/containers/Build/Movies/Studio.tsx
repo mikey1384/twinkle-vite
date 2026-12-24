@@ -1200,20 +1200,21 @@ export default function Studio({
   function saveLength({ id }: Shot) {
     if (slide === undefined) return;
     const seconds = slide;
-    const run = dialogRun.current;
+    const dialog = fromDialog();
     void update((all) =>
       all.some((s) => s.id === id && s.seconds !== seconds)
         ? all.map((s) => (s.id === id ? { ...s, seconds } : s))
         : null
     )
-      .catch((err) => {
-        const problem = errorText(err, 'Couldn’t save the length.');
-        if (run === dialogRun.current) reportModal(problem);
-        else report(problem);
-      })
-      .finally(() => setSlide((now) => (now === seconds ? undefined : now)));
+      .catch((err) => dialog.fail(errorText(err, 'Couldn’t save the length.')))
+      .finally(() => {
+        if (dialog.here())
+          setSlide((now) => (now === seconds ? undefined : now));
+      });
   }
   async function move(id: number, to: number) {
+    const dialog = fromDialog();
+    const inDialog = Boolean(modal);
     try {
       await update((all) => {
         const item = all.find((s) => s.id === id);
@@ -1223,32 +1224,34 @@ export default function Studio({
         return rest;
       });
     } catch (err: any) {
-      (modal ? reportModal : report)(
+      (inDialog ? dialog.fail : report)(
         errorText(err, 'Couldn’t move this shot. Try again.')
       );
     }
   }
   async function removeShot() {
     if (!shot) return;
+    const dialog = fromDialog();
     try {
       await update((all) => all.filter((s) => s.id !== shot.id));
       words.drop(shot.id);
       unsure.current.delete(shot.id);
       choose(shots[index ? index - 1 : 1]?.id);
-      close();
+      dialog.close();
       refresh((c) => c + 1);
     } catch (err: any) {
-      reportModal(errorText(err, 'Couldn’t remove this shot. Try again.'));
+      dialog.fail(errorText(err, 'Couldn’t remove this shot. Try again.'));
     }
   }
   async function restore(revision: number) {
+    const dialog = fromDialog();
     try {
       // In line behind any words still being saved.
       await save(() => ({ restoreRevision: revision }));
-      close();
+      dialog.close();
       refresh((c) => c + 1);
     } catch (err: any) {
-      reportModal(errorText(err, 'Couldn’t restore this version. Try again.'));
+      dialog.fail(errorText(err, 'Couldn’t restore this version. Try again.'));
     }
   }
 
@@ -1353,8 +1356,21 @@ export default function Studio({
   }
 
   // ---- dialogs
+  // Work started in a dialog may finish after it is gone: its problem then
+  // shows on the page, and it never touches the dialog opened since.
+  function fromDialog() {
+    const run = dialogRun.current;
+    const here = () => run === dialogRun.current;
+    return {
+      here,
+      close: () => here() && close(),
+      fail: (message: string) => (here() ? reportModal : report)(message)
+    };
+  }
   function close() {
     if (exported !== undefined) return;
+    dialogRun.current++;
+    setSlide(undefined);
     show(undefined);
   }
   function launch(name: Dialog) {
