@@ -6,6 +6,7 @@ export const FEATURE_LOCKED_EVENT = 'twinkle-feature-locked';
 // link (/app/:id) are never here; the server refuses single actions itself.
 const PAGES: [RegExp, string][] = [
   [/^\/chat\/vocabulary(\/|$)/, 'learning'],
+  [/^\/chat\/(ai-cards|trade)(\/|$)/, 'cards'],
   [/^\/chat(\/|$)/, 'companions'],
   [/^\/grammarbles\/?$/, 'learning'],
   [/^\/arena\/?$/, 'challenges'],

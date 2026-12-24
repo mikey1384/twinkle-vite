@@ -48,7 +48,6 @@ export default function LumineStep({
       </p>
     );
   }
-  const waiting = (chapter.tasks || []).some((task) => task.count < task.goal);
   return (
     <>
       <GuideLine>{intro}</GuideLine>
@@ -97,7 +96,7 @@ export default function LumineStep({
         color="green"
         variant="solid"
         loading={busy}
-        disabled={waiting || (choosing && !appId) || note.trim().length < (chapter.noteMin || 0)}
+        disabled={(choosing && !appId) || note.trim().length < (chapter.noteMin || 0)}
         onClick={async () => setError((await onFinish({ note, buildId: appId })).error)}
       >
         Finish step

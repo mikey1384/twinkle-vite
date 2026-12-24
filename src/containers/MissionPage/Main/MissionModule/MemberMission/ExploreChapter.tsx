@@ -34,7 +34,8 @@ export default function ExploreChapter({
       <GuideLine>{intro}</GuideLine>
       {gated && (
         <p>
-          <b>Open while you try it:</b> {opens}. Beat the chapter to keep it.
+          <b>{chapter.key === 'people' ? 'Opens when you beat it:' : 'Open while you try it:'}</b> {opens}.
+          {chapter.key === 'people' ? '' : ' Beat the chapter to keep it.'}
         </p>
       )}
       {chapter.questions ? (
@@ -51,7 +52,6 @@ export default function ExploreChapter({
         color="green"
         variant="solid"
         loading={busy}
-        disabled={!chapter.questions && (chapter.tasks || []).some((task) => task.count < task.goal)}
         onClick={async () => {
           const result = await onFinish({ choices });
           setError(result.error);

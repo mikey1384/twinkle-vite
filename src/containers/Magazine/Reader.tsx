@@ -466,6 +466,8 @@ function Sheet({
                     height: h + '%'
                   }}
                   onClick={(e) => {
+                    // also when it opens in a new tab
+                    if (page === null && !limited && href.startsWith('/')) rememberMagazineLaunch(target);
                     if (
                       e.defaultPrevented ||
                       e.metaKey ||
@@ -489,7 +491,6 @@ function Sheet({
                           edition: issue.language,
                           ...launch
                         });
-                      rememberMagazineLaunch(target);
                       navigate(target);
                       captureMagazineLaunch(
                         e.nativeEvent,

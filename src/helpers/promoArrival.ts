@@ -14,7 +14,7 @@ export function promoIn(href: string, referrer = '') {
   // a topic tour's link, a printed or PDF magazine link, a page the magazine opens
   const name =
     url.searchParams.get('tour') ||
-    /^#tw-world=1\.([a-z]+)\./.exec(url.hash)?.[1] ||
+    /^#tw-world=1\.([a-z-]+)\./.exec(url.hash)?.[1] ||
     storyIn(url) ||
     storyIn(parse(referrer), url.origin);
   return name && NAME.test(name) ? name : '';
@@ -26,9 +26,22 @@ export function rememberPromo(href = window.location.href, referrer = document.r
 }
 
 // The magazine's own reader, by the page its button opens
+const MAGAZINE_PAGES: Record<string, string> = {
+  '/build': 'build',
+  '/build/community/recent': 'build',
+  '/app/2813': 'alzebra',
+  '/grammarbles': 'grammarbles',
+  '/chat/vocabulary': 'words',
+  '/ai-cards': 'ai-cards'
+};
+
+export function magazinePromo(target: string, origin: string) {
+  const url = new URL(target, origin);
+  return promoIn(url.href) || MAGAZINE_PAGES[url.pathname.replace(/(.)\/$/, '$1')] || '';
+}
+
 export function rememberMagazineLaunch(target: string) {
-  const promo =
-    target === '/build' ? 'build' : target === '/app/2813' ? 'alzebra' : promoIn(new URL(target, window.location.origin).href);
+  const promo = magazinePromo(target, window.location.origin);
   if (promo) savePromo(promo);
 }
 

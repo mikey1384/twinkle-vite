@@ -66,7 +66,7 @@ export default function MissionModule({
           onSetMissionState={onSetMissionState}
         />
       )}
-      {['basics', 'explore', 'lumine'].includes(mission.missionType) && (
+      {!isLegacyMission && ['basics', 'explore', 'lumine'].includes(mission.missionType) && (
         <MemberMission key={mission.missionType} mission={mission} />
       )}
       {mission.missionType === 'build' && <BuildMission mission={mission} />}

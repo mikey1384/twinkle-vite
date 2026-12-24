@@ -178,11 +178,10 @@ export default function MemberMission({ mission }: { mission: any }) {
 
   function apply(data: MemberMissionState) {
     setState(data);
-    if (!data.gated) return;
     onSetUserState({
       userId,
       newState: {
-        lockedFeatures: data.lockedFeatures,
+        lockedFeatures: data.lockedFeatures.length ? data.lockedFeatures : undefined,
         nextMission: data.lockedFeatures.length ? 'explore' : null
       }
     });
@@ -201,7 +200,11 @@ export default function MemberMission({ mission }: { mission: any }) {
 
   async function finish(chapter: Chapter, answer: any) {
     const result = await run(chapter.key, () => finishMemberChapter({ missionType: type, key: chapter.key, answer }));
-    if (!result.data) return { error: result.error, wrong: result.wrong };
+    if (!result.data) {
+      // the server's count is newer than this page's
+      if (type !== 'basics') loadMemberMission(type).then(apply).catch(() => undefined);
+      return { error: result.error, wrong: result.wrong };
+    }
     const { mission: next, newXpAndRank, newCoins } = result.data;
     if (newXpAndRank?.xp) {
       onSetUserState({ userId, newState: { twinkleXP: newXpAndRank.xp, rank: newXpAndRank.rank } });

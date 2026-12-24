@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { promoIn } from '../src/helpers/promoArrival';
+import { magazinePromo, promoIn } from '../src/helpers/promoArrival';
 
 const site = 'https://www.twin-kle.com';
 
@@ -18,4 +18,19 @@ test('an ordinary visit, another site and a strange name bring no promo', () => 
   assert.equal(promoIn(`${site}/?tour=${'x'.repeat(40)}`), '');
   assert.equal(promoIn(`${site}/?tour=<b>`), '');
   assert.equal(promoIn('not a link'), '');
+});
+
+test("the magazine's buttons bring what their page shows; other apps bring nothing", () => {
+  for (const [target, promo] of [
+    ['/grammarbles', 'grammarbles'],
+    ['/chat/vocabulary', 'words'],
+    ['/chat/vocabulary?tour=word-battle', 'word-battle'],
+    ['/ai-cards/?cardId=83256', 'ai-cards'],
+    ['/build', 'build'],
+    ['/app/2813', 'alzebra'],
+    ['/app/316', ''],
+    ['/', '']
+  ]) {
+    assert.equal(magazinePromo(target, site), promo, target);
+  }
 });

@@ -2912,7 +2912,8 @@ export default function App() {
       });
       onSetUserState({
         userId: data.id,
-        newState: data
+        // locks are sent only while something is locked: clear old ones
+        newState: { ...data, lockedFeatures: data.lockedFeatures, nextMission: data.nextMission }
       });
       onInitMyState(data);
       if (data.limitedAccountKind) {

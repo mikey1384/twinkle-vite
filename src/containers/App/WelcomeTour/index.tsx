@@ -224,6 +224,11 @@ export default function WelcomeTourHost() {
       // this tab's own steps land first, then the server's state, fresh
       await queue.current.catch(() => {});
       const loaded = (await refresh({ fresh: true })) || data;
+      if (openRequest.stopKey === 'lumine' && !loaded?.tour.stops.some((one) => one.key === 'lumine')) {
+        // no Lumine stop to show: the chapter's Go still opens the maker
+        navigate('/build/new');
+        return;
+      }
       if (!loaded) return;
       setData(loaded);
       const resume = welcomeTourResumeKey(

@@ -125,7 +125,10 @@ export default function UserReducer(
           ...(accountChanged ? initialMyState : state.myState),
           ...normalizeCommunityFundsState(action.data),
           // a grown-up who was let in is an ordinary member again
-          limitedAccountKind: action.data?.limitedAccountKind || null
+          limitedAccountKind: action.data?.limitedAccountKind || null,
+          // sent only while something is locked
+          lockedFeatures: action.data?.lockedFeatures,
+          nextMission: action.data?.nextMission
         },
         missions: action.data.state?.missions || {},
         loaded: true,

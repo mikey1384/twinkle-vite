@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { css } from '@emotion/css';
 import { useLocation, useNavigate } from 'react-router-dom';
 import Button from '~/components/Button';
@@ -58,7 +58,7 @@ const strip = css`
 export default function FeatureGate({ children }: { children: React.ReactNode }) {
   const lockedFeatures = useKeyContext((v) => v.myState.lockedFeatures);
   const nextMission = useKeyContext((v) => v.myState.nextMission);
-  const { pathname } = useLocation();
+  const { pathname, state } = useLocation();
   const navigate = useNavigate();
   const [refused, setRefused] = useState('');
 
@@ -68,7 +68,12 @@ export default function FeatureGate({ children }: { children: React.ReactNode })
     return () => window.removeEventListener(FEATURE_LOCKED_EVENT, onLocked);
   }, []);
 
-  const locked = lockedFeatureAt(pathname, lockedFeatures);
+  // Mikey can always be written to: his chat, opened from a Message button
+  // (useOpenDirectMessage), stays open through the chat page's own redirects.
+  const ownerChat = useRef(false);
+  if (!/^\/chat\/(new|\d+)\/?$/.test(pathname)) ownerChat.current = false;
+  else if (state?.ownerChat) ownerChat.current = true;
+  const locked = ownerChat.current ? '' : lockedFeatureAt(pathname, lockedFeatures);
   const go = () => {
     setRefused('');
     navigate('/missions/explore');
