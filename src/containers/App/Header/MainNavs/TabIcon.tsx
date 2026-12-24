@@ -29,8 +29,8 @@ const CHECK = 'M8 12.4L10.9 15.3L16.2 9.2';
 const DRAWINGS: Record<string, Drawing> = {
   home: {
     parts: [
-      ['M12 3.2L21 11.2H18.8V20.4H5.2V11.2H3Z', RED],
-      ['M9.6 20.4V14.2H14.4V20.4Z', YELLOW]
+      ['M12 3.2L21 11.2H18.8V20.4H5.2V11.2H3Z', ORANGE],
+      ['M9.6 20.4V14.2H14.4V20.4Z', BLUE]
     ]
   },
   search: {
