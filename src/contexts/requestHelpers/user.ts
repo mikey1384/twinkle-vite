@@ -2952,6 +2952,7 @@ export default function userRequestHelpers({
       birthMonth,
       birthDate,
       signupReason,
+      hagwonBranch,
       guardianConsent,
       referralBuildId,
       userType,
@@ -2975,6 +2976,7 @@ export default function userRequestHelpers({
       birthMonth?: number;
       birthDate?: string;
       signupReason?: SignupReason;
+      hagwonBranch?: string | null;
       guardianConsent?: { consentId: number; secret: string };
       referralBuildId?: number;
       userType: string;
@@ -3015,6 +3017,8 @@ export default function userRequestHelpers({
             birthDate,
             // what brings a grown-up here, for the same approval
             signupReason,
+            // the hagwon branch a member under 18 says they go to
+            hagwonBranch,
             guardianConsentId: guardianConsent?.consentId,
             guardianConsentSecret: guardianConsent?.secret,
             password,
@@ -3194,6 +3198,22 @@ export default function userRequestHelpers({
       } catch (error) {
         return handleError(error);
       }
+    },
+    async loadHagwonBranches() {
+      const { data } = await request.get(`${URL}/user/hagwon-branches`);
+      return data;
+    },
+    async loadHagwonBranch() {
+      const { data } = await request.get(`${URL}/user/hagwon-branch`, auth());
+      return data;
+    },
+    async saveHagwonBranch(branchKey: string | null) {
+      const { data } = await request.put(
+        `${URL}/user/hagwon-branch`,
+        { branchKey },
+        auth()
+      );
+      return data;
     },
     async uploadProfileInfo({
       email,

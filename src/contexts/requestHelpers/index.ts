@@ -1400,7 +1400,10 @@ registerMethods('user', [
   'createChildAccount',
   'answerParentLink',
   'stopParentLink',
-  'stopMyParentLink'
+  'stopMyParentLink',
+  'loadHagwonBranches',
+  'loadHagwonBranch',
+  'saveHagwonBranch'
 ]);
 
 registerMethods('newspaper', [

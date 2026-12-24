@@ -24,6 +24,7 @@ import {
 } from '~/containers/ParentDashboard/parentLang';
 import { pageClass } from './stepStyles';
 import GuardianConsent from './GuardianConsent';
+import HagwonQuestion from './HagwonQuestion';
 import ModalFooter from '~/components/Modal/Footer';
 import { useAppContext } from '~/contexts';
 import {
@@ -165,6 +166,10 @@ export default function SignUpForm({
   // 18 and older: what brings them here
   const [reason, setReason] = useState<SignupReason | null>(null);
   const [reasonAnswered, setReasonAnswered] = useState(false);
+  // under 18: the hagwon branch they say they go to (null: none)
+  const [hagwonBranch, setHagwonBranch] = useState<string | null>();
+  const [hagwonAnswered, setHagwonAnswered] = useState(false);
+  const [hagwonYes, setHagwonYes] = useState(false);
   // under 14: the students' question, or a parent's or guardian's approval
   const [youngPath, setYoungPath] = useState<'' | 'student' | 'parent'>(
     resumed ? 'parent' : ''
@@ -231,7 +236,7 @@ export default function SignUpForm({
   }, [isPassphraseValid, passphrase]);
 
   // who the form is for, once every earlier step is answered
-  const userType = isTeacher
+  const readyType = isTeacher
     ? passphraseAnswered
       ? 'mentor'
       : ''
@@ -248,9 +253,19 @@ export default function SignUpForm({
             (youngPath === 'parent' && guardianConsent))
         ? 'student'
         : '';
+  // the last question, once they may join: grown-ups said what brings them
+  const needsHagwon =
+    readyType === 'student' &&
+    !isParent &&
+    !hagwonAnswered &&
+    !asksSignupReason(birth?.birthDate);
+  const userType = needsHagwon ? '' : readyType;
   // the way back from the steps that share this window's footer
-  const stepBack =
-    isTeacher || (!isParent && birthAnswered && youngPath)
+  const stepBack = needsHagwon
+    ? hagwonYes
+      ? () => setHagwonYes(false)
+      : leaveLastStep
+    : isTeacher || (!isParent && birthAnswered && youngPath)
       ? handleLeaveQuestion
       : isParent && introStep === 'read'
         ? () => setIntroStep('ask')
@@ -320,6 +335,7 @@ export default function SignUpForm({
               onSetUsername={onSetUsername}
               onBackToSelection={handleBackFromForm}
               onNeedsGuardian={() => {
+                clearHagwon();
                 setServerSaysYoung(true);
                 setYoungPath('');
               }}
@@ -352,7 +368,18 @@ export default function SignUpForm({
                   ? guardianConsent
                   : undefined
               }
+              hagwonBranch={isParent || isTeacher ? undefined : hagwonBranch}
               userType={userType}
+            />
+          ) : needsHagwon ? (
+            <HagwonQuestion
+              isStudent={isYoung && youngPath === 'student'}
+              saidYes={hagwonYes}
+              onYes={() => setHagwonYes(true)}
+              onAnswer={(branch) => {
+                setHagwonBranch(branch);
+                setHagwonAnswered(true);
+              }}
             />
           ) : isTeacher ||
             (!isParent && birthAnswered && youngPath === 'student') ? (
@@ -466,6 +493,7 @@ export default function SignUpForm({
       setYoungPath('');
     }
     setReasonAnswered(false);
+    clearHagwon();
     setBirth(answer);
     setBirthAnswered(true);
   }
@@ -476,7 +504,14 @@ export default function SignUpForm({
     setYoungPath('parent');
   }
 
+  function clearHagwon() {
+    setHagwonAnswered(false);
+    setHagwonYes(false);
+    setHagwonBranch(undefined);
+  }
+
   function handleLeaveQuestion() {
+    clearHagwon();
     setPassphrase('');
     onSetIsPassphraseValid(false);
     setWorkRole('');
@@ -484,6 +519,11 @@ export default function SignUpForm({
   }
 
   function handleBackFromForm() {
+    if (hagwonAnswered && !isParent && !isTeacher) clearHagwon();
+    else leaveLastStep();
+  }
+
+  function leaveLastStep() {
     if (isParent) setBirthAnswered(false);
     else if (isTeacher || (isYoung && youngPath === 'student')) {
       handleLeaveQuestion();

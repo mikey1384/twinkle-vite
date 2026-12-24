@@ -23,6 +23,7 @@ import Builds from './Builds';
 import ProjectsPortfolio from './ProjectsPortfolio';
 import PinnedAICards from './PinnedAICards';
 import ArrangeProfile from './ArrangeProfile';
+import HagwonBranch from './HagwonBranch';
 import {
   normalizeSectionOrder,
   getSectionModes,
@@ -453,6 +454,7 @@ export default function Home({
             onSubmit={handleUpdateSectionOrder}
           />
         )}
+        {isOwnProfile && !arranging && !profile.userType && <HagwonBranch />}
         <div className={shelfGrid}>
           {sectionOrder.map((sectionKey) => {
             const sectionContent = sectionContentByKey[sectionKey];
