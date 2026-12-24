@@ -577,6 +577,30 @@ test('game sends require the current viewer and a canonical receipt to arm an im
   assert.equal(calls.length, 2);
 });
 
+test('a line typed in the game arms a picture only for the one message the server names', () => {
+  const { rememberGameMessage, matchesFrameReceipt } = loadModule(
+    'src/containers/Build/PreviewPanel/helpers/playerChat.ts'
+  );
+  const armed = (saved: any, viewer = 17) => {
+    const pending = new Map();
+    rememberGameMessage(pending, saved, { viewer, nonce: 'one' });
+    return pending;
+  };
+  const playerMessage = { messageId: 900, channelId: 71, landmarkId: 'firestar.cliff-world' };
+  const receipt = armed({ created: true, playerMessage }).get(900);
+  assert.equal(receipt.skipRepeats, true);
+  assert.equal(matchesFrameReceipt(receipt, {
+    channelId: 71, subchannelId: 0, playerWorld: 'firestar', messageId: 900,
+    landmarkId: 'firestar.cliff-world', frame: {}
+  }, 900), true);
+  for (const saved of [undefined, null, {}, { created: true }, { created: false, playerMessage },
+    { created: true, playerMessage: { ...playerMessage, channelId: 2 } },
+    { created: true, playerMessage: { ...playerMessage, landmarkId: 'ship' } },
+    { created: true, playerMessage: { ...playerMessage, messageId: '900' } }
+  ]) assert.equal(armed(saved).size, 0);
+  assert.equal(armed({ created: true, playerMessage }, 0).size, 0);
+});
+
 test('Player Chat reads original messages only for the authorized room, without relaying or arming frames', async () => {
   const { requestPlayerRoom } = loadModule(
     'src/containers/Build/PreviewPanel/helpers/playerChat.ts'
