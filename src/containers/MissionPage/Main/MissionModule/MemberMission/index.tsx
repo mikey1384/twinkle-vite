@@ -8,7 +8,7 @@ import Button from '~/components/Button';
 import { Color, mobileMaxWidth } from '~/constants/css';
 import { addCommasToNumber } from '~/helpers/stringHelpers';
 import { useAppContext, useKeyContext, useViewContext } from '~/contexts';
-import titleFont from '~/assets/missions/bangers.ttf';
+import { useMissionTitleFont } from '~/helpers/hooks/useMissionTitleFont';
 import TaskComplete from '../components/TaskComplete';
 import BasicsPage from './BasicsPage';
 import ExploreChapter from './ExploreChapter';
@@ -18,17 +18,6 @@ import { EXPLORE_CHAPTERS } from './content';
 import { SIGNS } from './sprites';
 import { body, card, cardHead, cardTitle, sub } from './styles';
 import type { Chapter, MemberMissionState } from './api';
-
-let fontAsked = false;
-function useTitleFont() {
-  useEffect(() => {
-    if (fontAsked) return;
-    fontAsked = true;
-    const face = new FontFace('MissionTitle', `url(${titleFont})`);
-    document.fonts.add(face);
-    void face.load().catch(() => undefined);
-  }, []);
-}
 
 const art = css`
   display: block;
@@ -44,8 +33,10 @@ const art = css`
 // Computer Basics, Explore Twinkle and the deep Lumine mission: chapters in one
 // magazine-style list. The server deals, checks and pays every one.
 export default function MemberMission({ mission }: { mission: any }) {
-  useTitleFont();
-  const { search } = useLocation();
+  useMissionTitleFont();
+  const { search, state: arrival } = useLocation();
+  // the missions page can point at one chapter
+  const wantedRef = useRef<string>(arrival?.chapter || '');
   const type = mission.missionType as MemberMissionState['missionType'];
   const userId = useKeyContext((v) => v.myState.userId);
   const pageVisible = useViewContext((v) => v.state.pageVisible);
@@ -69,6 +60,13 @@ export default function MemberMission({ mission }: { mission: any }) {
         apply(data);
         setError('');
         // a step that waits again (its app is gone) gives way to the open one
+        const wanted = data.chapters.find((one) => one.key === wantedRef.current && !one.blocked);
+        wantedRef.current = '';
+        if (wanted) {
+          void toggle(wanted, false);
+          setTimeout(() => document.getElementById(`chapter-${wanted.key}`)?.scrollIntoView({ block: 'start' }), 100);
+          return;
+        }
         setOpenKey((key) => (data.chapters.some((one) => one.key === key && !one.blocked) ? key : latest(data)));
       })
       .catch((e: any) => !gone && setError(e?.message || 'This page didn’t load.'));
@@ -100,7 +98,7 @@ export default function MemberMission({ mission }: { mission: any }) {
         {state.chapters.map((chapter, index) => {
           const open = openKey === chapter.key && !!chapter.startedAt && !chapter.blocked;
           return (
-            <section key={chapter.key} className={card}>
+            <section key={chapter.key} id={`chapter-${chapter.key}`} className={card}>
               {type === 'explore' && (
                 <img
                   className={art}

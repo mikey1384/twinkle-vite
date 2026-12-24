@@ -1,5 +1,4 @@
 import React, { useEffect, useState } from 'react';
-import Cover from './Cover';
 import ErrorBoundary from '~/components/ErrorBoundary';
 import Main from './Main';
 import RightMenu from './RightMenu';
@@ -85,13 +84,6 @@ export default function Mission() {
   return (
     <ErrorBoundary componentPath="Mission/index">
       <div style={{ width: '100%' }}>
-        {userId && (
-          <Cover
-            missionIds={missions}
-            missionObj={missionObj}
-            myAttempts={myAttempts}
-          />
-        )}
         <div style={{ width: '100%', display: 'flex' }}>
           <div
             className={css`
@@ -127,17 +119,6 @@ export default function Mission() {
             )}
             {selectedMissionsTab === 'missions' && (
               <Main
-                className={css`
-                  padding-top: 3rem;
-                  padding-bottom: 3rem;
-                  display: flex;
-                  width: 100%;
-                  @media (max-width: ${mobileMaxWidth}) {
-                    padding-top: 0;
-                    padding-bottom: 2rem;
-                  }
-                `}
-                isAdmin={isAdmin}
                 loading={loading}
                 userId={userId}
                 currentMissionId={currentMissionId}

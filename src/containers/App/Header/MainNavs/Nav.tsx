@@ -1,6 +1,7 @@
 import { getExploreSubpage } from '~/helpers/exploreNav';
 import React, { memo, useMemo, useState } from 'react';
 import Icon from '~/components/Icon';
+import TabIcon from './TabIcon';
 import { Link, useLocation } from 'react-router-dom';
 import { Color, desktopMinWidth, mobileMaxWidth } from '~/constants/css';
 import { css } from '@emotion/css';
@@ -482,10 +483,13 @@ function Nav({
             decoding="async"
             onError={() => setFailedImgSrc(imgSrc)}
           />
+        ) : navigationLoading ? (
+          <Icon icon="spinner" pulse />
         ) : (
-          <Icon
-            icon={navigationLoading ? 'spinner' : isHome ? 'home' : imgLabel}
-            pulse={navigationLoading || undefined}
+          <TabIcon
+            icon={isHome ? 'home' : imgLabel}
+            lit={!!navClassName || !!alert || isDailyTaskAlerted}
+            dot={!!alert || isDailyTaskAlerted}
           />
         )}
         {children ? (

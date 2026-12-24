@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { useLocation } from 'react-router-dom';
 import Nav, { navTargetIsActive } from './Nav';
 import Icon from '~/components/Icon';
+import TabIcon from './TabIcon';
 import DropdownList from '~/components/DropdownList';
 import { css, keyframes } from '@emotion/css';
 import { Color } from '~/constants/css';
@@ -995,7 +996,7 @@ export default function TabStrip({
             title="Your tabs"
             onClick={onOpenTabManager}
           >
-            <Icon icon="clone" />
+            <TabIcon icon="clone" />
           </button>
         </div>
       )}

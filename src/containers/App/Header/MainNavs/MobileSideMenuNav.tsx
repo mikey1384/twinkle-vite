@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react';
-import Icon from '~/components/Icon';
+import TabIcon from './TabIcon';
 import { Color, desktopMinWidth, mobileMaxWidth } from '~/constants/css';
 import { css } from '@emotion/css';
 import { useRoleColor } from '~/theme/hooks/useRoleColor';
@@ -90,7 +90,7 @@ export default function MobileSideMenuNav({
           ...(alert ? { color: alertHue } : {})
         }}
       >
-        <Icon icon="bars" />
+        <TabIcon icon="bars" dot={!!alert} />
       </nav>
     </div>
   );

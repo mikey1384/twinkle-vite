@@ -190,6 +190,8 @@ export default function WelcomeTourHost() {
   // video), never over something running.
   useEffect(() => {
     if (!data?.banner.show || mode !== 'idle' || shownRecorded.current || blocked) return;
+    // it leads new members to the missions, so not while they are already there
+    if (/^\/missions(\/|$)/.test(location.pathname)) return;
     const ready = welcomeBannerReady({
       pathname: location.pathname,
       media: media.state,

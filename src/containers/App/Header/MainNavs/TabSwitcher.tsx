@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import Button from '~/components/Button';
 import Icon from '~/components/Icon';
+import TabIcon from './TabIcon';
 import Modal from '~/components/Modal';
 import { css } from '@emotion/css';
 import { Color, desktopMinWidth } from '~/constants/css';
@@ -305,9 +306,10 @@ export default function TabSwitcher({
                         </div>
                       ) : null}
                       <Link className="main" to={item.to} onClick={onNavigate}>
-                        <Icon
+                        <TabIcon
                           className="tab-icon"
                           icon={item.icon || 'clone'}
+                          lit
                         />
                         <span
                           className={`label${

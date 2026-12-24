@@ -16,7 +16,6 @@ export const initialMissionState = {
   prevUserId: null,
   selectedManagementTab: 'pending',
   selectedMissionsTab: 'missions',
-  selectedMissionListTab: '',
   sharedPrompts: [] as any[],
   sharedPromptsLoaded: false,
   sharedPromptsLoadMoreButton: false,

@@ -139,7 +139,7 @@ export default function FeatureGate({ children }: { children: React.ReactNode })
 
   return (
     <>
-      {!!nextMission && ['/', '/missions'].includes(pathname) && (
+      {!!nextMission && pathname === '/' && (
         <div className={strip}>
           <span style={{ flex: 1, minWidth: '20rem' }}>
             <b>Explore Twinkle.</b> Each chapter opens a new part of the site.

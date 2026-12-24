@@ -126,11 +126,6 @@ export default function MissionReducer(
         ...state,
         selectedMissionsTab: action.selectedTab
       };
-    case 'SET_SELECTED_MISSION_LIST_TAB':
-      return {
-        ...state,
-        selectedMissionListTab: action.selectedTab
-      };
     case 'SET_MISSION_ATTEMPT': {
       return {
         ...state,

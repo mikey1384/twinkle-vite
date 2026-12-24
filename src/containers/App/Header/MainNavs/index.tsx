@@ -32,6 +32,7 @@ import {
 import { PagePinButton } from '~/components/PagePin';
 import { useToast } from '~/contexts/Toast';
 import Icon from '~/components/Icon';
+import TabIcon from './TabIcon';
 import AlertModal from '~/components/Modals/AlertModal';
 import useTabletOrientation from '~/helpers/hooks/useTabletOrientation';
 import { matchPath } from 'react-router-dom';
@@ -1786,7 +1787,7 @@ export default function MainNavs({
             }
           `}`}
         >
-          <Icon icon="clone" />
+          <TabIcon icon="clone" lit={tabSwitcherShownFrom === 'mobile'} />
           {visibleCustomTabs.length > 0 && (
             <span className="count">{visibleCustomTabs.length}</span>
           )}

@@ -64,12 +64,6 @@ export default function MissionActions(dispatch: Dispatch) {
         selectedTab
       });
     },
-    onSetSelectedMissionListTab(selectedTab: string) {
-      return dispatch({
-        type: 'SET_SELECTED_MISSION_LIST_TAB',
-        selectedTab
-      });
-    },
     onSetMissionState({
       missionId,
       newState
