@@ -11,6 +11,14 @@ import {
   normalizeLumineRunFinishedNotice,
   type LumineRunFinishedNotice
 } from '~/helpers/lumineRunFinished';
+import {
+  describeMovieTake,
+  isMovieTakePage,
+  MOVIE_TAKE_FINISHED_EVENT,
+  movieTakeLink,
+  normalizeMovieTakeNotice,
+  type MovieTakeNotice
+} from '~/helpers/movieTakeFinished';
 
 // Lumine keeps working while members go elsewhere (Mikey 11-24: "it will let
 // them know when their work is done"). Lives at the app shell. A notice for
@@ -58,7 +66,7 @@ export default function LumineRunNotifications() {
   const location = useLocation();
   const pathnameRef = useRef(location.pathname);
   pathnameRef.current = location.pathname;
-  const pendingRef = useRef<LumineRunFinishedNotice[]>([]);
+  const pendingRef = useRef<Array<() => void>>([]);
 
   useEffect(() => {
     pendingRef.current = [];
@@ -90,17 +98,42 @@ export default function LumineRunNotifications() {
       });
     }
 
+    function presentTake(notice: MovieTakeNotice) {
+      const key = `${SHOWN_KEY_PREFIX}take:${notice.takeId}`;
+      if (wasShown(key)) return;
+      if (isMovieTakePage(pathnameRef.current, notice)) {
+        markShown(key);
+        return;
+      }
+      showToast({
+        kind: 'lumine',
+        ownerUserId,
+        ...describeMovieTake(notice),
+        actionLabel: notice.ready ? 'Watch it' : 'Open movie',
+        linkTo: movieTakeLink(notice),
+        onShown: () => markShown(key)
+      });
+    }
+
     function receive(value: unknown) {
       const notice = normalizeLumineRunFinishedNotice(value);
-      if (!notice) return;
+      if (notice) queue(() => present(notice));
+    }
+
+    function receiveTake(value: unknown) {
+      const notice = normalizeMovieTakeNotice(value);
+      if (notice) queue(() => presentTake(notice));
+    }
+
+    function queue(show: () => void) {
       if (document.hidden) {
-        pendingRef.current.push(notice);
+        pendingRef.current.push(show);
         if (!document.title.startsWith(LUMINE_RUN_TITLE_PREFIX)) {
           document.title = `${LUMINE_RUN_TITLE_PREFIX}${document.title}`;
         }
         return;
       }
-      present(notice);
+      show();
     }
 
     function onVisibility() {
@@ -110,13 +143,15 @@ export default function LumineRunNotifications() {
       }
       const pending = pendingRef.current;
       pendingRef.current = [];
-      pending.forEach(present);
+      pending.forEach((show) => show());
     }
 
     socket.on(LUMINE_RUN_FINISHED_EVENT, receive);
+    socket.on(MOVIE_TAKE_FINISHED_EVENT, receiveTake);
     document.addEventListener('visibilitychange', onVisibility);
     return () => {
       socket.off(LUMINE_RUN_FINISHED_EVENT, receive);
+      socket.off(MOVIE_TAKE_FINISHED_EVENT, receiveTake);
       document.removeEventListener('visibilitychange', onVisibility);
     };
   }, [showToast, userId]);

@@ -21,6 +21,11 @@ export type ProductionFund = (
   canManage: boolean;
   canContribute: boolean;
   canSponsor: boolean;
+  // Battery one shot costs; null while filming is unavailable.
+  shotUnits: number | null;
+  // The viewer's own Battery: one full one, and what's left today.
+  dayUnits?: number;
+  remainingUnits?: number;
   history: Array<{
     id: number;
     kind: 'battery' | 'sponsor' | 'reserve' | 'release' | 'spend' | 'refund';
@@ -41,6 +46,8 @@ export interface Summary {
   ownerId: number;
   revision: number;
   updatedAt: number;
+  // Finished takes the owner hasn't watched yet.
+  waiting?: number;
 }
 export interface Shot {
   id: number;
@@ -62,11 +69,19 @@ export interface Take {
   receivedAt?: number;
   createdAt: number;
   userId: number;
+  // Filmed and checked: the owner decides before `expires`.
+  waiting?: boolean;
+  expires?: number;
+  ended?: 'blocked' | 'expired' | 'failed';
 }
 export interface Library {
   takes: Take[];
-  enabled: boolean;
-  quote?: { energyUnits: number; seconds: number; model: string };
+  film?: {
+    // One press films a shot (the producer's own movie).
+    own: boolean;
+    open: boolean;
+    quote: { energyUnits: number; seconds: number; model: string } | null;
+  };
   aiUsagePolicy?: AiEnergyDisplayPolicy;
 }
 export interface Version {
@@ -120,21 +135,25 @@ export function useMovies(userId: number, id: number) {
           ...t,
           receivedAt: Date.now(),
           url:
-            t.status === 'ready' &&
-            t.url?.startsWith(`/build/movies/${id}/takes/${t.id}?`)
+            (t.status === 'ready' &&
+              t.url?.startsWith(`/build/movies/${id}/takes/${t.id}?`)) ||
+            (t.waiting &&
+              t.url?.startsWith(
+                `/build/movies/producer/jobs/${t.id}/preview?`
+              ))
               ? API + t.url
               : undefined
         }))
       };
     },
-    generate: (body: {
-      revision: number;
-      shotId: number;
-      requestId: string;
-      energyUnits: number;
-      funding?: 'movie';
-    }): Promise<{ id: number }> =>
-      request(userId, path + '/takes', 'post', body)
+    make: (
+      shotId: number,
+      body: { requestId: string; quotedUnits: number; payOwn: boolean }
+    ): Promise<{ jobId: number }> =>
+      request(userId, path + '/shots/' + shotId + '/make', 'post', body),
+    // keep: put a finished take in its shot. pass: leave it under Takes.
+    decide: (takeId: number, choice: 'keep' | 'pass'): Promise<MovieResult> =>
+      request(userId, path + '/takes/' + takeId + '/' + choice, 'post', {})
   };
 }
 
@@ -169,4 +188,14 @@ export function movieAccessBlocked(raw: unknown): boolean {
   } catch {
     return true;
   }
+}
+
+export const isLive = (t: Take) =>
+  t.status !== 'ready' && t.status !== 'failed';
+
+export function accessLost(err: any) {
+  return (
+    [401, 403, 404].includes(err?.response?.status) ||
+    err?.code === 'account_changed'
+  );
 }

@@ -104,7 +104,13 @@ function Workspace({ userId, id }: { userId: number; id: number }) {
               >
                 <strong>{m.title}</strong>
                 <span>
-                  {userId === m.ownerId ? 'Owner' : 'Teammate'} · v{m.revision}
+                  {m.waiting
+                    ? m.waiting === 1
+                      ? '1 new take to watch'
+                      : m.waiting + ' new takes to watch'
+                    : userId === m.ownerId
+                      ? 'Your movie'
+                      : 'Teammate'}
                 </span>
               </Link>
             ))}

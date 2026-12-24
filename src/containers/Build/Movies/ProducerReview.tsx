@@ -46,6 +46,7 @@ export interface ProducerProductionItem {
   title: string;
   prompt: string;
   createdAt: number;
+  own?: boolean;
   fundSpendableUnits: number;
   jobId?: number;
   priceUnits?: number;
@@ -630,9 +631,11 @@ export function ProducerInbox({
                 isProposal(entry) && entry.status === 'pending'
             )
           : [];
-        const nextProduction = stabilizeProductionItems(
-          parseProductionInbox(res.production)
-        );
+        const parsed = parseProductionInbox(res.production);
+        const nextProduction = stabilizeProductionItems({
+          ...parsed,
+          items: parsed.items.filter((item) => !item.own)
+        });
         if (options?.quiet) {
           const prevStages = new Map<number, ProducerProductionStage>(
             productionItemsRef.current.map((entry) => [
@@ -1741,7 +1744,7 @@ export function DirectorProposalPanel({
   let description = '';
   if (!hasSavedPrompt && !canWithdraw && !isReleased) {
     description =
-      'Save a direction in Edit shot first so you can share this shot with the producer.';
+      'Write what happens in this shot first, then send it to the producer.';
   } else if (currentProposal?.status === 'pending') {
     description =
       'Your shot idea is waiting for the producer, and you can withdraw it anytime.';
@@ -1756,7 +1759,7 @@ export function DirectorProposalPanel({
         'Safety checks passed. Waiting for the producer to review and release the take.';
     } else if (currentProposal.productionStatus === 'ready') {
       description =
-        'Your take is ready! Open Takes to watch it and add it to your cut.';
+        'Your take is ready! Open Takes to watch it and use it.';
     } else if (currentProposal.productionStatus === 'failed') {
       description =
         'That take wasn’t released. Withdraw and resend this shot if you want to try again.';

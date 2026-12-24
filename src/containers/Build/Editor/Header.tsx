@@ -14,7 +14,6 @@ import ReleaseButton from '~/components/Build/ReleaseButton';
 import { ForkHistoryTrigger } from '~/components/Modals/BuildForkHistoryModal';
 import {
   HEADER_CHIP_TONES,
-  HeaderMenu,
   headerChipClass,
   headerChipFontFamily,
   headerChipStripClass,
@@ -51,10 +50,23 @@ import WorkspaceReviewRequests, {
 import type { BuildReleaseControl } from '~/components/Build/hooks/useRelease';
 import { getBuildRewardReviewManagementPath } from '~/helpers/buildRewardReviewCard';
 import Button from '~/components/Button';
+import {
+  SettingsMenuButton,
+  headerActionItemClass,
+  headerActionsClass,
+  headerClass,
+  headerInfoClass,
+  headerSubtitleClass,
+  headerTitleClass,
+  headerTitleMainClass,
+  headerTitleRowClass,
+  mobileButtonRowClass,
+  mobileButtonRowsClass,
+  mobileTitleBadgeGroupClass
+} from './studioFrame';
 import SuggestTitleModal from './SuggestTitleModal';
 import LumineCliSetupModal from '~/components/LumineCliHighlight/SetupModal';
 import {
-  BUILD_WORKSPACE_COMPACT_LANDSCAPE_MEDIA_QUERY,
   BUILD_WORKSPACE_COMPACT_MEDIA_QUERY
 } from './constants';
 
@@ -64,191 +76,6 @@ const subtitleUsernameTextStyle: React.CSSProperties = {
   fontSize: 'inherit',
   fontWeight: 900
 };
-
-const headerClass = css`
-  padding: 1.2rem 1.8rem;
-  background: #fff;
-  border-bottom: 1px solid var(--ui-border);
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1.5rem;
-  flex-wrap: wrap;
-  @media ${BUILD_WORKSPACE_COMPACT_MEDIA_QUERY} {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    align-items: stretch;
-    gap: 0.45rem;
-    padding: 0.55rem 0.75rem 0.6rem;
-  }
-  @media ${BUILD_WORKSPACE_COMPACT_LANDSCAPE_MEDIA_QUERY} {
-    gap: 0.3rem;
-    grid-template-columns: minmax(0, 1fr) minmax(0, auto);
-    padding: 0.35rem 0.75rem 0.45rem;
-  }
-`;
-
-const headerTitleClass = css`
-  margin: 0;
-  font-size: 2rem;
-  color: var(--chat-text);
-  font-family: ${displayFontFamily};
-  font-weight: 900;
-  line-height: 1.15;
-  min-width: 0;
-  max-width: 100%;
-  @media ${BUILD_WORKSPACE_COMPACT_MEDIA_QUERY} {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    font-size: 1.45rem;
-    line-height: 1.1;
-  }
-  @media ${BUILD_WORKSPACE_COMPACT_LANDSCAPE_MEDIA_QUERY} {
-    font-size: 1.35rem;
-  }
-`;
-
-const headerTitleRowClass = css`
-  display: flex;
-  align-items: center;
-  gap: 0.55rem;
-  flex-wrap: wrap;
-  @media ${BUILD_WORKSPACE_COMPACT_MEDIA_QUERY} {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-items: center;
-    gap: 0.45rem;
-    width: 100%;
-  }
-`;
-
-const headerTitleMainClass = css`
-  display: flex;
-  align-items: center;
-  gap: 0.55rem;
-  flex-wrap: wrap;
-  min-width: 0;
-  @media ${BUILD_WORKSPACE_COMPACT_MEDIA_QUERY} {
-    flex-wrap: nowrap;
-    gap: 0.4rem;
-    overflow: hidden;
-  }
-`;
-
-const headerSubtitleClass = css`
-  font-size: 1.1rem;
-  color: var(--chat-text);
-  opacity: 0.75;
-  @media ${BUILD_WORKSPACE_COMPACT_MEDIA_QUERY} {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    line-height: 1.2;
-    max-width: 100%;
-  }
-  @media ${BUILD_WORKSPACE_COMPACT_LANDSCAPE_MEDIA_QUERY} {
-    display: none;
-  }
-`;
-
-const headerInfoClass = css`
-  display: flex;
-  flex-direction: column;
-  gap: 0.6rem;
-  min-width: 0;
-  @media ${BUILD_WORKSPACE_COMPACT_MEDIA_QUERY} {
-    gap: 0.25rem;
-    width: 100%;
-  }
-  @media ${BUILD_WORKSPACE_COMPACT_LANDSCAPE_MEDIA_QUERY} {
-    grid-column: 1;
-    grid-row: 1;
-  }
-`;
-
-const headerActionsClass = css`
-  display: flex;
-  gap: 0.55rem;
-  align-items: center;
-  flex-wrap: wrap;
-  @media ${BUILD_WORKSPACE_COMPACT_MEDIA_QUERY} {
-    display: none;
-  }
-`;
-
-const headerActionItemClass = css`
-  display: contents;
-  @media ${BUILD_WORKSPACE_COMPACT_MEDIA_QUERY} {
-    display: inline-flex;
-    order: var(--mobile-action-order, 10);
-  }
-`;
-
-const mobileTitleBadgeGroupClass = css`
-  display: none;
-  @media ${BUILD_WORKSPACE_COMPACT_MEDIA_QUERY} {
-    display: flex;
-    align-items: center;
-    justify-content: flex-end;
-    gap: 0.3rem;
-    flex: 0 0 auto;
-    > * {
-      flex: 0 0 auto;
-      white-space: nowrap;
-    }
-  }
-`;
-
-const mobileButtonRowsClass = css`
-  display: none;
-  @media ${BUILD_WORKSPACE_COMPACT_MEDIA_QUERY} {
-    display: flex;
-    flex-direction: row;
-    align-items: center;
-    justify-content: flex-start;
-    gap: 0.45rem;
-    width: 100%;
-    overflow-x: auto;
-    padding: 0.1rem 0.05rem 0.5rem;
-    -webkit-overflow-scrolling: auto;
-    scrollbar-width: none;
-    &::-webkit-scrollbar {
-      display: none;
-    }
-    > * {
-      flex: 0 0 auto;
-    }
-    button {
-      padding: 0.45rem 0.75rem;
-      white-space: nowrap;
-    }
-  }
-  @media ${BUILD_WORKSPACE_COMPACT_LANDSCAPE_MEDIA_QUERY} {
-    align-self: center;
-    grid-column: 2;
-    grid-row: 1;
-    justify-self: end;
-    max-width: min(42vw, 30rem);
-    width: auto;
-    padding-bottom: 0.4rem;
-  }
-`;
-
-const mobileButtonRowClass = css`
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.55rem;
-  flex-wrap: wrap;
-  width: 100%;
-  @media ${BUILD_WORKSPACE_COMPACT_MEDIA_QUERY} {
-    flex: 0 0 auto;
-    flex-wrap: nowrap;
-    gap: 0.45rem;
-    width: auto;
-  }
-`;
 
 const mergeBranchActionClass = css`
   display: inline-flex;
@@ -465,29 +292,6 @@ function HeaderActionItem({
     >
       {children}
     </span>
-  );
-}
-
-// The Settings menu: a HeaderMenu whose trigger is a GameCTAButton so it
-// visually matches the other header CTAs.
-function SettingsMenuButton({ menuProps }: { menuProps: HeaderMenuItem[] }) {
-  return (
-    <HeaderMenu
-      items={menuProps}
-      label="Settings"
-      renderTrigger={({ open, onToggle, triggerProps }) => (
-        <GameCTAButton
-          variant="neutral"
-          size="md"
-          icon="gear"
-          toggled={open}
-          onClick={onToggle}
-          {...triggerProps}
-        >
-          Settings
-        </GameCTAButton>
-      )}
-    />
   );
 }
 
