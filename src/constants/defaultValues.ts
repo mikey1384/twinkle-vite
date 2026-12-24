@@ -186,6 +186,8 @@ export const localStorageKeys: {
   canEditRewardLevel: '',
   karmaPoints: '',
   level: '',
+  // remembered so a parent's page opens as itself, not after the kids' site
+  limitedAccountKind: '',
   managementLevel: '',
   profilePicUrl: '',
   realName: '',

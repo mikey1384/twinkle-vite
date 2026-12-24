@@ -44,10 +44,21 @@ test('the guarded socket sends one CONNECT however often connect() is called bef
   assert.equal(isSocketHandshakeInFlight(socket), true);
 });
 
+test('an account the server refuses never asks to connect', () => {
+  const { socket, connects } = openSocket();
+  let limited = true;
+  guardSocketConnect(socket, { blocked: () => limited });
+  socket.connect();
+  assert.equal(connects(), 0);
+  limited = false;
+  socket.connect();
+  assert.equal(connects(), 1, 'approved: connects like everyone else');
+});
+
 test('a CONNECT unanswered for ten seconds may be sent again', () => {
   const { socket, connects } = openSocket();
   let clock = 1_000;
-  guardSocketConnect(socket, () => clock);
+  guardSocketConnect(socket, { now: () => clock });
   socket.connect();
   clock += 9_999;
   socket.connect();
@@ -63,7 +74,7 @@ test('a CONNECT the Manager sent itself when the transport opened is not repeate
   const { socket, manager, connects } = openSocket();
   manager._readyState = 'opening';
   let clock = 50_000;
-  guardSocketConnect(socket, () => clock);
+  guardSocketConnect(socket, { now: () => clock });
   // The library subscribes the socket to its Manager; the transport opens.
   manager.open = () => manager;
   socket.connect();

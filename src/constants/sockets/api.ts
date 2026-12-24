@@ -10,6 +10,12 @@ import {
   guardSocketConnect
 } from '~/helpers/socketKeepalive';
 
+// The server refuses a grown-up outside the community (socket/index.ts), and a
+// refused connection would only be tried again.
+function hasLimitedAccount() {
+  return !!getStoredItem('limitedAccountKind');
+}
+
 function buildSocketAuthPayload() {
   const token = getStoredItem('token');
   const userId = Number(getStoredItem('userId') || 0);
@@ -33,6 +39,7 @@ export const socket = io(URL as string, {
   // member socket intentionally rejects. Do not start even a guest handshake.
   autoConnect:
     !browserReportsOffline() &&
+    !hasLimitedAccount() &&
     (typeof window === 'undefined' ||
       !isLuminePreviewCaptureContext(window.location, getStoredItem('token'))),
   transports: ['websocket'],
@@ -74,7 +81,7 @@ socket.io.on('close', socketKeepalive.disconnected);
 socket.io.on('ping', socketKeepalive.ping);
 
 // No caller can repeat a namespace CONNECT that is already on its way.
-guardSocketConnect(socket);
+guardSocketConnect(socket, { blocked: hasLimitedAccount });
 if (typeof document !== 'undefined') {
   socketKeepalive.visibilityChanged(document.visibilityState === 'visible');
   document.addEventListener('visibilitychange', () => {

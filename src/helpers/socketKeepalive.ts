@@ -170,7 +170,13 @@ export function guardSocketConnect<
     io: unknown;
     connect: () => T;
   }
->(socket: T, now: () => number = () => Date.now()) {
+>(
+  socket: T,
+  {
+    now = () => Date.now(),
+    blocked = () => false
+  }: { now?: () => number; blocked?: () => boolean } = {}
+) {
   const connect = socket.connect.bind(socket);
   let connectSentAt = 0;
   // The Manager sends the CONNECT itself when its transport opens.
@@ -180,6 +186,7 @@ export function guardSocketConnect<
     connectSentAt = now();
   });
   socket.connect = function guardedConnect() {
+    if (blocked()) return socket;
     if (
       isNamespaceConnectPending(socket) &&
       now() - connectSentAt < CONNECT_RESEND_AFTER_MS

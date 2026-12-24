@@ -531,6 +531,9 @@ export default function App() {
     userType,
     username
   } = myState;
+  // null for a grown-up outside the community, who gets none of what a member's
+  // page loads (server: auth/limitedAccounts.ts refuses it)
+  const memberId = limitedAccountKind ? null : userId;
   useOwnerTraceRoute(Number(userId || 0));
   useAccountAssistantSync();
   const [sessionCredentialUnavailable, setSessionCredentialUnavailable] =
@@ -1185,7 +1188,7 @@ export default function App() {
     onSetIsZeroCallAvailable(false);
     onSetZeroChannelId(null);
     onSetCielChannelId(null);
-    if (userId) {
+    if (memberId) {
       for (const recipientId of [ZERO_TWINKLE_ID, CIEL_TWINKLE_ID]) {
         void loadDMChannel({
           recipient: { id: recipientId },
@@ -1211,12 +1214,12 @@ export default function App() {
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [userId]);
+  }, [memberId]);
 
   useEffect(() => {
     let cancelled = false;
     onSetChatNotificationSettings(null);
-    if (!userId) return;
+    if (!memberId) return;
     loadSettings();
 
     async function loadSettings() {
@@ -1237,7 +1240,7 @@ export default function App() {
     };
     // Stable context actions and request helpers are intentionally omitted.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [userId]);
+  }, [memberId]);
 
   useEffect(() => {
     // Ensure a server-side push subscription exists for devices that enabled
@@ -1286,7 +1289,7 @@ export default function App() {
 
   useEffect(() => {
     let cancelled = false;
-    if (userId) {
+    if (memberId) {
       handleLoadTodayStats();
     }
     async function handleLoadTodayStats() {
@@ -1311,7 +1314,7 @@ export default function App() {
     }
     return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [twinkleXP, twinkleCoins, karmaPoints, userId]);
+  }, [twinkleXP, twinkleCoins, karmaPoints, memberId]);
 
   useEffect(() => {
     if (sessionInterruption) setMobileMenuShown(false);
@@ -1368,7 +1371,10 @@ export default function App() {
     const token = tokenRead.token;
     const prevToken = authRef.current?.headers?.authorization;
 
-    if (!achievementsObj || Object.keys(achievementsObj).length === 0) {
+    if (
+      !limitedAccountKind &&
+      (!achievementsObj || Object.keys(achievementsObj).length === 0)
+    ) {
       initAchievements();
     }
     if (!token) {
