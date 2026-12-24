@@ -344,6 +344,7 @@ export default function MyTradesPanel({
             type="button"
             className={cancelBtnCls}
             disabled={cancelling}
+            aria-label={isCancelling ? undefined : `Cancel buying ${item.name}`}
             onClick={() => void handleCancelBuyOrder(order.id, item.name)}
           >
             <Icon
@@ -467,6 +468,11 @@ export default function MyTradesPanel({
                       type="button"
                       className={cancelBtnCls}
                       disabled={cancelling}
+                      aria-label={
+                        isCancelling
+                          ? undefined
+                          : `Cancel selling ${listing.itemName}`
+                      }
                       onClick={() =>
                         void handleCancelListing(listing.id, listing.itemName)
                       }

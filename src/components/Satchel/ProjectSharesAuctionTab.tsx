@@ -17,7 +17,10 @@ import { useMarketPriceHistory } from '~/components/Market/useMarketPriceHistory
 import { formatTimeRemaining } from './auctionHouseMath';
 import { beginTradeRequest } from './auctionHouseMarket';
 import TradeFold from './TradeFold';
-import TradeReceipt, { type TradeReceiptInfo } from './TradeReceipt';
+import TradeReceipt, {
+  REPEATED_TRADE_RECEIPT,
+  type TradeReceiptInfo
+} from './TradeReceipt';
 import { useRevealOnChange } from './useRevealOnChange';
 import { getAuctionHouseShareholderNotice } from '~/components/Build/ProjectChannel/shareholderAskHelpers';
 import { Color } from '~/constants/css';
@@ -223,11 +226,13 @@ export default function ProjectSharesAuctionTab({
   >(null);
   const [actionError, setActionError] = useState<{
     place: string;
+    index?: number;
     message: string;
   } | null>(null);
   const [busyKey, setBusyKey] = useState('');
   const busyRef = useRef(false);
   const loadSeqRef = useRef(0);
+  const aliveRef = useRef(true);
   const errorRef = useRef<HTMLDivElement>(null);
   useRevealOnChange(errorRef, actionError || loadError);
   useEffect(() => {
@@ -251,7 +256,7 @@ export default function ProjectSharesAuctionTab({
   const [bidModalError, setBidModalError] = useState('');
 
   // Instant Sell to Best Bid modal state
-  const [sellBidHolding, setSellBidHolding] =
+  const [sellBidTarget, setSellBidHolding] =
     useState<ProjectShareHolding | null>(null);
   const [sellBidSharesInput, setSellBidSharesInput] = useState('10');
   const [sellBidModalError, setSellBidModalError] = useState('');
@@ -278,6 +283,8 @@ export default function ProjectSharesAuctionTab({
         await loadAuctionHouseProjectShares();
       if (seq !== loadSeqRef.current) return;
       setData(payload);
+      // Coins may have moved in a trade whose answer never arrived.
+      if (userId) syncCoins(payload?.myCoins);
       if (announce) setRefreshed(true);
     } catch (error: any) {
       if (seq !== loadSeqRef.current) return;
@@ -296,6 +303,7 @@ export default function ProjectSharesAuctionTab({
   async function runTrade<T>({
     key,
     place,
+    index,
     request,
     send,
     receiptFor,
@@ -303,9 +311,10 @@ export default function ProjectSharesAuctionTab({
   }: {
     key: string;
     place: string;
+    index?: number;
     request?: ReturnType<typeof beginTradeRequest>;
     send: () => Promise<T>;
-    receiptFor: (result: T) => TradeReceiptInfo & { index?: number };
+    receiptFor: (result: T) => TradeReceiptInfo;
     fallback: string;
   }) {
     if (busyRef.current) return;
@@ -316,25 +325,35 @@ export default function ProjectSharesAuctionTab({
     try {
       const result = await send();
       request?.settle();
-      setReceipt({ ...receiptFor(result), place });
+      setReceipt({
+        ...((result as { duplicate?: boolean } | null)?.duplicate
+          ? REPEATED_TRADE_RECEIPT
+          : receiptFor(result)),
+        place,
+        index
+      });
     } catch (error: any) {
       const refused = request ? request.reject(error) : true;
       const message =
         error?.response?.data?.error || error?.message || fallback;
       setActionError({
         place,
+        index,
         message: refused
           ? message
           : `${message} We can’t tell if it went through. Check your balance and tap Refresh before trying again.`
       });
     } finally {
-      await refreshMarket();
+      // The member may have closed this lot while waiting for the answer.
+      if (place.startsWith('lot:')) setOpenLotId(Number(place.slice(4)));
+      if (aliveRef.current) await refreshMarket();
       busyRef.current = false;
       setBusyKey('');
     }
   }
 
   useEffect(() => {
+    aliveRef.current = true;
     void refreshMarket();
     let cancelled = false;
     loadTradeMarketSummary()
@@ -352,6 +371,7 @@ export default function ProjectSharesAuctionTab({
         // Optional 7d sparklines degrade cleanly
       });
     return () => {
+      aliveRef.current = false;
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -385,6 +405,7 @@ export default function ProjectSharesAuctionTab({
     await runTrade({
       key: `buy:${lot.id}`,
       place: `lot:${lot.id}`,
+      index,
       request,
       send: async () => {
         const res = await buyAuctionHouseProjectShares({
@@ -394,10 +415,16 @@ export default function ProjectSharesAuctionTab({
           clientRequestId: request.id
         });
         syncCoins(res?.buyerCoins);
+        // The server confirmed the sale: the receipt takes this lot's place.
+        setData((current) =>
+          current && {
+            ...current,
+            listings: current.listings.filter((l) => l.id !== lot.id)
+          }
+        );
         return res;
       },
       receiptFor: () => ({
-        index,
         title: 'Purchase complete',
         message: `Bought ${lot.sharesRemaining} shares of ${lot.title} for ${addCommasToNumber(lot.totalPriceCoins)} Coins.`
       }),
@@ -520,7 +547,7 @@ export default function ProjectSharesAuctionTab({
       },
       receiptFor: () => ({
         title: 'Offer posted',
-        message: `${shares} shares of ${title} at ${addCommasToNumber(unitPriceCoins)} Coins each. ${addCommasToNumber(shares * unitPriceCoins)} Coins are set aside until it fills or you cancel.`
+        message: `${shares} shares of ${title} at ${addCommasToNumber(unitPriceCoins)} Coins each. ${addCommasToNumber(shares * unitPriceCoins)} Coins are set aside until it fills, you cancel, or it expires.`
       }),
       fallback: 'Could not post that offer.'
     });
@@ -528,7 +555,7 @@ export default function ProjectSharesAuctionTab({
 
   async function handleSubmitSellToBid(e: React.FormEvent) {
     e.preventDefault();
-    if (!userId || !sellBidHolding || busyRef.current) return;
+    if (!userId || !sellBidHolding || !canSellNow || busyRef.current) return;
     const { buildId, title } = sellBidHolding;
     const maxFillable = Math.min(
       sellBidHolding.availableShares,
@@ -580,6 +607,19 @@ export default function ProjectSharesAuctionTab({
       h.bestBidUnitPriceCoins > 0 &&
       (h.bestBidShares || 0) > 0
   );
+  // Always the newest offer for the chosen app, not the one from when the form
+  // opened. An app that's gone from the list has nothing left to sell.
+  const sellBidHolding = sellBidTarget && {
+    ...sellBidTarget,
+    ...(holdings.find((h) => h.buildId === sellBidTarget.buildId) || {
+      availableShares: 0,
+      bestBidUnitPriceCoins: null,
+      bestBidShares: 0
+    })
+  };
+  const canSellNow = sellableBidHoldings.some(
+    (h) => h.buildId === sellBidTarget?.buildId
+  );
   // A retry can remove or reorder projects. Never switch a listing to
   // another project without the seller's choice.
   const selectedHolding = holdings.find((h) => h.buildId === selectedBuildId);
@@ -595,10 +635,17 @@ export default function ProjectSharesAuctionTab({
   )[0];
   const minPlayers = data?.minDistinctPlayers ?? 5;
 
-  function openListForm() {
+  function chooseListHolding(holding?: ProjectShareHolding) {
     clearAnswers();
     setListModalError('');
-    setSelectedBuildId(selectedHolding?.buildId || holdings[0]?.buildId || 0);
+    setSelectedBuildId(holding?.buildId || 0);
+    setListSharesInput(
+      String(Math.max(1, Math.min(10, holding?.availableShares || 10)))
+    );
+  }
+
+  function openListForm() {
+    chooseListHolding(selectedHolding || holdings[0]);
     setListModalOpen(true);
   }
 
@@ -623,6 +670,17 @@ export default function ProjectSharesAuctionTab({
     setBidSharesInput(String(lot.sharesRemaining));
     setBidPriceInput(String(Math.max(1, lot.unitPriceCoins - 10)));
   }
+
+  // A form stays open until its trade is answered, so the answer is seen.
+  // Once it is, Done works right away, even while the market refreshes.
+  function closeForm(close: () => void) {
+    if (busyRef.current && !receipt && !actionError) return;
+    clearAnswers();
+    close();
+  }
+  const closeListForm = () => closeForm(() => setListModalOpen(false));
+  const closeOfferForm = () => closeForm(() => setBidListing(null));
+  const closeSellForm = () => closeForm(() => setSellBidHolding(null));
 
   function clearAnswers() {
     setReceipt(null);
@@ -663,6 +721,7 @@ export default function ProjectSharesAuctionTab({
             if (receipt?.place === place || actionError?.place === place) {
               clearAnswers();
             }
+            setExpandedHistoryListingId(null);
             setOpenLotId(isOpen ? null : lot.id);
           }}
         >
@@ -706,7 +765,6 @@ export default function ProjectSharesAuctionTab({
                   </dd>
                 </div>
               </dl>
-              {receiptAt(place) || (
                 <>
                   <div className="lot-actions">
                     {lot.isMine ? (
@@ -758,7 +816,6 @@ export default function ProjectSharesAuctionTab({
                     </p>
                   )}
                 </>
-              )}
               {errorAt(place)}
               <p className="lot-more">
                 Sold by {lot.sellerUsername || `Member #${lot.sellerUserId}`} (
@@ -797,6 +854,9 @@ export default function ProjectSharesAuctionTab({
                   className={shareHistoryWrapCls}
                   data-testid={`project-share-history-panel-${lot.id}`}
                 >
+                  {expandedShareHistory.error && !expandedShareHistory.data && (
+                    <p>Could not load price history. Please try again later.</p>
+                  )}
                   <MarketPriceGuide
                     data={expandedShareHistory.data}
                     loading={expandedShareHistory.loading}
@@ -859,12 +919,17 @@ export default function ProjectSharesAuctionTab({
     );
   }
 
-  // A bought lot leaves the market; its receipt keeps the lot's place.
-  const lotReceipt = receipt?.place.startsWith('lot:') ? receipt : null;
-  const soldLotIndex =
-    lotReceipt && !listings.some((l) => `lot:${l.id}` === lotReceipt.place)
-      ? Math.min(lotReceipt.index ?? 0, listings.length)
-      : -1;
+  // A lot that was bought, by this member or someone else, leaves the market.
+  // Its answer keeps the lot's place.
+  const answer = receipt || actionError;
+  const goneLotAnswer =
+    answer?.place.startsWith('lot:') &&
+    !listings.some((l) => `lot:${l.id}` === answer.place)
+      ? receiptAt(answer.place) || errorAt(answer.place)
+      : null;
+  const goneLotIndex = goneLotAnswer
+    ? Math.min(answer?.index ?? 0, listings.length)
+    : -1;
 
   return (
     <div className={rootCls}>
@@ -874,6 +939,7 @@ export default function ProjectSharesAuctionTab({
           tone="flat"
           color="logoBlue"
           uppercase={false}
+          disabled={Boolean(busyKey)}
           onClick={openListForm}
         >
           <Icon icon="tag" />
@@ -897,6 +963,10 @@ export default function ProjectSharesAuctionTab({
         </Button>
       </div>
 
+      <span className={srOnlyCls} role="status">
+        {refreshed ? 'Project Shares are up to date' : ''}
+      </span>
+
       <p className={introCls}>
         Buy a piece of a Twinkle app. When it earns Creator Royalties, you get a
         share.
@@ -906,6 +976,7 @@ export default function ProjectSharesAuctionTab({
         <button
           type="button"
           className={wantedRowCls}
+          disabled={Boolean(busyKey)}
           onClick={() => openSellForm(bestWanted)}
         >
           <span>
@@ -996,7 +1067,7 @@ export default function ProjectSharesAuctionTab({
         </section>
       )}
 
-      {listings.length === 0 && !lotReceipt ? (
+      {listings.length === 0 && !goneLotAnswer ? (
         <div className={emptyCardCls}>
           <Icon icon="chart-pie" size="2x" />
           <strong>No shares for sale right now</strong>
@@ -1006,13 +1077,11 @@ export default function ProjectSharesAuctionTab({
         <div className={lotListCls}>
           {listings.map((lot, index) => (
             <React.Fragment key={lot.id}>
-              {index === soldLotIndex && lotReceipt && receiptAt(lotReceipt.place)}
+              {index === goneLotIndex && goneLotAnswer}
               {renderLot(lot, index)}
             </React.Fragment>
           ))}
-          {soldLotIndex === listings.length &&
-            lotReceipt &&
-            receiptAt(lotReceipt.place)}
+          {goneLotIndex === listings.length && goneLotAnswer}
         </div>
       )}
 
@@ -1037,18 +1106,15 @@ export default function ProjectSharesAuctionTab({
           size="md"
           modalLevel={2}
           title="Sell my shares"
-          onClose={() => {
-            if (busyKey) return;
-            clearAnswers();
-            setListModalOpen(false);
-          }}
+          onClose={closeListForm}
         >
-          {receiptAt('list', () => {
-            clearAnswers();
-            setListModalOpen(false);
-          }) || (
+          {receiptAt('list', closeListForm) || (
           <form className={modalFormCls} onSubmit={handleSubmitListing}>
-            {errorAt('list', listModalError)}
+            {errorAt(
+              'list',
+              listModalError ||
+                (selectedHolding && checkFailed(selectedHolding) ? loadError : '')
+            )}
             {holdings.length === 0 ? (
               <div className={emptyCardCls}>
                 <strong>You do not hold any Project Shares yet</strong>
@@ -1063,10 +1129,7 @@ export default function ProjectSharesAuctionTab({
                 <ProjectPicker
                   holdings={holdings}
                   selected={selectedHolding}
-                  onSelect={(holding) => {
-                    setListModalError('');
-                    setSelectedBuildId(holding.buildId);
-                  }}
+                  onSelect={chooseListHolding}
                 />
                 {selectedHolding && (
                   <>
@@ -1157,7 +1220,8 @@ export default function ProjectSharesAuctionTab({
                   <Button
                     type="button"
                     variant="ghost"
-                    onClick={() => setListModalOpen(false)}
+                    disabled={Boolean(busyKey)}
+                    onClick={closeListForm}
                   >
                     Cancel
                   </Button>
@@ -1187,21 +1251,15 @@ export default function ProjectSharesAuctionTab({
           size="sm"
           modalLevel={2}
           title={`Make an offer · ${bidListing.title}`}
-          onClose={() => {
-            if (busyKey) return;
-            clearAnswers();
-            setBidListing(null);
-          }}
+          onClose={closeOfferForm}
         >
-          {receiptAt('bid', () => {
-            clearAnswers();
-            setBidListing(null);
-          }) || (
+          {receiptAt('bid', closeOfferForm) || (
           <form className={modalFormCls} onSubmit={handleSubmitBid}>
             {errorAt('bid', bidModalError)}
             <p className="calc-note">
               When someone sells at your price, the shares are yours. Your Coins
-              are set aside until then, and come back if you cancel. No fee.
+              are set aside until then, and come back if you cancel or it expires. No
+              fee.
             </p>
             <div className="field-row">
               <label className="field">
@@ -1240,7 +1298,8 @@ export default function ProjectSharesAuctionTab({
               <Button
                 type="button"
                 variant="ghost"
-                onClick={() => setBidListing(null)}
+                disabled={Boolean(busyKey)}
+                onClick={closeOfferForm}
               >
                 Cancel
               </Button>
@@ -1267,35 +1326,22 @@ export default function ProjectSharesAuctionTab({
           size="sm"
           modalLevel={2}
           title={`Sell now · ${sellBidHolding.title}`}
-          onClose={() => {
-            if (busyKey) return;
-            clearAnswers();
-            setSellBidHolding(null);
-          }}
+          onClose={closeSellForm}
         >
-          {receiptAt('sell', () => {
-            clearAnswers();
-            setSellBidHolding(null);
-          }) || (
+          {receiptAt('sell', closeSellForm) || (
           <form className={modalFormCls} onSubmit={handleSubmitSellToBid}>
             {errorAt('sell', sellBidModalError)}
+            {!canSellNow && !busyKey && (
+              <p className="calc-note" role="status">
+                No one is asking for these shares right now.
+              </p>
+            )}
             {sellableBidHoldings.length > 1 && (
               <ProjectPicker
                 showBids
                 holdings={sellableBidHoldings}
                 selected={sellBidHolding}
-                onSelect={(next) => {
-                  setSellBidModalError('');
-                  setSellBidHolding(next);
-                  setSellBidSharesInput(
-                    String(
-                      Math.min(
-                        next.availableShares,
-                        next.bestBidShares || next.availableShares
-                      )
-                    )
-                  );
-                }}
+                onSelect={openSellForm}
               />
             )}
             <div className="holding-summary">
@@ -1350,7 +1396,8 @@ export default function ProjectSharesAuctionTab({
               <Button
                 type="button"
                 variant="ghost"
-                onClick={() => setSellBidHolding(null)}
+                disabled={Boolean(busyKey)}
+                onClick={closeSellForm}
               >
                 Cancel
               </Button>
@@ -1361,6 +1408,7 @@ export default function ProjectSharesAuctionTab({
                 color="green"
                 uppercase={false}
                 loading={busyKey === 'sell-bid-submit'}
+                disabled={!canSellNow}
               >
                 Sell now
               </Button>
@@ -1399,6 +1447,15 @@ const topRowCls = css`
       white-space: nowrap;
     }
   }
+`;
+
+const srOnlyCls = css`
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 `;
 
 const introCls = css`
@@ -1511,6 +1568,10 @@ const errorBannerCls = css`
   color: #b91c1c;
   font-size: 1.3rem;
   font-weight: 600;
+  scroll-margin: 76px 0 96px;
+  button {
+    min-height: 44px;
+  }
 `;
 
 const emptyCardCls = css`
@@ -1771,6 +1832,9 @@ const modalFormCls = css`
     }
   }
   .eligibility-notice {
+    button {
+      min-height: 44px;
+    }
     padding: 1.1rem 1.2rem;
     border-radius: 10px;
     background: #fffbeb;

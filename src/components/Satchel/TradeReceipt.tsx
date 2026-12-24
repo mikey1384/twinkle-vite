@@ -10,6 +10,13 @@ export interface TradeReceiptInfo {
   message: string;
 }
 
+// The server recognised a retry of a trade that had already worked.
+export const REPEATED_TRADE_RECEIPT: TradeReceiptInfo = {
+  title: 'Already went through',
+  message:
+    'Your earlier try worked, so we didn’t do it a second time. Want another one? Tap Done and send it again.'
+};
+
 // Takes the place of the order form once the server confirms an action: the
 // answer appears where the tap happened, and the same order can't be sent
 // again by accident.

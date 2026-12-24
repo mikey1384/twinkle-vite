@@ -53,7 +53,7 @@ const requestHelpers = {
     const order = { id: s.orders.length + 1, itemSlug: a.itemSlug, unitPrice: a.unitPrice, qtyTotal: a.quantity, qtyRemaining: a.quantity, escrowedCoins: a.quantity * a.unitPrice, status: 'active', expiresAt: Math.floor(Date.now() / 1000) + 604800 };
     s.orders.push(order); return { coins: s.coins, order };
   },
-  instantSellAuctionHouseItem: async (a) => { s.sells.push(a); await wait(); if (s.dropReply) throw new Error('Network error.'); return { coins: s.coins, filledQty: a.quantity, totalCoinsEarned: 32 }; },
+  instantSellAuctionHouseItem: async (a) => { const duplicate = s.sells.some((x) => x.clientRequestId === a.clientRequestId); s.sells.push(a); await wait(); if (s.dropReply) throw new Error('Network error.'); return { duplicate, coins: s.coins, filledQty: a.quantity, totalCoinsEarned: 32 }; },
   cancelAuctionHouseBuyOrder: async (id) => { s.cancels.push(id); await wait(); const o = s.orders.find((x) => x.id === id); o.status = 'cancelled'; s.coins += o.escrowedCoins; return { coins: s.coins, refundedCoins: o.escrowedCoins }; },
   loadMarketPriceHistory: async (p) => { const day = 86400; const start = 1797000000; return { assetType: 'material', scope: 'material', requestedWindow: p.window, effectiveWindow: p.window, medianPrice: 15, p25Price: 10, p75Price: 20, saleCount: 106, totalVolumeCoins: 25600, lowSample: false, series: [8, 13, 18, 11, 30, 31].map((m, i) => ({ dayStart: start + i * day * 2, medianPrice: m, minPrice: 5, maxPrice: m + 5, tradeCount: 5, totalQty: 9, volumeCoins: 90 })), recentSales: [], generatedAt: start }; }
 };
@@ -329,7 +329,8 @@ test('slow answers, double taps, old prices and account switches never cause or 
   await page.waitForFunction(() => [...document.querySelectorAll('button')].some((b) => /^Instant Sell/.test(b.innerText.trim()) && !b.disabled));
   await server({ dropReply: false });
   await sell.click();
-  await receipt.getByText('Sold', { exact: true }).waitFor();
+  // It says the first try worked, instead of claiming a second sale.
+  await receipt.getByText('Already went through', { exact: true }).waitFor();
   const ids = await page.evaluate(() => window.server.sells.map((x) => x.clientRequestId));
   assert.equal(ids.length, 2);
   assert.equal(ids[0], ids[1]);

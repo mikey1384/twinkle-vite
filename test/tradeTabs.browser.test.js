@@ -30,18 +30,21 @@ const requestHelpers = {
   getIncomingCardOffers: async () => ({ offers: [{ id: 1, cardId: 1, price: 1500, card: { word: 'lantern' } }] }),
   loadMyAuctionHouseActivity: async () => { await wait(); return { activeListings: [], recentTrades: s.trades, reclaimedItems: [], buyOrders: s.orders }; },
   cancelAuctionHouseBuyOrder: async (id) => { s.cancels.push(id); await wait(); s.orders = s.orders.filter((o) => o.id !== id); return { coins: s.coins, refundedCoins: 1000 }; },
-  loadAuctionHouseProjectShares: async () => { await wait(); return JSON.parse(JSON.stringify({ minDistinctPlayers: 5, listings: s.lots, myListings: [], myBids: s.bids, myHoldings: [] })); },
-  buyAuctionHouseProjectShares: async (a) => { s.buys.push(a); await wait(); const l = s.lots.find((x) => x.id === a.listingId); s.lots = s.lots.filter((x) => x !== l); s.coins -= l.totalPriceCoins; return { buyerCoins: s.coins }; },
+  loadAuctionHouseProjectShares: async () => { await wait(); return JSON.parse(JSON.stringify({ myCoins: s.coins, minDistinctPlayers: 5, listings: s.lots, myListings: [], myBids: s.bids, myHoldings: s.holdings })); },
+  buyAuctionHouseProjectShares: async (a) => { s.buys.push(a); await wait(); if (s.soldFirst) { s.lots = s.lots.filter((x) => x.id !== a.listingId); throw known('Someone else just bought these shares.', 409); } const l = s.lots.find((x) => x.id === a.listingId); s.lots = s.lots.filter((x) => x !== l); s.coins -= l.totalPriceCoins; return { buyerCoins: s.coins }; },
   createAuctionHouseProjectShareBid: async (a) => {
     s.bidRequests.push(a); await wait();
     if (s.refuse) throw known('That offer is not allowed.', 400);
-    if (!s.bids.some((b) => b.requestId === a.clientRequestId)) {
+    const duplicate = s.seen.includes(a.clientRequestId);
+    if (!duplicate) {
+      s.seen.push(a.clientRequestId);
       s.coins -= a.shares * a.unitPriceCoins;
       s.bids.push({ id: s.bids.length + 1, requestId: a.clientRequestId, buildId: a.buildId, title: 'Sky Garden', sharesTotal: a.shares, sharesRemaining: a.shares, unitPriceCoins: a.unitPriceCoins, escrowedCoins: a.shares * a.unitPriceCoins, expiresAt: later() });
     }
     if (s.dropReply) throw known('Network error.');
-    return { buyerCoins: s.coins };
-  }
+    return { duplicate, buyerCoins: s.coins };
+  },
+  cancelAuctionHouseProjectShareBid: async (id) => { await wait(); const b = s.bids.find((x) => x.id === id); s.bids = s.bids.filter((x) => x !== b); s.coins += b.escrowedCoins; return { buyerCoins: s.coins }; }
 };
 const actions = { onSetUserState: ({ newState }) => { window.coins = newState.twinkleCoins; version++; listeners.forEach((l) => l()); } };
 export const useAppContext = (f) => f({ user: { actions }, requestHelpers });
@@ -113,7 +116,7 @@ async function open(t, view) {
     window.inspected = [];
     window.coins = 3200;
     window.server = {
-      coins: 3200, bids: [], bidRequests: [], buys: [], cancels: [], cardQueries: [],
+      coins: 3200, bids: [], holdings: [], seen: [], bidRequests: [], buys: [], cancels: [], cardQueries: [],
       lots: [lot(1, 'Sky Garden', 20), lot(2, 'Robot Racers', 30), lot(3, 'Star Bakery', 9000)],
       cards: ['lantern', 'curious', 'whisper', 'voyage', 'meadow', 'puzzle', 'harvest'].map((word, i) => ({ id: i + 1, word, color: i % 2 ? 'pink' : 'blue', quality: 'common', askPrice: 100 })),
       orders: [{ id: 9, itemSlug: 'ink_dust', unitPrice: 100, qtyTotal: 10, qtyRemaining: 10, escrowedCoins: 1000, status: 'active', expiresAt: 1999999999 }],
@@ -133,9 +136,10 @@ test('Project Shares: retrying an offer whose reply was lost never posts it twic
   await page.evaluate(() => { window.server.dropReply = true; });
   await button(page, 'Post offer').click();
   await page.getByText(/We can’t tell if it went through/).waitFor();
+  await page.getByText('Your balance: 3,100 Coins').waitFor(); // the refresh shows the Coins that moved
   await page.evaluate(() => { window.server.dropReply = false; });
   await button(page, 'Post offer').click();
-  await page.getByTestId('ah-receipt').getByText('Offer posted').waitFor();
+  await page.getByTestId('ah-receipt').getByText('Already went through').waitFor();
   let s = await server(page);
   assert.equal(s.bidRequests.length, 2, 'both tries reached the server');
   assert.equal(s.bidRequests[0].clientRequestId, s.bidRequests[1].clientRequestId);
@@ -149,7 +153,7 @@ test('Project Shares: retrying an offer whose reply was lost never posts it twic
   // Once answered, asking again on purpose is a new offer.
   await button(page, 'Make an offer').click();
   await button(page, 'Post offer').click();
-  await page.getByTestId('ah-receipt').waitFor();
+  await page.getByTestId('ah-receipt').getByText('Offer posted').waitFor();
   s = await server(page);
   assert.equal(s.bids.length, 2);
 
@@ -180,6 +184,44 @@ test('Project Shares: a double tap buys once and the receipt keeps the lot’s p
   assert.deepEqual(page.errors, []);
 });
 
+test('Project Shares: an answer is never hidden by closing the form or the lot', { timeout: 40000 }, async (t) => {
+  const page = await open(t, 'project_shares');
+  await button(page, /^Sky Garden/).click();
+  await button(page, 'Make an offer').click();
+  await button(page, 'Post offer').click();
+  assert.equal(await button(page, 'Cancel').last().isEnabled(), false);
+  await page.getByTestId('ah-receipt').getByText('Offer posted').waitFor();
+  // Done works at once, even while the market is still refreshing.
+  await button(page, 'Done').click();
+  await button(page, 'Post offer').waitFor({ state: 'detached' });
+  await page.getByTestId('ah-receipt').waitFor({ state: 'detached' });
+
+  // The lot is closed while the purchase runs, and someone else got there first.
+  await page.evaluate(() => { window.server.soldFirst = true; });
+  await button(page, /^Buy 10 shares/).click();
+  await button(page, /^Sky Garden/).click();
+  await page.getByText('Someone else just bought these shares.').waitFor();
+  await button(page, /^Sky Garden/).waitFor({ state: 'detached' });
+  assert.ok(await page.getByText('Someone else just bought these shares.').isVisible());
+  assert.deepEqual(page.errors, []);
+});
+
+test('Project Shares: selling follows the newest offer, not the one from when the form opened', { timeout: 40000 }, async (t) => {
+  const page = await open(t, 'project_shares');
+  await page.evaluate(() => { window.server.holdings = [{ buildId: 4, title: 'Fish Shop', shares: 5, isFounder: false, founderFloorShares: 0, escrowedShares: 0, availableShares: 5, eligibleToList: true, ineligibleReasons: [], bestBidUnitPriceCoins: 9, bestBidShares: 5 }]; });
+  await button(page, 'Refresh').click();
+  await button(page, 'Sell my shares').click();
+  assert.equal(await page.getByLabel('Shares to list').inputValue(), '5');
+  await button(page, 'Cancel').last().click();
+  await button(page, /^Someone wants your shares/).click();
+  await page.evaluate(() => { window.server.holdings[0].bestBidUnitPriceCoins = null; window.server.holdings[0].bestBidShares = 0; });
+  await page.waitForFunction(() => [...document.querySelectorAll('button')].some((b) => /^(Refresh|Up to date)$/.test(b.textContent.trim()) && !b.disabled));
+  await page.evaluate(() => [...document.querySelectorAll('button')].find((b) => /^(Refresh|Up to date)$/.test(b.textContent.trim())).click());
+  await page.getByText('No one is asking for these shares right now.').waitFor();
+  assert.equal(await button(page, 'Sell now').last().isEnabled(), false);
+  assert.deepEqual(page.errors, []);
+});
+
 test('AI Cards: filters stay out of the way, still work, and say when they are on', { timeout: 40000 }, async (t) => {
   const page = await open(t, 'ai_cards');
   await button(page, /^lantern/).waitFor();
@@ -199,7 +241,7 @@ test('AI Cards: filters stay out of the way, still work, and say when they are o
 
 test('My Trades: open orders first, one cancel per tap, every card reachable, history folded', { timeout: 40000 }, async (t) => {
   const page = await open(t, 'mine');
-  const cancel = button(page, 'Cancel');
+  const cancel = button(page, 'Cancel buying');
   await cancel.evaluate((b) => { b.click(); b.click(); });
   await page.getByText(/refunded 1,000 Coins/).waitFor();
   assert.deepEqual((await server(page)).cancels, [9]);

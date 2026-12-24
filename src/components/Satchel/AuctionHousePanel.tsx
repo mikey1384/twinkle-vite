@@ -46,7 +46,10 @@ import {
 } from './auctionHouseActivity';
 import MyItemOrders from './MyItemOrders';
 import TradeFold from './TradeFold';
-import TradeReceipt, { type TradeReceiptInfo } from './TradeReceipt';
+import TradeReceipt, {
+  REPEATED_TRADE_RECEIPT,
+  type TradeReceiptInfo
+} from './TradeReceipt';
 import { useRevealOnChange } from './useRevealOnChange';
 import type {
   AuctionHouseBuyOrder,
@@ -566,6 +569,7 @@ function MemberAuctionHousePanel({
   const [cardsError, setCardsError] = useState('');
   const [cardSearch, setCardSearch] = useState('');
   const [debouncedCardSearch, setDebouncedCardSearch] = useState('');
+  const cardFindRowRef = useRef<HTMLDivElement>(null);
   const [cardColor, setCardColor] = useState<CardColorFilter>('all');
   const [cardQuality, setCardQuality] = useState<CardQualityFilter>('all');
   const [materialChartWindow, setMaterialChartWindow] =
@@ -914,6 +918,14 @@ function MemberAuctionHousePanel({
   }
   // The result shows on the material it belongs to. If the member has moved
   // on, it goes to the banner instead of landing on another material's form.
+  function showTradeReceipt(
+    slug: string,
+    result: { duplicate?: boolean } | null | undefined,
+    next: TradeReceiptInfo
+  ) {
+    showReceipt(slug, result?.duplicate ? REPEATED_TRADE_RECEIPT : next);
+  }
+
   function showReceipt(slug: string, next: TradeReceiptInfo) {
     if (isViewing(slug)) setReceipt(next);
     else setSettledNote(`${next.title}: ${next.message}`);
@@ -1173,11 +1185,9 @@ function MemberAuctionHousePanel({
       applyCoins(result?.coins);
       if (!result?.duplicate) trackEvent('trade_action', { action: 'bid' });
       const order = result?.order;
-      showReceipt(slug, {
+      showTradeReceipt(slug, result, {
         title: 'Buy order posted',
-        message: result?.duplicate
-          ? 'That buy order is already posted.'
-          : `${addCommasToNumber(
+        message: `${addCommasToNumber(
               order?.qtyTotal ?? escrow.quantity
             )}× ${name} at ${addCommasToNumber(
               order?.unitPrice ?? escrow.unitPrice
@@ -1241,14 +1251,14 @@ function MemberAuctionHousePanel({
       request.settle();
       applyCoins(result?.coins);
       const bought = Number(result?.quantityBought) || 0;
-      if (bought > 0) trackEvent('trade_action', { action: 'buy' });
+      if (bought > 0 && !result?.duplicate) trackEvent('trade_action', { action: 'buy' });
       const remaining = Math.max(0, offer.requestedQuantity - bought);
       const stillSelected = offer.attempt === bidAttempt.current;
       if (stillSelected) {
         clearBidQuote();
         if (remaining > 0) setBidQty(remaining);
       }
-      showReceipt(offer.itemSlug, {
+      showTradeReceipt(offer.itemSlug, result, {
         title: 'Purchase complete',
         message: `Bought ${bought}× ${result?.itemName || ''} for ${addCommasToNumber(
           Number(result?.totalCoinsPaid) || 0
@@ -1308,7 +1318,7 @@ function MemberAuctionHousePanel({
         trackEvent('trade_action', { action: 'instant_sell' });
       }
       const leftover = Math.max(0, instantQty - filled);
-      showReceipt(slug, {
+      showTradeReceipt(slug, result, {
         title: 'Sold',
         message: `Sold ${filled}× ${itemName} instantly for ${addCommasToNumber(
           Number(result?.totalCoinsEarned) || 0
@@ -1349,7 +1359,19 @@ function MemberAuctionHousePanel({
     cardQuality !== 'all' ||
     cardSearch.trim().length > 0;
 
+  // The search box's own delay: say what the cards below actually show.
+  const shownCardFilters = [
+    CARD_COLOR_FILTERS.find((c) => c.key === cardColor && c.key !== 'all')
+      ?.label,
+    CARD_QUALITY_FILTERS.find((f) => f.key === cardQuality && f.key !== 'all')
+      ?.label,
+    debouncedCardSearch.trim() && `“${debouncedCardSearch.trim()}”`
+  ].filter(Boolean);
+
   function handleClearCardFilters() {
+    // The Clear button goes away; keep keyboard focus next to it.
+    cardFindRowRef.current?.querySelector('button')?.focus();
+
     setCardColor('all');
     setCardQuality('all');
     setCardSearch('');
@@ -1499,8 +1521,8 @@ function MemberAuctionHousePanel({
       });
       request.settle();
       applyCoins(result?.coins);
-      if (result.quantityBought > 0) trackEvent('trade_action', {action:'buy'});
-      showReceipt(slug, {
+      if (result.quantityBought > 0 && !result.duplicate) trackEvent('trade_action', {action:'buy'});
+      showTradeReceipt(slug, result, {
         title: 'Purchase complete',
         message: `Bought ${result.quantityBought}× ${result.itemName} for ${addCommasToNumber(
           result.totalCoinsPaid
@@ -1547,10 +1569,10 @@ function MemberAuctionHousePanel({
         clientRequestId: request.id
       });
       request.settle();
-      if (result.listing?.quantityTotal > 0) {
+      if (result.listing?.quantityTotal > 0 && !result.duplicate) {
         trackEvent('trade_action', { action: 'list' });
       }
-      showReceipt(slug, {
+      showTradeReceipt(slug, result, {
         title: 'Listed for sale',
         message: `Listed ${result.listing.quantityTotal}× ${result.listing.itemName} at ${addCommasToNumber(
           result.listing.unitPriceCoins
@@ -3651,7 +3673,7 @@ function MemberAuctionHousePanel({
             </Button>
           </div>
 
-          <div className={cardFindRowCls}>
+          <div className={cardFindRowCls} ref={cardFindRowRef}>
             <input
               type="search"
               className={cardSearchInputCls}
@@ -3675,21 +3697,10 @@ function MemberAuctionHousePanel({
             </Button>
           </div>
 
-          {hasActiveCardFilters && (
+          {shownCardFilters.length > 0 && (
             <div className={activeFiltersCls} role="status">
               <span>
-                Showing{' '}
-                {[
-                  CARD_COLOR_FILTERS.find(
-                    (c) => c.key === cardColor && c.key !== 'all'
-                  )?.label,
-                  CARD_QUALITY_FILTERS.find(
-                    (f) => f.key === cardQuality && f.key !== 'all'
-                  )?.label,
-                  cardSearch.trim() && `“${cardSearch.trim()}”`
-                ]
-                  .filter(Boolean)
-                  .join(' · ')}
+                Showing {shownCardFilters.join(' · ')}
               </span>
               <Button
                 variant="ghost"
@@ -3808,6 +3819,9 @@ function MemberAuctionHousePanel({
               className={marketHistoryStackCls}
               data-testid="ah-ai-cards-price-history"
             >
+              {aiCardPriceHistory.error && !aiCardPriceHistory.data && (
+                <p>Could not load price history. Please try again later.</p>
+              )}
               <MarketPriceGuide
                 data={aiCardPriceHistory.data}
                 loading={aiCardPriceHistory.loading}
@@ -5447,6 +5461,11 @@ const errorBannerCls = css`
   color: #991b1b;
   font-size: 14px;
   font-weight: 700;
+  scroll-margin: 76px 0 96px;
+  button {
+    min-height: 44px;
+    flex-shrink: 0;
+  }
 `;
 
 const loadingWrapCls = css`
