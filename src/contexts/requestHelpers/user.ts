@@ -3762,7 +3762,8 @@ export default function userRequestHelpers({
       guardianConsent,
       referralCode,
       ambassadorToken,
-      signin
+      signin,
+      keepSession
     }: {
       invite: string;
       username: string;
@@ -3776,6 +3777,8 @@ export default function userRequestHelpers({
       ambassadorToken?: string;
       // a grown-up's account is for the app alone and signs in there at once
       signin?: { origin: string; codeChallenge: string; returnUrl: string };
+      // the caller uses the returned token itself
+      keepSession?: boolean;
     }) {
       let data;
       try {
@@ -3804,7 +3807,7 @@ export default function userRequestHelpers({
         return handleError(error);
       }
       // no Twinkle session: whoever is signed in here stays signed in
-      if (data.appSignin) return data;
+      if (data.appSignin || keepSession) return data;
       persistReturnedSessionToken(data.token);
       return data;
     },

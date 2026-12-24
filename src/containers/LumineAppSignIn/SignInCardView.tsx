@@ -106,7 +106,13 @@ export default function SignInCardView({
           {app && originAllowed && signUp && <div className={signUpClass}>{signUp}</div>}
           {signedOutLanding && (
             <>
-              <p className={introClass}>{link ? t.linkIntro(app.title) : t.newHere(app.title)}</p>
+              <p className={introClass}>
+                {!onCreateAccount && !onOpenSigninModal
+                  ? t.noWayIn
+                  : link
+                    ? t.linkIntro(app.title)
+                    : t.newHere(app.title)}
+              </p>
               <div className={actionsClass}>
                 {onCreateAccount && (
                   <button type="button" onClick={onCreateAccount} className={primaryClass}>

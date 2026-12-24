@@ -10,6 +10,7 @@ import {
   codeRedirectTarget,
   sameOriginUrl
 } from '../src/containers/LumineAppSignIn/handBack';
+import { isGrownUpBirthMonth } from '../src/helpers/signupReason';
 
 const ORIGIN = 'https://cool-game.lumine.app';
 
@@ -53,7 +54,15 @@ test('the sign-in page never reads a mode or a raw return URL to deliver a code'
   assert.ok(!/params\.get\('mode'\)/.test(source));
   assert.ok(!/startsWith\(origin\)/.test(source));
   assert.match(source, /codeRedirectTarget\(/);
-  assert.match(source, /authorizeAppSignin\(\{ buildId, origin, codeChallenge: challenge, returnUrl \}\)/);
+  assert.match(source, /authorizeAppSignin\(\{ buildId, origin, codeChallenge: challenge, returnUrl, token \}\)/);
+});
+
+test('a birth month counts as grown-up when the server says so, in UTC', () => {
+  assert.equal(isGrownUpBirthMonth(2008, 12, Date.UTC(2026, 11, 27, 23, 59)), false);
+  assert.equal(isGrownUpBirthMonth(2008, 12, Date.UTC(2026, 11, 28)), true);
+  assert.equal(isGrownUpBirthMonth(2009, 1, Date.UTC(2026, 11, 28)), false);
+  assert.equal(isGrownUpBirthMonth(1986, 4, Date.UTC(2026, 11, 1)), true);
+  assert.equal(isGrownUpBirthMonth(20, 4, Date.UTC(2026, 11, 1)), false);
 });
 
 // --- lite host session store ----------------------------------------------

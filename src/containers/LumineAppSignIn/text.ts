@@ -65,6 +65,8 @@ export const SIGNIN_TEXT = {
     // a grown-up: an account for the app alone
     appOnlyBody: (app: string) =>
       `This account is just for ${app}. Next time, choose “Already have an account for this app?” when you sign in.`,
+    noWayIn:
+      'The Twinkle account signed in on this browser can’t be used in apps. Go back to the app to make an account there.',
     noLinkTitle: 'Your account stays as it is',
     noLinkBody: (app: string) =>
       `You can keep using your ${app} account. Twinkle accounts for grown-ups are made on our website, www.twin-kle.com.`,
@@ -130,6 +132,8 @@ export const SIGNIN_TEXT = {
     accountBody: (app: string) => `${app}에도, 트윈클에도 이 아이디로 로그인해요.`,
     appOnlyBody: (app: string) =>
       `${app}에서만 쓰는 계정이에요. 다음에 로그인할 때는 ‘이 앱 계정이 이미 있어요’를 눌러 주세요.`,
+    noWayIn:
+      '지금 로그인한 트윈클 계정은 앱에서 쓸 수 없어요. 앱으로 돌아가 앱 계정을 만들어 주세요.',
     noLinkTitle: '지금 계정을 그대로 쓰시면 돼요',
     noLinkBody: (app: string) =>
       `${app} 계정은 그대로 쓸 수 있어요. 어른용 트윈클 계정은 홈페이지(www.twin-kle.com)에서 만들어요.`,

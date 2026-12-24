@@ -128,11 +128,12 @@ export default function LumineAppSignIn() {
     window.location.assign(target.toString());
   }
 
-  async function allow() {
+  // token: an account just made beside a signed-in parent's
+  async function allow(token?: string) {
     setBusy(true);
     setError('');
     try {
-      const data = await authorizeAppSignin({ buildId, origin, codeChallenge: challenge, returnUrl });
+      const data = await authorizeAppSignin({ buildId, origin, codeChallenge: challenge, returnUrl, token });
       deliver(data);
     } catch (e: any) {
       setError(e?.message || 'Something went wrong');
@@ -163,7 +164,7 @@ export default function LumineAppSignIn() {
       userId={userId || null}
       username={username || null}
       busy={busy}
-      allow={allow}
+      allow={() => void allow()}
       handBack={() => cancel()}
       onOpenSigninModal={limited ? undefined : () => onOpenSigninModal()}
       onCreateAccount={accountMode !== 'app' ? () => setSigningUp(true) : undefined}
@@ -181,14 +182,20 @@ export default function LumineAppSignIn() {
             ambassadorToken={initialAmbassadorToken}
             shareCode={shareCode}
             link={link}
+            keepSession={limited}
             signin={{ origin, codeChallenge: challenge, returnUrl }}
             onAppAccount={deliver}
             onBack={() => setSigningUp(false)}
             onCreated={(account) => {
+              trackEvent('sign_up', { method: 'lumine_app', user_type: 'student' });
+              if (limited) {
+                setSigningUp(false);
+                void allow(account.token);
+                return;
+              }
               onSignup(account);
               onSetUserState({ userId: account.id, newState: account });
               setAnalyticsUser(account);
-              trackEvent('sign_up', { method: 'lumine_app', user_type: 'student' });
               setSigningUp(false);
               setAllowWhenSignedIn(true);
             }}

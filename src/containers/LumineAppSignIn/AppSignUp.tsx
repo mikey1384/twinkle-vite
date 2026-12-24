@@ -43,6 +43,7 @@ export default function AppSignUp({
   ambassadorToken = '',
   shareCode = '',
   link = false,
+  keepSession = false,
   signin,
   onBack,
   onCreated,
@@ -58,6 +59,8 @@ export default function AppSignUp({
   shareCode?: string;
   // opened by an app account to link a Twinkle account
   link?: boolean;
+  // a parent is signed in here, and stays so whoever this account is for
+  keepSession?: boolean;
   signin: { origin: string; codeChallenge: string; returnUrl: string };
   onBack: () => void;
   onCreated: (account: any) => void;
@@ -70,7 +73,12 @@ export default function AppSignUp({
   const [birth, setBirth] = useState<{ birthYear: number; birthMonth: number } | null>(
     resumed ? { birthYear: resumed.birthYear, birthMonth: resumed.birthMonth } : null
   );
-  const [step, setStep] = useState<Step>(resumed ? 'guardian' : 'birth');
+  // a grown-up's account is for the app alone: nothing to link
+  const stepFor = (value: { birthYear: number; birthMonth: number }): Step =>
+    link && isGrownUpBirthMonth(value.birthYear, value.birthMonth) ? 'noLink' : 'account';
+  const [step, setStep] = useState<Step>(() =>
+    !resumed ? 'birth' : stepFor(resumed) === 'noLink' ? 'noLink' : 'guardian'
+  );
   const [consent, setConsent] = useState<{ consentId: number; secret: string } | null>(null);
   const [error, setError] = useState('');
   const grownUp = !!birth && isGrownUpBirthMonth(birth.birthYear, birth.birthMonth);
@@ -153,7 +161,9 @@ export default function AppSignUp({
               birthYear: birth.birthYear,
               birthMonth: birth.birthMonth,
               guardianConsent: consent || undefined,
-              ...(grownUp ? { signin } : {}),
+              // the server decides who is grown up; never a code to link with
+              ...(link ? {} : { signin }),
+              keepSession,
               ...(cleanCode ? { referralCode: cleanCode } : {}),
               ...(ambassadorToken ? { ambassadorToken } : {})
             });
@@ -186,7 +196,7 @@ export default function AppSignUp({
       onContinue={(value) => {
         setBirth(value);
         if (needsGuardianConsent(value.birthYear, value.birthMonth)) return setStep('guardian');
-        setStep(link && isGrownUpBirthMonth(value.birthYear, value.birthMonth) ? 'noLink' : 'account');
+        setStep(stepFor(value));
       }}
     />
   );
