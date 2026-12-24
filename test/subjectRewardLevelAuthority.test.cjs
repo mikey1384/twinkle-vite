@@ -122,10 +122,6 @@ test('comments and replies attached to a level-2 subject use level 2', () => {
 
 test('subject reward surfaces are wired to the shared resolver', () => {
   assertSourceIncludes(
-    '../src/components/Subjects/SubjectPanel.tsx',
-    /resolveDirectSubjectRewardLevel/
-  );
-  assertSourceIncludes(
     '../src/components/ContentPanel/Body/index.tsx',
     /resolveContentRewardLevel/
   );
@@ -142,6 +138,12 @@ test('subject reward surfaces are wired to the shared resolver', () => {
   ]) {
     assertSourceIncludes(sourcePath, /resolveCommentRewardLevel/);
   }
+});
+
+test('posts keep the notes written with old rewards, without a reward bar or bare amounts', () => {
+  const status = readFileSync(path.resolve(__dirname, '../src/components/RewardStatus/index.tsx'), 'utf8');
+  assert.match(status, /!stringIsEmpty\(reward\?\.rewardComment\)/);
+  assert.doesNotMatch(status, /ProgressBar|returnMaxRewards/);
 });
 
 test('home feed subject cards show writing provenance and omit the legacy effort strip', () => {

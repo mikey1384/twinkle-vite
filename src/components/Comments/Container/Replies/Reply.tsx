@@ -694,7 +694,6 @@ function Reply({
                   noMarginForEditButton
                   contentType="comment"
                   contentId={reply.id}
-                  rewardLevel={rewardLevel}
                   onCommentEdit={onRewardCommentEdit}
                   style={{
                     fontSize: '1.5rem',

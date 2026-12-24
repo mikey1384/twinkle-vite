@@ -594,14 +594,12 @@ export default function TargetContent({
                   contentType="comment"
                   contentId={comment.id}
                   theme={theme}
-                  compact={deviceIsMobile}
                   style={{
                     marginTop: 0,
                     marginLeft: '1rem',
                     marginRight: '1rem',
                     width: 'calc(100% - 2rem)'
                   }}
-                  rewardLevel={finalRewardLevel}
                   onCommentEdit={onEditRewardComment}
                   rewards={comment.rewards}
                 />

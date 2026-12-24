@@ -9,7 +9,7 @@ import LikeButton from '~/components/Buttons/LikeButton';
 import Likers from '~/components/Likers';
 import ConfirmModal from '~/components/Modals/ConfirmModal';
 import UserListModal from '~/components/Modals/UserListModal';
-import RewardStatus from '~/components/RewardStatus';
+import RewardStatus, { rewardsWithNotes } from '~/components/RewardStatus';
 import RecommendationStatus from '~/components/RecommendationStatus';
 import {
   ContentActionBar,
@@ -610,7 +610,7 @@ export default function LinkPage() {
                 onDismissNote={recommendAction.dismissNote}
               />
             </div>
-            {Array.isArray(rewards) && rewards.length > 0 && (
+            {rewardsWithNotes(rewards).length > 0 && (
               <div
                 data-scroll-anchor-id={`url:${linkId}:rewards`}
                 data-scroll-anchor-content-key={`url:${linkId}:rewards`}
@@ -629,7 +629,6 @@ export default function LinkPage() {
                 <RewardStatus
                   contentType="url"
                   contentId={linkId}
-                  rewardLevel={byUser ? 5 : 0}
                   onCommentEdit={onEditRewardComment}
                   style={{ fontSize: '1.4rem' }}
                   rewards={rewards}

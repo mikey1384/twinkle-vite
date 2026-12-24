@@ -553,7 +553,6 @@ export default function Body({
             theme={theme}
             contentType={contentType}
             contentId={contentId}
-            rewardLevel={finalRewardLevel}
             onCommentEdit={onEditRewardComment}
             rewards={rewards}
             className={css`

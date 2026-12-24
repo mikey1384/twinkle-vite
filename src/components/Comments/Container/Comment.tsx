@@ -977,7 +977,6 @@ function Comment({
                     <RewardStatus
                       contentType="comment"
                       contentId={comment.id}
-                      rewardLevel={rewardLevel}
                       noMarginForEditButton
                       onCommentEdit={onRewardCommentEdit}
                       style={{

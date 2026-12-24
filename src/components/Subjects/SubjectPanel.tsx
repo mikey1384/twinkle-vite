@@ -31,7 +31,6 @@ import { Color, mobileMaxWidth, borderRadius } from '~/constants/css';
 import { timeSince } from '~/helpers/timeStampHelpers';
 import { useContentState, useMyLevel } from '~/helpers/hooks';
 import { useAppContext, useContentContext, useKeyContext } from '~/contexts';
-import { resolveDirectSubjectRewardLevel } from '~/helpers/rewardLevel';
 import { hasSubjectSecretSignal } from '~/helpers/subjectSecretHelpers';
 import { invalidateSecretVisibilityRequest } from '~/contexts/Content/secretVisibilityRequests';
 const commentLabel = 'Comment';
@@ -242,15 +241,6 @@ export default function SubjectPanel({
     () => subjectHasSecretMessage && !(secretShown || userIsUploader),
     [secretShown, subjectHasSecretMessage, userIsUploader]
   );
-  const finalRewardLevel = useMemo(() => {
-    return resolveDirectSubjectRewardLevel({
-      rootRewardLevel,
-      subject: {
-        byUser
-      }
-    });
-  }, [byUser, rootRewardLevel]);
-
   const CommentsRef: React.RefObject<any> = useRef(null);
 
   return !isDeleted ? (
@@ -445,7 +435,6 @@ export default function SubjectPanel({
             <RewardStatus
               contentType="subject"
               contentId={subjectId}
-              rewardLevel={finalRewardLevel}
               onCommentEdit={onEditRewardComment}
               rewards={rewards}
               className={css`
