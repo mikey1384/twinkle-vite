@@ -83,7 +83,7 @@ export default function GuardianConsentPage() {
         }
         // no answer yet (a lost connection, Stripe away): the address stays, so
         // reloading asks again
-        if (problem !== 'failed' && problem !== 'unavailable') {
+        if (!cancelled && problem !== 'failed' && problem !== 'unavailable') {
           forgetReturn();
           navigate(
             `/signup/guardian?token=${encodeURIComponent(returned.token)}&lang=${lang}`,
@@ -148,7 +148,7 @@ export default function GuardianConsentPage() {
           setLang(next);
           saveParentLang(next);
         }}
-        onHome={() => navigate('/parent')}
+        onHome={() => navigate(`/parent?lang=${lang}`)}
       />
       <main className="pd-shell-narrow gc-main">
         <section className="pd-card gc-card" aria-live="polite">
@@ -187,7 +187,7 @@ export default function GuardianConsentPage() {
             <button
               type="button"
               className="pd-btn pd-btn-soft"
-              onClick={() => navigate('/parent')}
+              onClick={() => navigate(`/parent?lang=${lang}`)}
             >
               {t.parentPage}
             </button>
