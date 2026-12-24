@@ -1,7 +1,6 @@
 // What each chapter says and shows. The server owns the order and the checks
 // (twinkle-api helpers/missions).
 import { returnMissionThumb } from '~/constants/defaultValues';
-import maze from '~/assets/missions/bg-maze.webp';
 import print from '~/assets/missions/bg-print.webp';
 import forest from '~/assets/missions/bg-forest.webp';
 import photo from '~/assets/missions/bg-photo.webp';
@@ -16,11 +15,6 @@ import boss from '~/assets/missions/ch-boss.webp';
 import maker from '~/assets/missions/ch-maker.webp';
 
 export const BASICS_PAGES: Record<string, { art: string; intro: string; label: string }> = {
-  move: {
-    art: maze,
-    intro: 'Three signs are hidden in the green box. Find them all, then press them in order.',
-    label: 'A sleepy arrow in a hedge maze. It wakes up when you find the three signs.'
-  },
   type: {
     art: print,
     intro: 'Type exactly what you see. One perfect page wakes the printing press.',

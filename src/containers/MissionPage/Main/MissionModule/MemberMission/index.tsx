@@ -14,9 +14,7 @@ import TaskComplete from '../components/TaskComplete';
 import BasicsPage from './BasicsPage';
 import ExploreChapter from './ExploreChapter';
 import LumineStep from './LumineStep';
-import PixelIcon from './PixelIcon';
 import { BASICS_PAGES, LUMINE_STEPS, exploreArt } from './content';
-import { SIGNS } from './sprites';
 import { body, card, cardHead, cardTitle, startLabel, sub } from './styles';
 import type { Chapter, MemberMissionState } from './api';
 
@@ -65,11 +63,9 @@ export default function MemberMission({ mission }: { mission: any }) {
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
   const busyRef = useRef(false);
-  const askedSign = type === 'basics' ? new URLSearchParams(search).get('sign') || '' : '';
-  const sign = SIGNS[askedSign] ? askedSign : '';
 
   useEffect(() => {
-    if (!userId || sign || !pageVisible || busyRef.current) return;
+    if (!userId || !pageVisible || busyRef.current) return;
     let gone = false;
     loadMemberMission(type)
       .then((data: MemberMissionState) => {
@@ -94,19 +90,8 @@ export default function MemberMission({ mission }: { mission: any }) {
     };
     // coming back from a chapter's feature shows what it earned
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [userId, type, pageVisible, sign]);
+  }, [userId, type, pageVisible]);
 
-  // the maze's third sign, opened in its own tab
-  if (sign) {
-    return (
-      <div className={card} style={{ padding: '4rem 2rem', textAlign: 'center', fontSize: '1.8rem' }}>
-        <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '1.6rem' }}>
-          <PixelIcon name={sign} size="14rem" />
-        </div>
-        <b>Sign 3.</b> Remember it, then go back to your first tab.
-      </div>
-    );
-  }
   const known = (chapter: Chapter) =>
     type === 'basics' ? !!BASICS_PAGES[chapter.key] : type === 'lumine' ? !!LUMINE_STEPS[chapter.key] : true;
   if (error && !state) return <p style={{ fontSize: '1.6rem', padding: '2rem' }}>{error}</p>;

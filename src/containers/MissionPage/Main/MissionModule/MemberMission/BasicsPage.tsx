@@ -1,79 +1,21 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { css, keyframes } from '@emotion/css';
+import { css } from '@emotion/css';
 import Button from '~/components/Button';
 import { Color } from '~/constants/css';
 import { isMobile, isTablet } from '~/helpers';
 import GuideLine from './GuideLine';
-import PixelIcon from './PixelIcon';
+import PixelStar from './PixelStar';
 import PixelScene from './PixelScene';
 import Keys from './Keys';
 import Quiz from './Quiz';
-import ScrollDemo from './ScrollDemo';
-import { SIGNS } from './sprites';
 import { BASICS_PAGES } from './content';
-import { field, magicWord, message, row, tile } from './styles';
+import { field, magicWord, message, tile } from './styles';
 import type { Chapter } from './api';
 
 const phone = isMobile(navigator) || isTablet(navigator);
 const mac = /Mac/.test(navigator.platform);
 const CMD = mac ? '⌘ Command' : 'Ctrl';
-const LONG = phone ? 'Press and hold' : 'Right-click';
 
-const maze = css`
-  position: relative;
-  height: 26rem;
-  overflow-y: scroll;
-  border: 3px solid #0b0a1f;
-  border-radius: 8px;
-  background: #dff3d8;
-  margin-bottom: 1.6rem;
-`;
-const spot = css`
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 0.8rem;
-  min-height: 24rem;
-  padding: 1rem;
-  text-align: center;
-  color: #1c3a18;
-  font-weight: 700;
-`;
-const bounce = keyframes`
-  0%, 100% { transform: translateY(-0.7rem); }
-  50% { transform: translateY(0.7rem); }
-`;
-const arrow = css`
-  animation: ${bounce} 1s ease-in-out infinite;
-  @media (prefers-reduced-motion: reduce) {
-    animation: none;
-  }
-`;
-const shout = css`
-  font-family: MissionTitle, Impact, sans-serif;
-  font-weight: 400;
-  font-size: 4.6rem;
-  letter-spacing: 0.03em;
-  line-height: 1;
-  color: #ffe12a;
-  -webkit-text-stroke: 7px #0b0a1f;
-  paint-order: stroke fill;
-`;
-// stays at the bottom of the maze while there is more below
-const more = css`
-  position: sticky;
-  bottom: 0.8rem;
-  display: flex;
-  justify-content: flex-end;
-  height: 0;
-  padding-right: 1.2rem;
-  pointer-events: none;
-  > * {
-    flex-shrink: 0;
-    transform: translateY(-4.4rem);
-  }
-`;
 // what to do with their hands, easy to see
 const direction = css`
   display: flex;
@@ -151,9 +93,6 @@ export default function BasicsPage({
           }}
         >
           <GuideLine>{intro}</GuideLine>
-          {chapter.key === 'move' && (
-            <Move page={page} picked={answer.order || []} onPick={(order) => set({ order })} />
-          )}
           {(chapter.key === 'copy' || chapter.key === 'final') && (
             <PasteBox
               label="The magic word"
@@ -213,115 +152,6 @@ export default function BasicsPage({
     setText('');
     setWon(true);
   }
-}
-
-// Scroll, press, go back, and open a link in a new tab: one sign behind each
-function Move({
-  page,
-  picked,
-  onPick
-}: {
-  page: any;
-  picked: string[];
-  onPick: (order: string[]) => void;
-}) {
-  const [inside, setInside] = useState(false);
-  const [moreBelow, setMoreBelow] = useState(false);
-  const order: string[] = page.order || [];
-  return (
-    <>
-      <div
-        className={maze}
-        tabIndex={0}
-        aria-label="The maze"
-        onScroll={({ currentTarget: box }) =>
-          setMoreBelow(box.scrollTop > 60 && box.scrollTop + box.clientHeight < box.scrollHeight - 60)
-        }
-      >
-        {inside ? (
-          <div className={spot}>
-            <PixelIcon name={order[1]} size="6rem" />
-            Sign 2. Remember it, then go back.
-            <Button color="logoBlue" variant="soft" onClick={() => setInside(false)}>
-              Back
-            </Button>
-          </div>
-        ) : (
-          <>
-            <div className={spot} style={{ minHeight: '25.4rem' }}>
-              <span className={shout}>Scroll down!</span>
-              <span style={{ display: 'flex', alignItems: 'center', gap: '2.4rem' }}>
-                <ScrollDemo finger={phone} />
-                <span className={arrow}>
-                  <PixelIcon name="arrow" size="7.2rem" />
-                </span>
-              </span>
-              <span>
-                {phone
-                  ? 'Put your finger on this green box and slide it up.'
-                  : 'Put the pointer on this green box. Then roll the mouse wheel, or slide two fingers on the trackpad.'}
-              </span>
-            </div>
-            <div className={spot}>
-              <span className={shout}>Keep going!</span>
-            </div>
-            <div className={spot}>
-              <PixelIcon name={order[0]} size="6rem" />
-              Sign 1
-            </div>
-            <div className={spot}>
-              Sign 2 is behind this door.
-              <Button color="logoBlue" variant="solid" onClick={() => setInside(true)}>
-                Open the door
-              </Button>
-            </div>
-            <div className={spot}>
-              <span>
-                Sign 3 is in another tab. {LONG} this link and choose “Open in new tab”
-                {phone ? '' : `, or hold ${CMD} while you click`}.
-              </span>
-              <a
-                href={`/missions/basics?sign=${order[2]}`}
-                style={{ color: '#0b57d0', fontSize: '1.8rem', textDecoration: 'underline' }}
-              >
-                Sign 3
-              </a>
-              <span style={{ fontWeight: 400 }}>Look at it, then come back to this tab.</span>
-            </div>
-            {moreBelow && (
-              <div className={more}>
-                <div>
-                  <div className={arrow}>
-                    <PixelIcon name="arrow" size="4rem" />
-                  </div>
-                </div>
-              </div>
-            )}
-          </>
-        )}
-      </div>
-      <p style={{ marginBottom: '0.8rem' }}>Press the three signs in order.</p>
-      <div className={row} style={{ marginBottom: '1.6rem' }}>
-        {Object.keys(SIGNS).map((name) => {
-          const at = picked.indexOf(name);
-          return (
-            <button
-              key={name}
-              type="button"
-              className={tile}
-              aria-pressed={at >= 0}
-              aria-label={at >= 0 ? `${name}, number ${at + 1}` : name}
-              onClick={() =>
-                onPick(at >= 0 ? picked.filter((one) => one !== name) : [...picked, name].slice(-3))
-              }
-            >
-              <PixelIcon name={name} />
-            </button>
-          );
-        })}
-      </div>
-    </>
-  );
 }
 
 function TypeBox({ text = '', value, onChange }: { text?: string; value: string; onChange: (v: string) => void }) {
@@ -450,7 +280,7 @@ function Stars({ page, picked, onPick }: { page: any; picked: number[]; onPick: 
         <div className={starGrid} role="img" aria-label="Four stars are shining">
           {Array.from({ length: 9 }, (_, i) => (
             <span key={i} className={tile} style={{ cursor: 'default' }}>
-              {pattern.includes(i) && <PixelIcon name="star" />}
+              {pattern.includes(i) && <PixelStar />}
             </span>
           ))}
         </div>
@@ -499,7 +329,7 @@ function Stars({ page, picked, onPick }: { page: any; picked: number[]; onPick: 
                     aria-pressed={picked.includes(i)}
                     onClick={() => onPick(picked.includes(i) ? picked.filter((n) => n !== i) : [...picked, i])}
                   >
-                    {picked.includes(i) && <PixelIcon name="star" />}
+                    {picked.includes(i) && <PixelStar />}
                   </button>
                 ))}
               </div>
