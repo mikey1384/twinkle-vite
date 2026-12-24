@@ -284,8 +284,9 @@ test('old rewards count as recommendations without filling the heart or survivin
   const reward = (rewarderId, rewardComment = '') => ({ rewarderId, rewarderUsername: `u${rewarderId}`, rewardComment, timeStamp: 5 });
   const h = setup(t, { rewards: [reward(7), reward(8), reward(19)] });
   let action = h.render();
-  // Other (7) already recommended, u8 is new, and my own bare reward stays out
-  assert.deepEqual(action.recommendations.map(r => r.userId), [7, 8]);
+  // Other (7) already recommended, u8 is new, and my own bare reward stays out.
+  // The rows handed on for editing and saving are the real ones only.
+  assert.deepEqual(action.recommendations, [other]);
   assert.equal(action.recommendationsCount, 2);
   assert.equal(action.isRecommendedByUser, false);
   await settle();

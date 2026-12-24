@@ -6,6 +6,7 @@ import { Link } from 'react-router-dom';
 import { RECOMMENDATION_BOOST_MULTIPLIERS } from '~/constants/defaultValues';
 import type { Recommendation, RecommendationNoteReward } from '~/types';
 import UserListModal from '~/components/Modals/UserListModal';
+import { withLegacyRewards } from '~/helpers/legacyRewardRecommendations';
 import RecommendationNoteText from '~/components/RecommendationNoteText';
 import PublicAuthorReply from '~/components/RecommendationResponse/PublicAuthorReply';
 import ClampedText from '~/components/ClampedText';
@@ -662,11 +663,12 @@ const detachedNoticeCss = css`
 `;
 
 function recommendationWeight(
-  { weight, recommendationBoostLvl, userId }: Pick<
+  { weight, recommendationBoostLvl, userId, isLegacyReward }: Pick<
     Recommendation, 'weight' | 'recommendationBoostLvl' | 'userId'
-  >,
+  > & { isLegacyReward?: boolean },
   uploaderId?: number
 ) {
+  if (isLegacyReward) return 0;
   if (uploaderId && Number(userId) === Number(uploaderId)) return 0;
   if (typeof weight === 'number' && validWeights.includes(weight)) return weight;
   const level = Math.max(0, Math.min(3, recommendationBoostLvl ?? 0));
@@ -759,6 +761,7 @@ export default function RecommendationStatus({
   uploaderId,
   uploaderName,
   recommendations = [],
+  rewards,
   friendPick,
   topPick,
   previewCommentId,
@@ -787,6 +790,9 @@ export default function RecommendationStatus({
   // The content author's name for "↳ <Author>: <reply>" under notes.
   uploaderName?: string;
   recommendations: any[];
+  // Old Twinkle rewards, drawn as recommendations. Only the display rows
+  // include them: editing and saving always work from `recommendations`.
+  rewards?: any[];
   friendPick?: {
     userId: number;
     username: string;
@@ -977,7 +983,7 @@ export default function RecommendationStatus({
     (liveEligibility.noteRewardEligible ?? noteRewardEligible) === false;
 
   const orderedRecommendations = useMemo(() => {
-    const result = [...recommendations];
+    const result = [...withLegacyRewards(recommendations, rewards, userId)];
     result.sort(
       (
         a: { timeStamp?: number; id?: number },
@@ -990,16 +996,14 @@ export default function RecommendationStatus({
       }
     );
     return result;
-  }, [recommendations]);
+  }, [recommendations, rewards, userId]);
 
   const myRecommendation = useMemo(
     () =>
-      orderedRecommendations.find(
-        (recommendation) =>
-          !recommendation.isLegacyReward &&
-          Number(recommendation.userId) === Number(userId)
+      recommendations.find(
+        (recommendation) => Number(recommendation.userId) === Number(userId)
       ),
-    [orderedRecommendations, userId]
+    [recommendations, userId]
   );
 
   const hasMyRecommendation = Boolean(myRecommendation);
@@ -1060,7 +1064,8 @@ export default function RecommendationStatus({
   const snapshotOnly =
     showFriendCue &&
     !displayRecommendations.some(
-      (r) => Number(r.userId) === Number(friendPick.userId)
+      (r) =>
+        !r.isLegacyReward && Number(r.userId) === Number(friendPick.userId)
     );
   const friendNoteRaw = friendPick?.reason?.trim() || friendPick?.note?.trim();
   const friendNoteSuppressed = Boolean(
@@ -1094,7 +1099,7 @@ export default function RecommendationStatus({
       !topPickPromotedPreviewMatch &&
       Number(topPick.userId) !== Number(userId) &&
       !displayRecommendations.some(
-        (r) => Number(r.userId) === Number(topPick?.userId)
+        (r) => !r.isLegacyReward && Number(r.userId) === Number(topPick?.userId)
       )
   );
   // Friends first, then the heaviest boost, then the viewer's own note, then
@@ -1561,12 +1566,19 @@ export default function RecommendationStatus({
     !postedAs;
   const ownLabel = contentType === 'comment' ? 'own comment' : 'own post';
   const count = displayRecommendations.length;
+  // Old rewards have no weight, so the weight line speaks of real picks only.
+  const weightedCount = displayRecommendations.filter(
+    (r) => !r.isLegacyReward
+  ).length;
   const totalWeight = displayRecommendations.reduce(
     (total, user) => total + recommendationWeight(user, uploaderId), 0
   );
+  const viewerListed = displayRecommendations.some(
+    (r) => Number(r.userId) === Number(userId)
+  );
   // Keep the viewer and one other name visible before collapsing a long list.
-  const visibleCount = displayRecommendations.length > (myRecommendation ? 3 : 2)
-    ? (myRecommendation ? 2 : 1)
+  const visibleCount = displayRecommendations.length > (viewerListed ? 3 : 2)
+    ? (viewerListed ? 2 : 1)
     : displayRecommendations.length;
   const additionalCount = displayRecommendations.length - visibleCount;
   const noteLength = codePointLength(noteText);
@@ -1637,14 +1649,14 @@ export default function RecommendationStatus({
                   {additionalCount > 0 && (
                     <> and <b>{additionalCount} {additionalCount === 1 ? 'other' : 'others'}</b></>
                   )}
-                  {totalWeight > count && (
+                  {totalWeight > weightedCount && (
                     <>
                       {' '}
                       <span
                         className={weightPillCss}
                         data-boosted="true"
                         aria-label={`Total recommendation weight: ${totalWeight}×`}
-                        title={`Total recommendation weight: ${totalWeight}× across ${count} ${count === 1 ? 'recommendation' : 'recommendations'}`}
+                        title={`Total recommendation weight: ${totalWeight}× across ${weightedCount} ${weightedCount === 1 ? 'recommendation' : 'recommendations'}`}
                       >
                         {totalWeight}×
                       </span>
@@ -1937,10 +1949,10 @@ export default function RecommendationStatus({
               build: 'Lumine App'
             } as Record<string, string>)[contentType] || contentType
           }`}
-          summary={
+          summary={weightedCount > 0 &&
             <p className={summaryCss}>
               <strong>Total weight: {totalWeight}×</strong>
-              <span>(from {count} {count === 1 ? 'recommendation' : 'recommendations'})</span>
+              <span>(from {weightedCount} {weightedCount === 1 ? 'recommendation' : 'recommendations'})</span>
               {friendPick?.username && Number(friendPick.userId) !== Number(userId) && (
                 <span className={weightPillCss}>Friend boost</span>
               )}
@@ -1967,10 +1979,12 @@ export default function RecommendationStatus({
               ...toRecommenderDisplayRow(user),
               usernameDetail: (
                 <>
-                  <span className={weightPillCss} data-boosted={weight > 1} data-weight={weight}>
-                    {weight}×{weight === 0 && ` · ${ownLabel}`}
-                  </span>
-                  {Number(user.promotedCommentId || 0) > 0 ? (
+                  {!user.isLegacyReward && (
+                    <span className={weightPillCss} data-boosted={weight > 1} data-weight={weight}>
+                      {weight}×{weight === 0 && ` · ${ownLabel}`}
+                    </span>
+                  )}
+                  {Number(user.promotedCommentId || 0) > 0 && (
                     <Link
                       to={`/comments/${user.promotedCommentId}`}
                       className={modalPromotedLinkCss}
@@ -1978,16 +1992,19 @@ export default function RecommendationStatus({
                     >
                       {contentType === 'comment' ? 'Replied ↗' : 'Commented ↗'}
                     </Link>
-                  ) : !user.promotedCommentDeleted && readShownNote(user) ? (
+                  )}
+                  {readShownNote(user) && (
                     <span className={noteQuoteCss}>
                       <RecommendationNoteText text={readShownNote(user)} />
-                      <PublicAuthorReply
-                        row={user}
-                        authorName={uploaderName}
-                        isViewerAuthor={viewerIsAuthor}
-                      />
+                      {!isPromotedRecommendation(user) && (
+                        <PublicAuthorReply
+                          row={user}
+                          authorName={uploaderName}
+                          isViewerAuthor={viewerIsAuthor}
+                        />
+                      )}
                     </span>
-                  ) : null}
+                  )}
                 </>
               )
             };
@@ -2026,11 +2043,13 @@ export default function RecommendationStatus({
           lines={2}
           quoted
         />
-        <PublicAuthorReply
-          row={recommendation}
-          authorName={uploaderName}
-          isViewerAuthor={viewerIsAuthor}
-        />
+        {!isPromotedRecommendation(recommendation) && (
+          <PublicAuthorReply
+            row={recommendation}
+            authorName={uploaderName}
+            isViewerAuthor={viewerIsAuthor}
+          />
+        )}
       </div>
     );
   }
@@ -2062,7 +2081,11 @@ export default function RecommendationStatus({
             <div className={ownPartHeadCss}>
               <span className={ownPartLabelCss}>What others see</span>
               {!publicLine && !publicLineEditing && (
-                <span className={ownPartCaptionCss}>· Nothing shown publicly</span>
+                <span className={ownPartCaptionCss}>
+                  {recommendation.legacyNote
+                    ? '· Your older note on this post'
+                    : '· Nothing shown publicly'}
+                </span>
               )}
               {canEditNote && !publicLineEditing && (
                 <button
@@ -2137,12 +2160,12 @@ export default function RecommendationStatus({
                   Cancel
                 </TactileActionButton>
               </form>
-            ) : publicLine ? (
+            ) : readShownNote(recommendation) ? (
               <>
                 <ClampedText
                   className={ownPartBodyCss}
                   toggleClassName={noteReadMoreCss}
-                  text={publicLine}
+                  text={readShownNote(recommendation)}
                   lines={2}
                   quoted
                 />

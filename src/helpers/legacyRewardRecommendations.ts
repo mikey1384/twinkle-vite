@@ -28,7 +28,6 @@ export function withLegacyRewards(
       username: reward.rewarderUsername,
       profilePicUrl: reward.rewarderProfilePicUrl,
       timeStamp: reward.timeStamp,
-      weight: 1,
       isLegacyReward: true,
       legacyNote: note
     });

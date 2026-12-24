@@ -601,6 +601,7 @@ export default function LinkPage() {
                 uploaderId={uploader?.id}
                 uploaderName={uploader?.username}
                 recommendations={recommendAction.recommendations}
+                rewards={rewards}
                 {...recommendAction.noteEligibility}
                 allowNoteEdit
                 justRecommended={recommendAction.justRecommended}

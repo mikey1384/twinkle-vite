@@ -883,6 +883,7 @@ function HomeFeedCard({
                         : null
                     }
                     recommendations={recommendAction.recommendations}
+                    rewards={appliedContent.rewards}
                     {...recommendAction.noteEligibility}
                     theme={appliedTheme}
                     allowNoteEdit

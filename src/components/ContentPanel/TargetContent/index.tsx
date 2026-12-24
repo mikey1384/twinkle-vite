@@ -577,6 +577,7 @@ export default function TargetContent({
                       uploaderId={comment.uploader?.id}
                       uploaderName={comment.uploader?.username}
                       recommendations={recommendAction.recommendations}
+                      rewards={comment.rewards}
                       {...recommendAction.noteEligibility}
                       theme={theme}
                       compact={deviceIsMobile}

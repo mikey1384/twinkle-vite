@@ -678,6 +678,7 @@ function Reply({
                     uploaderId={uploader?.id}
                     uploaderName={uploader?.username}
                     recommendations={recommendAction.recommendations}
+                    rewards={rewards}
                     {...recommendAction.noteEligibility}
                     theme={theme}
                     allowNoteEdit

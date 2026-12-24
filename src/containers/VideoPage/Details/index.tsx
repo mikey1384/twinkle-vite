@@ -455,6 +455,7 @@ export default function Details({
               uploaderId={uploader?.id}
               uploaderName={uploader?.username}
               recommendations={recommendAction.recommendations}
+              rewards={rewards}
               {...recommendAction.noteEligibility}
               allowNoteEdit
               justRecommended={recommendAction.justRecommended}

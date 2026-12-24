@@ -421,6 +421,7 @@ export default function SubjectPanel({
               uploaderId={userId}
               uploaderName={username}
               recommendations={recommendAction.recommendations}
+              rewards={rewards}
               {...recommendAction.noteEligibility}
               allowNoteEdit
               justRecommended={recommendAction.justRecommended}

@@ -296,8 +296,9 @@ export function useRecommendAction({
     [shownRecommendations, userId]
   );
 
-  const drawnRecommendations = useMemo(
-    () => withLegacyRewards(shownRecommendations, rewards, userId),
+  // the strip folds old rewards in the same way, so the two always agree
+  const recommendationsCount = useMemo(
+    () => withLegacyRewards(shownRecommendations, rewards, userId).length,
     [rewards, shownRecommendations, userId]
   );
 
@@ -710,8 +711,8 @@ export function useRecommendAction({
     isRecommendedByUser,
     isOwnContent,
     // what to draw: use these, never the raw rows, beside the button
-    recommendations: drawnRecommendations,
-    recommendationsCount: drawnRecommendations.length,
+    recommendations: shownRecommendations,
+    recommendationsCount,
     waitForRecommendation,
     toggleRecommend,
     confirmPaid:
