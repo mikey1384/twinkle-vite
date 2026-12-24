@@ -602,8 +602,11 @@ export default function ParentDashboard({
     };
   }, [actsAsParent, gate.simulateLoggedOut, waitingForChild]);
   const connectedCount = links.filter((link) => link.state === 'active').length;
+  const seenConnectedCount = useRef(0);
   useEffect(() => {
-    if (isParentAccount && connectedCount) void fetchDashboard();
+    if (connectedCount === seenConnectedCount.current) return;
+    seenConnectedCount.current = connectedCount;
+    if (isParentAccount) void fetchDashboard();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [connectedCount]);
 
@@ -893,7 +896,19 @@ export default function ParentDashboard({
       t={t}
       links={links}
       email={isParentAccount ? verifiedEmail || '' : ''}
-      onLinks={setLinks}
+      onLinks={(next) => {
+        setLinks(next);
+        // the child on the page may be the one just disconnected
+        if (
+          selectedChildId &&
+          !next.some(
+            (link) =>
+              link.state === 'active' && link.child?.userId === selectedChildId
+          )
+        ) {
+          setSelectedChildId(null);
+        }
+      }}
     />
   );
 
