@@ -18,8 +18,6 @@ export interface WelcomeTourStop {
   extra?: WelcomeTourExtra;
   // topic tours: done once this element (data-welcome-tour) is on the page
   doneWhen?: string;
-  // the panel sits at the top when the bottom would cover the target
-  panel?: 'top';
   // mission guides (twinkle-api helpers/missions/chapterGuides.ts):
   // the chapter task this stop belongs to
   task?: string;
@@ -29,6 +27,9 @@ export interface WelcomeTourStop {
   stay?: boolean;
   // the member opens the page with this button, after reading the line
   go?: string;
+  // the panel sits at the top (or top left) when the bottom would cover the
+  // target; phones have one top
+  panel?: 'top' | 'top-left';
 }
 
 // A short tour of one feature (Mikey 12-24), opened by ?tour=<key>: the same

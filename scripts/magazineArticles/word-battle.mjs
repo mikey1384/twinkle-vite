@@ -4,12 +4,14 @@
 // the game's own generator, so a word looks here exactly as it does in battle.
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
+import { fight, fightCss, fightScript } from './fight.mjs';
 import { art, esc, json, paragraphs, picture } from './page.mjs';
 
 const { buildSync } = createRequire(
   createRequire(import.meta.url).resolve('vite')
 )('esbuild');
 
+const mallow = { image: 'mallow', width: 640, height: 640, name: 'MALLOW', note: 'Lv. 4', hp: 9 };
 const shot = { name: 'word-battle-fight', small: 800, large: 1600, width: 1722, height: 1332 };
 const cards = [
   ['mallow', 82705],
@@ -46,36 +48,6 @@ function maker(m) {
 </div>`;
 }
 
-function battle(b) {
-  const turns = b.turns.map(
-    (turn, i) => `<li data-turn="${i}">
-<p class="move">${esc(turn.move)}</p>
-<p class="ask">${esc(turn.ask)}</p>
-<div class="choices">${turn.choices
-      .map(
-        (choice, n) =>
-          `<button type="button" data-choice${n === turn.right ? ' data-right' : ''}>${esc(choice)}</button>`
-      )
-      .join('')}</div>
-<details><summary>${esc(b.answerLabel)}</summary><p>${esc(`${turn.choices[turn.right]}. ${turn.after}`)}</p></details>
-</li>`
-  );
-  return `<div class="fight" data-fight='${esc(
-    json({
-      hits: b.turns.map((turn) => turn.hit),
-      after: b.turns.map((turn) => turn.after),
-      wrong: b.wrong,
-      next: b.next,
-      won: b.won
-    })
-  )}'>
-<div class="foe"><img src="${art}mallow.webp" width="640" height="640" alt="" data-foe /><div><b>MALLOW</b> <span>Lv. 4</span><div class="hp" role="img" aria-label="HP 9 / 9" data-hp>${'<i></i>'.repeat(9)}</div></div></div>
-<ol>${turns.join('\n')}</ol>
-<p class="result" role="status" data-result></p>
-<button type="button" class="next" data-next hidden>${esc(b.next)}</button>
-</div>`;
-}
-
 function sections(t, playLink) {
   return `<section class="column">
 <h2>${esc(t.maker.heading)}</h2>
@@ -86,7 +58,7 @@ ${maker(t.maker)}
 <section class="column">
 <h2>${esc(t.battle.heading)}</h2>
 <p>${esc(t.battle.intro)}</p>
-${battle(t.battle)}
+${fight(t.battle, mallow)}
 </section>
 <section class="column">
 <h2>${esc(t.game.heading)}</h2>
@@ -113,8 +85,7 @@ ${playLink}
 </section>`;
 }
 
-const css = `
-.hero img{object-position:80% 50%}
+const css = `${fightCss}.hero img{object-position:80% 50%}
 .maker{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:1.5rem;align-items:center;padding:1.25rem;border-radius:18px;background:var(--deep)}
 .stage{aspect-ratio:1;display:grid;place-items:center;border-radius:14px;background:#3c2d63 linear-gradient(#5b4a3e,#5b4a3e) bottom/100% 24% no-repeat}
 .stage img,.stage canvas{width:92%;height:auto;image-rendering:pixelated}
@@ -126,37 +97,10 @@ const css = `
 .levels button[aria-pressed=true]{background:var(--yellow);color:var(--ink)}
 .maker ul{margin:1rem 0 0;padding-left:1.2rem;min-height:8.5em}
 .note{margin-top:1.1rem}
-.fight{padding:1.25rem;border-radius:18px;background:var(--deep)}
-.foe{display:flex;align-items:center;gap:1rem}
-.foe img{width:132px;height:132px;image-rendering:pixelated}
-.foe b{font:400 1.6rem/1 var(--display)}
-.foe span{color:var(--yellow);font-weight:700}
-.hp{display:flex;gap:4px;margin-top:.6rem}
-.hp i{width:clamp(12px,3vw,24px);height:16px;background:#7cf59b}
-.hp i.gone{background:#2a3a5c}
-.foe img.hit{animation:hit .35s steps(4)}
-.foe img.beaten{filter:grayscale(1);opacity:.45}
-@keyframes hit{25%{transform:translateX(-10px)}50%{transform:translateX(9px)}75%{transform:translateX(-5px)}}
-.fight ol{list-style:none;margin:1rem 0 0;padding:0}
-.fight li+li{margin-top:1.75rem}
-.fight.live li{margin:0}
-.fight.live li:not(.now),.fight.live details{display:none}
-.move{margin:0;color:var(--yellow);font:400 1.35rem/1.3 var(--display)}
-.ask{margin:.25rem 0 .9rem;font-size:1.2rem;font-weight:700}
-.choices{display:grid;gap:.6rem}
-.choices button{min-height:54px;padding:.6rem 1rem;border:2px solid #3c6ba5;border-radius:12px;background:#12305c;color:#fff;font:700 1.1rem/1.3 var(--body);text-align:left;cursor:pointer}
-.choices button:hover:enabled{border-color:var(--aqua)}
-.choices button.right{border-color:#7cf59b;background:#14573a}
-.choices button.miss{border-color:#ff8577;opacity:.6}
-.choices button:disabled{cursor:default;color:#fff}
-.result{min-height:3.4em;margin:1rem 0 .75rem;font-weight:700}
-.next{min-height:52px;padding:.4rem 1.5rem;border:0;border-radius:12px;background:var(--aqua);color:var(--ink);font:400 1.2rem/1.2 var(--display);cursor:pointer}
-.next[hidden]{display:none}
 .cards{display:grid;grid-template-columns:repeat(4,1fr);gap:.75rem}
 .cards a{display:block;border-radius:12px}
 .cards img{display:block;width:100%}
-@media (max-width:640px){.maker{grid-template-columns:minmax(0,1fr);gap:1rem}.stage{width:min(100%,280px);margin-inline:auto}.maker ul{min-height:0}.foe img{width:104px;height:104px}.cards{grid-template-columns:repeat(2,1fr)}}
-@media (prefers-reduced-motion:reduce){.foe img.hit{animation:none}}
+@media (max-width:640px){.maker{grid-template-columns:minmax(0,1fr);gap:1rem}.stage{width:min(100%,280px);margin-inline:auto}.maker ul{min-height:0}.cards{grid-template-columns:repeat(2,1fr)}}
 `;
 
 const script = `
@@ -212,53 +156,7 @@ document.querySelectorAll('[data-maker]').forEach(function (maker) {
   canvas.hidden = false;
   find('still').hidden = true;
 });
-document.querySelectorAll('[data-fight]').forEach(function (fight) {
-  var text = JSON.parse(fight.dataset.fight);
-  var turns = fight.querySelectorAll('[data-turn]');
-  var hp = fight.querySelector('[data-hp]');
-  var foe = fight.querySelector('[data-foe]');
-  var result = fight.querySelector('[data-result]');
-  var next = fight.querySelector('[data-next]');
-  var left = 9;
-  var turn = 0;
-  function show() {
-    turns.forEach(function (item, i) { item.classList.toggle('now', i === turn); });
-  }
-  turns.forEach(function (item, i) {
-    var choices = item.querySelectorAll('[data-choice]');
-    choices.forEach(function (choice) {
-      choice.addEventListener('click', function () {
-        if (!('right' in choice.dataset)) {
-          choice.classList.add('miss');
-          choice.disabled = true;
-          result.textContent = text.wrong;
-          item.querySelector('[data-choice]:enabled').focus();
-          return;
-        }
-        choice.classList.add('right');
-        choices.forEach(function (other) { other.disabled = true; });
-        left = Math.max(0, left - text.hits[i]);
-        hp.setAttribute('aria-label', 'HP ' + left + ' / 9');
-        hp.querySelectorAll('i').forEach(function (bar, n) { bar.classList.toggle('gone', n >= left); });
-        foe.classList.remove('hit');
-        void foe.offsetWidth;
-        foe.classList.add(left ? 'hit' : 'beaten');
-        result.textContent = text.after[i] + (left ? '' : ' ' + text.won);
-        if (left) { next.hidden = false; next.focus(); }
-      });
-    });
-  });
-  next.addEventListener('click', function () {
-    turn += 1;
-    next.hidden = true;
-    result.textContent = '';
-    show();
-    turns[turn].querySelector('[data-choice]').focus();
-  });
-  fight.classList.add('live');
-  show();
-});
-`;
+${fightScript}`;
 
 export default {
   sections,

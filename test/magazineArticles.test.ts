@@ -79,3 +79,15 @@ test('Lumine sends article and sitemap addresses to Twinkle', () => {
     assert.ok(!host.test('www.twin-kle.com'));
   }
 });
+
+test("the Grammarbles story names the game's own worlds and levels", async () => {
+  const { worlds } = await import('../scripts/magazineArticles/grammarbles.mjs');
+  const map = JSON.parse(
+    readFileSync(new URL('./fixtures/grammarQuestMap.json', import.meta.url), 'utf8')
+  );
+  assert.deepEqual(worlds, map.map((world: any) => [world.name, world.tier]));
+  assert.equal(
+    map.flatMap((world: any) => world.nodes).filter((node: any) => node.kind !== 'stop').length,
+    34
+  );
+});
