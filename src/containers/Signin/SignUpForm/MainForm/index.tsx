@@ -741,7 +741,8 @@ export default function MainForm({
       if (invite) clearSignupInvite();
       else if (audience !== 'parent') clearGuardianConsent();
       clearAppReferral();
-      clearPromoArrival();
+      // a parent signs up first: what brought the family still opens for the child
+      if (audience !== 'parent') clearPromoArrival();
       clearAmbassadorAttribution();
       // their page opens in the language they signed up in
       if (audience === 'parent') saveParentLang(lang);

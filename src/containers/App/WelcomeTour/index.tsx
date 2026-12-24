@@ -11,7 +11,7 @@ import {
   subscribeAssistantDock
 } from '~/containers/App/AssistantDock/dockState';
 import { saveHomeCallAssistant } from '~/helpers/aiVoiceCall';
-import { saveMissionGuide } from '~/helpers/featureGates';
+import { lockedFeatureAt, saveMissionGuide } from '~/helpers/featureGates';
 import { cancelScrollAnchorRestores } from '~/helpers/scrollAnchorRestorationCoordinator';
 import Greeter from './Greeter';
 import TourPanel, { TourPill } from './TourPanel';
@@ -213,11 +213,15 @@ export default function WelcomeTourHost() {
     ? focusSurfaces === 0 && !modalOpen && !tourTargetShowing('word-battle') && (!blocked || announce)
     : !blocked;
 
+  const lockedFeatures = useKeyContext((v) => v.myState.lockedFeatures);
+  const aiCardsOpen = useKeyContext((v) => v.myState.aiCardsOpen);
+  const pageLocked = !!lockedFeatureAt(location.pathname, lockedFeatures, aiCardsOpen);
   // ?tour=<key> opens a topic tour once, and leaves the address clean.
   useEffect(() => {
     const params = new URLSearchParams(location.search);
     const key = params.get('tour');
-    if (!key || !data) return;
+    // it waits behind a locked page, and starts once a promo has opened it
+    if (!key || !data || pageLocked) return;
     const picked = params.get('guide');
     params.delete('tour');
     params.delete('guide');
@@ -229,7 +233,7 @@ export default function WelcomeTourHost() {
       startWelcomeTour({ topic: key, guide: picked === 'zero' || picked === 'ciel' ? picked : undefined });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [data, location.search]);
+  }, [data, location.search, pageLocked]);
 
   // The banner, once: after a short beat on any page (or a paused / finished
   // video), never over something running.
