@@ -4,6 +4,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import LoggedOutPrompt from '~/components/LoggedOutPrompt';
 import { useAppContext } from '~/contexts';
 import { APP_SHELL_HEADER_OFFSET_STYLE } from '~/constants/appShell';
+import { countPromoStep } from '~/helpers/promoFunnel';
 import Greeter from './Greeter';
 import type { WelcomeTourGuide } from './rules';
 
@@ -45,6 +46,10 @@ export default function PromoWelcome({
     if (declined && !greeting) cardRef.current?.querySelector('button')?.focus();
   }, [declined, greeting]);
 
+  useEffect(() => {
+    if (greeting) countPromoStep('greeted', topic);
+  }, [greeting, topic]);
+
   if (!greeting) {
     return (
       <div ref={cardRef} style={{ display: 'contents' }}>
@@ -68,6 +73,7 @@ export default function PromoWelcome({
   );
 
   function handlePick(guide: WelcomeTourGuide) {
+    countPromoStep(`pick_${guide}`, topic);
     params.set('guide', guide);
     navigate(`${location.pathname}?${params}${location.hash}`, { replace: true });
     onOpenSigninModal();
@@ -75,6 +81,7 @@ export default function PromoWelcome({
 
   // no tour after sign-up either, whoever was picked before
   function handleDecline() {
+    countPromoStep('no_thanks', topic);
     params.delete('tour');
     params.delete('guide');
     const search = params.toString();

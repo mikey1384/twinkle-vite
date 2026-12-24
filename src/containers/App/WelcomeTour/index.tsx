@@ -11,6 +11,7 @@ import {
 } from '~/containers/App/AssistantDock/dockState';
 import { saveHomeCallAssistant } from '~/helpers/aiVoiceCall';
 import Greeter from './Greeter';
+import { countPromoStep } from '~/helpers/promoFunnel';
 import TourPanel from './TourPanel';
 import {
   clampWelcomeStopIndex,
@@ -307,6 +308,11 @@ export default function WelcomeTourHost() {
     [stops, safeIndex, visited]
   );
 
+  const greetedTopic = mode === 'picker' && !blocked && topic ? topic.key : '';
+  useEffect(() => {
+    if (greetedTopic) countPromoStep('greeted', greetedTopic);
+  }, [greetedTopic]);
+
   if (!userId || !data) return null;
   const greetingLine =
     mode === 'picker' && topic
@@ -321,7 +327,7 @@ export default function WelcomeTourHost() {
           pickLabel={mode === 'picker' && topic ? 'Show me' : undefined}
           onPick={(picked) =>
             mode === 'picker' && topic
-              ? startTopic(picked, topic, topic.key)
+              ? pickForTopic(picked, topic)
               : startTour(
                   picked,
                   data,
@@ -380,6 +386,7 @@ export default function WelcomeTourHost() {
     // a topic tour has no run: only its start and end are measured
     if (topicKeyRef.current) {
       if (event === 'finish') trackEvent('onboarding_step', { flow: 'topic_tour', step: event });
+      if (event === 'finish' || event === 'skip') countPromoStep(`tour_${event}`, topicKeyRef.current);
       return Promise.resolve();
     }
     const owner = userId;
@@ -447,6 +454,11 @@ export default function WelcomeTourHost() {
     });
   }
 
+  function pickForTopic(picked: WelcomeTourGuide, chosen: TopicTour & { key: string }) {
+    countPromoStep(`pick_${picked}`, chosen.key);
+    startTopic(picked, chosen, chosen.key);
+  }
+
   function startTopic(picked: WelcomeTourGuide, chosen: TopicTour, key: string) {
     passedStop.current = 0;
     setTopicDone(false);
@@ -462,6 +474,7 @@ export default function WelcomeTourHost() {
     awaitingReturnFrom.current = '';
     setMode('tour');
     trackEvent('onboarding_step', { flow: 'topic_tour', step: 'start' });
+    countPromoStep('tour_start', key);
   }
 
   function goTo(next: number) {
@@ -528,6 +541,7 @@ export default function WelcomeTourHost() {
   // shown once, no "Later").
   function handleDecline() {
     const wasPicker = mode === 'picker';
+    if (wasPicker && topic) countPromoStep('no_thanks', topic.key);
     topicKeyRef.current = '';
     setTopic(null);
     setMode('idle');
