@@ -1,7 +1,7 @@
 {
   "name": "twinkle",
   "private": true,
-  "version": "2.8.94",
+  "version": "2.8.95",
   "type": "module",
   "scripts": {
     "dev": "vite",
