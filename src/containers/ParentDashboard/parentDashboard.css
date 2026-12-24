@@ -2973,9 +2973,123 @@
   cursor: default;
 }
 
+.pd-stop-row .pd-stop {
+  color: var(--pd-muted);
+}
+
+.pd-status-ok {
+  margin: 12px 0 0;
+  padding: 12px 14px;
+  border-radius: var(--pd-r-sm);
+  background-color: var(--pd-blue-tint);
+  color: var(--pd-ink);
+  font-size: 14px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.pd-child-tool {
+  display: grid;
+  gap: 8px;
+  margin-top: 8px;
+  padding: 14px;
+  border-radius: 10px;
+  background-color: #ffffff;
+}
+
+.pd-child-tool .pd-signin-input {
+  min-width: 0;
+}
+
+.pd-invite-code {
+  font-size: 24px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: var(--pd-ink);
+  user-select: all;
+}
+
+.pd-make-offer {
+  display: grid;
+  justify-items: start;
+  gap: 10px;
+  margin-top: 24px;
+  padding-top: 20px;
+  border-top: 1px solid var(--pd-line);
+}
+
+.pd-make {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 18px 24px;
+  margin-top: 8px;
+  padding-top: 24px;
+  border-top: 1px solid var(--pd-line);
+}
+
+.pd-make-head,
+.pd-make-consent,
+.pd-make-actions,
+.pd-make > .pd-status-err {
+  grid-column: 1 / -1;
+}
+
+.pd-make > .pd-status-err {
+  margin: 0;
+}
+
+.pd-make-head h3 {
+  font-size: 20px;
+}
+
+.pd-make-head p {
+  margin-top: 6px;
+  color: var(--pd-body);
+}
+
+.pd-make-field {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+}
+
+.pd-make-consent label {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.pd-make-consent input {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin: 2px 0 0;
+  accent-color: var(--pd-blue);
+}
+
+.pd-make-consent a {
+  color: var(--pd-blue-ink);
+  font-weight: 700;
+}
+
+.pd-make-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
 .pd-addchild .pd-card-note {
   margin-top: 16px;
   overflow-wrap: anywhere;
+}
+
+.pd-addchild .pd-make .pd-card-note,
+.pd-addchild .pd-make-offer .pd-card-note,
+.pd-addchild .pd-child-tool .pd-card-note {
+  margin-top: 0;
 }
 
 .pd-guide {
@@ -3076,6 +3190,10 @@
     grid-template-columns: minmax(0, 1fr);
     padding: 22px 18px;
     gap: 20px;
+  }
+
+  .pd-make {
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .pd-addchild h2,

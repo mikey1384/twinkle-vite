@@ -4402,6 +4402,22 @@ export default function userRequestHelpers({
     async answerParentLink(answer: { linkId: number; yes: boolean }) {
       return parentLinkRequest('post', 'child/answer', answer);
     },
+    async setChildPassword(change: { linkId: number; password: string }) {
+      return parentLinkRequest('post', 'links/password', change);
+    },
+    async makeOtherParentCode(linkId: number) {
+      return parentLinkRequest('post', 'links/invite', { linkId });
+    },
+    async createChildAccount(child: {
+      username: string;
+      firstname: string;
+      password: string;
+      birthYear: number;
+      birthMonth: number;
+      consent: boolean;
+    }) {
+      return parentLinkRequest('post', '/user/signup/child', child);
+    },
     // the parent's side, and the child's
     async stopParentLink(linkId: number) {
       return parentLinkRequest('post', 'links/stop', { linkId });
@@ -4440,11 +4456,12 @@ export default function userRequestHelpers({
     path: string,
     body?: Record<string, unknown>
   ) {
+    const url = `${URL}${path.startsWith('/') ? path : `/parent-dashboard/${path}`}`;
     try {
       const { data } =
         method === 'get'
-          ? await request.get(`${URL}/parent-dashboard/${path}`, auth())
-          : await request.post(`${URL}/parent-dashboard/${path}`, body, auth());
+          ? await request.get(url, auth())
+          : await request.post(url, body, auth());
       return data;
     } catch (error: any) {
       const { data, status } = error?.response || {};

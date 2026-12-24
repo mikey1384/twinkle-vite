@@ -11,6 +11,8 @@ interface Link {
   id: number;
   state: 'child' | 'review' | 'active';
   parent: { username: string; realName: string };
+  // when they last set this account's password, in seconds
+  passwordResetAt?: number | null;
 }
 
 // The child's side of connecting a parent account. While a code is showing, the
@@ -101,6 +103,15 @@ export default function ConnectParentModal({ onHide }: { onHide: () => void }) {
                   <span>
                     {link.state === 'active' ? 'Connected' : 'We’re checking'}
                   </span>
+                  {link.passwordResetAt ? (
+                    <span>
+                      Set your password on{' '}
+                      {new Date(link.passwordResetAt * 1000).toLocaleDateString(
+                        'en-US',
+                        { month: 'short', day: 'numeric' }
+                      )}
+                    </span>
+                  ) : null}
                 </div>
                 {link.state !== 'active' ? null : stoppingId === link.id ? (
                   <div className="row">

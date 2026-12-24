@@ -305,6 +305,7 @@ export default function ParentDashboard({
   // The family plan isn't open yet, and the emails go to emailed-link parents
   const familyPlanShown = !actsAsParent;
   const [links, setLinks] = useState<ParentLink[]>([]);
+  const [grown, setGrown] = useState<string[]>([]);
   const [selectedChildId, setSelectedChildId] = useState<number | null>(() => {
     const raw = new URLSearchParams(location.search).get('childUserId');
     const n = Number(raw || 0);
@@ -597,6 +598,7 @@ export default function ParentDashboard({
         .then((res: any) => {
           if (!current || !Array.isArray(res?.links)) return;
           setLinks(res.links);
+          setGrown(Array.isArray(res.grown) ? res.grown : []);
           setLinksLoaded(true);
         })
         .catch(() => {
@@ -907,6 +909,7 @@ export default function ParentDashboard({
     <AddChild
       t={t}
       links={links}
+      grown={grown}
       email={isParentAccount ? verifiedEmail || '' : ''}
       onLinks={(next) => {
         setLinks(next);

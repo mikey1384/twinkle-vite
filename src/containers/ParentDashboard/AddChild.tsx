@@ -1,22 +1,30 @@
 import React, { useState } from 'react';
 import { useAppContext } from '~/contexts';
 import type { ParentCopy } from './copy';
+import ChildTools from './ChildTools';
+import MakeChild from './MakeChild';
 
 export interface ParentLink {
   id: number;
   state: 'child' | 'review' | 'active';
   // hidden until the child has said yes
   child: { userId: number; username: string } | null;
+  canSetPassword?: boolean;
+  hasOtherParent?: boolean;
+  canInviteParent?: boolean;
 }
 
 export default function AddChild({
   t,
   links,
+  grown,
   email,
   onLinks
 }: {
   t: ParentCopy;
   links: ParentLink[];
+  // children whose connection just ended because they are adults
+  grown: string[];
   email: string;
   onLinks: (links: ParentLink[]) => void;
 }) {
@@ -26,6 +34,8 @@ export default function AddChild({
   const [stopFailed, setStopFailed] = useState(false);
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
+  const [making, setMaking] = useState(false);
+  const [made, setMade] = useState('');
   const [error, setError] = useState('');
   const first = !links.some((link) => link.state === 'active');
 
@@ -102,9 +112,10 @@ export default function AddChild({
                   </button>
                 </span>
               ) : (
-                <span className="pd-stop-row">
+                <ChildTools t={t} link={link}>
                   <button
                     type="button"
+                    className="pd-stop"
                     disabled={busy}
                     onClick={() => {
                       setStopFailed(false);
@@ -113,7 +124,7 @@ export default function AddChild({
                   >
                     {link.state === 'active' ? t.stopLink : t.stopRequest}
                   </button>
-                </span>
+                </ChildTools>
               )}
             </li>
           ))}
@@ -123,8 +134,46 @@ export default function AddChild({
             {t.stopFailed}
           </p>
         ) : null}
-        {email ? <p className="pd-card-note">{t.addNoAccount(email)}</p> : null}
+        {grown.map((username) => (
+          <p className="pd-status-ok" key={username}>
+            {t.grownUp(username)}
+          </p>
+        ))}
+        {made ? (
+          <p className="pd-status-ok" role="status">
+            {t.makeDone(made)}
+          </p>
+        ) : null}
+        {!making ? (
+          <div className="pd-make-offer">
+            <b>{t.makeOffer}</b>
+            <button
+              type="button"
+              className="pd-btn pd-btn-soft"
+              onClick={() => {
+                setMade('');
+                setMaking(true);
+              }}
+            >
+              {t.makeOpen}
+            </button>
+            {email ? (
+              <p className="pd-card-note">{t.addNoAccount(email)}</p>
+            ) : null}
+          </div>
+        ) : null}
       </div>
+      {making ? (
+        <MakeChild
+          t={t}
+          onCancel={() => setMaking(false)}
+          onMade={(username, next) => {
+            setMaking(false);
+            setMade(username);
+            onLinks(next);
+          }}
+        />
+      ) : null}
     </section>
   );
 

@@ -1431,6 +1431,9 @@ registerMethods('user', [
   'connectChildWithCode',
   'loadMyParentLinks',
   'makeParentCode',
+  'setChildPassword',
+  'makeOtherParentCode',
+  'createChildAccount',
   'answerParentLink',
   'stopParentLink',
   'stopMyParentLink'
