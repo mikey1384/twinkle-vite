@@ -175,12 +175,6 @@ const DRAWINGS: Record<string, Drawing> = {
       ['M9.6 15.8H17.8', '', 'open']
     ]
   },
-  sparkles: {
-    parts: [
-      [starPath(9.4, 13.4, 8), YELLOW],
-      [starPath(18.4, 6, 4.4), PINK]
-    ]
-  },
   'exchange-alt': {
     parts: [
       ['M2.6 9.8V6.2H14.4V2.6L21.4 8L14.4 13.4V9.8Z', GREEN],
