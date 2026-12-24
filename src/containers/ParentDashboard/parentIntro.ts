@@ -38,7 +38,7 @@ export const PARENT_INTRO: Record<
       {
         icon: 'child',
         title: '어떻게 시작합니까?',
-        text: '학부모 계정을 만드신 뒤 자녀의 계정을 만들어 주시면 됩니다. 이미 계정이 있는 자녀는 코드로 연결하실 수 있습니다.'
+        text: '학부모 계정을 먼저 만들어 주세요. 계정이 있는 자녀는 코드로 연결하실 수 있습니다. 14세 미만 자녀가 보호자 이메일을 입력해 가입하면, 승인하실 때 자동으로 연결됩니다.'
       }
     ]
   },
@@ -63,7 +63,7 @@ export const PARENT_INTRO: Record<
       {
         icon: 'child',
         title: 'How do we start?',
-        text: 'Make your parent account, then make one for your child. If your child has an account already, connect it with a code.'
+        text: 'Make your parent account first. If your child has an account, connect it with a code. If a child under 14 signs up with your email, you are connected once you approve.'
       }
     ]
   }
