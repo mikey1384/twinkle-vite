@@ -14,8 +14,15 @@ const ParentDashboard = lazyWithRetry(
 
 // The whole website for a grown-up outside the children's community (server:
 // auth/limitedAccounts.ts). A parent has the parent page and the magazine;
-// someone who is waiting has one page. Every other address leads there.
-export default function LimitedAccount({ kind }: { kind: string }) {
+// someone who is waiting has one page. Every other address leads there, but
+// for the pages opened from an email.
+export default function LimitedAccount({
+  kind,
+  emailedPages
+}: {
+  kind: string;
+  emailedPages: React.ReactNode;
+}) {
   const auth = useAppContext((v) => v.requestHelpers.auth);
   const recordLogout = useAppContext((v) => v.requestHelpers.recordLogout);
   const onForgetMe = useAppContext((v) => v.user.actions.onLogout);
@@ -33,9 +40,10 @@ export default function LimitedAccount({ kind }: { kind: string }) {
   // #App scrolls on a computer; on a phone the page itself does
   return (
     <div id="App" className={frame}>
-      {kind === 'parent' ? (
-        <Suspense fallback={<Loading />}>
+      <Suspense fallback={<Loading />}>
+        {kind === 'parent' ? (
           <Routes>
+            {emailedPages}
             <Route path="/magazine/:issue?" element={<Magazine />} />
             <Route
               path="/parent"
@@ -43,10 +51,13 @@ export default function LimitedAccount({ kind }: { kind: string }) {
             />
             <Route path="*" element={<Navigate to="/parent" replace />} />
           </Routes>
-        </Suspense>
-      ) : (
-        <Waiting onLogout={onLogout} />
-      )}
+        ) : (
+          <Routes>
+            {emailedPages}
+            <Route path="*" element={<Waiting onLogout={onLogout} />} />
+          </Routes>
+        )}
+      </Suspense>
     </div>
   );
 }

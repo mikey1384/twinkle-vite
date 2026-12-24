@@ -382,6 +382,8 @@ export function useMyState() {
           unlockedAchievementIds: [],
           ...contextValues,
           ...myStateFromUserObj,
+          // as the session last said, not as the profile was first loaded
+          limitedAccountKind: contextValues.limitedAccountKind,
           notifications,
           collectType,
           buildQuickAccessMode,

@@ -491,6 +491,7 @@ function withoutViewerData(state: any, keepUserId?: number) {
       verifiedEmail: _verifiedEmail,
       // members only: a visitor's answers never carry it
       realName: _realName,
+      limitedAccountKind: _limitedAccountKind,
       ...rest
     } = user as Record<string, any>;
     // reloaded for the next viewer (a profile page refetches only when not loaded)

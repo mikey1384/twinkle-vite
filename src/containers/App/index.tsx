@@ -1427,7 +1427,9 @@ export default function App() {
   useEffect(() => {
     const left = prevLimitedKindRef.current && !limitedAccountKind;
     prevLimitedKindRef.current = limitedAccountKind;
-    if (left && location.pathname === '/parent') navigate('/', { replace: true });
+    if (left && isParentDashboardPagePath(location.pathname)) {
+      navigate('/', { replace: true });
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [limitedAccountKind]);
 
@@ -1743,13 +1745,50 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [userId]);
 
+  // Opened from an email, mostly by grown-ups: they work the same signed out,
+  // as a member, and for a grown-up outside the community.
+  const emailedPages = (
+    <>
+      <Route path="/app-secrets/parent" element={<AppSecretsParent />} />
+      <Route path="/domain/parent" element={<DomainParentConsent />} />
+      <Route
+        path="/lumine-pass/parent"
+        element={
+          <LuminePassParent onAuthorizedChange={setLuminePassAuthorized} />
+        }
+      />
+      <Route path="/reset/*" element={<ResetPassword />} />
+      <Route path="/verify/*" element={<Verify />} />
+      <Route
+        path="/signup/guardian"
+        element={<GuardianConsentPage />}
+      />
+      <Route path="/privacy" element={<Privacy />} />
+      <Route
+        path="/exam-report"
+        element={<ArenaParentReportPage />}
+      />
+      <Route
+        path="/bridge-builder/consent"
+        element={<BridgeStoryConsentPage />}
+      />
+      <Route
+        path="/bridge-builder/grown-up"
+        element={<BridgeGrownUpPage />}
+      />
+    </>
+  );
+
   // a grown-up outside the children's community: none of the site below, and
   // no live connection
   if (limitedAccountKind) {
     return (
       <ErrorBoundary componentPath="App/LimitedAccount">
         <KeyContext.Provider value={keyContextValue}>
-          <LimitedAccount kind={limitedAccountKind} />
+          <LimitedAccount
+            kind={limitedAccountKind}
+            emailedPages={emailedPages}
+          />
         </KeyContext.Provider>
       </ErrorBoundary>
     );
@@ -1942,8 +1981,7 @@ export default function App() {
                 />
                 <Route path="/auth/handoff" element={<OriginHandoff />} />
                 <Route path="/lumine-app/signin" element={<LumineAppSignIn />} />
-                <Route path="/app-secrets/parent" element={<AppSecretsParent />} />
-                <Route path="/domain/parent" element={<DomainParentConsent />} />
+                {emailedPages}
                 <Route path="/domains/manage" element={<DomainManage />} />
                 <Route
                   path="/showcase"
@@ -1978,12 +2016,6 @@ export default function App() {
                   element={<LuminePass onAuthorizedChange={setLuminePassAuthorized} />}
                 />
                 <Route
-                  path="/lumine-pass/parent"
-                  element={
-                    <LuminePassParent onAuthorizedChange={setLuminePassAuthorized} />
-                  }
-                />
-                <Route
                   path="/lumine-pass/success"
                   element={
                     <LuminePassSuccess onAuthorizedChange={setLuminePassAuthorized} />
@@ -2004,13 +2036,6 @@ export default function App() {
                   element={<Chat onFileUpload={handleFileUploadOnChat} />}
                 />
                 <Route path="/management/*" element={<Management />} />
-                <Route path="/reset/*" element={<ResetPassword />} />
-                <Route path="/verify/*" element={<Verify />} />
-                <Route
-                  path="/signup/guardian"
-                  element={<GuardianConsentPage />}
-                />
-                <Route path="/privacy" element={<Privacy />} />
                 <Route path="/magazine/:issue?" element={<Magazine />} />
                 <Route path="/sponsor" element={<SponsorGuide />} />
                 <Route path="/apprentice" element={<Apprentice />} />
@@ -2031,10 +2056,6 @@ export default function App() {
                 <Route path="/friends" element={<Friends />} />
                 <Route path="/grammarbles" element={<Grammarbles />} />
                 <Route path="/arena" element={<Arena />} />
-                <Route
-                  path="/exam-report"
-                  element={<ArenaParentReportPage />}
-                />
                 <Route path="/daily-reflection" element={<DailyReflection />} />
                 <Route
                   path="/achievements/bridge-builder/staff"
@@ -2067,14 +2088,6 @@ export default function App() {
                 <Route
                   path="/bridge-builder/examples/:slug"
                   element={<BridgeSampleStoryPage />}
-                />
-                <Route
-                  path="/bridge-builder/consent"
-                  element={<BridgeStoryConsentPage />}
-                />
-                <Route
-                  path="/bridge-builder/grown-up"
-                  element={<BridgeGrownUpPage />}
                 />
                 <Route
                   path="/bridge/c/:token"
