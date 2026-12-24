@@ -5,10 +5,8 @@ import DidNotPassCopyAndPaste from './DidNotPassCopyAndPaste';
 import { useMissionContext } from '~/contexts';
 
 export default function Replit({
-  task,
-  onSetMissionState
+  task
 }: {
-  onSetMissionState: (v: any) => void;
   task: any;
 }) {
   const missionTypeIdHash = useMissionContext((v) => v.state.missionTypeIdHash);
@@ -33,7 +31,7 @@ export default function Replit({
     >
       {!copyAndPasteAttemptPassed && <DidNotPassCopyAndPaste />}
       {copyAndPasteAttemptPassed && (
-        <ReplitVerifier task={task} onSetMissionState={onSetMissionState} />
+        <ReplitVerifier task={task} />
       )}
     </ErrorBoundary>
   );

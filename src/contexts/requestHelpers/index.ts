@@ -10,7 +10,6 @@ type RequestHelperModuleName =
   | 'chess'
   | 'community'
   | 'content'
-  | 'interactive'
   | 'inventory'
   | 'management'
   | 'mission'
@@ -52,7 +51,6 @@ const helperModuleLoaders: Record<
   chess: () => import('./chess'),
   community: () => import('./community'),
   content: () => import('./content'),
-  interactive: () => import('./interactive'),
   inventory: () => import('./inventory'),
   management: () => import('./management'),
   mission: () => import('./mission'),
@@ -768,24 +766,6 @@ registerMethods('chess', [
   'loadChessRankings'
 ]);
 
-registerMethods('interactive', [
-  'appendInteractiveSlide',
-  'checkInteractiveNumUpdates',
-  'deleteInteractiveSlide',
-  'insertArchivedSlide',
-  'insertInteractiveSlide',
-  'undeleteInteractiveSlide',
-  'loadInteractive',
-  'editInteractiveSlide',
-  'moveInteractiveSlide',
-  'publishInteractive',
-  'publishInteractiveSlide',
-  'recoverArchivedSlide',
-  'unPublishInteractiveSlide',
-  'updateEmbedData',
-  'uploadThumbForInteractiveSlide'
-]);
-
 registerMethods('notification', [
   'checkVersion',
   'fetchNotifications',
@@ -900,7 +880,6 @@ registerMethods('management', [
 registerMethods('mission', [
   'approveGrammarQuestion',
   'deleteGrammarQuestion',
-  'attachMissionTutorial',
   'checkMissionStatus',
   'editGrammarQuestion',
   'formatCode',
@@ -931,7 +910,6 @@ registerMethods('mission', [
   'loadGoogleMissionQuestions',
   'updateCurrentMission',
   'updateMissionStatus',
-  'updateTutorialPrompt',
   'uploadGoogleQuestion',
   'approveGoogleQuestion',
   'disapproveGoogleQuestion',

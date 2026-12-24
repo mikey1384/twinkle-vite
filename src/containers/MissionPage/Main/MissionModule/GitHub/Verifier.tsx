@@ -10,10 +10,8 @@ import StepSlide from '../components/StepSlide';
 import MultiStepContainer from '../components/MultiStepContainer';
 
 export default function GitHubVerifier({
-  onSetMissionState,
   task
 }: {
-  onSetMissionState: (arg0: { missionId: any; newState: any }) => void;
   task: any;
 }) {
   const loadGitHubData = useAppContext((v) => v.requestHelpers.loadGitHubData);
@@ -61,12 +59,6 @@ export default function GitHubVerifier({
                 tone: 'raised'
               }
             ]}
-            onOpenTutorial={() =>
-              onSetMissionState({
-                missionId: task.id,
-                newState: { tutorialStarted: true }
-              })
-            }
           >
             <StepSlide
               title={

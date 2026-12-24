@@ -17,12 +17,10 @@ const deviceIsMobile = isMobile(navigator);
 
 export default function LaunchTheWebsite({
   isDeprecated = false,
-  onSetMissionState,
   style,
   task
 }: {
   isDeprecated?: boolean;
-  onSetMissionState: (v: any) => void;
   style?: React.CSSProperties;
   task: any;
 }) {
@@ -162,12 +160,6 @@ export default function LaunchTheWebsite({
           ]}
           taskId={task.id}
           taskType={task.missionType}
-          onOpenTutorial={() =>
-            onSetMissionState({
-              missionId: task.id,
-              newState: { tutorialStarted: true }
-            })
-          }
         >
           <FinalizeYourCode
             code={taskState.code}
@@ -187,12 +179,6 @@ export default function LaunchTheWebsite({
           <RequiresComputer>
             <ConnectReplToGitHub
               taskType={task.missionType}
-              onOpenTutorial={() =>
-                onSetMissionState({
-                  missionId: task.id,
-                  newState: { tutorialStarted: true }
-                })
-              }
               okayPressed={connectReplToGitHubOkayPressed}
             />
           </RequiresComputer>

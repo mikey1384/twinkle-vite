@@ -53,9 +53,6 @@ export default function FinalizeYourCode({
               Feel free to change it anyway you want
             </span>{' '}
             before we publish it on the internet!
-            <br /> Check out the{' '}
-            <span style={{ color: Color.brownOrange() }}>tutorial</span> for
-            ways to make it look better
           </>
         }
       >

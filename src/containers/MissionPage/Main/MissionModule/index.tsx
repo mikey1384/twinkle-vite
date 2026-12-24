@@ -81,10 +81,10 @@ export default function MissionModule({
       )}
       {mission.missionType === 'email' && <Email taskId={mission.id} />}
       {mission.missionType === 'github' && (
-        <GitHub task={mission} onSetMissionState={onSetMissionState} />
+        <GitHub task={mission} />
       )}
       {mission.missionType === 'replit' && (
-        <Replit task={mission} onSetMissionState={onSetMissionState} />
+        <Replit task={mission} />
       )}
       {mission.missionType === 'hello-world' && (
         <HelloWorld task={mission} onSetMissionState={onSetMissionState} />
@@ -102,7 +102,6 @@ export default function MissionModule({
         <LaunchTheWebsite
           isDeprecated={false}
           task={mission}
-          onSetMissionState={onSetMissionState}
         />
       )}
     </>

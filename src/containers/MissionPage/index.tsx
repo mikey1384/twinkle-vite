@@ -7,7 +7,7 @@ import AskAgentButton from '~/components/Buttons/AskAgentButton';
 import FilterBar from '~/components/FilterBar';
 import ErrorBoundary from '~/components/ErrorBoundary';
 import { css } from '@emotion/css';
-import { mobileMaxWidth, tabletMaxWidth } from '~/constants/css';
+import { mobileMaxWidth } from '~/constants/css';
 import {
   Routes,
   Route,
@@ -152,6 +152,28 @@ export default function MissionPage() {
     ? 'shared'
     : 'mission';
 
+  // room for the fixed menu on the right
+  const besideMenu = css`
+    display: flex;
+    justify-content: center;
+    width: 100%;
+    padding-right: ${hasSideMenu ? '23rem' : 0};
+    @media (max-width: ${mobileMaxWidth}) {
+      padding-right: 0;
+    }
+  `;
+  const column = css`
+    width: 100%;
+    min-width: 0;
+    max-width: ${missionRouteSection === 'mission' && !isSystemPromptMission
+      ? '96rem'
+      : '116rem'};
+    padding: 0 2rem;
+    @media (max-width: ${mobileMaxWidth}) {
+      padding: 0 ${missionRouteSection === 'mission' ? '1.2rem' : 0};
+    }
+  `;
+
   useScrollAnchorRestoration({
     anchorKey: `mission-page:${location.pathname}`,
     containerRef: missionPageRef,
@@ -179,43 +201,21 @@ export default function MissionPage() {
         componentPath="MissionPage/index"
         style={{ width: '100%', paddingBottom: '10rem' }}
       >
-        <div
-          className={css`
-            display: flex;
-            justify-content: center;
-            width: 100%;
-            padding-right: ${hasSideMenu ? '23rem' : 0};
-            @media (max-width: ${mobileMaxWidth}) {
-              padding-right: 0;
-            }
-          `}
-        >
+        <div className={besideMenu}>
           <div
-            className={css`
+            className={`${column} ${css`
               display: flex;
-              flex-direction: row;
               align-items: center;
               justify-content: space-between;
               gap: 1rem;
-              width: ${hasSideMenu ? '85%' : '75%'};
-              margin: 1rem 1.5rem 0 1.5rem;
-              @media (max-width: ${tabletMaxWidth}) {
-                width: 100%;
-                margin: 1rem 1rem 0 1rem;
-              }
+              margin-top: 1.4rem;
               @media (max-width: ${mobileMaxWidth}) {
-                margin: 0 0 1.5rem 0;
-                width: 100%;
+                margin-top: 0.8rem;
+                padding: 0 1.2rem;
               }
-            `}
+            `}`}
           >
-            <GoBack
-              isAtTop
-              bordered
-              balancedPadding
-              to="/missions"
-              text="Missions"
-            />
+            <GoBack to="/missions" text="Missions" />
             <div
               className={css`
                 display: flex;
@@ -239,36 +239,12 @@ export default function MissionPage() {
             </div>
           </div>
         </div>
-        <div
-          className={css`
-            display: flex;
-            justify-content: center;
-            width: 100%;
-            padding-right: ${hasSideMenu ? '23rem' : 0};
-            @media (max-width: ${mobileMaxWidth}) {
-              padding-right: 0;
-            }
-          `}
-        >
+        <div className={besideMenu}>
           <div
             ref={missionPageRef}
             data-scroll-anchor-id={`mission-page:${missionType}:${missionRouteSection}`}
             data-scroll-anchor-content-key={`mission:${missionType}:${missionRouteSection}`}
-            className={css`
-              display: flex;
-              flex-direction: column;
-              gap: 1rem;
-              width: ${hasSideMenu ? '70%' : '60%'};
-              margin-left: ${hasSideMenu ? '1rem' : 0};
-              @media (max-width: ${tabletMaxWidth}) {
-                width: 100%;
-                margin-left: 1rem;
-              }
-              @media (max-width: ${mobileMaxWidth}) {
-                margin-left: 0;
-                width: 100%;
-              }
-            `}
+            className={column}
           >
             {(isAdmin || isSystemPromptMission) && (
               <FilterBar
@@ -319,39 +295,8 @@ export default function MissionPage() {
             )}
           </div>
         </div>
-        <div
-          className={css`
-            padding-top: 1rem;
-            padding-right: ${hasSideMenu ? '23rem' : 0};
-            @media (max-width: ${mobileMaxWidth}) {
-              padding-top: ${hasSideMenu ? '0.5rem' : 0};
-              padding-right: 0;
-            }
-          `}
-          style={{
-            display: 'flex',
-            justifyContent: 'center',
-            width: '100%'
-          }}
-        >
-          <div
-            className={css`
-              display: flex;
-              width: ${hasSideMenu ? '70%' : '60%'};
-              margin-left: ${hasSideMenu ? '1rem' : 0};
-              flex-grow: ${hasSideMenu ? 1 : 0};
-              justify-content: center;
-              flex-direction: column;
-              @media (max-width: ${tabletMaxWidth}) {
-                flex-grow: 1;
-                margin-left: 1rem;
-              }
-              @media (max-width: ${mobileMaxWidth}) {
-                margin-left: 0;
-                width: 100%;
-              }
-            `}
-          >
+        <div className={besideMenu} style={{ paddingTop: '1rem' }}>
+          <div className={column}>
             <Suspense fallback={<Loading />}>
               <Routes>
                 {allowManage && (

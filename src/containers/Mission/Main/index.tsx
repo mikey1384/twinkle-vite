@@ -14,6 +14,7 @@ import { exploreArt } from '~/containers/MissionPage/Main/MissionModule/MemberMi
 import type { MemberMissionState } from '~/containers/MissionPage/Main/MissionModule/MemberMission/api';
 import doneArt from '~/assets/missions/ch-xp.webp';
 import ChapterPath from './ChapterPath';
+import { missionArtPosition } from './ComicPanel';
 import NextUp from './NextUp';
 import { MissionCard, MissionRow } from './MissionCard';
 import { INK, SOFT, heading } from './styles';
@@ -241,7 +242,7 @@ export default function Main({
         return (
           <NextUp
             art={returnMissionThumb('explore')}
-            artPosition="50% 38%"
+            artPosition={missionArtPosition('explore')}
             name={next.title}
             line="Every chapter is done."
             button="Finish the mission"
@@ -271,7 +272,7 @@ export default function Main({
     return (
       <NextUp
         art={returnMissionThumb(next.missionType)}
-        artPosition="50% 38%"
+        artPosition={missionArtPosition(next.missionType)}
         name={next.title}
         line={
           exploring && explore?.lockedFeatures.length

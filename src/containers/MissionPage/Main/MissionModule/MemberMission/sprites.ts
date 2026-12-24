@@ -28,6 +28,9 @@ export const SIGNS: Record<string, string[]> = {
   fish: ['        ', '  ccc  c', ' ccccccc', 'cwkccccc', 'ccccccc ', ' cccccc ', '  ccc  c', '        ']
 };
 
+// not a sign, so it is never one of the answers
+export const ARROW = ['  oooo  ', '  oyyo  ', '  oyyo  ', 'oooyyooo', 'oyyyyyyo', ' oyyyyo ', '  oyyo  ', '   oo   '];
+
 // a = asleep or worried, b = awake and happy
 export interface PixelBuddy {
   title: string;

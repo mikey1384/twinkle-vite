@@ -15,34 +15,21 @@ const rnd = (n: number) => {
   return s - Math.floor(s);
 };
 
-// One pixel-game scene per page. It sleeps until the answer is right, then
-// celebrates. `wrong` counts wrong answers: each new one shakes its head.
+// The prize for beating a page: its sleeping character wakes up and celebrates.
 export default function PixelScene({
   page,
   art,
-  won,
-  wrong,
   word = '',
   label
 }: {
   page: string;
   art: string;
-  won: boolean;
-  wrong: number;
   word?: string;
   label: string;
 }) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const stateRef = useRef({ start: -1, nope: -9999, word });
-  stateRef.current.word = word;
-
-  useEffect(() => {
-    // a page finished earlier opens on its happy ending
-    stateRef.current.start = won ? performance.now() : -1;
-  }, [won]);
-  useEffect(() => {
-    if (wrong) stateRef.current.nope = performance.now();
-  }, [wrong]);
+  const wordRef = useRef(word);
+  wordRef.current = word;
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -69,11 +56,13 @@ export default function PixelScene({
       const title = titlePixels(
         page === 'copy' ? "IT'S AWAKE!" : BUDDIES[page]?.title || ''
       );
+      // it starts once the pictures are here, so nothing is missed
+      const start = performance.now();
       const loop = (now: number) => {
         frame = requestAnimationFrame(loop);
         if (!seen || now - last < 33) return;
         last = now;
-        draw(c, now, { night, day, title, calm, page, ...stateRef.current });
+        draw(c, now, { night, day, title, calm, page, start, word: wordRef.current });
       };
       frame = requestAnimationFrame(loop);
     });
@@ -152,7 +141,6 @@ function draw(
     calm: boolean;
     page: string;
     start: number;
-    nope: number;
     word: string;
   }
 ) {
@@ -162,7 +150,7 @@ function draw(
     c.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
   };
   const t = now / 1000;
-  const s = o.start < 0 ? -1 : calm ? 9 : (now - o.start) / 1000;
+  const s = calm ? 9 : Math.max(0, now - o.start) / 1000;
   const awake = s >= BOOM;
   let sx = 0;
   let sy = 0;
@@ -209,27 +197,14 @@ function draw(
       : u < 1.1
         ? Math.sin(((u - 0.7) / 0.4) * Math.PI) * 8
         : Math.max(0, Math.sin(t * 2.6)) * 4;
-  const no = !calm && now - o.nope < 500 ? Math.round(Math.sin((now - o.nope) / 28) * 4) : 0;
   const breath = calm || awake ? 0 : Math.round(Math.sin(t * 1.8) * 1.2);
   if (o.page === 'copy') {
     if (awake) openBook(R, CX, FLOOR - hop, t, calm, calm ? 1 : clamp(u * 5));
-    else closedBook(R, CX + no, FLOOR, breath);
+    else closedBook(R, CX, FLOOR, breath);
   } else {
-    buddy(R, BUDDIES[o.page]?.[awake ? 'b' : 'a'] || [], CX + no, FLOOR - hop, breath, hop);
+    buddy(R, BUDDIES[o.page]?.[awake ? 'b' : 'a'] || [], CX, FLOOR - hop, breath, hop);
   }
-  if (s < 0) {
-    for (let n = 0; n < 3; n++) {
-      const q = calm ? 0.3 + n * 0.25 : (t * 0.32 + n / 3) % 1;
-      const z = 3 + n + Math.round(q * 4);
-      const x = CX + 36 + q * 26 + Math.sin(q * 9) * 3;
-      const y = FLOOR - 58 - q * 42;
-      c.globalAlpha = 1 - q * 0.8;
-      R(x, y, z + 2, 2, '#cfeaff');
-      for (let k = 0; k < z; k++) R(x + z - k, y + 2 + k, 2, 1, '#cfeaff');
-      R(x, y + z + 2, z + 2, 2, '#cfeaff');
-      c.globalAlpha = 1;
-    }
-  } else if (!awake && !calm) {
+  if (!awake && !calm) {
     // the answer flies in: the letters themselves, or sparks
     c.font = '700 13px Ubuntu, sans-serif';
     c.textAlign = 'center';

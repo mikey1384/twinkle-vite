@@ -18,17 +18,17 @@ import maker from '~/assets/missions/ch-maker.webp';
 export const BASICS_PAGES: Record<string, { art: string; intro: string; label: string }> = {
   move: {
     art: maze,
-    intro: 'Three signs are hidden here. Find them all, then press them in order.',
+    intro: 'Three signs are hidden in the green box. Find them all, then press them in order.',
     label: 'A sleepy arrow in a hedge maze. It wakes up when you find the three signs.'
   },
   type: {
     art: print,
-    intro: 'The press prints only perfect pages. Type exactly what you see.',
+    intro: 'Type exactly what you see. One perfect page wakes the printing press.',
     label: 'A sleepy printing press. It prints when your page is perfect.'
   },
   copy: {
     art: forest,
-    intro: 'The book is asleep. Paste its magic word, then open the gate with a link.',
+    intro: 'Paste the magic word to wake a sleeping book. Then open the gate with a link.',
     label: 'A sleeping book in a forest. It wakes up when you paste the magic word.'
   },
   picture: {
@@ -38,7 +38,7 @@ export const BASICS_PAGES: Record<string, { art: string; intro: string; label: s
   },
   safe: {
     art: gate,
-    intro: 'The guard opens the gate for people who know how to stay safe.',
+    intro: 'Show the guard you know how to stay safe, and the gate opens.',
     label: 'A worried guard at a castle gate. The guard cheers up when you answer safely.'
   },
   final: {

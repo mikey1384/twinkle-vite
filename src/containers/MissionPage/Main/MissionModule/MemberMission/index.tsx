@@ -5,9 +5,10 @@ import ErrorBoundary from '~/components/ErrorBoundary';
 import Icon from '~/components/Icon';
 import Loading from '~/components/Loading';
 import Button from '~/components/Button';
-import { Color, mobileMaxWidth } from '~/constants/css';
+import { mobileMaxWidth } from '~/constants/css';
+import { SOFT } from '~/containers/Mission/Main/styles';
 import { addCommasToNumber } from '~/helpers/stringHelpers';
-import { useAppContext, useKeyContext, useViewContext } from '~/contexts';
+import { useAppContext, useKeyContext, useMissionContext, useViewContext } from '~/contexts';
 import { useMissionTitleFont } from '~/helpers/hooks/useMissionTitleFont';
 import TaskComplete from '../components/TaskComplete';
 import BasicsPage from './BasicsPage';
@@ -16,7 +17,7 @@ import LumineStep from './LumineStep';
 import PixelIcon from './PixelIcon';
 import { exploreArt } from './content';
 import { SIGNS } from './sprites';
-import { body, card, cardHead, cardTitle, sub } from './styles';
+import { body, card, cardHead, cardTitle, startLabel, sub } from './styles';
 import type { Chapter, MemberMissionState } from './api';
 
 const art = css`
@@ -30,6 +31,19 @@ const art = css`
   }
 `;
 
+const smallArt = css`
+  width: 13rem;
+  height: 7.4rem;
+  flex-shrink: 0;
+  object-fit: cover;
+  object-position: 75% 50%;
+  border-radius: 6px;
+  @media (max-width: ${mobileMaxWidth}) {
+    width: 8.4rem;
+    height: 6rem;
+  }
+`;
+
 // Computer Basics, Explore Twinkle and the deep Lumine mission: chapters in one
 // magazine-style list. The server deals, checks and pays every one.
 export default function MemberMission({ mission }: { mission: any }) {
@@ -40,6 +54,7 @@ export default function MemberMission({ mission }: { mission: any }) {
   const wantedRef = useRef<string>(arrival?.chapter || '');
   const type = mission.missionType as MemberMissionState['missionType'];
   const userId = useKeyContext((v) => v.myState.userId);
+  const passed = useMissionContext((v) => v.state.myAttempts[mission.id]?.status === 'pass');
   const pageVisible = useViewContext((v) => v.state.pageVisible);
   const loadMemberMission = useAppContext((v) => v.requestHelpers.loadMemberMission);
   const startMemberChapter = useAppContext((v) => v.requestHelpers.startMemberChapter);
@@ -93,24 +108,28 @@ export default function MemberMission({ mission }: { mission: any }) {
   }
   if (error && !state) return <p style={{ fontSize: '1.6rem', padding: '2rem' }}>{error}</p>;
   if (!state) return <Loading />;
-  const allDone = state.chapters.every((chapter) => chapter.completed);
+  const doneCount = state.chapters.filter((chapter) => chapter.completed).length;
+  const allDone = doneCount === state.chapters.length;
+  const nextKey = latest(state) || state.chapters.find((chapter) => !chapter.completed && !chapter.blocked)?.key;
 
   return (
     <ErrorBoundary componentPath="MissionModule/MemberMission">
       <div>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '1rem' }}>
+          <p style={{ margin: 0, fontSize: '1.6rem', fontWeight: 'bold', color: SOFT }}>
+            {doneCount} of {state.chapters.length} done
+          </p>
+          {allDone && passed && (
+            <Button color="green" variant="solid" onClick={() => navigate('/missions')}>
+              See more missions
+            </Button>
+          )}
+        </div>
         {state.chapters.map((chapter, index) => {
           const open = openKey === chapter.key && !!chapter.startedAt && !chapter.blocked;
           return (
-            <section key={chapter.key} id={`chapter-${chapter.key}`} className={card}>
-              {type === 'explore' && (
-                <img
-                  className={art}
-                  src={exploreArt(chapter.key)}
-                  alt=""
-                  loading="lazy"
-                  style={chapter.blocked ? { filter: 'grayscale(1)', opacity: 0.55 } : undefined}
-                />
-              )}
+            <section key={chapter.key} id={`chapter-${chapter.key}`} className={`${card} ${open ? 'open' : ''}`}>
+              {type === 'explore' && open && <img className={art} src={exploreArt(chapter.key)} alt="" />}
               <button
                 type="button"
                 className={cardHead}
@@ -118,17 +137,33 @@ export default function MemberMission({ mission }: { mission: any }) {
                 aria-expanded={open}
                 onClick={() => toggle(chapter, open)}
               >
-                <span className={cardTitle} style={{ color: '#d5361f', minWidth: '2.2rem' }}>
-                  {index + 1}
-                </span>
+                {type !== 'explore' ? (
+                  <span className={cardTitle} style={{ color: '#d5361f', minWidth: '2.2rem' }}>
+                    {index + 1}
+                  </span>
+                ) : (
+                  !open && (
+                    <img
+                      className={smallArt}
+                      src={exploreArt(chapter.key)}
+                      alt=""
+                      loading="lazy"
+                      style={chapter.blocked ? { filter: 'grayscale(1)', opacity: 0.55 } : undefined}
+                    />
+                  )
+                )}
                 <span style={{ flex: 1, minWidth: 0 }}>
                   <span className={cardTitle}>{chapter.title}</span>
                   <span className={sub}>{line(chapter)}</span>
                 </span>
-                <Icon
-                  icon={chapter.completed ? 'check-circle' : chapter.blocked ? 'lock' : open ? 'chevron-up' : 'chevron-down'}
-                  style={{ fontSize: '2rem', color: chapter.completed ? '#1c8a35' : Color.darkGray() }}
-                />
+                {chapter.key === nextKey && !open ? (
+                  <span className={startLabel}>{chapter.startedAt ? 'Continue' : 'Start'}</span>
+                ) : (
+                  <Icon
+                    icon={chapter.completed ? 'check-circle' : chapter.blocked ? 'lock' : open ? 'chevron-up' : 'chevron-down'}
+                    style={{ fontSize: '2rem', color: chapter.completed ? '#1c8a35' : SOFT }}
+                  />
+                )}
               </button>
               {open && (
                 <div className={body}>

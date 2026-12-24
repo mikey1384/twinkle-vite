@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { css } from '@emotion/css';
-import { Color, borderRadius, mobileMaxWidth } from '~/constants/css';
+import { Color, mobileMaxWidth } from '~/constants/css';
 import { useAppContext, useMissionContext, useKeyContext } from '~/contexts';
 import ErrorBoundary from '~/components/ErrorBoundary';
 import GameCTAButton from '~/components/Buttons/GameCTAButton';
@@ -43,39 +43,17 @@ export default function TaskComplete({
       <div
         className={css`
           width: 100%;
-          background: linear-gradient(
-            135deg,
-            ${Color.brownOrange(0.08)} 0%,
-            ${Color.gold(0.12)} 50%,
-            ${Color.brownOrange(0.08)} 100%
-          );
-          border: 2px solid ${Color.brownOrange(0.4)};
-          border-radius: ${borderRadius};
+          background: #ffe12a;
+          border: 3px solid #0b0a1f;
+          border-radius: 12px;
           padding: 2rem;
           text-align: center;
-          position: relative;
-          overflow: hidden;
           @media (max-width: ${mobileMaxWidth}) {
             padding: 1.5rem;
-            border-radius: 0;
-            border-left: 0;
-            border-right: 0;
           }
         `}
         style={style}
       >
-        <div
-          className={css`
-            position: absolute;
-            top: 50%;
-            left: 50%;
-            transform: translate(-50%, -50%);
-            font-size: 6rem;
-            opacity: 0.1;
-          `}
-        >
-          <Icon icon="trophy" />
-        </div>
         <div
           className={css`
             display: flex;
@@ -87,7 +65,7 @@ export default function TaskComplete({
         >
           <Icon
             icon="party-horn"
-            style={{ fontSize: '2rem', color: Color.brownOrange() }}
+            style={{ fontSize: '2rem', color: Color.black() }}
           />
           <h3
             className={css`
@@ -106,7 +84,7 @@ export default function TaskComplete({
             icon="party-horn"
             style={{
               fontSize: '2rem',
-              color: Color.brownOrange(),
+              color: Color.black(),
               transform: 'scaleX(-1)'
             }}
           />
@@ -115,13 +93,13 @@ export default function TaskComplete({
           className={css`
             margin: 0 0 1.5rem;
             font-size: ${passMessageFontSize || '1.4rem'};
-            color: ${Color.darkerGray()};
+            color: ${Color.black()};
           `}
         >
           {passMessage || "You've completed all the steps. Claim your XP and coins!"}
         </p>
         <GameCTAButton
-          variant="gold"
+          variant="success"
           size="xl"
           shiny
           icon="gift"

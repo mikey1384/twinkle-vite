@@ -1,19 +1,30 @@
 import { css } from '@emotion/css';
-import { borderRadius, Color, mobileMaxWidth } from '~/constants/css';
+import { Color, mobileMaxWidth } from '~/constants/css';
+import { INK, LINE } from '~/containers/Mission/Main/styles';
 
 export const card = css`
   background: #fff;
-  border: 1px solid var(--ui-border);
-  border-radius: ${borderRadius};
+  color: ${INK};
+  border: 1px solid ${LINE};
+  border-radius: 10px;
   overflow: hidden;
-  margin-top: 1.5rem;
+  margin-top: 1rem;
   /* clears the fixed header when a chapter is scrolled to */
   scroll-margin-top: 6rem;
-  @media (max-width: ${mobileMaxWidth}) {
-    border-radius: 0;
-    border-left: 0;
-    border-right: 0;
+  &.open {
+    border: 2px solid ${INK};
   }
+`;
+
+// looks like a button; the whole row is the real one
+export const startLabel = css`
+  flex-shrink: 0;
+  padding: 0.8rem 1.8rem;
+  border-radius: 8px;
+  background: #1c7a30;
+  color: #fff;
+  font-size: 1.6rem;
+  font-weight: bold;
 `;
 
 export const cardHead = css`
@@ -21,7 +32,7 @@ export const cardHead = css`
   align-items: center;
   gap: 1.2rem;
   width: 100%;
-  padding: 1.4rem 2rem;
+  padding: 1.3rem 1.8rem;
   border: 0;
   background: none;
   font-family: inherit;

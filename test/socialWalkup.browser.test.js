@@ -164,7 +164,7 @@ export const useHomeContext=make('home');export const useMissionContext=make('mi
 export const useViewContext=make('view');export const useContentContext=make('content');
 export const useProfileContext=make('profile');export const useExploreContext=make('explore');
 export const useInputContext=make('input');export const useBuildContext=make('build');
-export const useChessContext=make('chess');export const useInteractiveContext=make('interactive');
+export const useChessContext=make('chess');
 export const useManagementContext=make('management');
 `;
 

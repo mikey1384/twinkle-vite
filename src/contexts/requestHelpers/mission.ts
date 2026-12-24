@@ -45,29 +45,6 @@ export default function missionRequestHelpers({
         return handleError(error);
       }
     },
-    async attachMissionTutorial({
-      missionId,
-      missionTitle
-    }: {
-      missionId: number;
-      missionTitle: string;
-    }) {
-      try {
-        const {
-          data: { tutorialId }
-        } = await request.post(
-          `${URL}/mission/tutorial`,
-          {
-            missionId,
-            missionTitle
-          },
-          auth()
-        );
-        return Promise.resolve(tutorialId);
-      } catch (error) {
-        return handleError(error);
-      }
-    },
     async checkMissionStatus(missionId: number) {
       try {
         const {
@@ -494,28 +471,6 @@ export default function missionRequestHelpers({
           auth()
         );
         return Promise.resolve();
-      } catch (error) {
-        return handleError(error);
-      }
-    },
-    async updateTutorialPrompt({
-      missionId,
-      tutorialPrompt,
-      buttonLabel
-    }: {
-      missionId: number;
-      tutorialPrompt: string;
-      buttonLabel: string;
-    }) {
-      try {
-        const {
-          data: { success }
-        } = await request.put(
-          `${URL}/mission/tutorial/prompt`,
-          { missionId, tutorialPrompt, buttonLabel },
-          auth()
-        );
-        return Promise.resolve(success);
       } catch (error) {
         return handleError(error);
       }

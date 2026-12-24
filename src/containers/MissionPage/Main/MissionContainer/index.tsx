@@ -1,10 +1,6 @@
-import React, { useMemo } from 'react';
+import React from 'react';
 import Mission from './Mission';
-import Tutorial from '../Tutorial';
 import RepeatMissionAddons from '../RepeatMissionAddons';
-import { mobileMaxWidth } from '~/constants/css';
-import { css } from '@emotion/css';
-import TutorialModal from '../TutorialModal';
 
 export default function MissionContainer({
   mission,
@@ -13,74 +9,30 @@ export default function MissionContainer({
   mission: any;
   onSetMissionState: (arg0: any) => void;
 }) {
-  const isRepeatMission = useMemo(() => {
-    const repeatMissionTypes = ['grammar'];
-    return repeatMissionTypes.includes(mission.missionType);
-  }, [mission.missionType]);
-
+  const id = mission.id || mission.missionType;
+  const type = mission.missionType || mission.id;
   return (
     <div
-      data-scroll-anchor-id={`mission-detail:${mission.id || mission.missionType}:page`}
-      data-scroll-anchor-content-key={`mission:${mission.missionType || mission.id}:page`}
+      data-scroll-anchor-id={`mission-detail:${id}:page`}
+      data-scroll-anchor-content-key={`mission:${type}:page`}
       style={{ width: '100%' }}
     >
       <div
-        data-scroll-anchor-id={`mission-detail:${mission.id || mission.missionType}:mission`}
-        data-scroll-anchor-content-key={`mission:${mission.missionType || mission.id}:mission`}
+        data-scroll-anchor-id={`mission-detail:${id}:mission`}
+        data-scroll-anchor-content-key={`mission:${type}:mission`}
       >
-        <Mission
-          style={{ width: '100%' }}
-          mission={mission}
-          onSetMissionState={onSetMissionState}
-        />
+        <Mission mission={mission} onSetMissionState={onSetMissionState} />
       </div>
-      {isRepeatMission ? (
+      {mission.missionType === 'grammar' && (
         <div
-          data-scroll-anchor-id={`mission-detail:${mission.id || mission.missionType}:repeat-addons`}
-          data-scroll-anchor-content-key={`mission:${mission.missionType || mission.id}:repeat-addons`}
+          data-scroll-anchor-id={`mission-detail:${id}:repeat-addons`}
+          data-scroll-anchor-content-key={`mission:${type}:repeat-addons`}
         >
           <RepeatMissionAddons
             mission={mission}
             onSetMissionState={onSetMissionState}
           />
         </div>
-      ) : (
-        <div
-          data-scroll-anchor-id={`mission-detail:${mission.id || mission.missionType}:tutorial`}
-          data-scroll-anchor-content-key={`mission:${mission.missionType || mission.id}:tutorial`}
-        >
-          <Tutorial
-            mission={mission}
-            className={css`
-              margin-top: 5rem;
-              margin-bottom: 1rem;
-              width: 100%;
-              @media (max-width: ${mobileMaxWidth}) {
-                margin-top: 2rem;
-              }
-            `}
-            onSetMissionState={onSetMissionState}
-          />
-        </div>
-      )}
-      {mission.tutorialStarted && (
-        <TutorialModal
-          missionTitle={mission.title}
-          tutorialId={mission.tutorialId}
-          tutorialSlideId={mission.tutorialSlideId}
-          onCurrentSlideIdChange={(slideId) =>
-            onSetMissionState({
-              missionId: mission.id,
-              newState: { tutorialSlideId: slideId }
-            })
-          }
-          onHide={() =>
-            onSetMissionState({
-              missionId: mission.id,
-              newState: { tutorialStarted: false }
-            })
-          }
-        />
       )}
     </div>
   );

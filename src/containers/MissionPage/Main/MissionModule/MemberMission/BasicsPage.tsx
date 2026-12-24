@@ -1,12 +1,14 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { css } from '@emotion/css';
+import { css, keyframes } from '@emotion/css';
 import Button from '~/components/Button';
 import { Color } from '~/constants/css';
 import { isMobile, isTablet } from '~/helpers';
 import GuideLine from './GuideLine';
 import PixelIcon from './PixelIcon';
 import PixelScene from './PixelScene';
+import Keys from './Keys';
 import Quiz from './Quiz';
+import ScrollDemo from './ScrollDemo';
 import { SIGNS } from './sprites';
 import { BASICS_PAGES } from './content';
 import { field, magicWord, message, row, tile } from './styles';
@@ -19,7 +21,7 @@ const LONG = phone ? 'Press and hold' : 'Right-click';
 
 const maze = css`
   position: relative;
-  height: 22rem;
+  height: 26rem;
   overflow-y: scroll;
   border: 3px solid #0b0a1f;
   border-radius: 8px;
@@ -32,11 +34,56 @@ const spot = css`
   align-items: center;
   justify-content: center;
   gap: 0.8rem;
-  min-height: 20rem;
+  min-height: 24rem;
   padding: 1rem;
   text-align: center;
   color: #1c3a18;
   font-weight: 700;
+`;
+const bounce = keyframes`
+  0%, 100% { transform: translateY(-0.7rem); }
+  50% { transform: translateY(0.7rem); }
+`;
+const arrow = css`
+  animation: ${bounce} 1s ease-in-out infinite;
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+`;
+const shout = css`
+  font-family: MissionTitle, Impact, sans-serif;
+  font-weight: 400;
+  font-size: 4.6rem;
+  letter-spacing: 0.03em;
+  line-height: 1;
+  color: #ffe12a;
+  -webkit-text-stroke: 7px #0b0a1f;
+  paint-order: stroke fill;
+`;
+// stays at the bottom of the maze while there is more below
+const more = css`
+  position: sticky;
+  bottom: 0.8rem;
+  display: flex;
+  justify-content: flex-end;
+  height: 0;
+  padding-right: 1.2rem;
+  pointer-events: none;
+  > * {
+    flex-shrink: 0;
+    transform: translateY(-4.4rem);
+  }
+`;
+// what to do with their hands, easy to see
+const direction = css`
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem 1rem;
+  margin: 1.2rem 0 !important;
+  color: #0b0a1f;
+  font-size: 1.7rem;
+  font-weight: 600;
 `;
 const starGrid = css`
   display: grid;
@@ -64,7 +111,8 @@ export default function BasicsPage({
   const [text, setText] = useState('');
   const [good, setGood] = useState(false);
   const [won, setWon] = useState(chapter.completed);
-  const [misses, setMisses] = useState(0);
+  const freshRef = useRef(false);
+  const prizeRef = useRef<HTMLDivElement | null>(null);
   const [wrong, setWrong] = useState<string[]>([]);
   const set = (part: any) => {
     setText('');
@@ -73,22 +121,26 @@ export default function BasicsPage({
 
   if (chapter.completed && !won) setWon(true);
 
+  // ready before they win
+  useEffect(() => {
+    new Image().src = art;
+  }, [art]);
+  useEffect(() => {
+    // the page got shorter: keep the celebration in view
+    if (won && freshRef.current) prizeRef.current?.scrollIntoView({ block: 'center' });
+  }, [won]);
+
   return (
     <div>
-      <div style={{ margin: '0 0 1.6rem', borderRadius: 8, overflow: 'hidden' }}>
-        <PixelScene
-          page={chapter.key}
-          art={art}
-          won={won}
-          wrong={misses}
-          word={page.word}
-          label={label}
-        />
-      </div>
       {won ? (
-        <p style={{ margin: 0, fontWeight: 700, color: '#1c6b2d' }} role="status">
-          You beat this page.
-        </p>
+        <div ref={prizeRef}>
+          <div style={{ borderRadius: 8, overflow: 'hidden' }}>
+            <PixelScene page={chapter.key} art={art} word={page.word} label={label} />
+          </div>
+          <p style={{ margin: '1.2rem 0 0', fontWeight: 700, color: '#1c6b2d' }} role="status">
+            You beat this page.
+          </p>
+        </div>
       ) : (
         <form
           onSubmit={(event) => {
@@ -147,7 +199,6 @@ export default function BasicsPage({
   function say(value: string) {
     setGood(false);
     setText(value);
-    setMisses((n) => n + 1);
   }
 
   async function check() {
@@ -155,6 +206,7 @@ export default function BasicsPage({
     const result = await onFinish(answer);
     setWrong(result.wrong || []);
     if (result.error) return say(result.error);
+    freshRef.current = true;
     setGood(true);
     setText('');
     setWon(true);
@@ -172,10 +224,18 @@ function Move({
   onPick: (order: string[]) => void;
 }) {
   const [inside, setInside] = useState(false);
+  const [moreBelow, setMoreBelow] = useState(false);
   const order: string[] = page.order || [];
   return (
     <>
-      <div className={maze} tabIndex={0} aria-label="The maze">
+      <div
+        className={maze}
+        tabIndex={0}
+        aria-label="The maze"
+        onScroll={({ currentTarget: box }) =>
+          setMoreBelow(box.scrollTop > 60 && box.scrollTop + box.clientHeight < box.scrollHeight - 60)
+        }
+      >
         {inside ? (
           <div className={spot}>
             <PixelIcon name={order[1]} size="6rem" />
@@ -186,8 +246,23 @@ function Move({
           </div>
         ) : (
           <>
-            <div className={spot}>The first sign is further down. Scroll here.</div>
-            <div className={spot}>Keep going...</div>
+            <div className={spot} style={{ minHeight: '25.4rem' }}>
+              <span className={shout}>Scroll down!</span>
+              <span style={{ display: 'flex', alignItems: 'center', gap: '2.4rem' }}>
+                <ScrollDemo finger={phone} />
+                <span className={arrow}>
+                  <PixelIcon name="arrow" size="7.2rem" />
+                </span>
+              </span>
+              <span>
+                {phone
+                  ? 'Put your finger on this green box and slide it up.'
+                  : 'Put the pointer on this green box. Then roll the mouse wheel, or slide two fingers on the trackpad.'}
+              </span>
+            </div>
+            <div className={spot}>
+              <span className={shout}>Keep going!</span>
+            </div>
             <div className={spot}>
               <PixelIcon name={order[0]} size="6rem" />
               Sign 1
@@ -211,6 +286,15 @@ function Move({
               </a>
               <span style={{ fontWeight: 400 }}>Look at it, then come back to this tab.</span>
             </div>
+            {moreBelow && (
+              <div className={more}>
+                <div>
+                  <div className={arrow}>
+                    <PixelIcon name="arrow" size="4rem" />
+                  </div>
+                </div>
+              </div>
+            )}
           </>
         )}
       </div>
@@ -244,11 +328,16 @@ function TypeBox({ text = '', value, onChange }: { text?: string; value: string;
       <div className={magicWord} style={{ whiteSpace: 'pre-wrap', userSelect: 'none', WebkitUserSelect: 'none' }}>
         {text}
       </div>
-      <p style={{ margin: '1rem 0' }}>
-        {phone
-          ? 'Use the arrow key on your keyboard for a capital letter, and Return for a new line. Tap a word to go back and fix it.'
-          : `Hold Shift for a capital letter. Press Enter for a new line. ${CMD} + Z takes back a mistake.`}
-      </p>
+      {phone ? (
+        <p className={direction}>
+          Use the arrow key on your keyboard for a capital letter, and Return for a new line. Tap a word to go back and fix it.
+        </p>
+      ) : (
+        <p className={direction}>
+          Hold <Keys keys={['Shift']} still /> for a capital letter. <Keys keys={['Enter']} still /> starts a new line.{' '}
+          <Keys keys={[CMD, 'Z']} still /> takes back a mistake.
+        </p>
+      )}
       <textarea
         className={field}
         rows={Math.max(2, text.split('\n').length + 1)}
@@ -286,13 +375,16 @@ function PasteBox({
     <div style={{ marginBottom: '1.8rem' }}>
       <b style={{ display: 'block', marginBottom: '0.6rem', color: Color.black() }}>{label}</b>
       <span className={magicWord}>{source}</span>
-      <p style={{ margin: '1rem 0' }}>
-        {phone
-          ? 'Press and hold the yellow box, choose Copy, then press and hold the empty box and choose Paste.'
-          : isLink
-            ? `Select the whole link. ${CMD} + C copies it. ${CMD} + V pastes it.`
-            : `Select the word, press ${CMD} + C, click the empty box, then press ${CMD} + V.`}
-      </p>
+      {phone ? (
+        <p className={direction}>
+          Press and hold the yellow box and choose Copy. Then press and hold the empty box and choose Paste.
+        </p>
+      ) : (
+        <p className={direction}>
+          Select {isLink ? 'the whole link' : 'the word'} and press <Keys keys={[CMD, 'C']} /> Then click the empty box and press{' '}
+          <Keys keys={[CMD, 'V']} />
+        </p>
+      )}
       <input
         className={field}
         aria-label={`Paste here: ${label}`}
@@ -338,12 +430,19 @@ function Stars({ page, picked, onPick }: { page: any; picked: number[]; onPick: 
   const pattern: number[] = page.pattern || [];
   return (
     <>
-      <p>
-        {phone
-          ? 'On most phones, press the side button and a volume button together.'
-          : mac
-            ? 'Press ⌘ Command + Shift + 3. The picture lands on your desktop.'
-            : 'Press Windows + Shift + S and draw a box around the stars, or press Print Screen.'}
+      <p className={direction}>
+        {phone ? (
+          'While they shine, press the side button and a volume button together. That works on most phones.'
+        ) : mac ? (
+          <>
+            While they shine, press <Keys keys={['⌘ Command', 'Shift', '3']} /> The picture lands on your desktop.
+          </>
+        ) : (
+          <>
+            While they shine, press <Keys keys={['Windows', 'Shift', 'S']} /> and draw a box around the stars. Or press{' '}
+            <Keys keys={['Print Screen']} still />
+          </>
+        )}
       </p>
       {left > 0 ? (
         <div className={starGrid} role="img" aria-label="Four stars are shining">
