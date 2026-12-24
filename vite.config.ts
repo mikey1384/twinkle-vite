@@ -7,6 +7,7 @@ import { readFileSync } from 'node:fs';
 import inject from '@rollup/plugin-inject';
 import { viteStaticCopy } from 'vite-plugin-static-copy';
 import { buildLumineHtml } from './scripts/hostPages.mjs';
+import { magazineFiles } from './scripts/magazineArticles/index.mjs';
 
 function getVercelDeploymentAssetOrigin({
   command,
@@ -44,6 +45,34 @@ function hostPages(): Plugin {
         fileName: 'lumine.html',
         source: buildLumineHtml(html)
       });
+    }
+  };
+}
+
+// Twinkle World stories and the sitemap, as finished files (see
+// scripts/magazineArticles).
+function magazineArticles(): Plugin {
+  return {
+    name: 'twinkle-magazine-articles',
+    configureServer(server) {
+      const files: Record<string, string> = magazineFiles();
+      server.middlewares.use((req, res, next) => {
+        const path = (req.url || '').split('?')[0].replace(/^\/|\/$/g, '');
+        const name = [path, `${path}/index.html`].find((key) =>
+          Object.hasOwn(files, key)
+        );
+        if (!name) return next();
+        res.setHeader(
+          'Content-Type',
+          name.endsWith('.xml') ? 'application/xml' : 'text/html; charset=utf-8'
+        );
+        res.end(files[name]);
+      });
+    },
+    generateBundle() {
+      for (const [fileName, source] of Object.entries(magazineFiles())) {
+        this.emitFile({ type: 'asset', fileName, source });
+      }
     }
   };
 }
@@ -88,6 +117,7 @@ export default defineConfig(({ command, mode }) => {
       react(),
       { name: 'inline-analytics-routes', transformIndexHtml: { order: 'pre', handler: injectAnalyticsRoutes } },
       hostPages(),
+      magazineArticles(),
       viteStaticCopy({
         // Engines loaded by public/stockfish-worker.js. Stockfish 17.1 lite
         // single-threaded NNUE is the default (no cross-origin isolation

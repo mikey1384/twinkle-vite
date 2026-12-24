@@ -289,6 +289,9 @@ const LinkPage = lazyWithRetry(loadLinkPage);
 const PlaylistPage = lazyWithRetry(() => import('~/containers/PlaylistPage'));
 const Privacy = lazyWithRetry(() => import('~/containers/Privacy'));
 const Magazine = lazyWithRetry(() => import('~/containers/Magazine'));
+const MagazineArticle = lazyWithRetry(
+  () => import('~/containers/Magazine/ArticleRedirect')
+);
 const SponsorGuide = lazyWithRetry(() => import('~/containers/SponsorGuide'));
 // Mikey's Apprentice: the role page and its private application
 const Apprentice = lazyWithRetry(() => import('~/containers/Apprentice'));
@@ -539,7 +542,11 @@ export default function App() {
   );
   const sessionAccessBlocked =
     awaitingCanonicalSession || Boolean(sessionInterruption);
-  const onMagazinePath = routeMatches('/magazine/:issue?', location.pathname);
+  const onMagazinePath = [
+    '/magazine/:issue?',
+    '/magazine/:issue/:story',
+    '/magazine/:issue/ko/:story'
+  ].some((path) => routeMatches(path, location.pathname));
   const sessionRecoveryRouteAllowed = Boolean(
     sessionInterruption &&
     (onMagazinePath ||
@@ -1959,6 +1966,14 @@ export default function App() {
                 />
                 <Route path="/privacy" element={<Privacy />} />
                 <Route path="/magazine/:issue?" element={<Magazine />} />
+                <Route
+                  path="/magazine/:issue/:story"
+                  element={<MagazineArticle />}
+                />
+                <Route
+                  path="/magazine/:issue/ko/:story"
+                  element={<MagazineArticle />}
+                />
                 <Route path="/sponsor" element={<SponsorGuide />} />
                 <Route path="/apprentice" element={<Apprentice />} />
                 <Route path="/users" element={<Home section="people" />} />

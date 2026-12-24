@@ -1,13 +1,21 @@
 # Twinkle robots.txt
-# AI training/answer crawlers and SEO scrapers: no crawling.
-User-agent: GPTBot
+# AI search and answer crawlers: the magazine only. It is edited and public;
+# everything else holds members' own writing.
 User-agent: OAI-SearchBot
 User-agent: ChatGPT-User
+User-agent: Claude-SearchBot
+User-agent: PerplexityBot
+Allow: /magazine$
+Allow: /magazine?
+Allow: /magazine/
+Allow: /magazine-assets/
+Disallow: /
+
+# AI training crawlers and SEO scrapers: no crawling.
+User-agent: GPTBot
 User-agent: ClaudeBot
 User-agent: Claude-Web
-User-agent: Claude-SearchBot
 User-agent: anthropic-ai
-User-agent: PerplexityBot
 User-agent: CCBot
 User-agent: Bytespider
 User-agent: PetalBot
@@ -35,3 +43,5 @@ Disallow: /reset
 Disallow: /verify
 Disallow: /lumine-app/signin
 Disallow: /app-capture
+
+Sitemap: https://www.twin-kle.com/sitemap.xml
