@@ -76,7 +76,7 @@ export default function Privacy() {
           font-weight: 600;
         `}
       >
-        Last Updated: September 27, 2026
+        Last Updated: December 24, 2026
       </p>
 
       <p
@@ -102,8 +102,8 @@ export default function Privacy() {
       >
         The Service began as a communication tool and homework platform for
         Twinkle English Academy students and teachers. Anyone can now join with
-        a verified email address and their birth date. Academy students can also
-        join with a code from their teacher, which needs neither. We use the
+        a verified email address and their birth date. Academy students who answer our
+        students' question can join without an email address. We use the
         birth date to know whether a parent or guardian must approve and, for
         users aged 13 or older, to review their age achievements. By
         creating an account and using the Service, users (and, for younger
@@ -258,13 +258,16 @@ export default function Privacy() {
         `}
       >
         {`Given that the Service is used by students, we take special
-        precautions to protect the privacy of users under 13. For academy
-        students, consent is established through the passphrase-protected
-        sign-up or their teacher's class code. Other users under 14 need a
-        parent or guardian's consent: we email the parent or guardian, and the account is
-        created only after they approve. We keep a record of that consent. We
-        encourage parents and guardians to monitor their children's use of the
-        Service. If we inadvertently collect data from children under 13
+        precautions to protect the privacy of users under 13. Every new
+        user under 14, academy students included, needs a parent or guardian's
+        consent. We email the parent or guardian what we collect, why and for
+        how long, and the account is created only after they agree. They agree
+        with a credit or debit card, which our payment provider Stripe checks
+        without charging it, or by replying to our email. We never receive or
+        keep the card number. We give Stripe the parent's or guardian's email
+        address for this check. We keep a record of that consent: the email
+        address, the date, what they agreed to and how. We encourage
+        parents and guardians to monitor their children's use of the Service. If we inadvertently collect data from children under 13
         without proper safeguards, we will take steps to delete it promptly.`}
       </p>
 
