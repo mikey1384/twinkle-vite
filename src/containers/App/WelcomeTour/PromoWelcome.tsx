@@ -1,4 +1,4 @@
-import React, { ReactNode, useState } from 'react';
+import React, { ReactNode, useEffect, useRef, useState } from 'react';
 import { css } from '@emotion/css';
 import { useLocation, useNavigate } from 'react-router-dom';
 import LoggedOutPrompt from '~/components/LoggedOutPrompt';
@@ -35,16 +35,26 @@ export default function PromoWelcome({
     (v) => v.user.actions.onOpenSigninModal
   );
   const [declined, setDeclined] = useState(false);
+  const cardRef = useRef<HTMLDivElement>(null);
   const params = new URLSearchParams(location.search);
+  const greeting = params.get('tour') === topic;
 
-  if (declined || params.get('tour') !== topic) {
+  // the button pressed to decline is gone: the keyboard goes on to the card
+  // (the address, and so the card, changes a moment after the press)
+  useEffect(() => {
+    if (declined && !greeting) cardRef.current?.querySelector('button')?.focus();
+  }, [declined, greeting]);
+
+  if (!greeting) {
     return (
-      <LoggedOutPrompt
-        badge={badge}
-        title={title}
-        body={body}
-        buttonLabel="Sign up or log in"
-      />
+      <div ref={cardRef} style={{ display: 'contents' }}>
+        <LoggedOutPrompt
+          badge={badge}
+          title={title}
+          body={body}
+          buttonLabel="Sign up or log in"
+        />
+      </div>
     );
   }
   return (
@@ -53,7 +63,7 @@ export default function PromoWelcome({
         <h1>{title}</h1>
         {star}
       </div>
-      <Greeter line={line} pickLabel="Show me" onPick={handlePick} onDecline={() => setDeclined(true)} />
+      <Greeter line={line} pickLabel="Show me" focusOnOpen onPick={handlePick} onDecline={handleDecline} />
     </>
   );
 
@@ -61,6 +71,15 @@ export default function PromoWelcome({
     params.set('guide', guide);
     navigate(`${location.pathname}?${params}${location.hash}`, { replace: true });
     onOpenSigninModal();
+  }
+
+  // no tour after sign-up either, whoever was picked before
+  function handleDecline() {
+    params.delete('tour');
+    params.delete('guide');
+    const search = params.toString();
+    navigate(`${location.pathname}${search ? `?${search}` : ''}${location.hash}`, { replace: true });
+    setDeclined(true);
   }
 }
 
@@ -88,6 +107,8 @@ const stageClass = css`
   canvas {
     max-height: 24vh;
     width: auto;
+    /* a monster's canvas sets its own width: shrink it whole */
+    object-fit: contain;
     image-rendering: pixelated;
   }
   /* a phone on its side has room for the guides only */

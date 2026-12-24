@@ -58,6 +58,10 @@ export const bottomDockClass = css`
   transform: translateX(-50%);
   width: min(78rem, calc(100vw - 3.2rem));
   pointer-events: none;
+  /* a big phone on its side: short, but wide enough for the desktop layout */
+  @media (max-height: 520px) {
+    bottom: 0.8rem;
+  }
   @media (max-width: ${mobileMaxWidth}) {
     left: 1rem;
     right: 1rem;
@@ -71,10 +75,14 @@ export const greeterWrapClass = css`
   position: relative;
   pointer-events: auto;
   padding-top: 15rem;
+  outline: none;
   animation: ${slideUp} 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) both;
   /* reduced motion: still, placed at once (review 11-26 #9) */
   @media (prefers-reduced-motion: reduce) {
     animation: none;
+  }
+  @media (max-height: 520px) {
+    padding-top: 9.6rem;
   }
   @media (max-width: ${mobileMaxWidth}) {
     padding-top: 9.6rem;
@@ -100,6 +108,10 @@ export const spriteClass = css`
   &[data-side='right'] {
     right: 1.6rem;
     animation-delay: 0.25s;
+  }
+  @media (max-height: 520px) {
+    height: 12.5rem;
+    bottom: calc(100% - 9.6rem - 1.6rem);
   }
   @media (max-width: ${mobileMaxWidth}) {
     height: 13rem;

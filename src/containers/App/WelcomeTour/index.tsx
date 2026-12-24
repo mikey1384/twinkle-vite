@@ -194,6 +194,8 @@ export default function WelcomeTourHost() {
   // video), never over something running.
   useEffect(() => {
     if (!data?.banner.show || mode !== 'idle' || shownRecorded.current || blocked) return;
+    // a tour is about to open: the banner keeps its one showing for later
+    if (openRequest || new URLSearchParams(location.search).has('tour')) return;
     const ready = welcomeBannerReady({
       pathname: location.pathname,
       media: media.state,
@@ -205,7 +207,7 @@ export default function WelcomeTourHost() {
     setMode('banner');
     updateWelcomeTourState({ event: 'shown' }).catch(() => {});
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [data, mode, blocked, now, media, location.pathname]);
+  }, [data, mode, blocked, now, media, location.pathname, location.search, openRequest]);
 
   // Opened from the welcome card (its main button or a chapter chip) or the
   // starter chip. The opener's own source and order always win, even over an
