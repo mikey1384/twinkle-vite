@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import Button from '~/components/Button';
 import Quiz from './Quiz';
 import GuideLine from './GuideLine';
-import Tasks from './Tasks';
+import Tasks, { taskDone } from './Tasks';
 import { message } from './styles';
 import type { Chapter } from './api';
 
@@ -50,7 +50,8 @@ export default function ExploreChapter({
       )}
       <Button
         color="green"
-        variant="solid"
+        // quiet until their tasks are done, so they start with those
+        variant={(chapter.tasks || []).every(taskDone) ? 'solid' : 'soft'}
         loading={busy}
         onClick={async () => {
           const result = await onFinish({ choices });

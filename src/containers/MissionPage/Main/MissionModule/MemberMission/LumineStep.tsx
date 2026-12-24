@@ -4,7 +4,7 @@ import Button from '~/components/Button';
 import { useAppContext } from '~/contexts';
 import { Color } from '~/constants/css';
 import GuideLine from './GuideLine';
-import Tasks from './Tasks';
+import Tasks, { taskDone } from './Tasks';
 import { LUMINE_STEPS } from './content';
 import { choice, field, message, row } from './styles';
 import type { Chapter, MemberMissionState } from './api';
@@ -94,7 +94,8 @@ export default function LumineStep({
       )}
       <Button
         color="green"
-        variant="solid"
+        // quiet until their tasks are done, so they start with those
+        variant={(chapter.tasks || []).every(taskDone) ? 'solid' : 'soft'}
         loading={busy}
         disabled={(choosing && !appId) || note.trim().length < (chapter.noteMin || 0)}
         onClick={async () => setError((await onFinish({ note, buildId: appId })).error)}
