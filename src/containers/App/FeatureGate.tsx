@@ -84,7 +84,9 @@ export default function FeatureGate({ children }: { children: React.ReactNode })
   // They came through a promo after making their account: what it shows opens
   const [promoFailed, setPromoFailed] = useState('');
   const promo = (userId && lockedFeatures?.length && readPromoArrival()) || '';
-  const opening = !!promo && promo !== promoFailed;
+  // one try per page, so a lost connection is tried again on the next
+  const attempt = `${userId} ${pathname} ${promo}`;
+  const opening = !!promo && attempt !== promoFailed;
   useEffect(() => {
     if (!opening) return;
     let gone = false;
@@ -93,12 +95,12 @@ export default function FeatureGate({ children }: { children: React.ReactNode })
         clearPromoArrival();
         if (!gone) showAccess(now);
       })
-      .catch(() => !gone && setPromoFailed(promo));
+      .catch(() => !gone && setPromoFailed(attempt));
     return () => {
       gone = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [opening, promo, userId]);
+  }, [opening, attempt]);
 
   // It may have opened since: another tab, another device, or joining a class
   useEffect(() => {
@@ -106,14 +108,14 @@ export default function FeatureGate({ children }: { children: React.ReactNode })
     let gone = false;
     loadLockedFeatures()
       .then((now: any) => {
-        if (!gone && !lockedFeatureAt(pathname, now.lockedFeatures, now.aiCardsOpen)) showAccess(now);
+        if (!gone) showAccess(now);
       })
       .catch(() => undefined);
     return () => {
       gone = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [locked, userId, opening]);
+  }, [locked, userId, opening, pathname]);
 
   function showAccess(now: any) {
     const left = now.lockedFeatures?.length > 0;
@@ -122,6 +124,7 @@ export default function FeatureGate({ children }: { children: React.ReactNode })
       newState: {
         lockedFeatures: left ? now.lockedFeatures : undefined,
         aiCardsOpen: left ? now.aiCardsOpen : undefined,
+        ownerChatPathId: left ? now.ownerChatPathId : undefined,
         nextMission: left ? 'explore' : null
       }
     });
