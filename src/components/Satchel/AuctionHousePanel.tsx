@@ -636,7 +636,7 @@ function MemberAuctionHousePanel({
             newState: { twinkleCoins: coins }
           });
         },
-        isCurrent: () => seq === myOrdersSeqRef.current
+        isCurrent: () => aliveRef.current && seq === myOrdersSeqRef.current
       });
       if (!settled || seq !== myOrdersSeqRef.current) return false;
       setMyActivity(settled.activity);
@@ -762,6 +762,8 @@ function MemberAuctionHousePanel({
   // React to deep-link intents from Satchel / Forge / My Trades
   // ("Sell on AH", "Buy on AH"): both open the inline Buy | Sell panel.
   useEffect(() => {
+    // Signing in starts a new panel, which is the one to act on this.
+    if (!userId) return;
     if (initialSellSlug) {
       if (initialSellSlug !== OPEN_SELL_INTENT) {
         setSelectedSlug(initialSellSlug);
@@ -796,7 +798,7 @@ function MemberAuctionHousePanel({
       if (isPhoneLayout()) setOpenItem(initialFocusSlug);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [initialFocusSlug, initialFocusQty, initialSellSlug, onClearInitialIntent, clearBidQuote]);
+  }, [userId, initialFocusSlug, initialFocusQty, initialSellSlug, onClearInitialIntent, clearBidQuote]);
 
   // Back, Forward and links change the open material from outside.
   useEffect(() => {
@@ -1061,13 +1063,16 @@ function MemberAuctionHousePanel({
   const bidTouchedRef = useRef(false);
   useEffect(() => {
     const slug = selectedCommodity?.itemSlug || null;
-    if (!slug || bidPrefillSlugRef.current === slug) return;
+    if (!slug) return;
+    // The form starts over for each material, before any early return.
     if (bidFormSlugRef.current !== slug) {
       bidFormSlugRef.current = slug;
+      bidPrefillSlugRef.current = null;
       bidTouchedRef.current = false;
       setBidUnitPrice('');
       setBidQty(1);
     }
+    if (bidPrefillSlugRef.current === slug) return;
     // With an offer of ours on the book, wait to learn which offers aren't.
     if (
       !myActivity &&
@@ -1116,6 +1121,11 @@ function MemberAuctionHousePanel({
     if (typeof coins === 'number' && userId) {
       onSetUserState({ userId, newState: { twinkleCoins: coins } });
     }
+  }
+
+  // The page behind this panel may already belong to another member.
+  async function reportMutated() {
+    if (aliveRef.current) await onMutated();
   }
 
   async function handlePostBuyOrder(e: React.FormEvent) {
@@ -1188,6 +1198,7 @@ function MemberAuctionHousePanel({
             name,
             'Your buy order wasn’t posted because someone is selling for that price or less. No Coins were used.'
           );
+          await refreshMarket(true);
         }
         return;
       }
@@ -1246,7 +1257,7 @@ function MemberAuctionHousePanel({
             : ''
         }`
       });
-      await Promise.allSettled([refreshMarket(true), onMutated()]);
+      await Promise.allSettled([refreshMarket(true), reportMutated()]);
     } catch (err: any) {
       const refused = request.reject(err);
       if (offer.attempt === bidAttempt.current) clearBidQuote();
@@ -1255,7 +1266,7 @@ function MemberAuctionHousePanel({
         'Purchase',
         describeFailure(err, refused, 'Could not complete this purchase.')
       );
-      await Promise.allSettled([refreshMarket(true), onMutated()]);
+      await Promise.allSettled([refreshMarket(true), reportMutated()]);
     } finally {
       tradeRef.current = false;
       setBuying(false);
@@ -1305,7 +1316,7 @@ function MemberAuctionHousePanel({
         }`
       });
       if (isViewing(slug)) setInstantQty(1);
-      await Promise.all([refreshMarket(true), onMutated()]);
+      await Promise.all([refreshMarket(true), reportMutated()]);
     } catch (err: any) {
       const refused = request.reject(err);
       showError(
@@ -1315,7 +1326,7 @@ function MemberAuctionHousePanel({
           ? 'Those buy offers were just filled or changed. Prices are refreshed — take another look.'
           : describeFailure(err, refused, 'Instant Sell could not complete.')
       );
-      await Promise.allSettled([refreshMarket(true), onMutated()]);
+      await Promise.allSettled([refreshMarket(true), reportMutated()]);
     } finally {
       tradeRef.current = false;
       setInstantSelling(false);
@@ -1389,7 +1400,7 @@ function MemberAuctionHousePanel({
     setActionError('');
     try {
       showReceipt(slug, await cancel());
-      await Promise.all([refreshMarket(true), onMutated()]);
+      await Promise.all([refreshMarket(true), reportMutated()]);
     } catch (err: any) {
       showError(
         slug,
@@ -1492,7 +1503,7 @@ function MemberAuctionHousePanel({
           result.totalCoinsPaid
         )} Coins!`
       });
-      await Promise.all([refreshMarket(true), onMutated()]);
+      await Promise.all([refreshMarket(true), reportMutated()]);
     } catch (err: any) {
       const refused = request.reject(err);
       showError(
@@ -1500,7 +1511,7 @@ function MemberAuctionHousePanel({
         name,
         describeFailure(err, refused, 'Purchase could not complete.')
       );
-      await Promise.allSettled([refreshMarket(true), onMutated()]);
+      await Promise.allSettled([refreshMarket(true), reportMutated()]);
     } finally {
       tradeRef.current = false;
       setBuying(false);
@@ -1544,7 +1555,7 @@ function MemberAuctionHousePanel({
       });
       if (isViewing(slug)) setSellQty(1);
       // Owned counts and the order book come back from the server.
-      await Promise.all([refreshMarket(true), onMutated()]);
+      await Promise.all([refreshMarket(true), reportMutated()]);
     } catch (err: any) {
       const refused = request.reject(err);
       showError(
@@ -1552,7 +1563,7 @@ function MemberAuctionHousePanel({
         name,
         describeFailure(err, refused, 'Could not list that material.')
       );
-      if (!refused) await Promise.allSettled([refreshMarket(true), onMutated()]);
+      if (!refused) await Promise.allSettled([refreshMarket(true), reportMutated()]);
     } finally {
       tradeRef.current = false;
       setListing(false);

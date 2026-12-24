@@ -43,7 +43,7 @@ const requestHelpers = {
   loadForgeState: async () => ({ satchel: { items: [], inkDustBalance: 0 }, recipes: [] }),
   loadMyListedAICards: async () => ({ cards: [] }), getMyAICardOffers: async () => ({ offers: [] }), getIncomingCardOffers: async () => ({ offers: [] }),
   loadAuctionHouseCommodities: async () => { s.reads++; s.reading++; await wait(); s.reading--; if (s.failReads) throw new Error('Could not reach the market.'); return { commodities: book(), recipes: [], feeRatePercent: 0, listingDurationHours: 48, updatedAt: 1 }; },
-  loadMyAuctionHouseActivity: async () => { const uid = window.userId || 7; await wait(); if (uid !== 7) return { activeListings: [], pastListings: [], recentTrades: [], reclaimedItems: [], buyOrders: [] }; return { ...(s.refund ? { coins: s.refund } : {}), activeListings: [], pastListings: [], recentTrades: [], reclaimedItems: [], buyOrders: structuredClone(s.orders) }; },
+  loadMyAuctionHouseActivity: async () => { const uid = window.userId || 7; await wait(); if (s.slowOrders) await new Promise((r) => setTimeout(r, s.slowOrders)); if (uid !== 7) return { activeListings: [], pastListings: [], recentTrades: [], reclaimedItems: [], buyOrders: [] }; return { ...(s.refund ? { coins: s.refund } : {}), activeListings: [], pastListings: [], recentTrades: [], reclaimedItems: [], buyOrders: structuredClone(s.orders) }; },
   reclaimAuctionHouseBuyOrders: async () => ({}),
   createAuctionHouseBuyOrder: async (a) => {
     s.bids.push(a); await wait();
@@ -427,6 +427,21 @@ test('a refused order is reported after leaving, trading waits for the newest pr
   });
   assert.equal(early, 0, 'no trade can start before the newest prices arrive');
   assert.equal(await post.isEnabled(), true, 'and trading opens again afterwards');
+
+  // A price typed for one material never follows to another, even while our
+  // own orders (needed to suggest a price on Ink Dust) are still loading.
+  const other = await open(browser, bundle, 1280, 900);
+  await other.evaluate(() => {
+    window.server.orders.push({ id: 1, itemSlug: 'ink_dust', unitPrice: 40, qtyRemaining: 1, qtyTotal: 1, escrowedCoins: 40, status: 'active', expiresAt: 1999999999 });
+    window.server.slowOrders = 1500;
+  });
+  await other.getByRole('button', { name: 'Refresh', exact: true }).click();
+  await other.getByRole('button', { name: /^Parchment Essence,/ }).click();
+  const before = await other.locator('#ah-bid-price').inputValue();
+  await other.getByRole('button', { name: /^Ink Dust,/ }).click();
+  await other.locator('#ah-bid-price').fill('50000');
+  await other.getByRole('button', { name: /^Parchment Essence,/ }).click();
+  assert.equal(await other.locator('#ah-bid-price').inputValue(), before);
 
   // Desktop: a receipt never pulls the cursor out of the search box.
   const wide = await open(browser, bundle, 1280, 900);
