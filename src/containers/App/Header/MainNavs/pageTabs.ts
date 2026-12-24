@@ -1,5 +1,6 @@
 import { matchPath } from 'react-router-dom';
 import { getExploreSubpage } from '~/helpers/exploreNav';
+import { iconForContentNav } from '~/helpers/pageIcons';
 import type { CustomNavTab, NavDraftState } from '~/helpers/navTabOrder';
 import type { OwnPageTab } from './ownPageTabs';
 
@@ -20,6 +21,7 @@ export const contentLabels: Record<string, string> = {
   'daily-rewards': 'Daily Goal',
   'shared-prompts': 'Shared Prompt',
   moments: 'Spotlight Moment',
+  pictures: 'Picture',
   management: 'Management'
 };
 
@@ -30,34 +32,6 @@ export function getBuildAppIdFromTabTarget(to: string) {
   if (!/^\d+$/.test(rawBuildId)) return null;
   const buildId = Number(rawBuildId);
   return Number.isSafeInteger(buildId) && buildId > 0 ? rawBuildId : null;
-}
-
-export function iconForContentNav(nav: string) {
-  return nav === 'management'
-    ? 'user-group-crown'
-    : nav === 'videos' || nav === 'playlists'
-      ? 'film'
-      : nav === 'ai-cards' || nav === 'ai-card-summons'
-        ? 'cards-blank'
-        : nav === 'ai-stories'
-          ? 'book-open'
-          : nav === 'links'
-            ? 'book'
-            : nav === 'subjects'
-              ? 'bolt'
-              : nav === 'missions'
-                ? 'clipboard-check'
-                : nav === 'achievement-unlocks' || nav === 'bounties'
-                  ? 'trophy'
-                  : nav === 'mission-passes'
-                    ? 'check-circle'
-                    : nav === 'daily-rewards'
-                      ? 'check-circle'
-                      : nav === 'daily-reflections' || nav === 'reflections'
-                        ? 'pencil-alt'
-                        : nav === 'shared-prompts'
-                          ? 'share'
-                          : 'comment-alt';
 }
 
 // The dynamic tab and the title button use the same set of content pages.

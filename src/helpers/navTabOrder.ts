@@ -1,3 +1,5 @@
+import { iconForSavedTab } from './pageIcons';
+
 // Keys are stored per-account as `${base}:${userId || 'guest'}` (see
 // scopedKey below). There is deliberately NO migration from un-suffixed
 // keys: those only ever existed during pre-release development of this
@@ -101,7 +103,7 @@ export function sanitizeCustomNavTabs(raw: any): CustomNavTab[] {
       tabs.push({
         id: entry.id,
         to: entry.to,
-        icon: entry.icon,
+        icon: iconForSavedTab(entry),
         label: entry.label,
         pinned: !!entry.pinned
       });

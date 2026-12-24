@@ -4,6 +4,7 @@ import { EXPLORE_TABS } from '../src/helpers/exploreNav';
 import {
   getNavSessionMeta,
   noteNavAuthTokenChange,
+  sanitizeCustomNavTabs,
   type CustomNavTab
 } from '../src/helpers/navTabOrder';
 import { getOwnPageTab } from '../src/containers/App/Header/MainNavs/ownPageTabs';
@@ -38,6 +39,24 @@ test('category pins ignore filters, while edition and detail pins preserve the i
     icon: 'film',
     label: 'Title'
   });
+});
+
+test('a pinned page has its own icon, also when it was pinned with another one', () => {
+  for (const { path, icon, label } of EXPLORE_TABS.filter((tab) => tab.key !== 'discover')) {
+    const page = getContentPage(path, '', 0);
+    assert.ok(page);
+    assert.deepEqual(getContentTab(page), { to: path, icon, label });
+    assert.equal(
+      sanitizeCustomNavTabs([{ id: 'a', to: path, icon: 'comment-alt', label, pinned: true }])[0].icon,
+      icon
+    );
+  }
+  const saved = (to: string, icon: string) =>
+    sanitizeCustomNavTabs([{ id: 'a', to, icon, label: 'x', pinned: true }])[0].icon;
+  assert.equal(saved('/comments/5?x=1', 'clone'), 'comment-alt');
+  assert.equal(saved('/arena', 'trophy'), 'trophy');
+  assert.equal(saved('/app/17', 'rocket-launch'), 'rocket-launch');
+  assert.equal(saved('/users/Example', 'user'), 'user');
 });
 
 test('fixed and unauthorized tabs stay ineligible, profiles and games use their tab targets', () => {

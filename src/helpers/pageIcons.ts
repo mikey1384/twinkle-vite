@@ -1,0 +1,33 @@
+import { EXPLORE_TABS } from './exploreNav';
+
+// The icon of a content page in the nav, by the first part of its address. An
+// Explore section and the pages inside it look like that section does on the
+// Explore page, so a pinned Trade never looks like chat.
+const icons: Record<string, string> = {
+  ...Object.fromEntries(EXPLORE_TABS.map((tab) => [tab.path.slice(1), tab.icon])),
+  'daily-reflections': 'book-open',
+  'ai-card-summons': 'cards-blank',
+  'ai-stories': 'book-open',
+  playlists: 'film',
+  pictures: 'image',
+  moments: 'star',
+  comments: 'comment-alt',
+  missions: 'clipboard-check',
+  'mission-passes': 'check-circle',
+  'daily-rewards': 'check-circle',
+  'achievement-unlocks': 'trophy',
+  bounties: 'trophy',
+  'shared-prompts': 'share',
+  management: 'user-group-crown'
+};
+
+export function iconForContentNav(nav: string) {
+  return Object.hasOwn(icons, nav) ? icons[nav] : 'clone';
+}
+
+// A saved tab keeps the icon it was pinned with; a content page's follows the
+// list above instead, so tabs pinned earlier are right too.
+export function iconForSavedTab({ to, icon }: { to: string; icon: string }) {
+  const nav = to.split(/[/?#]/)[1] || '';
+  return Object.hasOwn(icons, nav) ? icons[nav] : icon;
+}
