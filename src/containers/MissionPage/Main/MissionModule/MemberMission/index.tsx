@@ -96,9 +96,13 @@ export default function MemberMission({ mission }: { mission: any }) {
 
   // a page that couldn't load tries again when they come back to it
   const stuck = !!error && !state;
+  function retry() {
+    // back to the loading picture, so the button never looks dead
+    setError('');
+    setTries((n) => n + 1);
+  }
   useEffect(() => {
     if (!stuck) return;
-    const retry = () => setTries((n) => n + 1);
     window.addEventListener('focus', retry);
     return () => window.removeEventListener('focus', retry);
   }, [stuck]);
@@ -110,7 +114,7 @@ export default function MemberMission({ mission }: { mission: any }) {
       <div role="alert" style={{ padding: '3rem 2rem', textAlign: 'center' }}>
         <p style={{ margin: '0 0 1.6rem', fontSize: '1.7rem' }}>{error}</p>
         <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: '1rem' }}>
-          <Button color="theme" variant="solid" onClick={() => setTries((n) => n + 1)}>
+          <Button color="theme" variant="solid" onClick={retry}>
             Try again
           </Button>
           <Button color="theme" variant="soft" onClick={() => navigate('/missions')}>

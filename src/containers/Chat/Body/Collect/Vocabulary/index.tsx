@@ -194,6 +194,7 @@ export default function Vocabulary({
       }
       const shouldTriggerStrikeAnimation = Boolean(
         word?.wordMasterBreak &&
+          !word?.missionWord &&
           word?.content &&
           word.content === text.current &&
           !word?.isNew &&
