@@ -28,6 +28,9 @@ export type PromoStep =
   | 'tour_finish'
   | 'play';
 
+const ENTRY_STEPS: string[] = ['sign_up', 'log_in'];
+const ACCOUNT_STEPS = [...ENTRY_STEPS, 'parent_asked'];
+
 interface Visit {
   door: string;
   from: string;
@@ -66,10 +69,10 @@ export function createPromoFunnel(
   }
 
   // once per document, before the app cleans the address
-  function arrive(isMember: boolean) {
+  function arrive(isMember: () => boolean) {
     const url = new URL(win.location.href);
     const story = storyFor(url);
-    if (story) count(() => land(story, isMember));
+    if (story) count(() => land(story, isMember()));
   }
 
   function land(story: PromoStory, isMember: boolean) {
@@ -97,6 +100,9 @@ export function createPromoFunnel(
     const key = story ?? lastArrival(visits);
     const visit = key ? visits[key] : undefined;
     if (!key || !visit?.arrived || visit.done.includes(name)) return;
+    // an account counts for someone who came without one, and only once
+    if (ACCOUNT_STEPS.includes(name) && !visit.done.includes('arrive_guest')) return;
+    if (ENTRY_STEPS.includes(name) && ENTRY_STEPS.some((step) => visit.done.includes(step))) return;
     visit.done.push(name);
     // where storage is blocked a reload would count again: don't count at all
     if (!save(visits)) return;
@@ -192,7 +198,7 @@ export function startPromoFunnel(api: string, isMember: () => boolean) {
         body
       })
     );
-    funnel.arrive(isMember());
+    funnel.arrive(isMember);
   });
 }
 

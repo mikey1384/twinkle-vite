@@ -34,7 +34,7 @@ function browser(store = new Map<string, string>()) {
   const app = (href: string, referrer: string, member = false, now?: () => number, human = true) => {
     const win = open(href, referrer);
     const funnel = createPromoFunnel(win, async (body) => void sent.push(JSON.parse(body)), now);
-    funnel.arrive(member);
+    funnel.arrive(() => member);
     if (human) touch(win);
     return { win, ...funnel };
   };
@@ -95,6 +95,17 @@ test('a shared tour link counts without a story, and an account belongs to the l
   const app = b.app(`${site}/chat/vocabulary?tour=word-battle`, '', false, () => 2000);
   app.event('login');
   assert.deepEqual(b.sent.at(-1), { story: 'word-battle', door: 'link', from: 'none', step: 'log_in' });
+});
+
+test('logging in again is not a new account, and signing up is counted without the log-in after it', () => {
+  const member = browser();
+  member.app(`${site}/grammarbles?tour=grammarbles`, '', true).event('login');
+  assert.deepEqual(member.steps(), ['arrive_member']);
+  const guest = browser();
+  const app = guest.app(`${site}/grammarbles?tour=grammarbles`, '');
+  app.event('sign_up');
+  app.event('login');
+  assert.deepEqual(guest.steps(), ['arrive_guest', 'sign_up']);
 });
 
 test('Alzebra counts as played at the first touch inside that game only', () => {

@@ -38,8 +38,8 @@ export function countReader(win, story, door, api) {
       // without storage only this page can be counted
     }
     // plain text needs no permission request first, so it survives leaving
-    win
-      .fetch(api, {
+    try {
+      win.fetch(api, {
         method: 'POST',
         keepalive: true,
         credentials: 'omit',
@@ -47,6 +47,9 @@ export function countReader(win, story, door, api) {
         body: JSON.stringify({ story, door, from: visit.from, step: 'read' })
       })
       .catch(() => {});
+    } catch {
+      // counting never breaks the story
+    }
   }
 
   function source() {
