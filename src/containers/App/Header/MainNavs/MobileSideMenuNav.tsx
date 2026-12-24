@@ -1,10 +1,7 @@
-import React, { useMemo } from 'react';
+import React from 'react';
 import TabIcon from './TabIcon';
 import { Color, desktopMinWidth, mobileMaxWidth } from '~/constants/css';
 import { css } from '@emotion/css';
-import { useRoleColor } from '~/theme/hooks/useRoleColor';
-import { useKeyContext } from '~/contexts';
-import { DEFAULT_PROFILE_THEME } from '~/constants/defaultValues';
 
 export default function MobileSideMenuNav({
   alert,
@@ -13,21 +10,6 @@ export default function MobileSideMenuNav({
   alert: boolean;
   onClick: () => void;
 }) {
-  const viewerTheme =
-    useKeyContext((v) => v.myState.profileTheme) || DEFAULT_PROFILE_THEME;
-  const alertRole = useRoleColor('alert', {
-    fallback: 'gold',
-    themeName: viewerTheme
-  });
-  const alertHue = useMemo(
-    () => alertRole.getColor() || Color.gold(),
-    [alertRole]
-  );
-  const highlightColor = useMemo(
-    () => (alert ? alertHue : Color.darkGray()),
-    [alert, alertHue]
-  );
-
   return (
     <div
       onClick={onClick}
@@ -49,18 +31,18 @@ export default function MobileSideMenuNav({
           line-height: 1;
         }
         > nav.active {
-          color: ${highlightColor}!important;
+          color: ${Color.darkGray()}!important;
           > svg {
-            color: ${highlightColor}!important;
+            color: ${Color.darkGray()}!important;
           }
         }
         @media (min-width: ${desktopMinWidth}) {
           &:hover {
             > nav {
               > svg {
-                color: ${highlightColor};
+                color: ${Color.darkGray()};
               }
-              color: ${highlightColor};
+              color: ${Color.darkGray()};
             }
           }
         }
@@ -77,7 +59,7 @@ export default function MobileSideMenuNav({
           }
           > nav.active {
             > svg {
-              color: ${highlightColor};
+              color: ${Color.darkGray()};
             }
           }
         }
@@ -86,8 +68,7 @@ export default function MobileSideMenuNav({
       <nav
         style={{
           display: 'flex',
-          alignItems: 'center',
-          ...(alert ? { color: alertHue } : {})
+          alignItems: 'center'
         }}
       >
         <TabIcon icon="bars" dot={!!alert} />

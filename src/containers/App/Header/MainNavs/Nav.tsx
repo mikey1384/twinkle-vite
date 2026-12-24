@@ -309,7 +309,7 @@ function Nav({
     /* the open tab stays white, so it never looks like a closed one */
     > a.active:focus-visible {
       background: ${Color.white()};
-      box-shadow: inset 0 0 0 2px ${hoverBorder};
+      box-shadow: inset 0 0 0 2px ${activeBorder};
     }
     @keyframes colorChange {
       0% {
