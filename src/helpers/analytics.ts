@@ -1,4 +1,5 @@
 import { getBasePageTitle } from '~/helpers/pageTitles';
+import { countPromoEvent } from '~/helpers/promoFunnel';
 import {
   createAnalyticsCommandGate,
   type AnalyticsCommand
@@ -242,6 +243,8 @@ export function trackEvent<K extends AnalyticsEventName>(
   name: K,
   ...args: EventPayload<K>
 ) {
+  // our own counts, also where Google Analytics is blocked
+  countPromoEvent(name);
   if (!analyticsAvailable()) return;
   const path = window.location.href || observedPath || '/';
   const payload = validateEvent(name, args[0]);

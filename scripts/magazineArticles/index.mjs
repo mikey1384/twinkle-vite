@@ -7,6 +7,7 @@ import alzebra from './alzebra.mjs';
 import grammarbles from './grammarbles.mjs';
 import wordBattle from './word-battle.mjs';
 import { art, css, esc, json, picture } from './page.mjs';
+import { visitScript } from './visit.mjs';
 
 export const SITE = 'https://www.twin-kle.com';
 export const articles = [alzebra, wordBattle, grammarbles];
@@ -102,6 +103,7 @@ ${t.parents.join ? `<div class="join"><a href="/parent">${esc(t.parents.join.but
 </main>
 <footer class="column"><a href="${reader}">${esc(t.issueLink)}</a></footer>
 <script>${article.script}</script>
+<script>${visitScript(article.slug, language)}</script>
 </body>
 </html>
 `;

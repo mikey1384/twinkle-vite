@@ -31,6 +31,7 @@ import { runOriginHandoffBootstrap } from './helpers/originHandoff';
 import { captureBuildLandingContext } from './helpers/buildReach';
 import { captureMagazineLanding } from './helpers/twinkleWorld';
 import { rememberPromo } from './helpers/promoArrival';
+import { startPromoFunnel } from './helpers/promoFunnel';
 import API_URL from './constants/URL';
 import { BrowserRouter } from 'react-router-dom';
 import { library } from '@fortawesome/fontawesome-svg-core';
@@ -533,6 +534,7 @@ library.add(
   // before the magazine's own capture, which cleans the address
   rememberPromo();
   captureMagazineLanding(API_URL, () => readAuthToken().token);
+  startPromoFunnel(API_URL, () => !!readAuthToken().token);
   // Creator Reach: remember the page this tab opened on and where it came
   // from, before any in-app navigation (helpers/buildReach.ts).
   captureBuildLandingContext();
