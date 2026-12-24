@@ -1,8 +1,8 @@
 import React from 'react';
 import Icon from '~/components/Icon';
 
-// The tab bar's own icons, on a 24 grid. A tab at rest is a grey outline; the
-// open one, or one with something new, is filled like a comic panel.
+// The tab bar's own icons, on a 24 grid. A tab at rest is a grey outline and
+// the open one is filled like a comic panel. Something new is a red dot only.
 type Part = [path: string, fill: string, kind?: 'line' | 'pole' | 'open' | 'bar' | 'chain'];
 interface Drawing {
   parts: Part[];
