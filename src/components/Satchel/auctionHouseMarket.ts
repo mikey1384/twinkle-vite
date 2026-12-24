@@ -198,7 +198,15 @@ const unresolvedTrades = new Map<string, string>();
 
 export function beginTradeRequest(
   userId: number,
-  action: 'ahbid' | 'ahbuy' | 'ahsell' | 'ahlist',
+  action:
+    | 'ahbid'
+    | 'ahbuy'
+    | 'ahsell'
+    | 'ahlist'
+    | 'sharebid'
+    | 'sharebuy'
+    | 'sharesell'
+    | 'sharelist',
   slug: string,
   quantity: number,
   price: number
