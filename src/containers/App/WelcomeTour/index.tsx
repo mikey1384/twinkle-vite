@@ -178,10 +178,15 @@ export default function WelcomeTourHost() {
     const params = new URLSearchParams(location.search);
     const key = params.get('tour');
     if (!key || !data) return;
+    const picked = params.get('guide');
     params.delete('tour');
+    params.delete('guide');
     const search = params.toString();
     navigate(`${location.pathname}${search ? `?${search}` : ''}${location.hash}`, { replace: true });
-    if (data.topics && Object.prototype.hasOwnProperty.call(data.topics, key)) startWelcomeTour({ topic: key });
+    if (data.topics && Object.prototype.hasOwnProperty.call(data.topics, key)) {
+      // picked at the door, before signing up (PromoWelcome)
+      startWelcomeTour({ topic: key, guide: picked === 'zero' || picked === 'ciel' ? picked : undefined });
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [data, location.search]);
 
@@ -189,6 +194,8 @@ export default function WelcomeTourHost() {
   // video), never over something running.
   useEffect(() => {
     if (!data?.banner.show || mode !== 'idle' || shownRecorded.current || blocked) return;
+    // a tour is about to open: the banner keeps its one showing for later
+    if (openRequest || new URLSearchParams(location.search).has('tour')) return;
     const ready = welcomeBannerReady({
       pathname: location.pathname,
       media: media.state,
@@ -200,7 +207,7 @@ export default function WelcomeTourHost() {
     setMode('banner');
     updateWelcomeTourState({ event: 'shown' }).catch(() => {});
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [data, mode, blocked, now, media, location.pathname]);
+  }, [data, mode, blocked, now, media, location.pathname, location.search, openRequest]);
 
   // Opened from the welcome card (its main button or a chapter chip) or the
   // starter chip. The opener's own source and order always win, even over an

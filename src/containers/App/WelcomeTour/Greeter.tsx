@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import Icon from '~/components/Icon';
 import zeroGreet from '~/assets/welcome/zero-greet.webp';
 import cielGreet from '~/assets/welcome/ciel-greet.webp';
@@ -28,17 +28,24 @@ export const GUIDE_PICTURE: Record<WelcomeTourGuide, string> = {
 export default function Greeter({
   line,
   pickLabel = 'Show me around',
+  focusOnOpen = false,
   onPick,
   onDecline
 }: {
   line: string;
   pickLabel?: string;
+  // when it is the page itself: a screen reader hears it, Tab starts here
+  focusOnOpen?: boolean;
   onPick: (guide: WelcomeTourGuide) => void;
   onDecline: () => void;
 }) {
+  const dialogRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (focusOnOpen) dialogRef.current?.focus({ preventScroll: true });
+  }, [focusOnOpen]);
   return (
     <div className={bottomDockClass} data-welcome-greeter="">
-      <div className={greeterWrapClass} role="dialog" aria-label="Welcome from Zero and Ciel">
+      <div ref={dialogRef} tabIndex={-1} className={greeterWrapClass} role="dialog" aria-label="Welcome from Zero and Ciel">
         <img className={spriteClass} data-side="left" src={zeroGreet} alt="Zero" />
         <img className={spriteClass} data-side="right" src={cielGreet} alt="Ciel" />
         <div className={boxClass}>
