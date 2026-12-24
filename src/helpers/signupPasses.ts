@@ -72,6 +72,7 @@ export interface StoredGuardianConsent {
   birthMonth: number;
   // YYYY-MM-DD, from the website's sign-up form
   birthDate?: string;
+  asStudent?: boolean;
 }
 
 const CONSENT_KEY = 'twinkle-signup-guardian-consent';

@@ -52,7 +52,7 @@ export const CONSENT_TEXT: Record<'ko' | 'en', ConsentText> = {
     intro:
       '만 14세 미만은 보호자님이 동의하셔야 가입할 수 있습니다. 자녀분이 보호자 이메일로 이 주소를 입력했습니다.',
     from: {
-      direct: () => '자녀분이 트윈클닷컴(twin-kle.com)에서 직접 신청했습니다.',
+      direct: () => '자녀분이 트윈클닷컴 웹사이트에서 직접 신청했습니다.',
       guest: (inviter) =>
         `트윈클닷컴 회원 ${inviter} 님이 저희 앱의 비공개 방에서 자녀분과 함께 논 뒤 초대했습니다.`,
       minecraft: (inviter, minecraftName) =>
@@ -74,7 +74,7 @@ export const CONSENT_TEXT: Record<'ko' | 'en', ConsentText> = {
         '수집하는 정보',
         fromApp
           ? '자녀분이 입력한 이름, 정한 아이디, 태어난 연월, 이용 기록입니다. 자녀분이 직접 추가하지 않는 한 이메일 주소는 받지 않습니다.'
-          : '자녀분의 이름, 아이디, 이메일 주소, 생년월일, 이용 기록(글, 채팅, 게임 등)입니다.'
+          : '자녀분의 이름, 아이디, 이메일 주소, 생년월일, 글과 채팅, 게임 등의 이용 기록입니다.'
       ],
       [
         '사용하는 이유',

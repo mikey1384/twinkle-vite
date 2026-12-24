@@ -16,9 +16,10 @@ export function appAddressIntentPath(pathname: string, search: string, hash = ''
 // The checkout pages (the owner's /build/<id>/domain and the parent's
 // /domain/parent) have their own header with the Twinkle logo and the way
 // back, so the site's header (top on desktop, bottom nav on phones) is
-// hidden there: no second logo, no nav over the checkout's buttons.
+// hidden there: no second logo, no nav over the checkout's buttons. The same
+// goes for a guardian's approval of a sign-up (/signup/guardian).
 export function isCheckoutPagePath(pathname: string) {
-  return /^\/build\/\d+\/domain\/?$/.test(String(pathname || '')) || /^\/(?:domain|app-secrets)\/parent\/?$/.test(String(pathname || '')) || /^\/domains\/manage\/?$/.test(String(pathname || ''));
+  return /^\/build\/\d+\/domain\/?$/.test(String(pathname || '')) || /^\/(?:domain|app-secrets)\/parent\/?$/.test(String(pathname || '')) || /^\/(?:domains\/manage|signup\/guardian)\/?$/.test(String(pathname || ''));
 }
 
 export function isShowcasePagePath(pathname: string) {
