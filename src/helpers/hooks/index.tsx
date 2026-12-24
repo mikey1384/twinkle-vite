@@ -199,7 +199,7 @@ export function useContentState({
             ...defaultContentState,
             ...state,
             // an account that is gone sends null: a card without a name, not a crash
-            uploader: state.uploader || defaultContentState.uploader
+            uploader: state.uploader || undefined
           }
         : defaultContentState,
     [state]
