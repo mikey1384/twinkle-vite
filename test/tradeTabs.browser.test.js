@@ -32,6 +32,7 @@ const requestHelpers = {
   cancelAuctionHouseBuyOrder: async (id) => { s.cancels.push(id); await wait(); s.orders = s.orders.filter((o) => o.id !== id); return { coins: s.coins, refundedCoins: 1000 }; },
   loadAuctionHouseProjectShares: async () => { const myCoins = s.coins; await wait(); if (s.slowLoad) await new Promise((r) => setTimeout(r, s.slowLoad)); return JSON.parse(JSON.stringify({ myCoins, minDistinctPlayers: 5, listings: [...s.lots, ...(s.staleLots || [])], myListings: [], myBids: s.bids, myHoldings: s.holdings })); },
   buyAuctionHouseProjectShares: async (a) => { s.buys.push(a); await wait(); if (s.soldFirst) { s.lots = s.lots.filter((x) => x.id !== a.listingId); throw known('Someone else just bought these shares.', 409); } const l = s.lots.find((x) => x.id === a.listingId); s.lots = s.lots.filter((x) => x !== l); s.coins -= l.totalPriceCoins; return { buyerCoins: s.coins }; },
+  listAuctionHouseProjectShares: async () => { await new Promise((r) => setTimeout(r, 600)); return {}; },
   createAuctionHouseProjectShareBid: async (a) => {
     s.bidRequests.push(a); await wait();
     if (s.refuse) throw known('That offer is not allowed.', 400);
@@ -223,6 +224,38 @@ test('Project Shares: selling follows the newest offer, not the one from when th
   assert.deepEqual(page.errors, []);
 });
 
+test('Project Shares: Sell now says why it is blocked, offers the other app, and locks the picker mid-trade', { timeout: 40000 }, async (t) => {
+  const page = await open(t, 'project_shares');
+  await page.evaluate(() => {
+    const app = (buildId, title, price) => ({ buildId, title, shares: 5, isFounder: false, founderFloorShares: 0, escrowedShares: 0, availableShares: 5, eligibleToList: true, ineligibleReasons: [], bestBidUnitPriceCoins: price, bestBidShares: 5 });
+    window.server.holdings = [app(4, 'Fish Shop', 9), app(5, 'Moon Base', 7)];
+  });
+  await button(page, 'Refresh').click();
+  await button(page, /^Someone wants your shares/).click();
+  await page.evaluate(() => { window.server.holdings[0].availableShares = 0; });
+  await page.waitForFunction(() => [...document.querySelectorAll('button')].some((b) => /^(Refresh|Up to date)$/.test(b.textContent.trim()) && !b.disabled));
+  await page.evaluate(() => [...document.querySelectorAll('button')].find((b) => /^(Refresh|Up to date)$/.test(b.textContent.trim())).click());
+  await page.getByText('You have no shares of this app free to sell right now.').waitFor();
+  await button(page, 'Fish Shop').click();
+  await page.getByText('Moon Base').last().click();
+  const sell = button(page, 'Sell now').last();
+  await page.getByText('Sell now · Moon Base').waitFor();
+  assert.equal(await sell.isEnabled(), true);
+
+  // While a trade is being answered, the app can't be changed.
+  await button(page, 'Cancel').last().click();
+  await page.evaluate(() => { window.server.holdings[0].availableShares = 5; });
+  await button(page, /^(Refresh|Up to date)$/).click();
+  await button(page, /^Someone wants your shares.*Fish Shop/).waitFor();
+  await button(page, 'Sell my shares').click();
+  const picker = page.getByRole('group', { name: 'Project' }).getByRole('button');
+  assert.equal(await picker.isEnabled(), true);
+  await button(page, 'Put up for sale').click();
+  await page.waitForFunction(() => document.querySelector('[role=group][aria-label=Project] button')?.disabled);
+  await page.getByTestId('ah-receipt').getByText('Up for sale').waitFor();
+  assert.deepEqual(page.errors, []);
+});
+
 test('Project Shares: a slow refresh never puts back old Coins or a bought lot', { timeout: 40000 }, async (t) => {
   const page = await open(t, 'project_shares');
   await button(page, /^Sky Garden/).waitFor();
@@ -242,6 +275,9 @@ test('Project Shares: a slow refresh never puts back old Coins or a bought lot',
   await button(page, 'Refresh').waitFor();
   assert.equal(await receipt.getAttribute('data-first'), 'yes');
   assert.equal(await button(page, /^Sky Garden/).count(), 0);
+  await button(page, 'Done').click();
+  await receipt.waitFor({ state: 'detached' });
+  assert.equal(await button(page, /^Sky Garden/).count(), 0, 'nor after Done');
   assert.deepEqual(page.errors, []);
 });
 

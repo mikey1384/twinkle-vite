@@ -132,6 +132,7 @@ function ProjectPicker({
       <span>Project</span>
       <DropdownButton
         stretch
+        disabled={disabled}
         icon=""
         text={selected?.title || 'Choose a project'}
         trailingIcon="chevron-down"
@@ -220,6 +221,7 @@ export default function ProjectSharesAuctionTab({
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
   const [refreshed, setRefreshed] = useState(false);
+  const [boughtLotIds, setBoughtLotIds] = useState<number[]>([]);
   const [openLotId, setOpenLotId] = useState<number | null>(null);
   const [howOpen, setHowOpen] = useState(false);
   // Each answer shows where the tap happened: on the lot, by the member's own
@@ -268,6 +270,8 @@ export default function ProjectSharesAuctionTab({
 
   function syncCoins(coins?: number) {
     if (typeof coins === 'number' && Number.isFinite(coins)) {
+      // A refresh that starts before the next render must compare against this.
+      coinsRef.current = coins;
       onCoinsSynced?.(coins);
       void applyCanonicalCoinsAndReconcile({
         coins,
@@ -429,12 +433,7 @@ export default function ProjectSharesAuctionTab({
         });
         syncCoins(res?.buyerCoins);
         // The server confirmed the sale: the receipt takes this lot's place.
-        setData((current) =>
-          current && {
-            ...current,
-            listings: (current.listings || []).filter((l) => l.id !== lot.id)
-          }
-        );
+        setBoughtLotIds((ids) => [...ids, lot.id]);
         return res;
       },
       receiptFor: () => ({
@@ -639,9 +638,9 @@ export default function ProjectSharesAuctionTab({
     selectedHolding?.eligibleToList &&
     !checkFailed(selectedHolding) &&
     selectedHolding.availableShares > 0;
-  // A bought lot shows only its receipt, even if a slow list still has it.
+  // A bought lot never comes back, even if a slow list still has it.
   const listings = (data?.listings || []).filter(
-    (l) => receipt?.place !== `lot:${l.id}`
+    (l) => !boughtLotIds.includes(l.id)
   );
   const myBids = data?.myBids || [];
   const myListings = data?.myListings || [];
@@ -1357,12 +1356,14 @@ export default function ProjectSharesAuctionTab({
             {errorAt('sell', sellBidModalError)}
             {!canSellNow && !busyKey && (
               <p className="calc-note" role="status">
-                No one is asking for these shares right now.
+                {sellBidHolding.bestBidShares && !sellBidHolding.availableShares
+                  ? 'You have no shares of this app free to sell right now.'
+                  : 'No one is asking for these shares right now.'}
               </p>
             )}
-            {sellableBidHoldings.length > 1 && (
+            {sellableBidHoldings.length > (canSellNow ? 1 : 0) && (
               <ProjectPicker
-                  disabled={Boolean(busyKey)}
+                disabled={Boolean(busyKey)}
                 showBids
                 holdings={sellableBidHoldings}
                 selected={sellBidHolding}
