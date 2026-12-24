@@ -414,7 +414,7 @@ test('Action-first Trade detail layout: Buy/Sell above Market Data, 1-line empty
 
   assert.ok(headerIdx > 0, 'Header section present');
   assert.ok(snapshotIdx > headerIdx, '1-line snapshot follows header');
-  assert.equal(ahPanelSrc.match(/<TradeFold\b/g)?.length, 4, 'recipes, history, orders and sources stay one tap away');
+  assert.equal(ahPanelSrc.match(/<TradeFold\b/g)?.length, 5, 'recipes, history, orders, sources and AI Card prices stay one tap away');
   assert.ok(actionIdx > snapshotIdx, 'Buy/Sell Action Card follows snapshot');
   assert.ok(buyCtaIdx > actionIdx, 'Primary Buy CTA inside Action Card');
   assert.ok(

@@ -50,7 +50,8 @@ test('ProjectSharesAuctionTab removes dead-end Enable Project Shares copy and sh
   const src = fs.readFileSync(AUCTION_TAB_PATH, 'utf8');
   assert.doesNotMatch(src, /enable Project Shares/i);
   assert.match(src, /Publish an app in Build Studio/);
-  assert.match(src, /Needs \$\{minPlayers\}\+ players/);
+  // The server writes the reason (including the player minimum); show it.
+  assert.match(src, /return holding\.ineligibleReasons\[0\]/);
   assert.match(src, /selectedHolding\.ineligibleReasons\.map/);
 });
 

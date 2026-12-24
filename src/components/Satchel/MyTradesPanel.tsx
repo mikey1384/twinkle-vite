@@ -10,6 +10,7 @@ import {
   describeSettledTrades,
   loadSettledTradeActivity
 } from './auctionHouseActivity';
+import TradeFold from './TradeFold';
 import { useRevealOnChange } from './useRevealOnChange';
 import { prettifyItemSlug } from './auctionHouseMarket';
 import { getSatchelIconUri, getSatchelRarityLightMeta } from './itemArt';
@@ -95,6 +96,9 @@ export default function MyTradesPanel({
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [cancellingId, setCancellingId] = useState<number | null>(null);
+  const [finishedOpen, setFinishedOpen] = useState(false);
+  const [pastOpen, setPastOpen] = useState(false);
+  const [showAllCards, setShowAllCards] = useState(false);
   const [cancellingBidId, setCancellingBidId] = useState<number | null>(null);
   const [itemMetaBySlug, setItemMetaBySlug] = useState<
     Record<string, ItemMeta>
@@ -130,7 +134,9 @@ export default function MyTradesPanel({
       const { activity: ahRes, refundedCoins, reclaimedItems } = settled;
       setActivity(ahRes);
       setMyCardsListed(Array.isArray(listedRes?.cards) ? listedRes.cards : []);
-      setMyCardBids(Array.isArray(outgoingRes?.offers) ? outgoingRes.offers : []);
+      setMyCardBids(
+        Array.isArray(outgoingRes?.offers) ? outgoingRes.offers : []
+      );
       setIncomingCardOffers(
         Array.isArray(incomingRes?.offers) ? incomingRes.offers : []
       );
@@ -263,11 +269,124 @@ export default function MyTradesPanel({
   const closedBuyOrders = buyOrders
     .filter((o) => o.status !== 'active')
     .slice(0, 8);
+  const openCount = activeListings.length + activeBuyOrders.length;
+  const cancelling = cancellingId !== null || cancellingBidId !== null;
   const maxBidSlots = activity?.maxActiveBuyOrders ?? 20;
   const coinsHeld = activeBuyOrders.reduce(
     (sum, o) => sum + (Number(o.escrowedCoins) || 0),
     0
   );
+
+  const renderBuyOrder = (order: AuctionHouseBuyOrder) => {
+    const item = itemMetaFor(order.itemSlug);
+    const meta = getSatchelRarityLightMeta(item.rarity as any);
+    const isActive = order.status === 'active';
+    const isCancelling = cancellingBidId === order.id;
+    return (
+      <div
+        key={order.id}
+        className={listingRowCls}
+        style={isActive ? undefined : { opacity: 0.72 }}
+      >
+        <div
+          className="icon-box"
+          style={{ background: meta.bg, borderColor: meta.border }}
+        >
+          <img
+            src={getSatchelIconUri(item.iconKey)}
+            alt=""
+            className="icon-img"
+          />
+        </div>
+        <div className="row-info">
+          <div className="row-name">
+            {isActive && 'Buying '}
+            {onBrowseMarket ? (
+              <button
+                type="button"
+                className={linkBtnCls}
+                onClick={() => onBrowseMarket(order.itemSlug)}
+              >
+                {item.name}
+              </button>
+            ) : (
+              item.name
+            )}
+            {!isActive && (
+              <span className={statusChipCls}>
+                {BUY_ORDER_STATUS_LABEL[order.status]}
+              </span>
+            )}
+          </div>
+          <div className="row-meta">
+            <span className="meta-part">{buyOrderQuantityLabel(order)}</span>
+            <strong className="meta-part">
+              {addCommasToNumber(order.unitPrice)} Coins each
+            </strong>
+            {isActive ? (
+              <>
+                <span className="meta-part">
+                  {addCommasToNumber(order.escrowedCoins)} held
+                </span>
+                <span className="meta-time">
+                  {formatTimeRemaining(order.expiresAt)}
+                </span>
+              </>
+            ) : (
+              <span className="meta-time">
+                {formatShortDate(order.updatedAt)}
+              </span>
+            )}
+          </div>
+        </div>
+        {isActive && (
+          <button
+            type="button"
+            className={cancelBtnCls}
+            disabled={cancelling}
+            onClick={() => void handleCancelBuyOrder(order.id, item.name)}
+          >
+            <Icon
+              icon={isCancelling ? 'spinner' : 'xmark'}
+              spin={isCancelling}
+            />
+            <span>{isCancelling ? 'Refunding...' : 'Cancel'}</span>
+          </button>
+        )}
+      </div>
+    );
+  };
+
+  // Offers waiting for an answer come first.
+  const cardRows = [
+    ...incomingCardOffers.map((offer: any) => ({
+      key: `in:${offer.id}`,
+      cardId: Number(offer.cardId),
+      label: 'Offer for you',
+      incoming: true,
+      word: offer.card?.word || `Card #${offer.cardId}`,
+      price: `${addCommasToNumber(offer.price)} Coins`
+    })),
+    ...myCardsListed.map((card: any) => ({
+      key: `sale:${card.id}`,
+      cardId: Number(card.id),
+      label: 'For sale',
+      incoming: false,
+      word: card.word || `Card #${card.id}`,
+      price: card.askPrice
+        ? `${addCommasToNumber(card.askPrice)} Coins`
+        : 'Listed'
+    })),
+    ...myCardBids.map((offer: any) => ({
+      key: `out:${offer.id}`,
+      cardId: Number(offer.cardId),
+      label: 'Your offer',
+      incoming: false,
+      word: offer.card?.word || `Card #${offer.cardId}`,
+      price: `${addCommasToNumber(offer.price)} Coins`
+    }))
+  ];
+  const shownCardRows = showAllCards ? cardRows : cardRows.slice(0, 6);
 
   return (
     <div className={rootCls}>
@@ -290,17 +409,16 @@ export default function MyTradesPanel({
             </button>
           </div>
         )}
-
       </div>
 
-      {/* 1. Active Material Listings */}
       <section className={cardCls}>
         <div className={cardHeadCls}>
           <div>
-            <h3>Active Material Listings</h3>
+            <h3>Open now</h3>
             <p>
-              {activeListings.length} of {maxSlots} slots used · Cancel anytime
-              with 0 fee
+              {openCount === 0
+                ? 'Nothing waiting to sell or buy'
+                : 'Cancel any time for free'}
             </p>
           </div>
           <button
@@ -309,289 +427,124 @@ export default function MyTradesPanel({
             onClick={onGoSellMaterial}
           >
             <Icon icon="tag" />
-            <span>List Material</span>
+            <span>Sell a material</span>
           </button>
         </div>
-
-        {activeListings.length === 0 ? (
-          <div className={emptyBoxCls}>
-            You have no active material listings right now.
-          </div>
-        ) : (
-          <div className={listCls}>
-            {activeListings.map((listing) => {
-              const meta = getSatchelRarityLightMeta(listing.rarity);
-              const isCancelling = cancellingId === listing.id;
-              return (
-                <div key={listing.id} className={listingRowCls}>
-                  <div
-                    className="icon-box"
-                    style={{ background: meta.bg, borderColor: meta.border }}
-                  >
-                    <img
-                      src={getSatchelIconUri(listing.iconKey)}
-                      alt=""
-                      className="icon-img"
-                    />
-                  </div>
-                  <div className="row-info">
-                    <div className="row-name">{listing.itemName}</div>
-                    <div className="row-meta">
-                      <span className="meta-part">
-                        {listing.quantityRemaining} of {listing.quantityTotal}{' '}
-                        left
-                      </span>
-                      <strong className="meta-part">
-                        {addCommasToNumber(listing.unitPriceCoins)} Coins/ea
-                      </strong>
-                      <span className="meta-time">
-                        {formatTimeRemaining(listing.expiresAt)}
-                      </span>
+        {openCount > 0 && (
+          <>
+            <div className={listCls}>
+              {activeListings.map((listing) => {
+                const meta = getSatchelRarityLightMeta(listing.rarity);
+                const isCancelling = cancellingId === listing.id;
+                return (
+                  <div key={listing.id} className={listingRowCls}>
+                    <div
+                      className="icon-box"
+                      style={{ background: meta.bg, borderColor: meta.border }}
+                    >
+                      <img
+                        src={getSatchelIconUri(listing.iconKey)}
+                        alt=""
+                        className="icon-img"
+                      />
                     </div>
-                  </div>
-                  <button
-                    type="button"
-                    className={dangerOutlineBtnCls}
-                    disabled={cancellingId !== null}
-                    onClick={() =>
-                      void handleCancelListing(listing.id, listing.itemName)
-                    }
-                  >
-                    <Icon
-                      icon={isCancelling ? 'spinner' : 'xmark'}
-                      spin={isCancelling}
-                    />
-                    <span>{isCancelling ? 'Cancelling...' : 'Cancel'}</span>
-                  </button>
-                </div>
-              );
-            })}
-          </div>
-        )}
-      </section>
-
-      {/* 2. Material Buy Orders (bids) */}
-      <section className={cardCls}>
-        <div className={cardHeadCls}>
-          <div>
-            <h3>Your Buy Orders</h3>
-            <p>
-              {activeBuyOrders.length} of {maxBidSlots} open
-              {coinsHeld > 0
-                ? ` · ${addCommasToNumber(coinsHeld)} Coins held`
-                : ''}{' '}
-              · Cancel anytime for a full refund
-            </p>
-          </div>
-        </div>
-
-        {buyOrders.length === 0 ? (
-          <div className={emptyBoxCls}>
-            No buy orders yet. Post one from any material in the Auction House
-            and sellers can fill it instantly.
-          </div>
-        ) : (
-          <div className={listCls}>
-            {[...activeBuyOrders, ...closedBuyOrders].map((order) => {
-              const item = itemMetaFor(order.itemSlug);
-              const meta = getSatchelRarityLightMeta(item.rarity as any);
-              const isActive = order.status === 'active';
-              const isCancelling = cancellingBidId === order.id;
-              return (
-                <div
-                  key={order.id}
-                  className={listingRowCls}
-                  style={isActive ? undefined : { opacity: 0.72 }}
-                >
-                  <div
-                    className="icon-box"
-                    style={{ background: meta.bg, borderColor: meta.border }}
-                  >
-                    <img
-                      src={getSatchelIconUri(item.iconKey)}
-                      alt=""
-                      className="icon-img"
-                    />
-                  </div>
-                  <div className="row-info">
-                    <div className="row-name">
-                      {onBrowseMarket ? (
-                        <button
-                          type="button"
-                          className={linkBtnCls}
-                          onClick={() => onBrowseMarket(order.itemSlug)}
-                        >
-                          {item.name}
-                        </button>
-                      ) : (
-                        item.name
-                      )}
-                      {!isActive && (
-                        <span className={statusChipCls}>
-                          {BUY_ORDER_STATUS_LABEL[order.status]}
+                    <div className="row-info">
+                      <div className="row-name">Selling {listing.itemName}</div>
+                      <div className="row-meta">
+                        <span className="meta-part">
+                          {listing.quantityRemaining} of {listing.quantityTotal}{' '}
+                          left
                         </span>
-                      )}
-                    </div>
-                    <div className="row-meta">
-                      <span className="meta-part">
-                        {buyOrderQuantityLabel(order)}
-                      </span>
-                      <strong className="meta-part">
-                        {addCommasToNumber(order.unitPrice)} Coins/ea
-                      </strong>
-                      {isActive ? (
-                        <>
-                          <span className="meta-part">
-                            {addCommasToNumber(order.escrowedCoins)} held
-                          </span>
-                          <span className="meta-time">
-                            {formatTimeRemaining(order.expiresAt)}
-                          </span>
-                        </>
-                      ) : (
+                        <strong className="meta-part">
+                          {addCommasToNumber(listing.unitPriceCoins)} Coins each
+                        </strong>
                         <span className="meta-time">
-                          {formatShortDate(order.updatedAt)}
+                          {formatTimeRemaining(listing.expiresAt)}
                         </span>
-                      )}
+                      </div>
                     </div>
-                  </div>
-                  {isActive && (
                     <button
                       type="button"
-                      className={dangerOutlineBtnCls}
-                      disabled={cancellingBidId !== null}
+                      className={cancelBtnCls}
+                      disabled={cancelling}
                       onClick={() =>
-                        void handleCancelBuyOrder(order.id, item.name)
+                        void handleCancelListing(listing.id, listing.itemName)
                       }
                     >
                       <Icon
                         icon={isCancelling ? 'spinner' : 'xmark'}
                         spin={isCancelling}
                       />
-                      <span>
-                        {isCancelling ? 'Refunding...' : 'Cancel & Refund'}
-                      </span>
+                      <span>{isCancelling ? 'Cancelling...' : 'Cancel'}</span>
                     </button>
-                  )}
-                </div>
-              );
-            })}
-          </div>
+                  </div>
+                );
+              })}
+              {activeBuyOrders.map(renderBuyOrder)}
+            </div>
+            <p className={slotsCls}>
+              {coinsHeld > 0 &&
+                `${addCommasToNumber(coinsHeld)} Coins set aside · `}
+              Selling {activeListings.length} of {maxSlots} · Buying{' '}
+              {activeBuyOrders.length} of {maxBidSlots}
+            </p>
+          </>
         )}
       </section>
 
-      {/* 3. AI Card Listings & Offers (Canonical AI Card Marketplace) */}
       <section className={cardCls}>
         <div className={cardHeadCls}>
           <div>
-            <h3>AI Card Listings &amp; Offers</h3>
+            <h3>AI Cards</h3>
             <p>
-              Tap any card to accept an offer, adjust your listing, or cancel a
-              bid
+              {cardRows.length === 0
+                ? 'No cards for sale and no offers right now'
+                : 'Tap a card to accept an offer or make a change'}
             </p>
           </div>
         </div>
-
-        {myCardsListed.length === 0 &&
-        incomingCardOffers.length === 0 &&
-        myCardBids.length === 0 ? (
-          <div className={emptyBoxCls}>
-            No active AI Card listings or bids right now.
-          </div>
-        ) : (
-          <div className={aiCardSummaryGridCls}>
-            <div className={subListBoxCls}>
-              <div className="sub-head">
-                <span>Your Listed Cards ({myCardsListed.length})</span>
-              </div>
-              {myCardsListed.length === 0 ? (
-                <div className="sub-empty">None listed</div>
-              ) : (
-                myCardsListed.slice(0, 6).map((card: any) => (
-                  <button
-                    key={card.id}
-                    type="button"
-                    className={miniActionRowCls}
-                    onClick={() => onInspectCard(Number(card.id))}
-                  >
-                    <span className="mini-title">
-                      {card.word || `Card #${card.id}`}
-                    </span>
-                    <span className="mini-price">
-                      {card.askPrice
-                        ? `${addCommasToNumber(card.askPrice)} Coins`
-                        : 'Listed'}
-                    </span>
-                  </button>
-                ))
-              )}
-            </div>
-
-            <div className={subListBoxCls}>
-              <div className="sub-head">
-                <span>Incoming Offers ({incomingCardOffers.length})</span>
-              </div>
-              {incomingCardOffers.length === 0 ? (
-                <div className="sub-empty">No incoming offers</div>
-              ) : (
-                incomingCardOffers.slice(0, 6).map((offer: any) => (
-                  <button
-                    key={offer.id}
-                    type="button"
-                    className={miniActionRowCls}
-                    onClick={() => onInspectCard(Number(offer.cardId))}
-                  >
-                    <span className="mini-title">
-                      {offer.card?.word || `Card #${offer.cardId}`}
-                    </span>
-                    <span className="mini-price incoming">
-                      {addCommasToNumber(offer.price)} Coins
-                    </span>
-                  </button>
-                ))
-              )}
-            </div>
-
-            <div className={subListBoxCls}>
-              <div className="sub-head">
-                <span>Your Open Bids ({myCardBids.length})</span>
-              </div>
-              {myCardBids.length === 0 ? (
-                <div className="sub-empty">No outgoing bids</div>
-              ) : (
-                myCardBids.slice(0, 6).map((offer: any) => (
-                  <button
-                    key={offer.id}
-                    type="button"
-                    className={miniActionRowCls}
-                    onClick={() => onInspectCard(Number(offer.cardId))}
-                  >
-                    <span className="mini-title">
-                      {offer.card?.word || `Card #${offer.cardId}`}
-                    </span>
-                    <span className="mini-price">
-                      {addCommasToNumber(offer.price)} Coins
-                    </span>
-                  </button>
-                ))
-              )}
-            </div>
+        {cardRows.length > 0 && (
+          <div className={listCls}>
+            {shownCardRows.map((row) => (
+              <button
+                key={row.key}
+                type="button"
+                className={cardRowCls}
+                onClick={() => onInspectCard(row.cardId)}
+              >
+                <span className="card-copy">
+                  <small className={row.incoming ? 'is-incoming' : undefined}>
+                    {row.label}
+                  </small>
+                  <strong>{row.word}</strong>
+                </span>
+                <span className="card-price">{row.price}</span>
+                <Icon icon="chevron-right" />
+              </button>
+            ))}
+            {cardRows.length > 6 && (
+              <button
+                type="button"
+                className={secondaryBtnCls}
+                aria-expanded={showAllCards}
+                onClick={() => setShowAllCards((all) => !all)}
+              >
+                {showAllCards ? 'Show fewer' : `Show all ${cardRows.length}`}
+              </button>
+            )}
           </div>
         )}
       </section>
 
-      {/* 4. Recent Material Trades */}
-      <section className={cardCls}>
-        <div className={cardHeadCls}>
-          <div>
-            <h3>Recent Material Trades</h3>
-            <p>Completed buys, sales, and filled buy orders</p>
-          </div>
-        </div>
-
+      <TradeFold
+        title="Past trades"
+        summary={recentTrades.length || 'None yet'}
+        open={pastOpen}
+        onToggle={() => setPastOpen((open) => !open)}
+      >
         {recentTrades.length === 0 ? (
           <div className={emptyBoxCls}>
-            Your completed Auction House material trades will appear here.
+            Things you buy and sell will show up here.
           </div>
         ) : (
           <div className={listCls}>
@@ -629,7 +582,7 @@ export default function MyTradesPanel({
                     </div>
                     <div className="row-meta">
                       <span>
-                        {addCommasToNumber(trade.unitPriceCoins)} Coins/ea
+                        {addCommasToNumber(trade.unitPriceCoins)} Coins each
                       </span>
                       <span className="meta-part">
                         {isBuy ? 'from' : 'to'} {trade.counterpartyUsername}
@@ -654,7 +607,18 @@ export default function MyTradesPanel({
             })}
           </div>
         )}
-      </section>
+      </TradeFold>
+
+      {closedBuyOrders.length > 0 && (
+        <TradeFold
+          title="Finished buy orders"
+          summary={closedBuyOrders.length}
+          open={finishedOpen}
+          onToggle={() => setFinishedOpen((open) => !open)}
+        >
+          <div className={listCls}>{closedBuyOrders.map(renderBuyOrder)}</div>
+        </TradeFold>
+      )}
     </div>
   );
 }
@@ -667,7 +631,9 @@ const rootCls = css`
 `;
 
 const linkBtnCls = css`
-  padding: 0;
+  /* A full-size tap target without making the row taller. */
+  padding: 14px 0;
+  margin: -14px 0;
   border: none;
   background: none;
   font: inherit;
@@ -729,6 +695,58 @@ const cardHeadCls = css`
   }
 `;
 
+const slotsCls = css`
+  margin: 0;
+  font-size: 13px;
+  color: #64748b;
+`;
+
+const cardRowCls = css`
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 56px;
+  padding: 8px 12px;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  background: #f8fafc;
+  color: #0f172a;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  .card-copy {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  small {
+    display: block;
+    font-size: 12.5px;
+    color: #64748b;
+    &.is-incoming {
+      font-weight: 700;
+      color: #15803d;
+    }
+  }
+  strong,
+  .card-price {
+    font-size: 14px;
+  }
+  .card-price {
+    flex-shrink: 0;
+    font-weight: 700;
+  }
+  > svg {
+    font-size: 12px;
+    color: #64748b;
+  }
+  &:focus-visible {
+    outline: 2px solid #2563eb;
+    outline-offset: 2px;
+  }
+`;
+
 const listCls = css`
   display: flex;
   flex-direction: column;
@@ -743,7 +761,6 @@ const listingRowCls = css`
   border-radius: 10px;
   background: #f8fafc;
   border: 1px solid #e2e8f0;
-  flex-wrap: wrap;
   .icon-box {
     width: 42px;
     height: 42px;
@@ -760,7 +777,7 @@ const listingRowCls = css`
     image-rendering: pixelated;
   }
   .row-info {
-    flex: 1 1 200px;
+    flex: 1 1 auto;
     min-width: 0;
   }
   .row-name {
@@ -779,7 +796,8 @@ const listingRowCls = css`
     font-variant-numeric: tabular-nums;
   }
   .meta-part {
-    white-space: nowrap;
+    min-width: 0;
+    overflow-wrap: anywhere;
   }
   .meta-time {
     white-space: nowrap;
@@ -847,72 +865,6 @@ const tradeRowCls = css`
   }
 `;
 
-const aiCardSummaryGridCls = css`
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 0.9rem;
-  @media (max-width: 820px) {
-    grid-template-columns: minmax(0, 1fr);
-  }
-`;
-
-const subListBoxCls = css`
-  background: #f8fafc;
-  border: 1px solid #e2e8f0;
-  border-radius: 10px;
-  padding: 0.85rem;
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-  min-width: 0;
-  .sub-head {
-    font-size: 13px;
-    font-weight: 800;
-    color: #334155;
-  }
-  .sub-empty {
-    font-size: 13px;
-    color: #64748b;
-    padding: 4px 0;
-  }
-`;
-
-const miniActionRowCls = css`
-  width: 100%;
-  min-height: 44px;
-  padding: 6px 10px;
-  border-radius: 8px;
-  border: 1px solid #e2e8f0;
-  background: #ffffff;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  cursor: pointer;
-  text-align: left;
-  &:hover {
-    border-color: #2563eb;
-  }
-  .mini-title {
-    font-size: 14px;
-    font-weight: 700;
-    color: #0f172a;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  .mini-price {
-    font-size: 13px;
-    font-weight: 700;
-    color: #1d4ed8;
-    flex-shrink: 0;
-    font-variant-numeric: tabular-nums;
-  }
-  .mini-price.incoming {
-    color: #15803d;
-  }
-`;
-
 const primaryBtnCls = css`
   display: inline-flex;
   align-items: center;
@@ -953,7 +905,7 @@ const secondaryBtnCls = css`
   }
 `;
 
-const dangerOutlineBtnCls = css`
+const cancelBtnCls = css`
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -961,19 +913,16 @@ const dangerOutlineBtnCls = css`
   min-height: 44px;
   padding: 0 14px;
   border-radius: 10px;
-  border: 1px solid #fca5a5;
+  border: 1px solid #cbd5e1;
   background: #ffffff;
-  color: #b91c1c;
+  color: #334155;
   font-size: 14px;
   font-weight: 700;
   cursor: pointer;
   flex-shrink: 0;
-  @media (max-width: 600px) {
-    width: 100%;
-  }
   &:hover:not(:disabled) {
-    background: #fef2f2;
-    border-color: #ef4444;
+    background: #f8fafc;
+    border-color: #94a3b8;
   }
   &:disabled {
     opacity: 0.5;

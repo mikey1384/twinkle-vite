@@ -14,6 +14,10 @@ import MarketPriceGuide from '~/components/Market/MarketPriceGuide';
 import MarketSparkline from '~/components/Market/MarketSparkline';
 import type { MarketHistoryWindow } from '~/components/Market/types';
 import { useMarketPriceHistory } from '~/components/Market/useMarketPriceHistory';
+import { formatTimeRemaining } from './auctionHouseMath';
+import { beginTradeRequest } from './auctionHouseMarket';
+import TradeFold from './TradeFold';
+import TradeReceipt, { type TradeReceiptInfo } from './TradeReceipt';
 import { useRevealOnChange } from './useRevealOnChange';
 import { getAuctionHouseShareholderNotice } from '~/components/Build/ProjectChannel/shareholderAskHelpers';
 import { Color } from '~/constants/css';
@@ -143,7 +147,7 @@ function ProjectPicker({
                   {holding.title}
                   <small>
                     {showBids
-                      ? `Best bid · ${addCommasToNumber(holding.bestBidUnitPriceCoins || 0)} Coins per share`
+                      ? `Best offer · ${addCommasToNumber(holding.bestBidUnitPriceCoins || 0)} Coins per share`
                       : listingNote(holding)}
                   </small>
                 </span>
@@ -170,6 +174,7 @@ export default function ProjectSharesAuctionTab({
   onCoinsSynced?: (coins: number) => void;
 }) {
   const userId = useKeyContext((v) => v.myState.userId);
+  const twinkleCoins = useKeyContext((v) => v.myState.twinkleCoins) ?? 0;
   const loadCoins = useAppContext((v) => v.requestHelpers.loadCoins);
   const onSetUserState = useAppContext((v) => v.user.actions.onSetUserState);
   const loadAuctionHouseProjectShares = useAppContext(
@@ -208,11 +213,28 @@ export default function ProjectSharesAuctionTab({
     useState<MarketHistoryWindow>('30d');
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
-  const [notice, setNotice] = useState('');
-  const [actionError, setActionError] = useState('');
+  const [refreshed, setRefreshed] = useState(false);
+  const [openLotId, setOpenLotId] = useState<number | null>(null);
+  const [howOpen, setHowOpen] = useState(false);
+  // Each answer shows where the tap happened: on the lot, by the member's own
+  // orders, or in the open form.
+  const [receipt, setReceipt] = useState<
+    (TradeReceiptInfo & { place: string; index?: number }) | null
+  >(null);
+  const [actionError, setActionError] = useState<{
+    place: string;
+    message: string;
+  } | null>(null);
   const [busyKey, setBusyKey] = useState('');
-  const feedbackRef = useRef<HTMLDivElement>(null);
-  useRevealOnChange(feedbackRef, actionError || notice || loadError);
+  const busyRef = useRef(false);
+  const loadSeqRef = useRef(0);
+  const errorRef = useRef<HTMLDivElement>(null);
+  useRevealOnChange(errorRef, actionError || loadError);
+  useEffect(() => {
+    if (!refreshed) return;
+    const timer = setTimeout(() => setRefreshed(false), 2500);
+    return () => clearTimeout(timer);
+  }, [refreshed]);
 
   // List My Shares modal state
   const [listModalOpen, setListModalOpen] = useState(false);
@@ -246,21 +268,69 @@ export default function ProjectSharesAuctionTab({
     }
   }
 
-  async function refreshMarket() {
+  async function refreshMarket(announce = false) {
+    const seq = ++loadSeqRef.current;
     setLoading(true);
+    setRefreshed(false);
     setLoadError('');
     try {
       const payload: ProjectSharesAuctionPayload =
         await loadAuctionHouseProjectShares();
+      if (seq !== loadSeqRef.current) return;
       setData(payload);
+      if (announce) setRefreshed(true);
     } catch (error: any) {
+      if (seq !== loadSeqRef.current) return;
       setLoadError(
         error?.response?.data?.error ||
           error?.message ||
           'Could not load Project Shares right now.'
       );
     } finally {
-      setLoading(false);
+      if (seq === loadSeqRef.current) setLoading(false);
+    }
+  }
+
+  // One trade at a time. An answer that never arrived keeps its request ID,
+  // so trying the same trade again can't make it happen twice.
+  async function runTrade<T>({
+    key,
+    place,
+    request,
+    send,
+    receiptFor,
+    fallback
+  }: {
+    key: string;
+    place: string;
+    request?: ReturnType<typeof beginTradeRequest>;
+    send: () => Promise<T>;
+    receiptFor: (result: T) => TradeReceiptInfo & { index?: number };
+    fallback: string;
+  }) {
+    if (busyRef.current) return;
+    busyRef.current = true;
+    setBusyKey(key);
+    setReceipt(null);
+    setActionError(null);
+    try {
+      const result = await send();
+      request?.settle();
+      setReceipt({ ...receiptFor(result), place });
+    } catch (error: any) {
+      const refused = request ? request.reject(error) : true;
+      const message =
+        error?.response?.data?.error || error?.message || fallback;
+      setActionError({
+        place,
+        message: refused
+          ? message
+          : `${message} We can’t tell if it went through. Check your balance and tap Refresh before trying again.`
+      });
+    } finally {
+      await refreshMarket();
+      busyRef.current = false;
+      setBusyKey('');
     }
   }
 
@@ -303,87 +373,78 @@ export default function ProjectSharesAuctionTab({
     { enabled: Boolean(expandedHistoryBuildId) }
   );
 
-  async function handleBuyNow(lot: ProjectShareAuctionListing) {
-    if (busyKey) return;
-    setBusyKey(`buy:${lot.id}`);
-    setNotice('');
-    setActionError('');
-    try {
-      const res = await buyAuctionHouseProjectShares({
-        listingId: lot.id,
-        shares: lot.sharesRemaining,
-        maxTotalCoins: lot.totalPriceCoins,
-        clientRequestId: `ah-share-buy:${userId}:${lot.id}:${Date.now()}`
-      });
-      syncCoins(res?.buyerCoins);
-      setNotice(
-        `Bought ${lot.sharesRemaining} shares of ${lot.title} for ${addCommasToNumber(lot.totalPriceCoins)} Coins (0% fee).`
-      );
-      await refreshMarket();
-    } catch (error: any) {
-      setActionError(
-        error?.response?.data?.error ||
-          error?.message ||
-          'Could not complete that purchase.'
-      );
-    } finally {
-      setBusyKey('');
-    }
+  async function handleBuyNow(lot: ProjectShareAuctionListing, index: number) {
+    if (!userId || busyRef.current) return;
+    const request = beginTradeRequest(
+      userId,
+      'sharebuy',
+      `lot${lot.id}`,
+      lot.sharesRemaining,
+      lot.totalPriceCoins
+    );
+    await runTrade({
+      key: `buy:${lot.id}`,
+      place: `lot:${lot.id}`,
+      request,
+      send: async () => {
+        const res = await buyAuctionHouseProjectShares({
+          listingId: lot.id,
+          shares: lot.sharesRemaining,
+          maxTotalCoins: lot.totalPriceCoins,
+          clientRequestId: request.id
+        });
+        syncCoins(res?.buyerCoins);
+        return res;
+      },
+      receiptFor: () => ({
+        index,
+        title: 'Purchase complete',
+        message: `Bought ${lot.sharesRemaining} shares of ${lot.title} for ${addCommasToNumber(lot.totalPriceCoins)} Coins.`
+      }),
+      fallback: 'Could not complete that purchase.'
+    });
   }
 
-  async function handleCancelListing(listingId: number) {
-    if (busyKey) return;
-    setBusyKey(`cancel-list:${listingId}`);
-    setNotice('');
-    setActionError('');
-    try {
-      await cancelAuctionHouseProjectShareListing(listingId);
-      setNotice('Listing cancelled and your escrowed shares were returned.');
-      await refreshMarket();
-    } catch (error: any) {
-      setActionError(
-        error?.response?.data?.error ||
-          error?.message ||
-          'Could not cancel that listing.'
-      );
-    } finally {
-      setBusyKey('');
-    }
+  async function handleCancelListing(lot: ProjectShareAuctionListing) {
+    await runTrade({
+      key: `cancel-list:${lot.id}`,
+      place: 'orders',
+      send: () => cancelAuctionHouseProjectShareListing(lot.id),
+      receiptFor: () => ({
+        title: 'Listing cancelled',
+        message: `Your ${lot.title} shares are back with you.`
+      }),
+      fallback: 'Could not cancel that listing.'
+    });
   }
 
-  async function handleCancelBid(bidId: number) {
-    if (busyKey) return;
-    setBusyKey(`cancel-bid:${bidId}`);
-    setNotice('');
-    setActionError('');
-    try {
-      const res = await cancelAuctionHouseProjectShareBid(bidId);
-      syncCoins(res?.buyerCoins);
-      setNotice('Bid cancelled and your escrowed Coins were returned.');
-      await refreshMarket();
-    } catch (error: any) {
-      setActionError(
-        error?.response?.data?.error ||
-          error?.message ||
-          'Could not cancel that bid.'
-      );
-    } finally {
-      setBusyKey('');
-    }
+  async function handleCancelBid(bid: ProjectShareAuctionBid) {
+    await runTrade({
+      key: `cancel-bid:${bid.id}`,
+      place: 'orders',
+      send: async () => {
+        const res = await cancelAuctionHouseProjectShareBid(bid.id);
+        syncCoins(res?.buyerCoins);
+        return res;
+      },
+      receiptFor: () => ({
+        title: 'Offer cancelled',
+        message: `Your Coins for ${bid.title} are back in your balance.`
+      }),
+      fallback: 'Could not cancel that offer.'
+    });
   }
 
   async function handleSubmitListing(e: React.FormEvent) {
     e.preventDefault();
-    if (!selectedHolding || !canList || loading || busyKey) return;
+    if (!userId || !selectedHolding || !canList || loading || busyRef.current)
+      return;
+    const { buildId, title, availableShares } = selectedHolding;
     const shares = Number(listSharesInput);
     const unitPriceCoins = Number(listPriceInput);
-    if (
-      !Number.isInteger(shares) ||
-      shares <= 0 ||
-      shares > selectedHolding.availableShares
-    ) {
+    if (!Number.isInteger(shares) || shares <= 0 || shares > availableShares) {
       setListModalError(
-        `Choose a whole number between 1 and ${selectedHolding.availableShares} available shares.`
+        `Choose a whole number between 1 and ${availableShares} available shares.`
       );
       return;
     }
@@ -391,35 +452,37 @@ export default function ProjectSharesAuctionTab({
       setListModalError('Enter a whole Coin price per share.');
       return;
     }
-    setBusyKey('list-submit');
-    setNotice('');
     setListModalError('');
-    try {
-      await listAuctionHouseProjectShares({
-        buildId: selectedHolding.buildId,
-        shares,
-        unitPriceCoins,
-        clientRequestId: `ah-share-list:${userId}:${selectedHolding.buildId}:${Date.now()}`
-      });
-      setListModalOpen(false);
-      setNotice(
-        `Listed ${shares} shares of ${selectedHolding.title} at ${addCommasToNumber(unitPriceCoins)} Coins/share (0% fee).`
-      );
-      await refreshMarket();
-    } catch (error: any) {
-      setListModalError(
-        error?.response?.data?.error ||
-          error?.message ||
-          'Could not create that listing.'
-      );
-    } finally {
-      setBusyKey('');
-    }
+    const request = beginTradeRequest(
+      userId,
+      'sharelist',
+      `app${buildId}`,
+      shares,
+      unitPriceCoins
+    );
+    await runTrade({
+      key: 'list-submit',
+      place: 'list',
+      request,
+      send: () =>
+        listAuctionHouseProjectShares({
+          buildId,
+          shares,
+          unitPriceCoins,
+          clientRequestId: request.id
+        }),
+      receiptFor: () => ({
+        title: 'Up for sale',
+        message: `${shares} shares of ${title} at ${addCommasToNumber(unitPriceCoins)} Coins each. You can cancel any time.`
+      }),
+      fallback: 'Could not create that listing.'
+    });
   }
 
   async function handleSubmitBid(e: React.FormEvent) {
     e.preventDefault();
-    if (!bidListing || busyKey) return;
+    if (!userId || !bidListing || busyRef.current) return;
+    const { buildId, title } = bidListing;
     const shares = Number(bidSharesInput);
     const unitPriceCoins = Number(bidPriceInput);
     if (
@@ -428,75 +491,85 @@ export default function ProjectSharesAuctionTab({
       !Number.isInteger(unitPriceCoins) ||
       unitPriceCoins <= 0
     ) {
-      setBidModalError('Enter whole numbers for shares and Coin price per share.');
+      setBidModalError(
+        'Enter whole numbers for shares and Coin price per share.'
+      );
       return;
     }
-    setBusyKey('bid-submit');
-    setNotice('');
     setBidModalError('');
-    try {
-      const res = await createAuctionHouseProjectShareBid({
-        buildId: bidListing.buildId,
-        shares,
-        unitPriceCoins,
-        clientRequestId: `ah-share-bid:${userId}:${bidListing.buildId}:${Date.now()}`
-      });
-      syncCoins(res?.buyerCoins);
-      setBidListing(null);
-      setNotice(
-        `Placed escrowed bid for ${shares} shares of ${bidListing.title} (${addCommasToNumber(shares * unitPriceCoins)} Coins held in escrow).`
-      );
-      await refreshMarket();
-    } catch (error: any) {
-      setBidModalError(
-        error?.response?.data?.error ||
-          error?.message ||
-          'Could not place that bid.'
-      );
-    } finally {
-      setBusyKey('');
-    }
+    const request = beginTradeRequest(
+      userId,
+      'sharebid',
+      `app${buildId}`,
+      shares,
+      unitPriceCoins
+    );
+    await runTrade({
+      key: 'bid-submit',
+      place: 'bid',
+      request,
+      send: async () => {
+        const res = await createAuctionHouseProjectShareBid({
+          buildId,
+          shares,
+          unitPriceCoins,
+          clientRequestId: request.id
+        });
+        syncCoins(res?.buyerCoins);
+        return res;
+      },
+      receiptFor: () => ({
+        title: 'Offer posted',
+        message: `${shares} shares of ${title} at ${addCommasToNumber(unitPriceCoins)} Coins each. ${addCommasToNumber(shares * unitPriceCoins)} Coins are set aside until it fills or you cancel.`
+      }),
+      fallback: 'Could not post that offer.'
+    });
   }
 
   async function handleSubmitSellToBid(e: React.FormEvent) {
     e.preventDefault();
-    if (!sellBidHolding || busyKey) return;
+    if (!userId || !sellBidHolding || busyRef.current) return;
+    const { buildId, title } = sellBidHolding;
     const maxFillable = Math.min(
       sellBidHolding.availableShares,
       sellBidHolding.bestBidShares || sellBidHolding.availableShares
     );
     const shares = Number(sellBidSharesInput);
+    const minUnitPriceCoins = sellBidHolding.bestBidUnitPriceCoins || 1;
     if (!Number.isInteger(shares) || shares <= 0 || shares > maxFillable) {
       setSellBidModalError(
         `Choose a whole number between 1 and ${maxFillable} shares.`
       );
       return;
     }
-    setBusyKey('sell-bid-submit');
-    setNotice('');
     setSellBidModalError('');
-    try {
-      const res = await instantSellAuctionHouseProjectShares({
-        buildId: sellBidHolding.buildId,
-        shares,
-        minUnitPriceCoins: sellBidHolding.bestBidUnitPriceCoins || 1,
-        clientRequestId: `ah-share-sell:${userId}:${sellBidHolding.buildId}:${Date.now()}`
-      });
-      syncCoins(res?.sellerCoins);
-      setSellBidHolding(null);
-      setNotice(
-        `Sold ${res?.filledShares ?? shares} shares of ${sellBidHolding.title} to active bids for ${addCommasToNumber(res?.totalCoins ?? 0)} Coins (0% fee).`
-      );
-      await refreshMarket();
-    } catch (error: any) {
-      setSellBidModalError(
-        error?.response?.data?.error ||
-          error?.message ||
-          'Could not sell to active bids.'
-      );
-    } finally {
-      setBusyKey('');
-    }
+    const request = beginTradeRequest(
+      userId,
+      'sharesell',
+      `app${buildId}`,
+      shares,
+      minUnitPriceCoins
+    );
+    await runTrade({
+      key: 'sell-bid-submit',
+      place: 'sell',
+      request,
+      send: async () => {
+        const res = await instantSellAuctionHouseProjectShares({
+          buildId,
+          shares,
+          minUnitPriceCoins,
+          clientRequestId: request.id
+        });
+        syncCoins(res?.sellerCoins);
+        return res;
+      },
+      receiptFor: (res) => ({
+        title: 'Sold',
+        message: `Sold ${res?.filledShares ?? shares} shares of ${title} for ${addCommasToNumber(res?.totalCoins ?? 0)} Coins.`
+      }),
+      fallback: 'Could not sell to active offers.'
+    });
   }
 
   const holdings = data?.myHoldings || [];
@@ -516,6 +589,251 @@ export default function ProjectSharesAuctionTab({
     selectedHolding.availableShares > 0;
   const listings = data?.listings || [];
   const myBids = data?.myBids || [];
+  const myListings = data?.myListings || [];
+  const bestWanted = [...sellableBidHoldings].sort(
+    (a, b) => (b.bestBidUnitPriceCoins || 0) - (a.bestBidUnitPriceCoins || 0)
+  )[0];
+  const minPlayers = data?.minDistinctPlayers ?? 5;
+
+  function openListForm() {
+    clearAnswers();
+    setListModalError('');
+    setSelectedBuildId(selectedHolding?.buildId || holdings[0]?.buildId || 0);
+    setListModalOpen(true);
+  }
+
+  function openSellForm(target: ProjectShareHolding) {
+    clearAnswers();
+    setSellBidModalError('');
+    setSellBidHolding(target);
+    setSellBidSharesInput(
+      String(
+        Math.min(
+          target.availableShares,
+          target.bestBidShares || target.availableShares
+        )
+      )
+    );
+  }
+
+  function openOfferForm(lot: ProjectShareAuctionListing) {
+    clearAnswers();
+    setBidModalError('');
+    setBidListing(lot);
+    setBidSharesInput(String(lot.sharesRemaining));
+    setBidPriceInput(String(Math.max(1, lot.unitPriceCoins - 10)));
+  }
+
+  function clearAnswers() {
+    setReceipt(null);
+    setActionError(null);
+  }
+
+  function receiptAt(place: string, onDone = clearAnswers) {
+    return receipt?.place === place ? (
+      <TradeReceipt receipt={receipt} coins={twinkleCoins} onDone={onDone} />
+    ) : null;
+  }
+
+  function errorAt(place: string, formError = '') {
+    const message =
+      formError || (actionError?.place === place ? actionError.message : '');
+    return message ? (
+      <div ref={errorRef} className={errorBannerCls} role="alert">
+        <span>{message}</span>
+      </div>
+    ) : null;
+  }
+
+  function renderLot(lot: ProjectShareAuctionListing, index: number) {
+    const place = `lot:${lot.id}`;
+    const isOpen = openLotId === lot.id;
+    const missingCoins = lot.totalPriceCoins - twinkleCoins;
+    const noticeInfo = getAuctionHouseShareholderNotice(lot.allowShareholderAsk);
+    const historyOpen = expandedHistoryListingId === lot.id;
+    const shareHasChart = (expandedShareHistory.data?.series?.length ?? 0) >= 2;
+    return (
+      <article className={lotCardCls}>
+        <button
+          type="button"
+          className="lot-row"
+          aria-expanded={isOpen}
+          aria-controls={`share-lot-${lot.id}`}
+          onClick={() => {
+            if (receipt?.place === place || actionError?.place === place) {
+              clearAnswers();
+            }
+            setOpenLotId(isOpen ? null : lot.id);
+          }}
+        >
+          <span className="lot-thumb">
+            {lot.thumbnailUrl ? (
+              <img src={lot.thumbnailUrl} alt="" />
+            ) : (
+              <Icon icon="laptop-code" />
+            )}
+          </span>
+          <span className="lot-copy">
+            <strong>{lot.title}</strong>
+            <small>
+              {lot.sharesRemaining} shares ·{' '}
+              {addCommasToNumber(lot.unitPriceCoins)} Coins each
+            </small>
+          </span>
+          <span className="lot-price">
+            {lot.isMine && <em>Yours</em>}
+            {addCommasToNumber(lot.totalPriceCoins)} Coins
+          </span>
+          <Icon icon={isOpen ? 'chevron-up' : 'chevron-down'} />
+        </button>
+        <div id={`share-lot-${lot.id}`} className="lot-body" hidden={!isOpen}>
+          {isOpen && (
+            <>
+              <dl className="lot-facts">
+                <div>
+                  <dt>You get</dt>
+                  <dd>{lot.ownershipPct}% of the app</dd>
+                </div>
+                <div>
+                  <dt>Players</dt>
+                  <dd>{addCommasToNumber(lot.distinctPlayers)}</dd>
+                </div>
+                <div>
+                  <dt>10 shares earned</dt>
+                  <dd>
+                    {addCommasToNumber(lot.payoutPer10Shares30d)} Coins in 30
+                    days
+                  </dd>
+                </div>
+              </dl>
+              {receiptAt(place) || (
+                <>
+                  <div className="lot-actions">
+                    {lot.isMine ? (
+                      <Button
+                        variant="outline"
+                        color="darkerGray"
+                        tone="flat"
+                        uppercase={false}
+                        loading={busyKey === `cancel-list:${lot.id}`}
+                        disabled={Boolean(busyKey)}
+                        onClick={() => void handleCancelListing(lot)}
+                      >
+                        Cancel my listing
+                      </Button>
+                    ) : (
+                      <>
+                        <Button
+                          variant="solid"
+                          tone="flat"
+                          color="logoBlue"
+                          uppercase={false}
+                          loading={busyKey === `buy:${lot.id}`}
+                          disabled={Boolean(busyKey) || missingCoins > 0}
+                          onClick={() => void handleBuyNow(lot, index)}
+                        >
+                          Buy {lot.sharesRemaining} shares ·{' '}
+                          {addCommasToNumber(lot.totalPriceCoins)} Coins
+                        </Button>
+                        {Number(lot.founderUserId) !== Number(userId) && (
+                          <Button
+                            variant="outline"
+                            color="darkerGray"
+                            tone="flat"
+                            uppercase={false}
+                            disabled={Boolean(busyKey)}
+                            onClick={() => openOfferForm(lot)}
+                          >
+                            Make an offer
+                          </Button>
+                        )}
+                      </>
+                    )}
+                  </div>
+                  {!lot.isMine && (
+                    <p className="lot-balance">
+                      {missingCoins > 0
+                        ? `You need ${addCommasToNumber(missingCoins)} more Coins.`
+                        : `Your balance: ${addCommasToNumber(twinkleCoins)} Coins`}
+                    </p>
+                  )}
+                </>
+              )}
+              {errorAt(place)}
+              <p className="lot-more">
+                Sold by {lot.sellerUsername || `Member #${lot.sellerUserId}`} (
+                {formatRoleBadge(lot.sellerRoleLabel)}). The founder owns{' '}
+                {lot.founderPct}% of the shares.
+                {lot.bestBidUnitPriceCoins != null &&
+                  ` Best offer so far: ${addCommasToNumber(lot.bestBidUnitPriceCoins)} Coins each.`}
+              </p>
+              <div
+                className="lot-shareholder-notice"
+                data-enabled={noticeInfo.enabled ? 'true' : 'false'}
+                data-testid={`project-share-ask-notice-${lot.id}`}
+              >
+                <strong>
+                  <Icon icon={noticeInfo.enabled ? 'sparkles' : 'lock'} />
+                  {noticeInfo.label}
+                </strong>
+                <p>{noticeInfo.detail}</p>
+              </div>
+              <TradeFold
+                title="Price history"
+                summary={
+                  <MarketSparkline
+                    points={sparklinesByBuildId[lot.buildId]}
+                    width={54}
+                    height={18}
+                    ariaLabel={`${lot.title} 7-day share price trend`}
+                  />
+                }
+                open={historyOpen}
+                onToggle={() =>
+                  setExpandedHistoryListingId(historyOpen ? null : lot.id)
+                }
+              >
+                <div
+                  className={shareHistoryWrapCls}
+                  data-testid={`project-share-history-panel-${lot.id}`}
+                >
+                  <MarketPriceGuide
+                    data={expandedShareHistory.data}
+                    loading={expandedShareHistory.loading}
+                    subjectLabel={`${lot.title} share`}
+                    unitLabel="Coins/sh"
+                    askPrice={lot.unitPriceCoins}
+                    window={!shareHasChart ? historyWindow : undefined}
+                    onWindowChange={
+                      !shareHasChart ? setHistoryWindow : undefined
+                    }
+                    compact
+                  />
+                  {shareHasChart && (
+                    <MarketPriceChart
+                      series={expandedShareHistory.data?.series || []}
+                      window={historyWindow}
+                      onWindowChange={setHistoryWindow}
+                      loading={
+                        expandedShareHistory.loading &&
+                        !expandedShareHistory.data
+                      }
+                      title={`${lot.title} share price`}
+                      unitLabel="Coins/sh"
+                      compact
+                    />
+                  )}
+                </div>
+              </TradeFold>
+              <Link className="play-link" to={`/app/${lot.buildId}`}>
+                <Icon icon="play" /> Play this app first
+              </Link>
+            </>
+          )}
+        </div>
+      </article>
+    );
+  }
 
   if (loading && !data) {
     return (
@@ -541,338 +859,176 @@ export default function ProjectSharesAuctionTab({
     );
   }
 
+  // A bought lot leaves the market; its receipt keeps the lot's place.
+  const lotReceipt = receipt?.place.startsWith('lot:') ? receipt : null;
+  const soldLotIndex =
+    lotReceipt && !listings.some((l) => `lot:${l.id}` === lotReceipt.place)
+      ? Math.min(lotReceipt.index ?? 0, listings.length)
+      : -1;
+
   return (
     <div className={rootCls}>
-      <div className={bannerHeaderCls}>
-        <div className="banner-copy">
-          <div className="banner-title-row">
-            <h3>Project Shares</h3>
-            <span className="pill pill--green">
-              0% fee · Virtual Twinkle Coins
-            </span>
-          </div>
-          <p>
-            Back published Twinkle apps with virtual Coins and earn automatic
-            Creator Royalties. Every listed app is live with at least{' '}
-            {data?.minDistinctPlayers ?? 5} players and a locked Founder Seat
-            (510+).
-          </p>
-        </div>
-        <div className="banner-actions">
+      <div className={topRowCls}>
+        <Button
+          variant="solid"
+          tone="flat"
+          color="logoBlue"
+          uppercase={false}
+          onClick={openListForm}
+        >
+          <Icon icon="tag" />
+          <span style={{ marginLeft: '0.5rem' }}>Sell my shares</span>
+        </Button>
+        <Button
+          variant="outline"
+          color="darkerGray"
+          tone="flat"
+          uppercase={false}
+          disabled={loading}
+          onClick={() => void refreshMarket(true)}
+        >
+          <Icon
+            icon={loading ? 'spinner' : refreshed ? 'check' : 'sync'}
+            spin={loading}
+          />
+          <span style={{ marginLeft: '0.5rem' }}>
+            {loading ? 'Refreshing...' : refreshed ? 'Up to date' : 'Refresh'}
+          </span>
+        </Button>
+      </div>
+
+      <p className={introCls}>
+        Buy a piece of a Twinkle app. When it earns Creator Royalties, you get a
+        share.
+      </p>
+
+      {bestWanted && (
+        <button
+          type="button"
+          className={wantedRowCls}
+          onClick={() => openSellForm(bestWanted)}
+        >
+          <span>
+            <strong>Someone wants your shares</strong>
+            <small>
+              {bestWanted.title} ·{' '}
+              {addCommasToNumber(bestWanted.bestBidUnitPriceCoins || 0)} Coins
+              each
+            </small>
+          </span>
+          <span className="wanted-go">Sell now</span>
+        </button>
+      )}
+
+      {loadError && (
+        <div ref={errorRef} className={errorBannerCls} role="alert">
+          <span>{loadError}</span>
           <Button
-            variant="solid"
-            tone="raised"
-            color="logoBlue"
             size="sm"
-            uppercase={false}
-            onClick={() => {
-              setListModalError('');
-              setSelectedBuildId(selectedHolding?.buildId || holdings[0]?.buildId || 0);
-              setListModalOpen(true);
-            }}
-          >
-            <Icon icon="tag" />
-            <span style={{ marginLeft: '0.5rem' }}>List My Shares</span>
-          </Button>
-          {sellableBidHoldings.length > 0 && (
-            <Button
-              className={sellBestBidBtnCls}
-              variant="outline"
-              color="green"
-              size="sm"
-              uppercase={false}
-              onClick={() => {
-                const target = sellableBidHoldings[0];
-                setSellBidModalError('');
-                setSellBidHolding(target);
-                setSellBidSharesInput(
-                  String(
-                    Math.min(
-                      target.availableShares,
-                      target.bestBidShares || target.availableShares
-                    )
-                  )
-                );
-              }}
-            >
-              <Icon icon="coins" />
-              <span style={{ marginLeft: '0.5rem' }}>Sell to Best Bid</span>
-            </Button>
-          )}
-          <Button
             variant="outline"
             color="darkerGray"
-            tone="flat"
-            size="sm"
             uppercase={false}
-            disabled={loading}
-            onClick={() => void refreshMarket()}
+            onClick={() => void refreshMarket(true)}
           >
-            <Icon icon={loading ? 'spinner' : 'sync'} spin={loading} />
-            <span style={{ marginLeft: '0.5rem' }}>
-              {loading ? 'Refreshing...' : 'Refresh'}
-            </span>
+            Try again
           </Button>
         </div>
-      </div>
+      )}
 
-      <div ref={feedbackRef} className={feedbackCls}>
-        {notice && (
-          <div className={noticeBannerCls} role="status">
-            <Icon icon="circle-check" />
-            <span>{notice}</span>
-          </div>
-        )}
-        {actionError && (
-          <div className={errorBannerCls} role="alert">
-            <Icon icon="exclamation-circle" />
-            <span>{actionError}</span>
-          </div>
-        )}
-        {loadError && (
-          <div className={errorBannerCls} role="alert">
-            <span>{loadError}</span>
-          </div>
-        )}
-      </div>
+      {receiptAt('orders')}
+      {errorAt('orders')}
+      {(myBids.length > 0 || myListings.length > 0) && (
+        <section className={ordersCls} aria-label="Your open orders">
+          <h4>Your open orders</h4>
+          {myBids.map((bid) => (
+            <div className="order-row" key={`bid:${bid.id}`}>
+              <div className="order-copy">
+                <strong>
+                  Buying {bid.sharesRemaining} shares of {bid.title}
+                </strong>
+                <span>
+                  {addCommasToNumber(bid.unitPriceCoins)} Coins each ·{' '}
+                  {addCommasToNumber(bid.escrowedCoins)} set aside ·{' '}
+                  {formatTimeRemaining(bid.expiresAt)}
+                </span>
+              </div>
+              <Button
+                variant="outline"
+                color="darkerGray"
+                tone="flat"
+                size="sm"
+                uppercase={false}
+                loading={busyKey === `cancel-bid:${bid.id}`}
+                disabled={Boolean(busyKey)}
+                aria-label={`Cancel offer for ${bid.title}`}
+                onClick={() => void handleCancelBid(bid)}
+              >
+                Cancel
+              </Button>
+            </div>
+          ))}
+          {myListings.map((lot) => (
+            <div className="order-row" key={`lot:${lot.id}`}>
+              <div className="order-copy">
+                <strong>
+                  Selling {lot.sharesRemaining} shares of {lot.title}
+                </strong>
+                <span>
+                  {addCommasToNumber(lot.unitPriceCoins)} Coins each ·{' '}
+                  {formatTimeRemaining(lot.expiresAt)}
+                </span>
+              </div>
+              <Button
+                variant="outline"
+                color="darkerGray"
+                tone="flat"
+                size="sm"
+                uppercase={false}
+                loading={busyKey === `cancel-list:${lot.id}`}
+                disabled={Boolean(busyKey)}
+                aria-label={`Cancel listing for ${lot.title}`}
+                onClick={() => void handleCancelListing(lot)}
+              >
+                Cancel
+              </Button>
+            </div>
+          ))}
+        </section>
+      )}
 
-      {listings.length === 0 ? (
+      {listings.length === 0 && !lotReceipt ? (
         <div className={emptyCardCls}>
           <Icon icon="chart-pie" size="2x" />
-          <strong>No Project Share lots listed right now</strong>
-          <p>
-            Creators with a live published app ({data?.minDistinctPlayers ?? 5}+
-            players) can list up to 490 shares while keeping their locked 510+
-            Founder Seat.
-          </p>
+          <strong>No shares for sale right now</strong>
+          <p>Check back later, or sell some of yours.</p>
         </div>
       ) : (
         <div className={lotListCls}>
-          {listings.map((lot) => (
-            <article className={lotCardCls} key={lot.id}>
-              <div className="lot-top">
-                <div className="lot-thumb">
-                  {lot.thumbnailUrl ? (
-                    <img src={lot.thumbnailUrl} alt={lot.title} />
-                  ) : (
-                    <div className="lot-thumb-fallback">
-                      <Icon icon="laptop-code" />
-                    </div>
-                  )}
-                  <span className="lot-players">
-                    {addCommasToNumber(lot.distinctPlayers)} players
-                  </span>
-                </div>
-                <div className="lot-main">
-                  <div className="lot-head">
-                    <h4 className="lot-title">{lot.title}</h4>
-                    <div className={lotPriceRightCls}>
-                      <MarketSparkline
-                        points={sparklinesByBuildId[lot.buildId]}
-                        width={54}
-                        height={18}
-                        ariaLabel={`${lot.title} 7-day share price trend`}
-                      />
-                      <span className="lot-price">
-                        <Icon icon="coins" />{' '}
-                        {addCommasToNumber(lot.totalPriceCoins)} Coins
-                      </span>
-                    </div>
-                  </div>
-                  <div className="lot-sub">
-                    <strong>{lot.sharesRemaining} shares</strong> (
-                    {lot.ownershipPct}%) ·{' '}
-                    {addCommasToNumber(lot.unitPriceCoins)} Coins/share · Seller:{' '}
-                    {lot.sellerUsername || `Member #${lot.sellerUserId}`} (
-                    {formatRoleBadge(lot.sellerRoleLabel)})
-                  </div>
-                  <div className="lot-chips">
-                    <span className="pill pill--gold">
-                      Creator Royalties (30d):{' '}
-                      {addCommasToNumber(lot.payoutPer10Shares30d)} Coins / 10
-                      sh
-                    </span>
-                    <span className="pill pill--green">
-                      <Icon icon="lock" /> Founder Seat {lot.founderPct}% (510+)
-                    </span>
-                    {lot.bestBidUnitPriceCoins != null && (
-                      <span className="pill pill--blue">
-                        Top bid:{' '}
-                        {addCommasToNumber(lot.bestBidUnitPriceCoins)} Coins/sh
-                      </span>
-                    )}
-                  </div>
-                </div>
-              </div>
-
-              {(() => {
-                const noticeInfo = getAuctionHouseShareholderNotice(
-                  lot.allowShareholderAsk
-                );
-                return (
-                  <div
-                    className="lot-shareholder-notice"
-                    data-enabled={noticeInfo.enabled ? 'true' : 'false'}
-                    data-testid={`project-share-ask-notice-${lot.id}`}
-                  >
-                    <strong>
-                      <Icon
-                        icon={noticeInfo.enabled ? 'sparkles' : 'lock'}
-                      />
-                      {noticeInfo.label}
-                    </strong>
-                    <p>{noticeInfo.detail}</p>
-                  </div>
-                );
-              })()}
-
-              <div className="lot-actions">
-                <div className="lot-primary-group">
-                  {lot.isMine ? (
-                    <Button
-                      variant="outline"
-                      color="orange"
-                      size="sm"
-                      uppercase={false}
-                      loading={busyKey === `cancel-list:${lot.id}`}
-                      onClick={() => void handleCancelListing(lot.id)}
-                    >
-                      Cancel My Listing
-                    </Button>
-                  ) : (
-                    <>
-                      <Button
-                        variant="solid"
-                        tone="raised"
-                        color="logoBlue"
-                        size="sm"
-                        uppercase={false}
-                        loading={busyKey === `buy:${lot.id}`}
-                        disabled={Boolean(busyKey)}
-                        onClick={() => void handleBuyNow(lot)}
-                      >
-                        Buy Now · {addCommasToNumber(lot.totalPriceCoins)} Coins
-                      </Button>
-                      {Number(lot.founderUserId) !== Number(userId) && (
-                        <Button
-                          variant="outline"
-                          color="darkerGray"
-                          size="sm"
-                          uppercase={false}
-                          disabled={Boolean(busyKey)}
-                          onClick={() => {
-                            setBidModalError('');
-                            setBidListing(lot);
-                            setBidSharesInput(String(lot.sharesRemaining));
-                            setBidPriceInput(
-                              String(Math.max(1, lot.unitPriceCoins - 10))
-                            );
-                          }}
-                        >
-                          Place Bid (Escrow)
-                        </Button>
-                      )}
-                    </>
-                  )}
-                </div>
-                <div className="lot-link-group">
-                  <button
-                    type="button"
-                    className={historyToggleBtnCls}
-                    aria-expanded={expandedHistoryListingId === lot.id}
-                    data-testid={`project-share-history-toggle-${lot.id}`}
-                    onClick={() =>
-                      setExpandedHistoryListingId((prev) =>
-                        prev === lot.id ? null : lot.id
-                      )
-                    }
-                  >
-                    <Icon icon="chart-line" />
-                    <span>
-                      {expandedHistoryListingId === lot.id
-                        ? 'Hide history'
-                        : 'Price history'}
-                    </span>
-                  </button>
-                  <Link className="play-link" to={`/app/${lot.buildId}`}>
-                    <Icon icon="play" />
-                    <span>Play</span>
-                  </Link>
-                </div>
-              </div>
-              {expandedHistoryListingId === lot.id ? (
-                (() => {
-                  const shareHasChart =
-                    (expandedShareHistory.data?.series?.length ?? 0) >= 2;
-                  return (
-                    <div
-                      className={shareHistoryWrapCls}
-                      data-testid={`project-share-history-panel-${lot.id}`}
-                    >
-                      <MarketPriceGuide
-                        data={expandedShareHistory.data}
-                        loading={expandedShareHistory.loading}
-                        subjectLabel={`${lot.title} share`}
-                        unitLabel="Coins/sh"
-                        askPrice={lot.unitPriceCoins}
-                        window={!shareHasChart ? historyWindow : undefined}
-                        onWindowChange={
-                          !shareHasChart ? setHistoryWindow : undefined
-                        }
-                        compact
-                      />
-                      {shareHasChart ? (
-                        <MarketPriceChart
-                          series={expandedShareHistory.data?.series || []}
-                          window={historyWindow}
-                          onWindowChange={setHistoryWindow}
-                          loading={
-                            expandedShareHistory.loading &&
-                            !expandedShareHistory.data
-                          }
-                          title={`${lot.title} share price`}
-                          unitLabel="Coins/sh"
-                          compact
-                        />
-                      ) : null}
-                    </div>
-                  );
-                })()
-              ) : null}
-            </article>
+          {listings.map((lot, index) => (
+            <React.Fragment key={lot.id}>
+              {index === soldLotIndex && lotReceipt && receiptAt(lotReceipt.place)}
+              {renderLot(lot, index)}
+            </React.Fragment>
           ))}
+          {soldLotIndex === listings.length &&
+            lotReceipt &&
+            receiptAt(lotReceipt.place)}
         </div>
       )}
 
-      {myBids.length > 0 && (
-        <section className={bidsBoxCls} aria-label="Your escrowed bids">
-          <h4>Your Escrowed Bids ({myBids.length})</h4>
-          <div className="bids-list">
-            {myBids.map((bid) => (
-              <div className="bid-row" key={bid.id}>
-                <div>
-                  <strong>{bid.title}</strong>
-                  <div className="bid-sub">
-                    {bid.sharesRemaining} shares @{' '}
-                    {addCommasToNumber(bid.unitPriceCoins)} Coins/share ·{' '}
-                    {addCommasToNumber(bid.escrowedCoins)} Coins in escrow
-                  </div>
-                </div>
-                <Button
-                  variant="outline"
-                  color="orange"
-                  size="sm"
-                  uppercase={false}
-                  loading={busyKey === `cancel-bid:${bid.id}`}
-                  onClick={() => void handleCancelBid(bid.id)}
-                >
-                  Cancel &amp; Refund
-                </Button>
-              </div>
-            ))}
-          </div>
-        </section>
-      )}
+      <TradeFold
+        title="How Project Shares work"
+        open={howOpen}
+        onToggle={() => setHowOpen((open) => !open)}
+      >
+        <ul className={howListCls}>
+          <li>Every app is split into 1,000 shares. You pay with Twinkle Coins, and there is no fee.</li>
+          <li>Shares earn automatic Creator Royalties when their app does.</li>
+          <li>Every app for sale here is live with at least {minPlayers} players.</li>
+          <li>The founder always keeps at least 510 shares, so they stay in charge.</li>
+          <li>Creators can sell up to 490 shares.</li>
+        </ul>
+      </TradeFold>
 
       {listModalOpen && (
         <Modal
@@ -880,16 +1036,19 @@ export default function ProjectSharesAuctionTab({
           isOpen
           size="md"
           modalLevel={2}
-          title="List Project Shares (0% Fee)"
-          onClose={() => !busyKey && setListModalOpen(false)}
+          title="Sell my shares"
+          onClose={() => {
+            if (busyKey) return;
+            clearAnswers();
+            setListModalOpen(false);
+          }}
         >
+          {receiptAt('list', () => {
+            clearAnswers();
+            setListModalOpen(false);
+          }) || (
           <form className={modalFormCls} onSubmit={handleSubmitListing}>
-            {listModalError && (
-              <div className={errorBannerCls} role="alert">
-                <Icon icon="exclamation-circle" />
-                <span>{listModalError}</span>
-              </div>
-            )}
+            {errorAt('list', listModalError)}
             {holdings.length === 0 ? (
               <div className={emptyCardCls}>
                 <strong>You do not hold any Project Shares yet</strong>
@@ -922,7 +1081,7 @@ export default function ProjectSharesAuctionTab({
                             selectedHolding.isFounder &&
                               `${selectedHolding.founderFloorShares} locked for the founder`,
                             selectedHolding.escrowedShares > 0 &&
-                              `${selectedHolding.escrowedShares} in escrow`,
+                              `${selectedHolding.escrowedShares} already for sale`,
                             canList &&
                               `${selectedHolding.availableShares} available to list`
                           ].filter(Boolean).join(' · ')}
@@ -986,9 +1145,8 @@ export default function ProjectSharesAuctionTab({
                                 Math.max(0, Math.floor(Number(listPriceInput) || 0))
                             )}{' '}
                             Coins
-                          </strong>{' '}
-                          · 0% fee · Shares stay safely in escrow until sold or
-                          cancelled.
+                          </strong>
+                          . No fee. You can cancel any time.
                         </p>
                       </>
                     )}
@@ -1012,12 +1170,13 @@ export default function ProjectSharesAuctionTab({
                     loading={busyKey === 'list-submit'}
                     disabled={!canList || loading}
                   >
-                    List Shares
+                    Put up for sale
                   </Button>
                 </div>
               </>
             )}
           </form>
+          )}
         </Modal>
       )}
 
@@ -1027,19 +1186,22 @@ export default function ProjectSharesAuctionTab({
           isOpen
           size="sm"
           modalLevel={2}
-          title={`Place Escrowed Bid · ${bidListing.title}`}
-          onClose={() => !busyKey && setBidListing(null)}
+          title={`Make an offer · ${bidListing.title}`}
+          onClose={() => {
+            if (busyKey) return;
+            clearAnswers();
+            setBidListing(null);
+          }}
         >
+          {receiptAt('bid', () => {
+            clearAnswers();
+            setBidListing(null);
+          }) || (
           <form className={modalFormCls} onSubmit={handleSubmitBid}>
-            {bidModalError && (
-              <div className={errorBannerCls} role="alert">
-                <Icon icon="exclamation-circle" />
-                <span>{bidModalError}</span>
-              </div>
-            )}
+            {errorAt('bid', bidModalError)}
             <p className="calc-note">
-              Your virtual Twinkle Coins stay safely in Auction House escrow
-              until filled or cancelled (0% fee).
+              When someone sells at your price, the shares are yours. Your Coins
+              are set aside until then, and come back if you cancel. No fee.
             </p>
             <div className="field-row">
               <label className="field">
@@ -1063,7 +1225,7 @@ export default function ProjectSharesAuctionTab({
               </label>
             </div>
             <p className="calc-note">
-              Total Coins escrowed:{' '}
+              Coins set aside:{' '}
               <strong>
                 {addCommasToNumber(
                   Math.max(0, Math.floor(Number(bidSharesInput) || 0)) *
@@ -1071,8 +1233,8 @@ export default function ProjectSharesAuctionTab({
                 )}{' '}
                 Coins
               </strong>{' '}
-              (Buy Now is {addCommasToNumber(bidListing.unitPriceCoins)}{' '}
-              Coins/sh).
+              (buying now costs{' '}
+              {addCommasToNumber(bidListing.unitPriceCoins)} each).
             </p>
             <div className="modal-actions">
               <Button
@@ -1090,10 +1252,11 @@ export default function ProjectSharesAuctionTab({
                 uppercase={false}
                 loading={busyKey === 'bid-submit'}
               >
-                Place Escrowed Bid
+                Post offer
               </Button>
             </div>
           </form>
+          )}
         </Modal>
       )}
 
@@ -1103,16 +1266,19 @@ export default function ProjectSharesAuctionTab({
           isOpen
           size="sm"
           modalLevel={2}
-          title={`Sell to Best Bid · ${sellBidHolding.title}`}
-          onClose={() => !busyKey && setSellBidHolding(null)}
+          title={`Sell now · ${sellBidHolding.title}`}
+          onClose={() => {
+            if (busyKey) return;
+            clearAnswers();
+            setSellBidHolding(null);
+          }}
         >
+          {receiptAt('sell', () => {
+            clearAnswers();
+            setSellBidHolding(null);
+          }) || (
           <form className={modalFormCls} onSubmit={handleSubmitSellToBid}>
-            {sellBidModalError && (
-              <div className={errorBannerCls} role="alert">
-                <Icon icon="exclamation-circle" />
-                <span>{sellBidModalError}</span>
-              </div>
-            )}
+            {errorAt('sell', sellBidModalError)}
             {sellableBidHoldings.length > 1 && (
               <ProjectPicker
                 showBids
@@ -1135,7 +1301,7 @@ export default function ProjectSharesAuctionTab({
             <div className="holding-summary">
               <div>
                 <strong>
-                  Best Bid:{' '}
+                  Best offer:{' '}
                   {addCommasToNumber(sellBidHolding.bestBidUnitPriceCoins || 0)}{' '}
                   Coins/share
                 </strong>
@@ -1165,20 +1331,20 @@ export default function ProjectSharesAuctionTab({
               />
             </label>
             <p className="calc-note">
-              Instant 0%-fee payout at{' '}
+              You get{' '}
               <strong>
                 {addCommasToNumber(sellBidHolding.bestBidUnitPriceCoins || 0)}{' '}
-                Coins/sh
+                Coins
               </strong>{' '}
-              ≈{' '}
+              for each share. Total:{' '}
               <strong>
                 {addCommasToNumber(
                   Math.max(0, Math.floor(Number(sellBidSharesInput) || 0)) *
                     (sellBidHolding.bestBidUnitPriceCoins || 0)
                 )}{' '}
                 Coins
-              </strong>{' '}
-              straight to your balance.
+              </strong>
+              . No fee.
             </p>
             <div className="modal-actions">
               <Button
@@ -1196,10 +1362,11 @@ export default function ProjectSharesAuctionTab({
                 uppercase={false}
                 loading={busyKey === 'sell-bid-submit'}
               >
-                Sell Now (0% Fee)
+                Sell now
               </Button>
             </div>
           </form>
+          )}
         </Modal>
       )}
     </div>
@@ -1209,34 +1376,8 @@ export default function ProjectSharesAuctionTab({
 const rootCls = css`
   display: flex;
   flex-direction: column;
-  gap: 1.2rem;
-  .pill {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.4rem;
-    padding: 0.25rem 0.7rem;
-    border-radius: 8px;
-    font-size: 1.15rem;
-    font-weight: 650;
-    border: 1px solid #e2e8f0;
-    background: #f8fafc;
-    color: #334155;
-  }
-  .pill--gold {
-    background: #fffbeb;
-    border-color: #fde68a;
-    color: #78350f;
-  }
-  .pill--green {
-    background: #eaf8eb;
-    border-color: #bbf7d0;
-    color: #166534;
-  }
-  .pill--blue {
-    background: #eaf3fe;
-    border-color: #bfdbfe;
-    color: #1d4ed8;
-  }
+  gap: 12px;
+  min-width: 0;
 `;
 
 const loadingWrapCls = css`
@@ -1245,82 +1386,117 @@ const loadingWrapCls = css`
   justify-content: center;
 `;
 
-const bannerHeaderCls = css`
+const topRowCls = css`
   display: flex;
-  align-items: flex-start;
   justify-content: space-between;
-  gap: 1.2rem;
   flex-wrap: wrap;
-  padding: 1.4rem 1.6rem;
-  background: #f8fafc;
-  border: 1px solid #e2e8f0;
-  border-radius: 14px;
-  .banner-copy {
-    flex: 1 1 280px;
-    min-width: 0;
-  }
-  .banner-title-row {
-    display: flex;
-    align-items: center;
-    gap: 0.8rem;
-    flex-wrap: wrap;
-    margin-bottom: 0.4rem;
-  }
-  h3 {
-    margin: 0;
-    font-size: 1.7rem;
-    font-weight: 750;
-    color: #0f172a;
-  }
-  p {
-    margin: 0;
-    font-size: 1.3rem;
-    line-height: 1.45;
-    color: #475569;
-  }
-  .banner-actions {
-    display: flex;
-    align-items: center;
-    gap: 0.8rem;
-    flex-wrap: wrap;
-  }
-`;
-
-const sellBestBidBtnCls = css`
-  && {
-    color: #15803d;
-    border-color: #16a34a;
-    @media (hover: hover) and (pointer: fine) {
-      &:hover:not(:disabled) {
-        background: #f0fdf4;
-        border-color: #15803d;
-        color: #14532d;
-      }
+  gap: 8px;
+  button {
+    min-height: 44px;
+    @media (max-width: 359px) {
+      flex: 1 1 0;
+      padding-inline: 8px !important;
+      white-space: nowrap;
     }
   }
 `;
 
-const feedbackCls = css`
+const introCls = css`
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.45;
+  color: #475569;
+`;
+
+const wantedRowCls = css`
   display: flex;
-  flex-direction: column;
-  gap: 8px;
-  scroll-margin: 76px 0 96px;
-  &:empty {
-    display: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  min-height: 56px;
+  padding: 10px 14px;
+  border: 1px solid #86efac;
+  border-radius: 12px;
+  background: #f0fdf4;
+  color: #14532d;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  strong,
+  small {
+    display: block;
+    overflow-wrap: anywhere;
+  }
+  strong {
+    font-size: 14px;
+  }
+  small {
+    font-size: 13px;
+  }
+  .wanted-go {
+    flex-shrink: 0;
+    font-size: 14px;
+    font-weight: 700;
+    color: #15803d;
+  }
+  &:focus-visible {
+    outline: 2px solid #15803d;
+    outline-offset: 2px;
   }
 `;
 
-const noticeBannerCls = css`
+const ordersCls = css`
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  background: #ffffff;
+  padding: 10px 14px 4px;
+  h4 {
+    margin: 0 0 2px;
+    font-size: 13px;
+    font-weight: 700;
+    color: #475569;
+  }
+  .order-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 8px 0;
+  }
+  .order-row + .order-row {
+    border-top: 1px solid #e2e8f0;
+  }
+  .order-copy {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  strong {
+    font-size: 14px;
+    color: #0f172a;
+  }
+  .order-copy span {
+    font-size: 13px;
+    color: #64748b;
+  }
+  button {
+    flex-shrink: 0;
+    min-height: 44px;
+  }
+`;
+
+const howListCls = css`
+  margin: 0;
+  padding-left: 18px;
   display: flex;
-  align-items: center;
-  gap: 0.8rem;
-  padding: 1rem 1.3rem;
-  border-radius: 10px;
-  background: #eaf8eb;
-  border: 1px solid #bbf7d0;
-  color: #166534;
-  font-size: 1.3rem;
-  font-weight: 600;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 14px;
+  line-height: 1.45;
+  color: #475569;
 `;
 
 const errorBannerCls = css`
@@ -1363,232 +1539,174 @@ const emptyCardCls = css`
 const lotListCls = css`
   display: flex;
   flex-direction: column;
-  gap: 1.1rem;
+  gap: 8px;
 `;
 
 const lotCardCls = css`
   background: #ffffff;
   border: 1px solid #e2e8f0;
-  border-radius: 14px;
-  box-shadow: 0 2px 0 #e2e8f0;
-  padding: 1.4rem;
-  display: flex;
-  flex-direction: column;
-  gap: 1.1rem;
-  .lot-top {
+  border-radius: 12px;
+  min-width: 0;
+  .lot-row {
     display: flex;
-    gap: 1.2rem;
-    align-items: flex-start;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    min-height: 68px;
+    padding: 10px 14px;
+    border: 0;
+    border-radius: 12px;
+    background: transparent;
+    color: #0f172a;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+    &:focus-visible {
+      outline: 2px solid var(--tw-accent, #418ceb);
+      outline-offset: -2px;
+    }
+    > svg {
+      flex-shrink: 0;
+      font-size: 12px;
+      color: #64748b;
+    }
   }
   .lot-thumb {
-    position: relative;
-    width: 96px;
-    height: 60px;
-    border-radius: 10px;
-    overflow: hidden;
+    display: grid;
+    place-items: center;
     flex: 0 0 auto;
+    width: 64px;
+    height: 44px;
     border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    overflow: hidden;
     background: #eff6ff;
+    color: #2563eb;
+    font-size: 18px;
     img {
       width: 100%;
       height: 100%;
       object-fit: cover;
-      display: block;
     }
   }
-  .lot-thumb-fallback {
-    width: 100%;
-    height: 100%;
-    display: grid;
-    place-items: center;
-    color: #2563eb;
-    font-size: 2rem;
-  }
-  .lot-players {
-    position: absolute;
-    left: 4px;
-    bottom: 4px;
-    background: rgba(15, 23, 42, 0.82);
-    color: #ffffff;
-    font-size: 1.05rem;
-    font-weight: 700;
-    padding: 0.15rem 0.5rem;
-    border-radius: 6px;
-  }
-  .lot-main {
-    flex: 1;
+  .lot-copy {
+    flex: 1 1 auto;
     min-width: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 0.45rem;
-  }
-  .lot-head {
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 0.8rem;
-    flex-wrap: wrap;
-  }
-  .lot-title {
-    margin: 0;
-    font-size: 1.6rem;
-    font-weight: 750;
-    color: #0f172a;
+    strong,
+    small {
+      display: block;
+      overflow-wrap: anywhere;
+    }
+    strong {
+      font-size: 15px;
+    }
+    small {
+      margin-top: 2px;
+      font-size: 13px;
+      color: #64748b;
+    }
   }
   .lot-price {
-    font-size: 1.5rem;
-    font-weight: 800;
+    flex-shrink: 0;
+    font-size: 14px;
+    font-weight: 700;
     color: #78350f;
-    background: #fffbeb;
-    border: 1px solid #fde68a;
-    border-radius: 8px;
-    padding: 0.25rem 0.75rem;
-    white-space: nowrap;
+    text-align: right;
+    em {
+      display: block;
+      font-size: 12px;
+      font-style: normal;
+      color: #64748b;
+    }
   }
-  .lot-sub {
-    font-size: 1.25rem;
-    color: #475569;
-    line-height: 1.4;
+  /* A long price never squeezes the app's name on a phone. */
+  @media (max-width: 480px) {
+    .lot-row {
+      display: grid;
+      grid-template-columns: 64px minmax(0, 1fr) auto;
+      gap: 4px 12px;
+    }
+    .lot-thumb {
+      grid-row: 1 / 3;
+    }
+    .lot-price {
+      grid-area: 2 / 2;
+      text-align: left;
+      em {
+        display: inline;
+        margin-right: 6px;
+      }
+    }
+    .lot-row > svg {
+      grid-area: 1 / 3 / 3 / 4;
+    }
   }
-  .lot-chips {
+  .lot-body:not([hidden]) {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 4px 14px 14px;
+  }
+  .lot-facts {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+    margin: 0;
+    padding-top: 12px;
+    border-top: 1px solid #e2e8f0;
+    dt {
+      font-size: 12.5px;
+      color: #64748b;
+    }
+    dd {
+      margin: 2px 0 0;
+      font-size: 14px;
+      font-weight: 700;
+      color: #0f172a;
+    }
+  }
+  .lot-actions {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.55rem;
-    margin-top: 0.2rem;
+    gap: 8px;
+    button {
+      flex: 1 1 160px;
+      min-height: 48px;
+    }
+  }
+  .lot-balance,
+  .lot-more,
+  .lot-shareholder-notice p {
+    margin: 0;
+    font-size: 13px;
+    line-height: 1.45;
+    color: #64748b;
   }
   .lot-shareholder-notice {
-    padding-top: 0.75rem;
-    border-top: 1px solid #f1f5f9;
-    font-size: 1.2rem;
-    line-height: 1.45;
-    color: ${Color.darkerGray()};
+    font-size: 13px;
     > strong {
       display: inline-flex;
       align-items: center;
-      gap: 0.45rem;
+      gap: 6px;
+      margin-bottom: 2px;
       color: ${Color.darkerGray()};
     }
     &[data-enabled='true'] > strong {
       color: ${Color.darkerOceanBlue()};
     }
-    > p {
-      margin: 0.25rem 0 0;
-    }
-  }
-  .lot-actions {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.8rem;
-    flex-wrap: wrap;
-    padding-top: 0.9rem;
-    border-top: 1px solid #f1f5f9;
-  }
-  .lot-shareholder-notice + .lot-actions {
-    border-top: 0;
-    padding-top: 0.25rem;
-  }
-  .lot-primary-group {
-    display: flex;
-    align-items: center;
-    gap: 0.7rem;
-    flex-wrap: wrap;
   }
   .play-link {
     display: inline-flex;
     align-items: center;
-    gap: 0.45rem;
-    padding: 0.55rem 1.1rem;
-    border-radius: 10px;
+    justify-content: center;
+    gap: 6px;
+    min-height: 44px;
     border: 1px solid #cbd5e1;
-    background: #ffffff;
+    border-radius: 10px;
     color: #1e293b;
-    font-size: 1.25rem;
+    font-size: 14px;
     font-weight: 700;
     text-decoration: none;
-    @media (hover: hover) and (pointer: fine) {
-      &:hover {
-        background: #f8fafc;
-      }
-    }
-  }
-  @media (max-width: 520px) {
-    .lot-top {
-      flex-direction: column;
-    }
-    .lot-thumb {
-      width: 100%;
-      height: 120px;
-    }
-    .lot-primary-group {
-      width: 100%;
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 0.6rem;
-      > :only-child {
-        grid-column: 1 / -1;
-      }
-      button {
-        padding-left: 0.7rem !important;
-        padding-right: 0.7rem !important;
-        font-size: 1.2rem !important;
-        white-space: nowrap;
-      }
-    }
-    .lot-link-group {
-      width: 100%;
-      display: grid;
-      grid-template-columns: minmax(0, 1fr);
-      button {
-        min-height: 44px;
-        justify-content: center;
-        font-size: 1.25rem;
-      }
-    }
-    .play-link {
-      min-height: 44px;
-      width: 100%;
-      justify-content: center;
-      grid-column: 1 / -1;
-    }
-  }
-`;
-
-const bidsBoxCls = css`
-  background: #f8fafc;
-  border: 1px solid #e2e8f0;
-  border-radius: 14px;
-  padding: 1.3rem 1.5rem;
-  h4 {
-    margin: 0 0 0.9rem;
-    font-size: 1.45rem;
-    font-weight: 750;
-    color: #0f172a;
-  }
-  .bids-list {
-    display: flex;
-    flex-direction: column;
-    gap: 0.8rem;
-  }
-  .bid-row {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 1rem;
-    flex-wrap: wrap;
-    background: #ffffff;
-    border: 1px solid #e2e8f0;
-    border-radius: 10px;
-    padding: 0.9rem 1.1rem;
-    strong {
-      font-size: 1.35rem;
-      color: #0f172a;
-    }
-  }
-  .bid-sub {
-    font-size: 1.2rem;
-    color: #475569;
-    margin-top: 0.2rem;
   }
 `;
 
@@ -1621,7 +1739,7 @@ const modalFormCls = css`
     }
     input {
       width: 100%;
-      min-height: 4rem;
+      min-height: 44px;
       padding: 0.6rem 1rem;
       border-radius: 10px;
       border: 1px solid #cbd5e1;
@@ -1675,45 +1793,19 @@ const modalFormCls = css`
     justify-content: flex-end;
     gap: 0.8rem;
     padding-top: 0.6rem;
-  }
-`;
-
-const lotPriceRightCls = css`
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  flex-shrink: 0;
-`;
-
-const historyToggleBtnCls = css`
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  border: 1px solid var(--tw-line, #e2e8f0);
-  background: var(--tw-surface, #ffffff);
-  color: #334155;
-  border-radius: 8px;
-  padding: 5px 10px;
-  font-size: 12.5px;
-  font-weight: 700;
-  cursor: pointer;
-  white-space: nowrap;
-  transition: border-color 0.14s ease, color 0.14s ease;
-  @media (hover: hover) and (pointer: fine) {
-    &:hover {
-      border-color: var(--tw-accent-border, #bfdbfe);
-      color: var(--tw-accent-ink, #1d4ed8);
+    button {
+      min-height: 44px;
     }
-  }
-  @media (pointer: coarse) {
-    min-height: 44px;
   }
 `;
 
 const shareHistoryWrapCls = css`
-  margin-top: 12px;
-  padding-top: 12px;
-  border-top: 1px solid #eef2f6;
+  @media (max-width: 860px) {
+    [role='group'] button {
+      min-width: 44px;
+      min-height: 44px;
+    }
+  }
   display: flex;
   flex-direction: column;
   gap: 8px;

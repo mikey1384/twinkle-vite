@@ -572,7 +572,8 @@ function MemberAuctionHousePanel({
     useState<MarketHistoryWindow>('30d');
   const [cardChartWindow, setCardChartWindow] =
     useState<MarketHistoryWindow>('30d');
-  const [cardChartOpen, setCardChartOpen] = useState(false);
+  const [cardFiltersOpen, setCardFiltersOpen] = useState(false);
+  const [cardHistoryOpen, setCardHistoryOpen] = useState(false);
 
   // Resolves true when this read put current prices on screen.
   // One overtaken by a newer read waits for that one, so a trade never ends
@@ -1341,6 +1342,8 @@ function MemberAuctionHousePanel({
       .filter((c) => !c.isBurned && c.isListed !== 0);
   }, [listedCards, cardObj]);
 
+  const aiCardMedian = aiCardPriceHistory.data?.medianPrice;
+  const aiCardHasChart = (aiCardPriceHistory.data?.series?.length ?? 0) >= 2;
   const hasActiveCardFilters =
     cardColor !== 'all' ||
     cardQuality !== 'all' ||
@@ -3615,51 +3618,97 @@ function MemberAuctionHousePanel({
       ) : (
         /* AI Cards Category — wraps canonical AI Card Marketplace endpoints & AICardModal */
         <div className={cardsWrapCls}>
-          <div className={cardsHeaderCardCls}>
-            <div className="cards-head-copy">
-              <h3>AI Cards Auction &amp; Buyout</h3>
-              <p>
-                Tap any listed AI Card to buy instantly or place an offer with
-                Twinkle Coins.
-              </p>
-            </div>
-            <div className="cards-head-actions">
+          <div className={cardsTopRowCls}>
+            {username && (
               <Button
-                variant="outline"
+                variant="solid"
+                color={accentButtonColorKey}
+                tone="flat"
+                uppercase={false}
+                className={themeSolidBtnCls}
+                onClick={() =>
+                  onNavigateExternal(
+                    `/ai-cards?search[owner]=${encodeURIComponent(username)}`
+                  )
+                }
+              >
+                <Icon icon="tag" />
+                <span>Sell my cards</span>
+              </Button>
+            )}
+            <Button
+              variant="outline"
+              color="darkerGray"
+              tone="flat"
+              uppercase={false}
+              className={themeOutlineBtnCls}
+              onClick={() =>
+                onNavigateExternal('/ai-cards/?search[isBuyNow]=true')
+              }
+            >
+              <Icon icon="magnifying-glass" />
+              <span>Card explorer</span>
+            </Button>
+          </div>
+
+          <div className={cardFindRowCls}>
+            <input
+              type="search"
+              className={cardSearchInputCls}
+              value={cardSearch}
+              onChange={(e) => setCardSearch(e.target.value)}
+              placeholder="Search word, #id, or seller..."
+              aria-label="Search listed AI Cards by word, card ID, or seller"
+            />
+            <Button
+              variant="outline"
+              color="darkerGray"
+              tone="flat"
+              uppercase={false}
+              aria-expanded={cardFiltersOpen}
+              aria-controls="ah-card-filters"
+              className={themeOutlineBtnCls}
+              onClick={() => setCardFiltersOpen((open) => !open)}
+            >
+              <span>Filters</span>
+              <Icon icon={cardFiltersOpen ? 'chevron-up' : 'chevron-down'} />
+            </Button>
+          </div>
+
+          {hasActiveCardFilters && (
+            <div className={activeFiltersCls} role="status">
+              <span>
+                Showing{' '}
+                {[
+                  CARD_COLOR_FILTERS.find(
+                    (c) => c.key === cardColor && c.key !== 'all'
+                  )?.label,
+                  CARD_QUALITY_FILTERS.find(
+                    (f) => f.key === cardQuality && f.key !== 'all'
+                  )?.label,
+                  cardSearch.trim() && `“${cardSearch.trim()}”`
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
+              </span>
+              <Button
+                variant="ghost"
                 color="darkerGray"
                 tone="flat"
                 uppercase={false}
-                size="sm"
-                className={themeOutlineBtnCls}
-                onClick={() =>
-                  onNavigateExternal('/ai-cards/?search[isBuyNow]=true')
-                }
+                className={clearFilterBtnCls}
+                onClick={handleClearCardFilters}
               >
-                <Icon icon="magnifying-glass" />
-                <span>Full card explorer</span>
+                Clear
               </Button>
-              {username && (
-                <Button
-                  variant="solid"
-                  color={accentButtonColorKey}
-                  tone="flat"
-                  uppercase={false}
-                  size="sm"
-                  className={themeSolidBtnCls}
-                  onClick={() =>
-                    onNavigateExternal(
-                      `/ai-cards?search[owner]=${encodeURIComponent(username)}`
-                    )
-                  }
-                >
-                  <Icon icon="tag" />
-                  <span>Sell my cards</span>
-                </Button>
-              )}
             </div>
-          </div>
+          )}
 
-          <div className={cardFilterPanelCls}>
+          <div
+            id="ah-card-filters"
+            className={cardFilterPanelCls}
+            hidden={!cardFiltersOpen}
+          >
             <div className={cardFilterRowCls}>
               <span className={cardFilterLabelCls} id="ah-card-color-label">
                 Color
@@ -3742,82 +3791,55 @@ function MemberAuctionHousePanel({
                   })}
                 </div>
               </div>
-
-              <div className={cardSearchWrapCls}>
-                <input
-                  type="search"
-                  className={cardSearchInputCls}
-                  value={cardSearch}
-                  onChange={(e) => setCardSearch(e.target.value)}
-                  placeholder="Search word, #id, or seller..."
-                  aria-label="Search listed AI Cards by word, card ID, or seller"
-                />
-                {hasActiveCardFilters &&
-                  (cardsLoading || visibleListedCards.length > 0) && (
-                    <Button
-                      variant="ghost"
-                      color="darkerGray"
-                      tone="flat"
-                      uppercase={false}
-                      size="sm"
-                      className={clearFilterBtnCls}
-                      onClick={handleClearCardFilters}
-                    >
-                      Clear
-                    </Button>
-                  )}
-              </div>
             </div>
           </div>
 
-          {(() => {
-            const aiCardHasChart =
-              (aiCardPriceHistory.data?.series?.length ?? 0) >= 2;
-            const showAICardChart = cardChartOpen && aiCardHasChart;
-            return (
-              <div
-                className={marketHistoryStackCls}
-                data-testid="ah-ai-cards-price-history"
-              >
-                <MarketPriceGuide
-                  data={aiCardPriceHistory.data}
-                  loading={aiCardPriceHistory.loading}
-                  onToggleChart={
-                    aiCardHasChart
-                      ? () => setCardChartOpen((prev) => !prev)
-                      : undefined
+          <TradeFold
+            title="Price history"
+            summary={
+              aiCardMedian
+                ? `Usually ~${addCommasToNumber(aiCardMedian)} Coins`
+                : undefined
+            }
+            open={cardHistoryOpen}
+            onToggle={() => setCardHistoryOpen((open) => !open)}
+          >
+            <div
+              className={marketHistoryStackCls}
+              data-testid="ah-ai-cards-price-history"
+            >
+              <MarketPriceGuide
+                data={aiCardPriceHistory.data}
+                loading={aiCardPriceHistory.loading}
+                window={!aiCardHasChart ? cardChartWindow : undefined}
+                onWindowChange={
+                  !aiCardHasChart ? setCardChartWindow : undefined
+                }
+                compact
+              />
+              {aiCardHasChart && (
+                <MarketPriceChart
+                  series={aiCardPriceHistory.data?.series || []}
+                  window={cardChartWindow}
+                  onWindowChange={setCardChartWindow}
+                  loading={
+                    aiCardPriceHistory.loading && !aiCardPriceHistory.data
                   }
-                  chartExpanded={showAICardChart}
-                  window={!showAICardChart ? cardChartWindow : undefined}
-                  onWindowChange={
-                    !showAICardChart ? setCardChartWindow : undefined
+                  title={`${
+                    aiCardPriceHistory.data?.subject?.label || 'AI Cards'
+                  } price history`}
+                  subtitle={
+                    aiCardPriceHistory.data?.scope === 'quality_fallback'
+                      ? 'Showing all colors in this quality'
+                      : aiCardPriceHistory.data?.expandedWindow
+                        ? `Expanded to ${aiCardPriceHistory.data.effectiveWindow}`
+                        : undefined
                   }
                   compact
                 />
-                {showAICardChart ? (
-                  <MarketPriceChart
-                    series={aiCardPriceHistory.data?.series || []}
-                    window={cardChartWindow}
-                    onWindowChange={setCardChartWindow}
-                    loading={
-                      aiCardPriceHistory.loading && !aiCardPriceHistory.data
-                    }
-                    title={`${
-                      aiCardPriceHistory.data?.subject?.label || 'AI Cards'
-                    } price history`}
-                    subtitle={
-                      aiCardPriceHistory.data?.scope === 'quality_fallback'
-                        ? 'Showing all colors in this quality'
-                        : aiCardPriceHistory.data?.expandedWindow
-                          ? `Expanded to ${aiCardPriceHistory.data.effectiveWindow}`
-                          : undefined
-                    }
-                    compact
-                  />
-                ) : null}
-              </div>
-            );
-          })()}
+              )}
+            </div>
+          </TradeFold>
 
           {cardsLoading ? (
             <div className={loadingWrapCls}>
@@ -4337,6 +4359,9 @@ const filterChipActiveCls = css`
 `;
 
 const cardFilterPanelCls = css`
+  &[hidden] {
+    display: none;
+  }
   background: var(--tw-surface, #ffffff);
   border: 1px solid var(--tw-line, #e2e8f0);
   border-radius: var(--tw-radius-md, 12px);
@@ -4409,17 +4434,31 @@ const colorDotCls = css`
   display: inline-block;
 `;
 
-const cardSearchWrapCls = css`
+const cardFindRowCls = css`
+  display: flex;
+  gap: 8px;
+  min-width: 0;
+  button {
+    flex-shrink: 0;
+    min-height: 44px;
+  }
+`;
+
+const activeFiltersCls = css`
   display: flex;
   align-items: center;
-  gap: 6px;
-  flex: 1 1 220px;
-  max-width: 300px;
-  min-width: 0;
-  @media (max-width: 767px) {
-    max-width: 100%;
-    width: 100%;
-    flex: 1 1 100%;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  color: #475569;
+  > span {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  button {
+    flex-shrink: 0;
+    min-height: 44px;
   }
 `;
 
@@ -5461,34 +5500,13 @@ const cardsWrapCls = css`
   gap: 1.1rem;
 `;
 
-const cardsHeaderCardCls = css`
-  background: var(--tw-surface, #ffffff);
-  border: 1px solid var(--tw-line, #e2e8f0);
-  border-radius: var(--tw-radius-md, 12px);
-  padding: 14px 16px;
+const cardsTopRowCls = css`
   display: flex;
-  align-items: center;
   justify-content: space-between;
-  gap: 12px;
   flex-wrap: wrap;
-  .cards-head-copy {
-    h3 {
-      margin: 0 0 4px;
-      font-size: 16px;
-      font-weight: 800;
-      color: var(--tw-ink, #0f172a);
-    }
-    p {
-      margin: 0;
-      font-size: 13px;
-      color: var(--tw-muted, #475569);
-    }
-  }
-  .cards-head-actions {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    flex-wrap: wrap;
+  gap: 8px;
+  button {
+    min-height: 44px;
   }
 `;
 
@@ -5687,6 +5705,12 @@ const stepMaxBtnCls = css`
 `;
 
 const marketHistoryStackCls = css`
+  @media (max-width: 860px) {
+    [role='group'] button {
+      min-width: 44px;
+      min-height: 44px;
+    }
+  }
   display: flex;
   flex-direction: column;
   gap: 8px;

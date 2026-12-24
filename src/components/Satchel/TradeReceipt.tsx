@@ -22,7 +22,8 @@ export default function TradeReceipt({
   receipt: TradeReceiptInfo;
   coins: number;
   onDone: () => void;
-  onOpenMyTrades: () => void;
+  // Left out where My Trades has nothing to show for this trade.
+  onOpenMyTrades?: () => void;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   useRevealOnChange(ref, receipt);
@@ -59,15 +60,17 @@ export default function TradeReceipt({
         >
           Done
         </Button>
-        <Button
-          variant="outline"
-          color="darkerGray"
-          tone="flat"
-          uppercase={false}
-          onClick={onOpenMyTrades}
-        >
-          See My Trades
-        </Button>
+        {onOpenMyTrades && (
+          <Button
+            variant="outline"
+            color="darkerGray"
+            tone="flat"
+            uppercase={false}
+            onClick={onOpenMyTrades}
+          >
+            See My Trades
+          </Button>
+        )}
       </div>
     </div>
   );
