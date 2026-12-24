@@ -26,6 +26,7 @@ export default function ReasonChoices({
   missingTries,
   autoFocus,
   onChange,
+  onParent,
   onTeacher
 }: {
   value: SignupReason | null;
@@ -33,7 +34,8 @@ export default function ReasonChoices({
   missingTries: number;
   autoFocus?: boolean;
   onChange: (reason: SignupReason) => void;
-  // teachers go on to their own steps instead of answering here
+  // parents and teachers go on to their own steps instead of answering here
+  onParent?: () => void;
   onTeacher?: () => void;
 }) {
   const isMissing = missingTries > 0;
@@ -64,16 +66,21 @@ export default function ReasonChoices({
           index
         ) => {
           const isSelected = value?.choice === choice;
-          const leaves = choice === 'teacher' && !!onTeacher;
+          const leave =
+            choice === 'teacher'
+              ? onTeacher
+              : choice === 'parent'
+                ? onParent
+                : undefined;
           return (
             <React.Fragment key={choice}>
               <ChoiceRow
                 icon={icon}
                 title={title}
                 buttonRef={autoFocus && index === 0 ? focusOnMount : undefined}
-                selected={leaves ? undefined : isSelected}
+                selected={leave ? undefined : isSelected}
                 onClick={() => {
-                  if (leaves) onTeacher?.();
+                  if (leave) leave();
                   else if (!isSelected)
                     onChange(typedRef.current[choice] || { choice, detail: '' });
                 }}

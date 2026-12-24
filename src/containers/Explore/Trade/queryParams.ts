@@ -24,6 +24,7 @@ export function parseTradeSearchParams(
 ): {
   tab: SatchelModalInitialTab;
   category: AuctionCategory;
+  item?: string;
 } {
   const params =
     typeof input === 'string'
@@ -36,18 +37,29 @@ export function parseTradeSearchParams(
     .trim()
     .toLowerCase();
 
+  const tab = TAB_ALIASES[rawTab] || 'auction';
+  const category = CATEGORY_ALIASES[rawCategory] || 'materials';
+  const item = params.get('item') || '';
   return {
-    tab: TAB_ALIASES[rawTab] || 'auction',
-    category: CATEGORY_ALIASES[rawCategory] || 'materials'
+    tab,
+    category,
+    // The open material, only where one can be open.
+    ...(tab === 'auction' &&
+    category === 'materials' &&
+    /^[a-z0-9_]{1,64}$/.test(item)
+      ? { item }
+      : {})
   };
 }
 
 export function buildTradeSearchParams({
   tab,
-  category
+  category,
+  item
 }: {
   tab: SatchelModalInitialTab;
   category: AuctionCategory;
+  item?: string | null;
 }): URLSearchParams {
   const next = new URLSearchParams();
   if (tab && tab !== 'auction') {
@@ -55,6 +67,9 @@ export function buildTradeSearchParams({
   }
   if (tab === 'auction' && category && category !== 'materials') {
     next.set('category', category);
+  }
+  if (tab === 'auction' && category === 'materials' && item) {
+    next.set('item', item);
   }
   return next;
 }

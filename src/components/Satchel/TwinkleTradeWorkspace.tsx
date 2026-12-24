@@ -100,6 +100,10 @@ export interface TwinkleTradeWorkspaceProps {
   onTabChange?: (tab: SatchelModalInitialTab) => void;
   onAuctionCategoryChange?: (category: AuctionCategory) => void;
   onRouteStateChange?: (next: TradeRouteState) => void;
+  // Phone item view, owned by the page's URL. Without these the Auction House
+  // keeps it locally (the modal has no URL of its own).
+  openItemSlug?: string | null;
+  onOpenItemChange?: (slug: string | null) => void;
   onInkDustBalanceChange?: (balance: number) => void;
   onInspectedCardChange?: (cardId: number | null) => void;
 }
@@ -115,6 +119,8 @@ export default function TwinkleTradeWorkspace({
   onTabChange,
   onAuctionCategoryChange,
   onRouteStateChange,
+  openItemSlug,
+  onOpenItemChange,
   onInkDustBalanceChange,
   onInspectedCardChange
 }: TwinkleTradeWorkspaceProps) {
@@ -744,6 +750,8 @@ export default function TwinkleTradeWorkspace({
           onInspectCard={handleInspectCard}
           onNavigateExternal={handleNavigateExternal}
           onSatchelUpdated={handleSatchelSnapshot}
+          openItemSlug={openItemSlug}
+          onOpenItemChange={onOpenItemChange}
         />
       </div>
     ) : section === 'my_trades' ? (

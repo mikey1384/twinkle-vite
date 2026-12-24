@@ -2,6 +2,7 @@ import React from 'react';
 import { css } from '@emotion/css';
 import Button from '~/components/Button';
 import { bodyClass, linkButtonClass } from './SignUpForm/stepStyles';
+import { useSignupVoice } from './signupVoice';
 
 // After Google sign-in: pick between several linked accounts, or make a new
 // one when no account uses that Google email.
@@ -20,12 +21,13 @@ export default function GoogleResult({
   onCreate: () => void;
   onReset: () => void;
 }) {
+  const { say } = useSignupVoice();
   return (
     <div className={boxClass}>
       {candidates.length > 0 ? (
         <>
           <p className={bodyClass}>
-            <b>Choose your account</b>
+            <b>{say('Choose your account', '계정을 선택해 주세요')}</b>
           </p>
           {candidates.map((candidate) => (
             <Button
@@ -45,10 +47,12 @@ export default function GoogleResult({
       ) : (
         <>
           <p className={bodyClass}>
-            No account is linked to <b>{noAccountEmail}</b> yet.
+            {say('No account is linked to ', '아직 연결된 계정이 없습니다: ')}
+            <b>{noAccountEmail}</b>
+            {say(' yet.', '')}
           </p>
           <Button stretch onClick={onCreate}>
-            Create an account
+            {say('Create an account', '계정 만들기')}
           </Button>
         </>
       )}
@@ -58,7 +62,7 @@ export default function GoogleResult({
         onClick={onReset}
         className={linkButtonClass}
       >
-        Use a different Google account
+        {say('Use a different Google account', '다른 Google 계정 사용하기')}
       </button>
     </div>
   );

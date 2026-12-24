@@ -28,6 +28,8 @@ async function panelBundle() {
     '~/components/FilterBar': 'export default ({children}) => children;',
     '~/components/Loading': 'export default ({text}) => text;',
     '~/components/Icon': 'export default () => null;',
+    // Not on screen here, and it pulls in most of the site.
+    './ProjectSharesAuctionTab': 'export default () => null;',
     './MaterialRecipeInspector': 'export default () => null; export const MaterialFacts = () => null;',
     './MaterialRecipePopover': 'export default ({children}) => children;'
   };
@@ -67,10 +69,10 @@ test('trade panel retries, quote lifetimes, receipts and campaign card layout', 
   const bundle = await panelBundle();
   const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH });
   t.after(() => browser.close());
-  const page = await browser.newPage({ viewport: { width: 360, height: 800 } });
+  const page = await browser.newPage({ viewport: { width: 900, height: 800 } });
   page.setDefaultTimeout(5000);
   page.on('pageerror', (error) => t.diagnostic(error.message));
-  await page.setContent('<style>html{font-size:10px}</style><main></main>');
+  await page.setContent('<style>html{font-size:10px;--px: 1px}</style><main></main>');
   await page.addScriptTag({ content: bundle });
   await page.evaluate(() => {
     const items = ['Ink', 'Stone'].map((name) => ({
@@ -81,6 +83,8 @@ test('trade panel retries, quote lifetimes, receipts and campaign card layout', 
     window.bids = [];
     window.book = { commodities: items, recipes: [] };
     window.requests = {
+      loadMarketPriceHistory: async () => null,
+      loadMyAuctionHouseActivity: async () => ({ activeListings: [], pastListings: [], recentTrades: [], reclaimedItems: [], buyOrders: [] }),
       loadAuctionHouseCommodities: async () => {
         if (!window.delayBook) return structuredClone(window.book);
         return new Promise((resolve, reject) => {
@@ -136,19 +140,21 @@ test('trade panel retries, quote lifetimes, receipts and campaign card layout', 
     await post.click();
     await page.evaluate(() => window.failBid(true));
     await offer.click();
-    await page.getByText('Loading Auction House prices...').waitFor();
+    // The receipt takes the form's place while the old prices reload.
+    await page.getByRole('status').getByText(/Bought 1× Ink for 5 Coins/).waitFor();
     assert.equal(await post.count(), 0);
     const buy = await page.evaluate(() => window.buy);
     assert.deepEqual([buy.itemSlug, buy.quantity, buy.maxTotalCoins], ['ink', 1, 5]);
     await page.evaluate(() => window.finishBook(false));
     await page.getByRole('button', { name: 'Retry' }).click();
-    assert.equal(await post.count(), 0, 'failed book stays unavailable during retry');
+    await page.getByRole('button', { name: 'Done' }).click();
+    assert.equal(await post.isEnabled(), false, 'failed book stays unavailable during retry');
     await page.evaluate(() => {
       window.delayBook = false;
       window.finishBook(true);
     });
     await post.waitFor();
-    assert.equal(await post.isEnabled(), true);
+    await page.waitForFunction(() => [...document.querySelectorAll('button')].some((b) => /^Post buy order ·/.test(b.innerText) && !b.disabled));
     assert.equal(await page.locator('#ah-bid-qty').inputValue(), '2');
   });
 
@@ -157,10 +163,11 @@ test('trade panel retries, quote lifetimes, receipts and campaign card layout', 
     await page.getByRole('button', { name: /^Instant Sell/ }).click();
     await page.locator('[role="tab"][aria-disabled="true"]').filter({ hasText: 'Sell' }).waitFor();
     assert.equal(await page.getByRole('tab', { name: /^Buy/ }).getAttribute('aria-selected'), 'true');
-    assert.match(await page.getByRole('status').innerText(), /Sold 1× Ink instantly for 10 Coins/);
+    assert.match(await page.getByTestId('ah-receipt').innerText(), /Sold 1× Ink instantly for 10 Coins/);
   });
 
   await t.test('paged campaign cards preserve ranking and wrap 60-character labels and titles on a phone', async () => {
+    await page.setViewportSize({ width: 360, height: 800 });
     await page.evaluate(() => {
       const labels = ['W'.repeat(60), 'Second', 'Third'];
       const links = labels.map((label, index) => ({

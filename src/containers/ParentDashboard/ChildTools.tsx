@@ -1,0 +1,167 @@
+import React, { useState } from 'react';
+import { useAppContext } from '~/contexts';
+import type { ParentLink } from './AddChild';
+import type { ParentCopy } from './copy';
+
+// The only copy of a password just set, and a code already made. The page keeps
+// them, since it redraws when the parent looks at another child.
+export interface KeptForChild {
+  password?: string;
+  code?: string;
+}
+
+// What a parent can do for one connected child, under their name.
+export default function ChildTools({
+  t,
+  link,
+  kept,
+  onKeep,
+  children
+}: {
+  t: ParentCopy;
+  link: ParentLink;
+  kept: KeptForChild;
+  onKeep: (kept: KeptForChild) => void;
+  // the button that ends the connection, last in the row
+  children: React.ReactNode;
+}) {
+  const setChildPassword = useAppContext(
+    (v) => v.requestHelpers.setChildPassword
+  );
+  const makeCode = useAppContext((v) => v.requestHelpers.makeOtherParentCode);
+  const [open, setOpen] = useState<'' | 'password' | 'invite'>('');
+  const [password, setPassword] = useState('');
+  const { code = '', password: done = '' } = kept;
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+
+  return (
+    <>
+      {link.hasOtherParent ? <span>{t.inviteOther}</span> : null}
+      <span className="pd-stop-row">
+        {link.canSetPassword ? (
+          <button
+            type="button"
+            aria-expanded={open === 'password'}
+            disabled={busy}
+            onClick={() => toggle('password')}
+          >
+            {t.passOpen}
+          </button>
+        ) : null}
+        {link.canInviteParent ? (
+          <button
+            type="button"
+            aria-expanded={open === 'invite'}
+            disabled={busy}
+            onClick={handleInvite}
+          >
+            {t.inviteOpen}
+          </button>
+        ) : null}
+        {children}
+      </span>
+      {open === 'password' && link.canSetPassword ? (
+        <form className="pd-child-tool" onSubmit={handlePassword}>
+          <label className="pd-field-label" htmlFor={`pd-pass-${link.id}`}>
+            {t.passLabel}
+          </label>
+          <div className="pd-code-row">
+            {/* shown as typed: the parent has to pass it on */}
+            <input
+              id={`pd-pass-${link.id}`}
+              className="pd-signin-input"
+              value={password}
+              aria-invalid={Boolean(error)}
+              aria-describedby={`pd-pass-note-${link.id}`}
+              maxLength={200}
+              autoComplete="off"
+              autoCapitalize="none"
+              spellCheck={false}
+              onChange={(e) => {
+                setPassword(e.target.value);
+                setError('');
+              }}
+            />
+            <button
+              type="submit"
+              className="pd-btn pd-btn-blue"
+              disabled={busy || password.trim().length < 5}
+            >
+              {t.passSubmit}
+            </button>
+          </div>
+          <p id={`pd-pass-note-${link.id}`} className="pd-card-note">
+            {t.passNote}
+          </p>
+        </form>
+      ) : null}
+      {open === 'invite' && link.canInviteParent ? (
+        <div className="pd-child-tool">
+          <p>{t.inviteLead}</p>
+          <output className="pd-invite-code">{code}</output>
+          <p className="pd-card-note">{t.inviteNote}</p>
+        </div>
+      ) : null}
+      {done ? (
+        <p className="pd-status-ok" role="status">
+          {t.passDone}
+          <span className="pd-new-password">
+            {t.passShown}: <b>{done}</b>
+          </span>
+        </p>
+      ) : null}
+      {error ? (
+        <p className="pd-status-err" role="alert">
+          {error}
+        </p>
+      ) : null}
+    </>
+  );
+
+  function toggle(next: 'password' | 'invite') {
+    setError('');
+    setOpen(open === next ? '' : next);
+  }
+
+  async function handleInvite() {
+    // the code they may have passed on already
+    if (code) return toggle('invite');
+    setBusy(true);
+    setError('');
+    try {
+      const made = await makeCode(link.id);
+      onKeep({ code: made.code });
+      setOpen('invite');
+    } catch (err: any) {
+      setError(err?.code === 'has_both_parents' ? t.inviteFull : t.stopFailed);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handlePassword(event: React.FormEvent) {
+    event.preventDefault();
+    if (busy) return;
+    setBusy(true);
+    setError('');
+    try {
+      await setChildPassword({ linkId: link.id, password });
+      setPassword('');
+      setOpen('');
+      onKeep({ password });
+    } catch (err: any) {
+      setError(
+        err?.code === 'too_many_tries'
+          ? t.passTooMany
+          : err?.code === 'own_password'
+            ? t.passOwn
+            : ['bad_password', 'no_email'].includes(err?.code)
+              ? t.makeErrors[err.code]
+              : t.stopFailed
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+}

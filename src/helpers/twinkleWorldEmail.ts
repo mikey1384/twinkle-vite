@@ -31,9 +31,11 @@ export function signupEmailEligibility({
     : 'hidden';
 }
 
-export function twinkleWorldCopy() {
-  const ko =
-    typeof navigator !== 'undefined' && /^ko\b/i.test(navigator.language);
+// without a language, the browser's
+export function twinkleWorldCopy(lang?: 'en' | 'ko') {
+  const ko = lang
+    ? lang === 'ko'
+    : typeof navigator !== 'undefined' && /^ko\b/i.test(navigator.language);
   return {
     lang: ko ? 'ko' : 'en',
     title: ko

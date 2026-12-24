@@ -5,7 +5,12 @@ import Loading from '~/components/Loading';
 import { useAppContext, useKeyContext } from '~/contexts';
 import { addCommasToNumber } from '~/helpers/stringHelpers';
 import { formatTimeRemaining } from './auctionHouseMath';
-import { buyOrderQuantityLabel, loadSettledTradeActivity } from './auctionHouseActivity';
+import {
+  buyOrderQuantityLabel,
+  describeSettledTrades,
+  loadSettledTradeActivity
+} from './auctionHouseActivity';
+import { useRevealOnChange } from './useRevealOnChange';
 import { prettifyItemSlug } from './auctionHouseMarket';
 import { getSatchelIconUri, getSatchelRarityLightMeta } from './itemArt';
 import type {
@@ -81,6 +86,7 @@ export default function MyTradesPanel({
 
   const reqSeqRef = useRef(0);
   const cancellingRef = useRef(false);
+  const feedbackRef = useRef<HTMLDivElement>(null);
   const [activity, setActivity] = useState<MyAuctionHousePayload | null>(null);
   const [myCardsListed, setMyCardsListed] = useState<any[]>([]);
   const [myCardBids, setMyCardBids] = useState<any[]>([]);
@@ -93,6 +99,8 @@ export default function MyTradesPanel({
   const [itemMetaBySlug, setItemMetaBySlug] = useState<
     Record<string, ItemMeta>
   >({});
+
+  useRevealOnChange(feedbackRef, error || notice);
 
   const applyCoins = useCallback(
     (coins: unknown) => {
@@ -144,19 +152,8 @@ export default function MyTradesPanel({
           })
           .catch(() => {});
       }
-      const notes: string[] = [];
-      if (reclaimedItems.length > 0) {
-        const summary = reclaimedItems
-          .map((r) => `${r.quantity}× ${r.itemName}`)
-          .join(', ');
-        notes.push(`Returned expired listings to your Satchel: ${summary}.`);
-      }
-      if (refundedCoins > 0) {
-        notes.push(
-          `Refunded ${addCommasToNumber(refundedCoins)} Coins from expired buy orders.`
-        );
-      }
-      if (notes.length > 0) setNotice(notes.join(' '));
+      const note = describeSettledTrades({ reclaimedItems, refundedCoins });
+      if (note) setNotice(note);
       if (reclaimedItems.length > 0) {
         await onMutated();
       }
@@ -274,24 +271,27 @@ export default function MyTradesPanel({
 
   return (
     <div className={rootCls}>
-      {notice && (
-        <div className={successBannerCls} role="status">
-          <Icon icon="circle-check" />
-          <span>{notice}</span>
-        </div>
-      )}
-      {error && (
-        <div className={errorBannerCls} role="alert">
-          <span>{error}</span>
-          <button
-            type="button"
-            className={secondaryBtnCls}
-            onClick={() => void refresh()}
-          >
-            Retry
-          </button>
-        </div>
-      )}
+      <div ref={feedbackRef} className={feedbackCls}>
+        {notice && (
+          <div className={successBannerCls} role="status">
+            <Icon icon="circle-check" />
+            <span>{notice}</span>
+          </div>
+        )}
+        {error && (
+          <div className={errorBannerCls} role="alert">
+            <span>{error}</span>
+            <button
+              type="button"
+              className={secondaryBtnCls}
+              onClick={() => void refresh()}
+            >
+              Retry
+            </button>
+          </div>
+        )}
+
+      </div>
 
       {/* 1. Active Material Listings */}
       <section className={cardCls}>
@@ -989,6 +989,16 @@ const emptyBoxCls = css`
   color: #64748b;
   font-size: 14px;
   text-align: center;
+`;
+
+const feedbackCls = css`
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  scroll-margin: 76px 0 96px;
+  &:empty {
+    display: none;
+  }
 `;
 
 const successBannerCls = css`

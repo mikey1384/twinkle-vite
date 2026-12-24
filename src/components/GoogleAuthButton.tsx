@@ -24,6 +24,7 @@ declare global {
               shape?: 'rectangular' | 'pill' | 'circle' | 'square';
               width?: number;
               logo_alignment?: 'left' | 'center';
+              locale?: string;
             }
           ) => void;
         };
@@ -125,6 +126,7 @@ export default function GoogleAuthButton({
   caption,
   showDivider = true,
   disabled = false,
+  lang,
   onCredential,
   onError
 }: {
@@ -132,6 +134,8 @@ export default function GoogleAuthButton({
   caption?: string;
   showDivider?: boolean;
   disabled?: boolean;
+  // Google's own button follows the browser when this is left out
+  lang?: 'en' | 'ko';
   onCredential: (idToken: string) => void | Promise<void>;
   onError?: (message: string) => void;
 }) {
@@ -170,7 +174,9 @@ export default function GoogleAuthButton({
               activeCredentialCallback?.(response.credential);
             } else {
               onErrorRef.current?.(
-                'Google sign-in did not complete. If your school blocks Google sign-in, try a personal email (like Gmail or Naver) instead.'
+                lang === 'ko'
+                  ? 'Google 로그인을 마치지 못했습니다. Gmail이나 네이버 같은 개인 이메일을 사용해 주세요.'
+                  : 'Google sign-in did not complete. If your school blocks Google sign-in, try a personal email (like Gmail or Naver) instead.'
               );
             }
           }
@@ -186,7 +192,8 @@ export default function GoogleAuthButton({
             200,
             Math.min(280, host.parentElement?.clientWidth || 280)
           ),
-          logo_alignment: 'left'
+          logo_alignment: 'left',
+          ...(lang ? { locale: lang } : {})
         });
       })
       .catch(() => {
@@ -198,7 +205,7 @@ export default function GoogleAuthButton({
     return () => {
       cancelled = true;
     };
-  }, [clientId, mode]);
+  }, [clientId, lang, mode]);
 
   if (!checked || !clientId) return null;
 
@@ -233,7 +240,7 @@ export default function GoogleAuthButton({
             }
           `}
         >
-          <span>or</span>
+          <span>{lang === 'ko' ? '또는' : 'or'}</span>
         </div>
       )}
       {caption && (
@@ -261,9 +268,9 @@ export default function GoogleAuthButton({
             line-height: 1.45;
           `}
         >
-          Google sign-in couldn&apos;t load on this network. If your school
-          blocks Google sign-in, use a personal email (like Gmail or Naver) or
-          a parent&apos;s email instead.
+          {lang === 'ko'
+            ? '이 네트워크에서는 Google 로그인을 불러올 수 없습니다. 이메일로 가입해 주세요.'
+            : "Google sign-in couldn't load on this network. If your school blocks Google sign-in, use a personal email (like Gmail or Naver) or a parent's email instead."}
         </p>
       ) : (
         <div

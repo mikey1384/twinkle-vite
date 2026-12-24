@@ -4,7 +4,7 @@ import Icon from '~/components/Icon';
 import { validateUsername, stringIsEmpty } from '~/helpers/stringHelpers';
 import { useAppContext } from '~/contexts';
 import { Color } from '~/constants/css';
-const usernameAlreadyTakenLabel = 'That username is already taken';
+import { useSignupVoice } from '../../signupVoice';
 
 export default function Username({
   username,
@@ -23,14 +23,16 @@ export default function Username({
   const checkIfUsernameExists = useAppContext(
     (v) => v.requestHelpers.checkIfUsernameExists
   );
-  const [errorMessage, setErrorMessage] = useState('');
+  const { say } = useSignupVoice();
+  // in both languages: the switch can be tapped while it shows
+  const [error, setError] = useState<{ en: string; ko: string } | null>(null);
   const [loading, setLoading] = useState(false);
   const timerRef: React.RefObject<any> = useRef(null);
 
   useEffect(() => {
     setLoading(false);
     onSetIsUsernameAvailable(false);
-    setErrorMessage('');
+    setError(null);
     clearTimeout(timerRef.current);
     if (!stringIsEmpty(username)) {
       setLoading(true);
@@ -41,14 +43,20 @@ export default function Username({
     async function handleUsernameInput(username: string) {
       const { isValid, reason } = validateUsername(username);
       if (!isValid) {
-        setErrorMessage(reason);
+        setError({
+          en: reason,
+          ko: '영문자, 숫자, 밑줄(_)로 3자에서 19자까지 입력해 주세요.'
+        });
         setLoading(false);
       } else {
         const exists = await checkIfUsernameExists(username);
         if (exists) {
-          setErrorMessage(usernameAlreadyTakenLabel);
+          setError({
+            en: 'That username is already taken',
+            ko: '이미 사용 중인 아이디입니다.'
+          });
         } else {
-          setErrorMessage('');
+          setError(null);
           onSetIsUsernameAvailable(true);
         }
         setLoading(false);
@@ -68,17 +76,19 @@ export default function Username({
       >
         <div style={fullWidth ? { width: '100%' } : undefined}>
           <div>
-            <label htmlFor="signup-username">Enter your username</label>
+            <label htmlFor="signup-username">
+              {say('Enter your username', '아이디를 입력해 주세요')}
+            </label>
           </div>
           <Input
             id="signup-username"
             value={username}
             style={{ width: fullWidth ? '100%' : 'auto' }}
             autoFocus
-            hasError={!!errorMessage}
-            placeholder="Username..."
+            hasError={!!error}
+            placeholder={say('Username...', '영문자, 숫자, 밑줄(_)')}
             onChange={(text) => {
-              setErrorMessage('');
+              setError(null);
               onSetUsername(text.trim());
             }}
           />
@@ -101,7 +111,9 @@ export default function Username({
                   style={{ marginLeft: '1rem', color: Color.green() }}
                   icon="check-circle"
                 />
-                <span style={{ marginLeft: '0.7rem' }}>available!</span>
+                <span style={{ marginLeft: '0.7rem' }}>
+                  {say('available!', '사용하실 수 있습니다')}
+                </span>
               </div>
             </div>
           )}
@@ -112,8 +124,10 @@ export default function Username({
               pulse
             />
           )}
-          {errorMessage && (
-            <p style={{ color: 'red', marginTop: '0.5rem' }}>{errorMessage}</p>
+          {error && (
+            <p style={{ color: 'red', marginTop: '0.5rem' }}>
+              {say(error.en, error.ko)}
+            </p>
           )}
         </div>
       </section>

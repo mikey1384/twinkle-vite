@@ -405,7 +405,6 @@ test('Action-first Trade detail layout: Buy/Sell above Market Data, 1-line empty
   //    Header + 1-line snapshot -> Buy/Sell Action Card -> Market Data (Price History -> Live Orders) -> Merged Footer
   const headerIdx = ahPanelSrc.indexOf('data-testid="ah-detail-header"');
   const snapshotIdx = ahPanelSrc.indexOf('data-testid="ah-market-snapshot"');
-  const jumpIdx = ahPanelSrc.indexOf('data-testid="ah-market-data-jump"');
   const actionIdx = ahPanelSrc.indexOf('data-testid="ah-action-card"');
   const buyCtaIdx = ahPanelSrc.indexOf('data-testid="ah-primary-buy-cta"');
   const marketDataIdx = ahPanelSrc.indexOf('data-testid="ah-market-data-section"');
@@ -415,8 +414,8 @@ test('Action-first Trade detail layout: Buy/Sell above Market Data, 1-line empty
 
   assert.ok(headerIdx > 0, 'Header section present');
   assert.ok(snapshotIdx > headerIdx, '1-line snapshot follows header');
-  assert.ok(jumpIdx > snapshotIdx, 'Market data jump link inside snapshot');
-  assert.ok(actionIdx > jumpIdx, 'Buy/Sell Action Card follows snapshot');
+  assert.equal(ahPanelSrc.match(/<TradeFold\b/g)?.length, 4, 'recipes, history, orders and sources stay one tap away');
+  assert.ok(actionIdx > snapshotIdx, 'Buy/Sell Action Card follows snapshot');
   assert.ok(buyCtaIdx > actionIdx, 'Primary Buy CTA inside Action Card');
   assert.ok(
     marketDataIdx > buyCtaIdx,

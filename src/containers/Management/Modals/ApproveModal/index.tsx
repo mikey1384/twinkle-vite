@@ -11,7 +11,10 @@ import { useAppContext, useManagementContext } from '~/contexts';
 import { borderRadius, Color } from '~/constants/css';
 import { css } from '@emotion/css';
 import type { SignupReason } from '~/helpers/signupReason';
+import { MIKEY_USER_ID } from '~/constants/defaultValues';
+import { useMyState } from '~/helpers/hooks';
 import { parseGuardianItem } from '../../Main/Approvals';
+import { parseTeacherRequest } from '~/helpers/teacherRequest';
 
 export default function ApproveModal({
   target,
@@ -40,6 +43,14 @@ export default function ApproveModal({
   const [reverting, setReverting] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [isApproved, setIsApproved] = useState(false);
+  const [asStaff, setAsStaff] = useState(false);
+  const { userId: myId } = useMyState();
+  // what they asked for is the green button
+  const isStaffRequest =
+    target.type === 'mentor' && !!parseTeacherRequest(target.content)?.isStaff;
+  const approveRequesterAsStaff = useAppContext(
+    (v) => v.requestHelpers.approveRequesterAsStaff
+  );
   const approveRequest = useAppContext((v) => v.requestHelpers.approveRequest);
   const revertApproval = useAppContext((v) => v.requestHelpers.revertApproval);
   const onApproveRequest = useManagementContext(
@@ -176,6 +187,8 @@ export default function ApproveModal({
                 marginTop: '3rem',
                 width: '100%',
                 display: 'flex',
+                flexWrap: 'wrap',
+                rowGap: '1rem',
                 justifyContent: 'center'
               }}
             >
@@ -202,7 +215,7 @@ export default function ApproveModal({
               <Button
                 style={{ marginLeft: '1.5rem' }}
                 variant="solid"
-                color="green"
+                color={isStaffRequest ? 'logoBlue' : 'green'}
                 disabled={
                   submitting ||
                   (target.type === 'meetup' && !fingerprint) ||
@@ -210,7 +223,7 @@ export default function ApproveModal({
                     target.type === 'bridgeAmbassador') &&
                     !target.reviewFingerprint)
                 }
-                loading={submitting && isApproved}
+                loading={submitting && isApproved && !asStaff}
                 onClick={() =>
                   handleSubmit({
                     isApproved: true,
@@ -218,8 +231,26 @@ export default function ApproveModal({
                   })
                 }
               >
-                Approve
+                {target.type === 'mentor' ? 'Approve as teacher' : 'Approve'}
               </Button>
+              {target.type === 'mentor' && myId === MIKEY_USER_ID && (
+                <Button
+                  style={{ marginLeft: '1.5rem' }}
+                  variant="solid"
+                  color={isStaffRequest ? 'green' : 'logoBlue'}
+                  disabled={submitting}
+                  loading={submitting && asStaff}
+                  onClick={() =>
+                    handleSubmit({
+                      isApproved: true,
+                      userId: target.userId,
+                      staff: true
+                    })
+                  }
+                >
+                  Approve as staff
+                </Button>
+              )}
             </div>
           ) : (
             <div>
@@ -338,14 +369,17 @@ export default function ApproveModal({
 
   async function handleSubmit({
     isApproved,
-    userId
+    userId,
+    staff = false
   }: {
     isApproved: boolean;
     userId: number;
+    staff?: boolean;
   }) {
     setSubmitting(true);
     setError('');
     setIsApproved(isApproved);
+    setAsStaff(staff);
     const data: {
       dob?: string;
       fingerprint?: string;
@@ -361,12 +395,14 @@ export default function ApproveModal({
     if (target.type === 'bridgeTour' || target.type === 'bridgeAmbassador')
       data.fingerprint = target.reviewFingerprint;
     try {
-      const status = await approveRequest({
-        isApproved,
-        type: target.type,
-        userId,
-        data
-      });
+      const status = staff
+        ? await approveRequesterAsStaff(userId)
+        : await approveRequest({
+            isApproved,
+            type: target.type,
+            userId,
+            data
+          });
       onApproveRequest({ userId, status, requestType: target.type });
       onSetApprovalModalTarget({
         ...target,

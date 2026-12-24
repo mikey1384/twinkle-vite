@@ -8,7 +8,10 @@ function userHelpers(request) {
     '~/helpers/analytics': { trackEvent: noop }, '~/constants/defaultValues': {},
     '~/helpers/stringHelpers': {}, '~/constants/siteBrand': {}, '~/helpers/profileAppearance': {},
     '~/helpers/userDataHelpers': { getTwinkleDeviceId: noop, persistAuthToken: () => true },
-    '~/helpers/signupPasses': { getEmailTicket: noop }
+    '~/helpers/signupPasses': { getEmailTicket: noop, rememberEmailTicket: noop },
+    '~/helpers/twinkleWorldEmail': {}, '~/helpers/aiImageModels': {},
+    '~/helpers/featureHealthBeacon': {}, '~/contexts/User/directoryPagination': {},
+    '~/helpers/authTokenIdentity': {}
   }).default({ auth: () => ({}), handleError: error => { throw error; } });
 }
 

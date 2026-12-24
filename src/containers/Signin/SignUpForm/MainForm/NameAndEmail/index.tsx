@@ -2,6 +2,8 @@ import React, { useEffect, useState } from 'react';
 import Input from '~/components/Texts/Input';
 import EmailSection from './EmailSection';
 import Verifier from './Verifier';
+import FullName, { BranchName } from '../FullName';
+import { isFullName, joinName, useSignupVoice } from '../../../signupVoice';
 import { stringIsEmpty, isValidEmailAddress } from '~/helpers/stringHelpers';
 import { css } from '@emotion/css';
 import {
@@ -49,6 +51,8 @@ export default function UsernamePassword({
   onSetHasNameError: (value: boolean) => void;
   userType: string;
 }) {
+  const { audience, say } = useSignupVoice();
+  const hasFullName = audience === 'parent' || audience === 'staff';
   const [firstnameErrorMsg, setFirstnameErrorMsg] = useState('');
   const [lastnameErrorMsg, setLastnameErrorMsg] = useState('');
   const [isLastnameHighlighted, setIsLastnameHighlighted] = useState(false);
@@ -71,8 +75,9 @@ export default function UsernamePassword({
   useEffect(() => {
     const timer = setTimeout(() => {
       if (firstname || lastname) {
-        const hasFirstNameError = !!(firstname && !isValidRealname(firstname));
-        const hasLastNameError = !!(lastname && !isValidRealname(lastname));
+        const isValid = hasFullName ? isFullName : isValidRealname;
+        const hasFirstNameError = !!(firstname && !isValid(firstname));
+        const hasLastNameError = !!(lastname && !isValid(lastname));
 
         onSetHasNameError(hasFirstNameError || hasLastNameError);
 
@@ -82,7 +87,7 @@ export default function UsernamePassword({
     }, 500);
 
     return () => clearTimeout(timer);
-  }, [firstname, lastname, onSetHasNameError]);
+  }, [firstname, hasFullName, lastname, onSetHasNameError]);
 
   useEffect(() => {
     if (stringIsEmpty(email) || isValidEmailAddress(email)) {
@@ -109,6 +114,10 @@ export default function UsernamePassword({
     onSetHasEmailError(false);
     setEmailSent(false);
     setDeliveryCheckToken(null);
+    if (hasFullName) {
+      if (!firstname) onSetFirstname(joinName(givenName, familyName));
+      return;
+    }
     if (!firstname && givenName && isValidRealname(givenName)) {
       onSetFirstname(givenName);
     }
@@ -119,7 +128,24 @@ export default function UsernamePassword({
 
   return (
     <div>
-      {userType === 'mentor' ? (
+      {hasFullName ? (
+        <section className={fullNameClass}>
+          <FullName
+            name={firstname}
+            hasError={!!firstnameErrorMsg}
+            onSetName={(name) => {
+              setFirstnameErrorMsg('');
+              onSetFirstname(name);
+            }}
+          />
+          {audience === 'staff' && (
+            <BranchName
+              branchName={branchName}
+              onSetBranchName={onSetBranchName}
+            />
+          )}
+        </section>
+      ) : userType === 'mentor' ? (
         <section>
           <p
             className={sayClass}
@@ -245,7 +271,10 @@ export default function UsernamePassword({
           style={{ marginTop: '2rem' }}
         >
           <p className={successClass}>
-            Email verified. You're all set to create your account!
+            {say(
+              "Email verified. You're all set to create your account!",
+              '이메일을 확인했습니다. 이제 계정을 만드실 수 있습니다.'
+            )}
           </p>
           <div style={{ marginTop: '1.3rem' }}>
             <button
@@ -258,7 +287,7 @@ export default function UsernamePassword({
                 setDeliveryCheckToken(null);
               }}
             >
-              Use another email address
+              {say('Use another email address', '다른 이메일 사용하기')}
             </button>
           </div>
         </div>
@@ -288,6 +317,12 @@ export default function UsernamePassword({
     </div>
   );
 }
+
+const fullNameClass = css`
+  display: flex;
+  flex-direction: column;
+  gap: calc(14 * var(--px));
+`;
 
 const sayClass = css`
   margin: 0 0 calc(10 * var(--px));

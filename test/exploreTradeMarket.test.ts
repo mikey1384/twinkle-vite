@@ -17,6 +17,7 @@ import {
   buildTradeSearchParams,
   parseTradeSearchParams
 } from '../src/containers/Explore/Trade/queryParams';
+import { topBidFromOthers } from '../src/components/Satchel/auctionHouseMarket';
 import { shouldSyncExternalTradeProps } from '../src/components/Satchel/tradeRouteSync';
 import { SATCHEL_ICONS } from '../src/components/Satchel/itemArt';
 import {
@@ -86,6 +87,35 @@ test('Trade query params parse and serialize deep-links cleanly', () => {
       category: 'project_shares'
     }).toString(),
     'tab=my_trades'
+  );
+});
+
+test('an open material round-trips through the URL, only in Materials, and never as junk', () => {
+  const open = { tab: 'auction', category: 'materials', item: 'ink_dust' } as const;
+  assert.deepEqual(parseTradeSearchParams(buildTradeSearchParams(open)), open);
+  assert.equal(
+    buildTradeSearchParams({ ...open, category: 'ai_cards' }).toString(),
+    'category=ai_cards'
+  );
+  assert.equal(parseTradeSearchParams('?tab=satchel&item=ink_dust').item, undefined);
+  assert.equal(parseTradeSearchParams('?item=../x').item, undefined);
+});
+
+test('the offer to beat is never your own', () => {
+  const level = (unitPrice: number, quantity: number, hasMine: boolean) => ({
+    unitPrice, quantity, orderCount: 1, hasMine
+  });
+  const book = {
+    highestBuyOrderPrice: 100,
+    buyOrderLevels: [level(100, 2000, true), level(32, 7, false)]
+  };
+  const mine = (qtyRemaining: number) => [{ unitPrice: 100, qtyRemaining }];
+  assert.equal(topBidFromOthers(book, mine(2000)), 32);
+  assert.equal(topBidFromOthers(book, mine(1000)), 100, 'someone else shares the level');
+  assert.equal(topBidFromOthers(book, null), 32);
+  assert.equal(
+    topBidFromOthers({ ...book, buyOrderLevels: [level(100, 5, true)] }, mine(5)),
+    null
   );
 });
 

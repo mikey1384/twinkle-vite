@@ -1,6 +1,7 @@
 import React from 'react';
 import { useLocation } from 'react-router-dom';
 import LoggedOutPrompt from '~/components/LoggedOutPrompt';
+import PromoWelcome from '~/containers/App/WelcomeTour/PromoWelcome';
 import MonsterSprite from '~/components/WordMonster/MonsterSprite';
 import { VOCAB_CHAT_TYPE } from '~/constants/defaultValues';
 import { Color } from '~/constants/css';
@@ -20,11 +21,14 @@ export default function PleaseLogIn() {
 
   if (pathname === `/chat/${VOCAB_CHAT_TYPE}`) {
     return (
-      <LoggedOutPrompt
+      <PromoWelcome
+        topic="word-battle"
+        line="Every English word hides a monster. Pick a guide, make a free account, and we’ll wake your first one together."
+        scene="/magazine-assets/1/articles/word-battle-hero.webp"
+        star={<MonsterSprite word="mallow" level={4} label="Mallow, a word monster" />}
         badge={<MonsterSprite word="mallow" level={4} label="Mallow, a word monster" />}
         title="Every word is a monster"
         body="Type an English word, wake its monster and beat it by knowing what the word means. Make a free account to play."
-        buttonLabel="Sign up or log in"
       />
     );
   }

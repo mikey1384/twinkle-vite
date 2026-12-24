@@ -63,7 +63,10 @@ test('ParentDashboard V6 renders only canonical payload data (no design-preview 
     'AdminChildSwitcher.tsx'
   ]
     .map((file) => readFileSync(new URL(file, dir), 'utf8'))
-    .join('\n');
+    .join('\n')
+    // what parents can see: not comments, nor the helper's name
+    .replace(/^\s*\/\/.*$/gm, '')
+    .replaceAll('isMikeyOperator', '');
   for (const sample of [
     'SkyDash',
     'Pixel Orbit',
@@ -84,7 +87,8 @@ test('ParentDashboard V6 renders only canonical payload data (no design-preview 
 
 test('ParentDashboard KO copy is formal and names 트윈클닷컴, never a bare 트윈클', () => {
   const ko = JSON.stringify(PARENT_COPY.ko);
-  assert.equal(/트윈클(?!닷컴)/.test(ko), false);
+  // 트윈클 월드 is the magazine's own name
+  assert.equal(/트윈클(?!닷컴| 월드)/.test(ko), false);
   assert.equal(ko.includes('트윈클닷컴'), true);
 });
 

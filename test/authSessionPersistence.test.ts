@@ -576,13 +576,15 @@ test('an interrupted session exposes no cached authenticated identity', () => {
   );
   assert.match(
     signin,
-    // credential re-entry still wins; otherwise an invite may open sign-up
-    /requiresCredentialReentry\s*\?\s*'login'\s*:[\s\S]*?takeOpenToSignup\(\)\s*\?\s*'signUp'\s*:\s*'main'/
+    // credential re-entry still wins; otherwise an invite or the parent page
+    // may open sign-up
+    /requiresCredentialReentry \|\| startAs === 'parentLogin'\s*\?\s*'login'\s*:\s*startAs\s*\?\s*'signUp'\s*:\s*'main'/
   );
+  assert.match(signin, /\[startAs\] = useState\(takeOpenToSignup\)/);
   assert.match(signin, /sessionInterruption=\{[\s\S]*requiresCredentialReentry/);
   assert.match(
     loginForm,
-    /title=\{sessionInterruption\?\.title \|\| 'Welcome back'\}/
+    /title=\{\s*sessionInterruption\?\.title \|\|\s*say\('Welcome back',/
   );
   assert.match(
     loginForm,

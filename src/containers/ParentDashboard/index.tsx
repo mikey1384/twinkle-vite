@@ -10,7 +10,15 @@ import { useAppContext } from '~/contexts';
 import { useMyState } from '~/helpers/hooks';
 import TwinkleLogo from '~/containers/App/Header/TwinkleLogo';
 import AdminChildSwitcher, { type AdminCandidate } from './AdminChildSwitcher';
-import AddChild, { type ParentLink } from './AddChild';
+import AddChild, {
+  MadeNotice,
+  type MadeChild,
+  type ParentLink
+} from './AddChild';
+import type { KeptForChild } from './ChildTools';
+import JoinAsParent from './JoinAsParent';
+import { openSignupAs } from '~/helpers/signupPasses';
+import { chosenParentLang, saveParentLang } from './parentLang';
 import AppCover from './AppCover';
 import CheerDrawer from './CheerDrawer';
 import ExploreShowcase from './ExploreShowcase';
@@ -288,6 +296,9 @@ export default function ParentDashboard({
     (v) => v.requestHelpers.loadParentLinks
   );
   const { limitedAccountKind, verifiedEmail } = useMyState();
+  const onOpenSigninModal = useAppContext(
+    (v) => v.user.actions.onOpenSigninModal
+  );
 
   const [lang, setLang] = useState<ParentLang>(() =>
     detectParentLang(location.search)
@@ -305,6 +316,17 @@ export default function ParentDashboard({
   // The family plan isn't open yet, and the emails go to emailed-link parents
   const familyPlanShown = !actsAsParent;
   const [links, setLinks] = useState<ParentLink[]>([]);
+  const [grown, setGrown] = useState<string[]>([]);
+  const [makingChild, setMakingChild] = useState(false);
+  const [madeChild, setMadeChild] = useState<MadeChild | null>(null);
+  // the first child's account: the page changes to their dashboard under the
+  // parent's eyes, so what to pass on moves to its top
+  const [madeFirst, setMadeFirst] = useState(false);
+  const [kept, setKept] = useState<Record<number, KeptForChild>>({});
+  const [joinSkipped, setJoinSkipped] = useState(false);
+  const makingRef = useRef(false);
+  makingRef.current = makingChild;
+  const dashboardRef = useRef<DashboardPayload | null>(null);
   const [selectedChildId, setSelectedChildId] = useState<number | null>(() => {
     const raw = new URLSearchParams(location.search).get('childUserId');
     const n = Number(raw || 0);
@@ -365,6 +387,7 @@ export default function ParentDashboard({
   const t = PARENT_COPY[lang];
 
   activeChildIdRef.current = dashboard?.child?.userId ?? null;
+  dashboardRef.current = dashboard;
   openCheerBuildIdRef.current = activeCheerBuildId;
 
   const retireParentSession = useCallback((message?: string) => {
@@ -421,13 +444,16 @@ export default function ParentDashboard({
     setActiveCheerBuildId(null);
   }, []);
 
+  // the sign-in window opens in the language of this page
+  function handleJoin(as: 'parent' | 'parentLogin') {
+    saveParentLang(lang);
+    openSignupAs(as);
+    onOpenSigninModal();
+  }
+
   const handleSelectLang = useCallback((next: ParentLang) => {
     setLang(next);
-    try {
-      window.localStorage.setItem('twinkle-guardian-lang', next);
-    } catch {
-      // ignore
-    }
+    saveParentLang(next);
   }, []);
 
   // Exchange 1-time #token=... from email link safely
@@ -510,7 +536,13 @@ export default function ParentDashboard({
       setToast(null);
       setPrefSavedBanner(null);
       if (contextChanged) {
+        // the one they just signed up in
+        setLang((current) => chosenParentLang() || current);
         setLinks([]);
+        setGrown([]);
+        setMakingChild(false);
+        setMadeChild(null);
+        setKept({});
         setLinksLoaded(false);
         saveStoredSession(null);
         setSession(null);
@@ -524,6 +556,8 @@ export default function ParentDashboard({
   const measuredDashboard = useRef(false);
   const fetchDashboard = useCallback(async () => {
     if (!gate.allowed || exchanging || pendingHashToken) return;
+    // a form being filled in stays; loaded once it's done
+    if (makingRef.current && !dashboardRef.current) return;
     if (!session?.token && !gate.ownerTools && !isParentAccount) {
       setLoadingView(false);
       return;
@@ -597,6 +631,7 @@ export default function ParentDashboard({
         .then((res: any) => {
           if (!current || !Array.isArray(res?.links)) return;
           setLinks(res.links);
+          setGrown(Array.isArray(res.grown) ? res.grown : []);
           setLinksLoaded(true);
         })
         .catch(() => {
@@ -614,13 +649,20 @@ export default function ParentDashboard({
     };
   }, [gate.userId, isParentAccount, seesAsParent, waitingForChild]);
   const connectedCount = links.filter((link) => link.state === 'active').length;
-  const seenConnectedCount = useRef(0);
+  const seenConnectedCount = useRef<number | null>(null);
   useEffect(() => {
-    if (connectedCount === seenConnectedCount.current) return;
+    // a form being filled in stays; the page follows once it's done
+    if (!linksLoaded) {
+      seenConnectedCount.current = null;
+      return;
+    }
+    if (makingChild || connectedCount === seenConnectedCount.current) return;
+    const isFirstLook = seenConnectedCount.current === null;
     seenConnectedCount.current = connectedCount;
-    if (isParentAccount) void fetchDashboard();
+    // the page's own first load covers what was connected already
+    if (isParentAccount && !isFirstLook) void fetchDashboard();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [connectedCount]);
+  }, [connectedCount, linksLoaded, makingChild]);
 
   // Load Owner Admin "Designate Child" presets when viewing as Owner Admin
   const designatedByOwner = Boolean(dashboard?.viewer?.designatedByOwner);
@@ -674,6 +716,7 @@ export default function ParentDashboard({
   const handleSelectChild = useCallback((childId: number) => {
     if (childId === activeChildIdRef.current) return;
     fetchSeqRef.current += 1;
+    setMakingChild(false);
     setDashboard(null);
     setPrefDraft(null);
     setLoadingView(true);
@@ -900,6 +943,16 @@ export default function ParentDashboard({
     return <InvalidPage />;
   }
 
+  // Signed out on the main site, this page is where a parent starts. The email
+  // link stays for parents who were sent one.
+  const showsJoin =
+    !isTwinkleNetworkHost &&
+    !isLumineHost &&
+    !gate.userId &&
+    !gate.simulateLoggedOut &&
+    !joinSkipped &&
+    !linkExchangeError &&
+    !error;
   const brandMark = isLumineHost ? 'Lumine' : t.brandTitle;
   const greeting = greetingFor(t, new Date().getHours());
 
@@ -907,6 +960,19 @@ export default function ParentDashboard({
     <AddChild
       t={t}
       links={links}
+      key={gate.userId}
+      grown={grown}
+      making={makingChild}
+      made={madeFirst && dashboard ? null : madeChild}
+      kept={kept}
+      onKeep={(linkId, next) =>
+        setKept((all) => ({ ...all, [linkId]: { ...all[linkId], ...next } }))
+      }
+      onMaking={setMakingChild}
+      onMade={(made) => {
+        setMadeChild(made);
+        setMadeFirst(!dashboard);
+      }}
       email={isParentAccount ? verifiedEmail || '' : ''}
       onLinks={(next) => {
         setLinks(next);
@@ -950,6 +1016,18 @@ export default function ParentDashboard({
             <div className="pd-status-err" role="alert">
               {error}
             </div>
+          </div>
+        ) : null}
+        {madeFirst && madeChild ? (
+          <div
+            className="pd-shell"
+            ref={(node) => {
+              if (!node || node.dataset.shown) return;
+              node.dataset.shown = 'yes';
+              node.scrollIntoView({ block: 'center' });
+            }}
+          >
+            <MadeNotice t={t} made={madeChild} />
           </div>
         ) : null}
 
@@ -1655,7 +1733,10 @@ export default function ParentDashboard({
             type="button"
             className="pd-brand"
             aria-label={`${brandMark} ${t.brandSub}`}
-            onClick={() => navigate(`/parent?lang=${lang}`)}
+            onClick={() => {
+              setJoinSkipped(false);
+              navigate(`/parent?lang=${lang}`);
+            }}
           >
             <span className="pd-brand-logo">
               <TwinkleLogo
@@ -1708,7 +1789,9 @@ export default function ParentDashboard({
         </div>
       </header>
 
-      {pendingHashToken || exchanging || (loadingView && !dashboard) ? (
+      {pendingHashToken || exchanging || (loadingView &&
+        !dashboard &&
+        !(isParentAccount && linksLoaded && !connectedCount)) ? (
         <div className="pd-shell pd-loading">
           <Loading />
         </div>
@@ -1722,6 +1805,16 @@ export default function ParentDashboard({
           {addChild}
           <MagazineGuide t={t} lang={lang} />
         </main>
+      ) : (!authenticated || !dashboard) && showsJoin ? (
+        <JoinAsParent
+          t={t}
+          lang={lang}
+          onJoin={() => {
+            handleJoin('parent');
+          }}
+          onLogIn={() => handleJoin('parentLogin')}
+          onUseEmailLink={() => setJoinSkipped(true)}
+        />
       ) : !authenticated || !dashboard ? (
         /* Passwordless Parent Sign-In View */
         <main className="pd-shell-narrow pd-signin-wrap">

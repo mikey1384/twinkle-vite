@@ -1148,6 +1148,20 @@ export default function managementRequestHelpers({
         return handleError(error);
       }
     },
+    async approveRequesterAsStaff(userId: number) {
+      try {
+        const {
+          data: { status }
+        } = await request.put(
+          `${URL}/management/approval/mentor/staff`,
+          { userId },
+          auth()
+        );
+        return status;
+      } catch (error) {
+        return handleError(error);
+      }
+    },
     // `yes` null takes the answer back
     async answerParentRequest(answer: { itemId: number; yes: boolean | null }) {
       try {

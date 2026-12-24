@@ -867,6 +867,7 @@ registerMethods('management', [
   'loadSupermods',
   'retryDobApproval',
   'revertApproval',
+  'approveRequesterAsStaff',
   'makeRequesterParent',
   'answerParentRequest',
   'submitDobForApproval',
@@ -1394,6 +1395,9 @@ registerMethods('user', [
   'connectChildWithCode',
   'loadMyParentLinks',
   'makeParentCode',
+  'setChildPassword',
+  'makeOtherParentCode',
+  'createChildAccount',
   'answerParentLink',
   'stopParentLink',
   'stopMyParentLink'
