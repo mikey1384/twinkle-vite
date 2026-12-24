@@ -294,6 +294,7 @@ export default function Vocabulary({
     if (canHit) {
       return baseWord ? `You'll collect: ${baseWord}` : 'You can collect this word';
     }
+    if (wordIsAlreadyDiscovered && searchedWord?.missionWord) return 'Someone has this one already. It still counts for your mission!';
     if (wordIsAlreadyDiscovered)
       return baseWord
         ? `Counts as "${baseWord}", already collected this year`
@@ -485,6 +486,7 @@ export default function Vocabulary({
         statusMessage={statusMessage}
         canHit={canHit}
         isNewWord={isNewWord}
+        missionWord={!!searchedWord?.missionWord}
         isCensored={isCensored}
         isPrivateLookup={privateLookup}
         onWordMasterBreak={handleWordMasterBreakUpdate}
