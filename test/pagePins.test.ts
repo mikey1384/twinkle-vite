@@ -42,7 +42,9 @@ test('category pins ignore filters, while edition and detail pins preserve the i
 });
 
 test('a pinned page has its own icon, also when it was pinned with another one', () => {
-  for (const { path, icon, label } of EXPLORE_TABS.filter((tab) => tab.key !== 'discover')) {
+  for (const { key, path, label, icon: own } of EXPLORE_TABS.filter((tab) => tab.key !== 'discover')) {
+    // the Chat tab has the Subjects icon
+    const icon = key === 'subjects' ? 'bolt' : own;
     const page = getContentPage(path, '', 0);
     assert.ok(page);
     assert.deepEqual(getContentTab(page), { to: path, icon, label });

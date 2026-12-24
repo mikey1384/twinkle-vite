@@ -5,6 +5,8 @@ import { EXPLORE_TABS } from './exploreNav';
 // Explore page, so a pinned Trade never looks like chat.
 const icons: Record<string, string> = {
   ...Object.fromEntries(EXPLORE_TABS.map((tab) => [tab.path.slice(1), tab.icon])),
+  // its Explore icon is the Chat tab's, right beside it in the nav
+  subjects: 'bolt',
   'daily-reflections': 'book-open',
   'ai-card-summons': 'cards-blank',
   'ai-stories': 'book-open',
