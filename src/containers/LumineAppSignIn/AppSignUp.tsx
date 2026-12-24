@@ -121,7 +121,7 @@ export default function AppSignUp({
           }}
           onApproved={({ consentId, secret }) => {
             setConsent({ consentId, secret });
-            setStep('account');
+            setStep(stepFor(birth));
           }}
         />
       </div>
@@ -133,7 +133,14 @@ export default function AppSignUp({
       <div className={formClass}>
         <h3 className={stepTitleClass}>{t.noLinkTitle}</h3>
         <p className={mutedClass}>{t.noLinkBody(appTitle)}</p>
-        <button type="button" onClick={onBack} className={secondaryClass}>
+        <button
+          type="button"
+          onClick={() => {
+            // someone else on this device may be the one linking
+            setBirth(null);
+            setStep('birth');
+          }}
+          className={secondaryClass}>
           {t.back}
         </button>
       </div>

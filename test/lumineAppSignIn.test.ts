@@ -54,7 +54,7 @@ test('the sign-in page never reads a mode or a raw return URL to deliver a code'
   assert.ok(!/params\.get\('mode'\)/.test(source));
   assert.ok(!/startsWith\(origin\)/.test(source));
   assert.match(source, /codeRedirectTarget\(/);
-  assert.match(source, /authorizeAppSignin\(\{ buildId, origin, codeChallenge: challenge, returnUrl, token \}\)/);
+  assert.match(source, /authorizeAppSignin\(\{ buildId, origin, codeChallenge: challenge, returnUrl, token: made\?\.token \}\)/);
 });
 
 test('a birth month counts as grown-up when the server says so, in UTC', () => {
