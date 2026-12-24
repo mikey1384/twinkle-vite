@@ -8,6 +8,13 @@ import { USER_ACTIVITY_INPUT_EVENT } from '../src/helpers/userActivity';
 const site = 'https://www.twin-kle.com';
 const story = `${site}/magazine/1/ko/grammarbles`;
 
+// a person's own touch: only the browser itself can make a trusted event
+function touch(win: any) {
+  const event = new Event('pointerdown');
+  Object.defineProperty(event, 'isTrusted', { get: () => true });
+  win.dispatchEvent(event);
+}
+
 function browser(store = new Map<string, string>()) {
   const sent: any[] = [];
   function open(href: string, referrer = '') {
@@ -19,23 +26,22 @@ function browser(store = new Map<string, string>()) {
       location: new URL(href),
       navigator: { webdriver: false },
       localStorage: { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v) },
-      timers: [] as (() => void)[],
-      setTimeout: (run: () => void) => win.timers.push(run),
-      clearTimeout: (id: number) => id && (win.timers[id - 1] = () => {}),
       fetch: async (_url: string, init: any) => void sent.push(JSON.parse(init.body))
     });
     win.top = win.self = win;
     return win;
   }
-  const app = (href: string, referrer: string, member = false, now?: () => number) => {
+  const app = (href: string, referrer: string, member = false, now?: () => number, human = true) => {
     const win = open(href, referrer);
     const funnel = createPromoFunnel(win, async (body) => void sent.push(JSON.parse(body)), now);
     funnel.arrive(member);
+    if (human) touch(win);
     return { win, ...funnel };
   };
   const read = (href: string, slug: string, door: string, referrer = '') => {
     const win = open(href, referrer);
     countReader(win, slug, door, 'api');
+    touch(win);
     return win;
   };
   return { open, app, read, sent, steps: () => sent.map((s) => s.step) };
@@ -50,9 +56,7 @@ test('every published story is counted, with the page its Play button opens', ()
 
 test('a reader from Naver is followed through Ciel, sign-up, the tour and a game, once each', () => {
   const b = browser();
-  const page = b.read(story, 'grammarbles', 'ko', 'https://m.search.naver.com/search?query=x');
-  assert.deepEqual(b.sent, []);
-  page.timers.forEach((run: () => void) => run());
+  b.read(story, 'grammarbles', 'ko', 'https://m.search.naver.com/search?query=x');
   assert.deepEqual(b.sent, [{ story: 'grammarbles', door: 'ko', from: 'naver', step: 'read' }]);
 
   const app = b.app(`${site}/grammarbles?tour=grammarbles`, story);
@@ -68,7 +72,7 @@ test('a reader from Naver is followed through Ciel, sign-up, the tour and a game
   assert.deepEqual(b.steps(), ['read', 'arrive_guest', 'greeted', 'pick_ciel', 'sign_up', 'play']);
   assert.ok(b.sent.every((s) => s.door === 'ko' && s.from === 'naver' && Object.keys(s).length === 4));
   // a second look at the story is the same reader
-  b.read(story, 'grammarbles', 'ko').timers.forEach((run: () => void) => run());
+  b.read(story, 'grammarbles', 'ko');
   assert.equal(b.sent.length, 6);
 });
 
@@ -80,7 +84,7 @@ test('someone who never came from a story is not counted', () => {
   app.event('grammarbles_complete');
   b.app(`${site}/chat/vocabulary?tour=constructor`, '').event('login');
   // reading alone is not arriving
-  b.read(story, 'grammarbles', 'ko').timers.forEach((run: () => void) => run());
+  b.read(story, 'grammarbles', 'ko');
   app.event('sign_up');
   assert.deepEqual(b.steps(), ['read']);
 });
@@ -96,32 +100,57 @@ test('a shared tour link counts without a story, and an account belongs to the l
 test('Alzebra counts as played at the first touch inside that game only', () => {
   const b = browser();
   const app = b.app(`${site}/app/2813`, `${site}/magazine/1/alzebra`, true);
-  const touch = (buildId: number) =>
+  const play = (buildId: number) =>
     app.win.dispatchEvent(new CustomEvent(USER_ACTIVITY_INPUT_EVENT, { detail: { buildId } }));
-  touch(5);
+  play(5);
   assert.deepEqual(b.steps(), ['arrive_member']);
-  touch(2813);
-  touch(2813);
+  play(2813);
+  play(2813);
   assert.deepEqual(b.steps(), ['arrive_member', 'play']);
 });
 
 test('robots, embeds, untrusted input and test sites are not readers', () => {
   const b = browser();
-  const start = (change: (win: any) => void, href = story) => {
+  const start = (change: (win: any) => void, href = story, trusted = true) => {
     const win = b.open(href);
     change(win);
     countReader(win, 'grammarbles', 'ko', 'api');
-    win.dispatchEvent(new Event('pointerdown'));
-    return win;
+    (trusted ? touch(win) : win.dispatchEvent(new Event('pointerdown')));
   };
-  for (const win of [
-    start((w) => (w.navigator.webdriver = true)),
-    start((w) => (w.top = {})),
-    start(() => {}, 'http://localhost:3000/magazine/1/ko/grammarbles')
-  ])
-    assert.equal(win.timers.length, 0);
-  start(() => {});
+  start((w) => (w.navigator.webdriver = true));
+  start((w) => (w.top = {}));
+  start((w) => w.localStorage.setItem('twinkle-analytics-opt-out', '1'));
+  start((w) => w.localStorage.setItem('twinkle-analytics-opt-out', '0'), 'http://localhost:3000/magazine/1/ko/grammarbles');
+  start(() => {}, story, false);
   assert.deepEqual(b.sent, []);
+});
+
+test('a bot that opens the link counts nothing; what a person did first is kept', () => {
+  const b = browser();
+  const app = b.app(`${site}/grammarbles?tour=grammarbles`, '', false, undefined, false);
+  app.step('greeted', 'grammarbles');
+  assert.deepEqual(b.sent, []);
+  touch(app.win);
+  assert.deepEqual(b.steps(), ['arrive_guest', 'greeted']);
+});
+
+test('reading the story after a shared link keeps that visit', () => {
+  const b = browser();
+  b.app(`${site}/grammarbles?tour=grammarbles`, '').step('pick_zero', 'grammarbles');
+  b.read(story, 'grammarbles', 'ko');
+  const again = b.app(`${site}/grammarbles?tour=grammarbles`, story);
+  again.step('pick_zero', 'grammarbles');
+  again.event('sign_up');
+  assert.deepEqual(b.steps(), ['arrive_guest', 'pick_zero', 'read', 'sign_up']);
+});
+
+test('a finished Quest stop, and Alzebra after a reload, count as played', () => {
+  const b = browser();
+  b.app(`${site}/grammarbles?tour=grammarbles`, '').event('grammarbles_quest_complete');
+  b.app(`${site}/app/2813`, `${site}/magazine/1/alzebra`);
+  const reloaded = b.app(`${site}/app/2813`, '');
+  reloaded.win.dispatchEvent(new CustomEvent(USER_ACTIVITY_INPUT_EVENT, { detail: { buildId: 2813 } }));
+  assert.deepEqual(b.sent.filter((s) => s.step === 'play').map((s) => s.story), ['grammarbles', 'alzebra']);
 });
 
 test('the kind of site is all that is kept of where a reader came from', () => {
@@ -135,7 +164,12 @@ test('the kind of site is all that is kept of where a reader came from', () => {
     ['', 'none']
   ]) {
     const b = browser();
-    b.read(story, 'grammarbles', 'ko', referrer).timers.forEach((run: () => void) => run());
+    b.read(story, 'grammarbles', 'ko', referrer);
     assert.equal(b.sent[0].from, from, referrer);
+  }
+  for (const [tag, from] of [['naver', 'naver'], ['ChatGPT.com', 'ai'], ['newsletter', 'google']]) {
+    const b = browser();
+    b.read(`${story}?utm_source=${tag}`, 'grammarbles', 'ko', 'https://www.google.com/');
+    assert.equal(b.sent[0].from, from, tag);
   }
 });

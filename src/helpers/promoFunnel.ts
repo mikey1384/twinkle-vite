@@ -40,19 +40,39 @@ const KEY = 'promo-visits';
 // an under-14's parent can take days to approve
 const KEEP_MS = 30 * 24 * 60 * 60 * 1000;
 const ALZEBRA_ID = 2813;
+const INPUTS = ['pointerdown', 'touchstart', 'keydown', 'wheel'];
 
 export function createPromoFunnel(
   win: Window,
   send: (body: string) => Promise<unknown>,
   now = () => Date.now()
 ) {
+  // Bots open links too: nothing counts before a person's own input
+  // (index.html's rule), and what waits for it goes out then.
+  let waiting: (() => void)[] | null = [];
+  for (const type of INPUTS) win.addEventListener(type, onInput, { capture: true, passive: true });
+  win.addEventListener(USER_ACTIVITY_INPUT_EVENT, onGameInput);
   return { arrive, step, event };
+
+  function onInput(input: Event) {
+    if (input.isTrusted) noteHuman();
+  }
+
+  function noteHuman() {
+    for (const type of INPUTS) win.removeEventListener(type, onInput, true);
+    const steps = waiting || [];
+    waiting = null;
+    steps.forEach((run) => run());
+  }
 
   // once per document, before the app cleans the address
   function arrive(isMember: boolean) {
     const url = new URL(win.location.href);
     const story = storyFor(url);
-    if (!story) return;
+    if (story) count(() => land(story, isMember));
+  }
+
+  function land(story: PromoStory, isMember: boolean) {
     const visits = read();
     const visit = visits[story] || { door: 'link', from: 'none', at: now(), done: [] };
     visit.arrived = now();
@@ -60,11 +80,19 @@ export function createPromoFunnel(
     save(visits);
     // a reload after logging in is still the same guest's arrival
     if (!visit.done.some((name) => name.startsWith('arrive_'))) step(isMember ? 'arrive_member' : 'arrive_guest', story);
-    if (story === 'alzebra') win.addEventListener(USER_ACTIVITY_INPUT_EVENT, onGameInput);
   }
 
   // Without a story: the one they last came from
   function step(name: PromoStep, story?: string) {
+    count(() => record(name, story));
+  }
+
+  function count(run: () => void) {
+    if (waiting) waiting.push(run);
+    else run();
+  }
+
+  function record(name: PromoStep, story?: string) {
     const visits = read();
     const key = story ?? lastArrival(visits);
     const visit = key ? visits[key] : undefined;
@@ -81,11 +109,12 @@ export function createPromoFunnel(
     if (name === 'sign_up') step('sign_up');
     else if (name === 'login') step('log_in');
     else if (name === 'guardian_consent_request') step('parent_asked');
-    else if (name === 'grammarbles_complete') step('play', 'grammarbles');
+    else if (name === 'grammarbles_complete' || name === 'grammarbles_quest_complete') step('play', 'grammarbles');
     else if (name === 'word_battle_complete') step('play', 'word-battle');
   }
 
   function onGameInput(input: Event) {
+    noteHuman();
     if ((input as CustomEvent).detail?.buildId !== ALZEBRA_ID) return;
     win.removeEventListener(USER_ACTIVITY_INPUT_EVENT, onGameInput);
     step('play', 'alzebra');
@@ -152,6 +181,7 @@ function quietly(count: () => void) {
 export function startPromoFunnel(api: string, isMember: () => boolean) {
   quietly(() => {
     if (window.location.origin !== 'https://www.twin-kle.com' || navigator.webdriver || window.top !== window.self) return;
+    if (window.localStorage.getItem('twinkle-analytics-opt-out') === '1') return;
     funnel = createPromoFunnel(window, (body) =>
       // plain text needs no permission request first
       fetch(`${api}/telemetry/promo`, {

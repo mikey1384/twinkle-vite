@@ -8,32 +8,31 @@ const API = 'https://api.twinkle.network/telemetry/promo';
 export function countReader(win, story, door, api) {
   const { document, location, navigator } = win;
   if (location.origin !== 'https://www.twin-kle.com' || navigator.webdriver || win.top !== win.self) return;
+  try {
+    if (win.localStorage.getItem('twinkle-analytics-opt-out') === '1') return;
+  } catch {
+    // storage can be blocked
+  }
+  // a person: patient bots sit on a page, so no timer (as in index.html)
   const inputs = ['pointerdown', 'touchstart', 'keydown', 'wheel'];
-  let timer;
   const listen = (on) => inputs.forEach((type) => win[on](type, onInput, { capture: true, passive: true }));
-  const wait = () => {
-    win.clearTimeout(timer);
-    if (document.visibilityState === 'visible') timer = win.setTimeout(count, 10000);
-  };
   listen('addEventListener');
-  document.addEventListener('visibilitychange', wait);
-  wait();
 
   function onInput(event) {
     if (event.isTrusted) count();
   }
 
-  // a person: they touched the page, or kept it open for ten seconds
   function count() {
-    win.clearTimeout(timer);
     listen('removeEventListener');
-    document.removeEventListener('visibilitychange', wait);
     const visit = { door, from: source(), at: Date.now(), done: ['read'] };
     try {
       const saved = JSON.parse(win.localStorage.getItem('promo-visits') || '{}');
       const known = saved[story];
-      if (known && Date.now() - known.at < 30 * 86400000 && known.done.includes('read')) return;
-      saved[story] = visit;
+      if (known && Date.now() - known.at < 30 * 86400000) {
+        if (known.done.includes('read')) return;
+        // they first came by a shared link: keep what that visit counted
+        known.done.push('read');
+      } else saved[story] = visit;
       win.localStorage.setItem('promo-visits', JSON.stringify(saved));
     } catch {
       // without storage only this page can be counted
@@ -57,13 +56,19 @@ export function countReader(win, story, door, api) {
     } catch {
       // opened directly, or the other site hides itself
     }
-    host = new URLSearchParams(location.search).get('utm_source') || host;
-    if (!host) return 'none';
-    if (/(^|\.)(chatgpt\.com|openai\.com|perplexity\.ai|claude\.ai|gemini\.google\.com|copilot\.microsoft\.com)$/.test(host)) return 'ai';
-    if (/(^|\.)google\.[a-z.]+$/.test(host)) return 'google';
-    if (/(^|\.)naver\.com$/.test(host)) return 'naver';
-    if (/(^|\.)(bing\.com|daum\.net|yahoo\.com|yahoo\.co\.jp|duckduckgo\.com)$/.test(host)) return 'search';
-    if (/(^|\.)(twin-kle\.com|twinkle\.network)$/.test(host)) return 'twinkle';
+    const tag = (new URLSearchParams(location.search).get('utm_source') || '').toLowerCase();
+    if (!host && !tag) return 'none';
+    const tagged = kind(tag);
+    return tagged === 'other' ? kind(host) : tagged;
+  }
+
+  // a site, or a campaign tag that names one ("naver")
+  function kind(name) {
+    if (/(^|\.)(chatgpt|openai|perplexity|claude|gemini\.google|copilot\.microsoft)(\.(com|ai))?$/.test(name)) return 'ai';
+    if (/(^|\.)google(\.[a-z.]+)?$/.test(name)) return 'google';
+    if (/(^|\.)naver(\.com)?$/.test(name)) return 'naver';
+    if (/(^|\.)(bing|daum|yahoo|duckduckgo)(\.(com|net|co\.jp))?$/.test(name)) return 'search';
+    if (/(^|\.)(twin-kle\.com|twinkle\.network)$/.test(name)) return 'twinkle';
     return 'other';
   }
 }
