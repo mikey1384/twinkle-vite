@@ -86,7 +86,6 @@ const SAFE_ROUTE_PATH_PATTERNS: RegExp[] = [
   /^\/achievements$/,
   /^\/apprentice$/,
   /^\/ai-stories\/\d+$/,
-  /^\/my-classes$/,
   /^\/prompts$/
 ];
 
@@ -277,7 +276,6 @@ export function friendlyTwinklePageName(rawPath: string): string {
   if (path === '/explore') return 'Explore';
   if (path === '/achievements') return 'Achievements';
   if (path === '/apprentice') return 'Apprentice';
-  if (path === '/my-classes') return 'My Classes';
   if (path === '/prompts') return 'AI Prompts';
   if (path.startsWith('/app/')) return 'this app';
   if (path.startsWith('/users/')) return 'their profile';

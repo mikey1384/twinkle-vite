@@ -1400,62 +1400,35 @@ export default function MessagesContainer({
   const handleInviteUsersDone = useCallback(
     async ({
       users,
-      message,
-      isClass,
-      relayLegacyMembership,
       canApply
     }: {
       users: any[];
-      message?: any;
-      isClass: boolean;
-      relayLegacyMembership?: boolean;
       canApply?: () => boolean;
     }) => {
-      if (isClass && relayLegacyMembership && message) {
-        socket.emit('new_chat_message', {
-          message,
-          channel: {
-            id: selectedChannelId,
-            channelName,
-            pathId: currentChannel.pathId
-          },
-          newMembers: users
-        });
-        socket.emit(
-          'send_group_chat_invitation',
-          users.map((user) => user.id),
-          {
-            message: { ...message, messageId: message.id },
-            isClass,
-            pathId: currentChannel.pathId
-          }
-        );
-      } else if (!isClass) {
-        const recipientIds = [];
-        for (const user of users) {
-          if (!user.id) {
-            reportError({
-              componentPath: 'MessagesContainer/index',
-              message: `handleInviteUsersDone: User is trying to invite people to their channel but at least one of their user ID is missing. Channel ID was: ${selectedChannelId}`
-            });
-            return reloadPageWithTrace('chat-invite-missing-user-id');
-          }
-          recipientIds.push(user.id);
-        }
-        const { channels, messages } = await sendInvitationMessage({
-          recipients: recipientIds,
-          origin: selectedChannelId
-        });
-        if (canApply?.() === false) return;
-        for (let i = 0; i < channels.length; i++) {
-          onReceiveMessageOnDifferentChannel({
-            message: messages[i],
-            channel: channels[i].channel,
-            pageVisible: true,
-            usingChat: true,
-            isMyMessage: true
+      const recipientIds = [];
+      for (const user of users) {
+        if (!user.id) {
+          reportError({
+            componentPath: 'MessagesContainer/index',
+            message: `handleInviteUsersDone: User is trying to invite people to their channel but at least one of their user ID is missing. Channel ID was: ${selectedChannelId}`
           });
+          return reloadPageWithTrace('chat-invite-missing-user-id');
         }
+        recipientIds.push(user.id);
+      }
+      const { channels, messages } = await sendInvitationMessage({
+        recipients: recipientIds,
+        origin: selectedChannelId
+      });
+      if (canApply?.() === false) return;
+      for (let i = 0; i < channels.length; i++) {
+        onReceiveMessageOnDifferentChannel({
+          message: messages[i],
+          channel: channels[i].channel,
+          pageVisible: true,
+          usingChat: true,
+          isMyMessage: true
+        });
       }
       if (canApply?.() !== false) setInviteUsersModalShown(false);
     },

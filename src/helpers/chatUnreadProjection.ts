@@ -39,17 +39,17 @@ export function hasVisibleCanonicalChatUnread({
   channelsObj,
   homeChannelIds,
   favoriteChannelIds,
-  classChannelIds
+  lumineChannelIds
 }: {
   channelsObj: Record<number, any>;
   homeChannelIds: number[];
   favoriteChannelIds: number[];
-  classChannelIds: number[];
+  lumineChannelIds?: Record<string, number[] | undefined>;
 }) {
   const listedChannelIds = new Set<number>([
     ...(homeChannelIds || []),
     ...(favoriteChannelIds || []),
-    ...(classChannelIds || [])
+    ...Object.values(lumineChannelIds || {}).flatMap((ids) => ids || [])
   ]);
   for (const channelId of listedChannelIds) {
     if (channelHasCanonicalUnread(channelsObj?.[channelId])) return true;
@@ -68,18 +68,14 @@ function prependUniqueChannelId(channelIds: number[], channelId: number) {
 
 export function projectCanonicalUnreadChannelLists({
   channelId,
-  isClass,
   favorited,
   homeChannelIds,
-  favoriteChannelIds,
-  classChannelIds
+  favoriteChannelIds
 }: {
   channelId: number;
-  isClass: boolean;
   favorited: boolean;
   homeChannelIds: number[];
   favoriteChannelIds: number[];
-  classChannelIds: number[];
 }) {
   const normalizedChannelId = Number(channelId);
   const withoutChannel = (channelIds: number[]) =>
@@ -90,9 +86,6 @@ export function projectCanonicalUnreadChannelLists({
     homeChannelIds: prependUniqueChannelId(homeChannelIds, normalizedChannelId),
     favoriteChannelIds: favorited
       ? prependUniqueChannelId(favoriteChannelIds, normalizedChannelId)
-      : withoutChannel(favoriteChannelIds),
-    classChannelIds: isClass
-      ? prependUniqueChannelId(classChannelIds, normalizedChannelId)
-      : withoutChannel(classChannelIds)
+      : withoutChannel(favoriteChannelIds)
   };
 }

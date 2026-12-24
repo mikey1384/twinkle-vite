@@ -11,9 +11,6 @@ import WhatBringsYou from './WhatBringsYou';
 import ChoiceRow from '../ChoiceRow';
 import { choiceListClass, dividerClass, pageClass } from './stepStyles';
 import GuardianConsent from './GuardianConsent';
-import ClassCodeEntry from '~/containers/Classrooms/ClassCodeEntry';
-import AskTeacher from '~/containers/Classrooms/AskTeacher';
-import { getClassAsk } from '~/containers/Classrooms/shared';
 import ModalFooter from '~/components/Modal/Footer';
 import { useAppContext } from '~/contexts';
 import {
@@ -183,12 +180,7 @@ export default function SignUpForm({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isPassphraseValid, passphrase]);
 
-  // the two other ways in (a teacher's class code, asking a teacher); a
-  // request already sent from this browser reopens on its waiting screen
-  const [otherWay, setOtherWay] = useState<'' | 'code' | 'ask'>(() =>
-    getClassAsk() ? 'ask' : ''
-  );
-  const onEntryScreen = !otherWay && !isTeacher && !birthAnswered && !invite;
+  const onEntryScreen = !isTeacher && !birthAnswered && !invite;
   // who the form is for, once every earlier step is answered
   const userType = isTeacher
     ? passphraseAnswered
@@ -214,14 +206,7 @@ export default function SignUpForm({
   return (
     <ErrorBoundary componentPath="Signin/SignupForm">
       <div className={pageClass}>
-        {otherWay === 'code' ? (
-          <ClassCodeEntry onBack={() => setOtherWay('')} />
-        ) : otherWay === 'ask' ? (
-          <AskTeacher
-            onBack={() => setOtherWay('')}
-            onUseClassCode={() => setOtherWay('code')}
-          />
-        ) : userType ? (
+        {userType ? (
           <MainForm
             branchName={branchName}
             classLabel={classLabel}
@@ -327,18 +312,6 @@ export default function SignUpForm({
             <div className={dividerClass}>Other ways to join</div>
             <div className={choiceListClass}>
               <ChoiceRow
-                icon="qrcode"
-                title="I have a class code"
-                description="Type it in to join"
-                onClick={() => setOtherWay('code')}
-              />
-              <ChoiceRow
-                icon="chalkboard-teacher"
-                title="Ask my teacher"
-                description="Find them and ask to join"
-                onClick={() => setOtherWay('ask')}
-              />
-              <ChoiceRow
                 icon="school"
                 title="I’m a teacher"
                 description="We'll review your request"
@@ -348,9 +321,8 @@ export default function SignUpForm({
           </section>
         )}
       </div>
-      {/* MainForm, the class-code screen and Ask my teacher bring their own
-          footer buttons (ModalFooter) */}
-      {!otherWay && !userType && (
+      {/* MainForm brings its own footer buttons (ModalFooter) */}
+      {!userType && (
         <ModalFooter>
           {stepBack && (
             <BackButton onClick={stepBack} />

@@ -6,7 +6,6 @@ export const WORLD_NAV_SURFACES = [
   'magazine',
   'market',
   'grammarbles',
-  'classrooms',
   'math-lab',
   'reflections',
   'reflections-feed',
@@ -181,8 +180,6 @@ export function resolveWorldSurfacePath(
     }
     case 'grammarbles':
       return { ok: true, surface: 'grammarbles', path: '/grammarbles' };
-    case 'classrooms':
-      return { ok: true, surface: 'classrooms', path: '/my-classes' };
     case 'math-lab':
       return { ok: true, surface: 'math-lab', path: '/app/2460' };
     case 'reflections': {

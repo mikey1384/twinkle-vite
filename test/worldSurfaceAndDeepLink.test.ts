@@ -194,11 +194,6 @@ test('resolveWorldSurfacePath maps all Wave C surfaces and validates optional pa
     surface: 'grammarbles',
     path: '/grammarbles'
   });
-  assert.deepEqual(resolveWorldSurfacePath('classrooms'), {
-    ok: true,
-    surface: 'classrooms',
-    path: '/my-classes'
-  });
   assert.deepEqual(resolveWorldSurfacePath('math-lab'), {
     ok: true,
     surface: 'math-lab',

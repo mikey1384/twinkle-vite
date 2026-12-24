@@ -1,6 +1,5 @@
 import React, { useMemo } from 'react';
 import ChatSearchBox from './ChatSearchBox';
-import PlayerRooms from './PlayerRooms';
 import Channels from './Channels';
 import Collect from './Collect';
 import Tabs from './Tabs';
@@ -12,6 +11,7 @@ import ChatQuickAccess from './QuickAccess';
 import ChatFlatButton from '../FlatButton';
 import Layout from './Layout';
 import { NARROW_CONTROLS_INSET, narrowChannelsPanel } from './styles';
+import usePlayerRooms from './hooks/usePlayerRooms';
 import WorkshopMenuNote, { useWorkshopMenuNote } from './WorkshopMenuNote';
 import {
   getOpenTopicId,
@@ -64,6 +64,7 @@ export default function LeftMenu({
 }) {
   const collectType = useKeyContext((v) => v.myState.collectType);
   const userId = useKeyContext((v) => v.myState.userId);
+  const playerRooms = usePlayerRooms(userId);
   const navigate = useNavigate();
   const location = useLocation();
   const vocabMatch = useMemo(
@@ -215,8 +216,7 @@ export default function LeftMenu({
                 width: '100%'
               }}
             />
-            {!!userId && <PlayerRooms key={userId} userId={userId} />}
-            <Tabs style={{ marginBottom: 0 }} />
+            <Tabs playerRooms={playerRooms} style={{ marginBottom: 0 }} />
           </>
         }
         channelNavigation={
@@ -274,7 +274,7 @@ export default function LeftMenu({
             </>
           ) : null
         }
-        channels={<Channels currentPathId={currentPathId} />}
+        channels={<Channels currentPathId={currentPathId} playerRooms={playerRooms} />}
       />
     </ErrorBoundary>
   );

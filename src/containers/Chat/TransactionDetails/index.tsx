@@ -192,7 +192,6 @@ export default function TransactionDetails({
     'card burned': 'a card',
     'card unavailable': 'a card',
     'changed group ownership': 'a group',
-    'classes not allowed': 'a group',
     'changed app ownership': 'an app'
   };
   const expiredNote =

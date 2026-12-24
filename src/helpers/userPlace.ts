@@ -20,7 +20,6 @@ export type PresencePlaceKind =
   | 'missions'
   | 'explore'
   | 'grammarbles'
-  | 'classrooms'
   | 'reflections'
   | 'subjects'
   | 'chess'
@@ -78,7 +77,6 @@ const PRESENCE_PLACE_KINDS = new Set<PresencePlaceKind>([
   'missions',
   'explore',
   'grammarbles',
-  'classrooms',
   'reflections',
   'subjects',
   'chess',
@@ -358,14 +356,6 @@ export function resolveRoutePlace(
       return { kind: 'reflections', state: 'active' };
     }
     return { kind: 'explore', state: 'browsing' };
-  }
-
-  if (
-    first === 'my-classes' ||
-    first === 'join' ||
-    (first === 'teachers' && second === 'classes')
-  ) {
-    return { kind: 'classrooms', state: 'browsing' };
   }
 
   if (

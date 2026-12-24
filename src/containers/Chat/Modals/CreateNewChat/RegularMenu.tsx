@@ -5,9 +5,8 @@ import { useKeyContext } from '~/contexts';
 import useChatDialogRequest from '../useChatDialogRequest';
 import { chatFormClass } from '../chatFormStyles';
 
-export default function RegularMenu({ creatingChat, onBackClick, onHide, onDone }: {
+export default function RegularMenu({ creatingChat, onHide, onDone }: {
   creatingChat: boolean;
-  onBackClick?: () => void;
   onHide: () => void;
   onDone: (value: any) => void | Promise<void>;
 }) {
@@ -45,7 +44,7 @@ export default function RegularMenu({ creatingChat, onBackClick, onHide, onDone 
       {request.error && <p ref={request.errorRef} id={request.errorId} className="error" role="alert">{request.error}</p>}
     </main>
     <ModalFooter>
-      <Button variant="ghost" disabled={busy} onClick={onBackClick || onHide}>{onBackClick ? 'Back' : 'Cancel'}</Button>
+      <Button variant="ghost" disabled={busy} onClick={onHide}>Cancel</Button>
       <Button loading={busy} color={doneColor}
         disabled={!valid} aria-busy={busy} aria-describedby={request.error ? request.errorId : undefined} aria-label={busy ? 'Creating group' : 'Create group'} onClick={handleDone}>{busy ? 'Creating…' : 'Create group'}</Button>
     </ModalFooter>

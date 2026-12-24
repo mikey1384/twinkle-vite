@@ -19,7 +19,7 @@ const SESSION_KEY = 'twinkle:onboard-nav-session';
 const TRACKED_SECTIONS = new Set([
   'achievements', 'ai-cards', 'ai-stories', 'app', 'arena', 'bridge-builder',
   'build', 'chat', 'daily-reflection', 'earn', 'explore', 'friends',
-  'grammarbles', 'groups', 'links', 'missions', 'my-classes', 'playlists',
+  'grammarbles', 'groups', 'links', 'missions', 'playlists',
   'prompts', 'settings', 'shared-prompts', 'subjects', 'users', 'videos'
 ]);
 

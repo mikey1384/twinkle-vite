@@ -493,7 +493,6 @@ export default function ProjectChannel({
                 channelName: next.channel.channelName,
                 creatorId: next.channel.ownerId,
                 twoPeople: false,
-                isClass: false,
                 isClosed: true,
                 isPublic: false,
                 lastUpdated: Math.floor(Date.now() / 1000),

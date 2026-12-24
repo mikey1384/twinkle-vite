@@ -1,16 +1,15 @@
 import React, { useEffect, useState } from 'react';
 import Input from '~/components/Texts/Input';
 import EmailSection from './EmailSection';
-import Verifier from './Verifier';import { stringIsEmpty, isValidEmailAddress } from '~/helpers/stringHelpers';
+import Verifier from './Verifier';
+import { stringIsEmpty, isValidEmailAddress } from '~/helpers/stringHelpers';
 import { css } from '@emotion/css';
-import { useAppContext } from '~/contexts';
 import {
   errorClass,
   fieldRowClass,
   linkButtonClass,
   successClass
 } from '../../stepStyles';
-import ClassHint from '~/containers/Classrooms/ClassHint';
 
 const firstNameLabel = 'First name';
 const lastNameLabel = 'Last name';
@@ -50,9 +49,6 @@ export default function UsernamePassword({
   onSetHasNameError: (value: boolean) => void;
   userType: string;
 }) {
-  const onCloseSigninModal = useAppContext(
-    (v) => v.user.actions.onCloseSigninModal
-  );
   const [firstnameErrorMsg, setFirstnameErrorMsg] = useState('');
   const [lastnameErrorMsg, setLastnameErrorMsg] = useState('');
   const [isLastnameHighlighted, setIsLastnameHighlighted] = useState(false);
@@ -251,13 +247,6 @@ export default function UsernamePassword({
           <p className={successClass}>
             Email verified. You're all set to create your account!
           </p>
-          {/* one quiet line, once, for a mailbox that already signed up
-              several accounts (Classrooms/ClassHint.tsx) */}
-          <ClassHint
-            kind="a"
-            email={verifiedEmail}
-            onNavigate={onCloseSigninModal}
-          />
           <div style={{ marginTop: '1.3rem' }}>
             <button
               type="button"

@@ -2,15 +2,13 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   applyCanonicalChannelOwnerTransition,
-  applyCanonicalGroupInvitation,
   applyCanonicalGroupMemberJoin,
   applyCanonicalGroupMemberDeparture
 } from '../src/contexts/Chat/groupTransitionState';
 import {
   emitAcceptedChatGroupMembership,
   mergeCanonicalGroupMemberIds,
-  mergeCanonicalGroupMembers,
-  normalizeClassInviteResponse
+  mergeCanonicalGroupMembers
 } from '../src/helpers/chatGroupMembership';
 
 function baseState() {
@@ -76,32 +74,6 @@ test('member-left event removes membership without synthesizing a message', () =
   );
   assert.deepEqual(next.messageIds, [50]);
   assert.deepEqual(Object.keys(next.messagesObj), ['50']);
-});
-
-test('invite response and socket race converge on one message and member', () => {
-  const invitation = {
-    message: {
-      id: 99,
-      channelId: 10,
-      content: 'invited new-member to this chat group'
-    },
-    newMembers: [{ id: 3, username: 'new-member' }]
-  };
-  const fromSocket = applyCanonicalGroupInvitation({
-    channel: baseState().channelsObj[10],
-    ...invitation
-  });
-  const afterHttpResponse = applyCanonicalGroupInvitation({
-    channel: fromSocket,
-    ...invitation
-  });
-
-  assert.deepEqual(afterHttpResponse.messageIds, [99, 50]);
-  assert.deepEqual(afterHttpResponse.allMemberIds, [1, 2, 3]);
-  assert.deepEqual(
-    afterHttpResponse.members.map(({ id }: { id: number }) => id),
-    [3, 1, 2]
-  );
 });
 
 test('member-joined event is message-free and idempotent', () => {
@@ -221,29 +193,4 @@ test('legacy accept response relays its committed join exactly once', () => {
   );
   assert.equal(emissions[1].args[0].message.id, 99);
   assert.deepEqual(emissions[1].args[0].newMembers, [member]);
-});
-
-test('class invite normalization relays only older-worker responses', () => {
-  const requestedMembers = [{ id: 3, username: 'new-member' }];
-  const message = { id: 99, channelId: 10, content: 'invited new-member' };
-
-  const legacy = normalizeClassInviteResponse({
-    response: { message },
-    requestedMembers
-  });
-  const current = normalizeClassInviteResponse({
-    response: { changed: true, message, newMembers: requestedMembers },
-    requestedMembers
-  });
-  const replay = normalizeClassInviteResponse({
-    response: { changed: false, message: null, newMembers: [] },
-    requestedMembers
-  });
-
-  assert.equal(legacy.relayLegacyMembership, true);
-  assert.deepEqual(legacy.newMembers, requestedMembers);
-  assert.equal(current.relayLegacyMembership, false);
-  assert.equal(current.changed, true);
-  assert.equal(replay.relayLegacyMembership, false);
-  assert.equal(replay.changed, false);
 });

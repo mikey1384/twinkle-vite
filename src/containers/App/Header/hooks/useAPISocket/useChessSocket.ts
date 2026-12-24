@@ -17,10 +17,10 @@ export default function useChessSocket({
 
   const channelsObj = useChatContext((v) => v.state.channelsObj);
   const homeChannelIds = useChatContext((v) => v.state.homeChannelIds);
+  const lumineChannelIds = useChatContext((v) => v.state.lumineChannelIds);
   const favoriteChannelIds = useChatContext(
     (v) => v.state.favoriteChannelIds
   );
-  const classChannelIds = useChatContext((v) => v.state.classChannelIds);
   const channelsObjRef = useRef(channelsObj);
   const listedChannelIdsRef = useRef(new Set<number>());
   channelsObjRef.current = channelsObj;
@@ -28,7 +28,7 @@ export default function useChessSocket({
     [
       ...(homeChannelIds || []),
       ...(favoriteChannelIds || []),
-      ...(classChannelIds || [])
+      ...Object.values(lumineChannelIds || {}).flatMap((ids) => ids || [])
     ].map(Number)
   );
   const { reconcileChannelUnreadActivity } = useChatLastReadReconciler();

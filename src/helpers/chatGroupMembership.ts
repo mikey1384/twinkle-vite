@@ -21,13 +21,6 @@ interface AcceptedChatGroupResponse {
   [key: string]: any;
 }
 
-interface ClassInviteResponse {
-  changed?: boolean;
-  message?: any;
-  newMembers?: ChatGroupMember[];
-  [key: string]: any;
-}
-
 type Emit = (eventName: string, ...args: any[]) => void;
 
 export function mergeCanonicalGroupMemberIds({
@@ -72,33 +65,6 @@ export function mergeCanonicalGroupMembers({
       (member) => !newMemberIds.has(Number(member.id))
     )
   ];
-}
-
-export function normalizeClassInviteResponse({
-  response,
-  requestedMembers
-}: {
-  response: ClassInviteResponse;
-  requestedMembers: ChatGroupMember[];
-}) {
-  const isLegacyResponse = !Object.prototype.hasOwnProperty.call(
-    response,
-    'changed'
-  );
-  const message = response.message || null;
-  const newMembers = isLegacyResponse
-    ? requestedMembers
-    : Array.isArray(response.newMembers)
-      ? response.newMembers
-      : [];
-  const changed = isLegacyResponse ? Boolean(message) : Boolean(response.changed);
-
-  return {
-    changed,
-    message,
-    newMembers,
-    relayLegacyMembership: isLegacyResponse && changed
-  };
 }
 
 export function emitAcceptedChatGroupMembership({

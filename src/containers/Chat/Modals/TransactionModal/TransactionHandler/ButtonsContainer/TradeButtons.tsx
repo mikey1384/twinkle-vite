@@ -146,9 +146,6 @@ export default function TradeButtons({
     if (disableReasonObj.reason === 'interest only') {
       return 'This message only shows interest. Propose a trade to discuss the terms.';
     }
-    if (disableReasonObj.reason === 'classes not allowed') {
-      return 'Classes are not allowed to be traded';
-    }
     return '';
   }, [
     disableReasonObj.reason,

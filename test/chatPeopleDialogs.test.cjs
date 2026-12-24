@@ -59,9 +59,6 @@ const Leaf = () => null;
 const Button = () => null;
 const Picker = () => null;
 const Modal = () => null;
-const SelectScreen = () => null;
-const Classroom = () => null;
-const Regular = () => null;
 const css = (parts, ...values) => parts.reduce((s, part, i) => s + part + (values[i] ?? ''), '');
 function nodes(tree, predicate) {
   if (!tree || typeof tree !== 'object') return [];
@@ -78,17 +75,16 @@ const person = { id: 2, username: 'Mina' };
 const response = { message: { id: 55, channelId: 42 }, members: [person], pathId: 400, favoriteState: true };
 
 function environment() {
-  let active, userId = 1, level = 5;
-  const requests = [], invites = [], updates = [], emissions = [], navigations = [], done = [];
+  let active, userId = 1;
+  const requests = [], updates = [], emissions = [], navigations = [], done = [];
   const requestHelpers = {
-    createNewChat: payload => { const d = deferred(); requests.push({ ...d, payload }); return d.promise; },
-    inviteUsersToChannel: payload => { const d = deferred(); invites.push({ ...d, payload }); return d.promise; }
+    createNewChat: payload => { const d = deferred(); requests.push({ ...d, payload }); return d.promise; }
   };
   const contexts = {
-    useKeyContext: fn => fn({ myState: { userId, level }, theme: { done: { color: 'blue' } } }),
+    useKeyContext: fn => fn({ myState: { userId }, theme: { done: { color: 'blue' } } }),
     useAppContext: fn => fn({ requestHelpers }),
     useChatContext: fn => fn({ actions: {
-      onCreateNewChannel: data => updates.push(data), onInviteUsersToChannel: data => updates.push(data)
+      onCreateNewChannel: data => updates.push(data)
     } })
   };
   const react = new Proxy(React, { get: (_, name) => active?.hooks[name] ?? React[name] });
@@ -102,14 +98,11 @@ function environment() {
     '../../ChatPeoplePicker': Picker, './ChatPeoplePicker': Picker,
     '~/constants/sockets/api': { socket: { emit: (...args) => emissions.push(args) } },
     'react-router-dom': { useNavigate: () => url => navigations.push(url) },
-    '~/helpers/chatGroupMembership': compile('src/helpers/chatGroupMembership.ts', {}),
-    '~/helpers': { isSupermod: level => level >= 5 }, './RegularMenu': Leaf, './TeacherMenu': Leaf,
-    './SelectScreen': SelectScreen, './ClassroomChatForm': Classroom, '../RegularMenu': Regular
+    './RegularMenu': Leaf
   };
   return {
-    requests, invites, updates, emissions, navigations, done, requestHelpers,
+    requests, updates, emissions, navigations, done, requestHelpers,
     viewer(value) { userId = value; },
-    level(value) { level = value; },
     mount(file, initial = {}) {
       const runtime = driver(), Component = compile(base + file, common).default;
       let props = initial;
@@ -183,44 +176,6 @@ test('regular completion is invalidated by unmount or viewer change without late
   }
 });
 
-test('classroom requires a name and members, locks duplicates and recovers without losing selections', async () => {
-  const env = environment(), app = env.mount('CreateNewChat/TeacherMenu/ClassroomChatForm.tsx', { channelId: 7, onHide: () => {} });
-  let tree = app.render(); button(tree, 'Create classroom').props.onClick(); assert.equal(env.requests.length, 0);
-  input(tree).props.onChange({ target: { value: '  Art class  ' } }); tree = app.render();
-  button(tree, 'Create classroom').props.onClick(); assert.equal(env.requests.length, 0);
-  find(tree, n => n.type === Picker).props.onChange([person]); tree = app.render();
-  const create = button(tree, 'Create classroom'); create.props.onClick(); create.props.onClick();
-  assert.equal(env.requests.length, 1); assert.equal(button(app.render(), 'Creating classroom').props.disabled, false);
-  assert.deepEqual(env.requests[0].payload, { userId: 1, channelName: 'Art class', isClass: true, isClosed: true, selectedUsers: [person] });
-  env.requests[0].reject(new Error('offline')); await settle(); tree = app.render();
-  assert.equal(alert(tree).length, 1); assert.deepEqual(find(tree, n => n.type === Picker).props.selected, [person]);
-  button(tree, 'Create classroom').props.onClick(); env.requests[1].resolve(response); await settle();
-  assert.equal(env.updates.length, 1); assert.equal(env.updates[0].favoriteState, true);
-  assert.deepEqual(env.emissions.map(v => v[0]), ['join_chat_group', 'send_group_chat_invitation']);
-  assert.deepEqual(env.emissions[1][1], [2]); assert.deepEqual(env.navigations, ['/chat/400']);
-});
-
-test('classroom stale responses cannot hydrate, emit invitations or navigate after close/account/channel change', async () => {
-  for (const change of ['unmount', 'viewer', 'channel']) {
-    const env = environment(), app = env.mount('CreateNewChat/TeacherMenu/ClassroomChatForm.tsx', { channelId: 7, onHide: () => {} });
-    input(app.render()).props.onChange({ target: { value: 'Class' } }); find(app.render(), n => n.type === Picker).props.onChange([person]);
-    button(app.render(), 'Create classroom').props.onClick();
-    if (change === 'unmount') app.dispose(); else if (change === 'viewer') { env.viewer(9); app.render(); } else app.render({ channelId: 8 });
-    env.requests[0].resolve(response); await settle();
-    assert.equal(env.updates.length + env.emissions.length + env.navigations.length, 0); assert.equal(app.lateUpdates, 0);
-  }
-});
-
-test('an acknowledged classroom is not created again if its local completion callback fails', async () => {
-  const env = environment(); let fail = true;
-  const app = env.mount('CreateNewChat/TeacherMenu/ClassroomChatForm.tsx', { onHide: () => { if (fail) { fail = false; throw new Error('local close'); } } });
-  input(app.render()).props.onChange({ target: { value: 'Class' } }); find(app.render(), n => n.type === Picker).props.onChange([person]);
-  button(app.render(), 'Create classroom').props.onClick(); env.requests[0].resolve(response); await settle();
-  let tree = app.render(); assert.equal(alert(tree).length, 1); assert.equal(find(tree, n => n.type === Picker).props.disabled, true);
-  await button(tree, 'Open created classroom').props.onClick(); assert.equal(env.requests.length, 1);
-  assert.equal(env.updates.length, 1); assert.equal(env.emissions.length, 2); assert.equal(env.navigations.length, 1);
-});
-
 test('ordinary invitation waits for onDone, blocks duplicate Enter/click intents and offers recovery', async () => {
   const env = environment(), calls = [], app = env.mount('InviteUsers.tsx', { selectedChannelId: 7, currentChannel: {}, onDone: data => { const d = deferred(); calls.push({ ...d, data }); return d.promise; } });
   let tree = app.render(); button(tree, 'Invite selected people').props.onClick(); assert.equal(calls.length, 0);
@@ -228,14 +183,14 @@ test('ordinary invitation waits for onDone, blocks duplicate Enter/click intents
   find(tree, n => n.type === Picker).props.onChange([person]); tree = app.render();
   const invite = button(tree, 'Invite selected people'); invite.props.onClick(); invite.props.onClick();
   assert.equal(calls.length, 1); assert.deepEqual(calls[0].data.users, [person]);
-  assert.equal(env.invites.length, 0); tree = app.render();
+  tree = app.render();
   assert.equal(find(tree, n => n.type === Modal).props.closeOnEscape, false);
   calls[0].reject(new Error('offline')); await settle(); tree = app.render();
   assert.equal(alert(tree).length, 1); assert.equal(find(tree, n => n.type === Picker).props.disabled, false);
   button(tree, 'Invite selected people').props.onClick(); assert.equal(calls.length, 2);
 });
 
-test('invitation cards stop at the server cap of 50 people; a teacher adding students has no cap', () => {
+test('invitation cards stop at the server cap of 50 people', () => {
   const many = Array.from({ length: 51 }, (_, i) => ({ id: i + 2, username: `p${i}` }));
   const env = environment(), calls = [], app = env.mount('InviteUsers.tsx', { selectedChannelId: 7, currentChannel: {}, onDone: data => calls.push(data) });
   let tree = app.render();
@@ -246,34 +201,6 @@ test('invitation cards stop at the server cap of 50 people; a teacher adding stu
   find(tree, n => n.type === Picker).props.onChange(many.slice(0, 50)); tree = app.render();
   assert.equal(button(tree, 'Invite selected people').props.disabled, false);
   assert.equal(alert(tree).length, 0);
-  const teacher = env.mount('InviteUsers.tsx', { selectedChannelId: 7, currentChannel: { isClass: true }, isOwner: true, onDone: () => {} });
-  tree = teacher.render(); find(tree, n => n.type === Picker).props.onChange(many); tree = teacher.render();
-  assert.equal(button(tree, 'Invite selected people').props.disabled, false);
-});
-
-test('class invites keep canonical versus legacy membership contracts and do not repeat an acknowledged request', async () => {
-  for (const canonical of [true, false]) {
-    const env = environment(), calls = []; let attempt = 0;
-    const app = env.mount('InviteUsers.tsx', { selectedChannelId: 7, currentChannel: { isClass: true }, isOwner: true,
-      onDone: async data => { calls.push(data); if (++attempt === 1) throw new Error('local finish'); } });
-    find(app.render(), n => n.type === Picker).props.onChange([person]); button(app.render(), 'Invite selected people').props.onClick();
-    env.invites[0].resolve(canonical ? { changed: true, newMembers: [person], message: response.message } : { message: response.message });
-    await settle(); let tree = app.render(); assert.equal(alert(tree).length, 1);
-    assert.equal(calls[0].relayLegacyMembership, !canonical); assert.equal(calls[0].isClass, true);
-    await button(tree, 'Invite selected people').props.onClick();
-    assert.equal(env.invites.length, 1); assert.equal(env.updates.length, 1); assert.equal(calls.length, 2);
-  }
-});
-
-test('unchanged canonical class response avoids synthetic membership updates and stale invite replies are ignored', async () => {
-  const env = environment(), done = [], app = env.mount('InviteUsers.tsx', { selectedChannelId: 7, currentChannel: { isClass: true }, isOwner: true, onDone: value => done.push(value) });
-  find(app.render(), n => n.type === Picker).props.onChange([person]); button(app.render(), 'Invite selected people').props.onClick();
-  env.invites[0].resolve({ changed: false, newMembers: [], message: null }); await settle();
-  assert.equal(env.updates.length, 0); assert.deepEqual(done[0].users, []);
-  const stale = environment(), old = stale.mount('InviteUsers.tsx', { selectedChannelId: 7, currentChannel: { isClass: true }, isOwner: true, onDone: value => done.push(value) });
-  find(old.render(), n => n.type === Picker).props.onChange([person]); button(old.render(), 'Invite selected people').props.onClick();
-  old.render({ selectedChannelId: 9 }); stale.invites[0].resolve({ changed: true, newMembers: [person], message: response.message }); await settle();
-  assert.equal(stale.updates.length, 0); assert.equal(done.length, 1);
 });
 
 function pickerEnvironment() {
@@ -351,28 +278,14 @@ test('people request timers and completions are canceled for unmount, disabled, 
   }
 });
 
-test('create modal preserves teacher gating and busy dismissal guards', () => {
+test('create modal opens the group form for everyone and keeps its busy dismissal guards', () => {
   const env = environment(), hides = [], app = env.mount('CreateNewChat/index.tsx', { creatingChat: false, onHide: () => hides.push(1), onDone: () => {} });
   let tree = app.render(); const modal = find(tree, n => n.type === Modal);
   assert.equal(modal.props['aria-label'], 'Create a chat'); modal.props.onClose(); assert.equal(hides.length, 1);
   tree = app.render({ creatingChat: true }); find(tree, n => n.type === Modal).props.onClose(); assert.equal(hides.length, 1);
   assert.equal(find(tree, n => n.type === Modal).props.showCloseButton, false);
-  assert.equal(nodes(tree, n => n.type === Leaf && n.props.onCreateRegularChat !== undefined).length, 1);
-  env.level(4); tree = app.render();
-  assert.equal(nodes(tree, n => n.type === Leaf && n.props.onCreateRegularChat !== undefined).length, 0);
   assert.equal(nodes(tree, n => n.type === Leaf && n.props.onDone !== undefined).length, 1);
-  assert.match(source(base + 'CreateNewChat/index.tsx'), /isSupermod\(level\)/);
   assert.match(source(base + 'chatFormStyles.ts'), /width: 44px/);
-});
-
-test('teacher Back restores focus to the choice that opened its form', () => {
-  const env = environment(), app = env.mount('CreateNewChat/TeacherMenu/index.tsx', { onHide: () => {} });
-  let choice = find(app.render(), n => n.type === SelectScreen);
-  assert.equal(choice.props.focusChoice, 'regular'); choice.props.onSetSection('classroom');
-  find(app.render(), n => n.type === Classroom).props.onBackClick();
-  choice = find(app.render(), n => n.type === SelectScreen); assert.equal(choice.props.focusChoice, 'classroom');
-  choice.props.onSetSection('regular'); find(app.render(), n => n.type === Regular).props.onBackClick();
-  assert.equal(find(app.render(), n => n.type === SelectScreen).props.focusChoice, 'regular');
 });
 
 test('dialog errors are associated with their submit control and revealed without moving focus', async () => {
@@ -383,7 +296,7 @@ test('dialog errors are associated with their submit control and revealed withou
   await request.run('Try again', async () => { throw new Error('offline'); });
   request = runtime.render(() => hook('dialog'));
   assert.deepEqual(revealed, [{ block: 'nearest' }]); assert.equal(request.error, 'Try again');
-  for (const file of ['CreateNewChat/RegularMenu.tsx', 'CreateNewChat/TeacherMenu/ClassroomChatForm.tsx', 'InviteUsers.tsx']) {
+  for (const file of ['CreateNewChat/RegularMenu.tsx', 'InviteUsers.tsx']) {
     assert.match(source(base + file), /ref=\{request.errorRef\} id=\{request.errorId\}/);
     assert.match(source(base + file), /aria-describedby=\{request.error \? request.errorId : undefined\}/);
   }

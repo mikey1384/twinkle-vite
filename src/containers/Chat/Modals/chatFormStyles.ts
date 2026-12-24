@@ -36,17 +36,9 @@ export const chatFormClass = css`
   .setting input::before { content: ''; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: white; box-shadow: 0 1px 3px rgba(15, 23, 42, 0.25); transition: transform 0.15s var(--tw-ease); }
   .setting input:checked { background: var(--tw-accent, #418ceb); border-color: var(--tw-accent, #418ceb); }
   .setting input:checked::before { transform: translateX(20px); }
-  .choice-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-  .choice { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; min-height: 150px; padding: 18px; border: 1px solid var(--tw-line, #e2e8f0); border-radius: var(--tw-radius-md, 12px); background: var(--tw-well, #f8fafc); color: var(--tw-ink-2, #1e293b); text-align: left; font: inherit; cursor: pointer; transition: background-color 0.15s var(--tw-ease), border-color 0.15s var(--tw-ease); }
-  .choice > svg { font-size: calc(26 * var(--px)); color: var(--tw-accent, #418ceb); }
-  .choice strong { font-size: calc(16 * var(--px)); color: var(--tw-ink, #0f172a); }
-  .choice span { color: var(--tw-muted, #64748b); font-size: calc(14 * var(--px)); }
-  .choice:hover { background: var(--tw-accent-tint, #eaf3fe); border-color: var(--tw-accent-border, #bfdbfe); }
   @media (max-width: 480px) {
     > header { padding: 16px 64px 10px 16px; }
     > main { padding: 8px 16px 20px; }
-    .choice-grid { grid-template-columns: minmax(0, 1fr); }
-    .choice { min-height: 120px; }
   }
 `;
 
