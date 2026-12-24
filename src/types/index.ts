@@ -282,6 +282,8 @@ export interface User {
   // only for a new member whose features open chapter by chapter
   lockedFeatures?: string[];
   nextMission?: 'explore' | null;
+  // their chat with Mikey, open while chat is locked (0: none yet)
+  ownerChatPathId?: number;
   canGenerateAICard?: boolean;
   // own session only: where the user stands on invitation rewards
   inviteRewardsStatus?:

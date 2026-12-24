@@ -47,7 +47,7 @@ export const BASICS_PAGES: Record<string, { art: string; intro: string; label: s
   }
 };
 
-export const EXPLORE_CHAPTERS: Record<string, { art: string; intro: string; opens: string }> = {
+export const EXPLORE_CHAPTERS: Record<string, { art: string; intro: string; opens: string; trying?: string }> = {
   companions: {
     art: companions,
     intro: 'Zero and Ciel can help with homework, ideas or a bad day. Ask one of them something you really want to know.',
@@ -66,7 +66,8 @@ export const EXPLORE_CHAPTERS: Record<string, { art: string; intro: string; open
   cards: {
     art: monster,
     intro: 'Some words hide a monster. Answer its questions to win the battle.',
-    opens: 'Word Battle, AI Cards and trading'
+    opens: 'Word Battle, AI Cards and trading',
+    trying: 'Word Battle'
   },
   people: {
     art: people,

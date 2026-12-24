@@ -128,7 +128,8 @@ export default function UserReducer(
           limitedAccountKind: action.data?.limitedAccountKind || null,
           // sent only while something is locked
           lockedFeatures: action.data?.lockedFeatures,
-          nextMission: action.data?.nextMission
+          nextMission: action.data?.nextMission,
+          ownerChatPathId: action.data?.ownerChatPathId
         },
         missions: action.data.state?.missions || {},
         loaded: true,
@@ -495,6 +496,9 @@ function withoutViewerData(state: any, keepUserId?: number) {
       // members only: a visitor's answers never carry it
       realName: _realName,
       limitedAccountKind: _limitedAccountKind,
+      lockedFeatures: _lockedFeatures,
+      nextMission: _nextMission,
+      ownerChatPathId: _ownerChatPathId,
       ...rest
     } = user as Record<string, any>;
     // reloaded for the next viewer (a profile page refetches only when not loaded)

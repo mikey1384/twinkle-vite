@@ -6,7 +6,7 @@ import Icon from '~/components/Icon';
 import Modal from '~/components/Modal';
 import { borderRadius, Color, mobileMaxWidth } from '~/constants/css';
 import { FEATURE_LOCKED_EVENT, lockedFeatureAt } from '~/helpers/featureGates';
-import { useKeyContext } from '~/contexts';
+import { useAppContext, useKeyContext } from '~/contexts';
 
 const TITLES: Record<string, string> = {
   companions: 'Meet Zero and Ciel',
@@ -58,6 +58,10 @@ const strip = css`
 export default function FeatureGate({ children }: { children: React.ReactNode }) {
   const lockedFeatures = useKeyContext((v) => v.myState.lockedFeatures);
   const nextMission = useKeyContext((v) => v.myState.nextMission);
+  const ownerChatPathId = useKeyContext((v) => v.myState.ownerChatPathId);
+  const userId = useKeyContext((v) => v.myState.userId);
+  const loadLockedFeatures = useAppContext((v) => v.requestHelpers.loadLockedFeatures);
+  const onSetUserState = useAppContext((v) => v.user.actions.onSetUserState);
   const { pathname, state } = useLocation();
   const navigate = useNavigate();
   const [refused, setRefused] = useState('');
@@ -68,12 +72,33 @@ export default function FeatureGate({ children }: { children: React.ReactNode })
     return () => window.removeEventListener(FEATURE_LOCKED_EVENT, onLocked);
   }, []);
 
-  // Mikey can always be written to: his chat, opened from a Message button
-  // (useOpenDirectMessage), stays open through the chat page's own redirects.
-  const ownerChat = useRef(false);
-  if (!/^\/chat\/(new|\d+)\/?$/.test(pathname)) ownerChat.current = false;
-  else if (state?.ownerChat) ownerChat.current = true;
-  const locked = ownerChat.current ? '' : lockedFeatureAt(pathname, lockedFeatures);
+  // Mikey can always be written to. The session names his chat; a first
+  // message starts at /chat/new (useOpenDirectMessage) and gets a number once sent.
+  const chatId = /^\/chat\/(new|\d+)(?:\/|$)/.exec(pathname)?.[1] || '';
+  const ownerChat = useRef('');
+  if (state?.ownerChat || (ownerChat.current === 'new' && chatId)) ownerChat.current = chatId;
+  else if (chatId !== ownerChat.current) ownerChat.current = '';
+  const withOwner = !!chatId && (chatId === String(ownerChatPathId || '') || chatId === ownerChat.current);
+  const locked = withOwner ? '' : lockedFeatureAt(pathname, lockedFeatures);
+  // It may have opened since: another tab, another device, or joining a class
+  useEffect(() => {
+    if (!locked || !userId) return;
+    let gone = false;
+    loadLockedFeatures()
+      .then((now: string[]) => {
+        if (gone || now.includes(locked)) return;
+        onSetUserState({
+          userId,
+          newState: { lockedFeatures: now.length ? now : undefined, nextMission: now.length ? 'explore' : null }
+        });
+      })
+      .catch(() => undefined);
+    return () => {
+      gone = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [locked, userId]);
+
   const go = () => {
     setRefused('');
     navigate('/missions/explore');

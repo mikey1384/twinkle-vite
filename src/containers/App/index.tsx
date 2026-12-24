@@ -2913,7 +2913,12 @@ export default function App() {
       onSetUserState({
         userId: data.id,
         // locks are sent only while something is locked: clear old ones
-        newState: { ...data, lockedFeatures: data.lockedFeatures, nextMission: data.nextMission }
+        newState: {
+          ...data,
+          lockedFeatures: data.lockedFeatures,
+          nextMission: data.nextMission,
+          ownerChatPathId: data.ownerChatPathId
+        }
       });
       onInitMyState(data);
       if (data.limitedAccountKind) {

@@ -400,6 +400,14 @@ export default function missionRequestHelpers({
         return handleError(error);
       }
     },
+    async loadLockedFeatures() {
+      try {
+        const { data } = await request.get(`${URL}/mission/locked-features`, auth());
+        return data.lockedFeatures as string[];
+      } catch (error) {
+        return handleError(error);
+      }
+    },
     async loadMemberMission(missionType: string) {
       try {
         const { data } = await request.get(`${URL}/mission/chapters/${missionType}`, auth());

@@ -18,7 +18,7 @@ export default function ExploreChapter({
   busy: boolean;
   onFinish: (answer: any) => Promise<{ error: string; wrong?: string[] }>;
 }) {
-  const { intro, opens } = EXPLORE_CHAPTERS[chapter.key];
+  const { intro, opens, trying = opens } = EXPLORE_CHAPTERS[chapter.key];
   const [choices, setChoices] = useState<Record<string, number>>({});
   const [wrong, setWrong] = useState<string[]>([]);
   const [error, setError] = useState('');
@@ -34,8 +34,8 @@ export default function ExploreChapter({
       <GuideLine>{intro}</GuideLine>
       {gated && (
         <p>
-          <b>{chapter.key === 'people' ? 'Opens when you beat it:' : 'Open while you try it:'}</b> {opens}.
-          {chapter.key === 'people' ? '' : ' Beat the chapter to keep it.'}
+          <b>{chapter.key === 'people' ? 'Opens when you beat it:' : 'Open while you try it:'}</b> {trying}.
+          {chapter.key === 'people' ? '' : trying === opens ? ' Beat the chapter to keep it.' : ` Beat the chapter to open ${opens}.`}
         </p>
       )}
       {chapter.questions ? (

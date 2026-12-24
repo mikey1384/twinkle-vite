@@ -68,7 +68,8 @@ export default function MemberMission({ mission }: { mission: any }) {
         if (gone) return;
         apply(data);
         setError('');
-        setOpenKey((key) => key || latest(data));
+        // a step that waits again (its app is gone) gives way to the open one
+        setOpenKey((key) => (data.chapters.some((one) => one.key === key && !one.blocked) ? key : latest(data)));
       })
       .catch((e: any) => !gone && setError(e?.message || 'This page didn’t load.'));
     return () => {
@@ -97,7 +98,7 @@ export default function MemberMission({ mission }: { mission: any }) {
     <ErrorBoundary componentPath="MissionModule/MemberMission">
       <div>
         {state.chapters.map((chapter, index) => {
-          const open = openKey === chapter.key && !!chapter.startedAt;
+          const open = openKey === chapter.key && !!chapter.startedAt && !chapter.blocked;
           return (
             <section key={chapter.key} className={card}>
               {type === 'explore' && (
