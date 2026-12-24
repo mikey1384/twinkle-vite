@@ -2,7 +2,8 @@ import React from 'react';
 import Icon from '~/components/Icon';
 
 // The tab bar's own icons, on a 24 grid. A tab at rest is a grey outline and
-// the open one is filled like a comic panel. Something new is a red dot only.
+// the open one is filled like a comic panel. Red is kept for the dot that says
+// something is new, so no drawing uses it.
 type Part = [path: string, fill: string, kind?: 'line' | 'pole' | 'open' | 'bar' | 'chain'];
 interface Drawing {
   parts: Part[];
@@ -51,8 +52,8 @@ const DRAWINGS: Record<string, Drawing> = {
     tilt: true,
     parts: [
       ['M10 18.6H14L12 23Z', ORANGE],
-      ['M8.4 10.6L4.4 15V19L8.6 17.2Z', RED],
-      ['M15.6 10.6L19.6 15V19L15.4 17.2Z', RED],
+      ['M8.4 10.6L4.4 15V19L8.6 17.2Z', PINK],
+      ['M15.6 10.6L19.6 15V19L15.4 17.2Z', PINK],
       ['M12 .8C16.4 4.6 16.8 11 15.6 17.4H8.4C7.2 11 7.6 4.6 12 .8Z', PURPLE]
     ],
     star: [12, 9.4, 3.2]
@@ -61,7 +62,7 @@ const DRAWINGS: Record<string, Drawing> = {
     parts: [
       ['M2.4 21.2L10 12.6L12.6 15.4L14.8 13.4L21.6 21.2Z', GREEN],
       ['M9.4 2.4V14', '', 'pole'],
-      ['M9.6 2.6C13 .9 16 4.4 21.4 2.6L19.2 6.6L21.4 10.8C16 12.4 13 8.9 9.6 10.6Z', RED]
+      ['M9.6 2.6C13 .9 16 4.4 21.4 2.6L19.2 6.6L21.4 10.8C16 12.4 13 8.9 9.6 10.6Z', YELLOW]
     ]
   },
   clone: {
@@ -92,7 +93,7 @@ const DRAWINGS: Record<string, Drawing> = {
   },
   film: {
     parts: [
-      ['M4.4 4.4H19.6A2 2 0 0 1 21.6 6.4V17.6A2 2 0 0 1 19.6 19.6H4.4A2 2 0 0 1 2.4 17.6V6.4A2 2 0 0 1 4.4 4.4Z', RED],
+      ['M4.4 4.4H19.6A2 2 0 0 1 21.6 6.4V17.6A2 2 0 0 1 19.6 19.6H4.4A2 2 0 0 1 2.4 17.6V6.4A2 2 0 0 1 4.4 4.4Z', PURPLE],
       ['M9.6 8.2L16 12L9.6 15.8Z', YELLOW]
     ]
   },
@@ -128,7 +129,7 @@ const DRAWINGS: Record<string, Drawing> = {
     parts: [
       ['M6.6 5H2.8C2.8 9.2 4.4 11.4 7.8 11.8M17.4 5H21.2C21.2 9.2 19.6 11.4 16.2 11.8', '', 'open'],
       ['M12 14V18.4', '', 'pole'],
-      ['M7.4 18.2H16.6V21.2H7.4Z', RED],
+      ['M7.4 18.2H16.6V21.2H7.4Z', BLUE],
       ['M6.4 2.8H17.6V8.4A5.6 5.6 0 0 1 6.4 8.4Z', ORANGE]
     ]
   },
@@ -165,13 +166,13 @@ const DRAWINGS: Record<string, Drawing> = {
   compass: {
     parts: [
       ['M2.8 12a9.2 9.2 0 1 0 18.4 0a9.2 9.2 0 1 0-18.4 0Z', SKY],
-      ['M17 7L13.8 13.8L7 17L10.2 10.2Z', RED]
+      ['M17 7L13.8 13.8L7 17L10.2 10.2Z', ORANGE]
     ]
   },
   newspaper: {
     parts: [
       ['M6 4H21.4V18.2A2.2 2.2 0 0 1 19.2 20.4H4.8A2.2 2.2 0 0 1 2.6 18.2V9H6V18', YELLOW],
-      ['M9.4 7.6H18V11.6H9.4Z', RED],
+      ['M9.4 7.6H18V11.6H9.4Z', PINK],
       ['M9.6 15.8H17.8', '', 'open']
     ]
   },
