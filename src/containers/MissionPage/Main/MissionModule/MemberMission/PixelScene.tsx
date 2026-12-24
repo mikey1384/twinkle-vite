@@ -1,4 +1,8 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import { css } from '@emotion/css';
+import PixelIcon from '~/containers/Home/GrammarGameModal/Quest/PixelIcon';
+import { isQuestMuted, playQuestSound, setQuestMuted } from '~/containers/Home/GrammarGameModal/Quest/sfx';
+import { playSceneSound } from './pixelSound';
 import { BUDDIES, PALETTE } from './sprites';
 
 const W = 320;
@@ -30,6 +34,8 @@ export default function PixelScene({
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const wordRef = useRef(word);
   wordRef.current = word;
+  const [muted, setMuted] = useState(isQuestMuted);
+  const hushRef = useRef(() => {});
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -60,6 +66,7 @@ export default function PixelScene({
       );
       // it starts once the pictures are here, so nothing is missed
       const start = performance.now();
+      if (seen) hushRef.current = playSceneSound(page, { boom: BOOM, letters: Math.min(20, (wordRef.current || '●●●●●●●●●').length), calm });
       const loop = (now: number) => {
         frame = requestAnimationFrame(loop);
         if (!seen || now - last < 33) return;
@@ -71,21 +78,54 @@ export default function PixelScene({
     return () => {
       gone = true;
       cancelAnimationFrame(frame);
+      hushRef.current();
       observer.disconnect();
     };
   }, [art, page]);
 
   return (
-    <canvas
-      ref={canvasRef}
-      width={W}
-      height={H}
-      role="img"
-      aria-label={label}
-      style={{ display: 'block', width: '100%', imageRendering: 'pixelated' }}
-    />
+    <div style={{ position: 'relative' }}>
+      <canvas
+        ref={canvasRef}
+        width={W}
+        height={H}
+        role="img"
+        aria-label={label}
+        style={{ display: 'block', width: '100%', imageRendering: 'pixelated' }}
+      />
+      <button
+        type="button"
+        className={soundButton}
+        aria-label={muted ? 'Turn sound on' : 'Turn sound off'}
+        aria-pressed={!muted}
+        onClick={() => {
+          if (!muted) hushRef.current();
+          setQuestMuted(!muted);
+          setMuted(!muted);
+          if (muted) playQuestSound('select');
+        }}
+      >
+        <PixelIcon name={muted ? 'soundOff' : 'soundOn'} />
+      </button>
+    </div>
   );
 }
+
+const soundButton = css`
+  position: absolute;
+  right: 0.8rem;
+  bottom: 0.8rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 4.4rem;
+  height: 4.4rem;
+  padding: 0;
+  border: 2px solid #fff3cf;
+  border-radius: 8px;
+  background: #0b0a1f;
+  cursor: pointer;
+`;
 
 async function loadFont(font: string) {
   await document.fonts.load(font);

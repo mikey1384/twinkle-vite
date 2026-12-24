@@ -68,7 +68,7 @@ export default function LumineStep({
           ))}
           <div className={row} style={{ marginTop: '1rem' }}>
             {apps?.length === 0 && <span>You don’t have an app yet.</span>}
-            <Button color="logoBlue" variant="soft" onClick={() => navigate('/build/new')}>
+            <Button color="neutral" variant="outline" tone="raised" onClick={() => navigate('/build/new')}>
               Start a new app
             </Button>
           </div>
@@ -93,9 +93,10 @@ export default function LumineStep({
         </label>
       )}
       <Button
-        color="green"
+        color="theme"
+          tone="raised"
         // quiet until their tasks are done, so they start with those
-        variant={(chapter.tasks || []).every(taskDone) ? 'solid' : 'soft'}
+        variant={(chapter.tasks || []).every(taskDone) ? 'solid' : 'outline'}
         loading={busy}
         disabled={(choosing && !appId) || note.trim().length < (chapter.noteMin || 0)}
         onClick={async () => setError((await onFinish({ note, buildId: appId })).error)}

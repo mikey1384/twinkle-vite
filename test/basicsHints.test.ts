@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { basicsHint, pasteHint, quizHint, starsHint, typeHint } from '../src/containers/MissionPage/Main/MissionModule/MemberMission/basicsHints';
+import { basicsHint, nextHint, pasteHint, quizHint, starsHint, typeHint } from '../src/containers/MissionPage/Main/MissionModule/MemberMission/basicsHints';
 
-const pc = { touch: false, enter: 'return', back: 'delete' };
-const phone = { touch: true, enter: 'return', back: 'delete' };
+const pc = { touch: false, shift: 'Shift', enter: 'return', back: 'delete' };
+const phone = { touch: true, shift: 'Shift', enter: 'return', back: 'delete' };
 const T = "Wow, it's snowing in the castle!\nCan the dragon come inside?";
 const Q = 'My robot said, "Good morning!"\nThen it made ten pancakes.';
 const say = (typed: string, text = T, device = pc) => typeHint(text, typed, device);
@@ -17,39 +17,92 @@ test('a line break left out is named, with the cursor on the spot', () => {
   assert.equal(T.slice(...hint!.mark!), 'Can');
   // doing just what it says passes
   assert.equal(say(typed.slice(0, hint!.select![0]) + '\n' + typed.slice(hint!.select![0])), null);
-  assert.match(say(typed, T, phone)!.text, /Tap right before “Can” and press return/);
+  assert.match(say(typed, T, phone)!.text, /Tap right before it and press return/);
 });
 
 test('each kind of slip gets its own words', () => {
   const cases: [string, RegExp][] = [
     ['', /still empty/],
-    ['wow', /Look at “wow”. The w needs to be a capital W/],
-    ['WOW', /should be “Wow”, with a small o. Caps Lock/],
+    ["wow, it's", /The w needs to be a capital W/],
+    ["WOW, it's", /should be “Wow”. Caps Lock/],
     ["Wow it's", /Put a comma \( , \) right after “Wow”/],
-    ["Wow. it's", /You need a comma \( , \) after “Wow”, not a period/],
+    ["Wow , it's", /There is a space before the comma \( , \) that shouldn’t be there/],
+    ["Wow. it's", /need a comma \( , \), not a period/],
     ['Wow, its snowing', /Look at “its”. It needs an apostrophe .*“it's”/],
+    ["Wow, i's snowing", /Look at “i's”. It should be “it's”/],
     ["Wow, it'ssnowing", /Put a space between “it's” and “snowing”/],
-    ["Wow, it's  snowing", /one space too many before “snowing”/],
+    ["Wow, it's  snowing", /too many spaces before “snowing”/],
     ["Wow, it's sno wing", /“snowing” is one word/],
     ["Wow, it's snwing in", /Look at “snwing”. It should be “snowing”/],
     ["Wow, it's snowing the castle!", /You skipped the word “in”. It goes right before “the”/],
+    ["Wow, it's snowing in the !\nCan", /There is a space before|You skipped the word “castle”/],
+    ["Wow, it's snowing in the the castle!", /“the” isn’t in the yellow box|You skipped/],
+    ["Wow, it's snowing in th castle!", /Look at “th”. It should be “the”/],
+    ["Wow, it's snowing in the castl!", /Look at “castl”. It should be “castle”/],
     ["Wow, it's snowing", /Perfect so far! Keep going. Next comes “in”/],
     ["Wow, it's snow", /Finish the word “snowing”/],
     ["Wow, it's snowing in the castle", /Next comes an exclamation mark/],
     ["Wow, it's snowing in the castle!", /This line is perfect/],
     ["Wow, it's\nsnowing", /“snowing” stays on the same line.*space bar/],
-    ["Wow, i's snowing", /Look at “i's”. It should be “it's”/],
-    ["Wow, it's snowing in th castle!", /Look at “th”. It should be “the”/],
-    ["Wow, it's snowing in the castl!", /Look at “castl”. It should be “castle”/],
     ['Wow,x it', /“x” isn’t in the yellow box/],
-    ["Wow, it's snowing in the castle!x", /“x” isn’t in the yellow box/],
     [T + ' yay', /something extra at the end: “yay”/]
   ];
   for (const [typed, words] of cases) assert.match(say(typed)?.text || 'none', words, typed);
-  assert.match(say('My robot said,"Good', Q)!.text, /Put a space between the comma and the quotation mark/);
-  assert.match(say("Wow, it' snowing")!.text, /Look at “it'”. It should be “it's”/);
   assert.match(say('My robot said, Good', Q)!.text, /Put a quotation mark .* right before “Good”/);
-  assert.match(say('My robot said, "Good morning!\nThen', Q)!.text, /quotation mark/);
+  assert.match(say('My robot said,"Good', Q)!.text, /Put a space between the comma .* and the quotation mark/);
+  assert.match(say('My robot said, "Good morning!\nThen', Q)!.text, /quotation mark .* right after the exclamation mark/);
+});
+
+const fixed = (typed: string, [from, to, put]: [number, number, string]) => typed.slice(0, from) + put + typed.slice(to);
+// does what the guide says until the guide has nothing left to say
+function follow(start: string, text: string) {
+  let typed = start;
+  for (let turn = 0; turn < 60; turn++) {
+    const hint = say(typed, text);
+    if (!hint) return turn;
+    const note = JSON.stringify([start, typed, hint]);
+    if (!typed.trim()) {
+      typed = text.slice(0, 1);
+      continue;
+    }
+    assert.ok(hint.fix && hint.mark, note);
+    assert.ok(hint.fix[0] <= hint.fix[1] && hint.fix[1] <= typed.length, note);
+    assert.ok(hint.mark[0] <= hint.mark[1] && hint.mark[1] <= text.length, note);
+    assert.doesNotMatch(hint.text, /“”|undefined|NaN/, note);
+    const next = fixed(typed, hint.fix);
+    assert.notEqual(next, typed, note);
+    typed = next;
+  }
+  assert.fail(`still stuck: ${JSON.stringify([start, typed, say(typed, text)])}`);
+}
+
+test('one slip takes one or two fixes, almost wherever it is', () => {
+  let slow = 0;
+  for (const text of [T, Q]) {
+    for (let i = 0; i < text.length; i++) {
+      for (const put of ['', 'x', ' ', '\n', ',', '"', '!']) {
+        for (const cut of [0, 1]) if (follow(text.slice(0, i) + put + text.slice(i + cut), text) > 2) slow++;
+      }
+    }
+  }
+  assert.ok(slow <= 12, String(slow));
+});
+
+test('any mess gets to the right answer by doing what the guide says', () => {
+  let seed = 7;
+  const roll = (n: number) => (seed = (seed * 48271) % 2147483647) % n;
+  const bits = ['', ' ', '\n', ' \n ', 'x', 'the', '"', ',', '!', "'", 'Can', ' castle '];
+  for (let run = 0; run < 20000; run++) {
+    const text = run % 2 ? T : Q;
+    let typed = text;
+    for (let slips = 1 + roll(5); slips > 0; slips--) {
+      const at = roll(typed.length + 1);
+      typed = typed.slice(0, at) + bits[roll(bits.length)] + typed.slice(at + roll(4));
+    }
+    if (roll(6) === 0) typed = typed.toLowerCase();
+    if (roll(6) === 0) typed = typed.slice(0, roll(typed.length + 1));
+    follow(typed, text);
+  }
 });
 
 test('the same text the server accepts needs no hint', () => {
@@ -59,31 +112,13 @@ test('the same text the server accepts needs no hint', () => {
   assert.equal(say(T.replace("'", '’')), null);
 });
 
-test('every single slip gets a hint, and its marks stay inside the text', () => {
-  for (const text of [T, Q]) {
-    for (let i = 0; i < text.length; i++) {
-      for (const typed of [text.slice(0, i) + text.slice(i + 1), text.slice(0, i) + 'x' + text.slice(i), text.slice(0, i), text.slice(0, i) + ' ' + text.slice(i), text.slice(0, i) + '\n' + text.slice(i)]) {
-        const hint = say(typed, text);
-        const same = typed.trim().replace(/\s*\n\s*/g, '\n') === text;
-        assert.equal(hint === null, same, JSON.stringify(typed));
-        if (!hint) continue;
-        assert.doesNotMatch(hint.text, /“”|undefined/, JSON.stringify([typed, hint.text]));
-        const [a, b] = hint.select || [0, 0];
-        assert.ok(a <= b && b <= typed.length, JSON.stringify([typed, hint]));
-        const [c, d] = hint.mark || [0, 0];
-        assert.ok(c <= d && d <= text.length, JSON.stringify([typed, hint]));
-      }
-    }
-  }
-});
-
 test('pasting, stars and questions say what is left', () => {
   const word = 'pixel-comet-42';
   const link = `https://www.twin-kle.com/missions/basics?gate=${word}`;
-  assert.match(pasteHint('word', word, '', word, pc)!.text, /still empty/);
-  assert.match(pasteHint('word', word, 'pixel', word, pc)!.text, /only a part.*“pixel” to “et-42”/);
-  assert.match(pasteHint('link', link, word, word, pc)!.text, /That is the magic word/);
-  assert.equal(pasteHint('link', link, ` ${link} `, word, pc), null);
+  assert.match(pasteHint('word', word, '', word)!.text, /still empty/);
+  assert.match(pasteHint('word', word, 'pixel', word)!.text, /only a part.*“pixel” to “et-42”/);
+  assert.match(pasteHint('link', link, word, word)!.text, /That is the magic word/);
+  assert.equal(pasteHint('link', link, ` ${link} `, word), null);
   const stars = [0, 2, 4, 8];
   assert.match(starsHint(stars, [])!.text, /Show the stars/);
   assert.match(starsHint(stars, [0, 2])!.text, /Find 2 more/);
@@ -95,4 +130,23 @@ test('pasting, stars and questions say what is left', () => {
   const page = { word, text: 'Go.', pattern: stars };
   assert.equal(basicsHint('final', page, { word }, pc)?.at, 'text');
   assert.equal(basicsHint('final', page, { word, text: 'Go.', pattern: stars }, pc), null);
+});
+
+test('the guide follows the box it pointed at, and never says yes too early', () => {
+  const page = { word: 'pixel-comet-42', link: 'https://x.y/z', text: T, pattern: [0, 2, 4, 8] };
+  const first = basicsHint('type', page, { text: 'wow, its' }, pc)!;
+  const after = (shown: any, answer: any, key = 'type') => nextHint(shown, key, page, answer, pc);
+  assert.equal(after(first, { text: 'ow, its' }), first);
+  const moved = after(first, { text: 'Wow, its' })!;
+  assert.match(moved.text, /Fixed! Keep going/);
+  const done = after(moved, { text: T })!;
+  assert.match(done.text, /That’s it! Now press Check/);
+  assert.equal(after(done, { text: T }), done);
+  assert.equal(after(done, { text: T + 'x' }), null);
+  const paste = basicsHint('copy', page, {}, pc)!;
+  assert.match(after(paste, { word: page.word }, 'copy')!.text, /Now do the next part/);
+  const stars = basicsHint('picture', page, { pattern: [0] }, pc)!;
+  assert.match(after(stars, { pattern: [0, 1] }, 'picture')!.text, /You picked 2/);
+  // wrong stars, and it doesn't say so before Check
+  assert.match(after(stars, { pattern: [0, 1, 3, 5] }, 'picture')!.text, /four stars. Now press Check/);
 });

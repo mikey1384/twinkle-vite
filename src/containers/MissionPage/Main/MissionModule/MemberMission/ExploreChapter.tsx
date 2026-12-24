@@ -49,9 +49,10 @@ export default function ExploreChapter({
         <Tasks tasks={chapter.tasks || []} guide={`explore-${chapter.key}`} />
       )}
       <Button
-        color="green"
+        color="theme"
+          tone="raised"
         // quiet until their tasks are done, so they start with those
-        variant={(chapter.tasks || []).every(taskDone) ? 'solid' : 'soft'}
+        variant={(chapter.tasks || []).every(taskDone) ? 'solid' : 'outline'}
         loading={busy}
         onClick={async () => {
           const result = await onFinish({ choices });

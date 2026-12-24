@@ -4,9 +4,10 @@ import Button from '~/components/Button';
 import { Color } from '~/constants/css';
 import { isMobile, isTablet } from '~/helpers';
 import GuideLine from './GuideLine';
-import { basicsHint, type Device, type Hint } from './basicsHints';
+import { basicsHint, nextHint, type Device, type Hint } from './basicsHints';
 import PixelStar from './PixelStar';
 import PixelScene from './PixelScene';
+import { questAudio } from '~/containers/Home/GrammarGameModal/Quest/sfx';
 import Keys from './Keys';
 import Quiz from './Quiz';
 import { BASICS_PAGES } from './content';
@@ -19,12 +20,13 @@ const iPad = !android && isTablet(navigator);
 const mac = /Mac/.test(navigator.platform);
 const chromebook = /CrOS/.test(navigator.userAgent);
 const CMD = mac ? '⌘ Command' : 'Ctrl';
+// Many Mac keyboards print only the symbol, so a key shows both
 const device: Device = {
   touch: phone,
-  enter: android ? 'Enter (↵)' : phone || mac ? 'return' : 'Enter',
-  back: android ? 'the delete key (⌫)' : phone || mac ? 'delete' : 'Backspace'
+  shift: mac ? '⇧ Shift' : 'Shift',
+  enter: android ? '↵ Enter' : phone ? '↵ return' : mac ? '↩ return' : 'Enter ↵',
+  back: phone || mac ? '⌫ delete' : 'Backspace'
 };
-const DONE = 'That’s it! Now press Check.';
 
 // what to do with their hands, easy to see
 const direction = css`
@@ -54,6 +56,8 @@ const starGrid = css`
   border-radius: 8px;
 `;
 
+const PART: Record<string, string> = { word: 'word', link: 'link', text: 'text', stars: 'pattern', quiz: 'choices' };
+
 export default function BasicsPage({
   chapter,
   busy,
@@ -68,6 +72,8 @@ export default function BasicsPage({
   const page = chapter.page || {};
   const [answer, setAnswer] = useState<any>({});
   const [hint, setHint] = useState<Hint | null>(null);
+  const [asked, setAsked] = useState(0);
+  const [, setGuideName] = useState('');
   const [won, setWon] = useState(chapter.completed);
   const freshRef = useRef(false);
   const prizeRef = useRef<HTMLDivElement | null>(null);
@@ -76,11 +82,8 @@ export default function BasicsPage({
   const set = (part: any) => {
     const next = { ...answer, ...part };
     setAnswer(next);
-    // the guide stays until that spot is right
-    if (!hint) return;
-    const left = basicsHint(chapter.key, page, next, device);
-    if (hint.at === 'quiz' || !hint.at) setHint(null);
-    else if (left?.at !== hint.at) setHint({ at: hint.at, text: left ? 'That’s it! Now do the next part.' : DONE });
+    // the guide only follows the box it pointed at
+    if (hint && (!hint.at || PART[hint.at] in part)) setHint(nextHint(hint, chapter.key, page, next, device));
   };
 
   if (chapter.completed && !won) setWon(true);
@@ -96,8 +99,9 @@ export default function BasicsPage({
     if (won && freshRef.current) prizeRef.current?.scrollIntoView({ block: 'center' });
   }, [won]);
   useEffect(() => {
-    hintRef.current?.scrollIntoView({ block: 'nearest' });
-  }, [hint]);
+    // only when they ask, never while they type
+    if (asked) hintRef.current?.scrollIntoView({ block: 'nearest' });
+  }, [asked]);
 
   const guide = (at: Hint['at']) =>
     hint?.at === at && (
@@ -126,13 +130,12 @@ export default function BasicsPage({
             void check();
           }}
         >
-          <GuideLine>{intro}</GuideLine>
+          <GuideLine onSwitch={setGuideName}>{intro}</GuideLine>
           {(chapter.key === 'copy' || chapter.key === 'final') && (
             <PasteBox
               label="The magic word"
               source={page.word}
               value={answer.word || ''}
-              hint={hint?.at === 'word' ? hint : null}
               guide={guide('word')}
               onChange={(word) => set({ word })}
               onTyped={() => typedIt('word')}
@@ -144,7 +147,6 @@ export default function BasicsPage({
               source={page.link}
               isLink
               value={answer.link || ''}
-              hint={hint?.at === 'link' ? hint : null}
               guide={guide('link')}
               onChange={(link) => set({ link })}
               onTyped={() => typedIt('link')}
@@ -172,34 +174,46 @@ export default function BasicsPage({
               wrong={wrong}
               guide={guide('quiz')}
               guideAt={hint?.id}
-              onPick={(id, index) => set({ choices: { ...(answer.choices || {}), [id]: index } })}
+              onPick={(id, index) => {
+                setWrong((ids) => ids.filter((one) => one !== id));
+                set({ choices: { ...(answer.choices || {}), [id]: index } });
+              }}
             />
           )}
-          <Button type="submit" color="green" variant="solid" loading={busy} onClick={() => undefined}>
-            Check
-          </Button>
+          <div className={centered}>
+            <Button type="submit" color="theme" variant="solid" loading={busy} onClick={() => undefined}>
+              Check
+            </Button>
+          </div>
         </form>
       )}
       {!won && <div style={{ marginTop: '1.6rem' }}>{guide('')}</div>}
     </div>
   );
 
+  function speak(next: Hint) {
+    setHint(next);
+    setAsked((count) => count + 1);
+  }
+
   function typedIt(at: 'word' | 'link') {
     setAnswer((prev: any) => ({ ...prev, [at]: '' }));
-    setHint({ at, text: 'You typed it perfectly! But this page is for pasting. Copy the yellow one, then paste it here.' });
+    speak({ at, text: 'You typed it perfectly! But this page is for pasting. Copy the yellow one, then paste it here.' });
   }
 
   async function check() {
     if (busy) return;
+    // browsers only wake sound inside the tap itself
+    questAudio();
     const next = basicsHint(chapter.key, page, answer, device);
     if (next) {
       setWrong([]);
-      return setHint(next);
+      return speak(next);
     }
     const result = await onFinish(answer);
     setWrong(result.wrong || []);
     if (result.error) {
-      return setHint(result.wrong?.length ? { at: 'quiz', id: result.wrong[0], text: result.error } : { at: '', text: result.error });
+      return speak(result.wrong?.length ? { at: 'quiz', id: result.wrong[0], text: result.error } : { at: '', text: result.error });
     }
     freshRef.current = true;
     setHint(null);
@@ -208,8 +222,8 @@ export default function BasicsPage({
 }
 
 // On a computer the guide also puts the cursor on the spot
-function useSelect<T extends HTMLTextAreaElement | HTMLInputElement>(hint: Hint | null) {
-  const boxRef = useRef<T | null>(null);
+function useSelect(hint: Hint | null) {
+  const boxRef = useRef<HTMLTextAreaElement | null>(null);
   useEffect(() => {
     if (phone || !hint?.select) return;
     boxRef.current?.focus({ preventScroll: true });
@@ -231,7 +245,7 @@ function TypeBox({
   guide: React.ReactNode;
   onChange: (v: string) => void;
 }) {
-  const boxRef = useSelect<HTMLTextAreaElement>(hint);
+  const boxRef = useSelect(hint);
   const [from, to] = hint?.mark || [text.length, text.length];
   return (
     <>
@@ -248,7 +262,7 @@ function TypeBox({
       ) : (
         <>
           <p className={direction}>
-            <Keys keys={['Shift']} still /> Hold it for a capital letter.
+            <Keys keys={[device.shift]} still /> Hold it for a capital letter.
           </p>
           <p className={direction}>
             <Keys keys={[device.enter]} still /> Starts a new line.
@@ -282,7 +296,6 @@ function PasteBox({
   source,
   isLink,
   value,
-  hint,
   guide,
   onChange,
   onTyped
@@ -291,12 +304,10 @@ function PasteBox({
   source: string;
   isLink?: boolean;
   value: string;
-  hint: Hint | null;
   guide: React.ReactNode;
   onChange: (v: string) => void;
   onTyped: () => void;
 }) {
-  const boxRef = useSelect<HTMLInputElement>(hint);
   const pastedRef = useRef(false);
   return (
     <div style={{ marginBottom: '1.8rem' }}>
@@ -313,7 +324,6 @@ function PasteBox({
         </p>
       )}
       <input
-        ref={boxRef}
         className={field}
         aria-label={`Paste here: ${label}`}
         placeholder="Paste it here"
@@ -321,8 +331,10 @@ function PasteBox({
         autoCapitalize="off"
         spellCheck={false}
         value={value}
-        onPaste={() => {
+        onPaste={(event) => {
           pastedRef.current = true;
+          // a new paste takes the place of a wrong one
+          event.currentTarget.select();
         }}
         onChange={(event) => {
           const next = event.target.value;
@@ -357,7 +369,7 @@ function Stars({ page, picked, onPick }: { page: any; picked: number[]; onPick: 
   }, [left]);
   const pattern: number[] = page.pattern || [];
   return (
-    <>
+    <div className={centered} style={{ marginBottom: '1.6rem' }}>
       <p className={direction}>
         {phone ? (
           android ? (
@@ -369,7 +381,7 @@ function Stars({ page, picked, onPick }: { page: any; picked: number[]; onPick: 
           )
         ) : mac ? (
           <>
-            While they shine, press <Keys keys={['⌘ Command', 'Shift', '3']} /> The picture lands on your desktop.
+            While they shine, press <Keys keys={['⌘ Command', device.shift, '3']} /> The picture lands on your desktop.
           </>
         ) : chromebook ? (
           <>
@@ -392,8 +404,9 @@ function Stars({ page, picked, onPick }: { page: any; picked: number[]; onPick: 
         </div>
       ) : (
         <Button
-          color="logoBlue"
-          variant={shown ? 'soft' : 'solid'}
+          color={shown ? 'neutral' : 'theme'}
+          variant={shown ? 'outline' : 'solid'}
+          tone="raised"
           onClick={() => {
             setShown(true);
             setLeft(Number(page.seconds) || 4);
@@ -403,7 +416,7 @@ function Stars({ page, picked, onPick }: { page: any; picked: number[]; onPick: 
         </Button>
       )}
       {shown && left === 0 && (
-        <div style={{ marginTop: '1.6rem' }}>
+        <div className={centered} style={{ marginTop: '1.6rem' }}>
           <p>Now find your screenshot and open it here.</p>
           <input
             ref={fileRef}
@@ -412,7 +425,11 @@ function Stars({ page, picked, onPick }: { page: any; picked: number[]; onPick: 
             hidden
             onChange={(event) => setFile(event.target.files?.[0] || null)}
           />
-          <Button color="orange" variant="soft" onClick={() => fileRef.current?.click()}>
+          <Button
+            color={file ? 'neutral' : 'theme'}
+            variant={file ? 'outline' : 'solid'}
+            tone="raised"
+            onClick={() => fileRef.current?.click()}>
             {file ? 'Choose another picture' : 'Find my screenshot'}
           </Button>
           {url && (
@@ -443,7 +460,13 @@ function Stars({ page, picked, onPick }: { page: any; picked: number[]; onPick: 
           )}
         </div>
       )}
-      <div style={{ height: '1.6rem' }} />
-    </>
+    </div>
   );
 }
+
+const centered = css`
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+`;

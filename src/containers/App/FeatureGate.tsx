@@ -136,10 +136,10 @@ export default function FeatureGate({ children }: { children: React.ReactNode })
           <span style={{ flex: 1, minWidth: '20rem' }}>
             <b>Explore Twinkle.</b> Each chapter opens a new part of the site.
           </span>
-          <Button color="logoBlue" variant="soft" onClick={() => navigate('/missions/basics')}>
+          <Button color="neutral" variant="outline" tone="raised" onClick={() => navigate('/missions/basics')}>
             New to computers?
           </Button>
-          <Button color="green" variant="solid" onClick={go}>
+          <Button color="theme" variant="solid" onClick={go}>
             Play
           </Button>
         </div>
@@ -152,7 +152,7 @@ export default function FeatureGate({ children }: { children: React.ReactNode })
           <h1 style={{ margin: '1rem 0', fontSize: '2.4rem', color: Color.black() }}>Not open yet</h1>
           <p style={{ margin: '0 0 2rem' }}>{why(lockedChapters?.[locked])}</p>
           <div style={{ display: 'flex', justifyContent: 'center' }}>
-            <Button color="green" variant="solid" onClick={go}>
+            <Button color="theme" variant="solid" onClick={go}>
               Go to Explore Twinkle
             </Button>
           </div>
@@ -168,7 +168,7 @@ export default function FeatureGate({ children }: { children: React.ReactNode })
           title="Not open yet"
           size="sm"
           footer={
-            <Button color="green" variant="solid" onClick={go}>
+            <Button color="theme" variant="solid" onClick={go}>
               Go to Explore Twinkle
             </Button>
           }

@@ -12,7 +12,15 @@ const GUIDES = {
 
 // The guide the member picked says each page's and chapter's opening line, and
 // comes back with a hint right where it helps
-export default function GuideLine({ children, hint }: { children: React.ReactNode; hint?: boolean }) {
+export default function GuideLine({
+  children,
+  hint,
+  onSwitch
+}: {
+  children: React.ReactNode;
+  hint?: boolean;
+  onSwitch?: (guide: string) => void;
+}) {
   const [chosen, setGuide] = useState(missionGuide);
   const guide = hint ? missionGuide() : chosen;
   const { name, picture, color } = GUIDES[guide];
@@ -55,6 +63,7 @@ export default function GuideLine({ children, hint }: { children: React.ReactNod
               onClick={() => {
                 saveMissionGuide(other);
                 setGuide(other);
+                onSwitch?.(other);
               }}
               style={{
                 border: 0,

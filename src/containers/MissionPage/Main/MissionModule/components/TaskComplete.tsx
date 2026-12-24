@@ -99,7 +99,7 @@ export default function TaskComplete({
           {passMessage || "You've completed all the steps. Claim your XP and coins!"}
         </p>
         <GameCTAButton
-          variant="success"
+          variant="reward"
           size="xl"
           shiny
           icon="gift"

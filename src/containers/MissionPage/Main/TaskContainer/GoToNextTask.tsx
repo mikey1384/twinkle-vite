@@ -22,7 +22,7 @@ export default function GoToNextTask({
     >
       <Button
         variant="solid"
-        color="green"
+        color="theme"
         onClick={() => navigate(nextTaskType ? `../${nextTaskType}` : '..')}
       >
         {!nextTaskType && <Icon icon="arrow-left" />}

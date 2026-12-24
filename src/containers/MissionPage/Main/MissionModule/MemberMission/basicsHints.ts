@@ -11,209 +11,251 @@ export interface Hint {
   mark?: [number, number];
   // what to select in the member's own box, so the fix is one key away
   select?: [number, number];
+  // the change that puts this one thing right: replace this part of their text
+  fix?: [number, number, string];
   // the quiz question it belongs to
   id?: string;
 }
 
 export interface Device {
   touch: boolean;
+  shift: string;
   enter: string;
   back: string;
 }
 
 const NAMES: Record<string, string> = {
-  ',': 'a comma ( , )',
-  '.': 'a period ( . )',
-  '!': 'an exclamation mark ( ! )',
-  '?': 'a question mark ( ? )',
-  "'": "an apostrophe ( ' )",
-  '"': 'a quotation mark ( " )'
+  ',': 'comma ( , )',
+  '.': 'period ( . )',
+  '!': 'exclamation mark ( ! )',
+  '?': 'question mark ( ? )',
+  '"': 'quotation mark ( " )'
 };
-const isWord = (letter = '') => /[A-Za-z0-9']/.test(letter);
-const isSpace = (letter = '') => /\s/.test(letter);
+const named = (mark: string) => NAMES[mark] || `“${mark}”`;
+const aMark = (mark: string) => (NAMES[mark] ? `${/^[aeiou]/.test(NAMES[mark]) ? 'an' : 'a'} ${NAMES[mark]}` : `a “${mark}”`);
 const plain = (value: string) => value.replace(/[’‘]/g, "'").replace(/[“”]/g, '"');
 
-function wordAt(value: string, at: number): [number, number] {
-  let start = at;
-  let end = at;
-  while (start > 0 && isWord(value[start - 1])) start--;
-  while (end < value.length && isWord(value[end])) end++;
-  return [start, end];
+interface Token {
+  kind: 'word' | 'mark' | 'space' | 'break' | 'end';
+  value: string;
+  from: number;
+  to: number;
 }
-const skipSpaces = (value: string, from: number) => {
-  let at = from;
-  while (at < value.length && isSpace(value[at])) at++;
-  return at;
-};
+function tokens(value: string): Token[] {
+  const start = value.length - value.trimStart().length;
+  const end = value.trimEnd().length;
+  const found: Token[] = [];
+  for (const match of value.slice(start, end).matchAll(/[A-Za-z0-9']+|\s+|[^\sA-Za-z0-9']/g)) {
+    const text = match[0];
+    const kind = /\s/.test(text) ? (text.includes('\n') ? 'break' : 'space') : /[A-Za-z0-9']/.test(text) ? 'word' : 'mark';
+    const from = start + match.index;
+    found.push({ kind, value: kind === 'break' ? '\n' : text, from, to: from + text.length });
+  }
+  return found;
+}
+
+// close enough to be the same word with a slip in it
+function alike(a: Token, b: Token) {
+  if (a.kind !== b.kind) return false;
+  const [one, two] = [a.value.toLowerCase(), b.value.toLowerCase()];
+  if (one === two) return true;
+  if (a.kind !== 'word') return false;
+  let steps = Array.from({ length: two.length + 1 }, (_, n) => n);
+  for (let x = 1; x <= one.length; x++) {
+    const row = [x];
+    for (let y = 1; y <= two.length; y++) {
+      row.push(Math.min(steps[y] + 1, row[y - 1] + 1, steps[y - 1] + (one[x - 1] === two[y - 1] ? 0 : 1)));
+    }
+    steps = row;
+  }
+  return steps[two.length] <= Math.floor(Math.max(one.length, two.length) / 3);
+}
 
 // null when it matches. Spaces and empty lines around a line break don't count.
 export function typeHint(text: string, typed: string, device: Device): Hint | null {
-  const mine = plain(typed);
-  let i = 0;
-  let j = skipSpaces(mine, 0);
-  if (j === mine.length) return { at: 'text', text: 'This box is still empty. Type the words from the yellow box here.' };
-  while (i < text.length) {
-    if (text[i] === '\n') {
-      const next = skipSpaces(mine, j);
-      if (!mine.slice(j, next).includes('\n')) break;
-      j = next;
-      i++;
-    } else if (text[i] === mine[j]) {
-      i++;
-      j++;
-    } else break;
-  }
-  if (i === text.length) {
-    const extra = mine.slice(j).trim();
-    return extra
-      ? { at: 'text', text: `Every word is right! There is just something extra at the end: “${extra}”. Take it out.`, select: [j, mine.length] }
-      : null;
-  }
+  const want = tokens(text);
+  const mine = tokens(plain(typed));
+  if (!mine.length) return { at: 'text', text: 'This box is still empty. Type the words from the yellow box here.' };
+  let n = 0;
+  while (n < want.length && n < mine.length && want[n].kind === mine[n].kind && want[n].value === mine[n].value) n++;
+  if (n === want.length && n === mine.length) return null;
 
-  const close = i > text.length / 2 ? 'So close! ' : '';
-  const hint = (words: string, more: Partial<Hint> = {}): Hint => ({ at: 'text', text: close + words, ...more });
-  const [from, to] = wordAt(text, i);
-  const word = text.slice(from, to);
-  const [myFrom, myTo] = wordAt(mine, j);
-  const myWord = mine.slice(myFrom, myTo);
-  const want = text[i];
-  const got = mine[j];
-  // the word that comes next, past any quotation mark
-  let nextFrom = skipSpaces(text, i);
-  while (nextFrom < text.length && !isWord(text[nextFrom])) nextFrom++;
-  const next = text.slice(...wordAt(text, nextFrom));
-  const nextMark: [number, number] = wordAt(text, nextFrom);
-  const before = lastWord(text.slice(0, i));
+  const none = (at: number): Token => ({ kind: 'end', value: '', from: at, to: at });
+  const w = (k = 0) => want[n + k] || none(text.length);
+  const m = (k = 0) => mine[n + k] || none(mine[mine.length - 1].to);
+  const [need, got] = [w(), m()];
+  const gap = (token: Token) => token.kind === 'space' || token.kind === 'break';
+  const before = !n ? '' : want[n - 1].kind === 'word' ? `“${want[n - 1].value}”` : `the ${named(want[n - 1].value)}`;
+  // the next thing that isn't a gap
+  const next = gap(need) ? w(1) : need;
+  const nextName = next.kind === 'word' ? `“${next.value}”` : `the ${named(next.value)}`;
+  const close = n > want.length / 2 ? 'So close! ' : '';
+  // `fix` is also what the guide selects, so pressing the key is enough
+  const hint = (words: string, fix: [number, number, string], more: Partial<Hint> = {}): Hint => ({
+    at: 'text',
+    text: close + words,
+    fix,
+    select: [fix[0], fix[1]],
+    mark: [next.from, next.to],
+    ...more
+  });
+  const key = (...keys: string[]) => (device.touch ? {} : { keys });
+  const takeOut = (words: string, from: number, to: number) => hint(`${words} Take it out.`, [from, to, '']);
+  const newLine = (at: number) =>
+    hint(
+      device.touch
+        ? `${nextName} goes on a new line. Tap right before it and press ${device.enter}.`
+        : `${nextName} goes on a new line. I put your cursor right before it, so now just press`,
+      [at, at, '\n'],
+      key(device.enter)
+    );
+  const spaceBetween = (at: number) => hint(`Put a space between ${before} and ${nextName}.`, [at, at, ' ']);
+
+  // everything is there, and more
+  if (need.kind === 'end') {
+    const extra = plain(typed).slice(got.from).trim();
+    return takeOut(`Every word is right! There is just something extra at the end: “${extra}”.`, mine[n - 1].to, typed.length);
+  }
 
   // they stopped early
-  if (!mine.slice(j).trim()) {
-    const end: [number, number] = [mine.length, mine.length];
-    if (want === '\n') {
+  if (got.kind === 'end') {
+    const rest = [got.to, typed.length] as const;
+    if (need.kind === 'break' && typed.slice(got.to).includes('\n')) {
+      return hint(`Perfect so far! Keep going. Next comes ${nextName}.`, [typed.length, typed.length, next.value]);
+    }
+    if (need.kind === 'break') {
       return hint(
         `This line is perfect! Now start a new line and type the rest.${device.touch ? ` Press ${device.enter} on your keyboard.` : ''}`,
-        { mark: nextMark, select: end, ...(device.touch ? {} : { keys: [device.enter] }) }
+        [...rest, '\n'],
+        key(device.enter)
       );
     }
-    if (NAMES[want]) return hint(`Perfect so far! Next comes ${NAMES[want]}.`, { mark: [i, i + 1], select: end });
-    if (from < i && isWord(want)) return hint(`Perfect so far! Finish the word “${word}”.`, { mark: [from, to], select: end });
-    return hint(`Perfect so far! Keep going. Next comes “${next}”.`, { mark: nextMark, select: end });
+    return need.kind === 'mark'
+      ? hint(`Perfect so far! Next comes ${aMark(need.value)}, right after ${before}.`, [...rest, need.value])
+      : hint(`Perfect so far! Keep going. Next comes ${nextName}.`, [...rest, gap(need) ? ` ${next.value}` : need.value]);
   }
 
-  if (want === '\n') {
-    const at = skipSpaces(mine, j);
-    if (mine.slice(at, at + next.length).toLowerCase() === next.toLowerCase()) {
-      return hint(
-        device.touch
-          ? `“${next}” goes on a new line. Tap right before “${next}” and press ${device.enter}.`
-          : `“${next}” goes on a new line. I put your cursor right before it, so now just press`,
-        { mark: nextMark, select: [at, at], ...(device.touch ? {} : { keys: [device.enter] }) }
-      );
+  if (gap(got)) {
+    if (need.kind === 'break') {
+      return alike(m(1), w(1)) || m(1).kind !== 'word'
+        ? newLine(got.to)
+        : takeOut(`“${m(1).value}” isn’t in the yellow box.`, got.from, m(1).to);
     }
-  }
-  // a line break in the wrong place, not a letter or a mark missing before it
-  const rest = text.slice(skipSpaces(text, i), skipSpaces(text, i) + 2);
-  if (got === '\n' && next && mine.slice(skipSpaces(mine, j)).startsWith(rest)) {
-    const at = skipSpaces(mine, j);
-    const joined = want === ' ' ? `, then press the space bar` : '';
-    return hint(
-      device.touch
-        ? `“${next}” stays on the same line. Tap right before it and press ${device.back}${joined}.`
-        : `“${next}” stays on the same line. I put your cursor right before it. Press ${device.back}${joined}.`,
-      { mark: nextMark, select: [at, at] }
-    );
-  }
-  if (isWord(want) && isWord(got) && want !== got && want.toLowerCase() === got.toLowerCase()) {
-    const letter: [number, number] = [j, j + 1];
-    if (want === want.toUpperCase()) {
-      return hint(
-        `Look at “${myWord}”. The ${got} needs to be a capital ${want}.${device.touch ? ` Press the up arrow on your keyboard, then ${want}.` : ' Press'}`,
-        { mark: [i, i + 1], select: letter, ...(device.touch ? {} : { keys: ['Shift', want] }) }
-      );
+    if (need.kind === 'space') {
+      return got.kind === 'break'
+        ? hint(
+            device.touch
+              ? `${nextName} stays on the same line as ${before}. Take out the new line and put a space there.`
+              : `${nextName} stays on the same line as ${before}. I selected the gap, so now just press the space bar.`,
+            [got.from, got.to, ' ']
+          )
+        : hint(
+            device.touch
+              ? `There are too many spaces before ${nextName}. Leave just one.`
+              : `There are too many spaces before ${nextName}. I selected them, so now just press the space bar once.`,
+            [got.from, got.to, ' ']
+          );
     }
-    const caps = myWord.length > 1 && myWord === myWord.toUpperCase();
-    return hint(`Look at “${myWord}”. It should be “${word}”, with a small ${want}.${caps ? ' Caps Lock may be on.' : ''}`, {
-      mark: [from, to],
-      select: letter
-    });
-  }
-  if (NAMES[want]) {
-    const mark: [number, number] = [i, i + 1];
-    if (NAMES[got]) {
-      return hint(`You need ${NAMES[want]} after “${before}”, not ${NAMES[got]}.`, { mark, select: [j, j + 1] });
+    if (m(1).kind === need.kind && m(1).value === need.value) {
+      return takeOut(`There is ${got.kind === 'break' ? 'a new line' : 'a space'} before ${nextName} that shouldn’t be there.`, got.from, got.to);
     }
-    if (want === "'" && word.length > 1) {
-      return hint(`Look at “${myWord}”. It needs ${NAMES[want]}: “${word}”.`, { mark: [from, to], select: [j, j] });
+    return need.kind === 'mark'
+      ? hint(`Put ${aMark(need.value)} right after ${before}.`, [got.from, got.from, need.value])
+      : hint(`${nextName} comes right after ${before}, with no space.`, [got.from, got.to, need.value]);
+  }
+
+  // a gap is missing, or something extra sits there
+  if (gap(need)) {
+    if (alike(got, w(1))) return need.kind === 'break' ? newLine(got.from) : spaceBetween(got.from);
+    return takeOut(got.kind === 'word' ? `“${got.value}” isn’t in the yellow box.` : extraMark(got.value), got.from, got.to);
+  }
+
+  if (need.kind === 'mark') {
+    if (got.kind === 'word') {
+      return alike(got, w(1))
+        ? hint(`Put ${aMark(need.value)} right before “${w(1).value}”.`, [got.from, got.from, need.value])
+        : hint(`Put ${aMark(need.value)} right after ${before}.`, [got.from, got.from, need.value]);
     }
-    // an opening quotation mark sits before its word
-    if (want === '"' && isWord(text[i + 1])) {
-      const quoted = text.slice(...wordAt(text, i + 1));
-      return hint(`Put ${NAMES[want]} right before “${quoted}”.`, { mark, select: [j, j] });
+    if (m(1).value === need.value) return takeOut(extraMark(got.value), got.from, got.to);
+    if (w(1).value === got.value) return hint(`Put ${aMark(need.value)} right after ${before}.`, [got.from, got.from, need.value]);
+    return hint(`${before ? `After ${before} you` : 'You'} need ${aMark(need.value)}, not ${aMark(got.value)}.`, [got.from, got.to, need.value]);
+  }
+
+  // a word is next
+  if (got.kind === 'mark') {
+    return w(1).value === got.value && m(1).value !== need.value
+      ? hint(`You skipped the word “${need.value}”. It goes right before the ${named(got.value)}.`, [got.from, got.from, need.value])
+      : takeOut(extraMark(got.value), got.from, got.to);
+  }
+  if (got.value.toLowerCase() === need.value.toLowerCase()) {
+    const off = [...need.value].flatMap((letter, at) => (letter === got.value[at] ? [] : [at]));
+    if (off.length > 1) {
+      return hint(`Look at “${got.value}”. It should be “${need.value}”. Caps Lock may be on.`, [got.from, got.to, need.value]);
     }
-    if (isSpace(got) || got === undefined) {
-      return hint(`Put ${NAMES[want]} right after “${before}”.`, { mark, select: [j, j] });
+    const [right, wrong, at] = [need.value[off[0]], got.value[off[0]], got.from + off[0]];
+    return right === right.toUpperCase()
+      ? hint(
+          device.touch
+            ? `Look at “${got.value}”. Take out the ${wrong} and type a capital ${right}. The up arrow on your keyboard makes capitals.`
+            : `Look at “${got.value}”. The ${wrong} needs to be a capital ${right}. I selected it, so now just press`,
+          [at, at + 1, right],
+          key(device.shift, right)
+        )
+      : hint(`Look at “${got.value}”. It should be “${need.value}”, with a small ${right}.`, [at, at + 1, right]);
+  }
+  // two words run together
+  const joined: Token = { ...got, value: got.value.slice(need.value.length) };
+  if (got.value.startsWith(need.value) && gap(w(1)) && joined.value.length > 1 && alike(joined, w(2))) {
+    const at = got.from + need.value.length;
+    return w(1).kind === 'break'
+      ? hint(`“${w(2).value}” goes on a new line.`, [at, at, '\n'], { mark: [w(2).from, w(2).to], ...key(device.enter) })
+      : hint(`Put a space between “${need.value}” and “${w(2).value}”.`, [at, at, ' '], { mark: [need.from, w(2).to] });
+  }
+  if (gap(m(1)) && got.value + m(2).value === need.value) {
+    return takeOut(`“${need.value}” is one word. There is ${m(1).kind === 'break' ? 'a new line' : 'a space'} inside it.`, m(1).from, m(1).to);
+  }
+  // a gap or a mark typed where a letter goes
+  const halves: Token = { ...got, value: got.value + m(2).value };
+  if (
+    (gap(m(1)) || m(1).kind === 'mark') &&
+    m(2).kind === 'word' && !alike(m(2), w(2)) && need.value.length === halves.value.length + 1 && alike(halves, need)) {
+    return hint(`Look at “${got.value}${gap(m(1)) ? ' ' : m(1).value}${m(2).value}”. It should be “${need.value}”.`, [got.from, m(2).to, need.value]);
+  }
+  if (m(1).kind === 'mark' && got.value + m(2).value === need.value) return takeOut(extraMark(m(1).value), m(1).from, m(1).to);
+  if (need.value.replace(/'/g, '') === got.value) {
+    const at = got.from + need.value.indexOf("'");
+    return hint(`Look at “${got.value}”. It needs an apostrophe ( ' ): “${need.value}”.`, [at, at, "'"]);
+  }
+  if (!alike(got, need)) {
+    if (gap(w(1)) && w(2).kind === 'word' && got.value.toLowerCase() === w(2).value.toLowerCase()) {
+      return hint(`You skipped the word “${need.value}”. It goes right before “${w(2).value}”.`, [
+        got.from,
+        got.from,
+        need.value + (w(1).kind === 'break' ? '\n' : ' ')
+      ]);
     }
+    if (gap(m(1)) && m(2).value === need.value) return takeOut(`“${got.value}” isn’t in the yellow box.`, got.from, m(2).from);
   }
-  if (want === ' ' && NAMES[got] && got === text[i + 1]) {
-    return hint(`Put a space between the ${text[i - 1] === ',' ? 'comma' : 'word'} and the quotation mark.`, { mark: nextMark, select: [j, j] });
+  if (m(1).kind === 'end' && need.value.startsWith(got.value)) {
+    return hint(`Perfect so far! Finish the word “${need.value}”.`, [got.to, typed.length, need.value.slice(got.value.length)]);
   }
-  // a letter missing at the end of a word, or a word cut in two
-  if (from < i && isWord(want) && (got === "'" || !isWord(got))) {
-    return got === ' ' && text.slice(i, to) === mine.slice(...wordAt(mine, skipSpaces(mine, j)))
-      ? hint(`“${word}” is one word. Take out the space inside it.`, { mark: [from, to], select: [j, j + 1] })
-      : hint(`Look at “${myWord}”. It should be “${word}”.`, { mark: [from, to], select: [myFrom, myTo] });
-  }
-  if (NAMES[got] && !NAMES[want]) {
-    return hint(`There is ${NAMES[got]} that isn’t in the yellow box. Take it out.`, {
-      mark: isWord(want) ? [from, to] : nextMark,
-      select: [j, j + 1]
-    });
-  }
-  if (got === ' ' && isWord(want)) {
-    return hint(`There is one space too many before “${word}”. Take it out.`, { mark: [from, to], select: [j, j + 1] });
-  }
-  if (want === ' ' && next && mine.slice(j, j + next.length).toLowerCase() === next.toLowerCase()) {
-    return hint(`Put a space between “${before}” and “${next}”.`, { mark: nextMark, select: [j, j] });
-  }
-  // a whole word left out
-  const after = text.slice(...wordAt(text, skipSpaces(text, to)));
-  if (from === i && after && myWord.toLowerCase() === after.toLowerCase()) {
-    return hint(`You skipped the word “${word}”. It goes right before “${after}”.`, { mark: [from, to], select: [j, j] });
-  }
-  if (myWord && word && myWord !== word) {
-    return hint(`Look at “${myWord}”. It should be “${word}”.`, { mark: [from, to], select: [myFrom, myTo] });
-  }
-  if (myWord && !isWord(want)) {
-    return hint(`“${myWord}” isn’t in the yellow box. Take it out.`, { mark: nextMark, select: [myFrom, myTo] });
-  }
-  return hint(`Look at the yellow part. Your line is a little different there.`, {
-    mark: word ? [from, to] : nextMark,
-    select: [j, j]
-  });
+  return hint(`Look at “${got.value}”. It should be “${need.value}”.`, [got.from, got.to, need.value]);
 }
+const extraMark = (mark: string) => `There is ${aMark(mark)} that isn’t in the yellow box.`;
 
-const lastWord = (value: string) => {
-  const words = value.match(/[A-Za-z0-9']+/g);
-  return words ? words[words.length - 1] : '';
-};
-
-export function pasteHint(at: 'word' | 'link', source: string, pasted: string, magicWord: string, device: Device): Hint | null {
+export function pasteHint(at: 'word' | 'link', source: string, pasted: string, magicWord: string): Hint | null {
   const mine = pasted.trim();
   const thing = at === 'link' ? 'link' : 'word';
   if (mine === source) return null;
   if (!mine) return { at, text: `This box is still empty. Copy the ${thing} in the yellow box, then paste it here.` };
-  const over = device.touch ? 'Clear this box, then paste again.' : 'I selected what’s in this box, so you can paste right over it.';
-  const select: [number, number] = [0, pasted.length];
+  // pasting always replaces what the box holds
   if (at === 'link' && mine === magicWord) {
-    return { at, text: `That is the magic word. This box needs the link above it. Copy the whole link. ${over}`, select };
+    return { at, text: 'That is the magic word. This box needs the link above it. Copy the whole link and paste it here.' };
   }
   if (source.includes(mine)) {
-    return {
-      at,
-      text: `You copied only a part of it. Copy all of it, from “${source.slice(0, 5)}” to “${source.slice(-5)}”. ${over}`,
-      select
-    };
+    return { at, text: `You copied only a part of it. Copy all of it, from “${source.slice(0, 5)}” to “${source.slice(-5)}”, and paste it here again.` };
   }
-  return { at, text: `That isn’t the ${thing} in the yellow box. Copy the yellow one again. ${over}`, select };
+  return { at, text: `That isn’t the ${thing} in the yellow box. Copy the yellow one again and paste it here.` };
 }
 
 export function starsHint(pattern: number[], picked: number[]): Hint | null {
@@ -246,15 +288,46 @@ export function quizHint(questions: { id: string }[], choices: Record<string, nu
   };
 }
 
+export function boxHint(at: Hint['at'], page: any, answer: any, device: Device): Hint | null {
+  if (at === 'word') return pasteHint('word', page.word, answer.word || '', page.word);
+  if (at === 'link') return pasteHint('link', page.link, answer.link || '', page.word);
+  if (at === 'text') return typeHint(page.text, answer.text || '', device);
+  if (at === 'stars') return starsHint(page.pattern || [], answer.pattern || []);
+  if (at === 'quiz') return quizHint(page.questions || [], answer.choices || {});
+  return null;
+}
+const BOXES: Record<string, Hint['at'][]> = {
+  type: ['text'],
+  copy: ['word', 'link'],
+  picture: ['stars'],
+  safe: ['quiz'],
+  final: ['word', 'text', 'stars']
+};
+
 // The first thing to fix on a page, or null when it all looks right
 export function basicsHint(key: string, page: any, answer: any, device: Device): Hint | null {
-  const word = () => pasteHint('word', page.word, answer.word || '', page.word, device);
-  const text = () => typeHint(page.text, answer.text || '', device);
-  const stars = () => starsHint(page.pattern || [], answer.pattern || []);
-  if (key === 'type') return text();
-  if (key === 'copy') return word() || pasteHint('link', page.link, answer.link || '', page.word, device);
-  if (key === 'picture') return stars();
-  if (key === 'safe') return quizHint(page.questions || [], answer.choices || {});
-  if (key === 'final') return word() || text() || stars();
+  for (const at of BOXES[key] || []) {
+    const hint = boxHint(at, page, answer, device);
+    if (hint) return hint;
+  }
   return null;
+}
+
+// What the guide says while the member works on the box it pointed at. It never
+// says whether the stars are right: that is for Check.
+export function nextHint(shown: Hint, key: string, page: any, answer: any, device: Device): Hint | null {
+  const { at } = shown;
+  const say = (text: string): Hint => (text === shown.text ? shown : { at, text });
+  if (at === 'stars') {
+    return (answer.pattern || []).length === (page.pattern || []).length
+      ? say('That’s four stars. Now press Check.')
+      : starsHint(page.pattern || [], answer.pattern || []);
+  }
+  if (at === 'quiz' || !at) return null;
+  const left = boxHint(at, page, answer, device);
+  if (!left) return say(basicsHint(key, page, answer, device) ? 'That’s it! Now do the next part.' : 'That’s it! Now press Check.');
+  if (at !== 'text') return shown.text.startsWith('That’s it!') ? left : shown;
+  // still on that spot, or already past it
+  if (!shown.mark) return shown.text.startsWith('That’s it!') || shown.text.startsWith('Fixed!') ? null : shown;
+  return (left.mark?.[0] ?? 0) > shown.mark[0] ? say('Fixed! Keep going. Press Check when you want me to look again.') : shown;
 }

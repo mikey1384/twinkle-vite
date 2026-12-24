@@ -15,7 +15,7 @@ export default function Quiz({
   picked: Record<string, number>;
   wrong: string[];
   // the guide speaks inside this question
-  guide: React.ReactNode;
+  guide?: React.ReactNode;
   guideAt?: string;
   onPick: (id: string, index: number) => void;
 }) {

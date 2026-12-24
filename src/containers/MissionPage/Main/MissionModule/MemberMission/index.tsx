@@ -108,7 +108,7 @@ export default function MemberMission({ mission }: { mission: any }) {
             {doneCount} of {state.chapters.length} done
           </p>
           {allDone && passed && (
-            <Button color="green" variant="solid" onClick={() => navigate('/missions')}>
+            <Button color="theme" variant="solid" onClick={() => navigate('/missions')}>
               See more missions
             </Button>
           )}
@@ -168,7 +168,7 @@ export default function MemberMission({ mission }: { mission: any }) {
                   {chapter.completed && state.chapters[index + 1] && !state.chapters[index + 1].completed && !state.chapters[index + 1].blocked && (
                     <Button
                       style={{ marginTop: '1.4rem' }}
-                      color="green"
+                      color="theme"
                       variant="solid"
                       onClick={() => toggle(state.chapters[index + 1], false)}
                     >
