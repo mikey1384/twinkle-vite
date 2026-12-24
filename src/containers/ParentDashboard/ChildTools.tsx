@@ -21,7 +21,8 @@ export default function ChildTools({
   const [open, setOpen] = useState<'' | 'password' | 'invite'>('');
   const [password, setPassword] = useState('');
   const [code, setCode] = useState('');
-  const [done, setDone] = useState(false);
+  // shown once more after it is set: the parent has to pass it on
+  const [done, setDone] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
@@ -33,6 +34,7 @@ export default function ChildTools({
           <button
             type="button"
             aria-expanded={open === 'password'}
+            disabled={busy}
             onClick={() => toggle('password')}
           >
             {t.passOpen}
@@ -50,7 +52,7 @@ export default function ChildTools({
         ) : null}
         {children}
       </span>
-      {open === 'password' ? (
+      {open === 'password' && link.canSetPassword ? (
         <form className="pd-child-tool" onSubmit={handlePassword}>
           <label className="pd-field-label" htmlFor={`pd-pass-${link.id}`}>
             {t.passLabel}
@@ -61,6 +63,8 @@ export default function ChildTools({
               id={`pd-pass-${link.id}`}
               className="pd-signin-input"
               value={password}
+              aria-invalid={Boolean(error)}
+              aria-describedby={`pd-pass-note-${link.id}`}
               maxLength={200}
               autoComplete="off"
               autoCapitalize="none"
@@ -78,10 +82,12 @@ export default function ChildTools({
               {t.passSubmit}
             </button>
           </div>
-          <p className="pd-card-note">{t.passNote}</p>
+          <p id={`pd-pass-note-${link.id}`} className="pd-card-note">
+            {t.passNote}
+          </p>
         </form>
       ) : null}
-      {open === 'invite' && code ? (
+      {open === 'invite' && link.canInviteParent ? (
         <div className="pd-child-tool">
           <p>{t.inviteLead}</p>
           <output className="pd-invite-code">{code}</output>
@@ -91,6 +97,9 @@ export default function ChildTools({
       {done ? (
         <p className="pd-status-ok" role="status">
           {t.passDone}
+          <span className="pd-new-password">
+            {t.passShown}: <b>{done}</b>
+          </span>
         </p>
       ) : null}
       {error ? (
@@ -103,15 +112,16 @@ export default function ChildTools({
 
   function toggle(next: 'password' | 'invite') {
     setError('');
-    setDone(false);
+    setDone('');
     setOpen(open === next ? '' : next);
   }
 
   async function handleInvite() {
-    if (open === 'invite') return toggle('invite');
+    // the code they may have passed on already
+    if (code) return toggle('invite');
     setBusy(true);
     setError('');
-    setDone(false);
+    setDone('');
     try {
       const made = await makeCode(link.id);
       setCode(made.code);
@@ -134,14 +144,14 @@ export default function ChildTools({
       await setChildPassword({ linkId: link.id, password });
       setPassword('');
       setOpen('');
-      setDone(true);
+      setDone(password);
     } catch (err: any) {
       setError(
         err?.code === 'too_many_tries'
           ? t.passTooMany
           : err?.code === 'own_password'
             ? t.passOwn
-            : t.stopFailed
+            : t.makeErrors[err?.code] || t.stopFailed
       );
     } finally {
       setBusy(false);

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { useAppContext } from '~/contexts';
 import type { ParentCopy } from './copy';
 import ChildTools from './ChildTools';
@@ -14,11 +14,20 @@ export interface ParentLink {
   canInviteParent?: boolean;
 }
 
+export interface MadeChild {
+  username: string;
+  password: string;
+}
+
 export default function AddChild({
   t,
   links,
   grown,
   email,
+  making,
+  made,
+  onMaking,
+  onMade,
   onLinks
 }: {
   t: ParentCopy;
@@ -26,6 +35,12 @@ export default function AddChild({
   // children whose connection just ended because they are adults
   grown: string[];
   email: string;
+  // making an account, and the one just made: kept by the page, which redraws
+  // this section when the first child is connected
+  making: boolean;
+  made: MadeChild | null;
+  onMaking: (making: boolean) => void;
+  onMade: (made: MadeChild | null) => void;
   onLinks: (links: ParentLink[]) => void;
 }) {
   const connect = useAppContext((v) => v.requestHelpers.connectChildWithCode);
@@ -34,8 +49,7 @@ export default function AddChild({
   const [stopFailed, setStopFailed] = useState(false);
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
-  const [making, setMaking] = useState(false);
-  const [made, setMade] = useState('');
+  const openRef = useRef<HTMLButtonElement>(null);
   const [error, setError] = useState('');
   const first = !links.some((link) => link.state === 'active');
 
@@ -85,11 +99,11 @@ export default function AddChild({
             </p>
           ) : null}
         </form>
-        <ul className="pd-waiting" aria-live="polite">
+        <ul className="pd-waiting">
           {links.map((link) => (
             <li key={link.id}>
               <b>{link.child?.username || t.addChildUnnamed}</b>
-              <span>
+              <span aria-live="polite">
                 {stoppingId === link.id
                   ? t.stopAsk
                   : link.state === 'active'
@@ -111,7 +125,9 @@ export default function AddChild({
                     {t.stopNo}
                   </button>
                 </span>
-              ) : (
+              ) : null}
+              {/* stays while they decide, so a code or password isn't lost */}
+              <div hidden={stoppingId === link.id}>
                 <ChildTools t={t} link={link}>
                   <button
                     type="button"
@@ -125,7 +141,7 @@ export default function AddChild({
                     {link.state === 'active' ? t.stopLink : t.stopRequest}
                   </button>
                 </ChildTools>
-              )}
+              </div>
             </li>
           ))}
         </ul>
@@ -141,7 +157,12 @@ export default function AddChild({
         ))}
         {made ? (
           <p className="pd-status-ok" role="status">
-            {t.makeDone(made)}
+            {t.makeDone(made.username)}
+            <span className="pd-new-password">
+              {t.makeUsername}: <b>{made.username}</b>
+              <br />
+              {t.passShown}: <b>{made.password}</b>
+            </span>
           </p>
         ) : null}
         {!making ? (
@@ -150,9 +171,10 @@ export default function AddChild({
             <button
               type="button"
               className="pd-btn pd-btn-soft"
+              ref={openRef}
               onClick={() => {
-                setMade('');
-                setMaking(true);
+                onMade(null);
+                onMaking(true);
               }}
             >
               {t.makeOpen}
@@ -166,11 +188,15 @@ export default function AddChild({
       {making ? (
         <MakeChild
           t={t}
-          onCancel={() => setMaking(false)}
-          onMade={(username, next) => {
-            setMaking(false);
-            setMade(username);
-            onLinks(next);
+          onCancel={() => {
+            onMaking(false);
+            // back to the button that opened it
+            window.setTimeout(() => openRef.current?.focus());
+          }}
+          onMade={(child, next) => {
+            onMaking(false);
+            onMade(child);
+            if (Array.isArray(next)) onLinks(next);
           }}
         />
       ) : null}
@@ -207,7 +233,9 @@ export default function AddChild({
             ? t.addTooManyChildren
             : err?.code === 'wrong_code'
               ? t.addWrong
-              : t.addFailed
+              : err?.code === 'has_both_parents'
+                ? t.inviteFull
+                : t.addFailed
       );
     } finally {
       setBusy(false);

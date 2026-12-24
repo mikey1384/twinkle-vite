@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useAppContext } from '~/contexts';
-import type { ParentLink } from './AddChild';
+import type { MadeChild, ParentLink } from './AddChild';
 import type { ParentCopy } from './copy';
 
 const thisYear = new Date().getFullYear();
@@ -16,7 +16,7 @@ export default function MakeChild({
 }: {
   t: ParentCopy;
   onCancel: () => void;
-  onMade: (username: string, links: ParentLink[]) => void;
+  onMade: (child: MadeChild, links: ParentLink[]) => void;
 }) {
   const createChildAccount = useAppContext(
     (v) => v.requestHelpers.createChildAccount
@@ -49,6 +49,7 @@ export default function MakeChild({
         </label>
         <input
           id="pd-make-name"
+          autoFocus
           className="pd-signin-input"
           value={firstname}
           maxLength={40}
@@ -148,7 +149,7 @@ export default function MakeChild({
           className="pd-btn pd-btn-blue"
           disabled={busy || !ready}
         >
-          {busy ? t.addBusy : t.makeSubmit}
+          {busy ? t.makeBusy : t.makeSubmit}
         </button>
         <button
           type="button"
@@ -173,19 +174,21 @@ export default function MakeChild({
     setBusy(true);
     setError('');
     const name = username.trim();
+    let links: ParentLink[];
     try {
-      const { links } = await createChildAccount({
+      ({ links } = await createChildAccount({
         username: name,
         firstname: firstname.trim(),
         password,
         birthYear: Number(year),
         birthMonth: Number(month),
         consent
-      });
-      onMade(name, links);
+      }));
     } catch (err: any) {
       setError(t.makeErrors[err?.code] || t.makeFailed);
       setBusy(false);
+      return;
     }
+    onMade({ username: name, password }, links);
   }
 }

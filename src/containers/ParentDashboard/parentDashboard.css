@@ -2945,6 +2945,8 @@
 
 .pd-waiting li {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  overflow-wrap: anywhere;
   margin-top: 12px;
   padding: 12px 14px;
   border-radius: 13px;
@@ -2988,8 +2990,16 @@
   overflow-wrap: anywhere;
 }
 
+.pd-new-password {
+  display: block;
+  margin-top: 6px;
+  font-weight: 500;
+  user-select: text;
+}
+
 .pd-child-tool {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 8px;
   margin-top: 8px;
   padding: 14px;
@@ -3050,6 +3060,7 @@
 
 .pd-make-field {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   align-content: start;
   gap: 8px;
 }

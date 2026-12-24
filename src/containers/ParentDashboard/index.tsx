@@ -10,7 +10,7 @@ import { useAppContext } from '~/contexts';
 import { useMyState } from '~/helpers/hooks';
 import TwinkleLogo from '~/containers/App/Header/TwinkleLogo';
 import AdminChildSwitcher, { type AdminCandidate } from './AdminChildSwitcher';
-import AddChild, { type ParentLink } from './AddChild';
+import AddChild, { type MadeChild, type ParentLink } from './AddChild';
 import AppCover from './AppCover';
 import CheerDrawer from './CheerDrawer';
 import ExploreShowcase from './ExploreShowcase';
@@ -306,6 +306,8 @@ export default function ParentDashboard({
   const familyPlanShown = !actsAsParent;
   const [links, setLinks] = useState<ParentLink[]>([]);
   const [grown, setGrown] = useState<string[]>([]);
+  const [makingChild, setMakingChild] = useState(false);
+  const [madeChild, setMadeChild] = useState<MadeChild | null>(null);
   const [selectedChildId, setSelectedChildId] = useState<number | null>(() => {
     const raw = new URLSearchParams(location.search).get('childUserId');
     const n = Number(raw || 0);
@@ -512,6 +514,9 @@ export default function ParentDashboard({
       setPrefSavedBanner(null);
       if (contextChanged) {
         setLinks([]);
+        setGrown([]);
+        setMakingChild(false);
+        setMadeChild(null);
         setLinksLoaded(false);
         saveStoredSession(null);
         setSession(null);
@@ -618,11 +623,12 @@ export default function ParentDashboard({
   const connectedCount = links.filter((link) => link.state === 'active').length;
   const seenConnectedCount = useRef(0);
   useEffect(() => {
-    if (connectedCount === seenConnectedCount.current) return;
+    // a form being filled in stays; the page follows once it's done
+    if (makingChild || connectedCount === seenConnectedCount.current) return;
     seenConnectedCount.current = connectedCount;
     if (isParentAccount) void fetchDashboard();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [connectedCount]);
+  }, [connectedCount, makingChild]);
 
   // Load Owner Admin "Designate Child" presets when viewing as Owner Admin
   const designatedByOwner = Boolean(dashboard?.viewer?.designatedByOwner);
@@ -909,7 +915,12 @@ export default function ParentDashboard({
     <AddChild
       t={t}
       links={links}
+      key={gate.userId}
       grown={grown}
+      making={makingChild}
+      made={madeChild}
+      onMaking={setMakingChild}
+      onMade={setMadeChild}
       email={isParentAccount ? verifiedEmail || '' : ''}
       onLinks={(next) => {
         setLinks(next);
@@ -1711,7 +1722,9 @@ export default function ParentDashboard({
         </div>
       </header>
 
-      {pendingHashToken || exchanging || (loadingView && !dashboard) ? (
+      {pendingHashToken || exchanging || (loadingView &&
+        !dashboard &&
+        !(isParentAccount && linksLoaded)) ? (
         <div className="pd-shell pd-loading">
           <Loading />
         </div>

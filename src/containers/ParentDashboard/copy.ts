@@ -72,6 +72,8 @@ export const PARENT_COPY = {
     makeCollect: '수집하는 정보: 자녀분의 이름, 정하신 아이디, 태어난 달, 트윈클닷컴 이용 기록입니다. 이메일 주소는 받지 않습니다.',
     makePrivacy: '개인정보 처리방침(영문)',
     makeSubmit: '계정 만들기',
+    makeBusy: '만드는 중...',
+    passShown: '비밀번호',
     makeCancel: '취소',
     makeDone: (username: string): string =>
       `${username} 계정을 만들었습니다. 자녀의 기기에서 www.twin-kle.com을 열고, 정하신 아이디와 비밀번호로 로그인해 주세요.`,
@@ -367,6 +369,8 @@ export const PARENT_COPY = {
     makeCollect: 'What we collect: your child’s first name, the username you choose, their birth month and their activity on Twinkle. No email address.',
     makePrivacy: 'Privacy policy',
     makeSubmit: 'Make the account',
+    makeBusy: 'Making...',
+    passShown: 'Password',
     makeCancel: 'Cancel',
     makeDone: (username: string): string =>
       `${username} is ready. On your child’s device, open www.twin-kle.com and sign in with the username and password you chose.`,
