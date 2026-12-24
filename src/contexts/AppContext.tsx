@@ -203,7 +203,7 @@ export function AppContextProvider({ children }: { children: ReactNode }) {
         if (data?.code === 'feature_locked') {
           window.dispatchEvent(
             new CustomEvent(FEATURE_LOCKED_EVENT, {
-              detail: { feature: data.feature }
+              detail: { feature: data.feature, title: data.chapterTitle }
             })
           );
         }

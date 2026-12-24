@@ -281,6 +281,8 @@ export interface User {
   limitedAccountKind?: 'parent' | 'waiting' | 'declined' | null;
   // only for a new member whose features open chapter by chapter
   lockedFeatures?: string[];
+  // the Explore chapter that opens each one
+  lockedChapters?: Record<string, string>;
   nextMission?: 'explore' | null;
   // their chat with Mikey, open while chat is locked (0: none yet)
   ownerChatPathId?: number;

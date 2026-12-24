@@ -316,7 +316,7 @@ export default function WelcomeTourHost() {
 
   return (
     <ErrorBoundary componentPath="App/WelcomeTour">
-      {(mode === 'banner' || mode === 'picker') && !blocked ? (
+      {((mode === 'banner' && !/^\/missions(\/|$)/.test(location.pathname)) || mode === 'picker') && !blocked ? (
         <Greeter
           line={greetingLine}
           pickLabel={mode === 'picker' && topic ? 'Show me' : data.mission ? 'Come with me' : undefined}

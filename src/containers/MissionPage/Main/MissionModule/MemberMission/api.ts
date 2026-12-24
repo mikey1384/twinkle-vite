@@ -14,6 +14,12 @@ export interface Chapter {
   key: string;
   title: string;
   feature?: string | null;
+  // Explore: its first line, what it opens, and what is open while trying it
+  intro?: string;
+  opens?: string;
+  trying?: string;
+  // the server could not check its tasks just now
+  unavailable?: boolean;
   xp: number;
   coins: number;
   startedAt: number;

@@ -2917,6 +2917,7 @@ export default function App() {
         newState: {
           ...data,
           lockedFeatures: data.lockedFeatures,
+          lockedChapters: data.lockedChapters,
           nextMission: data.nextMission,
           ownerChatPathId: data.ownerChatPathId,
           aiCardsOpen: data.aiCardsOpen

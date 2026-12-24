@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { css } from '@emotion/css';
-import { useLocation } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import ErrorBoundary from '~/components/ErrorBoundary';
 import Icon from '~/components/Icon';
 import Loading from '~/components/Loading';
@@ -14,7 +14,7 @@ import BasicsPage from './BasicsPage';
 import ExploreChapter from './ExploreChapter';
 import LumineStep from './LumineStep';
 import PixelIcon from './PixelIcon';
-import { EXPLORE_CHAPTERS } from './content';
+import { exploreArt } from './content';
 import { SIGNS } from './sprites';
 import { body, card, cardHead, cardTitle, sub } from './styles';
 import type { Chapter, MemberMissionState } from './api';
@@ -34,7 +34,8 @@ const art = css`
 // magazine-style list. The server deals, checks and pays every one.
 export default function MemberMission({ mission }: { mission: any }) {
   useMissionTitleFont();
-  const { search, state: arrival } = useLocation();
+  const { pathname, search, state: arrival } = useLocation();
+  const navigate = useNavigate();
   // the missions page can point at one chapter
   const wantedRef = useRef<string>(arrival?.chapter || '');
   const type = mission.missionType as MemberMissionState['missionType'];
@@ -62,6 +63,8 @@ export default function MemberMission({ mission }: { mission: any }) {
         // a step that waits again (its app is gone) gives way to the open one
         const wanted = data.chapters.find((one) => one.key === wantedRef.current && !one.blocked);
         wantedRef.current = '';
+        // once only: coming back later opens the chapter they were on
+        if (arrival?.chapter) navigate(`${pathname}${search}`, { replace: true, state: { ...arrival, chapter: undefined } });
         if (wanted) {
           void toggle(wanted, false);
           setTimeout(() => document.getElementById(`chapter-${wanted.key}`)?.scrollIntoView({ block: 'start' }), 100);
@@ -102,7 +105,7 @@ export default function MemberMission({ mission }: { mission: any }) {
               {type === 'explore' && (
                 <img
                   className={art}
-                  src={EXPLORE_CHAPTERS[chapter.key].art}
+                  src={exploreArt(chapter.key)}
                   alt=""
                   loading="lazy"
                   style={chapter.blocked ? { filter: 'grayscale(1)', opacity: 0.55 } : undefined}
@@ -171,7 +174,7 @@ export default function MemberMission({ mission }: { mission: any }) {
     if (chapter.blocked) return chapter.blocked;
     const { xp, coins } = chapter;
     const pays = [xp ? `${addCommasToNumber(xp)} XP` : '', coins ? `${addCommasToNumber(coins)} Coins` : ''].filter(Boolean).join(' and ');
-    const opens = type === 'explore' && chapter.feature && state?.lockedFeatures.includes(chapter.feature) ? `Opens ${EXPLORE_CHAPTERS[chapter.key].opens}` : '';
+    const opens = type === 'explore' && chapter.feature && state?.lockedFeatures.includes(chapter.feature) ? `Opens ${chapter.opens}` : '';
     return [opens, pays].filter(Boolean).join('. ') || (chapter.startedAt ? 'In progress' : 'Ready to start');
   }
 

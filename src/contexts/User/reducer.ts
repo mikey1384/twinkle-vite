@@ -128,6 +128,7 @@ export default function UserReducer(
           limitedAccountKind: action.data?.limitedAccountKind || null,
           // sent only while something is locked
           lockedFeatures: action.data?.lockedFeatures,
+          lockedChapters: action.data?.lockedChapters,
           nextMission: action.data?.nextMission,
           ownerChatPathId: action.data?.ownerChatPathId,
           aiCardsOpen: action.data?.aiCardsOpen
@@ -498,6 +499,7 @@ function withoutViewerData(state: any, keepUserId?: number) {
       realName: _realName,
       limitedAccountKind: _limitedAccountKind,
       lockedFeatures: _lockedFeatures,
+      lockedChapters: _lockedChapters,
       nextMission: _nextMission,
       ownerChatPathId: _ownerChatPathId,
       aiCardsOpen: _aiCardsOpen,

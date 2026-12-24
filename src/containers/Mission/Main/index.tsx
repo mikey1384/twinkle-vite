@@ -10,7 +10,7 @@ import { addCommasToNumber } from '~/helpers/stringHelpers';
 import { checkMultiMissionPassStatus } from '~/helpers/userDataHelpers';
 import { useMissionTitleFont } from '~/helpers/hooks/useMissionTitleFont';
 import { useScrollAnchorRestoration } from '~/helpers/hooks/useScrollAnchorRestoration';
-import { EXPLORE_CHAPTERS } from '~/containers/MissionPage/Main/MissionModule/MemberMission/content';
+import { exploreArt } from '~/containers/MissionPage/Main/MissionModule/MemberMission/content';
 import type { MemberMissionState } from '~/containers/MissionPage/Main/MissionModule/MemberMission/api';
 import doneArt from '~/assets/missions/ch-xp.webp';
 import ChapterPath from './ChapterPath';
@@ -54,7 +54,16 @@ export default function Main({
   const shown = all.filter((mission) => Number(mission.isHidden) !== 1);
   const hidden = all.filter((mission) => Number(mission.isHidden) === 1);
   const finished = shown.filter(isPassed);
-  const left = shown.filter((mission) => !isPassed(mission));
+  // a chapter added after they finished Explore brings it back up
+  const moreToExplore = !!explore?.chapters.some((one) => !one.completed);
+  const left = shown.filter(
+    (mission) =>
+      !isPassed(mission) ||
+      (mission.missionType === 'explore' && moreToExplore)
+  );
+  const exploreShown = shown.some(
+    (mission) => mission.missionType === 'explore'
+  );
   const next =
     left.find((mission) => mission.missionType === 'explore') ||
     left.find((mission) => mission.id === currentMissionId) ||
@@ -62,7 +71,7 @@ export default function Main({
   const exploring = next?.missionType === 'explore';
 
   useEffect(() => {
-    if (!userId || !exploring || !pageVisible) return;
+    if (!userId || !exploreShown || !pageVisible) return;
     let gone = false;
     // without it, the panel still opens the mission
     loadMemberMission('explore')
@@ -74,7 +83,7 @@ export default function Main({
       gone = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [userId, exploring, pageVisible]);
+  }, [userId, exploreShown, pageVisible]);
 
   useScrollAnchorRestoration({
     anchorKey: 'missions',
@@ -92,6 +101,7 @@ export default function Main({
       .filter((one) => one.startedAt && !one.completed && !one.blocked)
       .sort((a, b) => b.activeAt - a.activeAt)[0] ||
     chapters.find((one) => !one.completed && !one.blocked);
+  const finishedRows = finished.filter((mission) => !left.includes(mission));
   const others = left.filter((mission) => mission !== next);
 
   return (
@@ -170,15 +180,19 @@ export default function Main({
             </div>
           </>
         )}
-        {finished.length > 0 && (
+        {finishedRows.length > 0 && (
           <>
             <h2 className={heading}>Finished</h2>
-            {finished.map((mission) => (
+            {finishedRows.map((mission) => (
               <MissionRow
                 key={mission.id}
                 mission={mission}
                 note={finishedNote(mission)}
-                onOpen={() => open(mission)}
+                onOpen={() =>
+                  mission.missionType === 'system-prompt'
+                    ? navigate('/missions/system-prompt/workshop')
+                    : open(mission)
+                }
               />
             ))}
           </>
@@ -212,7 +226,7 @@ export default function Main({
           name="Every mission, done!"
           line="You finished them all. The AI workshop stays open."
           button="Open the AI workshop"
-          onGo={() => open(workshop)}
+          onGo={() => navigate('/missions/system-prompt/workshop')}
         />
       );
     }
@@ -229,18 +243,18 @@ export default function Main({
             art={returnMissionThumb('explore')}
             artPosition="50% 38%"
             name={next.title}
-            line="All seven chapters are done."
+            line="Every chapter is done."
             button="Finish the mission"
             onGo={() => open(next)}
           />
         );
       }
-      const { art, opens, intro } = EXPLORE_CHAPTERS[chapter.key];
+      const { opens, intro = '' } = chapter;
       const opensSomething =
         !!chapter.feature && explore!.lockedFeatures.includes(chapter.feature);
       return (
         <NextUp
-          art={art}
+          art={exploreArt(chapter.key)}
           name={chapter.title}
           line={opensSomething ? `Opens: ${opens}` : intro}
           detail={`Explore Twinkle, chapter ${chapters.indexOf(chapter) + 1} of ${chapters.length}`}

@@ -392,6 +392,7 @@ export function useMyState() {
           ...myStateFromUserObj,
           // as the session last said, not as the profile was first loaded
           lockedFeatures: contextValues.lockedFeatures,
+          lockedChapters: contextValues.lockedChapters,
           nextMission: contextValues.nextMission,
           ownerChatPathId: contextValues.ownerChatPathId,
           aiCardsOpen: contextValues.aiCardsOpen,

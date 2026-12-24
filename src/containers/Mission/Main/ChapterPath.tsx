@@ -3,7 +3,7 @@ import { css } from '@emotion/css';
 import Icon from '~/components/Icon';
 import { mobileMaxWidth } from '~/constants/css';
 import { addCommasToNumber } from '~/helpers/stringHelpers';
-import { EXPLORE_CHAPTERS } from '~/containers/MissionPage/Main/MissionModule/MemberMission/content';
+import { exploreArt } from '~/containers/MissionPage/Main/MissionModule/MemberMission/content';
 import type { MemberMissionState } from '~/containers/MissionPage/Main/MissionModule/MemberMission/api';
 import { INK, LINE, SOFT, SUN, pressable } from './styles';
 
@@ -67,7 +67,7 @@ const picture = css`
   }
 `;
 
-// Explore Twinkle's seven chapters as pictures. Grey ones are still to do.
+// Explore Twinkle's chapters as pictures. Grey ones are still to do.
 export default function ChapterPath({
   explore,
   nextKey,
@@ -94,11 +94,15 @@ export default function ChapterPath({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [doneKeys, userId]);
 
+  // one row up to eight pictures, then two even rows
+  const total = explore.chapters.length;
+  const columns = total > 8 ? Math.ceil(total / 2) : total || 1;
+
   return (
     <ol
       className={css`
         display: grid;
-        grid-template-columns: repeat(7, minmax(0, 1fr));
+        grid-template-columns: repeat(${columns}, minmax(0, 1fr));
         gap: 1rem;
         margin: 1.4rem 0 0;
         padding: 0;
@@ -111,7 +115,7 @@ export default function ChapterPath({
       `}
     >
       {explore.chapters.map((chapter) => {
-        const { art, opens } = EXPLORE_CHAPTERS[chapter.key];
+        const { opens } = chapter;
         const opensSomething =
           !!chapter.feature && explore.lockedFeatures.includes(chapter.feature);
         return (
@@ -140,7 +144,7 @@ export default function ChapterPath({
               <span
                 className={`${picture} ${chapter.completed ? 'done' : chapter.key === nextKey ? 'next' : ''} ${woke.includes(chapter.key) ? 'woke' : ''}`}
               >
-                <img src={art} alt="" loading="lazy" />
+                <img src={exploreArt(chapter.key)} alt="" loading="lazy" />
                 {chapter.completed && (
                   <Icon
                     icon="check-circle"

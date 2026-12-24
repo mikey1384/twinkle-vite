@@ -1,5 +1,6 @@
 // What each chapter says and shows. The server owns the order and the checks
 // (twinkle-api helpers/missions).
+import { returnMissionThumb } from '~/constants/defaultValues';
 import maze from '~/assets/missions/bg-maze.webp';
 import print from '~/assets/missions/bg-print.webp';
 import forest from '~/assets/missions/bg-forest.webp';
@@ -47,44 +48,18 @@ export const BASICS_PAGES: Record<string, { art: string; intro: string; label: s
   }
 };
 
-export const EXPLORE_CHAPTERS: Record<string, { art: string; intro: string; opens: string; trying?: string }> = {
-  companions: {
-    art: companions,
-    intro: 'Zero and Ciel can help with homework, ideas or a bad day. Ask one of them something you really want to know.',
-    opens: 'Chat with Zero and Ciel'
-  },
-  learning: {
-    art: xp,
-    intro: 'XP is how you grow here. Find a word, then beat a level.',
-    opens: 'Word Master, Grammarbles and daily goals'
-  },
-  posting: {
-    art: voice,
-    intro: 'Read what someone made and tell them what you think. Then start a talk of your own.',
-    opens: 'Posting, comments and recommendations'
-  },
-  cards: {
-    art: monster,
-    intro: 'Some words hide a monster. Answer its questions to win the battle.',
-    opens: 'Word Battle, AI Cards and trading',
-    trying: 'Word Battle'
-  },
-  people: {
-    art: people,
-    intro: 'Twinkle is full of people. Four quick questions, so you know what to do when you meet them.',
-    opens: 'Chat with members and groups'
-  },
-  challenges: {
-    art: boss,
-    intro: 'Two bosses are waiting. You don’t need a perfect score. You need to finish.',
-    opens: 'Math Lab and the Arena'
-  },
-  lumine: {
-    art: maker,
-    intro: 'Tell Lumine about a game you wish existed. It makes the first version. Then you make it better.',
-    opens: 'Lumine Studio'
-  }
+// Explore's words come from the server; only the pictures live here. A chapter
+// newer than this website shows the mission's own picture.
+const EXPLORE_ART: Record<string, string> = {
+  companions,
+  learning: xp,
+  posting: voice,
+  cards: monster,
+  people,
+  challenges: boss,
+  lumine: maker
 };
+export const exploreArt = (key: string) => EXPLORE_ART[key] || returnMissionThumb('explore');
 
 export const LUMINE_STEPS: Record<string, { intro: string; ask?: string }> = {
   plan: {

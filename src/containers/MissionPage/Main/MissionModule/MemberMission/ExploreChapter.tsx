@@ -3,7 +3,6 @@ import Button from '~/components/Button';
 import Quiz from './Quiz';
 import GuideLine from './GuideLine';
 import Tasks from './Tasks';
-import { EXPLORE_CHAPTERS } from './content';
 import { message } from './styles';
 import type { Chapter } from './api';
 
@@ -18,7 +17,7 @@ export default function ExploreChapter({
   busy: boolean;
   onFinish: (answer: any) => Promise<{ error: string; wrong?: string[] }>;
 }) {
-  const { intro, opens, trying = opens } = EXPLORE_CHAPTERS[chapter.key];
+  const { intro, opens, trying } = chapter;
   const [choices, setChoices] = useState<Record<string, number>>({});
   const [wrong, setWrong] = useState<string[]>([]);
   const [error, setError] = useState('');
@@ -45,6 +44,8 @@ export default function ExploreChapter({
           wrong={wrong}
           onPick={(id, index) => setChoices((prev) => ({ ...prev, [id]: index }))}
         />
+      ) : chapter.unavailable ? (
+        <p>We couldn’t check this chapter just now. Try another one, or come back soon.</p>
       ) : (
         <Tasks tasks={chapter.tasks || []} />
       )}

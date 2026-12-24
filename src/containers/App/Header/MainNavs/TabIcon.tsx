@@ -213,7 +213,7 @@ export default function TabIcon({
   dot?: boolean;
   className?: string;
 }) {
-  const drawing = DRAWINGS[icon || ''];
+  const drawing = Object.hasOwn(DRAWINGS, icon || '') ? DRAWINGS[icon || ''] : undefined;
   if (!drawing) return <Icon className={className} icon={icon} />;
   const { parts, star, tilt } = drawing;
   return (

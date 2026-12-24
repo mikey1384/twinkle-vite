@@ -10,16 +10,6 @@ import { FEATURE_LOCKED_EVENT, lockedFeatureAt } from '~/helpers/featureGates';
 import { clearPromoArrival, readPromoArrival } from '~/helpers/promoArrival';
 import { useAppContext, useKeyContext } from '~/contexts';
 
-const TITLES: Record<string, string> = {
-  companions: 'Meet Zero and Ciel',
-  learning: 'Earn your first XP',
-  posting: 'Say something',
-  cards: 'Catch a monster',
-  people: 'Find your people',
-  challenges: 'Beat the boss',
-  lumine: 'Make your own game'
-};
-
 const panel = css`
   max-width: 60rem;
   margin: 4rem auto;
@@ -68,10 +58,11 @@ export default function FeatureGate({ children }: { children: React.ReactNode })
   const onSetUserState = useAppContext((v) => v.user.actions.onSetUserState);
   const { pathname, state } = useLocation();
   const navigate = useNavigate();
-  const [refused, setRefused] = useState('');
+  const lockedChapters = useKeyContext((v) => v.myState.lockedChapters);
+  const [refused, setRefused] = useState<{ title: string } | null>(null);
 
   useEffect(() => {
-    const onLocked = (event: Event) => setRefused(String((event as CustomEvent).detail?.feature || ''));
+    const onLocked = (event: Event) => setRefused({ title: String((event as CustomEvent).detail?.title || '') });
     window.addEventListener(FEATURE_LOCKED_EVENT, onLocked);
     return () => window.removeEventListener(FEATURE_LOCKED_EVENT, onLocked);
   }, []);
@@ -123,6 +114,7 @@ export default function FeatureGate({ children }: { children: React.ReactNode })
       userId,
       newState: {
         lockedFeatures: left ? now.lockedFeatures : undefined,
+        lockedChapters: left ? now.lockedChapters : undefined,
         aiCardsOpen: left ? now.aiCardsOpen : undefined,
         ownerChatPathId: left ? now.ownerChatPathId : undefined,
         nextMission: left ? 'explore' : null
@@ -131,11 +123,11 @@ export default function FeatureGate({ children }: { children: React.ReactNode })
   }
 
   const go = () => {
-    setRefused('');
+    setRefused(null);
     navigate('/missions/explore');
   };
-  const why = (feature: string) =>
-    `This opens in Explore Twinkle, in the chapter “${TITLES[feature]}”.`;
+  const why = (title?: string) =>
+    title ? `This opens in Explore Twinkle, in the chapter “${title}”.` : 'This opens in Explore Twinkle.';
 
   return (
     <>
@@ -158,7 +150,7 @@ export default function FeatureGate({ children }: { children: React.ReactNode })
         <div className={panel}>
           <Icon icon="lock" style={{ fontSize: '3.4rem', color: '#e2502d' }} />
           <h1 style={{ margin: '1rem 0', fontSize: '2.4rem', color: Color.black() }}>Not open yet</h1>
-          <p style={{ margin: '0 0 2rem' }}>{why(locked)}</p>
+          <p style={{ margin: '0 0 2rem' }}>{why(lockedChapters?.[locked])}</p>
           <div style={{ display: 'flex', justifyContent: 'center' }}>
             <Button color="green" variant="solid" onClick={go}>
               Go to Explore Twinkle
@@ -168,11 +160,11 @@ export default function FeatureGate({ children }: { children: React.ReactNode })
       ) : (
         children
       )}
-      {!!refused && !!TITLES[refused] && (
+      {!!refused && (
         <Modal
           modalKey="FeatureLocked"
           isOpen
-          onClose={() => setRefused('')}
+          onClose={() => setRefused(null)}
           title="Not open yet"
           size="sm"
           footer={
@@ -181,7 +173,7 @@ export default function FeatureGate({ children }: { children: React.ReactNode })
             </Button>
           }
         >
-          <p style={{ margin: 0, padding: '1rem 0', fontSize: '1.6rem', lineHeight: 1.6 }}>{why(refused)}</p>
+          <p style={{ margin: 0, padding: '1rem 0', fontSize: '1.6rem', lineHeight: 1.6 }}>{why(refused.title)}</p>
         </Modal>
       )}
     </>

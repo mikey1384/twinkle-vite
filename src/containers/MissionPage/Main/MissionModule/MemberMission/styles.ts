@@ -7,6 +7,8 @@ export const card = css`
   border-radius: ${borderRadius};
   overflow: hidden;
   margin-top: 1.5rem;
+  /* clears the fixed header when a chapter is scrolled to */
+  scroll-margin-top: 6rem;
   @media (max-width: ${mobileMaxWidth}) {
     border-radius: 0;
     border-left: 0;
