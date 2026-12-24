@@ -91,3 +91,13 @@ test("the Grammarbles story names the game's own worlds and levels", async () =>
     34
   );
 });
+
+test('the Korean Word Battle and Grammarbles stories lead parents to their page', () => {
+  const withButton = Object.keys(files).filter((path) =>
+    files[path].includes('<a href="/parent">학부모이신가요?</a>')
+  );
+  assert.deepEqual(withButton.sort(), [
+    'magazine/1/ko/grammarbles/index.html',
+    'magazine/1/ko/word-battle/index.html'
+  ]);
+});

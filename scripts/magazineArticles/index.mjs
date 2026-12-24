@@ -95,6 +95,7 @@ ${article.sections(t, playLink)}
 <div class="column">
 <h2>${esc(t.parents.heading)}</h2>
 ${t.parents.items.map(([question, answer]) => `<h3>${esc(question)}</h3>\n<p>${esc(answer)}</p>`).join('\n')}
+${t.parents.join ? `<div class="join"><a href="/parent">${esc(t.parents.join.button)}</a>\n<p>${esc(t.parents.join.text)}</p></div>` : ''}
 </div>
 </section>
 </article>
