@@ -7,7 +7,8 @@ test('an approval notification updates only the requester’s card and its repli
   const hooks = {
     ...React,
     useState(initial) {
-      const value = stateIndex++ % 4 === 0 ? 'dob' : initial;
+      // each card's first state is its request
+      const value = stateIndex++ % 4 === 0 ? { type: 'dob' } : initial;
       return [value, () => {}];
     },
     useEffect(effect) { effect(); }
@@ -15,7 +16,7 @@ test('an approval notification updates only the requester’s card and its repli
   const socket = { on: (_name, listener) => listeners.push(listener), off: () => {} };
   const ApprovalRequest = compile('src/containers/Chat/Message/MessageBody/ApprovalRequest/index.tsx', {
     react: hooks,
-    './Container': () => null,
+    './Card': () => null,
     '~/components/Loading': () => null,
     '~/contexts': {
       useKeyContext: (selector) => selector({ myState: { userId: 5 } }),
@@ -26,9 +27,7 @@ test('an approval notification updates only the requester’s card and its repli
         onUpdateMessageSettings: (value) => updates.push(value)
       } })
     },
-    '~/constants/css': { borderRadius: '1rem', Color: { darkGray: () => '#333' } },
-    '~/constants/sockets/api': { socket },
-    '../ReplyCardPresentation': { useReplyCardPresentation: () => false }
+    '~/constants/sockets/api': { socket }
   }).default;
   for (const [userId, messageId] of [[5, 20], [9, 21]]) {
     ApprovalRequest({ channelId: 4, displayedThemeColor: 'logoBlue', messageId,

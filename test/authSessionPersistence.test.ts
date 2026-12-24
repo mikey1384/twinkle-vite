@@ -945,7 +945,7 @@ test('an offline start keeps the session and rehydrates after connectivity retur
   // never reconnects) with a confirmed session needs no recovery probe.
   assert.match(
     app,
-    /\(\(socket\.connected \|\|\s*isLuminePreviewCaptureContext\([\s\S]{0,120}?\)\) &&\s*canonicalSessionUserId\)/
+    /\(\(socket\.connected \|\|\s*limitedAccountKind \|\|\s*isLuminePreviewCaptureContext\([\s\S]{0,120}?\)\) &&\s*canonicalSessionUserId\)/
   );
   assert.match(app, /resumeSavedSession\(true\)/);
   assert.match(app, /browserReportsOffline\(\) && !allowOfflineProbe/);
