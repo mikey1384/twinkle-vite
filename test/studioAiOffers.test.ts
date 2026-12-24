@@ -80,8 +80,8 @@ test('Studio AI badge reflects real viewer role, never leaks project roster to t
 
   // Teammate Codex setup uses --offered-helper draft-only mode (never owner --notify-codex publish mode)
   const teammateCodex = buildAgentSetup(42, 8, 'Codex', false)!;
-  assert.equal(teammateCodex.codex, false);
-  assert.equal(teammateCodex.offeredCodex, true);
+  assert.equal(teammateCodex.automaticName, 'Codex');
+  assert.equal(teammateCodex.draftOnly, true);
   assert.match(teammateCodex.watch, /--codex --offered-helper/);
   assert.doesNotMatch(teammateCodex.watch, /--notify-codex/);
   assert.match(teammateCodex.prompt, /Draft-only: never publish/);

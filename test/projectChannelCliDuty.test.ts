@@ -40,7 +40,7 @@ test('Codex setup uses managed automatic pickup for one verified assignment', ()
 });
 
 test('other agents keep their provider and support explicit manual listening', () => {
-  for (const name of ['Antigravity', 'Claude Code', 'Gemini CLI', 'Codex; touch x']) {
+  for (const name of ['Antigravity', 'Gemini CLI', 'Codex; touch x', 'Claude; touch x']) {
     const setup = buildAgentSetup(2460, 51, name)!;
     assert.equal(setup.watch, 'npx --yes @stage5/lumine@latest channel watch 2460 --agent-id 51');
     assert.ok(setup.prompt.includes('--exec'));
@@ -593,4 +593,17 @@ test('Members reuses shared RunnerSelectorPill (portal-positioned), opens CliGui
     'utf8'
   );
   assert.ok(chatReducerSrc.includes('action.lumineCliActive'));
+});
+
+test('Claude Code gets its own automatic pickup, draft-only for teammates', () => {
+  for (const name of ['Claude Code', 'claude']) {
+    const mine = buildAgentSetup(2460, 51, name)!;
+    assert.ok(mine.watch.endsWith('channel watch 2460 --agent-id 51 --claude'));
+    assert.equal(mine.automaticName, 'Claude Code');
+    assert.match(mine.prompt, /0\.4\.37/);
+    assert.doesNotMatch(mine.prompt, /Codex/);
+    const offered = buildAgentSetup(2460, 51, name, false)!;
+    assert.ok(offered.watch.endsWith('--claude --offered-helper'));
+    assert.match(offered.prompt, /never publish/);
+  }
 });

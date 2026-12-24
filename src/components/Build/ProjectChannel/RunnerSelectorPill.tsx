@@ -13,6 +13,7 @@ import {
   agentConnectionLabel,
   agentQueueHint,
   buildAgentSetup,
+  CLAUDE_PRESET,
   CODEX_PRESET
 } from './agentSetup';
 import Button from '~/components/Button';
@@ -36,7 +37,7 @@ export { computeClampedPopoverPosition };
 const CUSTOM_NAME = 'Use a custom name';
 const AGENT_PRESETS = [
   'Antigravity',
-  'Claude Code',
+  CLAUDE_PRESET,
   CODEX_PRESET,
   'Gemini CLI',
   CUSTOM_NAME
@@ -954,11 +955,11 @@ export default function RunnerSelectorPill({
                             : agentQueueHint(agent)}
                         {agent.isEnabled && !agent.isOnline && (
                           <div>
-                            {setup.codex
-                              ? 'Paste into Codex on your computer and keep it running. It can pick up your queued requests, reply and edit drafts using your plan. It publishes only when you ask directly.'
-                              : setup.offeredCodex
-                                ? 'Paste into Codex on your computer and keep it running. Draft-only offered-helper mode: it edits Main drafts when the project owner asks and never publishes.'
-                                : 'Paste the prompt into your coding AI on your computer to set up automatic pickup if supported.'}
+                            {setup.automaticName
+                              ? setup.draftOnly
+                                ? `Paste into ${setup.automaticName} on your computer and keep it running. Draft-only offered-helper mode: it edits Main drafts when the project owner asks and never publishes.`
+                                : `Paste into ${setup.automaticName} on your computer and keep it running. It can pick up your queued requests, reply and edit drafts using your plan. It publishes only when you ask directly.`
+                              : 'Paste the prompt into your coding AI on your computer to set up automatic pickup if supported.'}
                           </div>
                         )}
                       </div>
@@ -997,7 +998,7 @@ export default function RunnerSelectorPill({
                           Advanced
                         </summary>
                         <p>
-                          {setup.codex
+                          {setup.automaticName
                             ? 'Start automatic pickup in a new, empty folder. Press Ctrl+C to stop.'
                             : 'Listen for requests in a terminal. Claim them manually.'}
                         </p>
@@ -1087,9 +1088,9 @@ export default function RunnerSelectorPill({
                 />
               </label>
             )}
-            {!isFounder && choice === CODEX_PRESET && (
+            {!isFounder && (choice === CODEX_PRESET || choice === CLAUDE_PRESET) && (
               <div className={popoverSubClass}>
-                Offered Codex runs in draft-only mode (--offered-helper). It can
+                Offered {choice} runs in draft-only mode (--offered-helper). It can
                 edit Main drafts when the owner asks and never publishes.
               </div>
             )}
