@@ -28,3 +28,10 @@ export function unconfirmed(err: any) {
     (status >= 500 && !DEFINITE.includes(err.response.data?.code))
   );
 }
+// "Too many presses" says nothing about an earlier press whose answer was
+// lost, so it keeps that request. Other refusals, such as not enough Battery,
+// share its status and do end it.
+export const settles = (err: any) =>
+  !unconfirmed(err) &&
+  err.response.status !== 425 &&
+  err.response.data?.code !== 'rate_limited';

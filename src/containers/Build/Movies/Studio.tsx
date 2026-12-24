@@ -6,7 +6,10 @@ import { MOVIE_TAKE_FINISHED_EVENT } from '~/helpers/movieTakeFinished';
 import Shell from '~/components/ArtifactWorkspace/ArtifactWorkspaceShell';
 import ProjectChannel from '~/components/Build/ProjectChannel';
 import * as team from '~/components/Build/ProjectChannel/styles';
-import { HEADER_CHIP_TONES, headerChipClass } from '~/components/Build/HeaderChip';
+import {
+  HEADER_CHIP_TONES,
+  headerChipClass
+} from '~/components/Build/HeaderChip';
 import GameCTAButton from '~/components/Buttons/GameCTAButton';
 import Icon from '~/components/Icon';
 import Modal from '~/components/Modal';
@@ -25,7 +28,7 @@ import {
   type Take,
   type Version
 } from './api';
-import { batteries, unconfirmed } from './shots';
+import { batteries, settles, unconfirmed } from './shots';
 import { BatteryMenu } from './Battery';
 import { DirectorProposalPanel } from './ProducerReview';
 import { exportCut } from './export';
@@ -33,10 +36,7 @@ import { panel, stageClass, toolsClass } from './styles';
 import useWords from './useWords';
 
 type Dialog =
-  | 'Shot settings'
-  | 'Version history'
-  | 'Invite teammates'
-  | 'Export movie';
+  'Shot settings' | 'Version history' | 'Invite teammates' | 'Export movie';
 type SavedShot = Omit<Shot, 'id'> & { id?: number };
 type State = 'idea' | 'filming' | 'watch' | 'in';
 
@@ -105,7 +105,9 @@ export default function Studio({
   const actingRef = useRef(false);
   // A Make that got no answer. The same request is repeated, so it can never
   // film twice; `after` tells whether its take has since appeared.
-  const unsure = useRef(new Map<number, { requestId: string; after: number }>());
+  const unsure = useRef(
+    new Map<number, { requestId: string; after: number }>()
+  );
   const exporting = useRef<AbortController | null>(null);
   const video = useRef<HTMLVideoElement>(null);
   const area = useRef<HTMLTextAreaElement>(null);
@@ -114,10 +116,18 @@ export default function Studio({
   const ended = useRef(false);
   const reloadedUrl = useRef('');
   const adding = useRef(false);
+  const placing = useRef<Promise<unknown>>(Promise.resolve());
+  const placed = useRef(0);
+  const dialogRun = useRef(0);
   const [slide, setSlide] = useState<number>();
 
   const { canEdit } = movie;
-  const shots = movie.shots.length ? movie.shots : canEdit ? [firstShot] : [];
+  // Words for a movie's first shot keep their own card until they are saved,
+  // even if another shot arrives meanwhile.
+  const shots =
+    canEdit && (!movie.shots.length || words.drafts[0])
+      ? [...movie.shots, firstShot]
+      : movie.shots;
   const takes = library?.takes || [];
   const film = library?.film;
   const own = Boolean(film?.own);
@@ -136,13 +146,16 @@ export default function Studio({
   const complete = shots.length > 0 && kept.length === shots.length;
   const url =
     shot &&
-    ((!reel && live?.waiting && live.url) || readyUrl(takes, shot) || undefined);
+    ((!reel && live?.waiting && live.url) ||
+      readyUrl(takes, shot) ||
+      undefined);
   const watching = Boolean(!reel && live?.waiting && live.url);
   const length = !shot || watching ? 5 : shot.seconds;
   const filming = takes.find(
     (t) => isLive(t) && !t.waiting && shots.some((s) => s.id === t.shotId)
   );
-  const elsewhere = filming && filming.shotId !== shot?.id ? filming : undefined;
+  const elsewhere =
+    filming && filming.shotId !== shot?.id ? filming : undefined;
   const liveKey = takes
     .map((t) => t.id + t.status + (t.waiting ? 'w' : ''))
     .join();
@@ -151,7 +164,9 @@ export default function Studio({
   const teamFund = fund?.team ? fund : undefined;
   const price = quote?.energyUnits || 0;
   const cost = batteries(price, perDay);
-  const covered = Boolean(teamFund && price && teamFund.spendableUnits >= price);
+  const covered = Boolean(
+    teamFund && price && teamFund.spendableUnits >= price
+  );
   const canPay = covered || Number(policy?.energyRemaining) >= price;
 
   const accept = useCallback((next: Movie) => {
@@ -470,9 +485,7 @@ export default function Studio({
     const locked = !canEdit || state === 'filming';
     return (
       <>
-        <div
-          className={elsewhere && !reel ? 'monitor beside' : 'monitor'}
-        >
+        <div className={elsewhere && !reel ? 'monitor beside' : 'monitor'}>
           <div className={url ? 'film' : 'paper'}>
             {url ? (
               <>
@@ -501,7 +514,9 @@ export default function Studio({
                     setReel(false);
                     const file = url.split('?')[0];
                     if (reloadedUrl.current === file)
-                      report('This take won’t play right now. Try Reload movie.');
+                      report(
+                        'This take won’t play right now. Try Reload movie.'
+                      );
                     else {
                       // Playback links are short-lived: fetch a new one once.
                       reloadedUrl.current = file;
@@ -572,9 +587,7 @@ export default function Studio({
             >
               <LumineAtWork
                 variant="corner"
-                mode={
-                  elsewhere.status === 'checking' ? 'reviewing' : 'filming'
-                }
+                mode={elsewhere.status === 'checking' ? 'reviewing' : 'filming'}
                 title={
                   'Shot ' +
                   (shots.findIndex((s) => s.id === elsewhere.shotId) + 1)
@@ -587,8 +600,7 @@ export default function Studio({
           <div className="shots" ref={strip}>
             {shots.map((s, i) => {
               const status = stateOf(s);
-              const still =
-                (canEdit && liveTake(s)?.url) || readyUrl(takes, s);
+              const still = (canEdit && liveTake(s)?.url) || readyUrl(takes, s);
               const name = words.drafts[s.id] || s;
               return (
                 <button
@@ -639,9 +651,7 @@ export default function Studio({
             <button
               type="button"
               className="add"
-              disabled={
-                !movie.shots.length || shots.length >= MAX_SHOTS
-              }
+              disabled={!movie.shots.length || shots.length >= MAX_SHOTS}
               onClick={addShot}
             >
               <Icon icon="plus" />
@@ -806,12 +816,15 @@ export default function Studio({
         <button
           type="button"
           className={
-            inMovie
-              ? team.secondaryActionBtnClass
-              : team.approvePrimaryBtnClass
+            inMovie ? team.secondaryActionBtnClass : team.approvePrimaryBtnClass
           }
           disabled={
-            busy || !film?.open || !price || !teamFund || !canPay || !text.prompt.trim()
+            busy ||
+            !film?.open ||
+            !price ||
+            !teamFund ||
+            !canPay ||
+            !text.prompt.trim()
           }
           onClick={() => make(!covered)}
         >
@@ -910,6 +923,7 @@ export default function Studio({
               value={slide ?? shot.seconds}
               onChange={(e) => setSlide(Number(e.target.value))}
               onPointerUp={() => saveLength(shot)}
+              onPointerCancel={() => setSlide(undefined)}
               onKeyUp={() => saveLength(shot)}
               onBlur={() => saveLength(shot)}
             />
@@ -1039,8 +1053,16 @@ export default function Studio({
   }
 
   // ---- saving: one change at a time, each on top of the newest version
-  function update(
-    change: (shots: Shot[]) => SavedShot[] | null
+  function update(change: (shots: Shot[]) => SavedShot[] | null) {
+    return save((all) => {
+      const shots = change(all);
+      return shots && { shots };
+    });
+  }
+  function save(
+    change: (
+      shots: Shot[]
+    ) => { shots: SavedShot[] } | { restoreRevision: number } | null
   ): Promise<Movie> {
     const run = async () => {
       setSaving((n) => n + 1);
@@ -1050,9 +1072,10 @@ export default function Studio({
           const next = change(now.shots);
           if (!next) return now;
           try {
-            const { movie: saved } = await apiRef.current.save(now.revision, {
-              shots: next
-            });
+            const { movie: saved } = await apiRef.current.save(
+              now.revision,
+              next
+            );
             accept(saved);
             return saved;
           } catch (err: any) {
@@ -1072,10 +1095,23 @@ export default function Studio({
 
   // Saves what was typed in a shot. Returns its id, which a first shot only
   // gets once it is saved; undefined means the words could not be saved.
-  async function saveWords(id: number): Promise<number | undefined> {
+  function saveWords(id: number): Promise<number | undefined> {
+    if (id) return saveShot(id);
+    // One at a time: once an earlier save gave the first shot its place, the
+    // words typed since belong there.
+    const run = () =>
+      !words.latest.current[0] &&
+      movieRef.current.shots.some((s) => s.id === placed.current)
+        ? saveShot(placed.current)
+        : saveShot(0);
+    const result = placing.current.then(run, run);
+    placing.current = result;
+    return result;
+  }
+  async function saveShot(id: number): Promise<number | undefined> {
     if (!words.latest.current[id]) return id || undefined;
     let sent = words.latest.current[id];
-    let failure: 'clash' | 'gone' | undefined;
+    let failure: 'clash' | 'gone' | 'blank' | undefined;
     let already: number | undefined;
     try {
       const saved = await update((all) => {
@@ -1088,7 +1124,10 @@ export default function Studio({
           sent.title.trim() || 'Shot ' + ((at < 0 ? all.length : at) + 1);
         const prompt = sent.prompt.trim();
         if (!id) {
-          if (!prompt && title === firstShot.title) return null;
+          if (!prompt && [firstShot.title, ''].includes(sent.title.trim())) {
+            failure = 'blank';
+            return null;
+          }
           // An earlier save landed but its answer was lost.
           already = all.find(
             (s) => s.title === title && s.prompt === prompt
@@ -1104,7 +1143,7 @@ export default function Studio({
         if (failure) return null;
         return all.map((x) => (x.id === id ? { ...x, title, prompt } : x));
       });
-      if (failure === 'gone') {
+      if (failure === 'gone' || failure === 'blank') {
         words.drop(id);
         return undefined;
       }
@@ -1119,7 +1158,10 @@ export default function Studio({
           : saved.shots[saved.shots.length - 1];
       if (!found) return undefined;
       words.settle(id, sent, found);
-      if (!id) choose((current) => current || found.id);
+      if (!id) {
+        placed.current = found.id;
+        choose((current) => current || found.id);
+      }
       return found.id;
     } catch (err: any) {
       report(
@@ -1158,15 +1200,18 @@ export default function Studio({
   function saveLength({ id }: Shot) {
     if (slide === undefined) return;
     const seconds = slide;
+    const run = dialogRun.current;
     void update((all) =>
       all.some((s) => s.id === id && s.seconds !== seconds)
         ? all.map((s) => (s.id === id ? { ...s, seconds } : s))
         : null
     )
-      .catch((err) => reportModal(errorText(err, 'Couldn’t save the length.')))
-      .finally(() =>
-        setSlide((now) => (now === seconds ? undefined : now))
-      );
+      .catch((err) => {
+        const problem = errorText(err, 'Couldn’t save the length.');
+        if (run === dialogRun.current) reportModal(problem);
+        else report(problem);
+      })
+      .finally(() => setSlide((now) => (now === seconds ? undefined : now)));
   }
   async function move(id: number, to: number) {
     try {
@@ -1197,18 +1242,13 @@ export default function Studio({
     }
   }
   async function restore(revision: number) {
-    setSaving((n) => n + 1);
     try {
-      const { movie: saved } = await api.save(movieRef.current.revision, {
-        restoreRevision: revision
-      });
-      accept(saved);
+      // In line behind any words still being saved.
+      await save(() => ({ restoreRevision: revision }));
       close();
       refresh((c) => c + 1);
     } catch (err: any) {
       reportModal(errorText(err, 'Couldn’t restore this version. Try again.'));
-    } finally {
-      setSaving((n) => n - 1);
     }
   }
 
@@ -1255,7 +1295,7 @@ export default function Studio({
           );
           return;
         }
-        unsure.current.delete(id);
+        if (settles(err)) unsure.current.delete(id);
         if (accessLost(err) && err.response?.status !== 403) revoke(true);
         else
           report(
@@ -1321,13 +1361,19 @@ export default function Studio({
     setReel(false);
     video.current?.pause();
     reportModal('');
+    setSlide(undefined);
+    const run = ++dialogRun.current;
     show(name);
     if (name === 'Version history') {
       setVersions(undefined);
       api
         .history()
         .then((r) => setVersions(r.versions))
-        .catch(() => reportModal('Couldn’t load earlier versions.'));
+        .catch(
+          () =>
+            run === dialogRun.current &&
+            reportModal('Couldn’t load earlier versions.')
+        );
     }
     if (name === 'Invite teammates') {
       setContributors(undefined);
@@ -1335,10 +1381,11 @@ export default function Studio({
     }
   }
   async function loadTeam() {
+    const run = dialogRun.current;
     try {
       setContributors((await loadContributors(buildId)).contributors);
     } catch {
-      reportModal('Couldn’t load your team.');
+      if (run === dialogRun.current) reportModal('Couldn’t load your team.');
     }
   }
   function reload() {

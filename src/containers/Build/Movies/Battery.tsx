@@ -1,11 +1,8 @@
 import React, { useRef, useState } from 'react';
 import Icon from '~/components/Icon';
 import * as team from '~/components/Build/ProjectChannel/styles';
-import {
-  type FundingAction,
-  type ProductionFund
-} from './api';
-import { batteries, shotCount, shotsIn, unconfirmed } from './shots';
+import { type FundingAction, type ProductionFund } from './api';
+import { batteries, shotCount, settles, shotsIn } from './shots';
 
 // The goal is only how the server marks a fund as open; members see shots.
 const OPEN_LINK_GOAL = 10000;
@@ -90,7 +87,9 @@ export function BatteryMenu({
         onClick={() => setOpen(!open)}
       >
         <Icon icon={left ? 'battery-full' : 'battery-half'} />
-        {left || !fund.canContribute ? shotCount(left) + ' left' : 'Add Battery'}
+        {left || !fund.canContribute
+          ? shotCount(left) + ' left'
+          : 'Add Battery'}
       </button>
       {open && (
         <div className={team.mobileOverflowMenuClass}>
@@ -173,8 +172,7 @@ export function BatteryMenu({
       unsure.current = null;
       return paid;
     } catch (err: any) {
-      if (!unconfirmed(err) && err.response.data?.code !== 'rate_limited')
-        unsure.current = null;
+      if (settles(err)) unsure.current = null;
       throw err;
     }
   }
@@ -196,9 +194,7 @@ export function BatteryMenu({
   function share() {
     void run(async () => {
       if (!linkOpen)
-        onFund(
-          (await update({ goalCents: OPEN_LINK_GOAL })) as ProductionFund
-        );
+        onFund((await update({ goalCents: OPEN_LINK_GOAL })) as ProductionFund);
       const url = location.origin + '/build/movies/' + buildId + '/fund';
       try {
         await navigator.clipboard.writeText(url);
