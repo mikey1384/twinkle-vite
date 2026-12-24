@@ -6,6 +6,8 @@ import Icon from '~/components/Icon';
 type Part = [path: string, fill: string, kind?: 'line' | 'pole' | 'open' | 'bar' | 'chain'];
 interface Drawing {
   parts: Part[];
+  // Lumine's spark: only for finding and making (search, the rocket), never a
+  // general decoration (Mikey, 2026-12-24)
   star?: [x: number, y: number, r: number];
   tilt?: boolean;
 }
@@ -25,7 +27,12 @@ const BUBBLE = 'M5.4 3.4H18.6A3 3 0 0 1 21.6 6.4V13.6A3 3 0 0 1 18.6 16.6H11.4L6
 const CHECK = 'M8 12.4L10.9 15.3L16.2 9.2';
 
 const DRAWINGS: Record<string, Drawing> = {
-  home: { parts: [['M12 3.2L21 11.2H18.8V20.4H5.2V11.2H3Z', RED]], star: [12, 13.4, 4] },
+  home: {
+    parts: [
+      ['M12 3.2L21 11.2H18.8V20.4H5.2V11.2H3Z', RED],
+      ['M9.6 20.4V14.2H14.4V20.4Z', YELLOW]
+    ]
+  },
   search: {
     parts: [
       ['M14.6 14.6L20.6 20.6', ORANGE, 'line'],
@@ -36,9 +43,9 @@ const DRAWINGS: Record<string, Drawing> = {
   comments: {
     parts: [
       ['M15.5 9.6H18.6A2.9 2.9 0 0 1 21.5 12.5V15.6A2.9 2.9 0 0 1 19.8 18.2L20.6 21.4L16.6 18.6H12.4A2.9 2.9 0 0 1 9.5 15.7V12Z', PINK],
-      ['M5.6 2.8H13.6A3.2 3.2 0 0 1 16.8 6V10.6A3.2 3.2 0 0 1 13.6 13.8H8.6L4 17.2L4.6 13.6A3.2 3.2 0 0 1 2.4 10.6V6A3.2 3.2 0 0 1 5.6 2.8Z', BLUE]
-    ],
-    star: [9.6, 8.3, 3.5]
+      ['M5.6 2.8H13.6A3.2 3.2 0 0 1 16.8 6V10.6A3.2 3.2 0 0 1 13.6 13.8H8.6L4 17.2L4.6 13.6A3.2 3.2 0 0 1 2.4 10.6V6A3.2 3.2 0 0 1 5.6 2.8Z', BLUE],
+      ['M6.3 8.3H6.31M9.6 8.3H9.61M12.9 8.3H12.91', '', 'open']
+    ]
   },
   'rocket-launch': {
     tilt: true,
@@ -55,15 +62,13 @@ const DRAWINGS: Record<string, Drawing> = {
       ['M2.4 21.2L10 12.6L12.6 15.4L14.8 13.4L21.6 21.2Z', GREEN],
       ['M9.4 2.4V14', '', 'pole'],
       ['M9.6 2.6C13 .9 16 4.4 21.4 2.6L19.2 6.6L21.4 10.8C16 12.4 13 8.9 9.6 10.6Z', RED]
-    ],
-    star: [14.4, 6.6, 3]
+    ]
   },
   clone: {
     parts: [
       ['M5 7.4H4.6A1.8 1.8 0 0 0 2.8 9.2V19.4A1.8 1.8 0 0 0 4.6 21.2H14.8A1.8 1.8 0 0 0 16.6 19.4V19', '', 'open'],
       ['M9.4 2.8H19.2A2 2 0 0 1 21.2 4.8V14.6A2 2 0 0 1 19.2 16.6H9.4A2 2 0 0 1 7.4 14.6V4.8A2 2 0 0 1 9.4 2.8Z', TEAL]
-    ],
-    star: [14.3, 9.7, 3.8]
+    ]
   },
   bars: {
     parts: [
@@ -94,9 +99,9 @@ const DRAWINGS: Record<string, Drawing> = {
   'cards-blank': {
     parts: [
       ['M10.6 3.4L19.8 5.4A1.6 1.6 0 0 1 21 7.3L18.6 18.4A1.6 1.6 0 0 1 16.7 19.6L10 18.2Z', PINK],
-      ['M4.6 2.8H12A1.8 1.8 0 0 1 13.8 4.6V19.4A1.8 1.8 0 0 1 12 21.2H4.6A1.8 1.8 0 0 1 2.8 19.4V4.6A1.8 1.8 0 0 1 4.6 2.8Z', PURPLE]
-    ],
-    star: [8.3, 12, 3.8]
+      ['M4.6 2.8H12A1.8 1.8 0 0 1 13.8 4.6V19.4A1.8 1.8 0 0 1 12 21.2H4.6A1.8 1.8 0 0 1 2.8 19.4V4.6A1.8 1.8 0 0 1 4.6 2.8Z', PURPLE],
+      ['M8.3 8.4L10.8 12L8.3 15.6L5.8 12Z', YELLOW]
+    ]
   },
   'book-open': {
     parts: [
@@ -107,9 +112,9 @@ const DRAWINGS: Record<string, Drawing> = {
   book: {
     parts: [
       ['M6.4 2.8H19.6V21.2H6.4A2.4 2.4 0 0 1 4 18.8V5.2A2.4 2.4 0 0 1 6.4 2.8Z', TEAL],
-      ['M4.2 18.4A2.4 2.4 0 0 1 6.4 16.6H19.6', '', 'open']
-    ],
-    star: [12, 9.6, 3.8]
+      ['M4.2 18.4A2.4 2.4 0 0 1 6.4 16.6H19.6', '', 'open'],
+      ['M8.6 7.6H15M8.6 11.4H12.6', '', 'open']
+    ]
   },
   bolt: { parts: [['M13.6 1.8L4 13.6H10.6L9 22.2L20 9.6H13Z', YELLOW]] },
   'clipboard-check': {
@@ -140,7 +145,12 @@ const DRAWINGS: Record<string, Drawing> = {
     ]
   },
   share: { parts: [['M13.4 3.4L22 11L13.4 18.6V14.2C8.2 14.2 5 15.8 2.4 20.4C2.6 12.6 6.8 8 13.4 7.8Z', BLUE]] },
-  'comment-alt': { parts: [[BUBBLE, BLUE]], star: [12, 10, 3.9] },
+  'comment-alt': {
+    parts: [
+      [BUBBLE, BLUE],
+      ['M7.6 10H7.61M12 10H12.01M16.4 10H16.41', '', 'open']
+    ]
+  },
   wrench: {
     parts: [
       ['M20.8 6.4A5.6 5.6 0 0 1 13.4 12.4L6.6 20.2A2.6 2.6 0 0 1 2.9 16.5L10.8 9.8A5.6 5.6 0 0 1 16.8 2.4L14.2 5.6L15 8.4L17.8 9.2Z', SKY]
