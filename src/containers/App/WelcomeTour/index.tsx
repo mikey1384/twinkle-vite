@@ -2,7 +2,8 @@ import { trackEvent } from '~/helpers/analytics';
 import React, { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import ErrorBoundary from '~/components/ErrorBoundary';
-import { useAppContext, useKeyContext } from '~/contexts';
+import { useAppContext, useChatContext, useKeyContext } from '~/contexts';
+import { CIEL_TWINKLE_ID, ZERO_TWINKLE_ID } from '~/constants/defaultValues';
 import { LOADED_BUILD_RUNTIME_SESSION_SELECTOR } from '~/constants/appShell';
 import {
   getAssistantDock,
@@ -11,15 +12,19 @@ import {
 } from '~/containers/App/AssistantDock/dockState';
 import { saveHomeCallAssistant } from '~/helpers/aiVoiceCall';
 import { saveMissionGuide } from '~/helpers/featureGates';
+import { cancelScrollAnchorRestores } from '~/helpers/scrollAnchorRestorationCoordinator';
 import Greeter from './Greeter';
-import TourPanel from './TourPanel';
+import TourPanel, { TourPill } from './TourPanel';
 import {
   clampWelcomeStopIndex,
   isBuildEditorPath,
   isWelcomeBlockedSurface,
   lumineStopFor,
+  missionGuideStops,
+  missionStopReached,
   newWelcomeRunKey,
   newerWelcomeTourState,
+  nextMissionStop,
   orderWelcomeStops,
   projectOpenNavState,
   resolveWelcomeStopIndex,
@@ -68,6 +73,12 @@ export default function WelcomeTourHost() {
   const updateWelcomeTourState = useAppContext((v) => v.requestHelpers.updateWelcomeTourState);
   const pressSponsoredHelp = useAppContext((v) => v.requestHelpers.pressSponsoredHelp);
   const startWelcomeTourBuild = useAppContext((v) => v.requestHelpers.startWelcomeTourBuild);
+  const loadMemberMission = useAppContext((v) => v.requestHelpers.loadMemberMission);
+  const loadDMChannel = useAppContext((v) => v.requestHelpers.loadDMChannel);
+  const onOpenNewChatTab = useChatContext((v) => v.actions.onOpenNewChatTab);
+  const onUpdateSelectedChannelId = useChatContext((v) => v.actions.onUpdateSelectedChannelId);
+  const myUsername = useKeyContext((v) => v.myState.username);
+  const myPicture = useKeyContext((v) => v.myState.profilePicUrl);
   const location = useLocation();
   const navigate = useNavigate();
   const [data, setData] = useState<WelcomeTourData | null>(null);
@@ -81,6 +92,18 @@ export default function WelcomeTourHost() {
   const passedStop = useRef(0);
   // they did what the topic tour shows (not just Next and Finish)
   const [topicDone, setTopicDone] = useState(false);
+  // a mission guide: its tasks the server has counted, and those it has
+  // already said "that counts" for
+  const [doneTasks, setDoneTasks] = useState<string[]>([]);
+  const handledTasks = useRef<string[]>([]);
+  // the next task's stop while the guide says "that counts" (-1: not now)
+  const [cheerNext, setCheerNext] = useState(-1);
+  // news from the server may show over an app or the editor, until pressed
+  const [announce, setAnnounce] = useState(false);
+  // folded to a small button, so the member can see and do the task
+  const [folded, setFolded] = useState(false);
+  // the page the next stop's effect should not leave
+  const stayOnce = useRef(false);
   const [stops, setStops] = useState<WelcomeTourStop[]>([]);
   const [index, setIndex] = useState(0);
   // stops this run has shown (only these get a tick, also at the end)
@@ -173,6 +196,12 @@ export default function WelcomeTourHost() {
     focusSurfaces,
     appRuntimeVisible
   });
+  const mission = mode === 'tour' ? topic?.mission : undefined;
+  // a mission guide waits for a battle, a sitting or a modal to end, but may
+  // say "that counts" over an app or the editor
+  const panelShown = mission
+    ? focusSurfaces === 0 && !modalOpen && !tourTargetShowing('word-battle') && (!blocked || announce)
+    : !blocked;
 
   // ?tour=<key> opens a topic tour once, and leaves the address clean.
   useEffect(() => {
@@ -214,7 +243,29 @@ export default function WelcomeTourHost() {
     launcher.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const topicKey = openRequest.topic || '';
     const nextTopic = (topicKey && data?.topics?.[topicKey]) || null;
-    if (topicKey && !nextTopic) return;
+    const wantedTask = openRequest.tasks?.find((one) => one.key === openRequest.task);
+    if (topicKey && !nextTopic) {
+      // no guide for this chapter (or not loaded): its page still opens
+      if (wantedTask) navigate(wantedTask.path);
+      return;
+    }
+    if (nextTopic?.mission && wantedTask) {
+      const mine = missionGuideStops(nextTopic.stops, openRequest.tasks || [], wantedTask.key);
+      if (mine.startAt < 0) {
+        navigate(wantedTask.path);
+        return;
+      }
+      const guided = { ...nextTopic, stops: mine.stops, key: topicKey };
+      setTopic(guided);
+      setDoneTasks(mine.done);
+      handledTasks.current = mine.done;
+      startTopic(openRequest.guide || 'zero', guided, topicKey, mine.startAt);
+      // what the Lumine stop offers may have changed since the page loaded
+      if (mine.stops.some((one) => one.extra)) {
+        void refresh({ fresh: true }).then((loaded) => loaded && setData(loaded));
+      }
+      return;
+    }
     setTopic(nextTopic ? { ...nextTopic, key: topicKey } : null);
     if (nextTopic && data) {
       const chosen = openRequest.guide || data.state.guide;
@@ -261,7 +312,12 @@ export default function WelcomeTourHost() {
       skipNavigateOnce.current = false;
       return;
     }
-    if (!pathMatches(location.pathname, stop.path)) navigate(stop.path);
+    if (stayOnce.current) {
+      stayOnce.current = false;
+      return;
+    }
+    // the member opens this one with the stop's own button
+    if (!stop.go) openStopPage(stop);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mode, stop?.key, finishing]);
 
@@ -269,16 +325,80 @@ export default function WelcomeTourHost() {
   // then the battle opening, moves it on (`now` ticks twice a second).
   useEffect(() => {
     if (mode !== 'tour' || !topic || finishing) return;
-    const reached = topicTourIndex(stops, safeIndex, tourTargetShowing);
+    if (cheerNext >= 0) return;
+    const reached = (topic.mission ? missionStopReached : topicTourIndex)(stops, safeIndex, tourTargetShowing);
     if (reached <= safeIndex || reached <= passedStop.current) return;
     passedStop.current = reached;
     if (reached >= stops.length) {
       setTopicDone(true);
       finish();
     }
-    else goTo(reached);
+    else goTo(reached, true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mode, topic, finishing, now]);
+
+  // A mission guide asks the server what counts: often at first, then less,
+  // since an Arena test takes a while.
+  useEffect(() => {
+    if (!mission || finishing) return;
+    let gone = false;
+    let timer = 0;
+    const startedAt = Date.now();
+    const wait = () => {
+      timer = window.setTimeout(check, Date.now() - startedAt < 120_000 ? 5000 : 15_000);
+    };
+    async function check() {
+      if (!document.hidden) {
+        try {
+          const state = await loadMemberMission(mission!.type);
+          if (gone) return;
+          const chapter = state?.chapters?.find((one: any) => one.key === mission!.chapter);
+          const done = (chapter?.tasks || [])
+            .filter((one: any) => one.count >= one.goal)
+            .map((one: any) => one.key as string);
+          setDoneTasks((current) => (done.join() === current.join() ? current : done));
+        } catch {
+          // asks again
+        }
+      }
+      if (!gone) wait();
+    }
+    wait();
+    return () => {
+      gone = true;
+      window.clearTimeout(timer);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mission?.type, mission?.chapter, finishing, safeIndex]);
+
+  // The task counts: say so where they are, then offer the next one.
+  useEffect(() => {
+    const task = stop?.task;
+    if (!mission || finishing || cheerNext >= 0 || !task) return;
+    if (!doneTasks.includes(task) || handledTasks.current.includes(task)) return;
+    handledTasks.current = doneTasks;
+    const next = nextMissionStop(stops, doneTasks);
+    setFolded(false);
+    setAnnounce(true);
+    if (next < 0) {
+      setTopicDone(true);
+      setVisited(stops.map((one) => one.key));
+      finish();
+    } else if (stops[next].stay) goTo(next, true);
+    else setCheerNext(next);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [doneTasks, safeIndex, mission?.chapter]);
+
+  // Typing folds the guide away: the box and the answer need the room.
+  useEffect(() => {
+    if (!mission) return;
+    const onType = (event: Event) => {
+      const el = event.target as HTMLElement | null;
+      if (!el?.closest?.('[data-welcome-tour-panel]')) setFolded(true);
+    };
+    document.addEventListener('input', onType, true);
+    return () => document.removeEventListener('input', onType, true);
+  }, [mission?.chapter]);
 
   // Back from the project they opened on a stop (review 11-26 #5): the stop
   // stayed current while the editor was open; now move on and open the next
@@ -332,9 +452,11 @@ export default function WelcomeTourHost() {
           onDecline={handleDecline}
         />
       ) : null}
-      {mode === 'tour' && !blocked && stop ? (
+      {mode === 'tour' && panelShown && stop && mission && folded && !finishing && cheerNext < 0 ? (
+        <TourPill guide={guide} stop={stop} besideDock={dockOpen} onOpen={handleUnfold} />
+      ) : mode === 'tour' && panelShown && stop ? (
         <>
-          <Spotlight target={stop.target} guide={guide} active={!finishing} follow={!!topic} pathname={location.pathname} />
+          <Spotlight target={stop.target} guide={guide} active={!finishing && cheerNext < 0} follow={!!topic} pathname={location.pathname} />
           <TourPanel
             guide={guide}
             stops={stops}
@@ -347,6 +469,30 @@ export default function WelcomeTourHost() {
             making={making}
             makeError={makeError}
             lumine={lumineStopFor(data, projectHint)}
+            mission={
+              mission
+                ? {
+                    primary: finishing
+                      ? 'Back to the mission'
+                      : cheerNext >= 0
+                        ? `Next: ${stops[cheerNext].title}`
+                        : stop.go && !pathMatches(location.pathname, stop.path)
+                          ? stop.go
+                          : stop.extra === 'make' && !['unavailable', 'readonly'].includes(lumineStopFor(data, projectHint).kind)
+                            ? ''
+                            : 'Got it',
+                    cheer:
+                      cheerNext >= 0
+                        ? {
+                            title: topic?.greeting.nextTitle || 'That counts!',
+                            line: topic?.greeting.nextLine?.[guide] || ''
+                          }
+                        : undefined,
+                    // they are already in the guide's chat
+                    hideAsk: cheerNext >= 0 || stop.opens === 'guide-chat'
+                  }
+                : undefined
+            }
             onJump={(next) => goTo(next)}
             onBack={() => goTo(safeIndex - 1)}
             onNext={handleNext}
@@ -458,15 +604,19 @@ export default function WelcomeTourHost() {
     });
   }
 
-  function startTopic(picked: WelcomeTourGuide, chosen: TopicTour, key: string) {
-    passedStop.current = 0;
+  function startTopic(picked: WelcomeTourGuide, chosen: TopicTour, key: string, startAt = 0) {
+    passedStop.current = startAt;
+    setCheerNext(-1);
+    setAnnounce(false);
+    setFolded(false);
+    stayOnce.current = false;
     setTopicDone(false);
     topicKeyRef.current = key;
     setGuide(picked);
     saveHomeCallAssistant(userId || null, picked === 'ciel' ? 'Ciel' : 'Zero');
     setStops(chosen.stops);
-    setIndex(0);
-    setVisited([chosen.stops[0].key]);
+    setIndex(startAt);
+    setVisited([chosen.stops[startAt].key]);
     setReplay(false);
     setFinishing(false);
     setMakeError('');
@@ -475,8 +625,13 @@ export default function WelcomeTourHost() {
     trackEvent('onboarding_step', { flow: 'topic_tour', step: 'start' });
   }
 
-  function goTo(next: number) {
+  function goTo(next: number, onward = false) {
     if (next < 0 || next >= stops.length) return;
+    // moved on by what they did: a stop that starts here opens no page
+    if (next !== safeIndex) stayOnce.current = onward && !!stops[next].stay;
+    setCheerNext(-1);
+    setFolded(false);
+    if (!onward) setAnnounce(false);
     const key = stops[next].key;
     setReplay(visited.includes(key));
     setVisited((current) => (current.includes(key) ? current : [...current, key]));
@@ -486,7 +641,46 @@ export default function WelcomeTourHost() {
     send('stop', { stopKey: key });
   }
 
+  // Zero or Ciel's own chat, or the stop's page.
+  async function openStopPage(target: WelcomeTourStop) {
+    if (target.opens !== 'guide-chat') {
+      if (!pathMatches(location.pathname, target.path)) navigate(target.path);
+      return;
+    }
+    const recipient = { id: guide === 'ciel' ? CIEL_TWINKLE_ID : ZERO_TWINKLE_ID, username: GUIDE_NAME[guide] };
+    try {
+      const { channelId, pathId } = await loadDMChannel({ recipient });
+      if (!pathId) onOpenNewChatTab({ user: { id: userId, username: myUsername, profilePicUrl: myPicture }, recipient });
+      onUpdateSelectedChannelId(channelId);
+      navigate(pathId ? `/chat/${pathId}` : '/chat/new');
+    } catch {
+      navigate(target.path);
+    }
+  }
+
+  // The folded guide opens again, back on the task's page if they wandered off.
+  function handleUnfold() {
+    setFolded(false);
+    if (stop && !stop.go && !stop.stay && !stop.opens) void openStopPage(stop);
+  }
+
   function handleNext() {
+    if (mission) {
+      if (finishing) {
+        const { type, chapter } = mission;
+        launcher.current = null;
+        closeTour();
+        navigate(`/missions/${type}`, { state: { chapter } });
+      } else if (cheerNext >= 0) {
+        passedStop.current = cheerNext;
+        goTo(cheerNext);
+      } else {
+        setAnnounce(false);
+        if (stop?.go && !pathMatches(location.pathname, stop.path)) navigate(stop.path);
+        else setFolded(true);
+      }
+      return;
+    }
     if (finishing) {
       closeTour();
       return;
@@ -512,6 +706,8 @@ export default function WelcomeTourHost() {
   function closeTour() {
     topicKeyRef.current = '';
     setMode('idle');
+    setCheerNext(-1);
+    setAnnounce(false);
     setFinishing(false);
     awaitingReturnFrom.current = '';
     setData((current) => (current ? { ...current, banner: { ...current.banner, show: false } } : current));
@@ -621,13 +817,16 @@ export default function WelcomeTourHost() {
 
   // The stop stays current while the editor is open; coming back moves on.
   function openFromStop(buildId: number, state: Record<string, string> | undefined) {
-    if (stop) awaitingReturnFrom.current = stop.key;
+    // a mission guide moves on when the server counts it
+    if (stop && !mission) awaitingReturnFrom.current = stop.key;
     navigate(`/build/${buildId}`, state ? { state } : undefined);
   }
 
   // Off to the card's chat: the tour steps aside, the run stays active at
   // this stop, and "Continue the tour" picks it up.
   function pauseTour() {
+    // a mission guide stays with them until the task counts
+    if (mission) return setFolded(true);
     setMode('idle');
     awaitingReturnFrom.current = '';
   }
@@ -645,9 +844,16 @@ function tourAskContext(stop: WelcomeTourStop, guide: WelcomeTourGuide, welcome:
 }
 
 function tourTargetShowing(target: string) {
-  return [...document.querySelectorAll<HTMLElement>(`[data-welcome-tour="${target}"]`)].some(
-    (el) => el.offsetParent !== null
-  );
+  return targetElements(target).some((el) => el.offsetParent !== null);
+}
+
+// a tour's own mark, or the name Zero and Ciel already use to point at it
+function targetElements(target: string) {
+  if (!target) return [];
+  return [
+    ...document.querySelectorAll<HTMLElement>(`[data-welcome-tour="${target}"], [data-twinkle-guide="${target}"]`)
+    // never point at a button they can't press
+  ].filter((el) => !el.matches(':disabled'));
 }
 
 function pathMatches(pathname: string, path: string) {
@@ -682,11 +888,12 @@ function Spotlight({
     if (!active) return;
     // scroll once to each element: a new word brings a new button
     let scrolledTo: HTMLElement | null = null;
+    let scrolls = 0;
     let frames = 0;
     let found = false;
     const measure = () => {
-      const el = document.querySelector<HTMLElement>(`[data-welcome-tour="${target}"]`);
-      if (!el || el.offsetParent === null) {
+      const el = targetElements(target).find((one) => one.offsetParent !== null);
+      if (!el) {
         setRect(null);
         return;
       }
@@ -694,10 +901,17 @@ function Spotlight({
         found = true;
         frames = 0;
       }
-      if (scrolledTo !== el) {
+      const at = el.getBoundingClientRect();
+      // a page that opens where it was left moves after the first scroll
+      const lost = at.bottom < 24 || at.top > window.innerHeight - 24;
+      const again = lost && scrolls < 4 && frames > 0 && frames % 5 === 0 && frames <= 20;
+      if (scrolledTo !== el || again) {
+        scrolls = scrolledTo === el ? scrolls + 1 : 0;
         scrolledTo = el;
-        const box = el.getBoundingClientRect();
+        const box = at;
         if (box.top < 0 || box.top > window.innerHeight * 0.55) {
+          // the page must not go back to where they left it
+          cancelScrollAnchorRestores();
           el.scrollIntoView({ block: 'center', behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
         }
       }

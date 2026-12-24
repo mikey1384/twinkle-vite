@@ -44,6 +44,7 @@ export default function ModeChooser({
               key={game.mode}
               className={cardCls}
               aria-label={game.play}
+              data-welcome-tour={game.mode === 'quest' ? 'quest-cover' : undefined}
               // a chime on the pick (Mikey 10-07: no hover sound); the Quest
               // map's sound switch mutes it
               onClick={() => {

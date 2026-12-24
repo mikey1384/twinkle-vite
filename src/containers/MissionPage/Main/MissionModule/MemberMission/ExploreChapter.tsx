@@ -46,7 +46,7 @@ export default function ExploreChapter({
       ) : chapter.unavailable ? (
         <p>We couldn’t check this chapter just now. Try another one, or come back soon.</p>
       ) : (
-        <Tasks tasks={chapter.tasks || []} />
+        <Tasks tasks={chapter.tasks || []} guide={`explore-${chapter.key}`} />
       )}
       <Button
         color="green"

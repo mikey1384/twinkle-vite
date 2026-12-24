@@ -1527,7 +1527,7 @@ export default function MessageInput({
           </div>
         ) : null}
       </div>
-      <div className={composerRowContainerClass}>
+      <div className={composerRowContainerClass} data-welcome-tour="chat-input">
         <div
           className={composerRowClass}
           data-composer-layout={composerLayout}

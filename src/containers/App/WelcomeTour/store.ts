@@ -41,6 +41,9 @@ export interface WelcomeTourOpenOptions {
   source?: WelcomeTourSource;
   // a one-feature tour instead of the welcome tour (rules.ts TopicTour)
   topic?: string;
+  // a mission guide: start at this task, out of the chapter's tasks
+  task?: string;
+  tasks?: { key: string; path: string; count: number; goal: number }[];
   // the welcome card's own project, for an API that doesn't send it yet
   project?: WelcomeTourProject | null;
 }

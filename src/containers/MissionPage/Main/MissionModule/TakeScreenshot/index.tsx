@@ -178,28 +178,6 @@ export default function TakeScreenshot({
           Your image did not include the yellow box above
         </div>
       )}
-      <div
-        style={{
-          width: '100%',
-          display: 'flex',
-          justifyContent: 'center',
-          flexDirection: 'column',
-          alignItems: 'center'
-        }}
-      >
-        <div style={{ marginTop: '5rem' }}>
-          <span>
-            <>
-              If you {`don't`} know what the word <b>{`"screenshot"`}</b> means,{' '}
-            </>
-            press the <b style={{ color: Color.magenta() }}>button</b> below
-          </span>
-          <Icon
-            style={{ marginLeft: '1rem', color: Color.magenta() }}
-            icon="arrow-down"
-          />
-        </div>
-      </div>
       {alertModalShown && (
         <AlertModal
           title="File is too large"

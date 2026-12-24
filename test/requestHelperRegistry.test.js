@@ -13,7 +13,6 @@ const MODULES = [
   'chess',
   'community',
   'content',
-  'interactive',
   'management',
   'mission',
   'notification',

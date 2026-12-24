@@ -6,6 +6,7 @@ import { css } from '@emotion/css';
 import { mobileMaxWidth } from '~/constants/css';
 import ErrorBoundary from '~/components/ErrorBoundary';
 import Loading from '~/components/Loading';
+import { useWelcomeFocusSurface } from '~/containers/App/WelcomeTour/useWelcomeFocusSurface';
 import { useAppContext, useKeyContext, useNotiContext } from '~/contexts';
 import { buildTodayStatsPatchFromDailyTaskStatus } from '~/helpers';
 import WorldMap from './WorldMap';
@@ -64,6 +65,8 @@ export default function GrammarQuest({
   const [starting, setStarting] = useState(false);
   const [error, setError] = useState('');
   const refreshVersion = useRef(0);
+  // a run in play: the welcome tour waits until it ends
+  useWelcomeFocusSurface(!!run && !result);
 
   // DEV ONLY (compiled out of production): the Fit Lab's sample result
   useEffect(() => {
@@ -104,6 +107,7 @@ export default function GrammarQuest({
     <ErrorBoundary componentPath="Earn/GrammarGameModal/Quest">
       <div
         className={wrapCls}
+        data-welcome-tour={run && !result ? 'quest-run' : undefined}
         // a quest run in play (no result yet) holds silent website reloads
         {...activeGameplayProps(!!run && !result)}
       >

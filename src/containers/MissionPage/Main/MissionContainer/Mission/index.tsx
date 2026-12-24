@@ -46,7 +46,9 @@ export default function Mission({
   const onSetPageTitle = useViewContext((v) => v.actions.onSetPageTitle);
   const pageVisible = useViewContext((v) => v.state.pageVisible);
   const hasCheckedStatusRef = useRef(false);
-  const skipPageVisibleReload = mission.missionType === 'system-prompt';
+  // these keep their own work on the page, so coming back from another tab
+  // never reloads them
+  const skipPageVisibleReload = ['system-prompt', 'basics', 'explore', 'lumine'].includes(mission.missionType);
   const myAttempt = useMemo(
     () => myAttempts[missionId],
     [missionId, myAttempts]

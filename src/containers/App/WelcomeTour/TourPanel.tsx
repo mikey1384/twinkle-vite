@@ -34,6 +34,7 @@ import {
   tourHeadClass,
   tourLineClass,
   tourPanelClass,
+  tourPillClass,
   tourSpriteClass,
   tourTitleRowClass
 } from './styles';
@@ -66,7 +67,8 @@ export default function TourPanel({
   onOpenApp,
   visited,
   lumine,
-  besideDock = false
+  besideDock = false,
+  mission
 }: {
   guide: WelcomeTourGuide;
   stops: WelcomeTourStop[];
@@ -93,12 +95,17 @@ export default function TourPanel({
   onOpenApp: (buildId: number) => void;
   // the guide's chat window is open: the panel moves to the other side
   besideDock?: boolean;
+  // a chapter's guide: its own button ('' when the stop has one), and "that counts" between two tasks
+  mission?: { primary: string; cheer?: { title: string; line: string }; hideAsk: boolean };
 }) {
+  const cheer = mission?.cheer;
   const safeIndex = clampWelcomeStopIndex(index, stops.length);
   const stop = stops[safeIndex];
   const allSeen = stops.every((item) => visited.includes(item.key));
   // a full finish says so; with stops skipped, the chips are the way back
-  const line = finishing
+  const line = cheer
+    ? cheer.line
+    : finishing
     ? (allSeen ? null : data.tour.greeting.partialFinishLine?.[guide]) || data.tour.greeting.finishLine[guide]
     : stop?.lines[guide] || '';
   const [typed, setTyped] = useState(0);
@@ -143,7 +150,7 @@ export default function TourPanel({
   useEffect(() => {
     if (document.activeElement?.matches('input, textarea, [contenteditable="true"]')) return;
     headingRef.current?.focus({ preventScroll: true });
-  }, [safeIndex, finishing]);
+  }, [safeIndex, finishing, !!cheer]);
 
   if (!stop) return null;
   const typing = typed < line.length;
@@ -163,13 +170,13 @@ export default function TourPanel({
       >
         <img className={tourSpriteClass} src={GUIDE_PICTURE[guide]} alt={GUIDE_NAME[guide]} />
         <button type="button" className={skipTourClass} onClick={onSkipTour}>
-          {finishing ? 'Close' : 'Skip tour'}
+          {finishing || mission ? 'Close' : 'Skip tour'}
         </button>
         <div className={tourHeadClass}>
           <nav className={stripClass} ref={stripRef} aria-label="Tour stops">
             {stops.map((item, i) => {
               // at the end only the stops this run showed are ticked
-              const mark = finishing ? (visited.includes(item.key) ? 'done' : 'upcoming') : marks[i];
+              const mark = cheer && i === safeIndex ? 'done' : finishing ? (visited.includes(item.key) ? 'done' : 'upcoming') : marks[i];
               return (
                 <button
                   key={item.key}
@@ -187,21 +194,21 @@ export default function TourPanel({
           </nav>
         </div>
         <div className={tourTitleRowClass}>
-          {finishing ? (
+          {finishing || cheer ? (
             <span className={celebrateClass} aria-hidden>
               <Icon icon="party-horn" />
             </span>
           ) : null}
           <h3 ref={headingRef} tabIndex={-1}>
-            {finishing ? data.tour.greeting.finishTitle || (allSeen ? 'You’ve seen it all!' : 'That’s the tour!') : stop.title}
+            {cheer ? cheer.title : finishing ? data.tour.greeting.finishTitle || (allSeen ? 'You’ve seen it all!' : 'That’s the tour!') : stop.title}
           </h3>
-          {replay && !finishing ? (
+          {replay && !finishing && !mission ? (
             <span className={badgeClass}>
               <Icon icon="undo" /> Seen before
             </span>
           ) : null}
           <span style={{ flex: 1 }} />
-          {finishing ? null : (
+          {finishing || cheer ? null : (
             <span className={badgeClass} aria-label={`Stop ${safeIndex + 1} of ${stops.length}`}>
               {safeIndex + 1} of {stops.length}
             </span>
@@ -220,7 +227,7 @@ export default function TourPanel({
         <p className={srOnlyClass} aria-live="polite">
           {line}
         </p>
-        {!finishing && stop.extra ? (
+        {!finishing && !cheer && stop.extra ? (
           <div className={extraClass}>
             {stop.extra === 'make' ? renderLumine() : stop.extra === 'apps' ? (
               <TourApps
@@ -234,7 +241,7 @@ export default function TourPanel({
           </div>
         ) : null}
         <div className={actionsClass}>
-          {!finishing ? (
+          {!finishing && !mission?.hideAsk ? (
             <button type="button" className={ghostButtonClass} onClick={onAsk}>
               <Icon icon="comment" /> Ask {GUIDE_NAME[guide]}
               {data.free.talk === 'free' ? (
@@ -247,15 +254,17 @@ export default function TourPanel({
             </button>
           ) : null}
           <span className="spacer" />
-          {!finishing && safeIndex > 0 ? (
+          {!finishing && !mission && safeIndex > 0 ? (
             <button type="button" className={skipButtonClass} onClick={onBack}>
               <Icon icon="arrow-left" /> Back
             </button>
           ) : null}
+          {mission && !mission.primary ? null : (
           <button type="button" className={primaryButtonClass} onClick={onNext}>
-            {finishing ? 'Done' : isLast ? 'Finish' : 'Next'}
-            {!finishing && !isLast ? <Icon icon="arrow-right" /> : null}
+            {mission ? mission.primary : finishing ? 'Done' : isLast ? 'Finish' : 'Next'}
+            {!mission && !finishing && !isLast ? <Icon icon="arrow-right" /> : null}
           </button>
+          )}
         </div>
       </div>
     </div>
@@ -323,4 +332,39 @@ export default function TourPanel({
       </div>
     );
   }
+}
+
+// The guide folded away while the member does the task; a press brings the
+// words back.
+export function TourPill({
+  guide,
+  stop,
+  besideDock,
+  onOpen
+}: {
+  guide: WelcomeTourGuide;
+  stop: WelcomeTourStop;
+  besideDock: boolean;
+  onOpen: () => void;
+}) {
+  return (
+    <div
+      className={tourDockClass}
+      data-welcome-tour-panel=""
+      data-beside-dock={besideDock ? 'true' : undefined}
+      data-panel={stop.panel}
+      data-folded="true"
+    >
+      <button
+        type="button"
+        className={tourPillClass}
+        style={{ '--guide': GUIDE_COLOR[guide] } as React.CSSProperties}
+        aria-label={`Show ${GUIDE_NAME[guide]}’s help: ${stop.title}`}
+        onClick={onOpen}
+      >
+        <img src={GUIDE_PICTURE[guide]} alt="" />
+        {stop.title}
+      </button>
+    </div>
+  );
 }

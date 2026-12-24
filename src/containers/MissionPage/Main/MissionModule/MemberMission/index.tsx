@@ -15,7 +15,7 @@ import BasicsPage from './BasicsPage';
 import ExploreChapter from './ExploreChapter';
 import LumineStep from './LumineStep';
 import PixelIcon from './PixelIcon';
-import { exploreArt } from './content';
+import { BASICS_PAGES, LUMINE_STEPS, exploreArt } from './content';
 import { SIGNS } from './sprites';
 import { body, card, cardHead, cardTitle, startLabel, sub } from './styles';
 import type { Chapter, MemberMissionState } from './api';
@@ -65,7 +65,8 @@ export default function MemberMission({ mission }: { mission: any }) {
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
   const busyRef = useRef(false);
-  const sign = type === 'basics' ? new URLSearchParams(search).get('sign') || '' : '';
+  const askedSign = type === 'basics' ? new URLSearchParams(search).get('sign') || '' : '';
+  const sign = SIGNS[askedSign] ? askedSign : '';
 
   useEffect(() => {
     if (!userId || sign || !pageVisible || busyRef.current) return;
@@ -96,7 +97,7 @@ export default function MemberMission({ mission }: { mission: any }) {
   }, [userId, type, pageVisible, sign]);
 
   // the maze's third sign, opened in its own tab
-  if (sign && SIGNS[sign]) {
+  if (sign) {
     return (
       <div className={card} style={{ padding: '4rem 2rem', textAlign: 'center', fontSize: '1.8rem' }}>
         <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '1.6rem' }}>
@@ -106,6 +107,8 @@ export default function MemberMission({ mission }: { mission: any }) {
       </div>
     );
   }
+  const known = (chapter: Chapter) =>
+    type === 'basics' ? !!BASICS_PAGES[chapter.key] : type === 'lumine' ? !!LUMINE_STEPS[chapter.key] : true;
   if (error && !state) return <p style={{ fontSize: '1.6rem', padding: '2rem' }}>{error}</p>;
   if (!state) return <Loading />;
   const doneCount = state.chapters.filter((chapter) => chapter.completed).length;
@@ -167,7 +170,10 @@ export default function MemberMission({ mission }: { mission: any }) {
               </button>
               {open && (
                 <div className={body}>
-                  {type === 'basics' ? (
+                  {!known(chapter) ? (
+                    // newer than this open page
+                    <p style={{ margin: 0 }}>This one is new. Reload the page to open it.</p>
+                  ) : type === 'basics' ? (
                     <BasicsPage chapter={chapter} busy={busy === chapter.key} onFinish={(a) => finish(chapter, a)} />
                   ) : type === 'explore' ? (
                     <ExploreChapter chapter={chapter} busy={busy === chapter.key} onFinish={(a) => finish(chapter, a)} />

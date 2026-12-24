@@ -99,13 +99,7 @@ export default function UpdateYourRepl({
           }}
         >
           <h1>
-            Did you carefully follow the instructions
-            <br />
-            after pressing the{' '}
-            <b
-              style={{ color: Color.logoBlue() }}
-            >{`Replacing the Repl Code`}</b>{' '}
-            button?
+            Did you carefully follow the instructions?
           </h1>
         </div>
       </div>

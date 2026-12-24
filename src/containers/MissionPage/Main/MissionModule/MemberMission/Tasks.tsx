@@ -1,6 +1,7 @@
 import React from 'react';
 import { css } from '@emotion/css';
 import { useNavigate } from 'react-router-dom';
+import { missionGuide } from '~/helpers/featureGates';
 import Icon from '~/components/Icon';
 import { startWelcomeTour } from '~/containers/App/WelcomeTour/store';
 import { INK, LINE, SOFT, pressable } from '~/containers/Mission/Main/styles';
@@ -36,8 +37,9 @@ const openRow = css`
 
 export const taskDone = (task: ChapterTask) => task.count >= task.goal;
 
-// The whole row is the button: a kid presses the words, not the small "Go"
-export default function Tasks({ tasks }: { tasks: ChapterTask[] }) {
+// The whole row is the button: a kid presses the words, not the small "Go".
+// With `guide`, Zero or Ciel walks them through it (App/WelcomeTour).
+export default function Tasks({ tasks, guide }: { tasks: ChapterTask[]; guide?: string }) {
   const navigate = useNavigate();
   return (
     <ul
@@ -74,7 +76,11 @@ export default function Tasks({ tasks }: { tasks: ChapterTask[] }) {
               <button
                 type="button"
                 className={`${pressable} ${rowCls} ${openRow}`}
-                onClick={() => (task.key === 'make' ? startWelcomeTour({ stopKey: 'lumine' }) : navigate(task.path))}
+                onClick={() =>
+                  guide
+                    ? startWelcomeTour({ topic: guide, task: task.key, tasks, guide: missionGuide() })
+                    : navigate(task.path)
+                }
               >
                 {words}
                 <span className={startLabel}>Go</span>

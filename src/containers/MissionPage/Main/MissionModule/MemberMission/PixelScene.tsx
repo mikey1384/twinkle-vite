@@ -45,6 +45,8 @@ export default function PixelScene({
     });
     observer.observe(canvas);
     const image = new Image();
+    // built files come from another address, and its pixels are read below
+    image.crossOrigin = 'anonymous';
     image.src = art;
     Promise.all([
       image.decode().catch(() => null),

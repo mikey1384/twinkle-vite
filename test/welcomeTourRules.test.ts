@@ -10,6 +10,9 @@ import {
   stopMarks,
   topicTourData,
   topicTourIndex,
+  missionGuideStops,
+  missionStopReached,
+  nextMissionStop,
   welcomeBannerReady,
   welcomeGreetingLine,
   isBuildEditorPath,
@@ -299,4 +302,25 @@ test('a topic tour moves on with what the member does, and its questions are not
   assert.equal(shown.tour.greeting.finishTitle, 'Done!');
   assert.equal(topicTourData(data, topic, false).tour.greeting.finishTitle, 'That’s the tour!');
   assert.equal(data.free.talk, 'free');
+});
+
+test('a mission guide starts at the pressed task, and only the server ends a task', () => {
+  const stop = (key: string, task: string, doneWhen?: string) => ({ key, task, doneWhen }) as unknown as WelcomeTourStop;
+  const all = [stop('find', 'comment', 'box'), stop('write', 'comment', 'gone'), stop('own', 'subject'), stop('later', 'new')];
+  const tasks = [
+    { key: 'comment', count: 1, goal: 1 },
+    { key: 'subject', count: 0, goal: 1 }
+  ];
+  const mine = missionGuideStops(all, tasks, 'subject');
+  assert.deepEqual([mine.stops.map((one) => one.key), mine.startAt, mine.done], [['find', 'write', 'own'], 2, ['comment']]);
+  // a task the guide has no words for just opens its page
+  assert.equal(missionGuideStops(all, tasks, 'other').startAt, -1);
+  assert.equal(missionStopReached(all, 0, () => false), 0);
+  assert.equal(missionStopReached(all, 0, (target) => target === 'box'), 1);
+  // the page alone never leaves the task
+  assert.equal(missionStopReached(all, 0, () => true), 1);
+  assert.equal(missionStopReached(all, 1, () => true), 1);
+  assert.equal(nextMissionStop(mine.stops, ['comment']), 2);
+  assert.equal(nextMissionStop(mine.stops, ['subject']), 0);
+  assert.equal(nextMissionStop(mine.stops, ['comment', 'subject']), -1);
 });

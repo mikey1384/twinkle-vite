@@ -123,7 +123,9 @@ export default function BasicsPage({
 
   // ready before they win
   useEffect(() => {
-    new Image().src = art;
+    const image = new Image();
+    image.crossOrigin = 'anonymous';
+    image.src = art;
   }, [art]);
   useEffect(() => {
     // the page got shorter: keep the celebration in view
