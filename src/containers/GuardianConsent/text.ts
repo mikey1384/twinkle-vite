@@ -3,11 +3,7 @@
 // (GUARDIAN_AGREEMENT_VERSION): when `agree` or `agreeRows` changes, raise it.
 
 export type ConsentSource =
-  | 'guest'
-  | 'minecraft'
-  | 'app'
-  | 'app-account'
-  | 'direct';
+  'guest' | 'minecraft' | 'app' | 'app-account' | 'direct';
 
 export interface ConsentText {
   kicker: string;
@@ -15,13 +11,16 @@ export interface ConsentText {
   // an account for one app only (not a Twinkle membership)
   appAccountTitle: (child: string) => string;
   intro: string;
-  from: Record<ConsentSource, (inviter: string, minecraftName?: string) => string>;
+  from: Record<
+    ConsentSource,
+    (inviter: string, minecraftName?: string) => string
+  >;
   whatTitle: string;
   whatBody: string;
   learnMore: string;
   agreeTitle: string;
   // sign-ups from an app have no email unless the child adds one
-  agreeRows: (fromApp: boolean) => [string, string][];
+  agreeRows: (fromApp: boolean, gameOnly: boolean) => [string, string][];
   privacyLink: string;
   agreeCollect: string;
   agreeGuardian: string;
@@ -68,7 +67,7 @@ export const CONSENT_TEXT: Record<'ko' | 'en', ConsentText> = {
       '한국의 트윈클 어학원에서 시작된 웹사이트입니다. 회원들은 영어로 대화하고, 단어와 문법을 연습하며, 게임과 앱을 직접 만듭니다. 채팅에서 누구든 다른 회원을 신고하거나 차단할 수 있으며, 모든 신고는 저희 팀이 확인합니다.',
     learnMore: '더 알아보기',
     agreeTitle: '동의하시는 내용',
-    agreeRows: (fromApp) => [
+    agreeRows: (fromApp, gameOnly) => [
       [
         '수집하는 정보',
         fromApp
@@ -77,7 +76,9 @@ export const CONSENT_TEXT: Record<'ko' | 'en', ConsentText> = {
       ],
       [
         '사용하는 이유',
-        '계정을 만들고, 영어 학습과 게임, 채팅 기능을 제공하고, 회원의 안전을 지키기 위해서입니다.'
+        gameOnly
+          ? '계정을 만들고, 이 게임을 이용하게 하고, 이용자의 안전을 지키기 위해서입니다.'
+          : '계정을 만들고, 영어 학습과 게임, 채팅 기능을 제공하고, 회원의 안전을 지키기 위해서입니다.'
       ],
       [
         '보관하는 기간',
@@ -104,8 +105,7 @@ export const CONSENT_TEXT: Record<'ko' | 'en', ConsentText> = {
       title: '이메일 답장으로 동의하기',
       body: '받으신 가입 요청 이메일에 아래와 같이 답장해 주십시오.',
       quote: '부모 또는 법정대리인으로서 동의합니다',
-      after:
-        '저희가 직접 읽고 확인하므로 카드보다 시간이 조금 더 걸립니다.'
+      after: '저희가 직접 읽고 확인하므로 카드보다 시간이 조금 더 걸립니다.'
     },
     approve: '부모 또는 법정대리인으로서 동의합니다',
     decline: '동의하지 않습니다',
@@ -175,7 +175,7 @@ export const CONSENT_TEXT: Record<'ko' | 'en', ConsentText> = {
       'A website that began at Twinkle English Academy in Korea. Members talk in English, practice words and grammar, and make games and apps of their own. Anyone can report or block another member in chat, and our team reviews every report.',
     learnMore: 'Learn more',
     agreeTitle: 'What you are agreeing to',
-    agreeRows: (fromApp) => [
+    agreeRows: (fromApp, gameOnly) => [
       [
         'What we collect',
         fromApp
@@ -184,7 +184,9 @@ export const CONSENT_TEXT: Record<'ko' | 'en', ConsentText> = {
       ],
       [
         'Why',
-        'To make the account, to run the learning, game and chat features, and to keep members safe.'
+        gameOnly
+          ? 'To make the account, to run this game, and to keep players safe.'
+          : 'To make the account, to run the learning, game and chat features, and to keep members safe.'
       ],
       [
         'How long',

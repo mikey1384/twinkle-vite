@@ -196,12 +196,14 @@ export default function GuardianConsentPage() {
         </p>
         <h2>{t.agreeTitle}</h2>
         <dl className="gc-terms">
-          {t.agreeRows(fromApp).map(([term, detail]) => (
-            <div key={term}>
-              <dt>{term}</dt>
-              <dd>{detail}</dd>
-            </div>
-          ))}
+          {t
+            .agreeRows(fromApp, source === 'app-account')
+            .map(([term, detail]) => (
+              <div key={term}>
+                <dt>{term}</dt>
+                <dd>{detail}</dd>
+              </div>
+            ))}
         </dl>
         <a href="/privacy" target="_blank" rel="noopener">
           {t.privacyLink}
