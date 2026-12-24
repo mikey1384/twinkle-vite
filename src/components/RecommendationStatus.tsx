@@ -675,6 +675,12 @@ function recommendationWeight(
   return RECOMMENDATION_BOOST_MULTIPLIERS[level] ?? 1;
 }
 
+// An author's reply belongs to the recommendation note, never to an old
+// reward note shown in its place.
+function showsOwnReason(row: any) {
+  return !isPromotedRecommendation(row) && Boolean(String(row?.reason || '').trim());
+}
+
 type PostedAs = 'reply' | 'comment';
 const REVIEW_TIMEOUT = 'Your recommendation was saved. Review status is unavailable.';
 
@@ -1996,7 +2002,7 @@ export default function RecommendationStatus({
                   {readShownNote(user) && (
                     <span className={noteQuoteCss}>
                       <RecommendationNoteText text={readShownNote(user)} />
-                      {!isPromotedRecommendation(user) && (
+                      {showsOwnReason(user) && (
                         <PublicAuthorReply
                           row={user}
                           authorName={uploaderName}
@@ -2043,7 +2049,7 @@ export default function RecommendationStatus({
           lines={2}
           quoted
         />
-        {!isPromotedRecommendation(recommendation) && (
+        {showsOwnReason(recommendation) && (
           <PublicAuthorReply
             row={recommendation}
             authorName={uploaderName}
@@ -2106,7 +2112,11 @@ export default function RecommendationStatus({
                 <input
                   className={publicLineInputCss}
                   aria-label="What others see"
-                  placeholder="Optional — leave blank to show no public note"
+                  placeholder={
+                    recommendation.legacyNote
+                      ? 'Optional — leave blank to show your older note'
+                      : 'Optional — leave blank to show no public note'
+                  }
                   value={publicLineDraft?.text ?? ''}
                   disabled={savingPublicLine || linePolish.pending}
                   autoFocus
@@ -2169,10 +2179,12 @@ export default function RecommendationStatus({
                   lines={2}
                   quoted
                 />
-                <PublicAuthorReply
-                  row={recommendation}
-                  authorName={uploaderName}
-                />
+                {publicLine && (
+                  <PublicAuthorReply
+                    row={recommendation}
+                    authorName={uploaderName}
+                  />
+                )}
               </>
             ) : null}
             {publicLineEditing && linePolish.hint && (

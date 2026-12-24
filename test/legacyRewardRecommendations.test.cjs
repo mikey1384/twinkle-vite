@@ -98,6 +98,11 @@ test('an author reply to a promoted note is not pinned under the older reward no
   const json = JSON.stringify(render([row], [reward(2, 'Older note')]), (key, value) => typeof value === 'function' ? value.name : value);
   assert.match(json, /Older note/);
   assert.doesNotMatch(json, /Thanks for that/);
+  const blank = JSON.stringify(render([{ ...row, reason: '', promotedCommentId: null }], [reward(2, 'Older note')]), (key, value) => typeof value === 'function' ? value.name : value);
+  assert.match(blank, /Older note/);
+  assert.doesNotMatch(blank, /Thanks for that/);
+  const own = JSON.stringify(render([{ ...row, promotedCommentId: null }], []), (key, value) => typeof value === 'function' ? value.name : value);
+  assert.match(own, /Thanks for that/);
 });
 
 test('my private note tells me when my older note is still public', () => {
