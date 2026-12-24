@@ -1,26 +1,22 @@
-import React, { useCallback, useMemo } from 'react';
+import React, { useMemo } from 'react';
 import { css } from '@emotion/css';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import FilterBar from '~/components/FilterBar';
-import TwinkleTradeWorkspace, {
-  type TradeRouteState
-} from '~/components/Satchel/TwinkleTradeWorkspace';
+import TwinkleTradeWorkspace from '~/components/Satchel/TwinkleTradeWorkspace';
 import {
   AI_CARD_CHAT_TYPE,
   VOCAB_CHAT_TYPE
 } from '~/constants/defaultValues';
 import { mobileMaxWidth } from '~/constants/css';
 import { useAppContext } from '~/contexts';
-import {
-  buildTradeSearchParams,
-  parseTradeSearchParams
-} from '~/containers/Explore/Trade/queryParams';
+import { parseTradeSearchParams } from '~/containers/Explore/Trade/queryParams';
 import { useTradeItemRoute } from '~/containers/Explore/Trade/useTradeItemRoute';
 
 export default function ChatTrade() {
   const navigate = useNavigate();
-  const [searchParams, setSearchParams] = useSearchParams();
-  const { openItemSlug, onOpenItemChange } = useTradeItemRoute();
+  const [searchParams] = useSearchParams();
+  const { openItemSlug, onOpenItemChange, onTradeRouteChange } =
+    useTradeItemRoute();
   const onSetCollectType = useAppContext(
     (v) => v.user.actions.onSetCollectType
   );
@@ -28,17 +24,6 @@ export default function ChatTrade() {
   const { tab, category } = useMemo(
     () => parseTradeSearchParams(searchParams),
     [searchParams]
-  );
-
-  const handleRouteStateChange = useCallback(
-    (next: TradeRouteState) => {
-      const nextParams = buildTradeSearchParams({
-        tab: next.tab,
-        category: next.category
-      });
-      setSearchParams(nextParams, { replace: true });
-    },
-    [setSearchParams]
   );
 
   return (
@@ -98,7 +83,7 @@ export default function ChatTrade() {
           isActive
           initialTab={tab}
           initialAuctionCategory={category}
-          onRouteStateChange={handleRouteStateChange}
+          onRouteStateChange={onTradeRouteChange}
           openItemSlug={openItemSlug}
           onOpenItemChange={onOpenItemChange}
         />

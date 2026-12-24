@@ -8,12 +8,13 @@ import type { TradeMarketSummaryPayload } from '~/components/Satchel/types';
 import { useAppContext, useKeyContext } from '~/contexts';
 import { reportFeatureHealth } from '~/helpers/featureHealthBeacon';
 import DiscoverMarketReport from '../Discover/DiscoverMarketReport';
-import { buildTradeSearchParams, parseTradeSearchParams } from './queryParams';
+import { parseTradeSearchParams } from './queryParams';
 import { useTradeItemRoute } from './useTradeItemRoute';
 
 export default function Trade() {
-  const [searchParams, setSearchParams] = useSearchParams();
-  const { openItemSlug, onOpenItemChange } = useTradeItemRoute();
+  const [searchParams] = useSearchParams();
+  const { openItemSlug, onOpenItemChange, onTradeRouteChange } =
+    useTradeItemRoute();
   const userId = useKeyContext((v) => v.myState.userId);
   const loadTradeMarketSummary = useAppContext(
     (v) => v.requestHelpers.loadTradeMarketSummary
@@ -70,13 +71,9 @@ export default function Trade() {
           attemptKey: `trade_cat:${next.category}:${Date.now()}`
         });
       }
-      const nextParams = buildTradeSearchParams({
-        tab: next.tab,
-        category: next.category
-      });
-      setSearchParams(nextParams, { replace: true });
+      onTradeRouteChange(next);
     },
-    [tab, category, setSearchParams]
+    [tab, category, onTradeRouteChange]
   );
 
   return (

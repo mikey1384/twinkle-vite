@@ -212,7 +212,7 @@ export default function ProjectSharesAuctionTab({
   const [actionError, setActionError] = useState('');
   const [busyKey, setBusyKey] = useState('');
   const feedbackRef = useRef<HTMLDivElement>(null);
-  useRevealOnChange(feedbackRef, actionError || notice);
+  useRevealOnChange(feedbackRef, actionError || notice || loadError);
 
   // List My Shares modal state
   const [listModalOpen, setListModalOpen] = useState(false);

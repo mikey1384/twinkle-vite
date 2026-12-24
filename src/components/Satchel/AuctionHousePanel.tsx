@@ -478,10 +478,6 @@ export default function AuctionHousePanel({
   const bookSeqRef = useRef(0);
   const cardsReqSeqRef = useRef(0);
   const cardsLoadMoreInFlightRef = useRef(false);
-  const buyingRef = useRef(false);
-  const listingRef = useRef(false);
-  const biddingRef = useRef(false);
-  const instantSellingRef = useRef(false);
   // Materials Order Book state
   const [bookData, setBookData] =
     useState<AuctionHouseCommoditiesPayload | null>(null);
@@ -494,6 +490,14 @@ export default function AuctionHousePanel({
     null
   );
   const [settledNote, setSettledNote] = useState('');
+  const [awayError, setAwayError] = useState('');
+  const [ordersFailed, setOrdersFailed] = useState(false);
+  const refreshingRef = useRef(false);
+  // One trade or cancel at a time, whichever button started it.
+  const tradeRef = useRef(false);
+  const awayRef = useRef<HTMLDivElement>(null);
+  const rarityRowRef = useRef<HTMLDivElement>(null);
+  useRevealOnChange(awayRef, awayError || settledNote);
   const [openFolds, setOpenFolds] = useState(readOpenFolds);
   const [raritiesShown, setRaritiesShown] = useState(false);
   const [cancellingKey, setCancellingKey] = useState('');
@@ -586,38 +590,59 @@ export default function AuctionHousePanel({
   }, [loadAuctionHouseCommodities]);
   const bookLoading = !bookData && !bookError;
 
-  const settleRef = useRef({ applyCoins, onMutated });
+  // Everything on screen belongs to one member.
   useEffect(() => {
-    settleRef.current = { applyCoins, onMutated };
+    setMyActivity(null);
+    setOrdersFailed(false);
+    setReceipt(null);
+    setActionError('');
+    setSettledNote('');
+    setAwayError('');
+    setBookData(null);
+  }, [userId]);
+
+  const settleRef = useRef({ onSetUserState, onMutated });
+  useEffect(() => {
+    settleRef.current = { onSetUserState, onMutated };
   });
   const refreshMyOrders = useCallback(async () => {
+    if (!userId) return true;
     const seq = ++myOrdersSeqRef.current;
     try {
       const settled = await loadSettledTradeActivity({
         readActivity: loadMyAuctionHouseActivity,
         reclaim: reclaimAuctionHouseBuyOrders,
-        applyCoins: (coins) => settleRef.current.applyCoins(coins),
+        applyCoins: (coins) => {
+          if (typeof coins !== 'number') return;
+          settleRef.current.onSetUserState({
+            userId,
+            newState: { twinkleCoins: coins }
+          });
+        },
         isCurrent: () => seq === myOrdersSeqRef.current
       });
-      if (!settled || seq !== myOrdersSeqRef.current) return;
+      if (!settled || seq !== myOrdersSeqRef.current) return false;
       setMyActivity(settled.activity);
+      setOrdersFailed(false);
       const note = describeSettledTrades(settled);
       if (note) setSettledNote(note);
       if (settled.reclaimedItems.length > 0) {
         await settleRef.current.onMutated();
       }
+      return true;
     } catch {
-      // My Trades & Bids reports its own errors; trading here still works.
+      if (seq === myOrdersSeqRef.current) setOrdersFailed(true);
+      return false;
     }
-  }, [loadMyAuctionHouseActivity, reclaimAuctionHouseBuyOrders]);
+  }, [userId, loadMyAuctionHouseActivity, reclaimAuctionHouseBuyOrders]);
 
   const refreshMarket = useCallback(
     async (requireFresh = false) => {
-      const [refreshed] = await Promise.all([
+      const [pricesOk, ordersOk] = await Promise.all([
         refreshCommodities(requireFresh),
         refreshMyOrders()
       ]);
-      return refreshed;
+      return pricesOk && ordersOk;
     },
     [refreshCommodities, refreshMyOrders]
   );
@@ -629,6 +654,7 @@ export default function AuctionHousePanel({
     function handleVisible() {
       if (
         document.visibilityState === 'visible' &&
+        !refreshingRef.current &&
         Date.now() - lastRefreshedAtRef.current > 20_000
       ) {
         void refreshMarket();
@@ -638,6 +664,7 @@ export default function AuctionHousePanel({
     return () => {
       document.removeEventListener('visibilitychange', handleVisible);
       myOrdersSeqRef.current++;
+      bookSeqRef.current++;
     };
   }, [category, refreshMarket]);
 
@@ -755,6 +782,8 @@ export default function AuctionHousePanel({
   // Back, Forward and links change the open material from outside.
   useEffect(() => {
     if (openItemSlug) setSelectedSlug(openItemSlug);
+    setReceipt(null);
+    setActionError('');
   }, [openItemSlug]);
 
   // The page restores its own scroll per URL. A chat pane or modal scrolls by
@@ -835,7 +864,52 @@ export default function AuctionHousePanel({
   const askOffer = quotedBid?.itemSlug === selectionSlug
     ? quotedBid
     : null;
-  const bidBlocked = bidding || buying || !!askOffer || bookLoading || bookStale || !!bookError;
+  // No trade starts while another runs or while prices may be out of date.
+  const tradeBlocked =
+    bidding ||
+    buying ||
+    listing ||
+    instantSelling ||
+    !!cancellingKey ||
+    bookLoading ||
+    bookStale ||
+    !!bookError;
+  const bidBlocked = tradeBlocked || !!askOffer;
+
+  // What the member is looking at when a slow answer finally arrives.
+  const viewRef = useRef<{ userId?: number; slug?: string; shown: boolean }>({
+    shown: false
+  });
+  useLayoutEffect(() => {
+    viewRef.current = {
+      userId,
+      slug: selectionSlug,
+      shown: category === 'materials' && (!isPhoneLayout() || !!openItemSlug)
+    };
+  });
+  function isViewing(slug: string) {
+    const view = viewRef.current;
+    return view.shown && view.slug === slug && view.userId === userId;
+  }
+  // The result shows on the material it belongs to. If the member has moved
+  // on, it goes to the banner instead of landing on another material's form.
+  function showReceipt(slug: string, next: TradeReceiptInfo) {
+    if (viewRef.current.userId !== userId) return;
+    if (isViewing(slug)) setReceipt(next);
+    else setSettledNote(`${next.title}: ${next.message}`);
+  }
+  function showError(slug: string, name: string, message: string) {
+    if (viewRef.current.userId !== userId) return;
+    if (isViewing(slug)) setActionError(message);
+    else setAwayError(`${name}: ${message}`);
+  }
+  // No clear answer means the trade may have happened. Say so before a retry.
+  function describeFailure(err: any, refused: boolean, fallback: string) {
+    const message = err?.message || err?.response?.data?.error || fallback;
+    return refused
+      ? message
+      : `${message} We can’t tell if it went through. Check your balance and My Trades before trying again.`;
+  }
 
   const [showAllDepth, setShowAllDepth] = useState(false);
 
@@ -970,6 +1044,14 @@ export default function AuctionHousePanel({
   useEffect(() => {
     const slug = selectedCommodity?.itemSlug || null;
     if (!slug || bidPrefillSlugRef.current === slug) return;
+    // With an offer of ours on the book, wait to learn which offers aren't.
+    if (
+      !myActivity &&
+      !ordersFailed &&
+      selectedCommodity?.buyOrderLevels?.some((level) => level.hasMine)
+    ) {
+      return;
+    }
     bidPrefillSlugRef.current = slug;
     setBidQty(1);
     const ask = selectedCommodity?.lowestUnitPrice ?? null;
@@ -984,7 +1066,7 @@ export default function AuctionHousePanel({
       suggested = ask - 1;
     }
     setBidUnitPrice(suggested != null && suggested >= 1 ? String(suggested) : '');
-  }, [selectedCommodity, rivalBidPrice]);
+  }, [selectedCommodity, rivalBidPrice, myActivity, ordersFailed]);
 
   const instantLevels = useMemo(
     () => (selectedCommodity ? instantSellLevelsFor(selectedCommodity) : []),
@@ -1014,7 +1096,7 @@ export default function AuctionHousePanel({
 
   async function handlePostBuyOrder(e: React.FormEvent) {
     e.preventDefault();
-    if (!userId || !selectedCommodity || biddingRef.current || bidBlocked || buyingRef.current) return;
+    if (!userId || !selectedCommodity || bidBlocked || tradeRef.current) return;
     const escrow = bidEscrow;
     if (escrow.problem) {
       setActionError(
@@ -1037,7 +1119,8 @@ export default function AuctionHousePanel({
       return;
     }
     const slug = selectedCommodity.itemSlug;
-    biddingRef.current = true;
+    const name = selectedCommodity.name;
+    tradeRef.current = true;
     setBidding(true);
     setActionError('');
     setReceipt(null);
@@ -1055,40 +1138,43 @@ export default function AuctionHousePanel({
       applyCoins(result?.coins);
       if (!result?.duplicate) trackEvent('trade_action', { action: 'bid' });
       const order = result?.order;
-      setReceipt({
+      showReceipt(slug, {
         title: 'Buy order posted',
         message: result?.duplicate
           ? 'That buy order is already posted.'
           : `${addCommasToNumber(
               order?.qtyTotal ?? escrow.quantity
-            )}× ${selectedCommodity.name} at ${addCommasToNumber(
+            )}× ${name} at ${addCommasToNumber(
               order?.unitPrice ?? escrow.unitPrice
             )} Coins each. ${addCommasToNumber(
               order?.escrowedCoins ?? escrow.totalCoins
             )} Coins are held until it fills, you cancel, or it expires.`
       });
-      setBidQty(1);
+      if (isViewing(slug)) setBidQty(1);
       await refreshMarket();
     } catch (err: any) {
       const offer = readAskAvailable(err);
-      request.reject(err);
-      if (attempt !== bidAttempt.current) return;
+      const refused = request.reject(err);
       if (offer && offer.itemSlug === slug) {
+        if (attempt !== bidAttempt.current) return;
         setQuotedBid({ ...offer, attempt, requestedQuantity: escrow.quantity });
         return;
       }
-      setActionError(
-        err?.message || 'Could not post that buy order right now. Please try again.'
+      showError(
+        slug,
+        name,
+        describeFailure(err, refused, 'Could not post that buy order.')
       );
+      if (!refused) await refreshMarket();
     } finally {
-      biddingRef.current = false;
+      tradeRef.current = false;
       setBidding(false);
     }
   }
 
   async function handleBuyAskOffer() {
     const offer = askOffer;
-    if (!userId || !offer || offer.attempt !== bidAttempt.current || buyingRef.current || buying) return;
+    if (!userId || !offer || offer.attempt !== bidAttempt.current || tradeRef.current || tradeBlocked) return;
     if (twinkleCoins < offer.maxTotalCoins) {
       setActionError(
         `You need ${addCommasToNumber(
@@ -1097,7 +1183,7 @@ export default function AuctionHousePanel({
       );
       return;
     }
-    buyingRef.current = true;
+    tradeRef.current = true;
     setBuying(true);
     setActionError('');
     setReceipt(null);
@@ -1119,7 +1205,7 @@ export default function AuctionHousePanel({
         clearBidQuote();
         if (remaining > 0) setBidQty(remaining);
       }
-      setReceipt({
+      showReceipt(offer.itemSlug, {
         title: 'Purchase complete',
         message: `Bought ${bought}× ${result?.itemName || ''} for ${addCommasToNumber(
           Number(result?.totalCoinsPaid) || 0
@@ -1131,20 +1217,22 @@ export default function AuctionHousePanel({
       });
       await Promise.allSettled([refreshMarket(true), onMutated()]);
     } catch (err: any) {
-      request.reject(err);
-      clearBidQuote();
-      setActionError(
-        err?.message || 'Could not complete this purchase. Check the refreshed prices.'
+      const refused = request.reject(err);
+      if (offer.attempt === bidAttempt.current) clearBidQuote();
+      showError(
+        offer.itemSlug,
+        'Purchase',
+        describeFailure(err, refused, 'Could not complete this purchase.')
       );
-      await refreshMarket(true);
+      await Promise.allSettled([refreshMarket(true), onMutated()]);
     } finally {
-      buyingRef.current = false;
+      tradeRef.current = false;
       setBuying(false);
     }
   }
 
   async function handleInstantSell() {
-    if (!userId || !selectedCommodity || instantSellingRef.current || instantSelling) {
+    if (!userId || !selectedCommodity || tradeRef.current || tradeBlocked) {
       return;
     }
     const quote = instantQuote;
@@ -1157,7 +1245,7 @@ export default function AuctionHousePanel({
     }
     const slug = selectedCommodity.itemSlug;
     const itemName = selectedCommodity.name;
-    instantSellingRef.current = true;
+    tradeRef.current = true;
     setInstantSelling(true);
     setActionError('');
     setReceipt(null);
@@ -1177,7 +1265,7 @@ export default function AuctionHousePanel({
         trackEvent('trade_action', { action: 'instant_sell' });
       }
       const leftover = Math.max(0, instantQty - filled);
-      setReceipt({
+      showReceipt(slug, {
         title: 'Sold',
         message: `Sold ${filled}× ${itemName} instantly for ${addCommasToNumber(
           Number(result?.totalCoinsEarned) || 0
@@ -1185,18 +1273,20 @@ export default function AuctionHousePanel({
           leftover > 0 ? ` The other ${leftover} stayed in your Satchel.` : ''
         }`
       });
-      setInstantQty(1);
+      if (isViewing(slug)) setInstantQty(1);
       await Promise.all([refreshMarket(), onMutated()]);
     } catch (err: any) {
-      request.reject(err);
-      setActionError(
+      const refused = request.reject(err);
+      showError(
+        slug,
+        itemName,
         err?.code === 'NO_MATCHING_BIDS'
           ? 'Those buy offers were just filled or changed. Prices are refreshed — take another look.'
-          : err?.message || 'Instant Sell could not complete. Please try again.'
+          : describeFailure(err, refused, 'Instant Sell could not complete.')
       );
-      await refreshMarket();
+      await Promise.allSettled([refreshMarket(), onMutated()]);
     } finally {
-      instantSellingRef.current = false;
+      tradeRef.current = false;
       setInstantSelling(false);
     }
   }
@@ -1247,35 +1337,43 @@ export default function AuctionHousePanel({
   }
 
   async function handleManualRefresh() {
-    if (refreshState === 'busy') return;
+    if (refreshingRef.current) return;
+    refreshingRef.current = true;
     setRefreshState('busy');
     materialPriceHistory.refresh();
     const refreshed = await refreshMarket();
+    refreshingRef.current = false;
     setRefreshState(refreshed ? 'done' : 'idle');
   }
 
   async function cancelMyOrder(
     key: string,
+    slug: string,
+    name: string,
     cancel: () => Promise<TradeReceiptInfo>
   ) {
-    if (cancellingKey) return;
+    if (tradeRef.current) return;
+    tradeRef.current = true;
     setCancellingKey(key);
     setActionError('');
-    setReceipt(null);
     try {
-      setReceipt(await cancel());
+      showReceipt(slug, await cancel());
       await Promise.all([refreshMarket(), onMutated()]);
     } catch (err: any) {
-      setActionError(
+      showError(
+        slug,
+        name,
         err?.message || 'Could not cancel that order right now. Please try again.'
       );
+      await refreshMarket();
     } finally {
+      tradeRef.current = false;
       setCancellingKey('');
     }
   }
 
   function handleCancelBuyOrder(order: AuctionHouseBuyOrder) {
-    void cancelMyOrder(`buy:${order.id}`, async () => {
+    void cancelMyOrder(`buy:${order.id}`, order.itemSlug, 'Buy order', async () => {
       const res = await cancelAuctionHouseBuyOrder(order.id);
       applyCoins(res?.coins);
       const refunded = Number(res?.refundedCoins) || 0;
@@ -1290,7 +1388,7 @@ export default function AuctionHousePanel({
   }
 
   function handleCancelListing(listing: AuctionHouseListing) {
-    void cancelMyOrder(`sell:${listing.id}`, async () => {
+    void cancelMyOrder(`sell:${listing.id}`, listing.itemSlug, 'Listing', async () => {
       const res = await cancelAuctionHouseListing(listing.id);
       const returned = Number(res?.returnedQuantity) || 0;
       return {
@@ -1305,13 +1403,15 @@ export default function AuctionHousePanel({
 
   function selectCommodity(slug: string) {
     setSelectedSlug(slug);
+    setSettledNote('');
+    setAwayError('');
     setBuyQty(1);
     setActionError('');
     setReceipt(null);
     clearBidQuote();
     setBuyMode('now');
     setSellMode('now');
-    if (isPhoneLayout()) setOpenItem(slug);
+    if (isPhoneLayout() || openItemSlug) setOpenItem(slug);
   }
 
   function switchPanelMode(next: 'buy' | 'sell') {
@@ -1323,7 +1423,8 @@ export default function AuctionHousePanel({
   }
 
   async function handleBuy(qtyOverride?: number) {
-    if (!userId || !selectedCommodity || buyingRef.current || buying) return;
+    if (!userId || !selectedCommodity || tradeRef.current || tradeBlocked) return;
+    const { itemSlug: slug, name } = selectedCommodity;
     const qty = qtyOverride ?? buyQty;
     const quote =
       qtyOverride != null
@@ -1339,7 +1440,7 @@ export default function AuctionHousePanel({
       return;
     }
     if (qtyOverride != null) setBuyQty(qty);
-    buyingRef.current = true;
+    tradeRef.current = true;
     setBuying(true);
     setActionError('');
     setReceipt(null);
@@ -1354,7 +1455,7 @@ export default function AuctionHousePanel({
       request.settle();
       applyCoins(result?.coins);
       if (result.quantityBought > 0) trackEvent('trade_action', {action:'buy'});
-      setReceipt({
+      showReceipt(slug, {
         title: 'Purchase complete',
         message: `Bought ${result.quantityBought}× ${result.itemName} for ${addCommasToNumber(
           result.totalCoinsPaid
@@ -1362,22 +1463,23 @@ export default function AuctionHousePanel({
       });
       await Promise.all([refreshMarket(), onMutated()]);
     } catch (err: any) {
-      request.reject(err);
-      setActionError(
-        err?.message ||
-          err?.response?.data?.error ||
-          'Purchase could not complete. Refreshing prices now.'
+      const refused = request.reject(err);
+      showError(
+        slug,
+        name,
+        describeFailure(err, refused, 'Purchase could not complete.')
       );
-      await refreshMarket();
+      await Promise.allSettled([refreshMarket(), onMutated()]);
     } finally {
-      buyingRef.current = false;
+      tradeRef.current = false;
       setBuying(false);
     }
   }
 
   async function handleCreateListing(e: React.FormEvent) {
     e.preventDefault();
-    if (!userId || !selectedCommodity || listingRef.current || listing) return;
+    if (!userId || !selectedCommodity || tradeRef.current || tradeBlocked) return;
+    const { itemSlug: slug, name } = selectedCommodity;
     if (
       sellQty < 1 ||
       sellQty > maxSellableQty ||
@@ -1387,7 +1489,7 @@ export default function AuctionHousePanel({
       setActionError('Enter a valid quantity and price per item.');
       return;
     }
-    listingRef.current = true;
+    tradeRef.current = true;
     setListing(true);
     setActionError('');
     setReceipt(null);
@@ -1403,24 +1505,25 @@ export default function AuctionHousePanel({
       if (result.listing?.quantityTotal > 0) {
         trackEvent('trade_action', { action: 'list' });
       }
-      setReceipt({
+      showReceipt(slug, {
         title: 'Listed for sale',
         message: `Listed ${result.listing.quantityTotal}× ${result.listing.itemName} at ${addCommasToNumber(
           result.listing.unitPriceCoins
         )} Coins each for ${bookData?.listingDurationHours ?? 48}h.`
       });
-      setSellQty(1);
+      if (isViewing(slug)) setSellQty(1);
       // Owned counts and the order book come back from the server.
       await Promise.all([refreshMarket(), onMutated()]);
     } catch (err: any) {
-      request.reject(err);
-      setActionError(
-        err?.message ||
-          err?.response?.data?.error ||
-          'Could not list that material right now. Please try again.'
+      const refused = request.reject(err);
+      showError(
+        slug,
+        name,
+        describeFailure(err, refused, 'Could not list that material.')
       );
+      if (!refused) await Promise.allSettled([refreshMarket(), onMutated()]);
     } finally {
-      listingRef.current = false;
+      tradeRef.current = false;
       setListing(false);
     }
   }
@@ -1490,6 +1593,13 @@ export default function AuctionHousePanel({
       size="sm"
       className={cx(themeOutlineBtnCls, refreshBtnCls)}
       disabled={refreshState === 'busy'}
+      aria-label={
+        refreshState === 'busy'
+          ? 'Refreshing'
+          : refreshState === 'done'
+            ? 'Up to date'
+            : 'Refresh'
+      }
       onClick={() => void handleManualRefresh()}
     >
       <Icon
@@ -1502,12 +1612,15 @@ export default function AuctionHousePanel({
         }
         spin={refreshState === 'busy'}
       />
-      <span aria-live="polite">
+      <span>
         {refreshState === 'busy'
           ? 'Refreshing'
           : refreshState === 'done'
             ? 'Up to date'
             : 'Refresh'}
+      </span>
+      <span className={srOnlyCls} role="status">
+        {refreshState === 'done' ? 'Prices are up to date' : ''}
       </span>
     </Button>
   );
@@ -1602,10 +1715,19 @@ export default function AuctionHousePanel({
         </FilterBar>
       </div>
 
-      {category === 'materials' && settledNote && (
-        <div className={successBannerCls}>
-          <Icon icon="circle-check" />
-          <span>{settledNote}</span>
+      {category === 'materials' && (settledNote || awayError) && (
+        <div ref={awayRef} className={awayFeedbackCls}>
+          {awayError && (
+            <div className={errorBannerCls} role="alert">
+              <span>{awayError}</span>
+            </div>
+          )}
+          {settledNote && (
+            <div className={successBannerCls} role="status">
+              <Icon icon="circle-check" />
+              <span>{settledNote}</span>
+            </div>
+          )}
         </div>
       )}
 
@@ -1654,6 +1776,8 @@ export default function AuctionHousePanel({
             </div>
             <div className={cx(toolbarCls, 'ah-list-part')}>
               <div
+                ref={rarityRowRef}
+                tabIndex={-1}
                 className={rarityRowCls}
                 data-rarities={
                   raritiesShown || !['all', 'in_bag'].includes(rarityFilter)
@@ -1692,7 +1816,11 @@ export default function AuctionHousePanel({
                   tone="flat"
                   uppercase={false}
                   className={cx(filterChipBtnCls, 'rarity-more')}
-                  onClick={() => setRaritiesShown(true)}
+                  aria-expanded={false}
+                  onClick={() => {
+                    setRaritiesShown(true);
+                    rarityRowRef.current?.focus({ preventScroll: true });
+                  }}
                 >
                   Rarity
                 </Button>
@@ -2004,6 +2132,7 @@ export default function AuctionHousePanel({
                           ref={actionCardRef}
                           className={actionCardCls}
                           data-testid="ah-action-card"
+                          tabIndex={-1}
                           aria-label={`Trade ${selectedCommodity.name}`}
                         >
                           <FilterBar
@@ -2063,7 +2192,12 @@ export default function AuctionHousePanel({
                             <TradeReceipt
                               receipt={receipt}
                               coins={twinkleCoins}
-                              onDone={() => setReceipt(null)}
+                              onDone={() => {
+                                setReceipt(null);
+                                actionCardRef.current?.focus({
+                                  preventScroll: true
+                                });
+                              }}
                               onOpenMyTrades={onOpenMyTrades}
                             />
                           )}
@@ -2170,7 +2304,7 @@ export default function AuctionHousePanel({
                                     type="button"
                                     className={instantSellBtnCls}
                                     disabled={
-                                      instantSelling ||
+                                      tradeBlocked ||
                                       instantQuote.fillableQuantity !==
                                         instantQty ||
                                       instantQuote.totalCoins <= 0
@@ -2416,7 +2550,7 @@ export default function AuctionHousePanel({
                                     type="submit"
                                     className={fullPrimaryBtnCls}
                                     disabled={
-                                      listing ||
+                                      tradeBlocked ||
                                       sellQty < 1 ||
                                       sellQty > maxSellableQty ||
                                       parsedSellUnitPrice < 1
@@ -2535,7 +2669,11 @@ export default function AuctionHousePanel({
                                   <p className={quietHelperCls}>
                                     {maxBuyableFromBook <= 0 ? (
                                       <>
-                                        <strong>Nobody is selling this right now.</strong>{' '}
+                                        <strong>
+                                          {selectedCommodity.myListedQuantity > 0
+                                            ? 'Only you are selling this right now.'
+                                            : 'Nobody is selling this right now.'}
+                                        </strong>{' '}
                                         Post a buy order: you set Coins aside, and when
                                         someone sells to you, the{' '}
                                         {selectedCommodity.name} goes to your
@@ -2697,8 +2835,9 @@ export default function AuctionHousePanel({
                                       </span>
                                     </div>
                                     <p className="sum-caption">
-                                      No fee. Unused Coins come back if you cancel
-                                      or time runs out.
+                                      No fee. Unused Coins come back if you cancel.
+                                      If time runs out, you get them back when
+                                      you next open Trade.
                                     </p>
                                   </div>
 
@@ -2710,6 +2849,7 @@ export default function AuctionHousePanel({
                                   ) &&
                                     parsedBidUnitPrice >
                                       (rivalBidPrice ?? 0) + 1 &&
+                                    twinkleCoins >= bidEscrow.totalCoins &&
                                     materialMedianPrice && (
                                       <div
                                         className={warnInlineCls}
@@ -2941,7 +3081,7 @@ export default function AuctionHousePanel({
                                       className={fullPrimaryBtnCls}
                                       data-testid="ah-primary-buy-cta"
                                       disabled={
-                                        buying ||
+                                        tradeBlocked ||
                                         insufficientCoins ||
                                         buyQuote.filledQuantity !== buyQty ||
                                         buyQuote.totalCoins <= 0
@@ -2978,10 +3118,17 @@ export default function AuctionHousePanel({
                             <div className="ah-item-bar">{staleBookBanner}</div>
                           )}
 
+                          {ordersFailed && (
+                            <p className={quietMarketNoteCls} role="status">
+                              Your open orders didn’t load. Tap Refresh to try
+                              again.
+                            </p>
+                          )}
                           <MyItemOrders
                             buyOrders={myBuyOrders}
                             listings={myListings}
                             cancellingKey={cancellingKey}
+                            disabled={tradeBlocked && !bookError}
                             onCancelBuyOrder={handleCancelBuyOrder}
                             onCancelListing={handleCancelListing}
                           />
@@ -3028,7 +3175,7 @@ export default function AuctionHousePanel({
                                       : 'vs. your Satchel'
                                   }
                                   maxBuyable={maxBuyableFromBook}
-                                  buyBusy={buying}
+                                  buyBusy={tradeBlocked}
                                   quoteCoinsForQty={quoteCoinsForQty}
                                   onBuyToComplete={(qty) => void handleBuy(qty)}
                                 />
@@ -3108,7 +3255,16 @@ export default function AuctionHousePanel({
                                     {materialRangeText && (
                                       <>
                                         <span aria-hidden="true">·</span>
-                                        <span>most sell for {materialRangeText}</span>
+                                        <span>often sells for {materialRangeText}</span>
+                                      </>
+                                    )}
+                                    {lastSoldPrice != null && (
+                                      <>
+                                        <span aria-hidden="true">·</span>
+                                        <span>
+                                          last sold for{' '}
+                                          {addCommasToNumber(lastSoldPrice)}
+                                        </span>
                                       </>
                                     )}
                                     <span aria-hidden="true">·</span>
@@ -3193,11 +3349,22 @@ export default function AuctionHousePanel({
                           </TradeFold>
                           <TradeFold
                             title="Buyers and sellers"
-                            summary={`${addCommasToNumber(
-                              selectedCommodity.totalBuyOrderQty ?? 0
-                            )} wanted · ${addCommasToNumber(
-                              selectedCommodity.totalAvailable
-                            )} for sale`}
+                            summary={
+                              [
+                                selectedCommodity.totalBuyOrderQty
+                                  ? `${addCommasToNumber(
+                                      selectedCommodity.totalBuyOrderQty
+                                    )} wanted`
+                                  : '',
+                                selectedCommodity.totalAvailable
+                                  ? `${addCommasToNumber(
+                                      selectedCommodity.totalAvailable
+                                    )} for sale`
+                                  : ''
+                              ]
+                                .filter(Boolean)
+                                .join(' · ') || 'None yet'
+                            }
                             open={!!openFolds.orders}
                             onToggle={() => toggleFold('orders')}
                           >
@@ -3322,7 +3489,11 @@ export default function AuctionHousePanel({
                         {/* Section 4: Merged Item Info Footer (Zero Duplication) */}
                         {showFooter && (
                           <TradeFold
-                            title="Where to find it"
+                            title={
+                              dropSources.length > 0
+                                ? 'Where to find it'
+                                : 'About this item'
+                            }
                             open={!!openFolds.info}
                             onToggle={() => toggleFold('info')}
                           >
@@ -4031,6 +4202,7 @@ const toolbarCls = css`
 `;
 
 const rarityRowCls = css`
+  outline: none;
   .rarity-more {
     display: none;
   }
@@ -4440,6 +4612,7 @@ const marketSnapshotStripCls = css`
 `;
 
 const actionCardCls = css`
+  outline: none;
   scroll-margin-top: 76px;
   display: flex;
   flex-direction: column;
@@ -4630,6 +4803,10 @@ const historyWindowPillCls = css`
   &:hover {
     color: #0f172a;
   }
+  @media (max-width: ${PHONE_LAYOUT_MAX_WIDTH}px) {
+    min-height: 44px;
+    min-width: 48px;
+  }
 `;
 
 const historyWindowPillActiveCls = css`
@@ -4675,6 +4852,10 @@ const historyUseMedianBtnCls = css`
     background: var(--tw-accent, var(--ah-accent, #418ceb));
     border-color: var(--tw-accent, var(--ah-accent, #418ceb));
     color: var(--tw-accent-fg, var(--ah-accent-fg, #ffffff));
+  }
+  @media (max-width: ${PHONE_LAYOUT_MAX_WIDTH}px) {
+    min-height: 44px;
+    padding: 0 14px;
   }
 `;
 
@@ -4789,6 +4970,11 @@ const buyModeToggleCls = css`
   @media (prefers-reduced-motion: reduce) {
     button {
       transition: none;
+    }
+  }
+  @media (max-width: ${PHONE_LAYOUT_MAX_WIDTH}px) {
+    && button {
+      min-height: 44px;
     }
   }
 `;
@@ -5090,6 +5276,11 @@ const quickQtyRowCls = css`
   align-items: center;
   gap: 6px;
   flex-wrap: wrap;
+  @media (max-width: ${PHONE_LAYOUT_MAX_WIDTH}px) {
+    && button {
+      min-height: 44px;
+    }
+  }
 `;
 
 const warnInlineCls = css`
@@ -5100,6 +5291,22 @@ const warnInlineCls = css`
   color: #92400e;
   font-size: 13px;
   font-weight: 700;
+`;
+
+const awayFeedbackCls = css`
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  scroll-margin: 76px 0 96px;
+`;
+
+const srOnlyCls = css`
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 `;
 
 const successBannerCls = css`
@@ -5359,6 +5566,12 @@ const modeSwitchCls = css`
   && > .nav-section > nav .mode-sub {
     font-weight: 600;
     opacity: 0.8;
+  }
+  /* Too narrow for both: "You own" is already beside the name. */
+  @media (max-width: 359px) {
+    && > .nav-section > nav .mode-sub {
+      display: none;
+    }
   }
   && > .nav-section > nav.mode-disabled {
     color: #94a3b8;

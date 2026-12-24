@@ -40,8 +40,10 @@ function book() {
   });
 }
 const requestHelpers = {
+  loadForgeState: async () => ({ satchel: { items: [], inkDustBalance: 0 }, recipes: [] }),
+  loadMyListedAICards: async () => ({ cards: [] }), getMyAICardOffers: async () => ({ offers: [] }), getIncomingCardOffers: async () => ({ offers: [] }),
   loadAuctionHouseCommodities: async () => { s.reads++; await wait(); if (s.failReads) throw new Error('Could not reach the market.'); return { commodities: book(), recipes: [], feeRatePercent: 0, listingDurationHours: 48, updatedAt: 1 }; },
-  loadMyAuctionHouseActivity: async () => { await wait(); return { activeListings: [], pastListings: [], recentTrades: [], reclaimedItems: [], buyOrders: structuredClone(s.orders) }; },
+  loadMyAuctionHouseActivity: async () => { const uid = window.userId || 7; await wait(); if (uid !== 7) return { activeListings: [], pastListings: [], recentTrades: [], reclaimedItems: [], buyOrders: [] }; return { ...(s.refund ? { coins: s.refund } : {}), activeListings: [], pastListings: [], recentTrades: [], reclaimedItems: [], buyOrders: structuredClone(s.orders) }; },
   reclaimAuctionHouseBuyOrders: async () => ({}),
   createAuctionHouseBuyOrder: async (a) => {
     s.bids.push(a); await wait();
@@ -50,12 +52,14 @@ const requestHelpers = {
     const order = { id: s.orders.length + 1, itemSlug: a.itemSlug, unitPrice: a.unitPrice, qtyTotal: a.quantity, qtyRemaining: a.quantity, escrowedCoins: a.quantity * a.unitPrice, status: 'active', expiresAt: Math.floor(Date.now() / 1000) + 604800 };
     s.orders.push(order); return { coins: s.coins, order };
   },
-  cancelAuctionHouseBuyOrder: async (id) => { await wait(); const o = s.orders.find((x) => x.id === id); o.status = 'cancelled'; s.coins += o.escrowedCoins; return { coins: s.coins, refundedCoins: o.escrowedCoins }; },
+  instantSellAuctionHouseItem: async (a) => { s.sells.push(a); await wait(); if (s.dropReply) throw new Error('Network error.'); return { coins: s.coins, filledQty: a.quantity, totalCoinsEarned: 32 }; },
+  cancelAuctionHouseBuyOrder: async (id) => { s.cancels.push(id); await wait(); const o = s.orders.find((x) => x.id === id); o.status = 'cancelled'; s.coins += o.escrowedCoins; return { coins: s.coins, refundedCoins: o.escrowedCoins }; },
   loadMarketPriceHistory: async (p) => { const day = 86400; const start = 1797000000; return { assetType: 'material', scope: 'material', requestedWindow: p.window, effectiveWindow: p.window, medianPrice: 15, p25Price: 10, p75Price: 20, saleCount: 106, totalVolumeCoins: 25600, lowSample: false, series: [8, 13, 18, 11, 30, 31].map((m, i) => ({ dayStart: start + i * day * 2, medianPrice: m, minPrice: 5, maxPrice: m + 5, tradeCount: 5, totalQty: 9, volumeCoins: 90 })), recentSales: [], generatedAt: start }; }
 };
-const actions = { onSetUserState: ({ newState }) => { window.coins = newState.twinkleCoins; bump(); } };
+window.switchUser = (id) => { window.userId = id; bump(); };
+const actions = { onSetUserState: ({ userId, newState }) => { if (userId !== (window.userId || 7)) return; window.coins = newState.twinkleCoins; bump(); } };
 export const useAppContext = (f) => f({ user: { actions }, requestHelpers });
-export const useKeyContext = (f) => { useSyncExternalStore((l) => (listeners.add(l), () => listeners.delete(l)), () => version); return f({ myState: { userId: 7, username: 'kid', twinkleCoins: window.coins } }); };
+export const useKeyContext = (f) => { useSyncExternalStore((l) => (listeners.add(l), () => listeners.delete(l)), () => version); return f({ myState: { userId: window.userId || 7, username: 'kid', twinkleCoins: window.coins } }); };
 const blank = (f) => f({ state: { cardObj: {} }, actions: {} });
 export { blank as useChatContext, blank as useViewContext, blank as useNotiContext, blank as useHomeContext, blank as useInputContext, blank as useContentContext, blank as useProfileContext, blank as useMissionContext, blank as useExploreContext, blank as useManagementContext, blank as useBuildContext, blank as useChessContext, blank as useInteractiveContext };
 export const KeyContext = {};
@@ -68,15 +72,21 @@ import { MemoryRouter, useLocation, useNavigate } from 'react-router-dom';
 import { library } from '@fortawesome/fontawesome-svg-core';
 import { faArrowsRotate, faBolt, faChartLine, faCheck, faChevronDown, faChevronLeft, faChevronUp, faCircleCheck, faCubes, faHandshake, faSpinner, faTag } from '@fortawesome/pro-solid-svg-icons';
 import AuctionHousePanel from './src/components/Satchel/AuctionHousePanel';
+import TwinkleTradeWorkspace from './src/components/Satchel/TwinkleTradeWorkspace';
+import { parseTradeSearchParams } from './src/containers/Explore/Trade/queryParams';
 import { useTradeItemRoute } from './src/containers/Explore/Trade/useTradeItemRoute';
 library.add(faArrowsRotate, faBolt, faChartLine, faCheck, faChevronDown, faChevronLeft, faChevronUp, faCircleCheck, faCubes, faHandshake, faSpinner, faTag);
 const noop = () => {};
 const done = async () => {};
 function Page() {
-  const route = useTradeItemRoute();
+  const { onTradeRouteChange, ...route } = useTradeItemRoute();
   const navigate = useNavigate();
   window.goBack = () => navigate(-1);
   window.search = useLocation().search;
+  if (window.wholePage) {
+    const { tab, category } = parseTradeSearchParams(window.search);
+    return <TwinkleTradeWorkspace mode="page" isActive initialTab={tab} initialAuctionCategory={category} onRouteStateChange={onTradeRouteChange} {...route} />;
+  }
   return <AuctionHousePanel category="materials" onChangeCategory={noop} satchelItems={[]} onMutated={done}
     onOpenMyTrades={noop} onInspectCard={noop} onNavigateExternal={noop} {...route} />;
 }
@@ -111,7 +121,7 @@ async function compile() {
   return result.outputFiles[0].text;
 }
 
-async function open(browser, bundle, width, height) {
+async function open(browser, bundle, width, height, wholePage = false) {
   const page = await browser.newPage({ viewport: { width, height } });
   page.setDefaultTimeout(5000);
   page.errors = [];
@@ -123,11 +133,12 @@ async function open(browser, bundle, width, height) {
     const names = ['Ink Dust', 'Parchment Essence', 'Bound Ink Ingot', 'Root-Word Amber', 'Syntax Crystal', 'Rare Spark', 'Elite Prism', 'Solar Relic', 'Boss Lexicon Core', 'Prismatic Lexicon Heart'];
     window.coins = 24741965;
     window.server = {
-      delay: 60, coins: 24741965, reads: 0, bids: [], orders: [], owned: { ink_dust: 69 },
+      delay: 60, coins: 24741965, reads: 0, bids: [], sells: [], cancels: [], orders: [], owned: { ink_dust: 69 },
       rivals: { ink_dust: [{ unitPrice: 32, quantity: 7 }, { unitPrice: 30, quantity: 1 }] },
       items: names.map((name) => ({ itemSlug: name.toLowerCase().replace(/[ -]/g, '_'), name, category: 'reagent', rarity: 'common', iconKey: 'ink_dust' }))
     };
   });
+  await page.evaluate((v) => { window.wholePage = v; }, wholePage);
   await page.addScriptTag({ content: bundle });
   await page.getByRole('button', { name: /^Ink Dust,/ }).waitFor();
   return page;
@@ -253,4 +264,125 @@ test('phone trading: one view at a time, answers where you tapped, no accidental
   assert.equal(await wide.getByRole('button', { name: 'All materials' }).count(), 0);
   assert.equal(await wide.evaluate(() => window.search), '');
   await shot(wide, '4-desktop');
+});
+
+test('slow answers, double taps, old prices and account switches never cause or hide a trade', { timeout: 60000 }, async (t) => {
+  const bundle = await compile();
+  const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH });
+  t.after(() => browser.close());
+  const page = await open(browser, bundle, 390, 760);
+  const server = (patch) => page.evaluate((p) => Object.assign(window.server, p), patch);
+  const calls = (key) => page.evaluate((k) => window.server[k].length, key);
+  const row = page.getByRole('button', { name: /^Ink Dust,/ });
+  const post = page.getByRole('button', { name: /^Post buy order/ });
+  const receipt = page.getByTestId('ah-receipt');
+  const back = page.getByRole('button', { name: 'All materials' });
+
+  // Leaving before the answer arrives: the result still shows, on the list.
+  await row.click();
+  await page.getByRole('button', { name: 'Match top offer (32)' }).waitFor();
+  await server({ delay: 400 });
+  await post.click();
+  await page.evaluate(() => window.goBack());
+  const away = page.getByText(/^Buy order posted: 1× Ink Dust/);
+  await away.waitFor();
+  assert.equal(await onScreen(page, away), true);
+  assert.equal(await calls('bids'), 1);
+
+  // The answer for one material never lands on another.
+  await row.click();
+  await post.click();
+  await back.click();
+  await page.getByRole('button', { name: /^Parchment Essence,/ }).click();
+  await page.waitForTimeout(1000);
+  assert.equal(await receipt.count(), 0);
+  await back.click();
+
+  // Two fast taps on Cancel send one request.
+  await server({ delay: 200 });
+  await row.click();
+  const cancel = page.getByTestId('ah-my-item-orders').getByRole('button', { name: /^Cancel/ }).first();
+  await cancel.waitFor();
+  await cancel.evaluate((b) => { b.click(); b.click(); });
+  await receipt.getByText('Buy order cancelled').waitFor();
+  assert.match(await receipt.innerText(), /33 Coins are back|32 Coins are back/);
+  assert.equal(await calls('cancels'), 1);
+  await page.getByRole('button', { name: 'Done' }).click();
+
+  // While prices could not be refreshed, nothing can be bought or sold.
+  const sell = page.getByRole('button', { name: /^Instant Sell/ });
+  await server({ failReads: true, delay: 20 });
+  await page.getByRole('button', { name: 'Refresh', exact: true }).click();
+  await page.getByText('Could not reach the market.').locator('visible=true').waitFor();
+  assert.equal(await post.isEnabled(), false);
+  await page.getByRole('tab', { name: /^Sell/ }).first().click();
+  assert.equal(await sell.isEnabled(), false);
+  await server({ failReads: false });
+  await page.getByRole('button', { name: 'Retry' }).click();
+  await page.waitForFunction(() => [...document.querySelectorAll('button')].some((b) => /^Instant Sell/.test(b.innerText.trim()) && !b.disabled));
+
+  // No reply is not a "no": say so, and a retry reuses the same request.
+  await server({ dropReply: true });
+  await sell.click();
+  await page.getByText(/We can’t tell if it went through/).waitFor();
+  await page.waitForFunction(() => [...document.querySelectorAll('button')].some((b) => /^Instant Sell/.test(b.innerText.trim()) && !b.disabled));
+  await server({ dropReply: false });
+  await sell.click();
+  await receipt.getByText('Sold', { exact: true }).waitFor();
+  const ids = await page.evaluate(() => window.server.sells.map((x) => x.clientRequestId));
+  assert.equal(ids.length, 2);
+  assert.equal(ids[0], ids[1]);
+
+  // A slow reply for the last account can't touch the new one.
+  await page.getByRole('button', { name: 'Done' }).click();
+  await server({ delay: 300, refund: 999 });
+  await page.getByRole('button', { name: 'Refresh', exact: true }).click();
+  await page.evaluate(() => { window.coins = 50; window.switchUser(8); });
+  await page.waitForTimeout(1200);
+  assert.equal(await page.evaluate(() => window.coins), 50);
+  assert.equal(await page.getByTestId('ah-my-item-orders').count(), 0);
+  assert.deepEqual(page.errors, []);
+});
+
+test('Back retraces Trade one step at a time, with no dead presses', { timeout: 60000 }, async (t) => {
+  const bundle = await compile();
+  const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH });
+  t.after(() => browser.close());
+  const page = await open(browser, bundle, 390, 760, true);
+  const row = page.getByRole('button', { name: /^Ink Dust,/ });
+  const post = page.getByRole('button', { name: /^Post buy order/ });
+  const tab = (name) => page.getByRole('tab', { name }).first();
+  const at = (search) => page.waitForFunction((v) => window.search === v, search);
+
+  await row.click();
+  await at('?item=ink_dust');
+  await tab(/My Trades/).click();
+  await at('?tab=my_trades');
+  await page.waitForTimeout(300);
+  assert.deepEqual(page.errors, []);
+  await tab(/Auction/).click();
+  await at('');
+  await row.waitFor();
+
+  // Each press changes what is on screen.
+  await page.evaluate(() => window.goBack());
+  await at('?item=ink_dust');
+  await post.waitFor();
+  await page.evaluate(() => window.goBack());
+  await at('');
+  await row.waitFor();
+
+  // Back from My Trades returns to the material it was opened from.
+  await row.click();
+  await tab(/My Trades/).click();
+  await at('?tab=my_trades');
+  await page.evaluate(() => window.goBack());
+  await at('?item=ink_dust');
+  await post.waitFor();
+
+  // The Auction House tab on an open material is the way back to the list.
+  await tab(/Auction/).click();
+  await at('');
+  await row.waitFor();
+  assert.deepEqual(page.errors, []);
 });

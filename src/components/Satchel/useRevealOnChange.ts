@@ -11,7 +11,12 @@ export function useRevealOnChange(
   useEffect(() => {
     if (!signal) return;
     const frame = requestAnimationFrame(() =>
-      ref.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
+      ref.current?.scrollIntoView({
+        behavior: matchMedia('(prefers-reduced-motion: reduce)').matches
+          ? 'auto'
+          : 'smooth',
+        block: 'nearest'
+      })
     );
     return () => cancelAnimationFrame(frame);
   }, [ref, signal]);

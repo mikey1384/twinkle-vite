@@ -11,12 +11,14 @@ export default function MyItemOrders({
   buyOrders,
   listings,
   cancellingKey,
+  disabled,
   onCancelBuyOrder,
   onCancelListing
 }: {
   buyOrders: AuctionHouseBuyOrder[];
   listings: AuctionHouseListing[];
   cancellingKey: string;
+  disabled: boolean;
   onCancelBuyOrder: (order: AuctionHouseBuyOrder) => void;
   onCancelListing: (listing: AuctionHouseListing) => void;
 }) {
@@ -65,7 +67,7 @@ export default function MyItemOrders({
             uppercase={false}
             size="sm"
             loading={cancellingKey === row.key}
-            disabled={!!cancellingKey}
+            disabled={disabled}
             onClick={row.onCancel}
             aria-label={`Cancel: ${row.title}`}
           >

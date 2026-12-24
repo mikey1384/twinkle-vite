@@ -213,8 +213,11 @@ export function beginTradeRequest(
     id,
     settle,
     reject(error: { status?: number } | null) {
+      // A timeout isn't an answer: the trade may have gone through.
       const status = Number(error?.status);
-      if (status >= 400 && status < 500) settle();
+      const refused = status >= 400 && status < 500 && status !== 408;
+      if (refused) settle();
+      return refused;
     }
   };
 }

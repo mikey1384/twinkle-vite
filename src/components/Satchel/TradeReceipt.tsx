@@ -1,4 +1,4 @@
-import React, { useRef } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { css } from '@emotion/css';
 import Button from '~/components/Button';
 import Icon from '~/components/Icon';
@@ -26,9 +26,19 @@ export default function TradeReceipt({
 }) {
   const ref = useRef<HTMLDivElement>(null);
   useRevealOnChange(ref, receipt);
+  // The pressed button is gone; move focus here so the answer is read out.
+  useEffect(() => {
+    ref.current?.focus({ preventScroll: true });
+  }, [receipt]);
   return (
-    <div ref={ref} className={receiptCls} data-testid="ah-receipt">
-      <div className="receipt-copy" role="status">
+    <div
+      ref={ref}
+      className={receiptCls}
+      data-testid="ah-receipt"
+      role="status"
+      tabIndex={-1}
+    >
+      <div className="receipt-copy">
         <strong>
           <Icon icon="circle-check" /> {receipt.title}
         </strong>
@@ -70,6 +80,7 @@ const receiptCls = css`
   border-radius: 10px;
   background: #f0fdf4;
   scroll-margin: 76px 0 96px;
+  outline: none;
   p {
     margin: 0;
     font-size: 14px;

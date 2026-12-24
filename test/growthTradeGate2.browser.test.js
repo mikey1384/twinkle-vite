@@ -163,7 +163,7 @@ test('trade panel retries, quote lifetimes, receipts and campaign card layout', 
     await page.getByRole('button', { name: /^Instant Sell/ }).click();
     await page.locator('[role="tab"][aria-disabled="true"]').filter({ hasText: 'Sell' }).waitFor();
     assert.equal(await page.getByRole('tab', { name: /^Buy/ }).getAttribute('aria-selected'), 'true');
-    assert.match(await page.getByRole('status').innerText(), /Sold 1× Ink instantly for 10 Coins/);
+    assert.match(await page.getByTestId('ah-receipt').innerText(), /Sold 1× Ink instantly for 10 Coins/);
   });
 
   await t.test('paged campaign cards preserve ranking and wrap 60-character labels and titles on a phone', async () => {
