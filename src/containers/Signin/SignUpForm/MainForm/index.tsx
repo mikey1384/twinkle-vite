@@ -190,10 +190,12 @@ export default function MainForm({
   // names Google gave before they said who they are
   useEffect(() => {
     if (!hasFullName) return;
-    if (lastname) {
-      onSetFirstname(joinName(firstname, lastname));
-      onSetLastname('');
-    } else if (!firstname && googleName) onSetFirstname(googleName);
+    // the parts Google gave in English letters are already in the fields
+    const isGoogles =
+      googleName.includes(firstname) && googleName.includes(lastname);
+    if (googleName && isGoogles) onSetFirstname(googleName);
+    else if (lastname) onSetFirstname(joinName(firstname, lastname));
+    if (lastname) onSetLastname('');
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hasFullName]);
 

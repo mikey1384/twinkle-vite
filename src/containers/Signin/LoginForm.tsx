@@ -20,6 +20,10 @@ import type { SessionInterruption } from '~/helpers/sessionInterruption';
 import { cx } from '@emotion/css';
 import { useSaidError, useSignupVoice } from './signupVoice';
 
+const OFFLINE =
+  'Server connection failed. Make sure your internet is connected';
+const OFFLINE_KO = '연결하지 못했습니다. 인터넷 연결을 확인해 주세요.';
+
 export default function LoginForm({
   sessionInterruption,
   username,
@@ -47,10 +51,6 @@ export default function LoginForm({
   const onSetUserState = useAppContext((v) => v.user.actions.onSetUserState);
   // Korean for parents who came from their own page
   const { lang, say } = useSignupVoice();
-  const offline = say(
-    'Server connection failed. Make sure your internet is connected',
-    '연결하지 못했습니다. 인터넷 연결을 확인해 주세요.'
-  );
   const [loggingIn, setLoggingIn] = useState(false);
   const [password, setPassword] = useState('');
   const [errorMessage, setErrorMessage] = useSaidError();
@@ -123,7 +123,9 @@ export default function LoginForm({
         </div>
         {errorMessage && (
           <p role="alert" className={errorClass}>
-            {typeof errorMessage === 'string' ? errorMessage : offline}
+            {typeof errorMessage === 'string'
+              ? errorMessage
+              : say(OFFLINE, OFFLINE_KO)}
           </p>
         )}
         <Button
@@ -190,10 +192,14 @@ export default function LoginForm({
       setAnalyticsUser(data);
       trackEvent('login', { method: 'password' });
     } catch (error: any) {
+      // the request helpers turn a wrong password into a plain string
       setErrorMessage(
-        lang === 'ko' && error?.response?.status
+        getErrorMessage(error, OFFLINE),
+        typeof error === 'string' || error?.status === 401
           ? '아이디와 비밀번호를 확인해 주세요.'
-          : getErrorMessage(error, offline)
+          : error?.isTransportError
+            ? OFFLINE_KO
+            : '로그인하지 못했습니다. 잠시 후 다시 시도해 주세요.'
       );
     } finally {
       setLoggingIn(false);
@@ -236,11 +242,9 @@ export default function LoginForm({
       setErrorMessage(
         getErrorMessage(
           error,
-          say(
-            'Google sign-in failed. Try signing in with your username and password.',
-            'Google로 로그인하지 못했습니다. 아이디와 비밀번호로 로그인해 주세요.'
-          )
-        )
+          'Google sign-in failed. Try signing in with your username and password.'
+        ),
+        'Google로 로그인하지 못했습니다. 아이디와 비밀번호로 로그인해 주세요.'
       );
     } finally {
       setLoggingIn(false);
