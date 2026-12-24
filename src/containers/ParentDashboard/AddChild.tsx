@@ -4,6 +4,10 @@ import type { ParentCopy } from './copy';
 import ChildTools, { type KeptForChild } from './ChildTools';
 import MakeChild from './MakeChild';
 
+// Making a child's account from here waits for a stronger check that the parent
+// agreed (Korean privacy law, under 14): a ticked box alone is not enough.
+const CAN_MAKE_CHILD = false;
+
 export interface ParentLink {
   id: number;
   state: 'child' | 'review' | 'active';
@@ -181,24 +185,26 @@ export default function AddChild({
           </p>
         ))}
         {made ? <MadeNotice t={t} made={made} /> : null}
-        {!making ? (
+        {!making && (CAN_MAKE_CHILD || email) ? (
           <div className="pd-make-offer">
             <b>{t.makeOffer}</b>
-            <button
-              type="button"
-              className="pd-btn pd-btn-soft"
-              ref={openRef}
-              onClick={() => onMaking(true)}
-            >
-              {t.makeOpen}
-            </button>
+            {CAN_MAKE_CHILD ? (
+              <button
+                type="button"
+                className="pd-btn pd-btn-soft"
+                ref={openRef}
+                onClick={() => onMaking(true)}
+              >
+                {t.makeOpen}
+              </button>
+            ) : null}
             {email ? (
               <p className="pd-card-note">{t.addNoAccount(email)}</p>
             ) : null}
           </div>
         ) : null}
       </div>
-      {making ? (
+      {CAN_MAKE_CHILD && making ? (
         <MakeChild
           t={t}
           onCancel={() => {

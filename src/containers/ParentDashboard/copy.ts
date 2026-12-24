@@ -346,7 +346,7 @@ export const PARENT_COPY = {
     addTooManyChildren: 'You can connect up to 5 children. Tell us if you need more.',
     addFailed: 'We couldn’t connect. Please try again in a moment.',
     addNoAccount: (email: string): string =>
-      `A child under 14 can also sign up themselves. If they enter ${email} as their parent’s email, you are connected once you approve.`,
+      `A child under 14 can sign up themselves. If they enter ${email} as their parent’s email, you are connected once you approve.`,
     makeOffer: 'No account yet?',
     makeOpen: 'Make your child’s account',
     makeTitle: 'Make your child’s account',
