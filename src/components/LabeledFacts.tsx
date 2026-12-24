@@ -11,8 +11,8 @@ export default function LabeledFacts({ facts }: { facts: LabeledFact[] }) {
   if (!facts.length) return null;
   return (
     <dl className={factsClass}>
-      {facts.map(({ name, text }) => (
-        <div key={name}>
+      {facts.map(({ name, text }, index) => (
+        <div key={index}>
           <dt>{name}</dt>
           <dd>{text}</dd>
         </div>

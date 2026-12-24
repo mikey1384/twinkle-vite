@@ -12,8 +12,17 @@ import type { SignupReason } from '~/helpers/signupReason';
 
 const ASKS: Record<string, { icon: string; text: string }> = {
   dob: { icon: 'calendar-day', text: 'Birthday check' },
-  mentor: { icon: 'school', text: 'Teacher account' }
+  mentor: { icon: 'school', text: 'Teacher account' },
+  meetup: { icon: 'users', text: 'Meetup check' }
 };
+
+const ANSWERS: Record<string, { icon: string; text: string; muted?: boolean }> =
+  {
+    approved: { icon: 'check', text: 'Approved' },
+    rejected: { icon: 'times', text: 'Rejected', muted: true },
+    // it stopped needing an answer
+    settled: { icon: 'check', text: 'Settled', muted: true }
+  };
 
 export default function Card({
   displayedThemeColor,
@@ -48,7 +57,11 @@ export default function Card({
   );
   const isMine = userId === myId;
   const canDecide = !isMine && (type !== 'dob' || myId === MIKEY_USER_ID);
-  const ask = ASKS[type] || { icon: 'clipboard-check', text: 'Request' };
+  const ask = ASKS[type] || { icon: 'clipboard-check', text: 'Approval' };
+  const shown = ANSWERS[status] || {
+    icon: 'clock',
+    text: canDecide ? 'Waiting for you' : 'Waiting for an answer'
+  };
 
   return (
     <ErrorBoundary componentPath="Chat/Message/ApprovalRequest/Card">
@@ -57,23 +70,8 @@ export default function Card({
         bannerText={isMine ? `Your request: ${ask.text.toLowerCase()}` : ask.text}
         title={username}
         chips={
-          <BuildMessageCardChip
-            icon={
-              status === 'approved'
-                ? 'check'
-                : status === 'rejected'
-                  ? 'times'
-                  : 'clock'
-            }
-            muted={status === 'rejected'}
-          >
-            {status === 'approved'
-              ? 'Approved'
-              : status === 'rejected'
-                ? 'Rejected'
-                : isMine
-                  ? 'Waiting for an answer'
-                  : 'Waiting for you'}
+          <BuildMessageCardChip icon={shown.icon} muted={shown.muted}>
+            {shown.text}
           </BuildMessageCardChip>
         }
         actions={canDecide ? renderActions() : null}
@@ -101,7 +99,16 @@ export default function Card({
       return [birthdateFact(content), ...signupReasonFacts(signupReason)];
     }
     if (type !== 'mentor') return [];
-    const { realName = '', branchName, className } = JSON.parse(content);
+    let teacher: any = null;
+    try {
+      teacher = JSON.parse(content);
+    } catch {
+      // shown as it is, below
+    }
+    if (!teacher || typeof teacher !== 'object') {
+      return [{ name: 'Details', text: String(content) }];
+    }
+    const { realName = '', branchName, className } = teacher;
     return [
       { name: 'Name', text: realName },
       { name: 'Branch', text: branchName || '---' },
@@ -110,6 +117,7 @@ export default function Card({
   }
 
   function renderActions() {
+    if (status === 'settled') return null;
     if (status !== 'pending') {
       return (
         <GameCTAButton
