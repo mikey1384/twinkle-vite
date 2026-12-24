@@ -149,14 +149,6 @@ function Nav({
   const todayStats = useNotiContext((v) => v.state.todayStats);
   const viewerTheme =
     useKeyContext((v) => v.myState.profileTheme) || DEFAULT_PROFILE_THEME;
-  const alertRole = useRoleColor('alert', {
-    fallback: 'gold',
-    themeName: viewerTheme
-  });
-  const alertHue = useMemo(
-    () => alertRole.getColor() || Color.gold(),
-    [alertRole]
-  );
   const { pathname, search } = useLocation();
   const { activeLocation, loadingTarget, pendingTarget, onNavigationStart } =
     useNavigationFeedback();
@@ -190,18 +182,6 @@ function Nav({
   const activeBorder = useMemo(
     () => getFilterColor() || Color.logoBlue(),
     [getFilterColor]
-  );
-  const highlightColor = useMemo(
-    () => (alert ? alertHue : activeColor),
-    [alert, alertHue, activeColor]
-  );
-  const activeUnderlineColor = useMemo(
-    () => (alert ? alertHue : activeBorder),
-    [alert, alertHue, activeBorder]
-  );
-  const hoverUnderlineColor = useMemo(
-    () => (alert ? alertHue : hoverBorder),
-    [alert, alertHue, hoverBorder]
   );
   const targetLocation = getNavigationTargetLocation(to);
   const navigationPending =
@@ -285,6 +265,8 @@ function Nav({
       text-overflow: ellipsis;
       white-space: nowrap;
       min-width: 0;
+      /* room for the tails of y and g */
+      line-height: 1.4;
     }
     ${tabKind === 'pinned'
       ? `a {
@@ -294,25 +276,27 @@ function Nav({
     ${tabKind === 'dynamic'
       ? `.nav-label {
           font-style: italic;
+          /* the last letter leans past its box */
+          padding-right: 0.3rem;
         }`
       : ''}
     > a.active {
-      color: ${highlightColor}!important;
+      color: ${activeColor}!important;
       background: ${Color.white()};
       border-color: var(--ui-border);
       border-bottom: 1px solid ${Color.white()};
       position: relative;
       z-index: 1;
       > svg {
-        color: ${highlightColor}!important;
+        color: ${activeColor}!important;
       }
     }
     > a.pending:not(.active) {
-      color: ${highlightColor}!important;
+      color: ${activeColor}!important;
       background: ${Color.wellGray()};
       border-color: ${Color.borderGray()};
       > svg {
-        color: ${highlightColor}!important;
+        color: ${activeColor}!important;
       }
     }
     > a:focus {
@@ -321,6 +305,11 @@ function Nav({
     > a:focus-visible {
       outline: none;
       background: ${Color.wellGray()};
+    }
+    /* the open tab stays white, so it never looks like a closed one */
+    > a.active:focus-visible {
+      background: ${Color.white()};
+      box-shadow: inset 0 0 0 2px ${hoverBorder};
     }
     @keyframes colorChange {
       0% {
@@ -345,9 +334,9 @@ function Nav({
           &:hover {
             > a:not(.active) {
               background: ${Color.wellGray()};
-              color: ${highlightColor};
+              color: ${activeColor};
               > svg {
-                color: ${highlightColor};
+                color: ${activeColor};
               }
             }
           }
@@ -381,18 +370,18 @@ function Nav({
           -webkit-tap-highlight-color: transparent;
         }
         > a.active {
-          color: ${highlightColor}!important;
+          color: ${activeColor}!important;
           background: transparent !important;
-          border-bottom-color: ${activeUnderlineColor} !important;
+          border-bottom-color: ${activeBorder} !important;
           > svg {
-            color: ${highlightColor}!important;
+            color: ${activeColor}!important;
           }
         }
         > a.pending:not(.active) {
-          color: ${highlightColor}!important;
-          border-bottom-color: ${hoverUnderlineColor};
+          color: ${activeColor}!important;
+          border-bottom-color: ${hoverBorder};
           > svg {
-            color: ${highlightColor}!important;
+            color: ${activeColor}!important;
           }
         }
         > a:focus {
@@ -401,7 +390,7 @@ function Nav({
         > a:focus-visible {
           text-decoration: none;
           outline: none;
-          border-bottom-color: ${hoverUnderlineColor};
+          border-bottom-color: ${hoverBorder};
         }
         @keyframes colorChange {
           0% {
@@ -426,10 +415,10 @@ function Nav({
               &:hover {
                 > a {
                   > svg {
-                    color: ${highlightColor};
+                    color: ${activeColor};
                   }
-                  color: ${highlightColor};
-                  border-bottom-color: ${hoverUnderlineColor};
+                  color: ${activeColor};
+                  border-bottom-color: ${hoverBorder};
                 }
               }
             }`
@@ -451,7 +440,7 @@ function Nav({
           }
           > a.active {
             > svg {
-              color: ${highlightColor};
+              color: ${activeColor};
             }
           }
         }
@@ -464,8 +453,7 @@ function Nav({
         }`}
         style={{
           display: 'flex',
-          alignItems: 'center',
-          ...(alert ? { color: alertHue } : {})
+          alignItems: 'center'
         }}
         onClick={handleNavClick}
         to={to}
@@ -488,7 +476,8 @@ function Nav({
         ) : (
           <TabIcon
             icon={isHome ? 'home' : imgLabel}
-            lit={!!navClassName || !!alert || isDailyTaskAlerted}
+            // colour means "you are here"; the dot alone means something is new
+            lit={!!navClassName || isDailyTaskAlerted}
             dot={!!alert || isDailyTaskAlerted}
           />
         )}
