@@ -16,8 +16,9 @@ export interface Hint {
   // how many pieces before it are right, and what stands there now
   step?: number;
   got?: string;
-  // their text from the fix on, to see that a wrong piece is really out
+  // their text from the fix on, and what is left once a wrong piece is out
   rest?: string;
+  after?: string;
   // the quiz question it belongs to
   id?: string;
 }
@@ -173,7 +174,7 @@ export function typeHint(text: string, typed: string, device: Device): Hint | nu
     }
     if (alike(m(1), need)) return takeOut(`There is ${got.kind === 'break' ? 'a new line' : 'a space'} before ${nextName} that shouldn’t be there.`, got.from, got.to);
     return need.kind === 'mark'
-      ? hint(`Put ${aMark(need.value)} right after ${before}.`, [got.from, got.from, need.value])
+      ? hint(before ? `Put ${aMark(need.value)} right after ${before}.` : `Start with ${aMark(need.value)}.`, [got.from, got.from, need.value])
       : hint(`${nextName} comes right after ${before}, with no space.`, [got.from, got.to, need.value]);
   }
 
@@ -187,10 +188,10 @@ export function typeHint(text: string, typed: string, device: Device): Hint | nu
     if (got.kind === 'word') {
       return alike(got, w(1))
         ? hint(`Put ${aMark(need.value)} right before “${w(1).value}”.`, [got.from, got.from, need.value])
-        : hint(`Put ${aMark(need.value)} right after ${before}.`, [got.from, got.from, need.value]);
+        : hint(before ? `Put ${aMark(need.value)} right after ${before}.` : `Start with ${aMark(need.value)}.`, [got.from, got.from, need.value]);
     }
     if (m(1).value === need.value) return takeOut(extraMark(got.value), got.from, got.to);
-    if (w(1).value === got.value) return hint(`Put ${aMark(need.value)} right after ${before}.`, [got.from, got.from, need.value]);
+    if (w(1).value === got.value) return hint(before ? `Put ${aMark(need.value)} right after ${before}.` : `Start with ${aMark(need.value)}.`, [got.from, got.from, need.value]);
     return hint(`${before ? `After ${before} you` : 'You'} need ${aMark(need.value)}, not ${aMark(got.value)}.`, [got.from, got.to, need.value]);
   }
 
@@ -307,7 +308,7 @@ export function boxHint(at: Hint['at'], page: any, answer: any, device: Device):
   if (at === 'text') {
     const text = answer.text || '';
     const hint = typeHint(page.text, text, device);
-    return hint?.fix ? { ...hint, rest: text.slice(hint.fix[0]).trim() } : hint;
+    return hint?.fix ? { ...hint, rest: text.slice(hint.fix[0]).trim(), after: text.slice(hint.fix[1]).trim() } : hint;
   }
   if (at === 'stars') return starsHint(page.pattern || [], answer.pattern || []);
   if (at === 'quiz') return quizHint(page.questions || [], answer.choices || {});
@@ -354,8 +355,7 @@ export function nextHint(shown: Hint, key: string, page: any, answer: any, devic
   }
   if (left.step === undefined) return shown;
   // past that spot, or the extra thing is out and the rest still stands
-  const [was, now] = [shown.rest || '', left.rest || ''];
-  const out = shown.fix?.[2] === '' && now.length < was.length && was.endsWith(now);
+  const out = shown.fix?.[2] === '' && left.step === shown.step && (shown.after || '').endsWith(left.rest || '');
   const passed = left.step > shown.step || out;
   // they had stopped early, and typed on
   const typedOn = shown.got === 'end' && left.text !== shown.text && left.step >= shown.step;

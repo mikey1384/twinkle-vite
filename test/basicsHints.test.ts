@@ -199,7 +199,7 @@ test('swapping or growing an extra piece is not fixing it', () => {
     const shown = basicsHint('type', page, { text: from }, pc)!;
     return [shown.text, nextHint(shown, 'type', page, { text: to }, pc)!.text];
   };
-  for (const [from, to] of [["Wow,x it's", "Wow,a it's"], [`${T} yay`, `${T} yays`], [`${T} yay`, `${T} ya`]]) {
+  for (const [from, to] of [["Wow,x it's", "Wow,a it's"], [`${T} yay`, `${T} yays`], [`${T} yay`, `${T} ya`], [`${T} yay`, `${T} ay`], ["Wow,xyz it's", "Wow,yz it's"]]) {
     const [was, now] = next(from, to);
     assert.equal(now, was);
   }
@@ -210,4 +210,8 @@ test('swapping or growing an extra piece is not fixing it', () => {
 test('a mark after a gap is described by what stands before the gap', () => {
   assert.match(typeHint(Q, 'My robot said, Go', pc)!.text, /the comma \( , \) and a space/);
   assert.match(typeHint(Q, 'My robot said, !', pc)!.text, /After the comma \( , \) and a space you need/);
+});
+
+test('a text that starts with a mark is still a whole sentence', () => {
+  for (const typed of ['Hi!', '!', 'Bye']) assert.doesNotMatch(typeHint('"Hello!"', typed, pc)!.text, /after \\.|after\s*\./);
 });
