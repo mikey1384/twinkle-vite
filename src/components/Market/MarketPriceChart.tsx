@@ -300,7 +300,7 @@ export default function MarketPriceChart({
               </>
             ) : (
               <span className="ro-hint">
-                Hover or tap a day to inspect median price, range, and sales.
+                Tap a day to see its price and sales.
               </span>
             )}
           </div>

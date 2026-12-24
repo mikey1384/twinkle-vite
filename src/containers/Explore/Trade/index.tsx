@@ -9,9 +9,11 @@ import { useAppContext, useKeyContext } from '~/contexts';
 import { reportFeatureHealth } from '~/helpers/featureHealthBeacon';
 import DiscoverMarketReport from '../Discover/DiscoverMarketReport';
 import { buildTradeSearchParams, parseTradeSearchParams } from './queryParams';
+import { useTradeItemRoute } from './useTradeItemRoute';
 
 export default function Trade() {
   const [searchParams, setSearchParams] = useSearchParams();
+  const { openItemSlug, onOpenItemChange } = useTradeItemRoute();
   const userId = useKeyContext((v) => v.myState.userId);
   const loadTradeMarketSummary = useAppContext(
     (v) => v.requestHelpers.loadTradeMarketSummary
@@ -86,6 +88,8 @@ export default function Trade() {
           initialTab={tab}
           initialAuctionCategory={category}
           onRouteStateChange={handleRouteStateChange}
+          openItemSlug={openItemSlug}
+          onOpenItemChange={onOpenItemChange}
         />
         {!userId ? (
           <div style={{ marginTop: '20px' }}>

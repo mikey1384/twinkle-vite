@@ -45,3 +45,26 @@ export function buyOrderQuantityLabel(order: Pick<AuctionHouseBuyOrder, 'status'
   if (order.status === 'filled') return `${order.qtyTotal} filled`;
   return `${order.qtyTotal} originally requested`;
 }
+
+// Plain-words summary of what a settled read handed back to the member.
+export function describeSettledTrades({
+  reclaimedItems,
+  refundedCoins
+}: {
+  reclaimedItems: MyAuctionHousePayload['reclaimedItems'];
+  refundedCoins: number;
+}) {
+  const notes: string[] = [];
+  if (reclaimedItems.length > 0) {
+    const summary = reclaimedItems
+      .map((r) => `${r.quantity}× ${r.itemName}`)
+      .join(', ');
+    notes.push(`Returned expired listings to your Satchel: ${summary}.`);
+  }
+  if (refundedCoins > 0) {
+    notes.push(
+      `Refunded ${refundedCoins.toLocaleString('en-US')} Coins from expired buy orders.`
+    );
+  }
+  return notes.join(' ');
+}

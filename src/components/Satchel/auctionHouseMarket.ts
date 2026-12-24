@@ -1,4 +1,4 @@
-import type { AuctionHouseCommodity } from './types';
+import type { AuctionHouseBuyOrder, AuctionHouseCommodity } from './types';
 
 interface QuoteLevel {
   unitPrice: number;
@@ -79,6 +79,29 @@ export function computeBuyOrderEscrow(quantity: number, unitPrice: number) {
             ? 'total'
             : null;
   return { quantity: qty, unitPrice: price, totalCoins, problem };
+}
+
+// The best offer from anyone else: the price to match or outbid. Your own
+// orders share the public levels, so subtract them; until they are known, a
+// level holding any of yours is skipped.
+export function topBidFromOthers(
+  c: Pick<AuctionHouseCommodity, 'buyOrderLevels' | 'highestBuyOrderPrice'>,
+  myOrders: Array<
+    Pick<AuctionHouseBuyOrder, 'unitPrice' | 'qtyRemaining'>
+  > | null
+): number | null {
+  if (!Array.isArray(c.buyOrderLevels)) return c.highestBuyOrderPrice ?? null;
+  for (const level of [...c.buyOrderLevels].sort(
+    (a, b) => b.unitPrice - a.unitPrice
+  )) {
+    if (!level.hasMine) return level.unitPrice;
+    if (!myOrders) continue;
+    const mine = myOrders
+      .filter((o) => o.unitPrice === level.unitPrice)
+      .reduce((sum, o) => sum + o.qtyRemaining, 0);
+    if (mine > 0 && level.quantity > mine) return level.unitPrice;
+  }
+  return null;
 }
 
 export interface InstantSellQuote {

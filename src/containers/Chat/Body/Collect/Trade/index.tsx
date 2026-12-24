@@ -15,10 +15,12 @@ import {
   buildTradeSearchParams,
   parseTradeSearchParams
 } from '~/containers/Explore/Trade/queryParams';
+import { useTradeItemRoute } from '~/containers/Explore/Trade/useTradeItemRoute';
 
 export default function ChatTrade() {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
+  const { openItemSlug, onOpenItemChange } = useTradeItemRoute();
   const onSetCollectType = useAppContext(
     (v) => v.user.actions.onSetCollectType
   );
@@ -97,6 +99,8 @@ export default function ChatTrade() {
           initialTab={tab}
           initialAuctionCategory={category}
           onRouteStateChange={handleRouteStateChange}
+          openItemSlug={openItemSlug}
+          onOpenItemChange={onOpenItemChange}
         />
       </div>
     </div>

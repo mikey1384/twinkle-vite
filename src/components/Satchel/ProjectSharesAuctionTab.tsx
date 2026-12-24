@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { css } from '@emotion/css';
 import { Link } from 'react-router-dom';
 import Button from '~/components/Button';
@@ -14,6 +14,7 @@ import MarketPriceGuide from '~/components/Market/MarketPriceGuide';
 import MarketSparkline from '~/components/Market/MarketSparkline';
 import type { MarketHistoryWindow } from '~/components/Market/types';
 import { useMarketPriceHistory } from '~/components/Market/useMarketPriceHistory';
+import { useRevealOnChange } from './useRevealOnChange';
 import { getAuctionHouseShareholderNotice } from '~/components/Build/ProjectChannel/shareholderAskHelpers';
 import { Color } from '~/constants/css';
 import type { TradeMarketSummaryPayload } from './types';
@@ -210,6 +211,8 @@ export default function ProjectSharesAuctionTab({
   const [notice, setNotice] = useState('');
   const [actionError, setActionError] = useState('');
   const [busyKey, setBusyKey] = useState('');
+  const feedbackRef = useRef<HTMLDivElement>(null);
+  useRevealOnChange(feedbackRef, actionError || notice);
 
   // List My Shares modal state
   const [listModalOpen, setListModalOpen] = useState(false);
@@ -602,26 +605,36 @@ export default function ProjectSharesAuctionTab({
             tone="flat"
             size="sm"
             uppercase={false}
+            disabled={loading}
             onClick={() => void refreshMarket()}
           >
-            <Icon icon="sync" />
-            <span style={{ marginLeft: '0.5rem' }}>Refresh</span>
+            <Icon icon={loading ? 'spinner' : 'sync'} spin={loading} />
+            <span style={{ marginLeft: '0.5rem' }}>
+              {loading ? 'Refreshing...' : 'Refresh'}
+            </span>
           </Button>
         </div>
       </div>
 
-      {notice && (
-        <div className={noticeBannerCls} role="status">
-          <Icon icon="circle-check" />
-          <span>{notice}</span>
-        </div>
-      )}
-      {actionError && (
-        <div className={errorBannerCls} role="alert">
-          <Icon icon="exclamation-circle" />
-          <span>{actionError}</span>
-        </div>
-      )}
+      <div ref={feedbackRef} className={feedbackCls}>
+        {notice && (
+          <div className={noticeBannerCls} role="status">
+            <Icon icon="circle-check" />
+            <span>{notice}</span>
+          </div>
+        )}
+        {actionError && (
+          <div className={errorBannerCls} role="alert">
+            <Icon icon="exclamation-circle" />
+            <span>{actionError}</span>
+          </div>
+        )}
+        {loadError && (
+          <div className={errorBannerCls} role="alert">
+            <span>{loadError}</span>
+          </div>
+        )}
+      </div>
 
       {listings.length === 0 ? (
         <div className={emptyCardCls}>
@@ -1284,6 +1297,16 @@ const sellBestBidBtnCls = css`
         color: #14532d;
       }
     }
+  }
+`;
+
+const feedbackCls = css`
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  scroll-margin: 76px 0 96px;
+  &:empty {
+    display: none;
   }
 `;
 
