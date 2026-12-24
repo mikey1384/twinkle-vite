@@ -118,8 +118,10 @@ function ProjectPicker({
   holdings,
   selected,
   onSelect,
+  disabled,
   showBids = false
 }: {
+  disabled: boolean;
   holdings: ProjectShareHolding[];
   selected?: ProjectShareHolding;
   onSelect: (holding: ProjectShareHolding) => void;
@@ -144,6 +146,7 @@ function ProjectPicker({
         menuProps={holdings.map((holding) => {
           const active = holding.buildId === selected?.buildId;
           return {
+            disabled,
             label: (
               <>
                 <span className={projectOptionCls}>
@@ -233,6 +236,8 @@ export default function ProjectSharesAuctionTab({
   const busyRef = useRef(false);
   const loadSeqRef = useRef(0);
   const aliveRef = useRef(true);
+  const coinsRef = useRef(twinkleCoins);
+  coinsRef.current = twinkleCoins;
   const errorRef = useRef<HTMLDivElement>(null);
   useRevealOnChange(errorRef, actionError || loadError);
   useEffect(() => {
@@ -275,16 +280,24 @@ export default function ProjectSharesAuctionTab({
 
   async function refreshMarket(announce = false) {
     const seq = ++loadSeqRef.current;
+    const coinsAtStart = coinsRef.current;
     setLoading(true);
     setRefreshed(false);
     setLoadError('');
     try {
       const payload: ProjectSharesAuctionPayload =
         await loadAuctionHouseProjectShares();
-      if (seq !== loadSeqRef.current) return;
+      if (seq !== loadSeqRef.current || !aliveRef.current) return;
       setData(payload);
-      // Coins may have moved in a trade whose answer never arrived.
-      if (userId) syncCoins(payload?.myCoins);
+      // Coins may have moved in a trade whose answer never arrived. A balance
+      // that changed while this was loading is newer, so it stays.
+      if (
+        userId &&
+        coinsRef.current === coinsAtStart &&
+        payload?.myCoins !== coinsAtStart
+      ) {
+        syncCoins(payload?.myCoins);
+      }
       if (announce) setRefreshed(true);
     } catch (error: any) {
       if (seq !== loadSeqRef.current) return;
@@ -336,6 +349,8 @@ export default function ProjectSharesAuctionTab({
       const refused = request ? request.reject(error) : true;
       const message =
         error?.response?.data?.error || error?.message || fallback;
+      // The member may have closed this lot while waiting for the answer.
+      if (place.startsWith('lot:')) setOpenLotId(Number(place.slice(4)));
       setActionError({
         place,
         index,
@@ -344,8 +359,6 @@ export default function ProjectSharesAuctionTab({
           : `${message} We can’t tell if it went through. Check your balance and tap Refresh before trying again.`
       });
     } finally {
-      // The member may have closed this lot while waiting for the answer.
-      if (place.startsWith('lot:')) setOpenLotId(Number(place.slice(4)));
       if (aliveRef.current) await refreshMarket();
       busyRef.current = false;
       setBusyKey('');
@@ -419,7 +432,7 @@ export default function ProjectSharesAuctionTab({
         setData((current) =>
           current && {
             ...current,
-            listings: current.listings.filter((l) => l.id !== lot.id)
+            listings: (current.listings || []).filter((l) => l.id !== lot.id)
           }
         );
         return res;
@@ -611,11 +624,10 @@ export default function ProjectSharesAuctionTab({
   // opened. An app that's gone from the list has nothing left to sell.
   const sellBidHolding = sellBidTarget && {
     ...sellBidTarget,
-    ...(holdings.find((h) => h.buildId === sellBidTarget.buildId) || {
-      availableShares: 0,
-      bestBidUnitPriceCoins: null,
-      bestBidShares: 0
-    })
+    availableShares: 0,
+    bestBidUnitPriceCoins: null,
+    bestBidShares: 0,
+    ...holdings.find((h) => h.buildId === sellBidTarget.buildId)
   };
   const canSellNow = sellableBidHoldings.some(
     (h) => h.buildId === sellBidTarget?.buildId
@@ -627,7 +639,10 @@ export default function ProjectSharesAuctionTab({
     selectedHolding?.eligibleToList &&
     !checkFailed(selectedHolding) &&
     selectedHolding.availableShares > 0;
-  const listings = data?.listings || [];
+  // A bought lot shows only its receipt, even if a slow list still has it.
+  const listings = (data?.listings || []).filter(
+    (l) => receipt?.place !== `lot:${l.id}`
+  );
   const myBids = data?.myBids || [];
   const myListings = data?.myListings || [];
   const bestWanted = [...sellableBidHoldings].sort(
@@ -678,6 +693,7 @@ export default function ProjectSharesAuctionTab({
     clearAnswers();
     close();
   }
+  const waitingForAnswer = Boolean(busyKey) && !receipt && !actionError;
   const closeListForm = () => closeForm(() => setListModalOpen(false));
   const closeOfferForm = () => closeForm(() => setBidListing(null));
   const closeSellForm = () => closeForm(() => setSellBidHolding(null));
@@ -931,6 +947,18 @@ export default function ProjectSharesAuctionTab({
     ? Math.min(answer?.index ?? 0, listings.length)
     : -1;
 
+  // One keyed list, so the answer stays put when lots around it change.
+  const lotRows = listings.map((lot, index) => (
+    <React.Fragment key={`lot:${lot.id}`}>{renderLot(lot, index)}</React.Fragment>
+  ));
+  if (goneLotAnswer) {
+    lotRows.splice(
+      goneLotIndex,
+      0,
+      <React.Fragment key="answer">{goneLotAnswer}</React.Fragment>
+    );
+  }
+
   return (
     <div className={rootCls}>
       <div className={topRowCls}>
@@ -1075,13 +1103,7 @@ export default function ProjectSharesAuctionTab({
         </div>
       ) : (
         <div className={lotListCls}>
-          {listings.map((lot, index) => (
-            <React.Fragment key={lot.id}>
-              {index === goneLotIndex && goneLotAnswer}
-              {renderLot(lot, index)}
-            </React.Fragment>
-          ))}
-          {goneLotIndex === listings.length && goneLotAnswer}
+          {lotRows}
         </div>
       )}
 
@@ -1127,6 +1149,7 @@ export default function ProjectSharesAuctionTab({
             ) : (
               <>
                 <ProjectPicker
+                  disabled={Boolean(busyKey)}
                   holdings={holdings}
                   selected={selectedHolding}
                   onSelect={chooseListHolding}
@@ -1220,7 +1243,7 @@ export default function ProjectSharesAuctionTab({
                   <Button
                     type="button"
                     variant="ghost"
-                    disabled={Boolean(busyKey)}
+                    disabled={waitingForAnswer}
                     onClick={closeListForm}
                   >
                     Cancel
@@ -1232,7 +1255,7 @@ export default function ProjectSharesAuctionTab({
                     color="logoBlue"
                     uppercase={false}
                     loading={busyKey === 'list-submit'}
-                    disabled={!canList || loading}
+                    disabled={!canList || loading || Boolean(busyKey)}
                   >
                     Put up for sale
                   </Button>
@@ -1298,7 +1321,7 @@ export default function ProjectSharesAuctionTab({
               <Button
                 type="button"
                 variant="ghost"
-                disabled={Boolean(busyKey)}
+                disabled={waitingForAnswer}
                 onClick={closeOfferForm}
               >
                 Cancel
@@ -1310,6 +1333,7 @@ export default function ProjectSharesAuctionTab({
                 color="logoBlue"
                 uppercase={false}
                 loading={busyKey === 'bid-submit'}
+                disabled={Boolean(busyKey)}
               >
                 Post offer
               </Button>
@@ -1338,6 +1362,7 @@ export default function ProjectSharesAuctionTab({
             )}
             {sellableBidHoldings.length > 1 && (
               <ProjectPicker
+                  disabled={Boolean(busyKey)}
                 showBids
                 holdings={sellableBidHoldings}
                 selected={sellBidHolding}
@@ -1396,7 +1421,7 @@ export default function ProjectSharesAuctionTab({
               <Button
                 type="button"
                 variant="ghost"
-                disabled={Boolean(busyKey)}
+                disabled={waitingForAnswer}
                 onClick={closeSellForm}
               >
                 Cancel
@@ -1408,7 +1433,7 @@ export default function ProjectSharesAuctionTab({
                 color="green"
                 uppercase={false}
                 loading={busyKey === 'sell-bid-submit'}
-                disabled={!canSellNow}
+                disabled={!canSellNow || Boolean(busyKey)}
               >
                 Sell now
               </Button>

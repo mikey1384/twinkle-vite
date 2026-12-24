@@ -30,7 +30,7 @@ const requestHelpers = {
   getIncomingCardOffers: async () => ({ offers: [{ id: 1, cardId: 1, price: 1500, card: { word: 'lantern' } }] }),
   loadMyAuctionHouseActivity: async () => { await wait(); return { activeListings: [], recentTrades: s.trades, reclaimedItems: [], buyOrders: s.orders }; },
   cancelAuctionHouseBuyOrder: async (id) => { s.cancels.push(id); await wait(); s.orders = s.orders.filter((o) => o.id !== id); return { coins: s.coins, refundedCoins: 1000 }; },
-  loadAuctionHouseProjectShares: async () => { await wait(); return JSON.parse(JSON.stringify({ myCoins: s.coins, minDistinctPlayers: 5, listings: s.lots, myListings: [], myBids: s.bids, myHoldings: s.holdings })); },
+  loadAuctionHouseProjectShares: async () => { const myCoins = s.coins; await wait(); if (s.slowLoad) await new Promise((r) => setTimeout(r, s.slowLoad)); return JSON.parse(JSON.stringify({ myCoins, minDistinctPlayers: 5, listings: [...s.lots, ...(s.staleLots || [])], myListings: [], myBids: s.bids, myHoldings: s.holdings })); },
   buyAuctionHouseProjectShares: async (a) => { s.buys.push(a); await wait(); if (s.soldFirst) { s.lots = s.lots.filter((x) => x.id !== a.listingId); throw known('Someone else just bought these shares.', 409); } const l = s.lots.find((x) => x.id === a.listingId); s.lots = s.lots.filter((x) => x !== l); s.coins -= l.totalPriceCoins; return { buyerCoins: s.coins }; },
   createAuctionHouseProjectShareBid: async (a) => {
     s.bidRequests.push(a); await wait();
@@ -47,6 +47,7 @@ const requestHelpers = {
   cancelAuctionHouseProjectShareBid: async (id) => { await wait(); const b = s.bids.find((x) => x.id === id); s.bids = s.bids.filter((x) => x !== b); s.coins += b.escrowedCoins; return { buyerCoins: s.coins }; }
 };
 const actions = { onSetUserState: ({ newState }) => { window.coins = newState.twinkleCoins; version++; listeners.forEach((l) => l()); } };
+window.setCoins = (c) => { window.server.coins = c; actions.onSetUserState({ newState: { twinkleCoins: c } }); };
 export const useAppContext = (f) => f({ user: { actions }, requestHelpers });
 export const useKeyContext = (f) => { useSyncExternalStore((l) => (listeners.add(l), () => listeners.delete(l)), () => version); return f({ myState: { userId: 7, username: 'kid', twinkleCoins: window.coins } }); };
 const blank = (f) => f({ state: {}, actions: {} });
@@ -219,6 +220,28 @@ test('Project Shares: selling follows the newest offer, not the one from when th
   await page.evaluate(() => [...document.querySelectorAll('button')].find((b) => /^(Refresh|Up to date)$/.test(b.textContent.trim())).click());
   await page.getByText('No one is asking for these shares right now.').waitFor();
   assert.equal(await button(page, 'Sell now').last().isEnabled(), false);
+  assert.deepEqual(page.errors, []);
+});
+
+test('Project Shares: a slow refresh never puts back old Coins or a bought lot', { timeout: 40000 }, async (t) => {
+  const page = await open(t, 'project_shares');
+  await button(page, /^Sky Garden/).waitFor();
+  await page.evaluate(() => { window.server.slowLoad = 400; });
+  await button(page, 'Refresh').click();
+  await page.evaluate(() => window.setCoins(2700));
+  await button(page, 'Up to date').waitFor();
+  assert.equal(await page.evaluate(() => window.coins), 2700);
+
+  // The list can lag behind the purchase; the receipt still stands, once.
+  await page.evaluate(() => { window.server.slowLoad = 0; window.server.staleLots = [window.server.lots[0]]; });
+  await button(page, /^Sky Garden/).click();
+  await button(page, /^Buy 10 shares/).click();
+  const receipt = page.getByTestId('ah-receipt');
+  await receipt.waitFor();
+  await receipt.evaluate((el) => { el.dataset.first = 'yes'; });
+  await button(page, 'Refresh').waitFor();
+  assert.equal(await receipt.getAttribute('data-first'), 'yes');
+  assert.equal(await button(page, /^Sky Garden/).count(), 0);
   assert.deepEqual(page.errors, []);
 });
 
