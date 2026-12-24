@@ -290,13 +290,16 @@ export default function Privacy() {
         `}
       >
         {`The Service includes a chat feature for its members. Replies from our AI
-        helpers and the Service's public posts are reviewed every day, and chats
-        between members are reviewed when a member reports them. Your chat
+        helpers and the Service's public posts are reviewed every day.
+        To check a reply, our team can also read the messages you sent to that
+        AI helper. Chats between members are reviewed when a member reports
+        them. Your chat
         history is part of your story on Twinkle, so we keep your messages,
         when they were sent, and who sent them for as long as your account
         exists, and you can look back on them years later. You can delete your
         own messages: a deleted message disappears from the chat for everyone,
-        but it stays in our records. When a message is reported, we keep a copy
+        but it stays in our records, where approved teachers and Twinkle staff can
+        see it. When a message is reported, we keep a copy
         of it for our safety review. If a report involves a child's safety, we
         preserve the whole conversation and both members' account records,
         including anything deleted or edited afterwards, until our review is
