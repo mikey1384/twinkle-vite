@@ -922,6 +922,7 @@ registerMethods('mission', [
   'loadMissionAttempts',
   'loadMissionAttemptsForPage',
   'loadMissionList',
+  'loadLockedFeatures',
   'loadMemberMission',
   'startMemberChapter',
   'finishMemberChapter',

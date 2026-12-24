@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { css } from '@emotion/css';
 import { useLocation, useNavigate } from 'react-router-dom';
 import Button from '~/components/Button';
@@ -72,13 +72,10 @@ export default function FeatureGate({ children }: { children: React.ReactNode })
     return () => window.removeEventListener(FEATURE_LOCKED_EVENT, onLocked);
   }, []);
 
-  // Mikey can always be written to. The session names his chat; a first
-  // message starts at /chat/new (useOpenDirectMessage) and gets a number once sent.
+  // Mikey can always be written to. The session names his chat (it starts with
+  // his welcome); without one, a first message starts at /chat/new.
   const chatId = /^\/chat\/(new|\d+)(?:\/|$)/.exec(pathname)?.[1] || '';
-  const ownerChat = useRef('');
-  if (state?.ownerChat || (ownerChat.current === 'new' && chatId)) ownerChat.current = chatId;
-  else if (chatId !== ownerChat.current) ownerChat.current = '';
-  const withOwner = !!chatId && (chatId === String(ownerChatPathId || '') || chatId === ownerChat.current);
+  const withOwner = !!chatId && (chatId === String(ownerChatPathId || '') || !!state?.ownerChat);
   const locked = withOwner ? '' : lockedFeatureAt(pathname, lockedFeatures);
   // It may have opened since: another tab, another device, or joining a class
   useEffect(() => {
