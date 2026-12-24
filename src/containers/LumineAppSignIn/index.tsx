@@ -50,7 +50,11 @@ export default function LumineAppSignIn() {
   // (from localStorage or the first-party cookie), never mix it with a later ?by=.
   const initialReferralCode = storedAmb ? storedAmb.code || '' : parsedAmb.by || '';
   const initialAmbassadorToken = storedAmb ? storedAmb.token || '' : parsedAmb.token || '';
-  const userId = useKeyContext((v) => v.myState.userId);
+  // A parent, or a grown-up waiting to be let in, has no Twinkle account to
+  // bring to an app: like someone signed out, they make one for the app.
+  const limited = useKeyContext((v) => !!v.myState.limitedAccountKind);
+  const memberId = useKeyContext((v) => v.myState.userId);
+  const userId = limited ? null : memberId;
   const username = useKeyContext((v) => v.myState.username);
   const onOpenSigninModal = useAppContext((v) => v.user.actions.onOpenSigninModal);
   const onSignup = useAppContext((v) => v.user.actions.onSignup);
@@ -161,7 +165,7 @@ export default function LumineAppSignIn() {
       busy={busy}
       allow={allow}
       handBack={() => cancel()}
-      onOpenSigninModal={() => onOpenSigninModal()}
+      onOpenSigninModal={limited ? undefined : () => onOpenSigninModal()}
       onCreateAccount={accountMode !== 'app' ? () => setSigningUp(true) : undefined}
       link={link}
       signUp={
@@ -176,6 +180,9 @@ export default function LumineAppSignIn() {
             initialReferralCode={initialReferralCode}
             ambassadorToken={initialAmbassadorToken}
             shareCode={shareCode}
+            link={link}
+            signin={{ origin, codeChallenge: challenge, returnUrl }}
+            onAppAccount={deliver}
             onBack={() => setSigningUp(false)}
             onCreated={(account) => {
               onSignup(account);

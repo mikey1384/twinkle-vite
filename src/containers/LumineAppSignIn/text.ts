@@ -62,6 +62,12 @@ export const SIGNIN_TEXT = {
     back: 'Back',
     accountTitle: 'Pick a username and password',
     accountBody: (app: string) => `You’ll use these to sign in to ${app} and Twinkle.`,
+    // a grown-up: an account for the app alone
+    appOnlyBody: (app: string) =>
+      `This account is just for ${app}. Next time, choose “Already have an account for this app?” when you sign in.`,
+    noLinkTitle: 'Your account stays as it is',
+    noLinkBody: (app: string) =>
+      `You can keep using your ${app} account. Twinkle accounts for grown-ups are made on our website, www.twin-kle.com.`,
     username: 'Username',
     usernameHint: '3 to 19 letters, numbers or _',
     password: 'Password',
@@ -121,6 +127,11 @@ export const SIGNIN_TEXT = {
     back: '이전',
     accountTitle: '아이디와 비밀번호 정하기',
     accountBody: (app: string) => `${app}에도, 트윈클에도 이 아이디로 로그인해요.`,
+    appOnlyBody: (app: string) =>
+      `${app}에서만 쓰는 계정이에요. 다음에 로그인할 때는 ‘이 앱 계정이 이미 있어요’를 눌러 주세요.`,
+    noLinkTitle: '지금 계정을 그대로 쓰시면 돼요',
+    noLinkBody: (app: string) =>
+      `${app} 계정은 그대로 쓸 수 있어요. 어른용 트윈클 계정은 홈페이지(www.twin-kle.com)에서 만들어요.`,
     username: '아이디',
     usernameHint: '영문, 숫자, _ 3~19자',
     password: '비밀번호',

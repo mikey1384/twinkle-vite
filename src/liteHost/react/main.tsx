@@ -349,6 +349,8 @@ async function start() {
               }
             : undefined
         });
+        // a grown-up just made an account for this app: offer it from now on
+        if (session.get()?.appPlayer?.kind === 'app') hasAppAccounts = true;
         if (handedOffToAppAccount) await openAccountSheet('signin');
         return;
       }

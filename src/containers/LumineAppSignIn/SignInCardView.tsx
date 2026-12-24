@@ -46,7 +46,8 @@ export default function SignInCardView({
   busy: boolean;
   allow: () => void;
   handBack: (code: string | null) => void;
-  onOpenSigninModal: () => void;
+  // absent for someone whose account can't be used in apps
+  onOpenSigninModal?: () => void;
   onCreateAccount?: () => void;
   signUp?: React.ReactNode;
   // opened by an app account's "Link a Twinkle account"
@@ -112,13 +113,15 @@ export default function SignInCardView({
                     {t.createAccount}
                   </button>
                 )}
-                <button
-                  type="button"
-                  onClick={() => onOpenSigninModal()}
-                  className={onCreateAccount ? secondaryClass : primaryClass}
-                >
-                  {t.haveAccount}
-                </button>
+                {onOpenSigninModal && (
+                  <button
+                    type="button"
+                    onClick={() => onOpenSigninModal()}
+                    className={onCreateAccount ? secondaryClass : primaryClass}
+                  >
+                    {t.haveAccount}
+                  </button>
+                )}
               </div>
             </>
           )}

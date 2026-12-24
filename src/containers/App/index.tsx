@@ -1752,8 +1752,9 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [userId]);
 
-  // Opened from an email, mostly by grown-ups: they work the same signed out,
-  // as a member, and for a grown-up outside the community.
+  // Opened from an email, mostly by grown-ups, or by an app's sign-in button:
+  // they work the same signed out, as a member, and for a grown-up outside the
+  // community.
   const emailedPages = (
     <>
       <Route path="/app-secrets/parent" element={<AppSecretsParent />} />
@@ -1771,6 +1772,7 @@ export default function App() {
         element={<GuardianConsentPage />}
       />
       <Route path="/privacy" element={<Privacy />} />
+      <Route path="/lumine-app/signin" element={<LumineAppSignIn />} />
       <Route
         path="/exam-report"
         element={<ArenaParentReportPage />}
@@ -1987,7 +1989,6 @@ export default function App() {
                   element={<LumineMcpConnections />}
                 />
                 <Route path="/auth/handoff" element={<OriginHandoff />} />
-                <Route path="/lumine-app/signin" element={<LumineAppSignIn />} />
                 {emailedPages}
                 <Route path="/domains/manage" element={<DomainManage />} />
                 <Route

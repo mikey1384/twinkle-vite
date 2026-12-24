@@ -106,6 +106,12 @@ export function asksSignupReason(birthDate?: string | null) {
   return age >= ADULT_AGE && age < 150;
 }
 
+// The same rule from a birth month alone, as the server counts it (twinkle-api
+// signupLimitedKind: without a day, the last one every month has).
+export function isGrownUpBirthMonth(birthYear: number, birthMonth: number) {
+  return asksSignupReason(`${birthYear}-${String(birthMonth).padStart(2, '0')}-28`);
+}
+
 export function findSignupReason(choice?: string) {
   return SIGNUP_REASONS.find((reason) => reason.choice === choice);
 }
