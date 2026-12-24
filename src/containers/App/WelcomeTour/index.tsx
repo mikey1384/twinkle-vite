@@ -178,10 +178,15 @@ export default function WelcomeTourHost() {
     const params = new URLSearchParams(location.search);
     const key = params.get('tour');
     if (!key || !data) return;
+    const picked = params.get('guide');
     params.delete('tour');
+    params.delete('guide');
     const search = params.toString();
     navigate(`${location.pathname}${search ? `?${search}` : ''}${location.hash}`, { replace: true });
-    if (data.topics && Object.prototype.hasOwnProperty.call(data.topics, key)) startWelcomeTour({ topic: key });
+    if (data.topics && Object.prototype.hasOwnProperty.call(data.topics, key)) {
+      // picked at the door, before signing up (PromoWelcome)
+      startWelcomeTour({ topic: key, guide: picked === 'zero' || picked === 'ciel' ? picked : undefined });
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [data, location.search]);
 
