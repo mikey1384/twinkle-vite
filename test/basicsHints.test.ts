@@ -68,7 +68,7 @@ function follow(start: string, text: string) {
     assert.ok(hint.fix && hint.mark, note);
     assert.ok(hint.fix[0] <= hint.fix[1] && hint.fix[1] <= typed.length, note);
     assert.ok(hint.mark[0] <= hint.mark[1] && hint.mark[1] <= text.length, note);
-    assert.doesNotMatch(hint.text, /“”|undefined|NaN/, note);
+    assert.doesNotMatch(hint.text, /“\s*”|undefined|NaN/, note);
     const next = fixed(typed, hint.fix);
     assert.notEqual(next, typed, note);
     typed = next;
@@ -191,4 +191,23 @@ test('an emptied box and a removed extra word both move the hint on', () => {
   for (const shown of [foo, { at: 'text', text: 'That’s it! Now press Check.' }]) {
     assert.match(next(shown, ''), /This box is/);
   }
+});
+
+test('swapping or growing an extra piece is not fixing it', () => {
+  const page = { text: T };
+  const next = (from: string, to: string) => {
+    const shown = basicsHint('type', page, { text: from }, pc)!;
+    return [shown.text, nextHint(shown, 'type', page, { text: to }, pc)!.text];
+  };
+  for (const [from, to] of [["Wow,x it's", "Wow,a it's"], [`${T} yay`, `${T} yays`], [`${T} yay`, `${T} ya`]]) {
+    const [was, now] = next(from, to);
+    assert.equal(now, was);
+  }
+  assert.match(next("Wow,x it's", "Wow, it's")[1], /^Fixed!/);
+  assert.match(next(`${T} yay`, T)[1], /That’s it/);
+});
+
+test('a mark after a gap is described by what stands before the gap', () => {
+  assert.match(typeHint(Q, 'My robot said, Go', pc)!.text, /the comma \( , \) and a space/);
+  assert.match(typeHint(Q, 'My robot said, !', pc)!.text, /After the comma \( , \) and a space you need/);
 });
