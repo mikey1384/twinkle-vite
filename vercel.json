@@ -93,6 +93,38 @@
       ]
     }
   ],
+  "redirects": [
+    {
+      "source": "/magazine/:issue/:story",
+      "has": [{ "type": "host", "value": "^(www\\.)?lumine\\.network$" }],
+      "destination": "https://www.twin-kle.com/magazine/:issue/:story",
+      "permanent": false
+    },
+    {
+      "source": "/magazine/:issue/:story/",
+      "has": [{ "type": "host", "value": "^(www\\.)?lumine\\.network$" }],
+      "destination": "https://www.twin-kle.com/magazine/:issue/:story",
+      "permanent": false
+    },
+    {
+      "source": "/magazine/:issue/ko/:story",
+      "has": [{ "type": "host", "value": "^(www\\.)?lumine\\.network$" }],
+      "destination": "https://www.twin-kle.com/magazine/:issue/ko/:story",
+      "permanent": false
+    },
+    {
+      "source": "/magazine/:issue/ko/:story/",
+      "has": [{ "type": "host", "value": "^(www\\.)?lumine\\.network$" }],
+      "destination": "https://www.twin-kle.com/magazine/:issue/ko/:story",
+      "permanent": false
+    },
+    {
+      "source": "/sitemap.xml",
+      "has": [{ "type": "host", "value": "^(www\\.)?lumine\\.network$" }],
+      "destination": "https://www.twin-kle.com/sitemap.xml",
+      "permanent": false
+    }
+  ],
   "rewrites": [
     {
       "source": "/m/1/alzebra",
