@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import Icon from '~/components/Icon';
 import Loading from '~/components/Loading';
@@ -8,7 +8,7 @@ import {
   saveParentLang
 } from '~/containers/ParentDashboard/parentLang';
 import { useAppContext } from '~/contexts';
-import { keepForReturn, takeReturn } from './cardCheck';
+import { forgetReturn, keepForReturn, takeReturn } from './cardCheck';
 import { CONSENT_TEXT, type ConsentSource } from './text';
 import '~/containers/ParentDashboard/parentDashboard.css';
 import './guardianConsent.css';
@@ -55,6 +55,8 @@ export default function GuardianConsentPage() {
   const [agreement, setAgreement] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState<'' | 'approve' | 'decline'>('');
+  // set at once, so a double press can't send two answers
+  const answering = useRef(false);
   const [error, setError] = useState('');
   const [agreedCollect, setAgreedCollect] = useState(false);
   const [agreedGuardian, setAgreedGuardian] = useState(false);
@@ -69,19 +71,32 @@ export default function GuardianConsentPage() {
         return;
       }
       let problem = '';
+      let confirmed: ConsentView | null = null;
       if (returned?.token) {
-        // reloading must not ask again
-        navigate(
-          `/signup/guardian?token=${encodeURIComponent(returned.token)}`,
-          { replace: true }
-        );
         if (returned.finished) {
           try {
-            await helpers.finishGuardianCheck(returned.token);
+            const data = await helpers.finishGuardianCheck(returned.token);
+            confirmed = data.consent as ConsentView;
           } catch (err: any) {
             problem = err?.code || 'failed';
           }
         }
+        // no answer yet (a lost connection, Stripe away): the address stays, so
+        // reloading asks again
+        if (problem !== 'failed' && problem !== 'unavailable') {
+          forgetReturn();
+          navigate(
+            `/signup/guardian?token=${encodeURIComponent(returned.token)}&lang=${lang}`,
+            { replace: true }
+          );
+        }
+      }
+      if (confirmed) {
+        if (!cancelled) {
+          setConsent(confirmed);
+          setLoading(false);
+        }
+        return;
       }
       try {
         const data = await helpers.loadGuardianConsentReview(token);
@@ -103,6 +118,17 @@ export default function GuardianConsentPage() {
     // once per emailed link: coming back from Stripe only tidies the address
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [token]);
+
+  // the browser's Back button from Stripe brings this page back as it was left
+  useEffect(() => {
+    function handleShow(event: PageTransitionEvent) {
+      if (!event.persisted) return;
+      answering.current = false;
+      setBusy('');
+    }
+    window.addEventListener('pageshow', handleShow);
+    return () => window.removeEventListener('pageshow', handleShow);
+  }, []);
 
   useEffect(() => {
     const previous = document.documentElement.lang;
@@ -288,7 +314,8 @@ export default function GuardianConsentPage() {
   }
 
   async function decide(decision: 'approve' | 'decline') {
-    if (busy) return;
+    if (answering.current) return;
+    answering.current = true;
     setBusy(decision);
     setError('');
     try {
@@ -300,16 +327,20 @@ export default function GuardianConsentPage() {
     } catch (err: any) {
       setError(err?.code || 'failed');
     } finally {
+      answering.current = false;
       setBusy('');
     }
   }
 
   async function handleCard() {
-    if (busy || !agreement) return;
+    if (answering.current || !agreement) return;
+    answering.current = true;
     setBusy('approve');
     setError('');
     try {
       if (!keepForReturn(token)) throw { code: 'unavailable' };
+      // the way back has no language in it
+      saveParentLang(lang);
       const { url } = await helpers.startGuardianCheck({
         token,
         agreed: agreement,
@@ -319,6 +350,7 @@ export default function GuardianConsentPage() {
       window.location.assign(url);
     } catch (err: any) {
       setError(err?.code || 'failed');
+      answering.current = false;
       setBusy('');
     }
   }

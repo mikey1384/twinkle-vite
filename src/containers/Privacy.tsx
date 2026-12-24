@@ -102,13 +102,12 @@ export default function Privacy() {
       >
         The Service began as a communication tool and homework platform for
         Twinkle English Academy students and teachers. Anyone can now join with
-        a verified email address and their birth date. Academy students who answer our
-        students' question can join without an email address. We use the
-        birth date to know whether a parent or guardian must approve and, for
-        users aged 13 or older, to review their age achievements. By
-        creating an account and using the Service, users (and, for younger
-        users, their parents or guardians) consent to data collection and use as
-        outlined in this policy.
+        a verified email address and their birth date. We use the birth date to
+        know whether a parent or guardian must approve and, for users aged 13 or
+        older, to review their age achievements. By creating an account and
+        using the Service, users (and, for younger users, their parents or
+        guardians) consent to data collection and use as outlined in this
+        policy.
       </p>
 
       <h2
@@ -155,17 +154,19 @@ export default function Privacy() {
         materials, and activities related to the Service and Twinkle English
         Academy.
       </p>
-      <p className={css`
-        margin-bottom: 1.25rem;
-        font-size: 1.1rem;
-      `}>
+      <p
+        className={css`
+          margin-bottom: 1.25rem;
+          font-size: 1.1rem;
+        `}
+      >
         <strong>Twinkle World emails are optional.</strong> If you opt in, the
-        Twinkle website team uses your account ID and verified email address
-        to send promotional emails about new magazine issues until you
-        unsubscribe. You can unsubscribe in Settings or through the link in
-        any issue without affecting your account. While the newsletter operates,
-        we keep a record of your choices and an email address fingerprint to
-        document consent and honor requests to stop emails.
+        Twinkle website team uses your account ID and verified email address to
+        send promotional emails about new magazine issues until you unsubscribe.
+        You can unsubscribe in Settings or through the link in any issue without
+        affecting your account. While the newsletter operates, we keep a record
+        of your choices and an email address fingerprint to document consent and
+        honor requests to stop emails.
       </p>
 
       <h3

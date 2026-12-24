@@ -25,3 +25,12 @@ export function takeReturn(params: URLSearchParams) {
   }
   return { token, finished: checked === '1' };
 }
+
+/** The answer is in: the secret needn't stay in this tab. */
+export function forgetReturn() {
+  try {
+    sessionStorage.removeItem(STASH_KEY);
+  } catch {
+    // nothing was kept
+  }
+}
