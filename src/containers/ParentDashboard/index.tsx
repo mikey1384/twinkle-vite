@@ -17,8 +17,8 @@ import AddChild, {
 } from './AddChild';
 import type { KeptForChild } from './ChildTools';
 import JoinAsParent from './JoinAsParent';
-import { saveParentLang } from './parentLang';
 import { openSignupAs } from '~/helpers/signupPasses';
+import { chosenParentLang, saveParentLang } from './parentLang';
 import AppCover from './AppCover';
 import CheerDrawer from './CheerDrawer';
 import ExploreShowcase from './ExploreShowcase';
@@ -444,6 +444,13 @@ export default function ParentDashboard({
     setActiveCheerBuildId(null);
   }, []);
 
+  // the sign-in window opens in the language of this page
+  function handleJoin(as: 'parent' | 'parentLogin') {
+    saveParentLang(lang);
+    openSignupAs(as);
+    onOpenSigninModal();
+  }
+
   const handleSelectLang = useCallback((next: ParentLang) => {
     setLang(next);
     saveParentLang(next);
@@ -529,6 +536,8 @@ export default function ParentDashboard({
       setToast(null);
       setPrefSavedBanner(null);
       if (contextChanged) {
+        // the one they just signed up in
+        setLang((current) => chosenParentLang() || current);
         setLinks([]);
         setGrown([]);
         setMakingChild(false);
@@ -640,14 +649,20 @@ export default function ParentDashboard({
     };
   }, [gate.userId, isParentAccount, seesAsParent, waitingForChild]);
   const connectedCount = links.filter((link) => link.state === 'active').length;
-  const seenConnectedCount = useRef(0);
+  const seenConnectedCount = useRef<number | null>(null);
   useEffect(() => {
     // a form being filled in stays; the page follows once it's done
+    if (!linksLoaded) {
+      seenConnectedCount.current = null;
+      return;
+    }
     if (makingChild || connectedCount === seenConnectedCount.current) return;
+    const isFirstLook = seenConnectedCount.current === null;
     seenConnectedCount.current = connectedCount;
-    if (isParentAccount) void fetchDashboard();
+    // the page's own first load covers what was connected already
+    if (isParentAccount && !isFirstLook) void fetchDashboard();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [connectedCount, makingChild]);
+  }, [connectedCount, linksLoaded, makingChild]);
 
   // Load Owner Admin "Designate Child" presets when viewing as Owner Admin
   const designatedByOwner = Boolean(dashboard?.viewer?.designatedByOwner);
@@ -1795,10 +1810,9 @@ export default function ParentDashboard({
           t={t}
           lang={lang}
           onJoin={() => {
-            openSignupAs('parent');
-            onOpenSigninModal();
+            handleJoin('parent');
           }}
-          onLogIn={onOpenSigninModal}
+          onLogIn={() => handleJoin('parentLogin')}
           onUseEmailLink={() => setJoinSkipped(true)}
         />
       ) : !authenticated || !dashboard ? (

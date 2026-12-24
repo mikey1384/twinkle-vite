@@ -18,8 +18,7 @@ import { setAnalyticsUser, trackEvent } from '~/helpers/analytics';
 import { useAppContext } from '~/contexts';
 import type { SessionInterruption } from '~/helpers/sessionInterruption';
 import { cx } from '@emotion/css';
-const iDontHaveAnAccountLabel = `I don't have an account`;
-const iForgotMyPasswordLabel = 'I forgot my password';
+import { useSaidError, useSignupVoice } from './signupVoice';
 
 export default function LoginForm({
   sessionInterruption,
@@ -46,9 +45,15 @@ export default function LoginForm({
     (v) => v.requestHelpers.loginWithGoogle
   );
   const onSetUserState = useAppContext((v) => v.user.actions.onSetUserState);
+  // Korean for parents who came from their own page
+  const { lang, say } = useSignupVoice();
+  const offline = say(
+    'Server connection failed. Make sure your internet is connected',
+    '연결하지 못했습니다. 인터넷 연결을 확인해 주세요.'
+  );
   const [loggingIn, setLoggingIn] = useState(false);
   const [password, setPassword] = useState('');
-  const [errorMessage, setErrorMessage] = useState('');
+  const [errorMessage, setErrorMessage] = useSaidError();
   const [googleIdToken, setGoogleIdToken] = useState<string | null>(null);
   const [googleCandidates, setGoogleCandidates] = useState<
     Array<{ id: number; username: string; profilePicUrl?: string | null }>
@@ -62,60 +67,63 @@ export default function LoginForm({
   return (
     <ErrorBoundary componentPath="Signin/LoginForm">
       <div className={cx(pageClass, stepClass)}>
-        <StepHeading title={sessionInterruption?.title || 'Welcome back'}>
+        <StepHeading
+          title={
+            sessionInterruption?.title ||
+            say('Welcome back', '다시 오셨군요, 반갑습니다')
+          }
+        >
           {sessionInterruption?.message}
         </StepHeading>
         <div>
-          <label htmlFor="login-username">Username</label>
-            <Input
-              id="login-username"
-              autoFocus={!username}
-              autoComplete="username"
-              name="username"
-              value={username}
-              onChange={(text) => {
-                setErrorMessage('');
-                onSetUsername(text);
-              }}
-              onKeyPress={(event: any) => {
-                if (
-                  !stringIsEmpty(username) &&
-                  !stringIsEmpty(password) &&
-                  event.key === 'Enter'
-                ) {
-                  onSubmit();
-                }
-              }}
-            />
-          </div>
-          <div>
-            <label htmlFor="login-password">Password</label>
-            <Input
-              id="login-password"
-              autoFocus={!!username}
-              name="password"
-              value={password}
-              onChange={(text) => {
-                setErrorMessage('');
-                setPassword(text);
-              }}
-              type="password"
-              onKeyPress={(event: any) => {
-                if (
-                  !stringIsEmpty(username) &&
-                  !stringIsEmpty(password) &&
-                  event.key === 'Enter'
-                ) {
-                  onSubmit();
-                }
-              }}
-            />
-          </div>
+          <label htmlFor="login-username">{say('Username', '아이디')}</label>
+          <Input
+            id="login-username"
+            autoFocus={!username}
+            autoComplete="username"
+            name="username"
+            value={username}
+            onChange={(text) => {
+              setErrorMessage('');
+              onSetUsername(text);
+            }}
+            onKeyPress={(event: any) => {
+              if (
+                !stringIsEmpty(username) &&
+                !stringIsEmpty(password) &&
+                event.key === 'Enter'
+              ) {
+                onSubmit();
+              }
+            }}
+          />
+        </div>
+        <div>
+          <label htmlFor="login-password">{say('Password', '비밀번호')}</label>
+          <Input
+            id="login-password"
+            autoFocus={!!username}
+            name="password"
+            value={password}
+            onChange={(text) => {
+              setErrorMessage('');
+              setPassword(text);
+            }}
+            type="password"
+            onKeyPress={(event: any) => {
+              if (
+                !stringIsEmpty(username) &&
+                !stringIsEmpty(password) &&
+                event.key === 'Enter'
+              ) {
+                onSubmit();
+              }
+            }}
+          />
+        </div>
         {errorMessage && (
           <p role="alert" className={errorClass}>
-            {typeof errorMessage === 'string'
-              ? errorMessage
-              : 'Server connection failed. Make sure your internet is connected'}
+            {typeof errorMessage === 'string' ? errorMessage : offline}
           </p>
         )}
         <Button
@@ -125,16 +133,16 @@ export default function LoginForm({
           disabled={stringIsEmpty(username) || stringIsEmpty(password)}
           onClick={onSubmit}
         >
-          Log in
+          {say('Log in', '로그인')}
         </Button>
         <button
           type="button"
           onClick={onShowForgotPasswordForm}
           className={linkButtonClass}
         >
-          {iForgotMyPasswordLabel}
+          {say('I forgot my password', '비밀번호를 잊으셨습니까?')}
         </button>
-          {(googleCandidates.length > 0 && googleIdToken) || googleNoAccount ? (
+        {(googleCandidates.length > 0 && googleIdToken) || googleNoAccount ? (
           <GoogleResult
             candidates={googleIdToken ? googleCandidates : []}
             noAccountEmail={googleNoAccount?.email}
@@ -156,16 +164,17 @@ export default function LoginForm({
           />
         ) : (
           <GoogleAuthButton
-              mode="signin"
-              disabled={loggingIn}
-              onCredential={(idToken) => handleGoogleLogin(idToken)}
-              onError={(msg) => setErrorMessage(msg)}
-            />
-          )}
+            mode="signin"
+            lang={lang}
+            disabled={loggingIn}
+            onCredential={(idToken) => handleGoogleLogin(idToken)}
+            onError={(msg) => setErrorMessage(msg)}
+          />
+        )}
       </div>
       <ModalFooter>
         <Button variant="ghost" color="theme" onClick={onShowSignupForm}>
-          {iDontHaveAnAccountLabel}
+          {say("I don't have an account", '계정이 없습니다')}
         </Button>
       </ModalFooter>
     </ErrorBoundary>
@@ -182,10 +191,9 @@ export default function LoginForm({
       trackEvent('login', { method: 'password' });
     } catch (error: any) {
       setErrorMessage(
-        getErrorMessage(
-          error,
-          'Server connection failed. Make sure your internet is connected'
-        )
+        lang === 'ko' && error?.response?.status
+          ? '아이디와 비밀번호를 확인해 주세요.'
+          : getErrorMessage(error, offline)
       );
     } finally {
       setLoggingIn(false);
@@ -228,7 +236,10 @@ export default function LoginForm({
       setErrorMessage(
         getErrorMessage(
           error,
-          'Google sign-in failed. Try signing in with your username and password.'
+          say(
+            'Google sign-in failed. Try signing in with your username and password.',
+            'Google로 로그인하지 못했습니다. 아이디와 비밀번호로 로그인해 주세요.'
+          )
         )
       );
     } finally {

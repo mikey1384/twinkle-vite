@@ -1,4 +1,10 @@
-import React, { createContext, useContext, useMemo } from 'react';
+import React, {
+  createContext,
+  useCallback,
+  useContext,
+  useMemo,
+  useState
+} from 'react';
 import type { ParentLang } from '~/containers/ParentDashboard/copy';
 
 // Who the sign-up form is talking to (Mikey, 2026-12-24). Parents and office
@@ -43,6 +49,14 @@ export function SignupVoiceProvider({
 }
 
 export const useSignupVoice = () => useContext(Voice);
+
+/** An error that follows the form when its language is switched. */
+export function useSaidError() {
+  const { say } = useContext(Voice);
+  const [error, setError] = useState(['', '']);
+  const setSaid = useCallback((en: string, ko = en) => setError([en, ko]), []);
+  return [say(error[0], error[1]), setSaid] as const;
+}
 
 // Parents and staff give their whole name in one field, in any alphabet.
 export function isFullName(name: string) {

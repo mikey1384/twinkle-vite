@@ -1,7 +1,13 @@
 import type { ParentLang } from './copy';
 
+let chosen: ParentLang | null = null;
+
+/** Picked during this visit, here or on the sign-up form. */
+export const chosenParentLang = () => chosen;
+
 /** The language every page for parents opens in. */
 export function saveParentLang(lang: ParentLang) {
+  chosen = lang;
   try {
     window.localStorage.setItem('twinkle-guardian-lang', lang);
   } catch {

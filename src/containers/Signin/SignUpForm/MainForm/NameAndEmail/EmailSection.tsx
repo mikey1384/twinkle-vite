@@ -9,7 +9,7 @@ import {
 import { getErrorMessage } from '~/helpers/errorMessageHelpers';
 import { isValidEmailAddress } from '~/helpers/stringHelpers';
 import { useAppContext } from '~/contexts';
-import { useSignupVoice } from '../../../signupVoice';
+import { useSaidError, useSignupVoice } from '../../../signupVoice';
 import { errorClass } from '../../stepStyles';
 import { SITE_NAME } from '~/constants/siteBrand';
 
@@ -53,7 +53,7 @@ export default function EmailSection({
   const verifySignupEmailWithGoogle = useAppContext(
     (v) => v.requestHelpers.verifySignupEmailWithGoogle
   );
-  const [emailErrorMsg, setEmailErrorMsg] = useState('');
+  const [emailErrorMsg, setEmailErrorMsg] = useSaidError();
   const [sendingEmail, setSendingEmail] = useState(false);
   const [verifyingGoogle, setVerifyingGoogle] = useState(false);
   const [sendVerificationButtonShown, setSendVerificationButtonShown] =
@@ -66,7 +66,8 @@ export default function EmailSection({
       if (email) {
         if (!isValidEmailAddress(email)) {
           setEmailErrorMsg(
-            say('Invalid email address', '이메일 주소를 확인해 주세요.')
+            'Invalid email address',
+            '이메일 주소를 확인해 주세요.'
           );
           onSetHasEmailError(true);
         } else {
@@ -96,7 +97,10 @@ export default function EmailSection({
             ? emailIsNeededInCaseLabel
             : audience === 'parent'
               ? say('We’ll send a code to check it', '인증번호를 보내 드립니다')
-              : say(`Your ${SITE_NAME} email address`, '인증번호를 보내 드립니다')
+              : say(
+                  `Your ${SITE_NAME} email address`,
+                  '인증번호를 보내 드립니다'
+                )
         }
         onChange={(text) => {
           setEmailErrorMsg('');
@@ -142,8 +146,8 @@ export default function EmailSection({
             lang === 'ko'
               ? 'Google 계정이 있으시면 메일을 기다리지 않고 바로 인증하실 수 있습니다.'
               : hint
-              ? 'Using a school Google email? Verify directly with Google — no email needed.'
-              : 'Have a Google or school Google account? Verify instantly without waiting for an email.'
+                ? 'Using a school Google email? Verify directly with Google — no email needed.'
+                : 'Have a Google or school Google account? Verify instantly without waiting for an email.'
           }
           disabled={sendingEmail || verifyingGoogle}
           onCredential={handleGoogleVerify}
@@ -171,21 +175,17 @@ export default function EmailSection({
         });
       } else {
         setEmailErrorMsg(
-          say(
-            'Google email verification failed. Try a personal email instead.',
-            GOOGLE_FAILED_KO
-          )
+          'Google email verification failed. Try a personal email instead.',
+          GOOGLE_FAILED_KO
         );
       }
     } catch (error: any) {
       setEmailErrorMsg(
-        say(
-          getErrorMessage(
-            error,
-            'Google email verification failed. If your school blocks Google sign-in, try a personal email instead.'
-          ),
-          GOOGLE_FAILED_KO
-        )
+        getErrorMessage(
+          error,
+          'Google email verification failed. If your school blocks Google sign-in, try a personal email instead.'
+        ),
+        GOOGLE_FAILED_KO
       );
     } finally {
       setVerifyingGoogle(false);
@@ -207,11 +207,11 @@ export default function EmailSection({
       } else {
         sendingEmailRef.current = false;
         setSendingEmail(false);
-        setEmailErrorMsg(say(SEND_FAILED, SEND_FAILED_KO));
+        setEmailErrorMsg(SEND_FAILED, SEND_FAILED_KO);
       }
     } catch (error) {
       console.error(error);
-      setEmailErrorMsg(say(SEND_FAILED, SEND_FAILED_KO));
+      setEmailErrorMsg(SEND_FAILED, SEND_FAILED_KO);
     } finally {
       sendingEmailRef.current = false;
       setSendingEmail(false);

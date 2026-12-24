@@ -1,6 +1,6 @@
 import React from 'react';
 import Input from '~/components/Texts/Input';
-import { fieldClass } from '../stepStyles';
+import { errorClass, fieldClass } from '../stepStyles';
 import { useSignupVoice } from '../../signupVoice';
 
 // Parents and office staff: one field, in whichever alphabet they write it.
@@ -22,10 +22,20 @@ export default function FullName({
         autoComplete="name"
         maxLength={30}
         hasError={hasError}
+        aria-invalid={hasError}
+        aria-describedby={hasError ? 'signup-full-name-error' : undefined}
         value={name}
         placeholder={say('First and last name', '성과 이름')}
         onChange={onSetName}
       />
+      {hasError && (
+        <p id="signup-full-name-error" role="alert" className={errorClass}>
+          {say(
+            'Please use letters only, without numbers or brackets.',
+            '숫자나 괄호 없이 성함만 입력해 주세요.'
+          )}
+        </p>
+      )}
     </div>
   );
 }

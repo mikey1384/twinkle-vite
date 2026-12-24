@@ -11,6 +11,8 @@ import {
   readAuthToken
 } from '~/helpers/userDataHelpers';
 import { takeOpenToSignup } from '~/helpers/signupPasses';
+import { detectSavedParentLang } from '~/containers/ParentDashboard/parentLang';
+import { SignupVoiceProvider, joinName } from './signupVoice';
 
 const TITLES: Record<string, string> = {
   main: 'Log in or sign up',
@@ -31,8 +33,18 @@ export default function Signin({ onHide }: { onHide: () => void }) {
   const [startAs] = useState(takeOpenToSignup);
   const [signUpTitle, setSignUpTitle] = useState(TITLES.signUp);
   const [currentPage, setCurrentPage] = useState(() =>
-    requiresCredentialReentry ? 'login' : startAs ? 'signUp' : 'main'
+    requiresCredentialReentry || startAs === 'parentLogin'
+      ? 'login'
+      : startAs
+        ? 'signUp'
+        : 'main'
   );
+  // parents who came from their own page, or from sign-up in Korean
+  const [loginLang, setLoginLang] = useState(() =>
+    startAs === 'parentLogin' ? detectSavedParentLang() : 'en'
+  );
+  // as Google gave it: parents and staff write their name in any alphabet
+  const [googleName, setGoogleName] = useState('');
   const [isUsernameAvailable, setIsUsernameAvailable] = useState(false);
   const [password, setPassword] = useState('');
   const [reenteredPassword, setReenteredPassword] = useState('');
@@ -61,6 +73,7 @@ export default function Signin({ onHide }: { onHide: () => void }) {
     setVerifiedEmail(googleEmail);
     setIsGoogleSignup(true);
     setHasEmailError(false);
+    setGoogleName(joinName(givenName, familyName));
     if (!firstname && givenName && namePattern.test(givenName)) {
       setFirstname(givenName);
     }
@@ -81,7 +94,13 @@ export default function Signin({ onHide }: { onHide: () => void }) {
         isOpen
         onClose={handleModalClose}
         closeOnBackdropClick={!username}
-        title={isSignUp ? signUpTitle : TITLES[currentPage]}
+        title={
+          isSignUp
+            ? signUpTitle
+            : currentPage === 'login' && loginLang === 'ko'
+              ? '로그인'
+              : TITLES[currentPage]
+        }
         style={{ maxWidth: 'calc(520 * var(--px))' }}
       >
         {isSignUp ? (
@@ -116,10 +135,18 @@ export default function Signin({ onHide }: { onHide: () => void }) {
             onSetReenteredPassword={setReenteredPassword}
             onSetUsername={setUsername}
             onSetTitle={setSignUpTitle}
+            googleName={googleName}
             startAs={
-              startAs === 'parent' || startAs === 'player' ? startAs : ''
+              startAs === 'parentLogin'
+                ? 'parent'
+                : startAs === 'invite'
+                  ? ''
+                  : startAs
             }
-            onShowLoginForm={() => setCurrentPage('login')}
+            onShowLoginForm={(lang = 'en') => {
+              setLoginLang(lang);
+              setCurrentPage('login');
+            }}
           />
         ) : (
           <>
@@ -135,19 +162,21 @@ export default function Signin({ onHide }: { onHide: () => void }) {
               />
             )}
             {currentPage === 'login' && (
-              <LoginForm
-                sessionInterruption={
-                  requiresCredentialReentry ? sessionInterruption : null
-                }
-                username={username}
-                onSetUsername={setUsername}
-                onShowSignupForm={() => setCurrentPage('signUp')}
-                onShowSignupWithGoogleEmail={(identity) => {
-                  applyGoogleSignupIdentity(identity);
-                  setCurrentPage('signUp');
-                }}
-                onShowForgotPasswordForm={() => setCurrentPage('restore')}
-              />
+              <SignupVoiceProvider audience="parent" lang={loginLang}>
+                <LoginForm
+                  sessionInterruption={
+                    requiresCredentialReentry ? sessionInterruption : null
+                  }
+                  username={username}
+                  onSetUsername={setUsername}
+                  onShowSignupForm={() => setCurrentPage('signUp')}
+                  onShowSignupWithGoogleEmail={(identity) => {
+                    applyGoogleSignupIdentity(identity);
+                    setCurrentPage('signUp');
+                  }}
+                  onShowForgotPasswordForm={() => setCurrentPage('restore')}
+                />
+              </SignupVoiceProvider>
             )}
             {currentPage === 'restore' && (
               <RestoreAccount

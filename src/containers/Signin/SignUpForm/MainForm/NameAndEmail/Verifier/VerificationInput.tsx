@@ -6,12 +6,8 @@ import {
   EmailBounceBanner,
   useEmailDeliveryStatus
 } from '~/components/EmailDeliveryNotice';
-import {
-  errorClass,
-  linkButtonClass,
-  noteClass
-} from '../../../stepStyles';
-import { useSignupVoice } from '../../../../signupVoice';
+import { errorClass, linkButtonClass, noteClass } from '../../../stepStyles';
+import { useSaidError, useSignupVoice } from '../../../../signupVoice';
 import { getErrorMessage } from '~/helpers/errorMessageHelpers';
 import { useAppContext } from '~/contexts';
 
@@ -40,7 +36,7 @@ export default function VerificationInput({
   const { audience, lang, say } = useSignupVoice();
   const [verificationCode, setVerificationCode] = useState('');
   const [verifying, setVerifying] = useState(false);
-  const [errorMsg, setErrorMsg] = useState('');
+  const [errorMsg, setErrorMsg] = useSaidError();
   const verifyEmailViaOTPForSignup = useAppContext(
     (v) => v.requestHelpers.verifyEmailViaOTPForSignup
   );
@@ -124,19 +120,15 @@ export default function VerificationInput({
           onSetVerifiedEmail(email);
         } else {
           setErrorMsg(
-            say(
-              'That is not the number we sent you. Please try again',
-              '보내 드린 번호와 다릅니다. 다시 확인해 주세요.'
-            )
+            'That is not the number we sent you. Please try again',
+            '보내 드린 번호와 다릅니다. 다시 확인해 주세요.'
           );
           setVerifying(false);
         }
       } catch (error: any) {
         setErrorMsg(
-          say(
-            error?.data?.error || 'Could not check the number. Please try again',
-            '번호를 확인하지 못했습니다. 다시 시도해 주세요.'
-          )
+          error?.data?.error || 'Could not check the number. Please try again',
+          '번호를 확인하지 못했습니다. 다시 시도해 주세요.'
         );
         setVerifying(false);
       }
@@ -156,21 +148,17 @@ export default function VerificationInput({
         });
       } else {
         setErrorMsg(
-          say(
-            'Google email verification failed. Try another email instead.',
-            GOOGLE_FAILED_KO
-          )
+          'Google email verification failed. Try another email instead.',
+          GOOGLE_FAILED_KO
         );
       }
     } catch (error: any) {
       setErrorMsg(
-        say(
-          getErrorMessage(
-            error,
-            'Google email verification failed. Try a personal email instead.'
-          ),
-          GOOGLE_FAILED_KO
-        )
+        getErrorMessage(
+          error,
+          'Google email verification failed. Try a personal email instead.'
+        ),
+        GOOGLE_FAILED_KO
       );
     } finally {
       setVerifying(false);

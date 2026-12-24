@@ -168,7 +168,13 @@ export default function Approvals({ canManage }: { canManage: boolean }) {
             {approvalItems
               .filter((_: any, index: number) => index < numApprovalItemsShown)
               .map((item: any) => {
-                const canDecide = [
+                const request =
+                  item.type === 'mentor'
+                    ? parseTeacherRequest(item.content)
+                    : null;
+                const canDecide = request?.isStaff
+                  ? isOwner
+                  : [
                   'dob',
                   'meetup',
                   'bridgeTour',
@@ -179,13 +185,10 @@ export default function Approvals({ canManage }: { canManage: boolean }) {
                   : canManage;
                 let displayedItemContent = item.content;
                 let guardianItem: ParsedGuardianItem | null = null;
-                if (item.type === 'mentor') {
-                  const request = parseTeacherRequest(item.content);
-                  if (request) {
-                    displayedItemContent = request.isStaff
-                      ? `Office staff, ${request.branchName}`
-                      : `${request.className}, ${request.branchName}`;
-                  }
+                if (request) {
+                  displayedItemContent = request.isStaff
+                    ? `Office staff, ${request.branchName}`
+                    : `${request.className}, ${request.branchName}`;
                 }
                 if (item.type === 'domainGuardian') {
                   const itemData = parseGuardianItem(item.content);

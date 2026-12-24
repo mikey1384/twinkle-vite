@@ -15,7 +15,12 @@ import Password from './Password';
 import NameAndEmail from './NameAndEmail';
 import FriendCodeField from './FriendCodeField';
 import FullName, { BranchName } from './FullName';
-import { isFullName, joinName, useSignupVoice } from '../../signupVoice';
+import {
+  isFullName,
+  joinName,
+  useSaidError,
+  useSignupVoice
+} from '../../signupVoice';
 import { saveParentLang } from '~/containers/ParentDashboard/parentLang';
 import TwinkleWorldChoice from '~/components/TwinkleWorldChoice';
 import { useToast } from '~/contexts/Toast';
@@ -110,6 +115,7 @@ export default function MainForm({
   signupReason,
   guardianConsent,
   userType,
+  googleName,
   workRole
 }: {
   branchName: string;
@@ -155,6 +161,8 @@ export default function MainForm({
   signupReason?: SignupReason;
   guardianConsent?: { consentId: number; secret: string };
   userType: string;
+  // the whole name Google gave, in any alphabet
+  googleName: string;
   workRole?: 'staff';
 }) {
   const { audience, lang, say } = useSignupVoice();
@@ -171,7 +179,7 @@ export default function MainForm({
   const [displayedPage, setDisplayedPage] = useState(() =>
     isGoogleSignup && verifiedEmail ? 'google_finish' : 'choose_method'
   );
-  const [errorMessage, setErrorMessage] = useState('');
+  const [errorMessage, setErrorMessage] = useSaidError();
   const [verifyingGoogle, setVerifyingGoogle] = useState(false);
   const [signingUp, setSigningUp] = useState(false);
   const [storedAttribution] = useState(() => getStoredAmbassadorAttribution());
@@ -181,9 +189,11 @@ export default function MainForm({
 
   // names Google gave before they said who they are
   useEffect(() => {
-    if (!hasFullName || !lastname) return;
-    onSetFirstname(joinName(firstname, lastname));
-    onSetLastname('');
+    if (!hasFullName) return;
+    if (lastname) {
+      onSetFirstname(joinName(firstname, lastname));
+      onSetLastname('');
+    } else if (!firstname && googleName) onSetFirstname(googleName);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hasFullName]);
 
@@ -326,7 +336,7 @@ export default function MainForm({
           <GoogleAuthButton
             mode="signin"
             showDivider={false}
-            lang={hasFullName ? lang : undefined}
+            lang={lang}
             caption={
               hasFullName
                 ? say(
@@ -531,7 +541,7 @@ export default function MainForm({
           `}
         >
           <TwinkleWorldChoice
-            lang={hasFullName ? lang : undefined}
+            lang={lang}
             checked={selected}
             disabled={signingUp}
             onChange={(checked) =>
@@ -543,9 +553,12 @@ export default function MainForm({
           {selected && eligibility === 'confirm' && (
             <TwinkleWorldChoice
               age
+              lang={lang}
               checked={!!choice?.ageConfirmed}
               disabled={signingUp}
-              hint={choice?.ageConfirmed ? undefined : twinkleWorldCopy().skip}
+              hint={
+                choice?.ageConfirmed ? undefined : twinkleWorldCopy(lang).skip
+              }
               onChange={(ageConfirmed) =>
                 setChoice({ email: offerEmail, ageConfirmed })
               }
@@ -619,21 +632,17 @@ export default function MainForm({
         setDisplayedPage('google_finish');
       } else {
         setErrorMessage(
-          say(
-            'Google sign-up could not be verified. You can sign up with username & password instead.',
-            GOOGLE_FAILED_KO
-          )
+          'Google sign-up could not be verified. You can sign up with username & password instead.',
+          GOOGLE_FAILED_KO
         );
       }
     } catch (error: any) {
       setErrorMessage(
-        say(
-          getErrorMessage(
-            error,
-            'Google sign-up failed. If your school blocks Google sign-in, use username & password instead.'
-          ),
-          GOOGLE_FAILED_KO
-        )
+        getErrorMessage(
+          error,
+          'Google sign-up failed. If your school blocks Google sign-in, use username & password instead.'
+        ),
+        GOOGLE_FAILED_KO
       );
     } finally {
       setVerifyingGoogle(false);
@@ -725,8 +734,9 @@ export default function MainForm({
           : {})
       });
       // clears the invite with its consent; a direct key has only the consent
+      // (a parent's own sign-up leaves the child's request in this browser alone)
       if (invite) clearSignupInvite();
-      else clearGuardianConsent();
+      else if (audience !== 'parent') clearGuardianConsent();
       clearAppReferral();
       clearAmbassadorAttribution();
       // their page opens in the language they signed up in
@@ -735,7 +745,7 @@ export default function MainForm({
       onSignup(account);
       onSetUserState({ userId: account.id, newState: account });
       if (optIn) {
-        const copy = twinkleWorldCopy(hasFullName ? lang : undefined);
+        const copy = twinkleWorldCopy(lang);
         showToast({
           message:
             twinkleWorld?.subscribed === true
@@ -762,10 +772,8 @@ export default function MainForm({
             error?.response?.data ||
             'An unexpected error occurred';
       setErrorMessage(
-        say(
-          msg.trim(),
-          '계정을 만들지 못했습니다. 아이디와 이메일을 확인하신 뒤 다시 시도해 주세요.'
-        )
+        msg.trim(),
+        '계정을 만들지 못했습니다. 아이디와 이메일을 확인하신 뒤 다시 시도해 주세요.'
       );
     } finally {
       setSigningUp(false);

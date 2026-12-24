@@ -87,6 +87,7 @@ export default function SignUpForm({
   onSetUsername,
   onSetTitle,
   onShowLoginForm,
+  googleName,
   startAs
 }: {
   branchName: string;
@@ -124,7 +125,10 @@ export default function SignUpForm({
   onSetUsername: (username: string) => void;
   // the window's title, in the language of the form
   onSetTitle: (title: string) => void;
-  onShowLoginForm: () => void;
+  // in the language the form was in
+  onShowLoginForm: (lang?: ParentLang) => void;
+  // the whole name Google gave, in any alphabet
+  googleName: string;
   // the way in already said who they are
   startAs?: 'parent' | 'player' | '';
 }) {
@@ -149,7 +153,10 @@ export default function SignUpForm({
   const [inviteAccepted, setInviteAccepted] = useState(false);
   // a parent was already asked from this browser: back to the waiting screen
   // (even with an invite still stored: the child chose to join without it)
-  const [resumed] = useState(getDirectGuardianConsent);
+  // never for a parent from their own page: it's the child's, on a shared computer
+  const [resumed] = useState(() =>
+    startAs === 'parent' ? null : getDirectGuardianConsent()
+  );
   const [directKey, setDirectKey] = useState(
     () => resumed?.inviteToken || createDirectSignupKey()
   );
@@ -182,7 +189,7 @@ export default function SignUpForm({
 
   useEffect(() => {
     const stored = getSignupInvite();
-    if (!stored || resumed) return;
+    if (!stored || resumed || startAs === 'parent') return;
     let cancelled = false;
     (async () => {
       try {
@@ -193,6 +200,7 @@ export default function SignUpForm({
           // a guardian was already asked: back to the waiting screen
           const consent = getGuardianConsent(stored.token);
           if (consent) {
+            setWho('player');
             setBirth({
               birthYear: consent.birthYear,
               birthMonth: consent.birthMonth,
@@ -244,15 +252,20 @@ export default function SignUpForm({
   const stepBack =
     isTeacher || (!isParent && birthAnswered && youngPath)
       ? handleLeaveQuestion
-      : birthAnswered
-        ? () => setBirthAnswered(false)
-        : isParent && introStep !== 'ask' && startAs !== 'parent'
-          ? () => setIntroStep('ask')
-          : who
-            ? () => setWho('')
-            : invite && inviteAccepted
-              ? () => setInviteAccepted(false)
-              : null;
+      : isParent && introStep === 'read'
+        ? () => setIntroStep('ask')
+        : who &&
+            birthAnswered &&
+            who !== 'work' &&
+            !(isParent && introStep === 'ask')
+          ? () => setBirthAnswered(false)
+          : isParent && introStep === 'done' && startAs !== 'parent'
+            ? () => setIntroStep('ask')
+            : who
+              ? () => setWho('')
+              : invite && inviteAccepted
+                ? () => setInviteAccepted(false)
+                : null;
 
   useEffect(() => {
     onSetTitle(korean ? '계정 만들기' : 'Create your account');
@@ -310,8 +323,9 @@ export default function SignUpForm({
                 setServerSaysYoung(true);
                 setYoungPath('');
               }}
-              onShowLoginForm={onShowLoginForm}
+              onShowLoginForm={handleShowLogin}
               passphrase={isParent ? '' : passphrase}
+              googleName={googleName}
               workRole={isTeacher && workRole === 'staff' ? 'staff' : undefined}
               invite={
                 isTeacher || isParent
@@ -357,12 +371,14 @@ export default function SignUpForm({
                 setWho('player');
               }}
               onSkipInvite={() => setInvite(null)}
-              onLogIn={onShowLoginForm}
+              onLogIn={handleShowLogin}
             />
           ) : !who ? (
             <WhoAreYou
               onPlayer={() => setWho('player')}
               onParent={() => {
+                // a birthday typed before may be the child's
+                setBirthAnswered(false);
                 setIntroStep('ask');
                 setWho('parent');
               }}
@@ -422,7 +438,7 @@ export default function SignUpForm({
         {!userType && (
           <ModalFooter>
             {stepBack && <BackButton onClick={stepBack} />}
-            <Button variant="ghost" color="theme" onClick={onShowLoginForm}>
+            <Button variant="ghost" color="theme" onClick={handleShowLogin}>
               {korean ? '이미 계정이 있습니다' : 'I already have an account'}
             </Button>
           </ModalFooter>
@@ -430,6 +446,10 @@ export default function SignUpForm({
       </SignupVoiceProvider>
     </ErrorBoundary>
   );
+
+  function handleShowLogin() {
+    onShowLoginForm(korean ? 'ko' : 'en');
+  }
 
   function handleBirthAnswer(answer: BirthAnswer) {
     // A different birthday drops the request made for the old one: it was sent
@@ -440,7 +460,7 @@ export default function SignUpForm({
         birth.birthYear !== answer.birthYear ||
         birth.birthMonth !== answer.birthMonth)
     ) {
-      clearGuardianConsent();
+      if (!isParent) clearGuardianConsent();
       setGuardianConsent(null);
       setServerSaysYoung(false);
       setYoungPath('');

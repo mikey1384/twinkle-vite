@@ -90,7 +90,8 @@ export default function Card({
   const isMine = userId === myId;
   const canDecide =
     !isMine &&
-    (!['dob', 'parentLink'].includes(type) || myId === MIKEY_USER_ID);
+    ((!['dob', 'parentLink'].includes(type) && !teacher?.isStaff) ||
+      myId === MIKEY_USER_ID);
   // absent while the server doesn't have parent accounts yet
   const isGrownUp =
     type === 'dob' && accountKind !== undefined && getAge(content) >= ADULT_AGE;
