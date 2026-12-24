@@ -9,7 +9,6 @@ import LikeButton from '~/components/Buttons/LikeButton';
 import Likers from '~/components/Likers';
 import ConfirmModal from '~/components/Modals/ConfirmModal';
 import UserListModal from '~/components/Modals/UserListModal';
-import RewardStatus, { rewardsWithNotes } from '~/components/RewardStatus';
 import RecommendationStatus from '~/components/RecommendationStatus';
 import {
   ContentActionBar,
@@ -25,7 +24,7 @@ import Loading from '~/components/Loading';
 import Description from './Description';
 import Card from './Card';
 import { css } from '@emotion/css';
-import { borderRadius, mobileMaxWidth, tabletMaxWidth } from '~/constants/css';
+import { mobileMaxWidth, tabletMaxWidth } from '~/constants/css';
 import {
   determineUserCanRewardThis,
   determineXpButtonDisabled
@@ -182,7 +181,8 @@ export default function LinkPage() {
     contentId: linkId,
     contentType: 'url',
     uploaderId: uploader?.id,
-    recommendations
+    recommendations,
+    rewards
   });
   const RewardInterfaceRef = useRef(null);
   const notFound =
@@ -610,31 +610,6 @@ export default function LinkPage() {
                 onDismissNote={recommendAction.dismissNote}
               />
             </div>
-            {rewardsWithNotes(rewards).length > 0 && (
-              <div
-                data-scroll-anchor-id={`url:${linkId}:rewards`}
-                data-scroll-anchor-content-key={`url:${linkId}:rewards`}
-                className={css`
-                  background: #fff;
-                  border-radius: ${borderRadius};
-                  padding: 1.25rem;
-                  margin: 1rem;
-                  border: 1px solid var(--ui-border);
-                  @media (max-width: ${mobileMaxWidth}) {
-                    margin: 1rem 0 0 0;
-                    border: 0;
-                  }
-                `}
-              >
-                <RewardStatus
-                  contentType="url"
-                  contentId={linkId}
-                  onCommentEdit={onEditRewardComment}
-                  style={{ fontSize: '1.4rem' }}
-                  rewards={rewards}
-                />
-              </div>
-            )}
           </Card>
         </div>
         <div

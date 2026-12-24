@@ -708,6 +708,7 @@ function HomeFeedCard({
     rootType: appliedContent.rootType || feed?.rootType,
     uploaderId: Number(appliedContent.uploader?.id || feed?.uploaderId || 0),
     recommendations,
+    rewards: appliedContent.rewards,
     noteEligibility: appliedContent,
     disabled: !recommendShown || recommendDisabled
   });

@@ -4,7 +4,6 @@ import UserListModal from '~/components/Modals/UserListModal';
 import Comments from '~/components/Comments';
 import MainContent from './MainContent';
 import ConfirmModal from '~/components/Modals/ConfirmModal';
-import RewardStatus from '~/components/RewardStatus';
 import RecommendationStatus from '~/components/RecommendationStatus';
 import {
   RecommendNotice,
@@ -13,7 +12,6 @@ import {
 import ErrorBoundary from '~/components/ErrorBoundary';
 import AlertModal from '~/components/Modals/AlertModal';
 import { css } from '@emotion/css';
-import { mobileMaxWidth } from '~/constants/css';
 import {
   determineUserCanRewardThis,
   determineXpButtonDisabled
@@ -51,7 +49,6 @@ export default function Body({
   contentObj: {
     commentsLoaded,
     contentId,
-    rewardLevel,
     id,
     comments = [],
     commentsLoadMoreButton = false,
@@ -217,6 +214,7 @@ export default function Body({
     rootType,
     uploaderId: uploader.id,
     recommendations,
+    rewards,
     noteEligibility: contentObj
   });
 
@@ -549,22 +547,6 @@ export default function Body({
             onDismissNote={recommendAction.dismissNote}
           />
 
-          <RewardStatus
-            theme={theme}
-            contentType={contentType}
-            contentId={contentId}
-            onCommentEdit={onEditRewardComment}
-            rewards={rewards}
-            className={css`
-              margin-top: ${secretHidden && rewardLevel ? '1rem' : ''};
-              margin-left: -1px;
-              margin-right: -1px;
-              @media (max-width: ${mobileMaxWidth}) {
-                margin-left: 0px;
-                margin-right: 0px;
-              }
-            `}
-          />
 
           {!isNotification && (
             <Comments

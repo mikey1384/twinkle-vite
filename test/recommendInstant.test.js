@@ -8,7 +8,7 @@ const other = { userId: 7, username: 'Other', id: 70 };
 const mine = { userId: 19, username: 'Me', id: 71, reason: null };
 
 // The real hook over a content store that keeps the server's rows.
-function setup(t, { picksLeft = 2, rows = [other], uploaderId = 22, account = { userId: 19, username: 'Me' }, storage = new Map(), eligibility } = {}) {
+function setup(t, { picksLeft = 2, rows = [other], uploaderId = 22, account = { userId: 19, username: 'Me' }, storage = new Map(), eligibility, rewards } = {}) {
   let now = Date.now();
   t.mock.method(Date, 'now', () => now);
   t.mock.method(console, 'error', noop);
@@ -32,7 +32,8 @@ function setup(t, { picksLeft = 2, rows = [other], uploaderId = 22, account = { 
       onSetUserState: update => balances.push(update),
       onOpenSigninModal: noop, onUploadComment: noop, onUploadReply: noop, onEditComment: noop, onDeleteContent: noop
     }),
-    '~/helpers/recommendationNotes': statusHarness.recommendationNotes
+    '~/helpers/recommendationNotes': statusHarness.recommendationNotes,
+    '~/helpers/legacyRewardRecommendations': statusHarness.bundle('helpers/legacyRewardRecommendations.ts')
   };
   const picks = compile('src/helpers/picksStore.ts', deps);
   const { useRecommendAction } = compile('src/components/ContentActions/useRecommendAction.ts', {
@@ -45,7 +46,7 @@ function setup(t, { picksLeft = 2, rows = [other], uploaderId = 22, account = { 
     '~/helpers/picksStore': picks
   }, { window: { localStorage: { getItem: k => storage.get(k), setItem: (k, v) => storage.set(k, v) } } });
   const render = () => view.render(() => useRecommendAction({
-    contentId: 41, contentType: 'subject', uploaderId, recommendations: store.rows, noteEligibility: eligibility
+    contentId: 41, contentType: 'subject', uploaderId, recommendations: store.rows, rewards, noteEligibility: eligibility
   }));
   render();
   return {
@@ -277,4 +278,23 @@ test('a note saved early waits for its recommendation, and is not sent when that
     }
     view.dispose();
   }
+});
+
+test('old rewards count as recommendations without filling the heart or surviving as my own bare pick', async t => {
+  const reward = (rewarderId, rewardComment = '') => ({ rewarderId, rewarderUsername: `u${rewarderId}`, rewardComment, timeStamp: 5 });
+  const h = setup(t, { rewards: [reward(7), reward(8), reward(19)] });
+  let action = h.render();
+  // Other (7) already recommended, u8 is new, and my own bare reward stays out
+  assert.deepEqual(action.recommendations.map(r => r.userId), [7, 8]);
+  assert.equal(action.recommendationsCount, 2);
+  assert.equal(action.isRecommendedByUser, false);
+  await settle();
+  h.tap();
+  action = h.render();
+  assert.equal(action.isRecommendedByUser, true);
+  assert.equal(action.recommendationsCount, 3);
+  assert.equal(h.sent.length, 1);
+  h.answer(h.sent[0], [other, mine]);
+  await settle();
+  assert.deepEqual(h.store.rows, [other, mine]);
 });

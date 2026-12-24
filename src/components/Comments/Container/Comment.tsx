@@ -23,7 +23,6 @@ import ShareButton from '~/components/Buttons/ShareButton';
 import ConfirmModal from '~/components/Modals/ConfirmModal';
 import RichText from '~/components/Texts/RichText';
 import ReadAloudButton from '~/components/Texts/RichText/ReadAloudButton';
-import RewardStatus from '~/components/RewardStatus';
 import RecommendationStatus from '~/components/RecommendationStatus';
 import {
   ContentActionBar,
@@ -207,7 +206,6 @@ function Comment({
     onEditDone,
     onLikeClick,
     onReplySubmit,
-    onRewardCommentEdit,
     onSubmitWithAttachment
   } = useContext(LocalContext);
 
@@ -216,6 +214,7 @@ function Comment({
     contentType: 'comment',
     uploaderId: uploader?.id,
     recommendations,
+    rewards,
     noteEligibility: comment
   });
 
@@ -972,20 +971,6 @@ function Comment({
                         onDismissNote={recommendAction.dismissNote}
                       />
                     </>
-                  )}
-                  {!isPreview && !compactMode && !isDeleteNotification && (
-                    <RewardStatus
-                      contentType="comment"
-                      contentId={comment.id}
-                      noMarginForEditButton
-                      onCommentEdit={onRewardCommentEdit}
-                      style={{
-                        fontSize: '1.5rem',
-                        marginTop: likes?.length > 0 ? '0.5rem' : '1rem'
-                      }}
-                      theme={theme}
-                      rewards={rewards}
-                    />
                   )}
                   {!isPreview && !isNotification && !isHidden && (
                     <div style={{ position: 'relative' }}>

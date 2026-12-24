@@ -940,7 +940,8 @@ test('P2 the paid confirmation promises +100 KP only where a note can earn it', 
     const deps = {
       react: hooks,
       '~/contexts': statusHarness.context({ userId: 19 }, helpers, { onRecommendContent: noop, onSetUserState: noop }),
-      '~/helpers/recommendationNotes': recommendationNotes
+      '~/helpers/recommendationNotes': recommendationNotes,
+      '~/helpers/legacyRewardRecommendations': bundle('helpers/legacyRewardRecommendations.ts')
     };
     const store = compile('src/helpers/picksStore.ts', deps);
     const { useRecommendAction } = compile('src/components/ContentActions/useRecommendAction.ts', {

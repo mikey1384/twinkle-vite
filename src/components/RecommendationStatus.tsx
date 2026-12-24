@@ -26,6 +26,7 @@ import {
   readOwnPrivateNote,
   readRecommendationNoteEligibility,
   readResponsePrivateRevision,
+  readShownNote,
   toRecommenderDisplayRow,
   type ComposerDestination,
   type OwnRecommendationNote,
@@ -994,7 +995,9 @@ export default function RecommendationStatus({
   const myRecommendation = useMemo(
     () =>
       orderedRecommendations.find(
-        (recommendation) => Number(recommendation.userId) === Number(userId)
+        (recommendation) =>
+          !recommendation.isLegacyReward &&
+          Number(recommendation.userId) === Number(userId)
       ),
     [orderedRecommendations, userId]
   );
@@ -1041,14 +1044,16 @@ export default function RecommendationStatus({
     const others = orderedRecommendations.filter(
       (r) => Number(r.userId) !== Number(userId)
     );
-    const mine = myRecommendation ? [myRecommendation] : [];
+    const mine = orderedRecommendations.filter(
+      (r) => Number(r.userId) === Number(userId)
+    );
     const friend = others.find(
       (r) => Number(r.userId) === Number(friendPick?.userId)
     );
     return friend
       ? [friend, ...mine, ...others.filter((r) => r !== friend)]
       : [...mine, ...others];
-  }, [friendPick, myRecommendation, orderedRecommendations, userId]);
+  }, [friendPick, orderedRecommendations, userId]);
 
   const showFriendCue =
     friendPick?.username && Number(friendPick.userId) !== Number(userId);
@@ -1100,7 +1105,7 @@ export default function RecommendationStatus({
     const friendId = Number(friendPick?.userId || 0);
     return orderedRecommendations
       .filter((r) => {
-        if (isPromotedRecommendation(r)) return false;
+        if (isPromotedRecommendation(r)) return Boolean(readShownNote(r));
         const isMineRow = Number(r.userId) === Number(userId);
         if (isMineRow && ownNote.isPrivate && ownNote.privateReason.trim()) {
           return true;
@@ -1108,7 +1113,7 @@ export default function RecommendationStatus({
         if (isMineRow && !ownNote.isPrivate && noteReward?.status === 'pending') {
           return false;
         }
-        return typeof r.reason === 'string' && Boolean(r.reason.trim());
+        return Boolean(readShownNote(r));
       })
       .map((recommendation, index) => ({
         recommendation,
@@ -1626,7 +1631,7 @@ export default function RecommendationStatus({
                   {displayRecommendations.slice(0, visibleCount).map((r, index) => (
                     <React.Fragment key={r.userId}>
                       {index > 0 && (index === count - 1 ? ' and ' : ', ')}
-                      <b>{r === myRecommendation ? youLabel : r.username}</b>
+                      <b>{Number(r.userId) === Number(userId) ? youLabel : r.username}</b>
                     </React.Fragment>
                   ))}
                   {additionalCount > 0 && (
@@ -1973,9 +1978,9 @@ export default function RecommendationStatus({
                     >
                       {contentType === 'comment' ? 'Replied ↗' : 'Commented ↗'}
                     </Link>
-                  ) : !user.promotedCommentDeleted && user.reason?.trim() ? (
+                  ) : !user.promotedCommentDeleted && readShownNote(user) ? (
                     <span className={noteQuoteCss}>
-                      <RecommendationNoteText text={user.reason} />
+                      <RecommendationNoteText text={readShownNote(user)} />
                       <PublicAuthorReply
                         row={user}
                         authorName={uploaderName}
@@ -2017,7 +2022,7 @@ export default function RecommendationStatus({
         <ClampedText
           className={noteBodyCss}
           toggleClassName={noteReadMoreCss}
-          text={recommendation.reason.trim()}
+          text={readShownNote(recommendation)}
           lines={2}
           quoted
         />

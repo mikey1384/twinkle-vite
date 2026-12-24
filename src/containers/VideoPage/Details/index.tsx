@@ -132,7 +132,8 @@ export default function Details({
     contentId: Number(videoId),
     contentType: 'video',
     uploaderId: uploader?.id,
-    recommendations
+    recommendations,
+    rewards
   });
   const [likesModalShown, setLikesModalShown] = useState(false);
 

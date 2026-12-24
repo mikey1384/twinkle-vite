@@ -148,6 +148,13 @@ export function isPromotedRecommendation(row: any): boolean {
   return Number(row?.promotedCommentId || 0) > 0 || row?.promotedCommentDeleted === true;
 }
 
+// The note to show for a row: what they wrote as a recommendation, else what
+// they wrote with an old reward. A promoted note already shows as a comment.
+export function readShownNote(row: any): string {
+  const reason = isPromotedRecommendation(row) ? '' : String(row?.reason || '').trim();
+  return reason || String(row?.legacyNote || '').trim();
+}
+
 export interface OwnPrivateNoteState {
   // false when the row says nothing about privacy (another member's row, a
   // public broadcast, or an older API): treat it as unknown, never as public

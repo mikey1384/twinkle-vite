@@ -13,7 +13,6 @@ import LikeButton from '~/components/Buttons/LikeButton';
 import ConfirmModal from '~/components/Modals/ConfirmModal';
 import RichText from '~/components/Texts/RichText';
 import ReadAloudButton from '~/components/Texts/RichText/ReadAloudButton';
-import RewardStatus from '~/components/RewardStatus';
 import RecommendationStatus from '~/components/RecommendationStatus';
 import {
   ContentActionBar,
@@ -209,7 +208,7 @@ function SearchedComment({
     contentType: 'subject',
     contentId: subject.id
   });
-  const { onDelete, onEditDone, onLikeClick, onRewardCommentEdit } =
+  const { onDelete, onEditDone, onLikeClick } =
     useContext(LocalContext);
 
   const recommendAction = useRecommendAction({
@@ -217,6 +216,7 @@ function SearchedComment({
     contentType: 'comment',
     uploaderId: uploader?.id,
     recommendations,
+    rewards,
     noteEligibility: comment
   });
   const [userListModalShown, setUserListModalShown] = useState(false);
@@ -692,18 +692,6 @@ function SearchedComment({
               waitForRecommendation={recommendAction.waitForRecommendation}
               onNoteSaved={recommendAction.handleNoteSaved}
               onDismissNote={recommendAction.dismissNote}
-            />
-            <RewardStatus
-              contentType="comment"
-              contentId={comment.id}
-              noMarginForEditButton
-              onCommentEdit={onRewardCommentEdit}
-              style={{
-                fontSize: '1.5rem',
-                marginTop: likes?.length > 0 ? '0.5rem' : '1rem'
-              }}
-              rewards={rewards}
-              theme={theme}
             />
           </section>
         </div>

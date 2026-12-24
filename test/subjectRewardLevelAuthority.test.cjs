@@ -140,12 +140,6 @@ test('subject reward surfaces are wired to the shared resolver', () => {
   }
 });
 
-test('posts keep the notes written with old rewards, without a reward bar or bare amounts', () => {
-  const status = readFileSync(path.resolve(__dirname, '../src/components/RewardStatus/index.tsx'), 'utf8');
-  assert.match(status, /!stringIsEmpty\(reward\?\.rewardComment\)/);
-  assert.doesNotMatch(status, /ProgressBar|returnMaxRewards/);
-});
-
 test('home feed subject cards show writing provenance and omit the legacy effort strip', () => {
   assertSourceIncludes('../src/containers/Home/Stories/FeedCard/index.tsx', /<WritingProvenanceBadge/);
   const body = readFileSync(path.resolve(__dirname, '../src/containers/Home/Stories/FeedCard/Body/index.tsx'), 'utf8');

@@ -26,7 +26,6 @@ import {
   useRecommendAction
 } from '~/components/ContentActions';
 import LoginToViewContent from '~/components/LoginToViewContent';
-import RewardStatus from '~/components/RewardStatus';
 import ContentFileViewer from '~/components/ContentFileViewer';
 import Loading from '~/components/Loading';
 import AskAgentButton from '~/components/Buttons/AskAgentButton';
@@ -153,7 +152,7 @@ function Reply({
     contentType: 'comment',
     contentId: reply.id
   });
-  const { onEditDone, onLikeClick, onRewardCommentEdit } =
+  const { onEditDone, onLikeClick } =
     useContext(LocalContext);
   const { fileType } = getFileInfoFromFileName(fileName);
   const [isPostingReply, setIsPostingReply] = useState(false);
@@ -165,6 +164,7 @@ function Reply({
     contentType: 'comment',
     uploaderId: uploader?.id,
     recommendations,
+    rewards,
     noteEligibility: reply
   });
   const ReplyInputAreaRef: React.RefObject<any> = useRef(null);
@@ -688,20 +688,6 @@ function Reply({
                     onDismissNote={recommendAction.dismissNote}
                   />
                 </>
-              ) : null}
-              {!compactMode && !isDeleteNotification ? (
-                <RewardStatus
-                  noMarginForEditButton
-                  contentType="comment"
-                  contentId={reply.id}
-                  onCommentEdit={onRewardCommentEdit}
-                  style={{
-                    fontSize: '1.5rem',
-                    marginTop: '0.5rem'
-                  }}
-                  theme={theme}
-                  rewards={rewards}
-                />
               ) : null}
               <div
                 className={css`

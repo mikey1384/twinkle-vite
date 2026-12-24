@@ -6,7 +6,6 @@ import request from 'axios';
 import queryString from 'query-string';
 import ErrorBoundary from '~/components/ErrorBoundary';
 import Subjects from '~/components/Subjects';
-import RewardStatus, { rewardsWithNotes } from '~/components/RewardStatus';
 import Loading from '~/components/Loading';
 import Details from './Details';
 import NavMenu from './NavMenu';
@@ -617,30 +616,6 @@ export default function VideoPage() {
                 viewCount={viewCount}
                 videoViews={views}
               />
-              {rewardsWithNotes(rewards).length > 0 && (
-                <div
-                  data-scroll-anchor-id={`video:${videoId}:rewards`}
-                  data-scroll-anchor-content-key={`video:${videoId}:rewards`}
-                  className={css`
-                    background: #fff;
-                    border-radius: ${borderRadius};
-                    padding: 1.25rem;
-                    margin-top: 1rem;
-                    @media (max-width: ${tabletMaxWidth}) {
-                      padding: 1rem;
-                      border-radius: 0;
-                    }
-                  `}
-                >
-                  <RewardStatus
-                    contentType="video"
-                    contentId={videoId}
-                    onCommentEdit={onEditRewardComment}
-                    style={{ fontSize: '1.4rem' }}
-                    rewards={rewards}
-                  />
-                </div>
-              )}
             </div>
             <div
               data-scroll-anchor-id={`video:${videoId}:subjects`}

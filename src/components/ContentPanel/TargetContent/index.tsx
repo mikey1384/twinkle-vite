@@ -29,7 +29,6 @@ import {
   TactileActionButton,
   useRecommendAction
 } from '~/components/ContentActions';
-import RewardStatus from '~/components/RewardStatus';
 import ErrorBoundary from '~/components/ErrorBoundary';
 import FileUploadStatusIndicator from '~/components/FileUploadStatusIndicator';
 import ContentFileViewer from '~/components/ContentFileViewer';
@@ -206,7 +205,6 @@ export default function TargetContent({
   const {
     onDeleteComment,
     onEditComment,
-    onEditRewardComment,
     onUploadTargetComment
   } = useContext<{ [key: string]: any }>(LocalContext);
   const { xpRewardInterfaceShown, fileUploadProgress, uploadingFile } =
@@ -236,6 +234,7 @@ export default function TargetContent({
     contentType: 'comment',
     uploaderId: comment.uploader?.id,
     recommendations: comment.recommendations || [],
+    rewards: comment.rewards,
     noteEligibility: comment
   });
   const [userListModalShown, setUserListModalShown] = useState(false);
@@ -590,19 +589,6 @@ export default function TargetContent({
                     />
                   </>
                 )}
-                <RewardStatus
-                  contentType="comment"
-                  contentId={comment.id}
-                  theme={theme}
-                  style={{
-                    marginTop: 0,
-                    marginLeft: '1rem',
-                    marginRight: '1rem',
-                    width: 'calc(100% - 2rem)'
-                  }}
-                  onCommentEdit={onEditRewardComment}
-                  rewards={comment.rewards}
-                />
                 {!contentHidden && !uploadingFile && (
                   <InputForm
                     isComment
