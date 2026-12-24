@@ -63,6 +63,7 @@ export default function MemberMission({ mission }: { mission: any }) {
   const [openKey, setOpenKey] = useState('');
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
+  const [tries, setTries] = useState(0);
   const busyRef = useRef(false);
 
   useEffect(() => {
@@ -91,17 +92,31 @@ export default function MemberMission({ mission }: { mission: any }) {
     };
     // coming back from a chapter's feature shows what it earned
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [userId, type, pageVisible]);
+  }, [userId, type, pageVisible, tries]);
+
+  // a page that couldn't load tries again when they come back to it
+  const stuck = !!error && !state;
+  useEffect(() => {
+    if (!stuck) return;
+    const retry = () => setTries((n) => n + 1);
+    window.addEventListener('focus', retry);
+    return () => window.removeEventListener('focus', retry);
+  }, [stuck]);
 
   const known = (chapter: Chapter) =>
     type === 'basics' ? !!BASICS_PAGES[chapter.key] : type === 'lumine' ? !!LUMINE_STEPS[chapter.key] : true;
-  if (error && !state) {
+  if (stuck) {
     return (
       <div role="alert" style={{ padding: '3rem 2rem', textAlign: 'center' }}>
         <p style={{ margin: '0 0 1.6rem', fontSize: '1.7rem' }}>{error}</p>
-        <Button color="theme" variant="solid" onClick={() => navigate('/missions')}>
-          See my missions
-        </Button>
+        <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: '1rem' }}>
+          <Button color="theme" variant="solid" onClick={() => setTries((n) => n + 1)}>
+            Try again
+          </Button>
+          <Button color="theme" variant="soft" onClick={() => navigate('/missions')}>
+            See my missions
+          </Button>
+        </div>
       </div>
     );
   }
