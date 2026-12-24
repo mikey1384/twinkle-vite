@@ -16,8 +16,8 @@ export interface Hint {
   // how many pieces before it are right, and what stands there now
   step?: number;
   got?: string;
-  // the part of their text the fix is about
-  was?: string;
+  // their text from the fix on, to see that a wrong piece is really out
+  rest?: string;
   // the quiz question it belongs to
   id?: string;
 }
@@ -90,10 +90,15 @@ export function typeHint(text: string, typed: string, device: Device): Hint | nu
   const m = (k = 0) => mine[n + k] || none(mine[mine.length - 1].to);
   const [need, got] = [w(), m()];
   const gap = (token: Token) => token.kind === 'space' || token.kind === 'break';
-  const before = !n ? '' : want[n - 1].kind === 'word' ? `“${want[n - 1].value}”` : `the ${named(want[n - 1].value)}`;
+  const called = (token: Token) => (token.kind === 'word' ? `“${token.value}”` : `the ${named(token.value)}`);
+  const before = !n
+    ? ''
+    : gap(want[n - 1])
+      ? `${called(want[n - 2])} and a ${want[n - 1].kind === 'break' ? 'new line' : 'space'}`
+      : called(want[n - 1]);
   // the next thing that isn't a gap
   const next = gap(need) ? w(1) : need;
-  const nextName = next.kind === 'word' ? `“${next.value}”` : `the ${named(next.value)}`;
+  const nextName = called(next);
   const close = n > want.length / 2 ? 'So close! ' : '';
   // `fix` is also what the guide selects, so pressing the key is enough
   const hint = (words: string, fix: [number, number, string], more: Partial<Hint> = {}): Hint => ({
@@ -302,7 +307,7 @@ export function boxHint(at: Hint['at'], page: any, answer: any, device: Device):
   if (at === 'text') {
     const text = answer.text || '';
     const hint = typeHint(page.text, text, device);
-    return hint?.fix ? { ...hint, was: text.slice(hint.fix[0], hint.fix[1]).trim() } : hint;
+    return hint?.fix ? { ...hint, rest: text.slice(hint.fix[0]).trim() } : hint;
   }
   if (at === 'stars') return starsHint(page.pattern || [], answer.pattern || []);
   if (at === 'quiz') return quizHint(page.questions || [], answer.choices || {});
@@ -347,10 +352,11 @@ export function nextHint(shown: Hint, key: string, page: any, answer: any, devic
     // they are typing on, or they undid what was right
     return shown.text.startsWith('This box') ? say(KEEP_GOING) : shown.text.includes(KEEP_GOING) ? shown : null;
   }
-  // past that spot, or the extra thing is out
   if (left.step === undefined) return shown;
-  const another = left.got !== shown.got || (!!left.was && !shown.was?.includes(left.was));
-  const passed = left.step > shown.step || (shown.fix?.[2] === '' && another);
+  // past that spot, or the extra thing is out and the rest still stands
+  const [was, now] = [shown.rest || '', left.rest || ''];
+  const out = shown.fix?.[2] === '' && now.length < was.length && was.endsWith(now);
+  const passed = left.step > shown.step || out;
   // they had stopped early, and typed on
   const typedOn = shown.got === 'end' && left.text !== shown.text && left.step >= shown.step;
   return passed || typedOn ? say(typedOn ? KEEP_GOING : `Fixed! ${KEEP_GOING}`) : shown;
