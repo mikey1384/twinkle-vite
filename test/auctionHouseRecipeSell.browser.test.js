@@ -48,6 +48,8 @@ const app={
       server.myListed[args.itemSlug]=(server.myListed[args.itemSlug]||0)+args.quantity;
       return {listing:{quantityTotal:args.quantity,itemName:server.items.find(i=>i.itemSlug===args.itemSlug).name,unitPriceCoins:args.unitPriceCoins}};
     },
+    loadMyAuctionHouseActivity:async()=>({activeListings:[],pastListings:[],recentTrades:[],reclaimedItems:[],buyOrders:[]}),
+    loadMarketPriceHistory:async()=>null,
     loadListedAICards:async()=>({cards:[],loadMoreShown:false})
   }
 };
@@ -74,9 +76,9 @@ import React, { useCallback, useState } from 'react';
 import {createRoot} from 'react-dom/client';
 import {MemoryRouter} from 'react-router-dom';
 import {library} from '@fortawesome/fontawesome-svg-core';
-import {faHammer,faCoins,faTag,faSpinner,faCheck,faCircleCheck,faExclamationTriangle,faExclamationCircle,faSync,faCubes} from '@fortawesome/pro-solid-svg-icons';
+import {faHammer,faCoins,faTag,faSpinner,faCheck,faCircleCheck,faExclamationTriangle,faExclamationCircle,faSync,faCubes,faArrowsRotate,faBolt,faChartLine,faChevronDown,faChevronLeft,faChevronUp,faHandshake} from '@fortawesome/pro-solid-svg-icons';
 import AuctionHousePanel from './src/components/Satchel/AuctionHousePanel';
-library.add(faHammer,faCoins,faTag,faSpinner,faCheck,faCircleCheck,faExclamationTriangle,faExclamationCircle,faSync,faCubes);
+library.add(faHammer,faCoins,faTag,faSpinner,faCheck,faCircleCheck,faExclamationTriangle,faExclamationCircle,faSync,faCubes,faArrowsRotate,faBolt,faChartLine,faChevronDown,faChevronLeft,faChevronUp,faHandshake);
 const server=window.__ahServer;
 function satchel(){return Object.entries(server.inventory).filter(([,q])=>q>0).map(([itemSlug,q])=>({itemSlug,availableQuantity:q,quantity:q,tradable:true}));}
 function Harness(){
@@ -168,7 +170,7 @@ async function openPage(browser, bundle, width, height, errors) {
   page.on('pageerror', error => errors.push(error.message));
   await page.route('**/*', route => route.abort());
   await page.setContent('<div id="root"></div><div id="outer-layer"></div>');
-  await page.addStyleTag({ content: '*{box-sizing:border-box}html{font-size:10px}body{margin:0;padding:12px;background:#f5f7fa;font-family:-apple-system,Segoe UI,Arial,sans-serif}' });
+  await page.addStyleTag({ content: '*{box-sizing:border-box}html{font-size:10px;--px: 1px}body{margin:0;padding:12px;background:#f5f7fa;font-family:-apple-system,Segoe UI,Arial,sans-serif}' });
   await page.evaluate(state => {
     window.__ahServer = state;
     window.measurements = [];
@@ -198,6 +200,7 @@ test('Auction House: live recipe completion, buy-to-complete, recipe popover, 1-
 
     // 1. Buy tab: the badge follows the quantity live.
     await page.getByRole('button', { name: /^Root-Word Amber(,|$)/ }).click();
+    await page.getByRole('button', { name: /^What it makes/ }).click();
     const buyQty = page.locator('#ah-buy-qty');
     await buyQty.fill('11');
     await page.getByText('vs. your Satchel + 11 bought').waitFor();
