@@ -740,6 +740,7 @@ export default function WorldMap({
           <div className={panelCls}>
             <button
               className={playCls}
+              data-welcome-tour="quest-play"
               disabled={!selected.unlocked || starting}
               aria-busy={startingNodeId === selected.id}
               onClick={() => onPlayNode(selected)}
