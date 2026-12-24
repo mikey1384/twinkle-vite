@@ -18,6 +18,8 @@ interface PromptMessageProps {
   vocabErrorMessage?: string;
   isSubmitting?: boolean;
   isNewWord?: boolean;
+  // taken, but it counts for their mission
+  missionWord?: boolean;
   wordRegisterStatus?: any;
   statusMessage: string;
   canHit?: boolean;
@@ -108,6 +110,7 @@ export default function PromptMessage({
   socketConnected,
   vocabErrorMessage,
   isNewWord,
+  missionWord,
   isSubmitting,
   wordRegisterStatus,
   statusMessage,
@@ -203,12 +206,13 @@ export default function PromptMessage({
         backgroundSize: '200% 200%',
         animation: `${gradientAnimation} 3s ease infinite`
       };
-    if (canHit) return Color.green();
+    if (canHit || missionWord) return Color.green();
     return Color.darkerGray();
   }, [
     vocabErrorMessage,
     isPrivateDictionary,
     isNewWord,
+    missionWord,
     canHit,
     isCensored,
     strikeFlashActive,
