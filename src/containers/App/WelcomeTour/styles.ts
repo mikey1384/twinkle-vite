@@ -262,12 +262,20 @@ export const tourDockClass = css`
     right: auto;
     left: 2.4rem;
   }
+  &[data-panel='top'] {
+    /* below the site header, with room for the guide's head */
+    top: 6rem;
+    bottom: auto;
+  }
   @media (max-width: ${mobileMaxWidth}) {
     left: 1rem;
     right: 1rem;
     width: auto;
     max-width: none;
     bottom: calc(${APP_SHELL_FIXED_BOTTOM_OFFSET_STYLE} + 0.8rem);
+    &[data-panel='top'] {
+      top: 1rem;
+    }
     &[data-beside-dock='true'] {
       left: 1rem;
     }

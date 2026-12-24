@@ -8,6 +8,8 @@ import {
   orderWelcomeStops,
   resolveWelcomeStopIndex,
   stopMarks,
+  topicTourData,
+  topicTourIndex,
   welcomeBannerReady,
   welcomeGreetingLine,
   isBuildEditorPath,
@@ -276,4 +278,25 @@ test('3-stop tours: out-of-range legacy indices and removed stop keys clamp clea
     label: 'Start the tour with Zero',
     progress: ''
   });
+});
+
+test('a topic tour moves on with what the member does, and its questions are not free', () => {
+  const lines = { zero: 'z', ciel: 'c' };
+  const stops = [
+    { key: 'a', title: 'A', short: 'A', path: '/x', target: 'box', lines, doneWhen: 'monster' },
+    { key: 'b', title: 'B', short: 'B', path: '/x', target: 'monster', lines, doneWhen: 'battle' }
+  ] as WelcomeTourStop[];
+  const showing = (...targets: string[]) => (target: string) => targets.includes(target);
+  assert.equal(topicTourIndex(stops, 0, showing()), 0);
+  assert.equal(topicTourIndex(stops, 0, showing('monster')), 1);
+  assert.equal(topicTourIndex(stops, 1, showing('monster')), 1);
+  // a newly discovered word can go straight into its battle
+  assert.equal(topicTourIndex(stops, 0, showing('battle')), 2);
+  const topic = { greeting: { line: 'hi', finishTitle: 'Done!', finishLine: lines }, stops };
+  const data = { free: { build: true, card: true, talk: 'free' }, tour: { greeting: { line: 'welcome' }, stops: [] } } as any;
+  const shown = topicTourData(data, topic, true);
+  assert.equal(shown.free.talk, 'none');
+  assert.equal(shown.tour.greeting.finishTitle, 'Done!');
+  assert.equal(topicTourData(data, topic, false).tour.greeting.finishTitle, 'That’s the tour!');
+  assert.equal(data.free.talk, 'free');
 });

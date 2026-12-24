@@ -1,7 +1,137 @@
 // The Alzebra story from Twinkle World Issue 01, pages 4 and 5. Every battle
 // fact here was checked against the game: see
 // projects/twinkle-world/alzebra-battle-review/README.md.
+import { art, esc, json, paragraphs, picture } from './page.mjs';
+
+const shot = { name: 'alzebra-battle', small: 800, large: 1600, width: 2272, height: 1360 };
+
+const piece = (file, alt, kind) =>
+  `<img class="piece ${kind}" src="${art}${file}.webp" width="80" height="80" alt="${esc(alt)}" />`;
+
+function board(p) {
+  const embers = (n) => piece('ember', p.ember, 'ember').repeat(n);
+  const pan = (side, label, pieces) =>
+    `<div class="side"><div class="pan" role="group" aria-label="${esc(label)}" data-pan="${side}">${pieces}</div>
+<button type="button" data-add="${side}" aria-label="${esc(`${p.add}: ${label}`)}" hidden>${piece('frost-shard', '', 'mini')}${esc(p.add)}</button></div>`;
+  return `<div class="board" data-puzzle='${esc(
+    json({
+      art,
+      start: p.start,
+      uneven: p.uneven,
+      melting: p.melting,
+      solved: p.solved,
+      frost: p.frost
+    })
+  )}'>
+<div class="pans">${pan('left', p.left, piece('egg-v1', p.egg, 'egg') + embers(1))}
+<span class="equals" data-equals>=</span>
+${pan('right', p.right, embers(4))}</div>
+<p class="status" role="status" data-status>${esc(p.start)}</p>
+<button type="button" class="reset" data-reset hidden>${esc(p.reset)}</button>
+<details><summary>${esc(p.answerLabel)}</summary><p>${esc(p.answer)}</p></details>
+</div>`;
+}
+
+function sections(t, playLink) {
+  return `<section class="column">
+<h2>${esc(t.battle.heading)}</h2>
+${paragraphs(t.battle.before)}
+<figure>${picture(shot, t.battle.shotAlt, 'sizes="(max-width: 800px) 92vw, 760px" loading="lazy"')}</figure>
+<p>${esc(t.battle.after)}</p>
+</section>
+<section class="column">
+<h2>${esc(t.puzzle.heading)}</h2>
+<p>${esc(t.puzzle.intro)}</p>
+${board(t.puzzle)}
+</section>
+<section class="column">
+<h2>${esc(t.algebra.heading)}</h2>
+<p>${esc(t.algebra.key)}</p>
+<ol class="paper">
+${t.algebra.steps.map(([line, note]) => `<li><b>${esc(line)}</b><span>${esc(note)}</span></li>`).join('\n')}
+</ol>
+<p>${esc(t.algebra.after)}</p>
+</section>
+<section class="column">
+<h2>${esc(t.start.heading)}</h2>
+<ol class="route">
+${t.start.steps.map((step) => `<li>${esc(step)}</li>`).join('\n')}
+</ol>
+${playLink}
+</section>`;
+}
+
+// Plays by the game's rules: a piece on one side unbalances the board until
+// the other side gets the same piece, then fire and frost cancel in pairs.
+const script = `
+document.querySelectorAll('[data-puzzle]').forEach(function (board) {
+  var text = JSON.parse(board.dataset.puzzle);
+  var pans = {};
+  var starts = {};
+  var added = {};
+  var timer;
+  var equals = board.querySelector('[data-equals]');
+  var status = board.querySelector('[data-status]');
+  var reset = board.querySelector('[data-reset]');
+  var buttons = board.querySelectorAll('[data-add]');
+  board.querySelectorAll('[data-pan]').forEach(function (pan) {
+    pans[pan.dataset.pan] = pan;
+    starts[pan.dataset.pan] = pan.innerHTML;
+  });
+  function restart() {
+    clearTimeout(timer);
+    added = {};
+    Object.keys(pans).forEach(function (side) { pans[side].innerHTML = starts[side]; });
+    equals.textContent = '=';
+    equals.classList.remove('uneven');
+    status.textContent = text.start;
+    buttons.forEach(function (button) { button.hidden = false; button.disabled = false; });
+    reset.hidden = true;
+  }
+  function melt() {
+    var pairs = [];
+    Object.keys(pans).forEach(function (side) {
+      var embers = pans[side].querySelectorAll('.ember');
+      pairs.push(embers[embers.length - 1], pans[side].querySelector('.frost'));
+    });
+    pairs.forEach(function (piece) { piece.classList.add('melt'); });
+    timer = setTimeout(function () {
+      pairs.forEach(function (piece) { piece.remove(); });
+      status.textContent = text.solved;
+    }, 500);
+  }
+  buttons.forEach(function (button) {
+    button.addEventListener('click', function () {
+      var side = button.dataset.add;
+      if (added[side]) return;
+      added[side] = true;
+      var frost = new Image(80, 80);
+      frost.src = text.art + 'frost-shard.webp';
+      frost.alt = text.frost;
+      frost.className = 'piece frost';
+      pans[side].appendChild(frost);
+      reset.hidden = false;
+      var level = added.left && added.right;
+      equals.textContent = level ? '=' : '≠';
+      equals.classList.toggle('uneven', !level);
+      status.textContent = level ? text.melting : text.uneven;
+      if (level) {
+        reset.focus();
+        timer = setTimeout(melt, 900);
+      } else {
+        buttons.forEach(function (other) { if (other !== button) other.focus(); });
+      }
+      button.disabled = true;
+    });
+  });
+  reset.addEventListener('click', function () { restart(); buttons[0].focus(); });
+  restart();
+});
+`;
+
 export default {
+  sections,
+  script,
   issue: 1,
   slug: 'alzebra',
   page: 4,
@@ -9,7 +139,6 @@ export default {
   published: '2026-12-24',
   modified: '2026-12-24',
   hero: { name: 'alzebra-hero', small: 1000, large: 2000, width: 2172, height: 724 },
-  shot: { name: 'alzebra-battle', small: 800, large: 1600, width: 2272, height: 1360 },
   share: 'alzebra-share.jpg',
   en: {
     title: 'Alzebra: an algebra game where solving for x casts a spell',

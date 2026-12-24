@@ -388,13 +388,9 @@ test('robots.txt blocks AI and SEO scrapers and the old crawl-storm paths', () =
   const parsed = groups(robotsTxt);
   for (const agent of [
     'gptbot',
-    'oai-searchbot',
-    'chatgpt-user',
     'claudebot',
     'claude-web',
-    'claude-searchbot',
     'anthropic-ai',
-    'perplexitybot',
     'ccbot',
     'bytespider',
     'petalbot',
@@ -410,6 +406,15 @@ test('robots.txt blocks AI and SEO scrapers and the old crawl-storm paths', () =
     const group = parsed.find((entry) => entry.agents.includes(agent));
     assert.ok(group, `${agent} has a group`);
     assert.deepEqual(group.rules, ['disallow:/'], agent);
+  }
+  // AI search and answer crawlers read the magazine only (Mikey 12-24)
+  for (const agent of ['oai-searchbot', 'chatgpt-user', 'claude-searchbot', 'perplexitybot']) {
+    const group = parsed.find((entry) => entry.agents.includes(agent));
+    assert.deepEqual(
+      group?.rules,
+      ['allow:/magazine$', 'allow:/magazine?', 'allow:/magazine/', 'allow:/magazine-assets/', 'disallow:/'],
+      agent
+    );
   }
   const everyone = parsed.find((entry) => entry.agents.includes('*'));
   assert.ok(everyone, 'a User-agent: * group exists');

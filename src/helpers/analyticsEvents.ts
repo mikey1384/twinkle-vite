@@ -556,7 +556,7 @@ export const analyticsEventSchemas = {
     action: oneOf('accept', 'list', 'buy', 'forge', 'bid', 'instant_sell')
   },
   onboarding_step: {
-    flow: oneOf('tour', 'parent_dashboard'),
+    flow: oneOf('tour', 'topic_tour', 'parent_dashboard'),
     step: oneOf('start', 'finish', 'loaded')
   }
 };

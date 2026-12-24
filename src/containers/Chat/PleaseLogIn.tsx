@@ -1,10 +1,14 @@
 import React from 'react';
+import { useLocation } from 'react-router-dom';
 import LoggedOutPrompt from '~/components/LoggedOutPrompt';
+import MonsterSprite from '~/components/WordMonster/MonsterSprite';
+import { VOCAB_CHAT_TYPE } from '~/constants/defaultValues';
 import { Color } from '~/constants/css';
 import { useRoleColor } from '~/theme/hooks/useRoleColor';
 import { SITE_NAME } from '~/constants/siteBrand';
 
 export default function PleaseLogIn() {
+  const { pathname } = useLocation();
   const twinRole = useRoleColor('logoTwin', {
     fallback: 'logoBlue'
   });
@@ -13,6 +17,17 @@ export default function PleaseLogIn() {
   });
   const twinColor = twinRole.getColor() || Color.logoBlue();
   const kleColor = kleRole.getColor() || Color.logoGreen();
+
+  if (pathname === `/chat/${VOCAB_CHAT_TYPE}`) {
+    return (
+      <LoggedOutPrompt
+        badge={<MonsterSprite word="mallow" level={4} label="Mallow, a word monster" />}
+        title="Every word is a monster"
+        body="Type an English word, wake its monster and beat it by knowing what the word means. Make a free account to play."
+        buttonLabel="Sign up or log in"
+      />
+    );
+  }
 
   return (
     <LoggedOutPrompt

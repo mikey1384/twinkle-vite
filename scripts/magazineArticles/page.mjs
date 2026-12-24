@@ -1,5 +1,4 @@
-// Shared look and the small battle board for Twinkle World article pages.
-// Colors follow the printed magazine: navy, yellow, aqua and cream felt.
+// Shared look and helpers for Twinkle World article pages. Colors follow the printed magazine: navy, yellow, aqua and cream felt.
 export const css = `
 :root{--navy:#071535;--deep:#040c22;--felt:#183f69;--thread:#95ddf5;--yellow:#ffdf2b;--aqua:#4aeed3;--cream:#ffebc1;--ink:#0b1533;--red:#ab253c;--display:'Lilita One','Arial Black',sans-serif;--body:Ubuntu,Arial,sans-serif}
 :lang(ko){--display:Jua,'Apple SD Gothic Neo',sans-serif;--body:'Nanum Gothic','Apple SD Gothic Neo',sans-serif}
@@ -64,70 +63,19 @@ footer a{display:inline-flex;align-items:center;min-height:44px}
 @media (prefers-reduced-motion:reduce){.piece{transition:none}}
 `;
 
-// Plays by the game's rules: a piece on one side unbalances the board until
-// the other side gets the same piece, then fire and frost cancel in pairs.
-export const script = `
-document.querySelectorAll('[data-puzzle]').forEach(function (board) {
-  var text = JSON.parse(board.dataset.puzzle);
-  var pans = {};
-  var starts = {};
-  var added = {};
-  var timer;
-  var equals = board.querySelector('[data-equals]');
-  var status = board.querySelector('[data-status]');
-  var reset = board.querySelector('[data-reset]');
-  var buttons = board.querySelectorAll('[data-add]');
-  board.querySelectorAll('[data-pan]').forEach(function (pan) {
-    pans[pan.dataset.pan] = pan;
-    starts[pan.dataset.pan] = pan.innerHTML;
-  });
-  function restart() {
-    clearTimeout(timer);
-    added = {};
-    Object.keys(pans).forEach(function (side) { pans[side].innerHTML = starts[side]; });
-    equals.textContent = '=';
-    equals.classList.remove('uneven');
-    status.textContent = text.start;
-    buttons.forEach(function (button) { button.hidden = false; button.disabled = false; });
-    reset.hidden = true;
-  }
-  function melt() {
-    var pairs = [];
-    Object.keys(pans).forEach(function (side) {
-      var embers = pans[side].querySelectorAll('.ember');
-      pairs.push(embers[embers.length - 1], pans[side].querySelector('.frost'));
-    });
-    pairs.forEach(function (piece) { piece.classList.add('melt'); });
-    timer = setTimeout(function () {
-      pairs.forEach(function (piece) { piece.remove(); });
-      status.textContent = text.solved;
-    }, 500);
-  }
-  buttons.forEach(function (button) {
-    button.addEventListener('click', function () {
-      var side = button.dataset.add;
-      if (added[side]) return;
-      added[side] = true;
-      var frost = new Image(80, 80);
-      frost.src = text.art + 'frost-shard.webp';
-      frost.alt = text.frost;
-      frost.className = 'piece frost';
-      pans[side].appendChild(frost);
-      reset.hidden = false;
-      var level = added.left && added.right;
-      equals.textContent = level ? '=' : '≠';
-      equals.classList.toggle('uneven', !level);
-      status.textContent = level ? text.melting : text.uneven;
-      if (level) {
-        reset.focus();
-        timer = setTimeout(melt, 900);
-      } else {
-        buttons.forEach(function (other) { if (other !== button) other.focus(); });
-      }
-      button.disabled = true;
-    });
-  });
-  reset.addEventListener('click', function () { restart(); buttons[0].focus(); });
-  restart();
-});
-`;
+export const art = '/magazine-assets/1/articles/';
+
+export const esc = (value) =>
+  String(value)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+
+export const json = (value) => JSON.stringify(value).replace(/</g, '\\u003c');
+export const paragraphs = (list) => list.map((p) => `<p>${esc(p)}</p>`).join('\n');
+
+export function picture({ name, small, large, width, height }, alt, attributes) {
+  return `<img src="${art}${name}.webp" srcset="${art}${name}-${small}.webp ${small}w, ${art}${name}.webp ${large}w" width="${width}" height="${height}" alt="${esc(alt)}" ${attributes} />`;
+}

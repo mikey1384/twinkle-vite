@@ -4,58 +4,15 @@
 // file before any rewrite, so they need no routing. Adding a story means
 // adding it here and to src/containers/Magazine/articles.ts.
 import alzebra from './alzebra.mjs';
-import { css, script } from './page.mjs';
+import wordBattle from './word-battle.mjs';
+import { art, css, esc, json, picture } from './page.mjs';
 
 export const SITE = 'https://www.twin-kle.com';
-export const articles = [alzebra];
+export const articles = [alzebra, wordBattle];
 const languages = ['en', 'ko'];
 const names = { en: 'Twinkle World', ko: '트윈클 월드' };
-const art = '/magazine-assets/1/articles/';
-
 export function articlePath({ issue, slug }, language) {
   return `/magazine/${issue}/${language === 'ko' ? 'ko/' : ''}${slug}`;
-}
-
-const esc = (value) =>
-  String(value)
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
-
-const json = (value) => JSON.stringify(value).replace(/</g, '\\u003c');
-const paragraphs = (list) => list.map((p) => `<p>${esc(p)}</p>`).join('\n');
-
-function picture({ name, small, large, width, height }, alt, attributes) {
-  return `<img src="${art}${name}.webp" srcset="${art}${name}-${small}.webp ${small}w, ${art}${name}.webp ${large}w" width="${width}" height="${height}" alt="${esc(alt)}" ${attributes} />`;
-}
-
-const piece = (file, alt, kind) =>
-  `<img class="piece ${kind}" src="${art}${file}.webp" width="80" height="80" alt="${esc(alt)}" />`;
-
-function board(p) {
-  const embers = (n) => piece('ember', p.ember, 'ember').repeat(n);
-  const pan = (side, label, pieces) =>
-    `<div class="side"><div class="pan" role="group" aria-label="${esc(label)}" data-pan="${side}">${pieces}</div>
-<button type="button" data-add="${side}" aria-label="${esc(`${p.add}: ${label}`)}" hidden>${piece('frost-shard', '', 'mini')}${esc(p.add)}</button></div>`;
-  return `<div class="board" data-puzzle='${esc(
-    json({
-      art,
-      start: p.start,
-      uneven: p.uneven,
-      melting: p.melting,
-      solved: p.solved,
-      frost: p.frost
-    })
-  )}'>
-<div class="pans">${pan('left', p.left, piece('egg-v1', p.egg, 'egg') + embers(1))}
-<span class="equals" data-equals>=</span>
-${pan('right', p.right, embers(4))}</div>
-<p class="status" role="status" data-status>${esc(p.start)}</p>
-<button type="button" class="reset" data-reset hidden>${esc(p.reset)}</button>
-<details><summary>${esc(p.answerLabel)}</summary><p>${esc(p.answer)}</p></details>
-</div>`;
 }
 
 export function renderArticle(article, language) {
@@ -115,7 +72,7 @@ ${languages.map((l) => `<link rel="alternate" hreflang="${l}" href="${SITE}${art
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?${fonts}&display=swap" />
-<style>${css}</style>
+<style>${css}${article.css || ''}</style>
 <script type="application/ld+json">${json(schema)}</script>
 </head>
 <body>
@@ -132,32 +89,7 @@ ${languages.map((l) => `<link rel="alternate" hreflang="${l}" href="${SITE}${art
 <p class="deck">${esc(t.deck)}</p>
 ${playLink}
 </div>
-<section class="column">
-<h2>${esc(t.battle.heading)}</h2>
-${paragraphs(t.battle.before)}
-<figure>${picture(article.shot, t.battle.shotAlt, 'sizes="(max-width: 800px) 92vw, 760px" loading="lazy"')}</figure>
-<p>${esc(t.battle.after)}</p>
-</section>
-<section class="column">
-<h2>${esc(t.puzzle.heading)}</h2>
-<p>${esc(t.puzzle.intro)}</p>
-${board(t.puzzle)}
-</section>
-<section class="column">
-<h2>${esc(t.algebra.heading)}</h2>
-<p>${esc(t.algebra.key)}</p>
-<ol class="paper">
-${t.algebra.steps.map(([line, note]) => `<li><b>${esc(line)}</b><span>${esc(note)}</span></li>`).join('\n')}
-</ol>
-<p>${esc(t.algebra.after)}</p>
-</section>
-<section class="column">
-<h2>${esc(t.start.heading)}</h2>
-<ol class="route">
-${t.start.steps.map((step) => `<li>${esc(step)}</li>`).join('\n')}
-</ol>
-${playLink}
-</section>
+${article.sections(t, playLink)}
 <section class="parents">
 <div class="column">
 <h2>${esc(t.parents.heading)}</h2>
@@ -167,7 +99,7 @@ ${t.parents.items.map(([question, answer]) => `<h3>${esc(question)}</h3>\n<p>${e
 </article>
 </main>
 <footer class="column"><a href="${reader}">${esc(t.issueLink)}</a></footer>
-<script>${script}</script>
+<script>${article.script}</script>
 </body>
 </html>
 `;

@@ -16,6 +16,17 @@ export interface WelcomeTourStop {
   target: string;
   lines: Record<WelcomeTourGuide, string>;
   extra?: WelcomeTourExtra;
+  // topic tours: done once this element (data-welcome-tour) is on the page
+  doneWhen?: string;
+  // the panel sits at the top when the bottom would cover the target
+  panel?: 'top';
+}
+
+// A short tour of one feature (Mikey 12-24), opened by ?tour=<key>: the same
+// picker, panel and spotlight, without the welcome tour's run or banner.
+export interface TopicTour {
+  greeting: { line: string; finishTitle: string; finishLine: Record<WelcomeTourGuide, string> };
+  stops: WelcomeTourStop[];
 }
 
 export interface MakeChoiceOption {
@@ -43,11 +54,15 @@ export interface WelcomeTourData {
     | { kind: 'make' }
     | { kind: 'unavailable' };
   welcomeCardPathId?: number;
+  // one-feature tours by key (an older API: missing)
+  topics?: Record<string, TopicTour>;
   tour: {
     variant: WelcomeTourVariant;
     greeting: {
       line: string;
       afterVideoLine: string;
+      // a topic tour's own ending
+      finishTitle?: string;
       finishLine: Record<WelcomeTourGuide, string>;
       // a finish with stops skipped (an older API: missing, finishLine then)
       partialFinishLine?: Record<WelcomeTourGuide, string>;
@@ -191,6 +206,32 @@ export function resolveWelcomeStopIndex(stops: { key: string }[], stopKey: strin
     if (practice >= 0) return practice;
   }
   return -1;
+}
+
+// Where a topic tour stands after something the member did on the page: past
+// every stop whose doneWhen is showing. stops.length means it is finished.
+export function topicTourIndex(stops: WelcomeTourStop[], index: number, showing: (target: string) => boolean) {
+  for (let i = stops.length - 1; i >= index; i -= 1) {
+    const target = stops[i].doneWhen;
+    if (target && showing(target)) return i + 1;
+  }
+  return index;
+}
+
+// The tour data as the panel reads it during a topic tour: its own ending,
+// (its title only once they did the thing), and questions to the guide on the member's Energy (only the welcome tour's
+// are free).
+export function topicTourData(data: WelcomeTourData, topic: TopicTour, done: boolean): WelcomeTourData {
+  return {
+    ...data,
+    free: { ...data.free, talk: 'none' },
+    tour: { ...data.tour, greeting: {
+        ...topic.greeting,
+        finishTitle: done ? topic.greeting.finishTitle : 'That’s the tour!',
+        afterVideoLine: topic.greeting.line
+      }
+    }
+  };
 }
 
 export type StopMark = 'done' | 'skipped' | 'current' | 'upcoming';
