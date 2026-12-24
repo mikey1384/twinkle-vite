@@ -499,9 +499,8 @@ const koreanClass = css`
   overflow-wrap: anywhere;
 `;
 
-// the Word Battle tour's link: they came to play
+// a story's tour link (Word Battle, Grammarbles): they came to play
 function isOnPlayersTour() {
-  return (
-    new URLSearchParams(window.location.search).get('tour') === 'word-battle'
-  );
+  const tour = new URLSearchParams(window.location.search).get('tour') || '';
+  return ['word-battle', 'grammarbles'].includes(tour);
 }
