@@ -1,0 +1,124 @@
+/* The guardian's approval page, in the parent page's design (parentDashboard.css) */
+.gc-main {
+  max-width: 720px;
+  padding-top: 32px;
+}
+
+.gc-card {
+  display: grid;
+  gap: 12px;
+  padding: 36px 40px 40px;
+  color: var(--pd-body);
+  font-size: 16px;
+}
+
+.gc-card h1 {
+  font-size: 28px;
+  line-height: 1.35;
+}
+
+.gc-card h2 {
+  margin-top: 16px;
+  font-size: 19px;
+}
+
+.gc-card a {
+  color: var(--pd-blue-ink);
+  font-weight: 700;
+}
+
+.gc-kicker {
+  color: var(--pd-muted);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.gc-terms {
+  display: grid;
+  gap: 14px;
+  padding: 20px;
+  border-radius: var(--pd-r-md);
+  background-color: var(--pd-well);
+}
+
+.gc-terms > div {
+  display: grid;
+  grid-template-columns: 128px minmax(0, 1fr);
+  gap: 4px 16px;
+}
+
+.gc-terms dt {
+  color: var(--pd-ink);
+  font-weight: 700;
+}
+
+.gc-checks {
+  display: grid;
+  gap: 14px;
+  margin-top: 12px;
+  color: var(--pd-ink);
+}
+
+.gc-actions {
+  display: grid;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.gc-actions .pd-btn {
+  width: 100%;
+  min-height: 54px;
+  font-size: 17px;
+  white-space: normal;
+}
+
+.gc-no-phone summary {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--pd-blue-ink);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.gc-ended {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  padding: 24px 0;
+  text-align: center;
+}
+
+.gc-badge {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  background-color: var(--pd-well2);
+  color: var(--pd-muted);
+  font-size: 26px;
+}
+
+.gc-badge-yes {
+  background-color: var(--pd-green-tint);
+  color: var(--pd-green-ink);
+}
+
+@media (max-width: 600px) {
+  .gc-main {
+    padding: 16px 12px 0;
+  }
+
+  .gc-card {
+    padding: 24px 20px 28px;
+  }
+
+  .gc-card h1 {
+    font-size: 23px;
+  }
+
+  .gc-terms > div {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

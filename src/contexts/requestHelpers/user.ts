@@ -42,7 +42,7 @@ import {
 interface GuardianConsentView {
   status: 'pending' | 'approved' | 'declined' | 'expired' | 'used';
   childFirstName: string;
-  inviteSource: 'guest' | 'minecraft';
+  inviteSource: 'guest' | 'minecraft' | 'app' | 'app-account' | 'direct';
   inviterName: string;
   minecraftName?: string;
   expiresAt: number;
@@ -3694,7 +3694,11 @@ export default function userRequestHelpers({
             token
           )}`
         );
-        return data as { consent: GuardianConsentView | null };
+        return data as {
+          consent: GuardianConsentView | null;
+          // the words to agree to before the phone check; null: no check
+          agreement?: string | null;
+        };
       } catch (error) {
         return handleError(error);
       }
@@ -3712,6 +3716,43 @@ export default function userRequestHelpers({
           { token, decision }
         );
         trackEvent('guardian_consent_decision', { decision });
+        return data as { consent: GuardianConsentView };
+      } catch (error) {
+        return handleError(error);
+      }
+    },
+    // the guardian agreed: opens one phone identity check for this request
+    async startGuardianCheck({
+      token,
+      agreed
+    }: {
+      token: string;
+      agreed: string;
+    }) {
+      try {
+        const { data } = await request.post(
+          `${URL}/user/signup/guardian-consent/check/start`,
+          { token, agreed }
+        );
+        return data as { checkId: string; storeId: string; channelKey: string };
+      } catch (error) {
+        return handleError(error);
+      }
+    },
+    // the check's window closed: the server asks how it went
+    async finishGuardianCheck({
+      token,
+      checkId
+    }: {
+      token: string;
+      checkId: string;
+    }) {
+      try {
+        const { data } = await request.post(
+          `${URL}/user/signup/guardian-consent/check/finish`,
+          { token, checkId }
+        );
+        trackEvent('guardian_consent_decision', { decision: 'approve' });
         return data as { consent: GuardianConsentView };
       } catch (error) {
         return handleError(error);

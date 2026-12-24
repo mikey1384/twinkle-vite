@@ -1390,6 +1390,8 @@ registerMethods('user', [
   'getGuardianConsentStatus',
   'loadGuardianConsentReview',
   'decideGuardianConsent',
+  'startGuardianCheck',
+  'finishGuardianCheck',
   'loadUserReferrals',
   'verifyPassphrase',
   'loadApprenticeApplication',
