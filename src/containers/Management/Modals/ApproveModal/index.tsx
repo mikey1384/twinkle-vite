@@ -14,6 +14,7 @@ import type { SignupReason } from '~/helpers/signupReason';
 import { MIKEY_USER_ID } from '~/constants/defaultValues';
 import { useMyState } from '~/helpers/hooks';
 import { parseGuardianItem } from '../../Main/Approvals';
+import { parseTeacherRequest } from '~/helpers/teacherRequest';
 
 export default function ApproveModal({
   target,
@@ -44,6 +45,9 @@ export default function ApproveModal({
   const [isApproved, setIsApproved] = useState(false);
   const [asStaff, setAsStaff] = useState(false);
   const { userId: myId } = useMyState();
+  // what they asked for is the green button
+  const isStaffRequest =
+    target.type === 'mentor' && !!parseTeacherRequest(target.content)?.isStaff;
   const approveRequesterAsStaff = useAppContext(
     (v) => v.requestHelpers.approveRequesterAsStaff
   );
@@ -211,7 +215,7 @@ export default function ApproveModal({
               <Button
                 style={{ marginLeft: '1.5rem' }}
                 variant="solid"
-                color="green"
+                color={isStaffRequest ? 'logoBlue' : 'green'}
                 disabled={
                   submitting ||
                   (target.type === 'meetup' && !fingerprint) ||
@@ -233,7 +237,7 @@ export default function ApproveModal({
                 <Button
                   style={{ marginLeft: '1.5rem' }}
                   variant="solid"
-                  color="logoBlue"
+                  color={isStaffRequest ? 'green' : 'logoBlue'}
                   disabled={submitting}
                   loading={submitting && asStaff}
                   onClick={() =>
