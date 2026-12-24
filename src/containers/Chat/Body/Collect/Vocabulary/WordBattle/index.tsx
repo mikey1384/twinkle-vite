@@ -316,6 +316,8 @@ export default function WordBattleGate({
         />
       ) : (
       <div
+        // the tour moves on only to a monster that can be battled
+        data-welcome-tour={!state || failed || unavailable || pastLimit ? undefined : 'word-monster'}
         className={cx(gateCls, skippable && gateSkippableCls)}
         // Hidden (space kept) until the first state says asleep or awake, so
         // an awake monster never flashes its sleeping frame first.
@@ -438,6 +440,7 @@ export default function WordBattleGate({
           <div className={gateActionsCls}>
             <button
               ref={buttonRef}
+              data-welcome-tour="word-battle-button"
               type="button"
               className={gateButtonCls}
               disabled={!ready}

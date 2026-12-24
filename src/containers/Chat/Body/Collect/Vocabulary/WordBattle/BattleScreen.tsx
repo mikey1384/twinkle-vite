@@ -1576,6 +1576,7 @@ export default function BattleScreen({
 
   return (
     <div
+      data-welcome-tour="word-battle"
       className={cx(rootCls, shake && shakeCls)}
       data-phase={phase}
       // a turn is live (its timer runs on the server): hold silent reloads

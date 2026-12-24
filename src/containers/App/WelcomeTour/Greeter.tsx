@@ -27,10 +27,12 @@ export const GUIDE_PICTURE: Record<WelcomeTourGuide, string> = {
 // line, and the member picks who shows them around.
 export default function Greeter({
   line,
+  pickLabel = 'Show me around',
   onPick,
   onDecline
 }: {
   line: string;
+  pickLabel?: string;
   onPick: (guide: WelcomeTourGuide) => void;
   onDecline: () => void;
 }) {
@@ -64,7 +66,7 @@ export default function Greeter({
                 onClick={() => onPick(guide)}
               >
                 <img src={GUIDE_PICTURE[guide]} alt="" />
-                <span>Show me around, {guide === 'zero' ? 'Zero' : 'Ciel'}</span>
+                <span>{pickLabel}, {guide === 'zero' ? 'Zero' : 'Ciel'}</span>
               </button>
             ))}
           </div>

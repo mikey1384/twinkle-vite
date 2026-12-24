@@ -23,9 +23,12 @@ import {
   projectOpenNavState,
   resolveWelcomeStopIndex,
   stopMarks,
+  topicTourData,
+  topicTourIndex,
   welcomeBannerReady,
   welcomeGreetingLine,
   welcomeTourResumeKey,
+  type TopicTour,
   type WelcomeTourData,
   type WelcomeTourGuide,
   type WelcomeTourProject,
@@ -38,7 +41,8 @@ import {
   welcomeMedia,
   welcomeTourOpenRequest,
   welcomeTourProgress,
-  reportWelcomeMedia
+  reportWelcomeMedia,
+  startWelcomeTour
 } from './store';
 import { GUIDE_COLOR, GUIDE_NAME, spotlightClass } from './styles';
 
@@ -68,6 +72,14 @@ export default function WelcomeTourHost() {
   const [data, setData] = useState<WelcomeTourData | null>(null);
   const [mode, setMode] = useState<Mode>('idle');
   const [guide, setGuide] = useState<WelcomeTourGuide>('zero');
+  // a one-feature tour is open (rules.ts TopicTour); null: the welcome tour
+  const [topic, setTopic] = useState<(TopicTour & { key: string }) | null>(null);
+  // the same, for steps sent in the same moment a tour is switched
+  const topicKeyRef = useRef('');
+  // topic stops already passed by what the member did (Back may revisit them)
+  const passedStop = useRef(0);
+  // they did what the topic tour shows (not just Next and Finish)
+  const [topicDone, setTopicDone] = useState(false);
   const [stops, setStops] = useState<WelcomeTourStop[]>([]);
   const [index, setIndex] = useState(0);
   // stops this run has shown (only these get a tick, also at the end)
@@ -161,6 +173,18 @@ export default function WelcomeTourHost() {
     appRuntimeVisible
   });
 
+  // ?tour=<key> opens a topic tour once, and leaves the address clean.
+  useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    const key = params.get('tour');
+    if (!key || !data) return;
+    params.delete('tour');
+    const search = params.toString();
+    navigate(`${location.pathname}${search ? `?${search}` : ''}${location.hash}`, { replace: true });
+    if (data.topics && Object.prototype.hasOwnProperty.call(data.topics, key)) startWelcomeTour({ topic: key });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [data, location.search]);
+
   // The banner, once: after a short beat on any page (or a paused / finished
   // video), never over something running.
   useEffect(() => {
@@ -185,6 +209,16 @@ export default function WelcomeTourHost() {
     if (!openRequest || !userId) return;
     welcomeTourOpenRequest.set(null);
     launcher.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const topicKey = openRequest.topic || '';
+    const nextTopic = (topicKey && data?.topics?.[topicKey]) || null;
+    if (topicKey && !nextTopic) return;
+    setTopic(nextTopic ? { ...nextTopic, key: topicKey } : null);
+    if (nextTopic && data) {
+      const chosen = openRequest.guide || data.state.guide;
+      if (chosen) startTopic(chosen, nextTopic, topicKey);
+      else setMode('picker');
+      return;
+    }
     (async () => {
       // this tab's own steps land first, then the server's state, fresh
       await queue.current.catch(() => {});
@@ -223,6 +257,21 @@ export default function WelcomeTourHost() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mode, stop?.key, finishing]);
 
+  // A topic tour follows what the member does: their word's monster showing,
+  // then the battle opening, moves it on (`now` ticks twice a second).
+  useEffect(() => {
+    if (mode !== 'tour' || !topic || finishing) return;
+    const reached = topicTourIndex(stops, safeIndex, tourTargetShowing);
+    if (reached <= safeIndex || reached <= passedStop.current) return;
+    passedStop.current = reached;
+    if (reached >= stops.length) {
+      setTopicDone(true);
+      finish();
+    }
+    else goTo(reached);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mode, topic, finishing, now]);
+
   // Back from the project they opened on a stop (review 11-26 #5): the stop
   // stayed current while the editor was open; now move on and open the next
   // stop's page together.
@@ -242,7 +291,7 @@ export default function WelcomeTourHost() {
   useEffect(() => {
     if (mode !== 'tour' || !stop || !dockFollowsTour.current) return;
     if (getAssistantDock() !== GUIDE_NAME[guide]) return;
-    openAssistantDock(GUIDE_NAME[guide], tourAskContext(stop, guide));
+    openAssistantDock(GUIDE_NAME[guide], tourAskContext(stop, guide, !topic));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mode, stop?.key, guide]);
 
@@ -252,29 +301,32 @@ export default function WelcomeTourHost() {
   );
 
   if (!userId || !data) return null;
-  const greetingLine = welcomeGreetingLine(data.tour.greeting, {
-    pathname: location.pathname,
-    media: media.state
-  });
+  const greetingLine =
+    mode === 'picker' && topic
+      ? topic.greeting.line
+      : welcomeGreetingLine(data.tour.greeting, { pathname: location.pathname, media: media.state });
 
   return (
     <ErrorBoundary componentPath="App/WelcomeTour">
       {(mode === 'banner' || mode === 'picker') && !blocked ? (
         <Greeter
           line={greetingLine}
+          pickLabel={mode === 'picker' && topic ? 'Show me' : undefined}
           onPick={(picked) =>
-            startTour(
-              picked,
-              data,
-              mode === 'picker' ? pendingPick.current : { source: 'banner', keepOrder: false, stopKey: '' }
-            )
+            mode === 'picker' && topic
+              ? startTopic(picked, topic, topic.key)
+              : startTour(
+                  picked,
+                  data,
+                  mode === 'picker' ? pendingPick.current : { source: 'banner', keepOrder: false, stopKey: '' }
+                )
           }
           onDecline={handleDecline}
         />
       ) : null}
       {mode === 'tour' && !blocked && stop ? (
         <>
-          <Spotlight target={stop.target} guide={guide} active={!finishing} pathname={location.pathname} />
+          <Spotlight target={stop.target} guide={guide} active={!finishing} follow={!!topic} pathname={location.pathname} />
           <TourPanel
             guide={guide}
             stops={stops}
@@ -282,7 +334,7 @@ export default function WelcomeTourHost() {
             marks={marks}
             visited={visited}
             replay={replay}
-            data={data}
+            data={topic ? topicTourData(data, topic, topicDone) : data}
             finishing={finishing}
             making={making}
             makeError={makeError}
@@ -318,6 +370,11 @@ export default function WelcomeTourHost() {
     event: StepEvent,
     extra: { stopKey?: string; source?: WelcomeTourSource; guide?: WelcomeTourGuide } = {}
   ) {
+    // a topic tour has no run: only its start and end are measured
+    if (topicKeyRef.current) {
+      if (event === 'finish') trackEvent('onboarding_step', { flow: 'topic_tour', step: event });
+      return Promise.resolve();
+    }
     const owner = userId;
     const legacy = !runs;
     const step = queue.current
@@ -358,6 +415,8 @@ export default function WelcomeTourHost() {
     source: WelcomeTourData,
     open: { source: WelcomeTourSource; keepOrder: boolean; stopKey: string }
   ) {
+    setTopic(null);
+    topicKeyRef.current = '';
     const ordered = orderWelcomeStops(source.tour.stops, location.pathname, {
       keepOrder: open.keepOrder
     });
@@ -379,6 +438,23 @@ export default function WelcomeTourHost() {
       const loaded = await refresh();
       if (loaded) setData(loaded);
     });
+  }
+
+  function startTopic(picked: WelcomeTourGuide, chosen: TopicTour, key: string) {
+    passedStop.current = 0;
+    setTopicDone(false);
+    topicKeyRef.current = key;
+    setGuide(picked);
+    saveHomeCallAssistant(userId || null, picked === 'ciel' ? 'Ciel' : 'Zero');
+    setStops(chosen.stops);
+    setIndex(0);
+    setVisited([chosen.stops[0].key]);
+    setReplay(false);
+    setFinishing(false);
+    setMakeError('');
+    awaitingReturnFrom.current = '';
+    setMode('tour');
+    trackEvent('onboarding_step', { flow: 'topic_tour', step: 'start' });
   }
 
   function goTo(next: number) {
@@ -416,6 +492,7 @@ export default function WelcomeTourHost() {
   }
 
   function closeTour() {
+    topicKeyRef.current = '';
     setMode('idle');
     setFinishing(false);
     awaitingReturnFrom.current = '';
@@ -444,6 +521,8 @@ export default function WelcomeTourHost() {
   // shown once, no "Later").
   function handleDecline() {
     const wasPicker = mode === 'picker';
+    topicKeyRef.current = '';
+    setTopic(null);
     setMode('idle');
     setData((current) => (current ? { ...current, banner: { ...current.banner, show: false } } : current));
     // reopening from the chip and closing the picker again records nothing new
@@ -455,7 +534,7 @@ export default function WelcomeTourHost() {
     // the guide's own chat window (the AssistantDock): text, and its call
     // button for talking it through; the first tour's free budget applies
     dockFollowsTour.current = true;
-    openAssistantDock(GUIDE_NAME[guide], tourAskContext(stop, guide));
+    openAssistantDock(GUIDE_NAME[guide], tourAskContext(stop, guide, !topic));
   }
 
   // The Lumine stop's "Show me!" / "Make something" (review 11-26 P0):
@@ -536,14 +615,21 @@ export default function WelcomeTourHost() {
   }
 }
 
-function tourAskContext(stop: WelcomeTourStop, guide: WelcomeTourGuide) {
+// welcome: the first welcome tour's questions are free; a topic tour's aren't
+function tourAskContext(stop: WelcomeTourStop, guide: WelcomeTourGuide, welcome: boolean) {
   return {
     kind: 'page',
     label: `Tour: ${stop.title}`,
     path: stop.path,
     excerpt: stop.lines[guide],
-    tourStop: stop.key
+    ...(welcome ? { tourStop: stop.key } : {})
   };
+}
+
+function tourTargetShowing(target: string) {
+  return [...document.querySelectorAll<HTMLElement>(`[data-welcome-tour="${target}"]`)].some(
+    (el) => el.offsetParent !== null
+  );
 }
 
 function pathMatches(pathname: string, path: string) {
@@ -562,27 +648,36 @@ function Spotlight({
   target,
   guide,
   active,
+  follow,
   pathname
 }: {
   target: string;
   guide: WelcomeTourGuide;
   active: boolean;
+  // the target can go and come back (a word's monster): keep looking
+  follow: boolean;
   pathname: string;
 }) {
   const [rect, setRect] = useState<DOMRect | null>(null);
   useEffect(() => {
     setRect(null);
     if (!active) return;
-    let scrolled = false;
+    // scroll once to each element: a new word brings a new button
+    let scrolledTo: HTMLElement | null = null;
     let frames = 0;
+    let found = false;
     const measure = () => {
       const el = document.querySelector<HTMLElement>(`[data-welcome-tour="${target}"]`);
       if (!el || el.offsetParent === null) {
         setRect(null);
         return;
       }
-      if (!scrolled) {
-        scrolled = true;
+      if (!found) {
+        found = true;
+        frames = 0;
+      }
+      if (scrolledTo !== el) {
+        scrolledTo = el;
         const box = el.getBoundingClientRect();
         if (box.top < 0 || box.top > window.innerHeight * 0.55) {
           el.scrollIntoView({ block: 'center', behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
@@ -601,7 +696,8 @@ function Spotlight({
     const timer = window.setInterval(() => {
       frames += 1;
       measure();
-      if (frames > 40) window.clearInterval(timer);
+      // the page may still be loading: stop only once it has been pointed at
+      if (found && !follow && frames > 40) window.clearInterval(timer);
     }, 250);
     const onMove = () => measure();
     window.addEventListener('resize', onMove);
@@ -611,7 +707,7 @@ function Spotlight({
       window.removeEventListener('resize', onMove);
       window.removeEventListener('scroll', onMove, true);
     };
-  }, [target, active, pathname]);
+  }, [target, active, follow, pathname]);
   if (!rect) return null;
   return (
     <div

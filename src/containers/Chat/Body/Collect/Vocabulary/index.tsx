@@ -509,6 +509,7 @@ export default function Vocabulary({
         }
       />
       <div
+        data-welcome-tour="word-input"
         style={{
           height: inputAreaHeight,
           background: Color.inputGray(),

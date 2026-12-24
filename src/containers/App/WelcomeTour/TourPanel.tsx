@@ -139,7 +139,9 @@ export default function TourPanel({
   // heading at every stop, so a control that disappears (Back on stop two,
   // the stop's own buttons) never leaves focus behind the panel. The panel
   // stays non-modal: the page remains usable around it.
+  // Never out of a box they are typing in: a topic tour moves on mid-word.
   useEffect(() => {
+    if (document.activeElement?.matches('input, textarea, [contenteditable="true"]')) return;
     headingRef.current?.focus({ preventScroll: true });
   }, [safeIndex, finishing]);
 
@@ -147,7 +149,7 @@ export default function TourPanel({
   const typing = typed < line.length;
   const isLast = safeIndex === stops.length - 1;
   return (
-    <div className={tourDockClass} data-welcome-tour-panel="" data-beside-dock={besideDock ? 'true' : undefined}>
+    <div className={tourDockClass} data-welcome-tour-panel="" data-beside-dock={besideDock ? 'true' : undefined} data-panel={stop.panel}>
       <div
         className={tourPanelClass}
         role="dialog"
@@ -191,7 +193,7 @@ export default function TourPanel({
             </span>
           ) : null}
           <h3 ref={headingRef} tabIndex={-1}>
-            {finishing ? (allSeen ? 'You’ve seen it all!' : 'That’s the tour!') : stop.title}
+            {finishing ? data.tour.greeting.finishTitle || (allSeen ? 'You’ve seen it all!' : 'That’s the tour!') : stop.title}
           </h3>
           {replay && !finishing ? (
             <span className={badgeClass}>

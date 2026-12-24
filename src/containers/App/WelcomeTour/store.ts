@@ -39,6 +39,8 @@ export interface WelcomeTourOpenOptions {
   stopKey?: string;
   guide?: WelcomeTourGuide;
   source?: WelcomeTourSource;
+  // a one-feature tour instead of the welcome tour (rules.ts TopicTour)
+  topic?: string;
   // the welcome card's own project, for an API that doesn't send it yet
   project?: WelcomeTourProject | null;
 }
