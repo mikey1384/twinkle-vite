@@ -17,6 +17,7 @@ import LumineStep from './LumineStep';
 import { BASICS_PAGES, LUMINE_STEPS, exploreArt } from './content';
 import { body, card, cardHead, cardTitle, startLabel, sub } from './styles';
 import type { Chapter, MemberMissionState } from './api';
+import { missionError } from './missionError';
 
 const art = css`
   display: block;
@@ -84,7 +85,7 @@ export default function MemberMission({ mission }: { mission: any }) {
         }
         setOpenKey((key) => (data.chapters.some((one) => one.key === key && !one.blocked) ? key : latest(data)));
       })
-      .catch((e: any) => !gone && setError(e?.message || 'This page didn’t load.'));
+      .catch((e: any) => !gone && setError(missionError(e, 'This page didn’t load. Please try again.')));
     return () => {
       gone = true;
     };
@@ -94,7 +95,16 @@ export default function MemberMission({ mission }: { mission: any }) {
 
   const known = (chapter: Chapter) =>
     type === 'basics' ? !!BASICS_PAGES[chapter.key] : type === 'lumine' ? !!LUMINE_STEPS[chapter.key] : true;
-  if (error && !state) return <p style={{ fontSize: '1.6rem', padding: '2rem' }}>{error}</p>;
+  if (error && !state) {
+    return (
+      <div role="alert" style={{ padding: '3rem 2rem', textAlign: 'center' }}>
+        <p style={{ margin: '0 0 1.6rem', fontSize: '1.7rem' }}>{error}</p>
+        <Button color="theme" variant="solid" onClick={() => navigate('/missions')}>
+          See my missions
+        </Button>
+      </div>
+    );
+  }
   if (!state) return <Loading />;
   const doneCount = state.chapters.filter((chapter) => chapter.completed).length;
   const allDone = doneCount === state.chapters.length;
@@ -249,7 +259,7 @@ export default function MemberMission({ mission }: { mission: any }) {
     try {
       return { data: await request(), error: '' };
     } catch (e: any) {
-      return { data: null, error: e?.message || 'That didn’t work. Please try again.', wrong: e?.wrong };
+      return { data: null, error: missionError(e, 'That didn’t work. Please try again.'), wrong: e?.wrong };
     } finally {
       busyRef.current = false;
       setBusy('');
