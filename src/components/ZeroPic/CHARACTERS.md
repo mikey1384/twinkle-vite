@@ -27,6 +27,7 @@ eyes. He wears a white collared shirt with white sleeves, a blue vest (no long
 jacket), a red tie, and rounded light blue-gray armored shoulder pauldrons. He
 is calm and cool but not stern: in the group picture he winks with a small,
 confident half-smile.
+- Hands: always white gloves, never bare (Mikey, 2026-12-24). Hand reference: `src/assets/welcome/zero-greet.webp`.
 
 ## Ciel
 A girl android, the "sister". Short teal bob, blue eyes, and a white rounded

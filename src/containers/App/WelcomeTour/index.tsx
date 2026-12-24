@@ -10,6 +10,7 @@ import {
   subscribeAssistantDock
 } from '~/containers/App/AssistantDock/dockState';
 import { saveHomeCallAssistant } from '~/helpers/aiVoiceCall';
+import { saveMissionGuide } from '~/helpers/featureGates';
 import Greeter from './Greeter';
 import TourPanel from './TourPanel';
 import {
@@ -311,7 +312,7 @@ export default function WelcomeTourHost() {
       {(mode === 'banner' || mode === 'picker') && !blocked ? (
         <Greeter
           line={greetingLine}
-          pickLabel={mode === 'picker' && topic ? 'Show me' : undefined}
+          pickLabel={mode === 'picker' && topic ? 'Show me' : data.mission ? 'Come with me' : undefined}
           onPick={(picked) =>
             mode === 'picker' && topic
               ? startTopic(picked, topic, topic.key)
@@ -417,9 +418,19 @@ export default function WelcomeTourHost() {
   ) {
     setTopic(null);
     topicKeyRef.current = '';
+    // In the Lumine chapter the tour's own Lumine stop makes the first game.
+    const lumineOnly = !!source.mission?.lumineOpen && open.stopKey === 'lumine';
+    if (source.mission && !lumineOnly) {
+      saveHomeCallAssistant(userId || null, picked === 'ciel' ? 'Ciel' : 'Zero');
+      saveMissionGuide(picked);
+      setMode('idle');
+      setData((current) => (current ? { ...current, banner: { ...current.banner, show: false } } : current));
+      navigate(`/missions/${source.mission.type}`);
+      return;
+    }
     const ordered = orderWelcomeStops(source.tour.stops, location.pathname, {
       keepOrder: open.keepOrder
-    });
+    }).filter((one) => !lumineOnly || one.key === 'lumine');
     const startAt = Math.max(0, resolveWelcomeStopIndex(ordered, open.stopKey));
     setGuide(picked);
     // The guide they pick becomes the Home page's default call partner

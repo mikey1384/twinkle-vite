@@ -11,6 +11,7 @@ import React, {
 import { buildPreviewFrameSrc } from '~/helpers/buildPreviewOriginHelpers';
 import { isLuminePreviewCaptureContext } from '~/helpers/luminePreviewCapture';
 import Header from './Header';
+import FeatureGate from './FeatureGate';
 import LimitedAccount from './LimitedAccount';
 import SocketManager, { CaptureSocketIdentity } from './SocketManager';
 import DailyPictureNotifications from './DailyPictureNotifications';
@@ -1867,6 +1868,7 @@ export default function App() {
           {!sessionAccessBlocked || sessionRecoveryRouteAllowed ? (
             <Suspense fallback={<Loading />}>
               <NavigationRouteReadyObserver />
+              <FeatureGate>
               <Routes>
                 <Route
                   path="/ai-card-summons/:contentId"
@@ -2129,6 +2131,7 @@ export default function App() {
                 <Route path="/:username/*" element={<Redirect />} />
                 <Route path="*" element={<InvalidPage />} />
               </Routes>
+              </FeatureGate>
             </Suspense>
           ) : null}
         </div>

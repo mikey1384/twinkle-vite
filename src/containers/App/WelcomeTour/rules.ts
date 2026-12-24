@@ -56,6 +56,9 @@ export interface WelcomeTourData {
   welcomeCardPathId?: number;
   // one-feature tours by key (an older API: missing)
   topics?: Record<string, TopicTour>;
+  // a new member whose features open mission by mission: their guide takes them
+  // there instead of to stops that are still locked
+  mission?: { type: 'explore'; lumineOpen: boolean };
   tour: {
     variant: WelcomeTourVariant;
     greeting: {

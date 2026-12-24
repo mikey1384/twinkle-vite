@@ -1,3 +1,4 @@
+import { FEATURE_LOCKED_EVENT } from '~/helpers/featureGates';
 import React, { useReducer, ReactNode, useCallback, useMemo } from 'react';
 import axios from 'axios';
 import { createContext } from './selectableContext';
@@ -196,6 +197,14 @@ export function AppContextProvider({ children }: { children: ReactNode }) {
         if (status === 426 || data?.code === 'client_refresh_required') {
           window.dispatchEvent(
             new CustomEvent(TWINKLE_CLIENT_REFRESH_REQUIRED_EVENT)
+          );
+        }
+
+        if (data?.code === 'feature_locked') {
+          window.dispatchEvent(
+            new CustomEvent(FEATURE_LOCKED_EVENT, {
+              detail: { feature: data.feature }
+            })
           );
         }
 

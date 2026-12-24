@@ -11,6 +11,7 @@ import Icon from '~/components/Icon';
 import { useKeyContext } from '~/contexts';
 import { trackEvent } from '~/helpers/analytics';
 import { captureMagazineLaunch } from '~/helpers/twinkleWorld';
+import { rememberMagazineLaunch } from '~/helpers/promoArrival';
 import { LaunchArt, ReaderCaptions, Preview } from './LaunchArt';
 import { onlineText } from './issue01';
 import { Brand, Download, Editions } from './Header';
@@ -488,6 +489,7 @@ function Sheet({
                           edition: issue.language,
                           ...launch
                         });
+                      rememberMagazineLaunch(target);
                       navigate(target);
                       captureMagazineLaunch(
                         e.nativeEvent,

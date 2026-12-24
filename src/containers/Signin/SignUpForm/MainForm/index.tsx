@@ -1,4 +1,5 @@
 import { clearAppReferral, getReferralBuildId } from '~/helpers/appReferral';
+import { clearPromoArrival } from '~/helpers/promoArrival';
 import BackButton from '../../BackButton';
 import ChoiceRow from '../../ChoiceRow';
 import StepHeading from '../../StepHeading';
@@ -629,6 +630,7 @@ export default function MainForm({
       if (invite) clearSignupInvite();
       else clearGuardianConsent();
       clearAppReferral();
+      clearPromoArrival();
       clearAmbassadorAttribution();
       const { twinkleWorld, ...account } = data;
       onSignup(account);

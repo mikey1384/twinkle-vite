@@ -14,6 +14,7 @@ import WriteItYourself from './WriteItYourself';
 import LaunchTheWebsite from './LaunchTheWebsite';
 import SystemPromptMission from './SystemPrompt';
 import BuildMission from './Build';
+import MemberMission from './MemberMission';
 import LegacyMissionBanner from './components/LegacyMissionBanner';
 import { useAgentScreenState } from '~/helpers/websiteAgentScreenState';
 
@@ -64,6 +65,9 @@ export default function MissionModule({
           mission={mission}
           onSetMissionState={onSetMissionState}
         />
+      )}
+      {['basics', 'explore', 'lumine'].includes(mission.missionType) && (
+        <MemberMission key={mission.missionType} mission={mission} />
       )}
       {mission.missionType === 'build' && <BuildMission mission={mission} />}
       {mission.missionType === 'copy-and-paste' && (

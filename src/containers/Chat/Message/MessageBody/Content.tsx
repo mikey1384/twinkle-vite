@@ -629,7 +629,9 @@ export default function Content({
                 ? "Not sent: you can't post in this topic. Copy it if you want to keep it."
                 : parsedSettings?.saveFailedReason === 'chat_accept_first'
                   ? 'Not sent: you can message them after they add you as a friend or write to you first.'
-                  : 'Message failed to send. Copy it and try again.'}
+                  : parsedSettings?.saveFailedReason === 'feature_locked'
+                    ? 'Not sent: this chat opens in Explore Twinkle.'
+                    : 'Message failed to send. Copy it and try again.'}
             </div>
           )}
           {message.relayUndelivered && !parsedSettings?.saveFailed && (

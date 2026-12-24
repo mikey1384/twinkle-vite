@@ -400,6 +400,31 @@ export default function missionRequestHelpers({
         return handleError(error);
       }
     },
+    async loadMemberMission(missionType: string) {
+      try {
+        const { data } = await request.get(`${URL}/mission/chapters/${missionType}`, auth());
+        return data;
+      } catch (error) {
+        return handleError(error);
+      }
+    },
+    async startMemberChapter({ missionType, key }: { missionType: string; key: string }) {
+      try {
+        const { data } = await request.post(`${URL}/mission/chapters/${missionType}/${key}/start`, {}, auth());
+        return data;
+      } catch (error) {
+        return handleError(error);
+      }
+    },
+    async finishMemberChapter({ missionType, key, answer }: { missionType: string; key: string; answer: any }) {
+      try {
+        const { data } = await request.post(`${URL}/mission/chapters/${missionType}/${key}/finish`, { answer }, auth());
+        return data;
+      } catch (error: any) {
+        const wrong = error?.response?.data?.wrong;
+        return handleError(error).catch((e: any) => Promise.reject({ ...e, wrong }));
+      }
+    },
     async loadMissionList() {
       try {
         const { data } = await request.get(`${URL}/mission`, auth());

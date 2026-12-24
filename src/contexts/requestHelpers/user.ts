@@ -1,3 +1,4 @@
+import { readPromoArrival } from '~/helpers/promoArrival';
 import type { Change, Preferences, ResponseData } from '~/containers/Profile/Body/Highlights/model';
 import {
   type AiImageQuality,
@@ -3018,6 +3019,8 @@ export default function userRequestHelpers({
             password,
             passphrase,
             userType,
+            // what brought them: it is open for them from the start
+            promo: readPromoArrival(),
             ...(referralCode ? { referralCode } : {}),
             ...(ambassadorToken ? { ambassadorToken } : {})
           },

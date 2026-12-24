@@ -279,6 +279,9 @@ export interface User {
   canConnectParent?: boolean;
   // a parent, or a grown-up waiting to be let in (App/LimitedAccount)
   limitedAccountKind?: 'parent' | 'waiting' | 'declined' | null;
+  // only for a new member whose features open chapter by chapter
+  lockedFeatures?: string[];
+  nextMission?: 'explore' | null;
   canGenerateAICard?: boolean;
   // own session only: where the user stands on invitation rewards
   inviteRewardsStatus?:
