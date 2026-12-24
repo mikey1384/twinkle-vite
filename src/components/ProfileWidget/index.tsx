@@ -43,6 +43,7 @@ const container = css`
     cursor: pointer;
     .widget__profile-pic {
       --profile-pic-size: 5.2rem;
+      border-radius: 50%;
       box-shadow: 0 0 0 1px #e2e8f0;
       flex-shrink: 0;
     }
