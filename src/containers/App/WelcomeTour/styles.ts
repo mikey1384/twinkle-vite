@@ -293,7 +293,7 @@ export const tourDockClass = css`
       top: 1rem;
     }
     /* folded away: below the page's own top buttons */
-    &[data-folded='true'][data-panel='top'] {
+    &[data-folded='true'][data-panel^='top'] {
       top: 6.8rem;
     }
     &[data-panel='top-left'] {
