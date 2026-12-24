@@ -8,6 +8,7 @@ import React, {
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAppNavigationType } from '~/helpers/hooks/useAppNavigationType';
 import Icon from '~/components/Icon';
+import { useKeyContext } from '~/contexts';
 import { trackEvent } from '~/helpers/analytics';
 import { captureMagazineLaunch } from '~/helpers/twinkleWorld';
 import { LaunchArt, ReaderCaptions, Preview } from './LaunchArt';
@@ -32,6 +33,8 @@ import './discussion.css';
 const landscape = '(min-width: 840px) and (orientation: landscape)';
 
 export default function Reader({ issue }: { issue: Issue }) {
+  // a parent account can read it, but not open what the links lead to
+  const limited = useKeyContext((v) => !!v.myState.limitedAccountKind);
   const [search, setSearch] = useSearchParams();
   const ko = issue.language === 'ko';
   const count = issue.pages.length;
@@ -285,7 +288,7 @@ export default function Reader({ issue }: { issue: Issue }) {
         >
           <Icon icon="chevron-right" />
         </button>
-        {story && (
+        {story && !limited && (
           <a
             className="tw-story-link"
             href={'/subjects/' + story.subjectId}
@@ -321,7 +324,7 @@ export default function Reader({ issue }: { issue: Issue }) {
           </a>
         )}
       </nav>
-      {story && discussing && (
+      {story && !limited && discussing && (
         <Discussion
           subjectId={story.subjectId}
           ko={ko}
@@ -395,6 +398,8 @@ function Sheet({
   const [failed, setFailed] = useState(false);
   const counted = useRef(false);
   const navigate = useNavigate();
+  const limited = useKeyContext((v) => !!v.myState.limitedAccountKind);
+  const [childOnly, setChildOnly] = useState(false);
   return (
     <article
       className="tw-sheet"
@@ -472,6 +477,8 @@ function Sheet({
                     e.preventDefault();
                     if (page !== null) {
                       go(page);
+                    } else if (limited) {
+                      setChildOnly(true);
                     } else {
                       const launch = launchDetails(href);
                       if (launch)
@@ -502,6 +509,16 @@ function Sheet({
                 </a>
               );
             })}
+          {childOnly && (
+            <p className="tw-child-only" role="status">
+              {issue.language === 'ko'
+                ? '자녀의 계정으로 함께 열어 보세요.'
+                : 'Open this together, on your child’s account.'}
+              <button onClick={() => setChildOnly(false)}>
+                {issue.language === 'ko' ? '확인' : 'OK'}
+              </button>
+            </p>
+          )}
         </>
       )}
     </article>

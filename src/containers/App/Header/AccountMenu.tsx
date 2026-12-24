@@ -1,7 +1,8 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import Button from '~/components/Button';
 import DropdownButton from '~/components/Buttons/DropdownButton';
 import Icon from '~/components/Icon';
+import ConnectParentModal from '~/components/Modals/ConnectParentModal';
 import {
   useAppContext,
   useChatContext,
@@ -27,6 +28,7 @@ const logInLabel = 'Log In';
 const profileLabel = 'Profile';
 const managementLabel = 'Management';
 const myClassesLabel = 'My classes';
+const connectParentLabel = 'Connect a parent';
 const logOutLabel = 'Log out';
 
 export default function AccountMenu({
@@ -45,6 +47,8 @@ export default function AccountMenu({
   const twinkleCoins = useKeyContext((v) => v.myState.twinkleCoins);
   // approved teachers only: classroom sign-up (class codes)
   const showMyClasses = useKeyContext((v) => !!v.myState.canMakeClasses);
+  const canConnectParent = useKeyContext((v) => !!v.myState.canConnectParent);
+  const [connectParentShown, setConnectParentShown] = useState(false);
   // iPad portrait is tight, so abbreviate the balance (1.2M / 12.3K) like the
   // mobile nav does; landscape/desktop keep the full comma-grouped number
   const { isTabletPortrait } = useTabletOrientation();
@@ -118,6 +122,25 @@ export default function AccountMenu({
         onClick: () => navigate(MY_CLASSES_PATH)
       });
     }
+    if (canConnectParent) {
+      result.push({
+        label: (
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: '0.8rem',
+              whiteSpace: 'nowrap'
+            }}
+          >
+            <Icon icon="child" />
+            <span>{connectParentLabel}</span>
+          </div>
+        ),
+        onClick: () => setConnectParentShown(true)
+      });
+    }
     if (managementLevel > 0) {
       result.push({
         label: (
@@ -154,7 +177,7 @@ export default function AccountMenu({
     });
     return result;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isOnProfilePage, karmaPoints, managementLevel, navigate, showMyClasses, username]);
+  }, [canConnectParent, isOnProfilePage, karmaPoints, managementLevel, navigate, showMyClasses, username]);
 
   return (
     <div
@@ -162,6 +185,9 @@ export default function AccountMenu({
       style={{ display: 'flex', alignItems: 'center', flexShrink: 0 }}
     >
       <QuickAskHeaderButton />
+      {connectParentShown && (
+        <ConnectParentModal onHide={() => setConnectParentShown(false)} />
+      )}
       {userId &&
         (typeof twinkleCoins === 'number' ? (
           <div

@@ -26,6 +26,7 @@ export interface DashboardPayload {
   viewer: {
     accessMode:
       | 'parent_session'
+      | 'parent_account'
       | 'owner_designated_live'
       | 'owner_preview_simulated';
     canWriteLive: boolean;

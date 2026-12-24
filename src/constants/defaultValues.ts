@@ -33,6 +33,11 @@ export const ADMIN_USER_ID = Number(import.meta.env.VITE_ADMIN_USER_ID);
 // Mikey's own account (username "mikey"): a fixed id, like MIKEY_USER_ID in
 // twinkle-api, for what only he may do (taking down a member's cover photo).
 export const MIKEY_USER_ID = 5;
+// His two accounts, mikey and programmer (MIKEY_OPERATOR_USER_IDS in the API):
+// they see the parent page the way a parent does.
+export function isMikeyOperator(userId: unknown) {
+  return userId === MIKEY_USER_ID || userId === 263;
+}
 // Zero/Ciel acting on the website, for every signed-in user. The server keeps
 // the authoritative gate (isWebsiteAgentUserId); this only shows the UI.
 // VITE_WEBSITE_AGENT_DISABLED=1 hides it.

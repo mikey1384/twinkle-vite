@@ -31,6 +31,36 @@ export const PARENT_COPY = {
     langLabel: '언어',
     privacyPill: '비공개 AI 대화·DM·일기·초안은 공개되지 않습니다',
 
+    addTitle: '자녀를 연결해 주세요',
+    addAnotherTitle: '자녀 추가하기',
+    addSteps: [
+      '자녀가 트윈클닷컴 메뉴에서 “Connect a parent”를 눌러 코드를 만듭니다.',
+      '그 코드를 여기에 입력합니다. 코드는 30분 동안 사용하실 수 있습니다.',
+      '자녀가 자기 화면에서 확인하면 연결됩니다. 트윈클닷컴의 확인이 필요한 경우에는 하루 이틀 걸릴 수 있습니다.'
+    ],
+    addCodeLabel: '자녀가 만든 코드',
+    addSubmit: '연결하기',
+    addBusy: '확인 중...',
+    addChildUnnamed: '연결 요청을 보냈습니다',
+    addWaitingChild: '자녀의 화면에서 “Yes”를 눌러 달라고 말씀해 주세요.',
+    addWaitingUs: '트윈클닷컴에서 확인하고 있습니다. 보통 하루 이틀 안에 연결됩니다.',
+    addWrong: '맞지 않는 코드입니다. 자녀에게 새 코드를 만들어 달라고 해 주세요.',
+    addTooMany: '여러 번 틀렸습니다. 한 시간 뒤에 다시 시도해 주세요.',
+    addTooManyChildren: '자녀는 5명까지 연결하실 수 있습니다. 더 필요하시면 저희에게 알려 주세요.',
+    addFailed: '연결하지 못했습니다. 잠시 후 다시 시도해 주세요.',
+    addNoAccount: (email: string): string =>
+      `자녀에게 아직 계정이 없다면, 14세 미만 자녀가 가입할 때 보호자 이메일로 ${email} 을 입력해 주세요. 가입을 승인하시면 자동으로 연결됩니다.`,
+
+    cheersOnlyTitle: '자녀에게 보내는 응원',
+    guideEyebrow: '트윈클 월드 · 창간호',
+    guideTitle: '자녀가 트윈클닷컴에서 무엇을 하는지 알려 드립니다',
+    guideLead:
+      '트윈클닷컴을 쉽게 소개하는 잡지입니다. 자녀가 어떤 것을 배우고 만드는지, 집에서 어떻게 함께하실 수 있는지 담았습니다.',
+    guideOpen: '잡지 읽기',
+    guidePagesTitle: '먼저 읽어 보세요',
+    guideTheirs: '자녀가 하고 있습니다',
+    guidePage: (page: number): string => `${page}쪽`,
+
     signInEyebrow: 'Lumine for Parents · 학부모 홈',
     signInTitle:
       '쇼츠 대신 친구들과 함께 만들고 생각하는 시간을 학부모 홈에서 직접 확인하세요',
@@ -244,6 +274,36 @@ export const PARENT_COPY = {
     navSectionsLabel: 'Parent Home sections',
     langLabel: 'Language',
     privacyPill: 'Private chats, diaries and drafts stay private',
+
+    addTitle: 'Connect your child',
+    addAnotherTitle: 'Add another child',
+    addSteps: [
+      'On Twinkle, your child opens the menu, picks “Connect a parent” and gets a code.',
+      'Type that code here. It works for 30 minutes.',
+      'Your child says yes on their own screen. Sometimes we need to check too, which can take a day or two.'
+    ],
+    addCodeLabel: 'Your child’s code',
+    addSubmit: 'Connect',
+    addBusy: 'Checking...',
+    addChildUnnamed: 'Request sent',
+    addWaitingChild: 'Ask your child to tap “Yes” on their screen.',
+    addWaitingUs: 'We are checking this. It usually takes a day or two.',
+    addWrong: 'That code doesn’t work. Ask your child to make a new one.',
+    addTooMany: 'Too many wrong codes. Please try again in an hour.',
+    addTooManyChildren: 'You can connect up to 5 children. Tell us if you need more.',
+    addFailed: 'We couldn’t connect. Please try again in a moment.',
+    addNoAccount: (email: string): string =>
+      `No account yet? When a child under 14 signs up, have them enter ${email} as their parent’s email. They are connected once you approve the sign-up.`,
+
+    cheersOnlyTitle: 'Cheers for your child',
+    guideEyebrow: 'Twinkle World · Issue 1',
+    guideTitle: 'See what your child does on Twinkle',
+    guideLead:
+      'A magazine that shows what children learn and make here, and how you can join in at home.',
+    guideOpen: 'Read the magazine',
+    guidePagesTitle: 'Start with these',
+    guideTheirs: 'Your child does this',
+    guidePage: (page: number): string => `Page ${page}`,
 
     signInEyebrow: 'Lumine for Parents · Parent Home',
     signInTitle:

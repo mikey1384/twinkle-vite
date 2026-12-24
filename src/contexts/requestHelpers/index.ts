@@ -1424,7 +1424,12 @@ registerMethods('user', [
   'saveParentDashboardPreferences',
   'sendParentDashboardCheer',
   'markParentConciergeNoteRead',
-  'loadParentDashboardAdminCandidates'
+  'loadParentDashboardAdminCandidates',
+  'loadParentLinks',
+  'connectChildWithCode',
+  'loadMyParentLinks',
+  'makeParentCode',
+  'answerParentLink'
 ]);
 
 registerMethods('newspaper', [

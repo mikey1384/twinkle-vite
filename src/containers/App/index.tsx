@@ -11,6 +11,7 @@ import React, {
 import { buildPreviewFrameSrc } from '~/helpers/buildPreviewOriginHelpers';
 import { isLuminePreviewCaptureContext } from '~/helpers/luminePreviewCapture';
 import Header from './Header';
+import LimitedAccount from './LimitedAccount';
 import SocketManager, { CaptureSocketIdentity } from './SocketManager';
 import DailyPictureNotifications from './DailyPictureNotifications';
 import PostedLinkGuard from '~/components/PostedLinkGuard';
@@ -51,7 +52,8 @@ import {
   ZERO_TWINKLE_ID,
   CIEL_TWINKLE_ID,
   DEFAULT_PROFILE_THEME,
-  isWebsiteAgentEnabledFor
+  isWebsiteAgentEnabledFor,
+  isMikeyOperator
 } from '~/constants/defaultValues';
 import WebsiteAgentSpotlight from './WebsiteAgentSpotlight';
 import WandSpotlightHost from './WandSpotlightHost';
@@ -517,6 +519,7 @@ export default function App() {
     achievementPoints,
     joinDate,
     level,
+    limitedAccountKind,
     profilePicUrl,
     sessionInterruption,
     signinModalShown,
@@ -968,7 +971,8 @@ export default function App() {
     onMagazinePath ||
     (onShowcasePath && showcaseAuthorized) ||
     (onLuminePassPath && luminePassAuthorized) ||
-    (onParentDashboardPath && parentDashboardAuthorized);
+    // Mikey's own accounts open it from the top nav and keep the nav
+    (onParentDashboardPath && parentDashboardAuthorized && !isMikeyOperator(userId));
   // the 2nd-level build collapse ALSO hides the global nav (full-screen app)
   const suppressHeader =
     isCheckoutPagePath(location.pathname) ||
@@ -1701,6 +1705,18 @@ export default function App() {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [userId]);
+
+  // a grown-up outside the children's community: none of the site below, and
+  // no live connection
+  if (limitedAccountKind) {
+    return (
+      <ErrorBoundary componentPath="App/LimitedAccount">
+        <KeyContext.Provider value={keyContextValue}>
+          <LimitedAccount kind={limitedAccountKind} />
+        </KeyContext.Provider>
+      </ErrorBoundary>
+    );
+  }
 
   return (
     <ErrorBoundary
@@ -2831,6 +2847,11 @@ export default function App() {
         newState: data
       });
       onInitMyState(data);
+      if (data.limitedAccountKind) {
+        // refused if tried (server: socket/index.ts), and then tried again
+        socket.disconnect();
+        return true;
+      }
       // the member trace: whether an admin is tracing this account
       noteMemberTraceSession(Number(data.id), data.clientTrace);
       if (

@@ -593,3 +593,33 @@
     gap: 4px;
   }
 }
+
+/* a link a parent account can't follow */
+.tw-child-only {
+  position: absolute;
+  inset: auto 4% 4%;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin: 0;
+  padding: 1rem 1.2rem;
+  border-radius: 1rem;
+  background: #1e293b;
+  color: #fff;
+  font-size: 1.5rem;
+  line-height: 1.4;
+}
+.tw-child-only button {
+  flex: none;
+  min-height: 44px;
+  padding: 0 1.4rem;
+  border: 0;
+  border-radius: 0.8rem;
+  background: #fff;
+  color: #1e293b;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}

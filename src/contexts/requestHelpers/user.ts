@@ -4377,6 +4377,22 @@ export default function userRequestHelpers({
         throw err;
       }
     },
+    // Parent accounts and their children (server: parentLinks.ts)
+    async loadParentLinks() {
+      return parentLinkRequest('get', 'links');
+    },
+    async connectChildWithCode({ code }: { code: string }) {
+      return parentLinkRequest('post', 'links/code', { code });
+    },
+    async loadMyParentLinks() {
+      return parentLinkRequest('get', 'child/links');
+    },
+    async makeParentCode() {
+      return parentLinkRequest('post', 'child/code', {});
+    },
+    async answerParentLink(answer: { linkId: number; yes: boolean }) {
+      return parentLinkRequest('post', 'child/answer', answer);
+    },
     async loadParentDashboardAdminCandidates({
       queryText = ''
     }: { queryText?: string } = {}) {
@@ -4402,4 +4418,24 @@ export default function userRequestHelpers({
       }
     }
   };
+
+  async function parentLinkRequest(
+    method: 'get' | 'post',
+    path: string,
+    body?: Record<string, unknown>
+  ) {
+    try {
+      const { data } =
+        method === 'get'
+          ? await request.get(`${URL}/parent-dashboard/${path}`, auth())
+          : await request.post(`${URL}/parent-dashboard/${path}`, body, auth());
+      return data;
+    } catch (error: any) {
+      const { data, status } = error?.response || {};
+      throw Object.assign(new Error(data?.error || 'Something went wrong.'), {
+        status: Number(status || 0),
+        code: data?.code
+      });
+    }
+  }
 }

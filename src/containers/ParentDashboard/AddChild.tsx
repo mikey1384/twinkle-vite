@@ -1,0 +1,114 @@
+import React, { useState } from 'react';
+import { useAppContext } from '~/contexts';
+import type { ParentCopy } from './copy';
+
+export interface ParentLink {
+  id: number;
+  state: 'child' | 'review' | 'active';
+  // hidden until the child has said yes
+  child: { userId: number; username: string } | null;
+}
+
+export default function AddChild({
+  t,
+  links,
+  email,
+  onLinks
+}: {
+  t: ParentCopy;
+  links: ParentLink[];
+  email: string;
+  onLinks: (links: ParentLink[]) => void;
+}) {
+  const connect = useAppContext((v) => v.requestHelpers.connectChildWithCode);
+  const [code, setCode] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const waiting = links.filter((link) => link.state !== 'active');
+  const first = !links.some((link) => link.state === 'active');
+
+  return (
+    <section className="pd-card pd-addchild" aria-labelledby="pd-addchild-title">
+      <div>
+        <h2 id="pd-addchild-title">{first ? t.addTitle : t.addAnotherTitle}</h2>
+        <ol className="pd-steps">
+          {t.addSteps.map((step) => (
+            <li key={step}>{step}</li>
+          ))}
+        </ol>
+      </div>
+      <div>
+        <form className="pd-signin-form" onSubmit={submit}>
+          <label className="pd-field-label" htmlFor="pd-child-code">
+            {t.addCodeLabel}
+          </label>
+          <div className="pd-code-row">
+            <input
+              id="pd-child-code"
+              className="pd-signin-input pd-code-input"
+              value={code}
+              maxLength={12}
+              autoComplete="off"
+              autoCapitalize="characters"
+              spellCheck={false}
+              placeholder="ABCD-2345"
+              aria-invalid={Boolean(error)}
+              aria-describedby={error ? 'pd-child-code-error' : undefined}
+              onChange={(e) => {
+                setCode(e.target.value);
+                setError('');
+              }}
+            />
+            <button
+              type="submit"
+              className="pd-btn pd-btn-blue"
+              disabled={busy || !code.trim()}
+            >
+              {busy ? t.addBusy : t.addSubmit}
+            </button>
+          </div>
+          {error ? (
+            <p id="pd-child-code-error" className="pd-status-err" role="alert">
+              {error}
+            </p>
+          ) : null}
+        </form>
+        <ul className="pd-waiting" aria-live="polite">
+          {waiting.map((link) => (
+            <li key={link.id}>
+              <b>{link.child?.username || t.addChildUnnamed}</b>
+              <span>
+                {link.state === 'child' ? t.addWaitingChild : t.addWaitingUs}
+              </span>
+            </li>
+          ))}
+        </ul>
+        {email ? <p className="pd-card-note">{t.addNoAccount(email)}</p> : null}
+      </div>
+    </section>
+  );
+
+  async function submit(event: React.FormEvent) {
+    event.preventDefault();
+    if (busy || !code.trim()) return;
+    setBusy(true);
+    setError('');
+    try {
+      const { links } = await connect({ code });
+      onLinks(links);
+      setCode('');
+    } catch (err: any) {
+      setError(
+        err?.code === 'too_many_tries'
+          ? t.addTooMany
+          : err?.code === 'too_many_children'
+            ? t.addTooManyChildren
+            : err?.code === 'wrong_code'
+              ? t.addWrong
+              : t.addFailed
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+}

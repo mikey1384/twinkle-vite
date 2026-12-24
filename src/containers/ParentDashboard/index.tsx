@@ -5,13 +5,17 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import InvalidPage from '~/components/InvalidPage';
 import Loading from '~/components/Loading';
 import { isLumineHost, isTwinkleNetworkHost } from '~/constants/siteBrand';
+import { isMikeyOperator } from '~/constants/defaultValues';
 import { useAppContext } from '~/contexts';
+import { useMyState } from '~/helpers/hooks';
 import TwinkleLogo from '~/containers/App/Header/TwinkleLogo';
 import AdminChildSwitcher, { type AdminCandidate } from './AdminChildSwitcher';
+import AddChild, { type ParentLink } from './AddChild';
 import AppCover from './AppCover';
 import CheerDrawer from './CheerDrawer';
 import ExploreShowcase from './ExploreShowcase';
 import GrowthCard from './GrowthCard';
+import MagazineGuide from './MagazineGuide';
 import {
   detectParentLang,
   PARENT_COPY,
@@ -245,8 +249,13 @@ function MarkReadButton({
 }
 
 export default function ParentDashboard({
-  onAuthorizedChange
-}: { onAuthorizedChange?: (allowed: boolean) => void } = {}) {
+  onAuthorizedChange,
+  onLogout
+}: {
+  onAuthorizedChange?: (allowed: boolean) => void;
+  // given to a signed-in parent account, which has no other way out
+  onLogout?: () => void;
+} = {}) {
   const location = useLocation();
   const navigate = useNavigate();
   const gate = useOffenseBetaGate(onAuthorizedChange, {
@@ -274,6 +283,17 @@ export default function ParentDashboard({
   const loadAdminCandidates = useAppContext(
     (v) => v.requestHelpers.loadParentDashboardAdminCandidates
   );
+
+  const loadParentLinks = useAppContext(
+    (v) => v.requestHelpers.loadParentLinks
+  );
+  const { limitedAccountKind, verifiedEmail } = useMyState();
+  // a parent account, or one of Mikey's own two accounts seeing the same page
+  const isParentAccount = limitedAccountKind === 'parent';
+  const actsAsParent = isParentAccount || isMikeyOperator(gate.userId);
+  // The family plan isn't open yet, and the emails go to emailed-link parents
+  const familyPlanShown = !actsAsParent;
+  const [links, setLinks] = useState<ParentLink[]>([]);
 
   const [lang, setLang] = useState<ParentLang>(() =>
     detectParentLang(location.search)
@@ -498,7 +518,7 @@ export default function ParentDashboard({
   const measuredDashboard = useRef(false);
   const fetchDashboard = useCallback(async () => {
     if (!gate.allowed || exchanging || pendingHashToken) return;
-    if (!session?.token && !gate.ownerTools) {
+    if (!session?.token && !gate.ownerTools && !isParentAccount) {
       setLoadingView(false);
       return;
     }
@@ -549,6 +569,7 @@ export default function ParentDashboard({
     gate.simulateLoggedOut,
     lang,
     gate.ownerTools,
+    isParentAccount,
     pendingHashToken,
     retireParentSession,
     selectedChildId,
@@ -558,6 +579,33 @@ export default function ParentDashboard({
   useEffect(() => {
     void fetchDashboard();
   }, [fetchDashboard]);
+
+  // Who is connected, and who still has to say yes. Checked again while someone
+  // is waiting; the dashboard opens by itself once a child is connected.
+  const waitingForChild = links.some((link) => link.state === 'child');
+  useEffect(() => {
+    if (!actsAsParent || gate.simulateLoggedOut) return;
+    let current = true;
+    const check = () =>
+      loadParentLinks()
+        .then((res: any) => {
+          if (current) setLinks(res?.links || []);
+        })
+        .catch(() => {
+          // the page works without the list
+        });
+    check();
+    const timer = waitingForChild ? window.setInterval(check, 8000) : 0;
+    return () => {
+      current = false;
+      window.clearInterval(timer);
+    };
+  }, [actsAsParent, gate.simulateLoggedOut, waitingForChild]);
+  const connectedCount = links.filter((link) => link.state === 'active').length;
+  useEffect(() => {
+    if (isParentAccount && connectedCount) void fetchDashboard();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [connectedCount]);
 
   // Load Owner Admin "Designate Child" presets when viewing as Owner Admin
   const designatedByOwner = Boolean(dashboard?.viewer?.designatedByOwner);
@@ -840,6 +888,15 @@ export default function ParentDashboard({
   const brandMark = isLumineHost ? 'Lumine' : t.brandTitle;
   const greeting = greetingFor(t, new Date().getHours());
 
+  const addChild = (
+    <AddChild
+      t={t}
+      links={links}
+      email={isParentAccount ? verifiedEmail || '' : ''}
+      onLinks={setLinks}
+    />
+  );
+
   function billingHref(d: DashboardPayload) {
     return isStage5Origin
       ? `/billing/manage?lang=${lang}&childUserId=${d.child.userId}`
@@ -955,6 +1012,7 @@ export default function ParentDashboard({
               </div>
 
               <div className="pd-trust">
+                {familyPlanShown ? (
                 <div className="pd-trust-row">
                   <span className="pd-trust-ic is-gold" aria-hidden="true">
                     <svg width="15" height="15" viewBox="0 0 16 16">
@@ -972,6 +1030,7 @@ export default function ParentDashboard({
                   </span>
                   <a href={d.plan.kind === 'academy_enrolled' ? '#pd-membership' : billingHref(d)}>{t.trustManage}</a>
                 </div>
+                ) : null}
                 <div className="pd-trust-row">
                   <span className="pd-trust-ic is-blue" aria-hidden="true">
                     <svg width="15" height="15" viewBox="0 0 16 16">
@@ -1230,6 +1289,7 @@ export default function ParentDashboard({
               )}
             </article>
 
+            {familyPlanShown ? (
             <article
               id="pd-membership"
               className="pd-card pd-member"
@@ -1309,6 +1369,13 @@ export default function ParentDashboard({
                 </span>
               </p>
             </article>
+            ) : null}
+          </div>
+        </section>
+
+        <section className="pd-sec">
+          <div className="pd-shell">
+            <MagazineGuide t={t} lang={lang} learning={d.learningSnapshots} />
           </div>
         </section>
 
@@ -1345,12 +1412,14 @@ export default function ParentDashboard({
             <div className="pd-sec-head">
               <div>
                 <div className="pd-eyebrow">{t.controlsEyebrow}</div>
-                <h2 id="pd-controls-heading">{t.controlsTitle}</h2>
+                <h2 id="pd-controls-heading">
+                  {familyPlanShown ? t.controlsTitle : t.cheersOnlyTitle}
+                </h2>
               </div>
-              <p>{t.controlsSub}</p>
+              {familyPlanShown ? <p>{t.controlsSub}</p> : null}
             </div>
             <div className="pd-grid12">
-              {prefDraft ? (
+              {prefDraft && familyPlanShown ? (
                 <form className="pd-card pd-prefs" onSubmit={handleSavePreferences}>
                   <div className="pd-row">
                     <div className="pd-row-text">
@@ -1488,6 +1557,8 @@ export default function ParentDashboard({
               </aside>
             </div>
 
+            {actsAsParent ? addChild : null}
+
             {/* Hard Privacy Wall footer */}
             <footer className="pd-priv">
               <span className="pd-priv-ico" aria-hidden="true">
@@ -1573,16 +1644,18 @@ export default function ParentDashboard({
             <nav className="pd-links" aria-label={t.navSectionsLabel}>
               <a href="#pd-apps">{t.navApps}</a>
               <a href="#pd-growth">{t.navGrowth}</a>
-              <a href="#pd-membership">{t.navMembership}</a>
+              {familyPlanShown ? (
+                <a href="#pd-membership">{t.navMembership}</a>
+              ) : null}
             </nav>
           ) : null}
 
           <div className="pd-header-right">
-            {session ? (
+            {session || onLogout ? (
               <button
                 type="button"
                 className="pd-signout"
-                onClick={handleSignOutParentSession}
+                onClick={onLogout || handleSignOutParentSession}
               >
                 {t.navSignOut}
               </button>
@@ -1611,6 +1684,16 @@ export default function ParentDashboard({
         <div className="pd-shell pd-loading">
           <Loading />
         </div>
+      ) : isParentAccount && (!authenticated || !dashboard) ? (
+        <main className="pd-shell pd-family">
+          {error ? (
+            <div className="pd-status-err" role="alert">
+              {error}
+            </div>
+          ) : null}
+          {addChild}
+          <MagazineGuide t={t} lang={lang} />
+        </main>
       ) : !authenticated || !dashboard ? (
         /* Passwordless Parent Sign-In View */
         <main className="pd-shell-narrow pd-signin-wrap">

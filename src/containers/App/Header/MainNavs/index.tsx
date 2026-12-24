@@ -75,7 +75,8 @@ import {
   AI_CARD_CHAT_TYPE,
   GENERAL_CHAT_PATH_ID,
   TRADE_CHAT_TYPE,
-  VOCAB_CHAT_TYPE
+  VOCAB_CHAT_TYPE,
+  isMikeyOperator
 } from '~/constants/defaultValues';
 import { truncateText, abbreviateNumber } from '~/helpers/stringHelpers';
 import {
@@ -1407,7 +1408,17 @@ export default function MainNavs({
       return tab ? [tab] : [];
     });
     const recentExtraKeySet = new Set(recentExtraNavTabs.map((tab) => tab.key));
-    const extraNavTabs = [
+    const extraNavTabs: NavTabDescriptor[] = [
+      ...(isMikeyOperator(userId)
+        ? [
+            {
+              key: 'parent',
+              to: '/parent',
+              imgLabel: 'child',
+              label: 'Parent'
+            }
+          ]
+        : []),
       ...recentExtraNavTabs,
       ...baseExtraNavTabs.filter((tab) => !recentExtraKeySet.has(tab.key))
     ];

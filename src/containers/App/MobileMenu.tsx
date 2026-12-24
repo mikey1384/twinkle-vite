@@ -3,11 +3,13 @@ import HomeMenuItems from '~/components/HomeMenuItems';
 import ProfileWidget from '~/components/ProfileWidget';
 import Notification from '~/components/Notification';
 import AlertModal from '~/components/Modals/AlertModal';
+import ConnectParentModal from '~/components/Modals/ConnectParentModal';
 import Icon from '~/components/Icon';
 import ErrorBoundary from '~/components/ErrorBoundary';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useSpring, animated } from '@react-spring/web';
 import { Color } from '~/constants/css';
+import { isMikeyOperator } from '~/constants/defaultValues';
 import { css } from '@emotion/css';
 import { useAppContext, useChatContext, useKeyContext } from '~/contexts';
 import { teardownChatPushOnLogout } from '~/helpers/desktopNotifications';
@@ -36,6 +38,8 @@ export default function MobileMenu({ onClose }: { onClose: () => void }) {
   const showMyClasses = useKeyContext(
     (v) => !!v.myState.userId && !!v.myState.canMakeClasses
   );
+  const canConnectParent = useKeyContext((v) => !!v.myState.canConnectParent);
+  const [connectParentShown, setConnectParentShown] = useState(false);
   const [alertModalShown, setAlertModalShown] = useState(false);
 
   useEffect(() => {
@@ -96,6 +100,44 @@ export default function MobileMenu({ onClose }: { onClose: () => void }) {
                 <span style={{ marginLeft: '0.7rem' }}>My classes</span>
               </div>
             )}
+            {isMikeyOperator(userId) && (
+              <div
+                className={css`
+                  font-weight: bold;
+                  border-top: 1px solid var(--ui-border);
+                  background: #fff;
+                  width: 100%;
+                  text-align: center;
+                  color: ${Color.darkerGray()};
+                  font-size: 2rem;
+                  padding: 1rem;
+                  margin-top: 1rem;
+                `}
+                onClick={() => navigate('/parent')}
+              >
+                <Icon icon="child" />
+                <span style={{ marginLeft: '0.7rem' }}>Parent page</span>
+              </div>
+            )}
+            {canConnectParent && (
+              <div
+                className={css`
+                  font-weight: bold;
+                  border-top: 1px solid var(--ui-border);
+                  background: #fff;
+                  width: 100%;
+                  text-align: center;
+                  color: ${Color.darkerGray()};
+                  font-size: 2rem;
+                  padding: 1rem;
+                  margin-top: 1rem;
+                `}
+                onClick={() => setConnectParentShown(true)}
+              >
+                <Icon icon="child" />
+                <span style={{ marginLeft: '0.7rem' }}>Connect a parent</span>
+              </div>
+            )}
             {username && (
               <div
                 className={css`
@@ -131,6 +173,9 @@ export default function MobileMenu({ onClose }: { onClose: () => void }) {
           }}
         />
       </div>
+      {connectParentShown && (
+        <ConnectParentModal onHide={() => setConnectParentShown(false)} />
+      )}
       {alertModalShown && (
         <AlertModal
           title="Image is too large (limit: 10mb)"

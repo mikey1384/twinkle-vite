@@ -1,0 +1,62 @@
+import React, { Suspense, useEffect } from 'react';
+import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { css } from '@emotion/css';
+import { mobileMaxWidth } from '~/constants/css';
+import Loading from '~/components/Loading';
+import { useAppContext } from '~/contexts';
+import { lazyWithRetry } from '~/helpers/lazyImportHelpers';
+import Waiting from './Waiting';
+
+const Magazine = lazyWithRetry(() => import('~/containers/Magazine'));
+const ParentDashboard = lazyWithRetry(
+  () => import('~/containers/ParentDashboard')
+);
+
+// The whole website for a grown-up outside the children's community (server:
+// auth/limitedAccounts.ts). A parent has the parent page and the magazine;
+// someone who is waiting has one page. Every other address leads there.
+export default function LimitedAccount({ kind }: { kind: string }) {
+  const auth = useAppContext((v) => v.requestHelpers.auth);
+  const recordLogout = useAppContext((v) => v.requestHelpers.recordLogout);
+  const onForgetMe = useAppContext((v) => v.user.actions.onLogout);
+  const { pathname } = useLocation();
+  useEffect(() => {
+    document.getElementById('App')?.scrollTo(0, 0);
+    window.scrollTo(0, 0);
+  }, [pathname]);
+
+  function onLogout() {
+    void recordLogout(auth());
+    onForgetMe();
+  }
+
+  // #App scrolls on a computer; on a phone the page itself does
+  return (
+    <div id="App" className={frame}>
+      {kind === 'parent' ? (
+        <Suspense fallback={<Loading />}>
+          <Routes>
+            <Route path="/magazine/:issue?" element={<Magazine />} />
+            <Route
+              path="/parent"
+              element={<ParentDashboard onLogout={onLogout} />}
+            />
+            <Route path="*" element={<Navigate to="/parent" replace />} />
+          </Routes>
+        </Suspense>
+      ) : (
+        <Waiting onLogout={onLogout} />
+      )}
+    </div>
+  );
+}
+
+const frame = css`
+  @media (max-width: ${mobileMaxWidth}) {
+    &#App {
+      height: auto;
+      min-height: 100%;
+      overflow-y: visible;
+    }
+  }
+`;

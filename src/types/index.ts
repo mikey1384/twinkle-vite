@@ -275,6 +275,10 @@ export interface User {
   // own session only: an approved teacher, who may make classes (class
   // codes); the API decides it and checks again on every class request
   canMakeClasses?: boolean;
+  // may connect a parent account to their own (the API says when it's ready)
+  canConnectParent?: boolean;
+  // a parent, or a grown-up waiting to be let in (App/LimitedAccount)
+  limitedAccountKind?: 'parent' | 'waiting' | 'declined' | null;
   canGenerateAICard?: boolean;
   // own session only: where the user stands on invitation rewards
   inviteRewardsStatus?:
