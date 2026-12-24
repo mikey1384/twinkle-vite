@@ -96,6 +96,30 @@ const studioMicroPillClass = css`
   }
 `;
 
+const movieChannelRowClass = css`
+  background-color: rgba(255, 241, 246, 0.6);
+  box-shadow: inset 3px 0 0 #c2185b;
+  &[aria-current='page'] {
+    background-color: #ffe0ec;
+    box-shadow: inset 3px 0 0 #c2185b;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    &:hover:not([aria-current='page']) {
+      background-color: rgba(255, 224, 236, 0.72);
+    }
+  }
+`;
+
+const movieFallbackTileClass = css`
+  background-color: #c2185b;
+`;
+
+const movieMicroPillClass = css`
+  background-color: #fff1f6;
+  border-color: #f8bbd0;
+  color: #a3004b;
+`;
+
 const playerChannelRowClass = css`
   background-color: ${PLAYER_CHAT_TOKENS.rowTint};
   box-shadow: inset 3px 0 0 ${PLAYER_CHAT_TOKENS.accent};
@@ -210,6 +234,7 @@ export default function Channel({
   },
   channel,
   chatType,
+  isKindShown = true,
   selectedChannelId
 }: {
   customChannelNames: {
@@ -238,6 +263,8 @@ export default function Channel({
     subchannelObj?: object;
   };
   chatType?: string;
+  // off under a Lumine heading, which already says what the chat is
+  isKindShown?: boolean;
   selectedChannelId?: number;
 }) {
   const ChannelRef = useRef(channel);
@@ -630,6 +657,7 @@ export default function Channel({
     !selected && canonicalUnreadBadgeIsShown(totalNumUnreads);
 
   const hasProjectChannel = Boolean(projectChannel?.buildId);
+  const isMovieChannel = projectChannel?.projectKind === 'movie';
   const hasPlayerChannel =
     !hasProjectChannel &&
     Boolean(playerChannel?.buildId || isPlayerWorld(effectivePlayerWorld));
@@ -655,6 +683,7 @@ export default function Channel({
         className={cx(
           chatChannelRowClass,
           hasProjectChannel && studioChannelRowClass,
+          isMovieChannel && movieChannelRowClass,
           hasPlayerChannel && playerChannelRowClass,
           css`
             @container chat-channels (max-width: 180px) {
@@ -695,8 +724,14 @@ export default function Channel({
                 className={studioThumbClass}
               />
             ) : (
-              <span className={studioFallbackTileClass} aria-hidden="true">
-                <Icon icon="sparkles" />
+              <span
+                className={cx(
+                  studioFallbackTileClass,
+                  isMovieChannel && movieFallbackTileClass
+                )}
+                aria-hidden="true"
+              >
+                <Icon icon={isMovieChannel ? 'film' : 'sparkles'} />
               </span>
             )
           ) : hasPlayerChannel ? (
@@ -775,8 +810,15 @@ export default function Channel({
               >
                 {ChannelName}
               </p>
-              {hasProjectChannel ? (
-                <span className={studioMicroPillClass}>Studio</span>
+              {!isKindShown ? null : hasProjectChannel ? (
+                <span
+                  className={cx(
+                    studioMicroPillClass,
+                    isMovieChannel && movieMicroPillClass
+                  )}
+                >
+                  {isMovieChannel ? 'Movie' : 'Studio'}
+                </span>
               ) : hasPlayerChannel ? (
                 <span className={playerMicroPillClass}>
                   <Icon

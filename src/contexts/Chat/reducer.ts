@@ -24,6 +24,12 @@ import {
   ZERO_TWINKLE_ID
 } from '~/constants/defaultValues';
 import { determineSelectedChatTab } from './helpers';
+import {
+  LUMINE_CHAT_KINDS,
+  lumineKindOfListType,
+  type LumineChannelIds,
+  type LumineLoadMore
+} from './lumineChats';
 import { applyPresenceSnapshot, stampPresenceEntry } from './presenceSnapshot';
 import { objectify } from '~/helpers';
 import { prependUniqueIds } from '~/contexts/Content/idListHelpers';
@@ -38,7 +44,6 @@ import type { CanonicalChatChannelVisibility } from '~/types/chat';
 import { shouldApplyChatNotificationSettings } from './notificationSettingsRevision';
 import {
   applyCanonicalChannelOwnerTransition,
-  applyCanonicalGroupInvitation,
   applyCanonicalGroupMemberJoin,
   applyCanonicalGroupMemberDeparture
 } from './groupTransitionState';
@@ -88,8 +93,7 @@ const chatTabHash: {
   [key: string]: string;
 } = {
   home: 'homeChannelIds',
-  favorite: 'favoriteChannelIds',
-  class: 'classChannelIds'
+  favorite: 'favoriteChannelIds'
 };
 
 const CHAT_AI_USER_IDS = [ZERO_TWINKLE_ID, CIEL_TWINKLE_ID];
@@ -656,7 +660,7 @@ function applyCanonicalGlobalUnreadProjection(state: any, value: unknown) {
         channelsObj: state.channelsObj,
         homeChannelIds: state.homeChannelIds,
         favoriteChannelIds: state.favoriteChannelIds,
-        classChannelIds: state.classChannelIds
+        lumineChannelIds: state.lumineChannelIds
       })
         ? 0
         : numUnreads
@@ -2269,11 +2273,9 @@ export default function ChatReducer(
       if (hasCanonicalChannelSummary) {
         const channelLists = projectCanonicalUnreadChannelLists({
           channelId,
-          isClass: Boolean(channelSummary.isClass),
           favorited: Boolean(state.allFavoriteChannelIds[channelId]),
           homeChannelIds: state.homeChannelIds,
-          favoriteChannelIds: state.favoriteChannelIds,
-          classChannelIds: state.classChannelIds
+          favoriteChannelIds: state.favoriteChannelIds
         });
         nextState = {
           ...state,
@@ -2644,9 +2646,6 @@ export default function ChatReducer(
         chatType: null,
         subject: {},
         homeChannelIds: [channelId].concat(state.homeChannelIds),
-        classChannelIds: action.data.isClass
-          ? [channelId].concat(state.classChannelIds)
-          : state.classChannelIds,
         channelsObj: {
           ...state.channelsObj,
           [channelId]: {
@@ -2660,7 +2659,6 @@ export default function ChatReducer(
               [startMessageId]: action.data.message
             },
             messagesLoadMoreButton: false,
-            isClass: action.data.isClass,
             isClosed: action.data.isClosed,
             isPublic: Boolean(action.data.isPublic),
             numUnreads: 0,
@@ -2751,6 +2749,7 @@ export default function ChatReducer(
             ? {
                 teamMembership: existingProjectChannel.teamMembership,
                 publicGroupPilot: existingProjectChannel.publicGroupPilot,
+                projectKind: existingProjectChannel.projectKind,
                 ...action.projectChannel
               }
             : action.projectChannel || null
@@ -3783,7 +3782,8 @@ export default function ChatReducer(
         state.channelsObj[state.selectedChannelId]?.loaded
       );
       let messagesLoadMoreButton = false;
-      let classLoadMoreButton = false;
+      const lumineChannelIds: LumineChannelIds = {};
+      const lumineLoadMore: LumineLoadMore = {};
       let homeLoadMoreButton = false;
       let favoriteLoadMoreButton = Boolean(action.data.favoriteLoadMoreButton);
       let vocabFeedsLoadMoreButton = false;
@@ -3811,9 +3811,11 @@ export default function ChatReducer(
         action.data.homeChannelIds.pop();
         homeLoadMoreButton = true;
       }
-      if (action.data.classChannelIds?.length > 20) {
-        action.data.classChannelIds.pop();
-        classLoadMoreButton = true;
+      for (const kind of LUMINE_CHAT_KINDS) {
+        const ids = action.data.lumineChannelIds?.[kind];
+        if (!Array.isArray(ids)) continue;
+        lumineChannelIds[kind] = ids.slice(0, 20);
+        lumineLoadMore[kind] = ids.length > 20;
       }
       if (action.data.favoriteChannelIds?.length > 20) {
         action.data.favoriteChannelIds.pop();
@@ -4279,8 +4281,8 @@ export default function ChatReducer(
             !action.data.chatType)
             ? state.chatType
             : action.data.chatType,
-        classChannelIds: action.data.classChannelIds,
-        classLoadMoreButton,
+        lumineChannelIds,
+        lumineLoadMore,
         collectPreviews: action.data.collectPreviews || {},
         customChannelNames: action.data.customChannelNames,
         favoriteChannelIds: shouldPreserveFavoriteState
@@ -4515,21 +4517,6 @@ export default function ChatReducer(
       return recoveredState;
     }
 
-    case 'INVITE_USERS_TO_CHANNEL': {
-      const currentChannel = state.channelsObj[state.selectedChannelId];
-      if (!currentChannel) return state;
-      return {
-        ...state,
-        channelsObj: {
-          ...state.channelsObj,
-          [state.selectedChannelId]: applyCanonicalGroupInvitation({
-            channel: currentChannel,
-            message: action.data.message,
-            newMembers: action.data.selectedUsers
-          })
-        }
-      };
-    }
     case 'LEAVE_CHANNEL': {
       if (!canonicalApplyOwnerMatchesBoundUser(state, action.userId)) {
         return state;
@@ -4552,8 +4539,13 @@ export default function ChatReducer(
         homeChannelIds: state.homeChannelIds.filter(
           (channelId: number) => channelId !== action.channelId
         ),
-        classChannelIds: state.classChannelIds.filter(
-          (channelId: number) => channelId !== action.channelId
+        lumineChannelIds: Object.fromEntries(
+          Object.entries(state.lumineChannelIds as LumineChannelIds).map(
+            ([kind, ids]) => [
+              kind,
+              (ids || []).filter((id) => id !== action.channelId)
+            ]
+          )
         )
       };
       return action.favoriteState
@@ -4564,22 +4556,6 @@ export default function ChatReducer(
           })
         : nextState;
     }
-    case 'REMOVE_MEMBER_FROM_CHANNEL':
-      return {
-        ...state,
-        channelsObj: {
-          ...state.channelsObj,
-          [action.channelId]: {
-            ...state.channelsObj[action.channelId],
-            allMemberIds: (
-              state.channelsObj[action.channelId]?.allMemberIds || []
-            ).filter((memberId: number) => memberId !== action.memberId),
-            members: (
-              state.channelsObj[action.channelId]?.members || []
-            )?.filter((member: { id: number }) => member.id !== action.memberId)
-          }
-        }
-      };
     case 'LIST_AI_CARD': {
       const existingCard = state.cardObj[action.card.id];
       const isListed = Number(action.newState.isListed) === 1;
@@ -4726,8 +4702,9 @@ export default function ChatReducer(
     }
     case 'LOAD_MORE_CHANNELS': {
       let loadMoreButton = false;
+      const lumineKind = lumineKindOfListType(action.channelType);
       if (
-        ['home', 'class', 'favorite'].includes(action.channelType) &&
+        (lumineKind || ['home', 'favorite'].includes(action.channelType)) &&
         action.channels.length > 20
       ) {
         action.channels.pop();
@@ -4755,6 +4732,26 @@ export default function ChatReducer(
           ...channel,
           lastUpdated: mergedLastUpdated,
           settings: mergedSettings
+        };
+      }
+
+      if (lumineKind) {
+        return {
+          ...state,
+          lumineLoadMore: {
+            ...state.lumineLoadMore,
+            [lumineKind]: loadMoreButton
+          },
+          lumineChannelIds: {
+            ...state.lumineChannelIds,
+            [lumineKind]: Array.from(
+              new Set([
+                ...(state.lumineChannelIds?.[lumineKind] || []),
+                ...action.channels.map((channel: any) => Number(channel.id))
+              ])
+            )
+          },
+          channelsObj: newChannels
         };
       }
 
@@ -6002,7 +5999,6 @@ export default function ChatReducer(
             messageIds: [messageId],
             lastMessageId: getConfirmedLastMessageId(null, action.message.id),
             lastUpdated: Number(action.message.timeStamp || 0),
-            isClass: action.isClass,
             members: invitationMembers,
             channelName: action.message.channelName || action.message.username
           }
@@ -6011,15 +6007,7 @@ export default function ChatReducer(
           state.homeChannelIds.filter((_: number, index: number) =>
             action.isDuplicate ? index !== 0 : true
           )
-        ),
-        classChannelIds: action.isClass
-          ? [
-              action.message.channelId,
-              ...state.classChannelIds.filter(
-                (channelId: number) => channelId !== action.message.channelId
-              )
-            ]
-          : state.classChannelIds
+        )
       };
       return action.quickAccess
         ? ChatReducer(nextState, {

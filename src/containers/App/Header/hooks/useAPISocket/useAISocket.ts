@@ -107,8 +107,8 @@ export default function useAISocket({
   );
   const channelsObj = useChatContext((v) => v.state.channelsObj);
   const homeChannelIds = useChatContext((v) => v.state.homeChannelIds);
+  const lumineChannelIds = useChatContext((v) => v.state.lumineChannelIds);
   const favoriteChannelIds = useChatContext((v) => v.state.favoriteChannelIds);
-  const classChannelIds = useChatContext((v) => v.state.classChannelIds);
   const chatNotificationSettings = useChatContext(
     (v) => v.state.chatNotificationSettings
   );
@@ -142,7 +142,7 @@ export default function useAISocket({
     [
       ...(homeChannelIds || []),
       ...(favoriteChannelIds || []),
-      ...(classChannelIds || [])
+      ...Object.values(lumineChannelIds || {}).flatMap((ids) => ids || [])
     ].map(Number)
   );
   pageVisibleRef.current = pageVisible;

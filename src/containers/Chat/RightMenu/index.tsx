@@ -116,7 +116,6 @@ function RightMenu({
         ) : null}
         {!chatType && (
           <ChatInfo
-            isClass={currentChannel?.isClass}
             channelName={channelName}
             channelOnCall={channelOnCall}
             currentChannel={currentChannel}

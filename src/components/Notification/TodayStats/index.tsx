@@ -11,7 +11,6 @@ import AchievementProgress from './AchievementProgress';
 import TodayXPRankings from './TodayXPRankings';
 import LiveNow, { useHeldWhileInteracting, useLiveNowApps } from './LiveNow';
 import WaitingOn from './WaitingOn';
-import MyClassesRow from './MyClassesRow';
 import Button from '~/components/Button';
 import Icon from '~/components/Icon';
 import Loading from '~/components/Loading';
@@ -548,11 +547,6 @@ export default function TodayStats({
                   onPopupOpenChange={setLiveNowPopupOpen}
                 />
               ) : null}
-              {/* approved teachers only: their classes (renders nothing otherwise) */}
-              <MyClassesRow
-                accentColor={todayProgressColor}
-                buttonColor={buttonColor}
-              />
               {/* what the member is waiting on (renders nothing when nothing is) */}
               <WaitingOn accentColor={todayProgressColor} />
               {!!aiUsagePolicy && (

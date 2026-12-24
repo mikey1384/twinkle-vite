@@ -404,7 +404,6 @@ export default function Main({
     theme: string;
     subchannelIds: number[];
     twoPeople: boolean;
-    isClass?: boolean;
     selectedTab?: string;
     selectedTopicId?: number;
     featuredTopicId?: number;
@@ -425,8 +424,7 @@ export default function Main({
     !chatType &&
     currentChannelIdForProject > 0 &&
     currentChannelIdForProject !== GENERAL_CHAT_ID &&
-    !currentChannel?.twoPeople &&
-    !currentChannel?.isClass;
+    !currentChannel?.twoPeople;
   const [linkedProjectChannel, setLinkedProjectChannel] =
     useState<ProjectChannelState | null>(null);
 
@@ -1306,7 +1304,6 @@ export default function Main({
                 >
                 {createNewChatModalShown && (
                   <CreateNewChat
-                    channelId={selectedChannelId}
                     creatingChat={creatingChat}
                     onHide={() => setCreateNewChatModalShown(false)}
                     onDone={handleCreateNewChannel}

@@ -5,7 +5,6 @@ import Modal from '~/components/Modal';
 import Button from '~/components/Button';
 import UserSearchResultRow from '~/components/UserSearchResultRow';
 import { useKeyContext, useAppContext } from '~/contexts';
-import { isSupermod } from '~/helpers';
 import useChatDialogRequest from './useChatDialogRequest';
 import { chatFormActionStyle, chatFormClass, chatFormModalClass } from './chatFormStyles';
 
@@ -18,7 +17,6 @@ export interface OwnerSelection {
 
 export default function SelectNewOwnerModal({
   andLeave = false,
-  isClass,
   loading = false,
   members,
   modalOverModal,
@@ -27,7 +25,6 @@ export default function SelectNewOwnerModal({
   channelId
 }: {
   andLeave?: boolean;
-  isClass: boolean;
   loading?: boolean;
   members: any[];
   modalOverModal?: boolean;
@@ -38,7 +35,7 @@ export default function SelectNewOwnerModal({
   const userId = useKeyContext(v => v.myState.userId);
   const doneColor = useKeyContext(v => v.theme.done.color);
   const searchChannelMembers = useAppContext(v => v.requestHelpers.searchChannelMembers);
-  const scope = [userId, channelId, isClass, andLeave].join(':');
+  const scope = [userId, channelId, andLeave].join(':');
   const request = useChatDialogRequest(scope);
   const [query, setQuery] = useState('');
   const [composing, setComposing] = useState(false);
@@ -101,9 +98,7 @@ export default function SelectNewOwnerModal({
     <section className={chatFormClass}>
       <header>
         <h2>{andLeave ? 'Choose an owner before leaving' : 'Change channel owner'}</h2>
-        <p className="description">{isClass
-          ? 'Only another teacher in this classroom can become its owner.'
-          : 'Choose a member to take over this group.'} Ownership changes only when you confirm.</p>
+        <p className="description">Choose a member to take over this group. Ownership changes only when you confirm.</p>
       </header>
       <main>
         <div>
@@ -145,7 +140,6 @@ export default function SelectNewOwnerModal({
         </ul>
         {!shownMembers.length && !searching && <p role="status" className="field-hint">{text
           ? 'No eligible members match this search.'
-          : isClass ? 'No other teachers are loaded. Search for another teacher in this classroom, or invite one first.'
           : 'No other members are loaded. Search the group, or invite someone before changing ownership.'}</p>}
         {selected && <p className={selectionClass}>
           <span className="field-title">{transferred ? 'New owner' : 'Selected new owner'}</span>
@@ -170,8 +164,7 @@ export default function SelectNewOwnerModal({
     for (const person of Array.isArray(value) ? value : []) {
       const id = Number(person?.id);
       if (Number.isSafeInteger(id) && id > 0 && id !== Number(userId) &&
-        typeof person?.username === 'string' && person.username.trim() &&
-        (!isClass || isSupermod(Number(person.level)))) unique.set(id, {
+        typeof person?.username === 'string' && person.username.trim()) unique.set(id, {
           ...person,
           id,
           realName: typeof person.realName === 'string' ? person.realName : undefined,

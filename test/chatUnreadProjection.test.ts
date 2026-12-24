@@ -62,8 +62,7 @@ test('hidden, unlisted, and read channels cannot light the top Chat nav', () => 
     hasVisibleCanonicalChatUnread({
       channelsObj,
       homeChannelIds: [1, 2],
-      favoriteChannelIds: [],
-      classChannelIds: []
+      favoriteChannelIds: []
     }),
     false
   );
@@ -71,8 +70,7 @@ test('hidden, unlisted, and read channels cannot light the top Chat nav', () => 
     hasVisibleCanonicalChatUnread({
       channelsObj,
       homeChannelIds: [1, 2, 3],
-      favoriteChannelIds: [],
-      classChannelIds: []
+      favoriteChannelIds: []
     }),
     true
   );
@@ -127,34 +125,28 @@ test('a canonical unread summary restores every visible channel list projection'
   assert.deepEqual(
     projectCanonicalUnreadChannelLists({
       channelId: 7,
-      isClass: true,
       favorited: true,
       homeChannelIds: [3],
-      favoriteChannelIds: [4],
-      classChannelIds: [5]
+      favoriteChannelIds: [4]
     }),
     {
       homeChannelIds: [7, 3],
-      favoriteChannelIds: [7, 4],
-      classChannelIds: [7, 5]
+      favoriteChannelIds: [7, 4]
     }
   );
 });
 
-test('canonical channel kind and favorite membership remove stale list entries', () => {
+test('favorite membership removes stale list entries', () => {
   assert.deepEqual(
     projectCanonicalUnreadChannelLists({
       channelId: 7,
-      isClass: false,
       favorited: false,
       homeChannelIds: [7, 3],
-      favoriteChannelIds: [7, 4],
-      classChannelIds: [7, 5]
+      favoriteChannelIds: [7, 4]
     }),
     {
       homeChannelIds: [7, 3],
-      favoriteChannelIds: [4],
-      classChannelIds: [5]
+      favoriteChannelIds: [4]
     }
   );
 });

@@ -42,7 +42,7 @@ function environment(file = 'SelectNewOwnerModal.tsx', initial = {}) {
     URL: { createObjectURL: () => 'blob:sample-' + ++objectId, revokeObjectURL: value => revoked.push(value) },
     fetch: (...args) => { const work = deferred(); fetches.push({ ...work, args }); return work.promise; }
   }).default;
-  props = { channelId: 7, channelName: 'Study room', members: [mina, noah], isClass: false,
+  props = { channelId: 7, channelName: 'Study room', members: [mina, noah],
     isPublic: false, isClosed: false, onlyOwnerCanPost: false, description: 'Study together',
     canChangeSubject: 'all', theme: 'green', unlockedThemes: [], thumbPath: '', userIsChannelOwner: true,
     onHide: () => hides++, onDone: request(saves), onSubmit: request(transfers), onSelectNewOwner: request(transfers), ...initial };
@@ -169,10 +169,10 @@ test('topics purchase keeps owner-only eligibility, validates the receipt and ap
   assert.equal(nodes(env.render({ userIsChannelOwner: false }), node => node.props?.scope).length, 0);
 });
 
-test('owner choices use native radios, normalize IDs, exclude self/invalid rows and retain teacher-only eligibility', () => {
+test('owner choices use native radios, normalize IDs, exclude self/invalid rows and offer every other member', () => {
   const env = environment();
-  const tree = env.render({ isClass: true, members: [null, { id: 1, username: 'Me', level: 5 }, noah, { ...mina, id: '2', realName: {}, profilePicUrl: [] }, { id: 5, username: '' }] });
-  assert.equal(nodes(tree, node => node.props?.type === 'radio').length, 1);
+  const tree = env.render({ members: [null, { id: 1, username: 'Me', level: 5 }, noah, { ...mina, id: '2', realName: {}, profilePicUrl: [] }, { id: 5, username: '' }] });
+  assert.equal(nodes(tree, node => node.props?.type === 'radio').length, 2);
   assert.equal(radio(tree, 'Mina').props.value, 2);
   const row = find(tree, node => node.type === Leaf && node.props.username === 'Mina');
   assert.equal(row.props.realName, undefined); assert.equal(row.props.profilePicUrl, undefined);

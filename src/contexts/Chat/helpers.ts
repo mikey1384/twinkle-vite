@@ -1,3 +1,5 @@
+import { getLumineChatKind } from './lumineChats';
+
 export function determineSelectedChatTab({
   currentSelectedChatTab,
   selectedChatTab,
@@ -5,13 +7,13 @@ export function determineSelectedChatTab({
 }: {
   currentSelectedChatTab: string;
   selectedChatTab?: string;
-  selectedChannel?: { isClass: boolean };
+  selectedChannel?: any;
 }) {
-  let newSelectedChatTab = currentSelectedChatTab;
-  if (selectedChatTab) {
-    newSelectedChatTab = selectedChatTab;
-  } else if (currentSelectedChatTab === 'class' && !selectedChannel?.isClass) {
-    newSelectedChatTab = 'home';
+  if (selectedChatTab) return selectedChatTab;
+  // opening a chat that is not under the Lumine tab goes back to Home, where
+  // its row is
+  if (currentSelectedChatTab === 'lumine' && !getLumineChatKind(selectedChannel)) {
+    return 'home';
   }
-  return newSelectedChatTab;
+  return currentSelectedChatTab;
 }

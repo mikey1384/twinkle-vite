@@ -68,11 +68,6 @@ async function compileFixture() {
     './ActivityBadge': 'export default ()=>null;'
   };
   const callerCss = {
-    picked: readCssBlock('src/containers/Classrooms/AskTeacher.tsx', 'pickedClass', {
-      borderRadius: '5px',
-      'Color.black()': '#000'
-    }),
-    pickedName: readCssBlock('src/containers/Classrooms/AskTeacher.tsx', 'pickedNameClass'),
     extraNote: readCssBlock('src/components/Notification/MainFeeds/RewardsVault/RevealModal.tsx', 'extraNoteClass'),
     extraNoteBody: readCssBlock('src/components/Notification/MainFeeds/RewardsVault/RevealModal.tsx', 'extraNoteBodyClass')
   };
@@ -117,13 +112,6 @@ async function compileFixture() {
         <div data-case="legacy" data-legacy style={{display:'flex',width:'220px'}}>
           <ProfilePic userId={1} size="2.6rem"/>
           <div data-text style={{flex:1,minWidth:0}}>{text}</div>
-        </div>
-        <div data-case="askTeacher" style={{width:'300px'}}>
-          <div data-row className={cls.picked}>
-            <ProfilePic userId={1} size="4.6rem"/>
-            <b className={cls.pickedName} title=${JSON.stringify(longName)}>${longName}</b>
-            <button style={{padding:'0.4rem 1rem',whiteSpace:'nowrap'}}>Change</button>
-          </div>
         </div>
         <div data-case="revealModal" style={{width:'260px'}}>
           <div className={cls.extraNote}>
@@ -248,10 +236,6 @@ test('ProfilePic avatar stays a 1:1 circle for every caller layout (chromium)', 
     // Legacy no-aspect-ratio fallback (padding-bottom frame).
     round('legacy', 26);
     topAligned('legacy');
-    // AskTeacher picked-teacher row at 300px with a long unbroken username.
-    round('askTeacher', 46);
-    const row = boxes.askTeacher.row;
-    assert.ok(row.scrollWidth <= row.clientWidth, `AskTeacher row does not overflow: ${JSON.stringify(row)}`);
     // RevealModal extra note row: round 26px avatar aligned to the top.
     round('revealModal', 26);
     topAligned('revealModal');

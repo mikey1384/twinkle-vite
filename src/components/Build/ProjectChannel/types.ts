@@ -419,6 +419,7 @@ export interface ProjectChannelCredit {
 }
 
 export interface ProjectChannelSidebarSummary {
+  projectKind?: 'movie';
   publicGroupPilot?: boolean;
   teamMembership?: boolean;
   buildId: number;

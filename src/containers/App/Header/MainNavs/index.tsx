@@ -819,7 +819,7 @@ export default function MainNavs({
   const chatFavoriteChannelIds = useChatContext(
     (v) => v.state.favoriteChannelIds
   );
-  const chatClassChannelIds = useChatContext((v) => v.state.classChannelIds);
+  const chatLumineChannelIds = useChatContext((v) => v.state.lumineChannelIds);
   const isMissionSection = useMemo(
     () => pathname.startsWith('/missions'),
     [pathname]
@@ -1171,13 +1171,13 @@ export default function MainNavs({
         channelsObj: chatChannelsObj,
         homeChannelIds: chatHomeChannelIds,
         favoriteChannelIds: chatFavoriteChannelIds,
-        classChannelIds: chatClassChannelIds
+        lumineChannelIds: chatLumineChannelIds
       }),
     [
       chatChannelsObj,
-      chatClassChannelIds,
       chatFavoriteChannelIds,
-      chatHomeChannelIds
+      chatHomeChannelIds,
+      chatLumineChannelIds
     ]
   );
   const chatAlertShown = useMemo(

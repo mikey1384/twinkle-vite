@@ -180,7 +180,6 @@ export default function useAPISocket({
   useBuildSocket();
   useSignupInviteSocket();
   useCallSocket({
-    channelsObj,
     selectedChannelId
   });
   useChatSocket({
