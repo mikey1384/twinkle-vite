@@ -284,6 +284,8 @@ export interface User {
   nextMission?: 'explore' | null;
   // their chat with Mikey, open while chat is locked (0: none yet)
   ownerChatPathId?: number;
+  // AI Cards can be seen and summoned while trading ('cards') is locked
+  aiCardsOpen?: boolean;
   canGenerateAICard?: boolean;
   // own session only: where the user stands on invitation rewards
   inviteRewardsStatus?:

@@ -2917,7 +2917,8 @@ export default function App() {
           ...data,
           lockedFeatures: data.lockedFeatures,
           nextMission: data.nextMission,
-          ownerChatPathId: data.ownerChatPathId
+          ownerChatPathId: data.ownerChatPathId,
+          aiCardsOpen: data.aiCardsOpen
         }
       });
       onInitMyState(data);

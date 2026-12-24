@@ -3,9 +3,11 @@ import { css } from '@emotion/css';
 import { useLocation, useNavigate } from 'react-router-dom';
 import Button from '~/components/Button';
 import Icon from '~/components/Icon';
+import Loading from '~/components/Loading';
 import Modal from '~/components/Modal';
 import { borderRadius, Color, mobileMaxWidth } from '~/constants/css';
 import { FEATURE_LOCKED_EVENT, lockedFeatureAt } from '~/helpers/featureGates';
+import { clearPromoArrival, readPromoArrival } from '~/helpers/promoArrival';
 import { useAppContext, useKeyContext } from '~/contexts';
 
 const TITLES: Record<string, string> = {
@@ -60,6 +62,8 @@ export default function FeatureGate({ children }: { children: React.ReactNode })
   const nextMission = useKeyContext((v) => v.myState.nextMission);
   const ownerChatPathId = useKeyContext((v) => v.myState.ownerChatPathId);
   const userId = useKeyContext((v) => v.myState.userId);
+  const aiCardsOpen = useKeyContext((v) => v.myState.aiCardsOpen);
+  const openPromo = useAppContext((v) => v.requestHelpers.openPromo);
   const loadLockedFeatures = useAppContext((v) => v.requestHelpers.loadLockedFeatures);
   const onSetUserState = useAppContext((v) => v.user.actions.onSetUserState);
   const { pathname, state } = useLocation();
@@ -76,25 +80,52 @@ export default function FeatureGate({ children }: { children: React.ReactNode })
   // his welcome); without one, a first message starts at /chat/new.
   const chatId = /^\/chat\/(new|\d+)(?:\/|$)/.exec(pathname)?.[1] || '';
   const withOwner = !!chatId && (chatId === String(ownerChatPathId || '') || !!state?.ownerChat);
-  const locked = withOwner ? '' : lockedFeatureAt(pathname, lockedFeatures);
+  const locked = withOwner ? '' : lockedFeatureAt(pathname, lockedFeatures, aiCardsOpen);
+  // They came through a promo after making their account: what it shows opens
+  const [promoFailed, setPromoFailed] = useState('');
+  const promo = (userId && lockedFeatures?.length && readPromoArrival()) || '';
+  const opening = !!promo && promo !== promoFailed;
+  useEffect(() => {
+    if (!opening) return;
+    let gone = false;
+    openPromo(promo)
+      .then((now: any) => {
+        clearPromoArrival();
+        if (!gone) showAccess(now);
+      })
+      .catch(() => !gone && setPromoFailed(promo));
+    return () => {
+      gone = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [opening, promo, userId]);
+
   // It may have opened since: another tab, another device, or joining a class
   useEffect(() => {
-    if (!locked || !userId) return;
+    if (!locked || !userId || opening) return;
     let gone = false;
     loadLockedFeatures()
-      .then((now: string[]) => {
-        if (gone || now.includes(locked)) return;
-        onSetUserState({
-          userId,
-          newState: { lockedFeatures: now.length ? now : undefined, nextMission: now.length ? 'explore' : null }
-        });
+      .then((now: any) => {
+        if (!gone && !lockedFeatureAt(pathname, now.lockedFeatures, now.aiCardsOpen)) showAccess(now);
       })
       .catch(() => undefined);
     return () => {
       gone = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [locked, userId]);
+  }, [locked, userId, opening]);
+
+  function showAccess(now: any) {
+    const left = now.lockedFeatures?.length > 0;
+    onSetUserState({
+      userId,
+      newState: {
+        lockedFeatures: left ? now.lockedFeatures : undefined,
+        aiCardsOpen: left ? now.aiCardsOpen : undefined,
+        nextMission: left ? 'explore' : null
+      }
+    });
+  }
 
   const go = () => {
     setRefused('');
@@ -118,7 +149,9 @@ export default function FeatureGate({ children }: { children: React.ReactNode })
           </Button>
         </div>
       )}
-      {locked ? (
+      {locked && opening ? (
+        <Loading />
+      ) : locked ? (
         <div className={panel}>
           <Icon icon="lock" style={{ fontSize: '3.4rem', color: '#e2502d' }} />
           <h1 style={{ margin: '1rem 0', fontSize: '2.4rem', color: Color.black() }}>Not open yet</h1>

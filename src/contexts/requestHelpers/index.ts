@@ -923,6 +923,7 @@ registerMethods('mission', [
   'loadMissionAttemptsForPage',
   'loadMissionList',
   'loadLockedFeatures',
+  'openPromo',
   'loadMemberMission',
   'startMemberChapter',
   'finishMemberChapter',

@@ -14,9 +14,10 @@ const PAGES: [RegExp, string][] = [
   [/^\/build(\/new)?\/?$/, 'lumine']
 ];
 
-export function lockedFeatureAt(pathname: string, lockedFeatures?: string[] | null) {
+export function lockedFeatureAt(pathname: string, lockedFeatures?: string[] | null, aiCardsOpen = false) {
   if (!lockedFeatures?.length) return '';
   const feature = PAGES.find(([path]) => path.test(pathname))?.[1] || '';
+  if (feature === 'cards' && aiCardsOpen && /\/ai-cards(\/|$)/.test(pathname)) return '';
   // Chat itself opens with Zero and Ciel, or with members
   if (feature === 'companions' && !lockedFeatures.includes('people')) return '';
   return lockedFeatures.includes(feature) ? feature : '';

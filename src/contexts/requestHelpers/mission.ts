@@ -403,7 +403,15 @@ export default function missionRequestHelpers({
     async loadLockedFeatures() {
       try {
         const { data } = await request.get(`${URL}/mission/locked-features`, auth());
-        return data.lockedFeatures as string[];
+        return data;
+      } catch (error) {
+        return handleError(error);
+      }
+    },
+    async openPromo(promo: string) {
+      try {
+        const { data } = await request.post(`${URL}/mission/promo`, { promo }, auth());
+        return data;
       } catch (error) {
         return handleError(error);
       }

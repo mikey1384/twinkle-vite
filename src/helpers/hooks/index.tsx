@@ -386,6 +386,7 @@ export function useMyState() {
           lockedFeatures: contextValues.lockedFeatures,
           nextMission: contextValues.nextMission,
           ownerChatPathId: contextValues.ownerChatPathId,
+          aiCardsOpen: contextValues.aiCardsOpen,
           limitedAccountKind: contextValues.limitedAccountKind,
           notifications,
           collectType,

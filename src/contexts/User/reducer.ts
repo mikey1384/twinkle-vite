@@ -129,7 +129,8 @@ export default function UserReducer(
           // sent only while something is locked
           lockedFeatures: action.data?.lockedFeatures,
           nextMission: action.data?.nextMission,
-          ownerChatPathId: action.data?.ownerChatPathId
+          ownerChatPathId: action.data?.ownerChatPathId,
+          aiCardsOpen: action.data?.aiCardsOpen
         },
         missions: action.data.state?.missions || {},
         loaded: true,
@@ -499,6 +500,7 @@ function withoutViewerData(state: any, keepUserId?: number) {
       lockedFeatures: _lockedFeatures,
       nextMission: _nextMission,
       ownerChatPathId: _ownerChatPathId,
+      aiCardsOpen: _aiCardsOpen,
       ...rest
     } = user as Record<string, any>;
     // reloaded for the next viewer (a profile page refetches only when not loaded)
