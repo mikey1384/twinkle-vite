@@ -14,11 +14,13 @@ import {
 export default function WhatBringsYou({
   reason,
   onSetReason,
+  onParent,
   onTeacher,
   onContinue
 }: {
   reason: SignupReason | null;
   onSetReason: (reason: SignupReason) => void;
+  onParent: () => void;
   onTeacher: () => void;
   onContinue: () => void;
 }) {
@@ -35,6 +37,7 @@ export default function WhatBringsYou({
           setMissingTries(0);
           onSetReason(next);
         }}
+        onParent={onParent}
         onTeacher={onTeacher}
       />
       <Button size="lg" stretch type="submit" disabled={!reason}>

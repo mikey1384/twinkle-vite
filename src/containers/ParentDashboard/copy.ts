@@ -1,3 +1,5 @@
+import { detectSavedParentLang } from './parentLang';
+
 export type ParentLang = 'ko' | 'en';
 
 export function detectParentLang(search: string): ParentLang {
@@ -5,16 +7,7 @@ export function detectParentLang(search: string): ParentLang {
   const raw = (params.get('lang') || '').trim().toLowerCase();
   if (raw === 'en') return 'en';
   if (raw === 'ko') return 'ko';
-  try {
-    const saved = window.localStorage.getItem('twinkle-guardian-lang');
-    if (saved === 'en' || saved === 'ko') return saved;
-  } catch {
-    // ignore storage errors
-  }
-  if (typeof navigator !== 'undefined' && navigator.language) {
-    return navigator.language.toLowerCase().startsWith('ko') ? 'ko' : 'en';
-  }
-  return 'ko';
+  return detectSavedParentLang();
 }
 
 // Parent-facing Korean is formal (합니다체) and always names the service

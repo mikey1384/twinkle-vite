@@ -17,12 +17,13 @@ export interface SignupInvite {
 }
 
 const INVITE_KEY = 'twinkle-signup-invite';
-// the invite was just earned or followed: open straight to sign-up
-let openToSignup = false;
+// open straight to sign-up: an invite was just earned or followed, or the page
+// they came from already says who they are
+let openToSignup: '' | 'invite' | 'parent' | 'player' = '';
 
 export function storeSignupInvite(invite: SignupInvite) {
   if (!invite?.token) return;
-  openToSignup = true;
+  openToSignup = 'invite';
   try {
     localStorage.setItem(INVITE_KEY, JSON.stringify(invite));
   } catch {
@@ -181,10 +182,14 @@ export function takeMinecraftPassFromUrl() {
   return true;
 }
 
-/** True once after an invite arrives, so the sign-in window opens on sign-up. */
+export function openSignupAs(who: 'parent' | 'player') {
+  openToSignup = who;
+}
+
+/** Once: whether the sign-in window opens on sign-up, and for whom. */
 export function takeOpenToSignup() {
   const open = openToSignup;
-  openToSignup = false;
+  openToSignup = '';
   return open;
 }
 

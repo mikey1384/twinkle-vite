@@ -1,3 +1,4 @@
+import { css } from '@emotion/css';
 import React, { useEffect, useState } from 'react';
 import ErrorBoundary from '~/components/ErrorBoundary';
 import Button from '~/components/Button';
@@ -8,12 +9,21 @@ import InvitePass from './InvitePass';
 import AgeCheck, { type BirthAnswer } from './AgeCheck';
 import UnderFourteen from './UnderFourteen';
 import WhatBringsYou from './WhatBringsYou';
-import ChoiceRow from '../ChoiceRow';
-import { choiceListClass, dividerClass, pageClass } from './stepStyles';
+import { KnowsUs, WhatDoYouDo, WhoAreYou } from './WhoAreYou';
+import { ParentIntro, TooYoungForParent } from './ParentIntro';
+import LangSwitch from './LangSwitch';
+import {
+  SignupVoiceProvider,
+  speaksKorean,
+  type SignupAudience
+} from '../signupVoice';
+import type { ParentLang } from '~/containers/ParentDashboard/copy';
+import {
+  detectSavedParentLang,
+  saveParentLang
+} from '~/containers/ParentDashboard/parentLang';
+import { pageClass } from './stepStyles';
 import GuardianConsent from './GuardianConsent';
-import ClassCodeEntry from '~/containers/Classrooms/ClassCodeEntry';
-import AskTeacher from '~/containers/Classrooms/AskTeacher';
-import { getClassAsk } from '~/containers/Classrooms/shared';
 import ModalFooter from '~/components/Modal/Footer';
 import { useAppContext } from '~/contexts';
 import {
@@ -27,8 +37,6 @@ import {
   type SignupInvite
 } from '~/helpers/signupPasses';
 import { asksSignupReason, type SignupReason } from '~/helpers/signupReason';
-import { css } from '@emotion/css';
-const iAlreadyHaveAnAccountLabel = 'I already have an account';
 // The sign-up page of the sign-in window, in the standard Modal layout: the
 // window's title bar and footer belong to the Modal (Signin/index.tsx gives
 // the title; footer buttons arrive through ModalFooter), and this renders
@@ -39,6 +47,13 @@ const iAlreadyHaveAnAccountLabel = 'I already have an account';
 // students' question or a parent's or guardian's approval by email. Teachers
 // always answer the question, then wait for approval as before. Grown-ups also
 // say what brings them here (2026-12-24).
+//
+// First of all, who is joining (2026-12-24): to play, as a parent, or from a
+// Twinkle academy. Skipped where the way in already says it: the parent page, an
+// invite, or the Word Battle tour. Office staff answer the academy's question
+// like teachers do.
+
+const PARENT_REASON: SignupReason = { choice: 'parent', detail: '' };
 
 export default function SignUpForm({
   branchName,
@@ -70,7 +85,9 @@ export default function SignUpForm({
   onSetPassword,
   onSetReenteredPassword,
   onSetUsername,
-  onShowLoginForm
+  onSetTitle,
+  onShowLoginForm,
+  startAs
 }: {
   branchName: string;
   classLabel: string;
@@ -105,9 +122,26 @@ export default function SignUpForm({
   onSetPassword: (password: string) => void;
   onSetReenteredPassword: (password: string) => void;
   onSetUsername: (username: string) => void;
+  // the window's title, in the language of the form
+  onSetTitle: (title: string) => void;
   onShowLoginForm: () => void;
+  // the way in already said who they are
+  startAs?: 'parent' | 'player' | '';
 }) {
-  const [isTeacher, setIsTeacher] = useState(false);
+  const [who, setWho] = useState<'' | 'player' | 'parent' | 'work'>(
+    () =>
+      startAs ||
+      (getDirectGuardianConsent() || isOnPlayersTour() ? 'player' : '')
+  );
+  const [workRole, setWorkRole] = useState<'' | 'teacher' | 'staff'>('');
+  const [lang, setLang] = useState<ParentLang>(detectSavedParentLang);
+  // the parent page has the introduction itself
+  const [introStep, setIntroStep] = useState<'ask' | 'read' | 'done'>(
+    startAs === 'parent' ? 'done' : 'ask'
+  );
+  const isParent = who === 'parent';
+  // teachers and office staff take the same steps
+  const isTeacher = who === 'work' && !!workRole;
   const [passphrase, setPassphrase] = useState('');
   const getInviteView = useAppContext((v) => v.requestHelpers.getSignupInvite);
   // an invite pass in this browser: who invited you
@@ -136,8 +170,13 @@ export default function SignUpForm({
   const isYoung =
     serverSaysYoung ||
     (!!birth && needsGuardianConsent(birth.birthYear, birth.birthMonth));
+  const isGrownUp = asksSignupReason(birth?.birthDate);
   const needsReason =
-    birthAnswered && !reasonAnswered && asksSignupReason(birth?.birthDate);
+    !isParent && birthAnswered && !reasonAnswered && isGrownUp;
+  const audience: SignupAudience = isParent
+    ? 'parent'
+    : (who === 'work' && workRole) || 'player';
+  const korean = speaksKorean(audience) && lang === 'ko';
   const passphraseAnswered = isPassphraseValid && !!passphrase;
   const activeInvite = inviteAccepted ? invite : null;
 
@@ -183,183 +222,212 @@ export default function SignUpForm({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isPassphraseValid, passphrase]);
 
-  // the two other ways in (a teacher's class code, asking a teacher); a
-  // request already sent from this browser reopens on its waiting screen
-  const [otherWay, setOtherWay] = useState<'' | 'code' | 'ask'>(() =>
-    getClassAsk() ? 'ask' : ''
-  );
-  const onEntryScreen = !otherWay && !isTeacher && !birthAnswered && !invite;
   // who the form is for, once every earlier step is answered
   const userType = isTeacher
     ? passphraseAnswered
       ? 'mentor'
       : ''
-    : birthAnswered &&
-        !needsReason &&
-        (!isYoung ||
-          (youngPath === 'student' && passphraseAnswered) ||
-          (youngPath === 'parent' && guardianConsent))
-      ? 'student'
-      : '';
+    : isParent
+      ? introStep === 'done' && birthAnswered && isGrownUp
+        ? 'student'
+        : ''
+      : (who || invite) &&
+          who !== 'work' &&
+          birthAnswered &&
+          !needsReason &&
+          (!isYoung ||
+            (youngPath === 'student' && passphraseAnswered) ||
+            (youngPath === 'parent' && guardianConsent))
+        ? 'student'
+        : '';
   // the way back from the steps that share this window's footer
   const stepBack =
-    isTeacher || (birthAnswered && youngPath)
+    isTeacher || (!isParent && birthAnswered && youngPath)
       ? handleLeaveQuestion
       : birthAnswered
         ? () => setBirthAnswered(false)
-        : invite && inviteAccepted
-          ? () => setInviteAccepted(false)
-          : null;
+        : isParent && introStep !== 'ask' && startAs !== 'parent'
+          ? () => setIntroStep('ask')
+          : who
+            ? () => setWho('')
+            : invite && inviteAccepted
+              ? () => setInviteAccepted(false)
+              : null;
+
+  useEffect(() => {
+    onSetTitle(korean ? '계정 만들기' : 'Create your account');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [korean]);
 
   return (
     <ErrorBoundary componentPath="Signin/SignupForm">
-      <div className={pageClass}>
-        {otherWay === 'code' ? (
-          <ClassCodeEntry onBack={() => setOtherWay('')} />
-        ) : otherWay === 'ask' ? (
-          <AskTeacher
-            onBack={() => setOtherWay('')}
-            onUseClassCode={() => setOtherWay('code')}
-          />
-        ) : userType ? (
-          <MainForm
-            branchName={branchName}
-            classLabel={classLabel}
-            firstname={firstname}
-            lastname={lastname}
-            username={username}
-            password={password}
-            email={email}
-            verifiedEmail={verifiedEmail}
-            isGoogleSignup={isGoogleSignup}
-            reenteredPassword={reenteredPassword}
-            isUsernameAvailable={isUsernameAvailable}
-            hasEmailError={hasEmailError}
-            hasNameError={hasNameError}
-            onSetBranchName={onSetBranchName}
-            onSetClassLabel={onSetClassLabel}
-            onSetFirstname={onSetFirstname}
-            onSetLastname={onSetLastname}
-            onSetEmail={onSetEmail}
-            onSetVerifiedEmail={onSetVerifiedEmail}
-            onSetIsGoogleSignup={onSetIsGoogleSignup}
-            onApplyGoogleIdentity={onApplyGoogleIdentity}
-            onSetPassword={onSetPassword}
-            onSetReenteredPassword={onSetReenteredPassword}
-            onSetHasNameError={onSetHasNameError}
-            onSetHasEmailError={onSetHasEmailError}
-            onSetIsUsernameAvailable={onSetIsUsernameAvailable}
-            onSetUsername={onSetUsername}
-            onBackToSelection={handleBackFromForm}
-            onNeedsGuardian={() => {
-              setServerSaysYoung(true);
-              setYoungPath('');
-            }}
-            onShowLoginForm={onShowLoginForm}
-            passphrase={passphrase}
-            invite={
-              isTeacher
-                ? undefined
-                : activeInvite?.token ||
-                  (youngPath === 'parent' && guardianConsent
-                    ? directKey
-                    : undefined)
-            }
-            birthYear={isTeacher ? undefined : birth?.birthYear}
-            birthMonth={isTeacher ? undefined : birth?.birthMonth}
-            birthDate={isTeacher ? undefined : birth?.birthDate}
-            signupReason={(reasonAnswered && !isTeacher && !isYoung && reason) || undefined}
-            guardianConsent={
-              isYoung && youngPath === 'parent' && guardianConsent
-                ? guardianConsent
-                : undefined
-            }
-            userType={userType}
-          />
-        ) : isTeacher || (birthAnswered && youngPath === 'student') ? (
-          <SecretPassPhrase
-            onSetPassphrase={setPassphrase}
-            onSetIsPassphraseValid={onSetIsPassphraseValid}
-            passphrase={passphrase}
-          />
-        ) : invite && !inviteAccepted ? (
-          <InvitePass
-            inviterName={invite.inviterName || ''}
-            source={invite.source || 'guest'}
-            minecraftName={invite.minecraftName}
-            onContinue={() => setInviteAccepted(true)}
-            onSkipInvite={() => setInvite(null)}
-            onLogIn={onShowLoginForm}
-          />
-        ) : !birth || !birthAnswered ? (
-          <AgeCheck
-            initial={birth}
-            onContinue={handleBirthAnswer}
-          />
-        ) : needsReason ? (
-          <WhatBringsYou
-            reason={reason}
-            onSetReason={setReason}
-            onTeacher={() => setIsTeacher(true)}
-            onContinue={() => setReasonAnswered(true)}
-          />
-        ) : youngPath === 'parent' ? (
-          <GuardianConsent
-            key={activeInvite?.token || directKey}
-            inviteToken={activeInvite?.token || directKey}
-            birthYear={birth.birthYear}
-            birthMonth={birth.birthMonth}
-            birthDate={birth.birthDate}
-            initialFirstName={firstname}
-            onApproved={({ consentId, secret, childFirstName }) => {
-              if (!firstname.trim()) onSetFirstname(childFirstName);
-              setGuardianConsent({ consentId, secret });
-            }}
-          />
-        ) : (
-          <UnderFourteen
-            onStudent={() => setYoungPath('student')}
-            onParent={handleAskParent}
-          />
-        )}
-        {onEntryScreen && (
-          <section className={otherWaysClass}>
-            <div className={dividerClass}>Other ways to join</div>
-            <div className={choiceListClass}>
-              <ChoiceRow
-                icon="qrcode"
-                title="I have a class code"
-                description="Type it in to join"
-                onClick={() => setOtherWay('code')}
-              />
-              <ChoiceRow
-                icon="chalkboard-teacher"
-                title="Ask my teacher"
-                description="Find them and ask to join"
-                onClick={() => setOtherWay('ask')}
-              />
-              <ChoiceRow
-                icon="school"
-                title="I’m a teacher"
-                description="We'll review your request"
-                onClick={() => setIsTeacher(true)}
-              />
-            </div>
-          </section>
-        )}
-      </div>
-      {/* MainForm, the class-code screen and Ask my teacher bring their own
-          footer buttons (ModalFooter) */}
-      {!otherWay && !userType && (
-        <ModalFooter>
-          {stepBack && (
-            <BackButton onClick={stepBack} />
+      <SignupVoiceProvider audience={audience} lang={lang}>
+        <div
+          className={`${pageClass} ${koreanClass}`}
+          lang={korean ? 'ko' : undefined}
+        >
+          {speaksKorean(audience) && (
+            <LangSwitch
+              lang={lang}
+              onChange={(next) => {
+                setLang(next);
+                // their page opens in it too
+                if (isParent) saveParentLang(next);
+              }}
+            />
           )}
-          <Button variant="ghost" color="theme" onClick={onShowLoginForm}>
-            {iAlreadyHaveAnAccountLabel}
-          </Button>
-        </ModalFooter>
-      )}
+          {userType ? (
+            <MainForm
+              branchName={branchName}
+              classLabel={classLabel}
+              firstname={firstname}
+              lastname={lastname}
+              username={username}
+              password={password}
+              email={email}
+              verifiedEmail={verifiedEmail}
+              isGoogleSignup={isGoogleSignup}
+              reenteredPassword={reenteredPassword}
+              isUsernameAvailable={isUsernameAvailable}
+              hasEmailError={hasEmailError}
+              hasNameError={hasNameError}
+              onSetBranchName={onSetBranchName}
+              onSetClassLabel={onSetClassLabel}
+              onSetFirstname={onSetFirstname}
+              onSetLastname={onSetLastname}
+              onSetEmail={onSetEmail}
+              onSetVerifiedEmail={onSetVerifiedEmail}
+              onSetIsGoogleSignup={onSetIsGoogleSignup}
+              onApplyGoogleIdentity={onApplyGoogleIdentity}
+              onSetPassword={onSetPassword}
+              onSetReenteredPassword={onSetReenteredPassword}
+              onSetHasNameError={onSetHasNameError}
+              onSetHasEmailError={onSetHasEmailError}
+              onSetIsUsernameAvailable={onSetIsUsernameAvailable}
+              onSetUsername={onSetUsername}
+              onBackToSelection={handleBackFromForm}
+              onNeedsGuardian={() => {
+                setServerSaysYoung(true);
+                setYoungPath('');
+              }}
+              onShowLoginForm={onShowLoginForm}
+              passphrase={isParent ? '' : passphrase}
+              workRole={isTeacher && workRole === 'staff' ? 'staff' : undefined}
+              invite={
+                isTeacher || isParent
+                  ? undefined
+                  : activeInvite?.token ||
+                    (youngPath === 'parent' && guardianConsent
+                      ? directKey
+                      : undefined)
+              }
+              birthYear={isTeacher ? undefined : birth?.birthYear}
+              birthMonth={isTeacher ? undefined : birth?.birthMonth}
+              birthDate={isTeacher ? undefined : birth?.birthDate}
+              signupReason={
+                isParent
+                  ? PARENT_REASON
+                  : (reasonAnswered && !isTeacher && !isYoung && reason) ||
+                    undefined
+              }
+              guardianConsent={
+                !isParent &&
+                isYoung &&
+                youngPath === 'parent' &&
+                guardianConsent
+                  ? guardianConsent
+                  : undefined
+              }
+              userType={userType}
+            />
+          ) : isTeacher ||
+            (!isParent && birthAnswered && youngPath === 'student') ? (
+            <SecretPassPhrase
+              onSetPassphrase={setPassphrase}
+              onSetIsPassphraseValid={onSetIsPassphraseValid}
+              passphrase={passphrase}
+            />
+          ) : invite && !inviteAccepted ? (
+            <InvitePass
+              inviterName={invite.inviterName || ''}
+              source={invite.source || 'guest'}
+              minecraftName={invite.minecraftName}
+              onContinue={() => {
+                setInviteAccepted(true);
+                setWho('player');
+              }}
+              onSkipInvite={() => setInvite(null)}
+              onLogIn={onShowLoginForm}
+            />
+          ) : !who ? (
+            <WhoAreYou
+              onPlayer={() => setWho('player')}
+              onParent={() => {
+                setIntroStep('ask');
+                setWho('parent');
+              }}
+              onWork={() => setWho('work')}
+            />
+          ) : who === 'work' ? (
+            <WhatDoYouDo
+              onTeacher={() => setWorkRole('teacher')}
+              onStaff={() => setWorkRole('staff')}
+            />
+          ) : isParent && introStep === 'ask' ? (
+            <KnowsUs
+              onYes={() => setIntroStep('done')}
+              onNo={() => setIntroStep('read')}
+            />
+          ) : isParent && introStep === 'read' ? (
+            <ParentIntro onContinue={() => setIntroStep('done')} />
+          ) : !birth || !birthAnswered ? (
+            <AgeCheck initial={birth} onContinue={handleBirthAnswer} />
+          ) : isParent ? (
+            <TooYoungForParent
+              onFixBirthday={() => setBirthAnswered(false)}
+              onPlayer={() => setWho('player')}
+            />
+          ) : needsReason ? (
+            <WhatBringsYou
+              reason={reason}
+              onSetReason={setReason}
+              onParent={() => {
+                setIntroStep('ask');
+                setWho('parent');
+              }}
+              onTeacher={() => setWho('work')}
+              onContinue={() => setReasonAnswered(true)}
+            />
+          ) : youngPath === 'parent' ? (
+            <GuardianConsent
+              key={activeInvite?.token || directKey}
+              inviteToken={activeInvite?.token || directKey}
+              birthYear={birth.birthYear}
+              birthMonth={birth.birthMonth}
+              birthDate={birth.birthDate}
+              initialFirstName={firstname}
+              onApproved={({ consentId, secret, childFirstName }) => {
+                if (!firstname.trim()) onSetFirstname(childFirstName);
+                setGuardianConsent({ consentId, secret });
+              }}
+            />
+          ) : (
+            <UnderFourteen
+              onStudent={() => setYoungPath('student')}
+              onParent={handleAskParent}
+            />
+          )}
+        </div>
+        {/* MainForm brings its own footer buttons (ModalFooter) */}
+        {!userType && (
+          <ModalFooter>
+            {stepBack && <BackButton onClick={stepBack} />}
+            <Button variant="ghost" color="theme" onClick={onShowLoginForm}>
+              {korean ? '이미 계정이 있습니다' : 'I already have an account'}
+            </Button>
+          </ModalFooter>
+        )}
+      </SignupVoiceProvider>
     </ErrorBoundary>
   );
 
@@ -391,12 +459,13 @@ export default function SignUpForm({
   function handleLeaveQuestion() {
     setPassphrase('');
     onSetIsPassphraseValid(false);
-    setIsTeacher(false);
+    setWorkRole('');
     setYoungPath('');
   }
 
   function handleBackFromForm() {
-    if (isTeacher || (isYoung && youngPath === 'student')) {
+    if (isParent) setBirthAnswered(false);
+    else if (isTeacher || (isYoung && youngPath === 'student')) {
       handleLeaveQuestion();
     } else if (guardianConsent) setGuardianConsent(null);
     else if (reasonAnswered) setReasonAnswered(false);
@@ -404,9 +473,15 @@ export default function SignUpForm({
   }
 }
 
-const otherWaysClass = css`
-  display: flex;
-  flex-direction: column;
-  gap: calc(14 * var(--px));
-  margin-top: calc(24 * var(--px));
+// whole words, including the Korean lines on the first question
+const koreanClass = css`
+  word-break: keep-all;
+  overflow-wrap: anywhere;
 `;
+
+// the Word Battle tour's link: they came to play
+function isOnPlayersTour() {
+  return (
+    new URLSearchParams(window.location.search).get('tour') === 'word-battle'
+  );
+}

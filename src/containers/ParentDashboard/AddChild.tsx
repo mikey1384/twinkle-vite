@@ -1,7 +1,7 @@
 import React, { useRef, useState } from 'react';
 import { useAppContext } from '~/contexts';
 import type { ParentCopy } from './copy';
-import ChildTools from './ChildTools';
+import ChildTools, { type KeptForChild } from './ChildTools';
 import MakeChild from './MakeChild';
 
 export interface ParentLink {
@@ -19,6 +19,19 @@ export interface MadeChild {
   password: string;
 }
 
+export function MadeNotice({ t, made }: { t: ParentCopy; made: MadeChild }) {
+  return (
+    <p className="pd-status-ok" role="status">
+      {t.makeDone(made.username)}
+      <span className="pd-new-password">
+        {t.makeUsername}: <b>{made.username}</b>
+        <br />
+        {t.passShown}: <b>{made.password}</b>
+      </span>
+    </p>
+  );
+}
+
 export default function AddChild({
   t,
   links,
@@ -26,6 +39,8 @@ export default function AddChild({
   email,
   making,
   made,
+  kept,
+  onKeep,
   onMaking,
   onMade,
   onLinks
@@ -39,8 +54,10 @@ export default function AddChild({
   // this section when the first child is connected
   making: boolean;
   made: MadeChild | null;
+  kept: Record<number, KeptForChild>;
+  onKeep: (linkId: number, kept: KeptForChild) => void;
   onMaking: (making: boolean) => void;
-  onMade: (made: MadeChild | null) => void;
+  onMade: (made: MadeChild) => void;
   onLinks: (links: ParentLink[]) => void;
 }) {
   const connect = useAppContext((v) => v.requestHelpers.connectChildWithCode);
@@ -54,7 +71,10 @@ export default function AddChild({
   const first = !links.some((link) => link.state === 'active');
 
   return (
-    <section className="pd-card pd-addchild" aria-labelledby="pd-addchild-title">
+    <section
+      className="pd-card pd-addchild"
+      aria-labelledby="pd-addchild-title"
+    >
       <div>
         <h2 id="pd-addchild-title">{first ? t.addTitle : t.addAnotherTitle}</h2>
         <ol className="pd-steps">
@@ -128,7 +148,12 @@ export default function AddChild({
               ) : null}
               {/* stays while they decide, so a code or password isn't lost */}
               <div hidden={stoppingId === link.id}>
-                <ChildTools t={t} link={link}>
+                <ChildTools
+                  t={t}
+                  link={link}
+                  kept={kept[link.id] || {}}
+                  onKeep={(next) => onKeep(link.id, next)}
+                >
                   <button
                     type="button"
                     className="pd-stop"
@@ -155,16 +180,7 @@ export default function AddChild({
             {t.grownUp(username)}
           </p>
         ))}
-        {made ? (
-          <p className="pd-status-ok" role="status">
-            {t.makeDone(made.username)}
-            <span className="pd-new-password">
-              {t.makeUsername}: <b>{made.username}</b>
-              <br />
-              {t.passShown}: <b>{made.password}</b>
-            </span>
-          </p>
-        ) : null}
+        {made ? <MadeNotice t={t} made={made} /> : null}
         {!making ? (
           <div className="pd-make-offer">
             <b>{t.makeOffer}</b>
@@ -172,10 +188,7 @@ export default function AddChild({
               type="button"
               className="pd-btn pd-btn-soft"
               ref={openRef}
-              onClick={() => {
-                onMade(null);
-                onMaking(true);
-              }}
+              onClick={() => onMaking(true)}
             >
               {t.makeOpen}
             </button>

@@ -7,15 +7,17 @@ export default function TwinkleWorldChoice({
   disabled,
   onChange,
   age = false,
-  hint
+  hint,
+  lang
 }: {
   checked: boolean;
   disabled?: boolean;
   onChange: (checked: boolean) => void;
   age?: boolean;
   hint?: string;
+  lang?: 'en' | 'ko';
 }) {
-  const copy = twinkleWorldCopy();
+  const copy = twinkleWorldCopy(lang);
   const description = useId();
   return (
     <div lang={copy.lang} className={choice}>

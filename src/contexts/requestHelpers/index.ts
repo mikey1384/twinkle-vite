@@ -887,6 +887,7 @@ registerMethods('management', [
   'loadSupermods',
   'retryDobApproval',
   'revertApproval',
+  'approveRequesterAsStaff',
   'makeRequesterParent',
   'answerParentRequest',
   'submitDobForApproval',

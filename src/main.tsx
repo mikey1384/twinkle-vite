@@ -189,6 +189,8 @@ import { faRocketLaunch } from '@fortawesome/pro-solid-svg-icons/faRocketLaunch'
 import { faSave } from '@fortawesome/pro-solid-svg-icons/faSave';
 import { faSearch } from '@fortawesome/pro-solid-svg-icons/faSearch';
 import { faSchool } from '@fortawesome/pro-solid-svg-icons/faSchool';
+import { faBuilding } from '@fortawesome/pro-solid-svg-icons/faBuilding';
+import { faShieldAlt } from '@fortawesome/pro-solid-svg-icons/faShieldAlt';
 import { faShoppingCart } from '@fortawesome/pro-solid-svg-icons/faShoppingCart';
 import { faShoppingBag } from '@fortawesome/pro-solid-svg-icons/faShoppingBag';
 import { faShare } from '@fortawesome/pro-solid-svg-icons/faShare';
@@ -452,6 +454,8 @@ library.add(
   faRocketLaunch,
   faQuestion,
   faSchool,
+  faBuilding,
+  faShieldAlt,
   faShoppingCart,
   faShoppingBag,
   faSave,

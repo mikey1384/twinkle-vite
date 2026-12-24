@@ -11,8 +11,12 @@ import {
   linkButtonClass,
   noteClass
 } from '../../../stepStyles';
+import { useSignupVoice } from '../../../../signupVoice';
 import { getErrorMessage } from '~/helpers/errorMessageHelpers';
 import { useAppContext } from '~/contexts';
+
+const GOOGLE_FAILED_KO =
+  'Google 계정으로 인증하지 못했습니다. 다른 이메일을 사용해 주세요.';
 
 export default function VerificationInput({
   onRetry,
@@ -33,6 +37,7 @@ export default function VerificationInput({
     familyName?: string;
   }) => void;
 }) {
+  const { audience, lang, say } = useSignupVoice();
   const [verificationCode, setVerificationCode] = useState('');
   const [verifying, setVerifying] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
@@ -58,7 +63,10 @@ export default function VerificationInput({
       <EmailBounceBanner
         status={deliveryStatus}
         domain={bounceDomain}
-        audience={userType === 'student' ? 'student' : 'work'}
+        audience={
+          audience !== 'parent' && userType === 'student' ? 'student' : 'work'
+        }
+        lang={lang}
         onUseAnotherEmail={onRetry}
       />
       {deliveryStatus === 'policy_blocked' && onGoogleVerified && (
@@ -66,7 +74,11 @@ export default function VerificationInput({
           <GoogleAuthButton
             mode="verify"
             showDivider={false}
-            caption="If this is a school Google account, you can verify it directly with Google instead:"
+            lang={lang}
+            caption={say(
+              'If this is a school Google account, you can verify it directly with Google instead:',
+              'Google 계정이시면 Google로 바로 인증하실 수 있습니다.'
+            )}
             disabled={verifying}
             onCredential={handleGoogleVerify}
             onError={(msg) => setErrorMsg(msg)}
@@ -79,7 +91,7 @@ export default function VerificationInput({
         disabled={verifying}
         type="text"
         maxLength={6}
-        placeholder="Enter the 6-digit number"
+        placeholder={say('Enter the 6-digit number', '6자리 인증번호')}
         onChange={handleCodeInput}
         value={verificationCode}
       />
@@ -89,9 +101,12 @@ export default function VerificationInput({
         </p>
       )}
       <p className={noteClass} style={{ marginTop: '1.2rem' }}>
-        No email? Check that the address is right and your inbox isn't full.{' '}
+        {say(
+          "No email? Check that the address is right and your inbox isn't full.",
+          '메일이 오지 않았습니까? 주소가 맞는지, 스팸함에 있지 않은지 확인해 주세요.'
+        )}{' '}
         <button type="button" onClick={onRetry} className={linkButtonClass}>
-          Send it again
+          {say('Send it again', '다시 보내기')}
         </button>
       </p>
     </ErrorBoundary>
@@ -108,11 +123,21 @@ export default function VerificationInput({
           setVerifying(false);
           onSetVerifiedEmail(email);
         } else {
-          setErrorMsg(`That is not the number we sent you. Please try again`);
+          setErrorMsg(
+            say(
+              'That is not the number we sent you. Please try again',
+              '보내 드린 번호와 다릅니다. 다시 확인해 주세요.'
+            )
+          );
           setVerifying(false);
         }
       } catch (error: any) {
-        setErrorMsg(error?.data?.error);
+        setErrorMsg(
+          say(
+            error?.data?.error || 'Could not check the number. Please try again',
+            '번호를 확인하지 못했습니다. 다시 시도해 주세요.'
+          )
+        );
         setVerifying(false);
       }
     }
@@ -130,13 +155,21 @@ export default function VerificationInput({
           familyName: result.familyName
         });
       } else {
-        setErrorMsg('Google email verification failed. Try another email instead.');
+        setErrorMsg(
+          say(
+            'Google email verification failed. Try another email instead.',
+            GOOGLE_FAILED_KO
+          )
+        );
       }
     } catch (error: any) {
       setErrorMsg(
-        getErrorMessage(
-          error,
-          'Google email verification failed. Try a personal email instead.'
+        say(
+          getErrorMessage(
+            error,
+            'Google email verification failed. Try a personal email instead.'
+          ),
+          GOOGLE_FAILED_KO
         )
       );
     } finally {

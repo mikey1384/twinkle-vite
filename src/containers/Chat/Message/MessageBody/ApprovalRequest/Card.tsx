@@ -9,6 +9,7 @@ import { MIKEY_USER_ID } from '~/constants/defaultValues';
 import { useAppContext, useManagementContext } from '~/contexts';
 import { birthdateFact, signupReasonFacts } from '~/helpers/approvalFacts';
 import { getAge } from '~/helpers';
+import { parseTeacherRequest } from '~/helpers/teacherRequest';
 import type { SignupReason } from '~/helpers/signupReason';
 import {
   namedMemberFacts,
@@ -25,6 +26,8 @@ const ASKS: Record<string, { icon: string; text: string }> = {
   meetup: { icon: 'users', text: 'Meetup check' },
   parentLink: { icon: 'child', text: 'Parent connection' }
 };
+
+const STAFF_ASK = { icon: 'building', text: 'Office staff account' };
 
 const ANSWERS: Record<string, { icon: string; text: string; muted?: boolean }> =
   {
@@ -65,12 +68,15 @@ export default function Card({
   messageId: number;
 }) {
   const [submitting, setSubmitting] = useState<
-    'approve' | 'parent' | 'reject' | 'undo' | null
+    'approve' | 'staff' | 'parent' | 'reject' | 'undo' | null
   >(null);
   const approveRequest = useAppContext((v) => v.requestHelpers.approveRequest);
   const revertApproval = useAppContext((v) => v.requestHelpers.revertApproval);
   const makeRequesterParent = useAppContext(
     (v) => v.requestHelpers.makeRequesterParent
+  );
+  const approveRequesterAsStaff = useAppContext(
+    (v) => v.requestHelpers.approveRequesterAsStaff
   );
   const answerParentRequest = useAppContext(
     (v) => v.requestHelpers.answerParentRequest
@@ -78,6 +84,9 @@ export default function Card({
   const onApproveRequest = useManagementContext(
     (v) => v.actions.onApproveRequest
   );
+  const teacher = type === 'mentor' ? parseTeacherRequest(content) : null;
+  // only Mikey makes someone office staff
+  const canApproveStaff = type === 'mentor' && myId === MIKEY_USER_ID;
   const isMine = userId === myId;
   const canDecide =
     !isMine &&
@@ -87,7 +96,8 @@ export default function Card({
     type === 'dob' && accountKind !== undefined && getAge(content) >= ADULT_AGE;
   const isNowParent = status === 'settled' && accountKind === 'parent';
   const note = canDecide && status === 'pending' ? getNote() : '';
-  const ask = ASKS[type] || { icon: 'clipboard-check', text: 'Approval' };
+  const ask = (teacher?.isStaff && STAFF_ASK) ||
+    ASKS[type] || { icon: 'clipboard-check', text: 'Approval' };
   const shown = (isNowParent && PARENT_ACCOUNT) ||
     ANSWERS[status] || {
     icon: 'clock',
@@ -149,20 +159,14 @@ export default function Card({
       ];
     }
     if (type !== 'mentor') return [];
-    let teacher: any = null;
-    try {
-      teacher = JSON.parse(content);
-    } catch {
-      // shown as it is, below
-    }
-    if (!teacher || typeof teacher !== 'object') {
-      return [{ name: 'Details', text: String(content) }];
-    }
-    const { realName = '', branchName, className } = teacher;
+    if (!teacher) return [{ name: 'Details', text: String(content) }];
     return [
-      { name: 'Name', text: realName },
-      { name: 'Branch', text: branchName || '---' },
-      { name: 'Class', text: className || '---' }
+      { name: 'Name', text: teacher.realName },
+      { name: 'Works as', text: teacher.isStaff ? 'Office staff' : 'Teacher' },
+      { name: 'Branch', text: teacher.branchName || '---' },
+      ...(teacher.isStaff
+        ? []
+        : [{ name: 'Class', text: teacher.className || '---' }])
     ];
   }
 
@@ -182,19 +186,38 @@ export default function Card({
         </GameCTAButton>
       );
     }
+    const approve = (
+      <GameCTAButton
+        key="approve"
+        variant={canApproveStaff && teacher?.isStaff ? 'neutral' : 'success'}
+        size="md"
+        icon="check"
+        shiny={!(canApproveStaff && teacher?.isStaff)}
+        loading={submitting === 'approve'}
+        disabled={!!submitting}
+        onClick={() => handleDecide(true)}
+      >
+        {type === 'mentor' ? 'Approve as teacher' : 'Approve'}
+      </GameCTAButton>
+    );
+    const approveStaff = canApproveStaff ? (
+      <GameCTAButton
+        key="staff"
+        variant={teacher?.isStaff ? 'success' : 'neutral'}
+        size="md"
+        icon="building"
+        shiny={teacher?.isStaff}
+        loading={submitting === 'staff'}
+        disabled={!!submitting}
+        onClick={handleApproveStaff}
+      >
+        Approve as staff
+      </GameCTAButton>
+    ) : null;
     return (
       <>
-        <GameCTAButton
-          variant="success"
-          size="md"
-          icon="check"
-          shiny
-          loading={submitting === 'approve'}
-          disabled={!!submitting}
-          onClick={() => handleDecide(true)}
-        >
-          Approve
-        </GameCTAButton>
+        {/* what they asked for comes first */}
+        {teacher?.isStaff ? [approveStaff, approve] : [approve, approveStaff]}
         {isGrownUp && accountKind !== 'parent' ? (
           <GameCTAButton
             variant="neutral"
@@ -235,6 +258,17 @@ export default function Card({
       );
     } catch (error) {
       console.error('Could not answer the request:', error);
+    } finally {
+      setSubmitting(null);
+    }
+  }
+
+  async function handleApproveStaff() {
+    setSubmitting('staff');
+    try {
+      applyStatus(await approveRequesterAsStaff(userId));
+    } catch (error) {
+      console.error('Could not approve as staff:', error);
     } finally {
       setSubmitting(null);
     }

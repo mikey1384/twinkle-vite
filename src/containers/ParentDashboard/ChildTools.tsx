@@ -3,14 +3,25 @@ import { useAppContext } from '~/contexts';
 import type { ParentLink } from './AddChild';
 import type { ParentCopy } from './copy';
 
+// The only copy of a password just set, and a code already made. The page keeps
+// them, since it redraws when the parent looks at another child.
+export interface KeptForChild {
+  password?: string;
+  code?: string;
+}
+
 // What a parent can do for one connected child, under their name.
 export default function ChildTools({
   t,
   link,
+  kept,
+  onKeep,
   children
 }: {
   t: ParentCopy;
   link: ParentLink;
+  kept: KeptForChild;
+  onKeep: (kept: KeptForChild) => void;
   // the button that ends the connection, last in the row
   children: React.ReactNode;
 }) {
@@ -20,9 +31,7 @@ export default function ChildTools({
   const makeCode = useAppContext((v) => v.requestHelpers.makeOtherParentCode);
   const [open, setOpen] = useState<'' | 'password' | 'invite'>('');
   const [password, setPassword] = useState('');
-  const [code, setCode] = useState('');
-  // shown once more after it is set: the parent has to pass it on
-  const [done, setDone] = useState('');
+  const { code = '', password: done = '' } = kept;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
@@ -112,7 +121,6 @@ export default function ChildTools({
 
   function toggle(next: 'password' | 'invite') {
     setError('');
-    setDone('');
     setOpen(open === next ? '' : next);
   }
 
@@ -121,15 +129,12 @@ export default function ChildTools({
     if (code) return toggle('invite');
     setBusy(true);
     setError('');
-    setDone('');
     try {
       const made = await makeCode(link.id);
-      setCode(made.code);
+      onKeep({ code: made.code });
       setOpen('invite');
     } catch (err: any) {
-      setError(
-        err?.code === 'has_both_parents' ? t.inviteFull : t.stopFailed
-      );
+      setError(err?.code === 'has_both_parents' ? t.inviteFull : t.stopFailed);
     } finally {
       setBusy(false);
     }
@@ -144,14 +149,16 @@ export default function ChildTools({
       await setChildPassword({ linkId: link.id, password });
       setPassword('');
       setOpen('');
-      setDone(password);
+      onKeep({ password });
     } catch (err: any) {
       setError(
         err?.code === 'too_many_tries'
           ? t.passTooMany
           : err?.code === 'own_password'
             ? t.passOwn
-            : t.makeErrors[err?.code] || t.stopFailed
+            : ['bad_password', 'no_email'].includes(err?.code)
+              ? t.makeErrors[err.code]
+              : t.stopFailed
       );
     } finally {
       setBusy(false);

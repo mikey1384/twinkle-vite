@@ -27,13 +27,11 @@ export default function Signin({ onHide }: { onHide: () => void }) {
   const requiresCredentialReentry =
     sessionInterruption?.code === 'session_token_invalid';
   const [username, setUsername] = useState('');
+  // an invite was just earned or followed, or the parent page sent them
+  const [startAs] = useState(takeOpenToSignup);
+  const [signUpTitle, setSignUpTitle] = useState(TITLES.signUp);
   const [currentPage, setCurrentPage] = useState(() =>
-    requiresCredentialReentry
-      ? 'login'
-      : // an invite was just earned or followed: straight to sign-up
-        takeOpenToSignup()
-        ? 'signUp'
-        : 'main'
+    requiresCredentialReentry ? 'login' : startAs ? 'signUp' : 'main'
   );
   const [isUsernameAvailable, setIsUsernameAvailable] = useState(false);
   const [password, setPassword] = useState('');
@@ -83,7 +81,7 @@ export default function Signin({ onHide }: { onHide: () => void }) {
         isOpen
         onClose={handleModalClose}
         closeOnBackdropClick={!username}
-        title={TITLES[currentPage]}
+        title={isSignUp ? signUpTitle : TITLES[currentPage]}
         style={{ maxWidth: 'calc(520 * var(--px))' }}
       >
         {isSignUp ? (
@@ -117,6 +115,10 @@ export default function Signin({ onHide }: { onHide: () => void }) {
             onSetPassword={setPassword}
             onSetReenteredPassword={setReenteredPassword}
             onSetUsername={setUsername}
+            onSetTitle={setSignUpTitle}
+            startAs={
+              startAs === 'parent' || startAs === 'player' ? startAs : ''
+            }
             onShowLoginForm={() => setCurrentPage('login')}
           />
         ) : (

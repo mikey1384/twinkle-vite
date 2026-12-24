@@ -1,23 +1,23 @@
 import React, { useEffect, useState } from 'react';
 import Input from '~/components/Texts/Input';
+import { useSignupVoice } from '../../signupVoice';
 import { isValidPassword, stringIsEmpty } from '~/helpers/stringHelpers';
 
 export default function Password({
-  forStudentCard = false,
   fullWidth = false,
   password,
   reenteredPassword,
   onSetPassword,
   onSetReenteredPassword
 }: {
-  forStudentCard?: boolean;
   fullWidth?: boolean;
   password: string;
   reenteredPassword: string;
   onSetPassword: (password: string) => void;
   onSetReenteredPassword: (password: string) => void;
 }) {
-  const [errorMessage, setErrorMessage] = useState('');
+  const { say } = useSignupVoice();
+  const [error, setError] = useState<'' | 'short' | 'different'>('');
   const [isPasswordMatch, setIsPasswordMatch] = useState(false);
   const [showReenterField, setShowReenterField] = useState(false);
 
@@ -27,10 +27,10 @@ export default function Password({
       setShowReenterField(false);
       if (!stringIsEmpty(password)) {
         if (!isValidPassword(password)) {
-          setErrorMessage('Passwords need to be at least 5 characters long');
+          setError('short');
           setShowReenterField(false);
         } else {
-          setErrorMessage('');
+          setError('');
           setShowReenterField(true);
         }
       }
@@ -41,14 +41,14 @@ export default function Password({
 
   useEffect(() => {
     setIsPasswordMatch(false);
-    setErrorMessage('');
+    setError('');
     const timer = setTimeout(() => {
       if (showReenterField && !stringIsEmpty(reenteredPassword)) {
         if (password === reenteredPassword) {
-          setErrorMessage('');
+          setError('');
           setIsPasswordMatch(true);
         } else {
-          setErrorMessage('Passwords do not match');
+          setError('different');
         }
       }
     }, 500);
@@ -66,7 +66,7 @@ export default function Password({
         >
           <div>
             <label htmlFor="signup-password">
-              Password (5 characters or longer)
+              {say('Password (5 characters or longer)', '비밀번호 (5자 이상)')}
             </label>
           </div>
           <Input
@@ -74,19 +74,20 @@ export default function Password({
             autoFocus
             value={password}
             style={{ width: fullWidth ? '100%' : 'auto', marginTop: '0.5rem' }}
-            hasError={!!errorMessage}
-            placeholder="Password..."
+            hasError={!!error}
+            placeholder={say('Password...', '비밀번호')}
             onChange={(text) => {
-              setErrorMessage('');
+              setError('');
               onSetPassword(text.trim());
             }}
-            autoComplete={forStudentCard ? 'new-password' : undefined}
             type="password"
           />
           {showReenterField && (
             <div style={{ marginTop: '1rem' }}>
               <div>
-                <label htmlFor="signup-password-again">Re-enter password</label>
+                <label htmlFor="signup-password-again">
+                  {say('Re-enter password', '비밀번호 다시 입력')}
+                </label>
               </div>
               <Input
                 id="signup-password-again"
@@ -95,10 +96,9 @@ export default function Password({
                   width: fullWidth ? '100%' : 'auto',
                   marginTop: '0.5rem'
                 }}
-                hasError={!!errorMessage}
-                placeholder="Reenter password..."
+                hasError={!!error}
+                placeholder={say('Reenter password...', '같은 비밀번호를 한 번 더 입력해 주세요')}
                 onChange={(text) => onSetReenteredPassword(text.trim())}
-                autoComplete={forStudentCard ? 'new-password' : undefined}
                 type="password"
               />
             </div>
@@ -111,25 +111,34 @@ export default function Password({
                 fontWeight: 'bold'
               }}
             >
-              {forStudentCard
-                ? 'Passwords match!'
-                : 'Passwords match! You can move on to the next step.'}
+              {say(
+                'Passwords match! You can move on to the next step.',
+                '비밀번호가 일치합니다. 다음 단계로 넘어가 주세요.'
+              )}
             </p>
           )}
-          {!errorMessage && !isPasswordMatch && (
+          {!error && !isPasswordMatch && (
             <p
               style={{
                 marginTop: '1rem',
-                fontSize: forStudentCard ? 'inherit' : '1.3rem'
+                fontSize: '1.3rem'
               }}
             >
-              {forStudentCard
-                ? 'Choose a password you can remember and keep it private.'
-                : 'You MUST remember your password. Write it down somewhere!'}
+              {say(
+                'You MUST remember your password. Write it down somewhere!',
+                '비밀번호를 잊지 않도록 따로 적어 두시기 바랍니다.'
+              )}
             </p>
           )}
-          {errorMessage && (
-            <p style={{ marginTop: '1rem', color: 'red' }}>{errorMessage}</p>
+          {error && (
+            <p style={{ marginTop: '1rem', color: 'red' }}>
+              {error === 'short'
+                ? say(
+                    'Passwords need to be at least 5 characters long',
+                    '비밀번호는 5자 이상이어야 합니다.'
+                  )
+                : say('Passwords do not match', '비밀번호가 서로 다릅니다.')}
+            </p>
           )}
         </div>
       </section>

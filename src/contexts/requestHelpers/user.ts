@@ -2956,6 +2956,7 @@ export default function userRequestHelpers({
       guardianConsent,
       referralBuildId,
       userType,
+      workRole,
       referralCode,
       ambassadorToken
     }: {
@@ -2978,6 +2979,8 @@ export default function userRequestHelpers({
       guardianConsent?: { consentId: number; secret: string };
       referralBuildId?: number;
       userType: string;
+      // office staff, not a teacher
+      workRole?: 'staff';
       referralCode?: string;
       ambassadorToken?: string;
     }) {
@@ -3018,6 +3021,7 @@ export default function userRequestHelpers({
             password,
             passphrase,
             userType,
+            workRole,
             ...(referralCode ? { referralCode } : {}),
             ...(ambassadorToken ? { ambassadorToken } : {})
           },

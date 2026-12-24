@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { css } from '@emotion/css';
 import Button from '~/components/Button';
 import StepHeading from '../StepHeading';
+import { useSignupVoice } from '../signupVoice';
 import {
   errorClass,
   fieldClass,
@@ -42,6 +43,7 @@ export default function AgeCheck({
   initial?: BirthAnswer | null;
   onContinue: (birth: BirthAnswer) => void;
 }) {
+  const { audience, lang, say } = useSignupVoice();
   const [year, setYear] = useState(initial ? String(initial.birthYear) : '');
   const [month, setMonth] = useState(initial ? String(initial.birthMonth) : '');
   const [day, setDay] = useState(
@@ -61,74 +63,88 @@ export default function AgeCheck({
       : '';
   const isFuture = !!birthDate && birthDate > localToday();
   const ready = !!birthDate && !isFuture;
+  const monthField = {
+    id: 'month',
+    label: say('Month', '월'),
+    value: month,
+    onChange: setMonth,
+    options: MONTHS.map((name, index) => [
+      index + 1,
+      say(name, `${index + 1}월`)
+    ])
+  };
+  const dayField = {
+    id: 'day',
+    label: say('Day', '일'),
+    value: day,
+    onChange: setDay,
+    options: Array.from({ length: 31 }, (_, index) => [
+      index + 1,
+      say(String(index + 1), `${index + 1}일`)
+    ])
+  };
+  const yearField = {
+    id: 'year',
+    label: say('Year', '년'),
+    value: year,
+    onChange: setYear,
+    options: years.map((value) => [value, say(String(value), `${value}년`)])
+  };
+  // in the order each language writes a date
+  const fields =
+    lang === 'ko'
+      ? [yearField, monthField, dayField]
+      : [monthField, dayField, yearField];
 
   return (
     <div className={stepClass}>
-      <StepHeading title="When were you born?" />
+      <StepHeading
+        title={say('When were you born?', '생년월일을 선택해 주세요')}
+      />
       <div className={birthRowClass}>
-        <div className={fieldClass}>
-          <label htmlFor="signup-birth-month">Month</label>
-          <select
-            id="signup-birth-month"
-            autoFocus
-            value={month}
-            onChange={(event) => setMonth(event.target.value)}
-            className={selectClass}
-          >
-            <option value="">Month</option>
-            {MONTHS.map((name, index) => (
-              <option key={name} value={index + 1}>
-                {name}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div className={fieldClass}>
-          <label htmlFor="signup-birth-day">Day</label>
-          <select
-            id="signup-birth-day"
-            value={day}
-            onChange={(event) => setDay(event.target.value)}
-            className={selectClass}
-          >
-            <option value="">Day</option>
-            {Array.from({ length: 31 }, (_, index) => (
-              <option key={index} value={index + 1}>
-                {index + 1}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div className={fieldClass}>
-          <label htmlFor="signup-birth-year">Year</label>
-          <select
-            id="signup-birth-year"
-            value={year}
-            onChange={(event) => setYear(event.target.value)}
-            className={selectClass}
-          >
-            <option value="">Year</option>
-            {years.map((value) => (
-              <option key={value} value={value}>
-                {value}
-              </option>
-            ))}
-          </select>
-        </div>
+        {fields.map((field) => (
+          <div key={field.id} className={fieldClass} data-field={field.id}>
+            <label htmlFor={`signup-birth-${field.id}`}>{field.label}</label>
+            <select
+              id={`signup-birth-${field.id}`}
+              autoFocus={field === fields[0]}
+              value={field.value}
+              onChange={(event) => field.onChange(event.target.value)}
+              className={selectClass}
+            >
+              <option value="">{field.label}</option>
+              {field.options.map(([value, text]) => (
+                <option key={value} value={value}>
+                  {text}
+                </option>
+              ))}
+            </select>
+          </div>
+        ))}
       </div>
       {(isFuture || !dayExists) && (
         <p role="alert" className={errorClass}>
           {isFuture
-            ? "That day hasn't happened yet. Please check the year."
-            : "That month doesn't have that many days. Please check the day."}
+            ? say(
+                "That day hasn't happened yet. Please check the year.",
+                '아직 오지 않은 날짜입니다. 연도를 확인해 주세요.'
+              )
+            : say(
+                "That month doesn't have that many days. Please check the day.",
+                '그 달에 없는 날짜입니다. 일을 확인해 주세요.'
+              )}
         </p>
       )}
       <Button size="lg" stretch disabled={!ready} onClick={handleContinue}>
-        Continue
+        {say('Continue', '계속')}
       </Button>
       <p className={noteClass}>
-        Your birthday isn't shown on your profile. If you're 13 or older, we'll
-        also send it for approval so you can earn an age achievement.
+        {audience === 'parent'
+          ? say(
+              "Your birthday isn't shown to anyone else. Parent accounts are for people 18 and older.",
+              '생년월일은 다른 회원에게 보이지 않습니다. 학부모 계정은 만 18세부터 만드실 수 있습니다.'
+            )
+          : "Your birthday isn't shown on your profile. If you're 13 or older, we'll also send it for approval so you can earn an age achievement."}
       </p>
     </div>
   );
@@ -158,7 +174,7 @@ const birthRowClass = css`
   > div {
     flex: 1;
   }
-  > div:first-child {
+  > div[data-field='month']:first-child {
     flex: 1.5;
   }
   /* the smallest phones: the month gets its own line */

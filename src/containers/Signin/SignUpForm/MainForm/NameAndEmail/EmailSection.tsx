@@ -9,9 +9,15 @@ import {
 import { getErrorMessage } from '~/helpers/errorMessageHelpers';
 import { isValidEmailAddress } from '~/helpers/stringHelpers';
 import { useAppContext } from '~/contexts';
+import { useSignupVoice } from '../../../signupVoice';
 import { errorClass } from '../../stepStyles';
 import { SITE_NAME } from '~/constants/siteBrand';
 
+const SEND_FAILED = 'An error occurred while sending a verification email';
+const SEND_FAILED_KO =
+  '인증 메일을 보내지 못했습니다. 잠시 후 다시 시도해 주세요.';
+const GOOGLE_FAILED_KO =
+  'Google 계정으로 인증하지 못했습니다. 다른 이메일을 사용해 주세요.';
 const emailIsNeededInCaseLabel =
   'Email is needed in case you forget your password';
 const emailYoursOrYourParentsLabel = `Email (yours or your parent's)`;
@@ -37,6 +43,9 @@ export default function EmailSection({
   }) => void;
   userType: string;
 }) {
+  const { audience, lang, say } = useSignupVoice();
+  // a member's own or their parent's; everyone else gives their own
+  const isMember = userType === 'student' && audience !== 'parent';
   const sendingEmailRef = useRef(false);
   const sendVerificationOTPEmailForSignup = useAppContext(
     (v) => v.requestHelpers.sendVerificationOTPEmailForSignup
@@ -56,7 +65,9 @@ export default function EmailSection({
     const timer = setTimeout(() => {
       if (email) {
         if (!isValidEmailAddress(email)) {
-          setEmailErrorMsg('Invalid email address');
+          setEmailErrorMsg(
+            say('Invalid email address', '이메일 주소를 확인해 주세요.')
+          );
           onSetHasEmailError(true);
         } else {
           setSendVerificationButtonShown(true);
@@ -64,23 +75,28 @@ export default function EmailSection({
       }
     }, 1000);
     return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [email, onSetHasEmailError, userType]);
 
   return (
     <section style={{ marginTop: '1.4rem' }}>
       <label htmlFor="signup-email">
-        {userType === 'student'
+        {isMember
           ? emailYoursOrYourParentsLabel
-          : 'Work email'}
+          : audience === 'parent'
+            ? say('Your email', '이메일')
+            : say('Work email', '업무용 이메일')}
       </label>
       <Input
         id="signup-email"
         value={email}
         hasError={!!emailErrorMsg}
         placeholder={
-          userType === 'student'
+          isMember
             ? emailIsNeededInCaseLabel
-            : `Your ${SITE_NAME} email address`
+            : audience === 'parent'
+              ? say('We’ll send a code to check it', '인증번호를 보내 드립니다')
+              : say(`Your ${SITE_NAME} email address`, '인증번호를 보내 드립니다')
         }
         onChange={(text) => {
           setEmailErrorMsg('');
@@ -100,7 +116,8 @@ export default function EmailSection({
       <EmailDomainHintBanner
         hint={hint}
         domain={hintDomain}
-        audience={userType === 'student' ? 'student' : 'work'}
+        audience={isMember ? 'student' : 'work'}
+        lang={lang}
       />
       {sendVerificationButtonShown && (
         <div
@@ -113,15 +130,18 @@ export default function EmailSection({
             loading={sendingEmail}
             onClick={() => handleConfirmEmail(email)}
           >
-            Send verification email
+            {say('Send verification email', '인증 메일 보내기')}
           </Button>
         </div>
       )}
       {onGoogleVerified && (
         <GoogleAuthButton
           mode="verify"
+          lang={lang}
           caption={
-            hint
+            lang === 'ko'
+              ? 'Google 계정이 있으시면 메일을 기다리지 않고 바로 인증하실 수 있습니다.'
+              : hint
               ? 'Using a school Google email? Verify directly with Google — no email needed.'
               : 'Have a Google or school Google account? Verify instantly without waiting for an email.'
           }
@@ -151,14 +171,20 @@ export default function EmailSection({
         });
       } else {
         setEmailErrorMsg(
-          'Google email verification failed. Try a personal email instead.'
+          say(
+            'Google email verification failed. Try a personal email instead.',
+            GOOGLE_FAILED_KO
+          )
         );
       }
     } catch (error: any) {
       setEmailErrorMsg(
-        getErrorMessage(
-          error,
-          'Google email verification failed. If your school blocks Google sign-in, try a personal email instead.'
+        say(
+          getErrorMessage(
+            error,
+            'Google email verification failed. If your school blocks Google sign-in, try a personal email instead.'
+          ),
+          GOOGLE_FAILED_KO
         )
       );
     } finally {
@@ -181,13 +207,11 @@ export default function EmailSection({
       } else {
         sendingEmailRef.current = false;
         setSendingEmail(false);
-        setEmailErrorMsg(
-          'An error occurred while sending a verification email'
-        );
+        setEmailErrorMsg(say(SEND_FAILED, SEND_FAILED_KO));
       }
     } catch (error) {
       console.error(error);
-      setEmailErrorMsg('An error occurred while sending a verification email');
+      setEmailErrorMsg(say(SEND_FAILED, SEND_FAILED_KO));
     } finally {
       sendingEmailRef.current = false;
       setSendingEmail(false);

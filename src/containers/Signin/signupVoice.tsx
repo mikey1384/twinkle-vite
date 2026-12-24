@@ -1,0 +1,63 @@
+import React, { createContext, useContext, useMemo } from 'react';
+import type { ParentLang } from '~/containers/ParentDashboard/copy';
+
+// Who the sign-up form is talking to (Mikey, 2026-12-24). Parents and office
+// staff get formal Korean first, with English one tap away. Everyone else gets
+// English: members and teachers write English here.
+export type SignupAudience = 'player' | 'parent' | 'teacher' | 'staff';
+
+interface SignupVoice {
+  audience: SignupAudience;
+  lang: ParentLang;
+  say: (en: string, ko: string) => string;
+}
+
+const Voice = createContext<SignupVoice>({
+  audience: 'player',
+  lang: 'en',
+  say: (en) => en
+});
+
+export function speaksKorean(audience: SignupAudience) {
+  return audience === 'parent' || audience === 'staff';
+}
+
+export function SignupVoiceProvider({
+  audience,
+  lang,
+  children
+}: {
+  audience: SignupAudience;
+  lang: ParentLang;
+  children: React.ReactNode;
+}) {
+  const value = useMemo<SignupVoice>(() => {
+    const spoken = speaksKorean(audience) ? lang : 'en';
+    return {
+      audience,
+      lang: spoken,
+      say: (en, ko) => (spoken === 'ko' ? ko : en)
+    };
+  }, [audience, lang]);
+  return <Voice.Provider value={value}>{children}</Voice.Provider>;
+}
+
+export const useSignupVoice = () => useContext(Voice);
+
+// Parents and staff give their whole name in one field, in any alphabet.
+export function isFullName(name: string) {
+  return /^\p{L}[\p{L}\p{M} .'-]{0,29}$/u.test(name.trim());
+}
+
+/** "Gildong" and "Hong", or 길동 and 홍, in the order their language writes them. */
+export function joinName(given = '', family = '') {
+  const parts = /[가-힣]/.test(given + family)
+    ? [family, given]
+    : [given, family];
+  const space = /[가-힣]/.test(given + family) ? '' : ' ';
+  return parts
+    .map((part) => part.trim())
+    .filter(Boolean)
+    .join(space)
+    .slice(0, 30);
+}

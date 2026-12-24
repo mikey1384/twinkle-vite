@@ -14,9 +14,15 @@ import Username from './Username';
 import Password from './Password';
 import NameAndEmail from './NameAndEmail';
 import FriendCodeField from './FriendCodeField';
+import FullName, { BranchName } from './FullName';
+import { isFullName, joinName, useSignupVoice } from '../../signupVoice';
+import { saveParentLang } from '~/containers/ParentDashboard/parentLang';
 import TwinkleWorldChoice from '~/components/TwinkleWorldChoice';
 import { useToast } from '~/contexts/Toast';
-import { signupEmailEligibility, twinkleWorldCopy } from '~/helpers/twinkleWorldEmail';
+import {
+  signupEmailEligibility,
+  twinkleWorldCopy
+} from '~/helpers/twinkleWorldEmail';
 import Button from '~/components/Button';
 import GoogleAuthButton, {
   useGoogleOAuthClientId
@@ -29,7 +35,10 @@ import { stringIsEmpty } from '~/helpers/stringHelpers';
 import { getErrorMessage } from '~/helpers/errorMessageHelpers';
 import { setAnalyticsUser, trackEvent } from '~/helpers/analytics';
 import { borderRadius } from '~/constants/css';
-import { clearGuardianConsent, clearSignupInvite } from '~/helpers/signupPasses';
+import {
+  clearGuardianConsent,
+  clearSignupInvite
+} from '~/helpers/signupPasses';
 import type { SignupReason } from '~/helpers/signupReason';
 import {
   clearAmbassadorAttribution,
@@ -37,17 +46,26 @@ import {
   normalizeReferralCode
 } from '~/helpers/ambassadorAttribution';
 import { css } from '@emotion/css';
-const createMyAccountLabel = 'Create my account!';
 const passwordPages = ['username', 'password', 'name_and_email'];
-const titles: {
-  [key: string]: string;
-} = {
-  choose_method: 'How would you like to sign up?',
-  google_finish: 'Almost done! Pick your username',
-  username: 'What is your username going to be?',
-  password: 'Set a password',
-  name_and_email: 'What is your name and your email?'
+const titles: Record<string, [en: string, ko: string]> = {
+  choose_method: [
+    'How would you like to sign up?',
+    '가입 방법을 선택해 주세요'
+  ],
+  google_finish: [
+    'Almost done! Pick your username',
+    '아이디를 정하시면 거의 끝납니다'
+  ],
+  username: ['What is your username going to be?', '아이디를 정해 주세요'],
+  password: ['Set a password', '비밀번호를 정해 주세요'],
+  name_and_email: [
+    'What is your name and your email?',
+    '성함과 이메일을 입력해 주세요'
+  ]
 };
+
+const GOOGLE_FAILED_KO =
+  'Google 계정으로 가입하지 못했습니다. 아이디와 비밀번호로 가입해 주세요.';
 
 function isValidRealname(realName: string) {
   return /^[a-zA-Z]+((\s|-|')[a-zA-Z]+)?$/.test(realName);
@@ -91,7 +109,8 @@ export default function MainForm({
   birthDate,
   signupReason,
   guardianConsent,
-  userType
+  userType,
+  workRole
 }: {
   branchName: string;
   classLabel: string;
@@ -136,7 +155,11 @@ export default function MainForm({
   signupReason?: SignupReason;
   guardianConsent?: { consentId: number; secret: string };
   userType: string;
+  workRole?: 'staff';
 }) {
+  const { audience, lang, say } = useSignupVoice();
+  // one field for the whole name, kept as the first name
+  const hasFullName = audience === 'parent' || audience === 'staff';
   const onSignup = useAppContext((v) => v.user.actions.onSignup);
   const onSetUserState = useAppContext((v) => v.user.actions.onSetUserState);
   const signup = useAppContext((v) => v.requestHelpers.signup);
@@ -156,13 +179,17 @@ export default function MainForm({
     () => storedAttribution?.code || ''
   );
 
+  // names Google gave before they said who they are
+  useEffect(() => {
+    if (!hasFullName || !lastname) return;
+    onSetFirstname(joinName(firstname, lastname));
+    onSetLastname('');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hasFullName]);
+
   // If Google OAuth is disabled/killed on the server, go straight to username.
   useEffect(() => {
-    if (
-      displayedPage === 'choose_method' &&
-      googleChecked &&
-      !googleClientId
-    ) {
+    if (displayedPage === 'choose_method' && googleChecked && !googleClientId) {
       setDisplayedPage('username');
     }
   }, [displayedPage, googleChecked, googleClientId]);
@@ -175,49 +202,68 @@ export default function MainForm({
   );
   const displayedTitle = useMemo(() => {
     if (
-      (displayedPage === 'name_and_email' || displayedPage === 'google_finish') &&
+      (displayedPage === 'name_and_email' ||
+        displayedPage === 'google_finish') &&
       userType === 'mentor'
     ) {
-      return 'The following message will be sent to the admins for approval';
+      return say(
+        'The following message will be sent to the admins for approval',
+        '운영자가 확인할 내용입니다'
+      );
     }
-    return titles[displayedPage];
-  }, [displayedPage, userType]);
+    return say(...titles[displayedPage]);
+  }, [displayedPage, say, userType]);
 
   const isEmailVerified = useMemo(() => {
     return Boolean(email) && email === verifiedEmail;
   }, [email, verifiedEmail]);
 
   const googleFirstnameError = useMemo(() => {
-    if (!firstname) return '';
-    return isValidRealname(firstname) ? '' : 'Use English letters for first name';
-  }, [firstname]);
+    if (!firstname || hasFullName) return '';
+    return isValidRealname(firstname)
+      ? ''
+      : 'Use English letters for first name';
+  }, [firstname, hasFullName]);
   const googleLastnameError = useMemo(() => {
-    if (!lastname) return '';
+    if (!lastname || hasFullName) return '';
     return isValidRealname(lastname) ? '' : 'Use English letters for last name';
-  }, [lastname]);
+  }, [hasFullName, lastname]);
+  const isNameMissing = hasFullName
+    ? !isFullName(firstname)
+    : stringIsEmpty(firstname) || stringIsEmpty(lastname);
 
   const showToast = useToast();
   const eligibility = signupEmailEligibility({
-    userType, birthYear, birthMonth, guardianConsent
+    userType,
+    birthYear,
+    birthMonth,
+    guardianConsent
   });
-  const offerEmail = isOnFinalPage && isEmailVerified && eligibility !== 'hidden'
-    ? verifiedEmail
-    : '';
-  const [choice, setChoice] = useState<{ email: string; ageConfirmed: boolean } | null>(null);
+  const offerEmail =
+    isOnFinalPage && isEmailVerified && eligibility !== 'hidden'
+      ? verifiedEmail
+      : '';
+  const [choice, setChoice] = useState<{
+    email: string;
+    ageConfirmed: boolean;
+  } | null>(null);
   // Returning to a previous step or switching Google accounts resets both
   // choices. Matching the address also prevents a stale opt-in before effects run.
-  useEffect(() => { setChoice(null); }, [offerEmail]);
+  useEffect(() => {
+    setChoice(null);
+  }, [offerEmail]);
   const selected = Boolean(offerEmail && choice?.email === offerEmail);
-  const optIn = selected && (eligibility === 'eligible' || choice?.ageConfirmed === true);
+  const optIn =
+    selected && (eligibility === 'eligible' || choice?.ageConfirmed === true);
 
   const isGoogleFinishIncomplete = useMemo(() => {
     const isTeacherRequirementMet =
-      !stringIsEmpty(branchName) && !stringIsEmpty(classLabel);
+      !stringIsEmpty(branchName) &&
+      (workRole === 'staff' || !stringIsEmpty(classLabel));
     return (
       !isUsernameAvailable ||
       !isEmailVerified ||
-      stringIsEmpty(firstname) ||
-      stringIsEmpty(lastname) ||
+      isNameMissing ||
       Boolean(googleFirstnameError) ||
       Boolean(googleLastnameError) ||
       (userType === 'mentor' && !isTeacherRequirementMet)
@@ -225,23 +271,23 @@ export default function MainForm({
   }, [
     branchName,
     classLabel,
-    firstname,
+    isNameMissing,
     googleFirstnameError,
     googleLastnameError,
     isEmailVerified,
     isUsernameAvailable,
-    lastname,
-    userType
+    userType,
+    workRole
   ]);
 
   const isEmailAndNamePageIncomplete = useMemo(() => {
     const isTeacherRequirementMet =
-      !stringIsEmpty(branchName) && !stringIsEmpty(classLabel);
+      !stringIsEmpty(branchName) &&
+      (workRole === 'staff' || !stringIsEmpty(classLabel));
     return (
       hasEmailError ||
       hasNameError ||
-      stringIsEmpty(firstname) ||
-      stringIsEmpty(lastname) ||
+      isNameMissing ||
       stringIsEmpty(email) ||
       !isEmailVerified ||
       (userType === 'mentor' && !isTeacherRequirementMet)
@@ -250,12 +296,12 @@ export default function MainForm({
     branchName,
     classLabel,
     email,
-    firstname,
     hasEmailError,
     hasNameError,
     isEmailVerified,
-    lastname,
-    userType
+    isNameMissing,
+    userType,
+    workRole
   ]);
 
   const isPageIncomplete =
@@ -263,8 +309,7 @@ export default function MainForm({
     (displayedPage === 'username' && !isUsernameAvailable) ||
     (displayedPage === 'password' &&
       (stringIsEmpty(password) || password !== reenteredPassword)) ||
-    (displayedPage === 'name_and_email' &&
-      isEmailAndNamePageIncomplete);
+    (displayedPage === 'name_and_email' && isEmailAndNamePageIncomplete);
 
   return (
     <div className={stepClass} onKeyDown={handleEnter}>
@@ -281,18 +326,29 @@ export default function MainForm({
           <GoogleAuthButton
             mode="signin"
             showDivider={false}
-            caption="Fastest — sign up with your Google or school Google account (no password or email code needed)"
+            lang={hasFullName ? lang : undefined}
+            caption={
+              hasFullName
+                ? say(
+                    'Fastest: no password or email code needed',
+                    '가장 빠릅니다. 비밀번호와 인증번호가 필요 없습니다.'
+                  )
+                : 'Fastest — sign up with your Google or school Google account (no password or email code needed)'
+            }
             disabled={verifyingGoogle}
             onCredential={handleGoogleChooseSignup}
             onError={(msg) => setErrorMessage(msg)}
           />
           <div className={dividerClass} style={{ width: '100%' }}>
-            or
+            {say('or', '또는')}
           </div>
           <ChoiceRow
             icon="user"
-            title="Use a username & password"
-            description="You'll verify an email with a code"
+            title={say('Use a username & password', '아이디와 비밀번호로 가입')}
+            description={say(
+              "You'll verify an email with a code",
+              '이메일로 인증번호를 받습니다'
+            )}
             disabled={verifyingGoogle}
             onClick={() => {
               setErrorMessage('');
@@ -322,7 +378,7 @@ export default function MainForm({
           >
             <span style={{ minWidth: 0, overflowWrap: 'anywhere' }}>
               <Icon icon="check-circle" style={{ marginRight: '0.6rem' }} />
-              Google verified: <b>{verifiedEmail}</b>
+              {say('Google verified:', 'Google 확인됨:')} <b>{verifiedEmail}</b>
             </span>
             <button
               type="button"
@@ -335,7 +391,7 @@ export default function MainForm({
               }}
               className={linkButtonClass}
             >
-              Switch account
+              {say('Switch account', '다른 계정 사용')}
             </button>
           </div>
           <Username
@@ -345,41 +401,54 @@ export default function MainForm({
             onSetIsUsernameAvailable={onSetIsUsernameAvailable}
             onSetUsername={onSetUsername}
           />
-          <div className={fieldRowClass} style={{ marginTop: '1.8rem' }}>
-            <div>
-              <label htmlFor="signup-first-name">First name</label>
-              <Input
-                id="signup-first-name"
-                maxLength={30}
-                hasError={Boolean(googleFirstnameError)}
-                value={firstname}
-                placeholder="First name (English)"
-                onChange={(text) => onSetFirstname(text)}
+          {hasFullName && (
+            <div className={fullNameClass}>
+              <FullName
+                name={firstname}
+                hasError={!!firstname && !isFullName(firstname)}
+                onSetName={onSetFirstname}
               />
-              {googleFirstnameError && (
-                <p className={errorClass}>
-                  {googleFirstnameError}
-                </p>
+              {workRole === 'staff' && (
+                <BranchName
+                  branchName={branchName}
+                  onSetBranchName={onSetBranchName}
+                />
               )}
             </div>
-            <div>
-              <label htmlFor="signup-last-name">Last name</label>
-              <Input
-                id="signup-last-name"
-                maxLength={30}
-                hasError={Boolean(googleLastnameError)}
-                value={lastname}
-                placeholder="Last name (English)"
-                onChange={(text) => onSetLastname(text.trim())}
-              />
-              {googleLastnameError && (
-                <p className={errorClass}>
-                  {googleLastnameError}
-                </p>
-              )}
+          )}
+          {!hasFullName && (
+            <div className={fieldRowClass} style={{ marginTop: '1.8rem' }}>
+              <div>
+                <label htmlFor="signup-first-name">First name</label>
+                <Input
+                  id="signup-first-name"
+                  maxLength={30}
+                  hasError={Boolean(googleFirstnameError)}
+                  value={firstname}
+                  placeholder="First name (English)"
+                  onChange={(text) => onSetFirstname(text)}
+                />
+                {googleFirstnameError && (
+                  <p className={errorClass}>{googleFirstnameError}</p>
+                )}
+              </div>
+              <div>
+                <label htmlFor="signup-last-name">Last name</label>
+                <Input
+                  id="signup-last-name"
+                  maxLength={30}
+                  hasError={Boolean(googleLastnameError)}
+                  value={lastname}
+                  placeholder="Last name (English)"
+                  onChange={(text) => onSetLastname(text.trim())}
+                />
+                {googleLastnameError && (
+                  <p className={errorClass}>{googleLastnameError}</p>
+                )}
+              </div>
             </div>
-          </div>
-          {userType === 'mentor' && (
+          )}
+          {userType === 'mentor' && !hasFullName && (
             <div className={fieldRowClass} style={{ marginTop: '1.2rem' }}>
               <div>
                 <label htmlFor="signup-class-name">Class name</label>
@@ -403,12 +472,14 @@ export default function MainForm({
               </div>
             </div>
           )}
-          <FriendCodeField value={referralCode} onChange={setReferralCode} />
+          {!hasFullName && (
+            <FriendCodeField value={referralCode} onChange={setReferralCode} />
+          )}
         </div>
       )}
       {displayedPage === 'username' && (
         <Username
-            fullWidth
+          fullWidth
           username={username}
           isUsernameAvailable={isUsernameAvailable}
           onSetIsUsernameAvailable={onSetIsUsernameAvailable}
@@ -443,24 +514,31 @@ export default function MainForm({
             onSetHasNameError={onSetHasNameError}
             userType={userType}
           />
-          <FriendCodeField value={referralCode} onChange={setReferralCode} />
+          {!hasFullName && (
+            <FriendCodeField value={referralCode} onChange={setReferralCode} />
+          )}
         </>
       )}
       {offerEmail && (
-        <div className={css`
-          max-width: 48rem;
-          margin: 1.6rem auto 0;
-          padding: 0.4rem 1.4rem 0.8rem;
-          border-radius: 1.2rem;
-          background: #f4f8ff;
-          border: 1px solid #dce7fb;
-        `}>
+        <div
+          className={css`
+            max-width: 48rem;
+            margin: 1.6rem auto 0;
+            padding: 0.4rem 1.4rem 0.8rem;
+            border-radius: 1.2rem;
+            background: #f4f8ff;
+            border: 1px solid #dce7fb;
+          `}
+        >
           <TwinkleWorldChoice
+            lang={hasFullName ? lang : undefined}
             checked={selected}
             disabled={signingUp}
-            onChange={(checked) => setChoice(checked
-              ? { email: offerEmail, ageConfirmed: false }
-              : null)}
+            onChange={(checked) =>
+              setChoice(
+                checked ? { email: offerEmail, ageConfirmed: false } : null
+              )
+            }
           />
           {selected && eligibility === 'confirm' && (
             <TwinkleWorldChoice
@@ -468,7 +546,9 @@ export default function MainForm({
               checked={!!choice?.ageConfirmed}
               disabled={signingUp}
               hint={choice?.ageConfirmed ? undefined : twinkleWorldCopy().skip}
-              onChange={(ageConfirmed) => setChoice({ email: offerEmail, ageConfirmed })}
+              onChange={(ageConfirmed) =>
+                setChoice({ email: offerEmail, ageConfirmed })
+              }
             />
           )}
         </div>
@@ -481,23 +561,25 @@ export default function MainForm({
       {userType === 'mentor' &&
         displayedPage !== 'choose_method' &&
         displayedPage !== 'username' && (
-        <div style={{ marginTop: '2rem', textAlign: 'center' }}>
-          <button
-            type="button"
-            className={linkButtonClass}
-            onClick={onBackToSelection}
-          >
-            Actually, I'm not a teacher
-          </button>
-        </div>
-      )}
+          <div style={{ marginTop: '2rem', textAlign: 'center' }}>
+            <button
+              type="button"
+              className={linkButtonClass}
+              onClick={onBackToSelection}
+            >
+              {workRole === 'staff'
+                ? say("Actually, I'm not office staff", '사무직원이 아닙니다')
+                : "Actually, I'm not a teacher"}
+            </button>
+          </div>
+        )}
       {/* the same Back and Next as before, in the window's footer */}
       <ModalFooter>
         <BackButton onClick={handlePrevious} />
         {displayedPage === 'choose_method' && (
           <Button variant="ghost" color="theme" onClick={onShowLoginForm}>
-          I already have an account
-        </Button>
+            {say('I already have an account', '이미 계정이 있습니다')}
+          </Button>
         )}
         {displayedPage !== 'choose_method' && (
           <Button
@@ -506,7 +588,9 @@ export default function MainForm({
             onClick={handleNext}
           >
             <span>
-              {isOnFinalPage ? createMyAccountLabel : 'Next'}
+              {isOnFinalPage
+                ? say('Create my account!', '계정 만들기')
+                : say('Next', '다음')}
             </span>
             <Icon icon="chevron-right" />
           </Button>
@@ -526,17 +610,29 @@ export default function MainForm({
           givenName: result.givenName,
           familyName: result.familyName
         });
+        if (hasFullName) {
+          onSetFirstname(
+            firstname || joinName(result.givenName, result.familyName)
+          );
+          onSetLastname('');
+        }
         setDisplayedPage('google_finish');
       } else {
         setErrorMessage(
-          'Google sign-up could not be verified. You can sign up with username & password instead.'
+          say(
+            'Google sign-up could not be verified. You can sign up with username & password instead.',
+            GOOGLE_FAILED_KO
+          )
         );
       }
     } catch (error: any) {
       setErrorMessage(
-        getErrorMessage(
-          error,
-          'Google sign-up failed. If your school blocks Google sign-in, use username & password instead.'
+        say(
+          getErrorMessage(
+            error,
+            'Google sign-up failed. If your school blocks Google sign-in, use username & password instead.'
+          ),
+          GOOGLE_FAILED_KO
         )
       );
     } finally {
@@ -605,7 +701,7 @@ export default function MainForm({
         lastname: lastname.trim(),
         username,
         branchName: (branchName || '').trim(),
-        className: (classLabel || '').trim(),
+        className: workRole === 'staff' ? '' : (classLabel || '').trim(),
         email,
         verifiedEmail,
         twinkleWorldOptIn: optIn,
@@ -620,7 +716,10 @@ export default function MainForm({
         guardianConsent,
         referralBuildId: getReferralBuildId(),
         userType,
-        ...(cleanReferralCode ? { referralCode: cleanReferralCode } : {}),
+        workRole,
+        ...(cleanReferralCode && !hasFullName
+          ? { referralCode: cleanReferralCode }
+          : {}),
         ...(latestAttribution?.token
           ? { ambassadorToken: latestAttribution.token }
           : {})
@@ -630,15 +729,18 @@ export default function MainForm({
       else clearGuardianConsent();
       clearAppReferral();
       clearAmbassadorAttribution();
+      // their page opens in the language they signed up in
+      if (audience === 'parent') saveParentLang(lang);
       const { twinkleWorld, ...account } = data;
       onSignup(account);
       onSetUserState({ userId: account.id, newState: account });
       if (optIn) {
-        const copy = twinkleWorldCopy();
+        const copy = twinkleWorldCopy(hasFullName ? lang : undefined);
         showToast({
-          message: twinkleWorld?.subscribed === true
-            ? copy.status(true, twinkleWorld.changedAt)
-            : copy.check,
+          message:
+            twinkleWorld?.subscribed === true
+              ? copy.status(true, twinkleWorld.changedAt)
+              : copy.check,
           duration: 6500,
           linkTo: '/settings'
         });
@@ -659,9 +761,21 @@ export default function MainForm({
           : error?.message ||
             error?.response?.data ||
             'An unexpected error occurred';
-      setErrorMessage(msg.trim());
+      setErrorMessage(
+        say(
+          msg.trim(),
+          '계정을 만들지 못했습니다. 아이디와 이메일을 확인하신 뒤 다시 시도해 주세요.'
+        )
+      );
     } finally {
       setSigningUp(false);
     }
   }
 }
+
+const fullNameClass = css`
+  display: flex;
+  flex-direction: column;
+  gap: calc(14 * var(--px));
+  margin-top: calc(18 * var(--px));
+`;

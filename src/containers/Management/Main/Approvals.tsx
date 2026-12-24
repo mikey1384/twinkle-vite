@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { parseTeacherRequest } from '~/helpers/teacherRequest';
 import { Link, useSearchParams } from 'react-router-dom';
 import ErrorBoundary from '~/components/ErrorBoundary';
 import SectionPanel from '~/components/SectionPanel';
@@ -179,8 +180,12 @@ export default function Approvals({ canManage }: { canManage: boolean }) {
                 let displayedItemContent = item.content;
                 let guardianItem: ParsedGuardianItem | null = null;
                 if (item.type === 'mentor') {
-                  const itemData = JSON.parse(item.content);
-                  displayedItemContent = `${itemData.className}, ${itemData.branchName}`;
+                  const request = parseTeacherRequest(item.content);
+                  if (request) {
+                    displayedItemContent = request.isStaff
+                      ? `Office staff, ${request.branchName}`
+                      : `${request.className}, ${request.branchName}`;
+                  }
                 }
                 if (item.type === 'domainGuardian') {
                   const itemData = parseGuardianItem(item.content);
