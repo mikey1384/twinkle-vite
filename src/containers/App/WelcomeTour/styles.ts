@@ -1,3 +1,4 @@
+import { Z_INDEX } from '~/constants/zIndex';
 import { css, keyframes } from '@emotion/css';
 import { mobileMaxWidth } from '~/constants/css';
 import { APP_SHELL_FIXED_BOTTOM_OFFSET_STYLE } from '~/constants/appShell';
@@ -25,6 +26,15 @@ const MUTED = '#b3bcdf';
 const LINE = 'rgba(255, 255, 255, 0.12)';
 // above the page and its floating buttons, below the mobile nav and modals
 export const WELCOME_Z = 90000;
+// On a phone held sideways the Grammarbles page covers the whole screen, bars
+// and all; its own tour goes above it, still below modals.
+const overGrammarbles = (above: number) => `
+  @media (max-height: 520px) and (orientation: landscape) {
+    body:has([data-welcome-tour='grammarbles']) & {
+      z-index: ${Z_INDEX.fullscreenActivity + above};
+    }
+  }
+`;
 
 export const slideUp = keyframes`
   from { opacity: 0; transform: translateY(36px); }
@@ -42,6 +52,7 @@ const pulse = keyframes`
 export const bottomDockClass = css`
   position: fixed;
   z-index: ${WELCOME_Z};
+  ${overGrammarbles(2)}
   left: 50%;
   bottom: 2.4rem;
   transform: translateX(-50%);
@@ -253,6 +264,7 @@ export const closeClass = css`
 export const tourDockClass = css`
   position: fixed;
   z-index: ${WELCOME_Z};
+  ${overGrammarbles(2)}
   right: 2.4rem;
   bottom: 2.4rem;
   width: 44rem;
@@ -262,10 +274,14 @@ export const tourDockClass = css`
     right: auto;
     left: 2.4rem;
   }
-  &[data-panel='top'] {
+  &[data-panel^='top'] {
     /* below the site header, with room for the guide's head */
     top: 6rem;
     bottom: auto;
+  }
+  &[data-panel='top-left'] {
+    right: auto;
+    left: 2.4rem;
   }
   @media (max-width: ${mobileMaxWidth}) {
     left: 1rem;
@@ -273,8 +289,12 @@ export const tourDockClass = css`
     width: auto;
     max-width: none;
     bottom: calc(${APP_SHELL_FIXED_BOTTOM_OFFSET_STYLE} + 0.8rem);
-    &[data-panel='top'] {
+    &[data-panel^='top'] {
       top: 1rem;
+    }
+    &[data-panel='top-left'] {
+      left: 1rem;
+      right: 1rem;
     }
     &[data-beside-dock='true'] {
       left: 1rem;
@@ -610,6 +630,7 @@ export const skipButtonClass = css`
 export const spotlightClass = css`
   position: fixed;
   z-index: ${WELCOME_Z - 1};
+  ${overGrammarbles(1)}
   pointer-events: none;
   border-radius: 1.2rem;
   box-shadow: 0 0 0 3px var(--guide), 0 0 0 9999px rgba(6, 9, 26, 0.42);

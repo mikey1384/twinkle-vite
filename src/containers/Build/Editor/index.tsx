@@ -28,6 +28,7 @@ import Button from '~/components/Button';
 import { scanBuildSecret } from '~/helpers/buildSecretScan';
 import AppSecretsSheet from './AppSecretsSheet';
 import { BUILT_IN_AI_PROMPT, DraftSecretNotice } from './ChatPanel/SecretNotice';
+import { pageClass } from './studioFrame';
 import Header from './Header';
 import VersionStartPanel from './VersionStartPanel';
 import ForkHistoryModal from '~/components/Modals/BuildForkHistoryModal';
@@ -99,8 +100,7 @@ import DeleteModal from '../DeleteModal';
 import ConfirmModal from '~/components/Modals/ConfirmModal';
 import PreviewSavedVersionPill from '../Runtime/PreviewSavedVersionPill';
 import { useBuildTeamLeave } from './useBuildTeamLeave';
-import { css } from '@emotion/css';
-import { Color, mobileMaxWidth } from '~/constants/css';
+import { Color } from '~/constants/css';
 import {
   getBuildDisplayTitle,
   isBuildContributionFork
@@ -163,17 +163,6 @@ interface BranchMainUpdateState {
   loading: boolean;
   error: string;
 }
-
-const pageClass = css`
-  display: grid;
-  grid-template-rows: auto 1fr;
-  height: 100%;
-  overflow: hidden;
-  background: var(--page-bg);
-  @media (max-width: ${mobileMaxWidth}) {
-    height: calc(100% - var(--mobile-nav-total-height, 7rem));
-  }
-`;
 
 export default function BuildEditor({
   build,

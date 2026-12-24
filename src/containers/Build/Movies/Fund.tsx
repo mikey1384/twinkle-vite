@@ -1,18 +1,23 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { css } from '@emotion/css';
-import { useMovies, type FundingAction, type ProductionFund } from './api';
+import { AddShots } from './Battery';
+import {
+  useMovies,
+  type FundingAction,
+  type ProductionFund
+} from './api';
+import { shotCount, shotsIn } from './shots';
 import { page, panel } from './styles';
 
 const usd = (cents: number) =>
   (cents / 100).toLocaleString('en-US', { style: 'currency', currency: 'USD' });
-const energy = (units: number) => units.toLocaleString() + ' Energy';
 const kinds = {
-  battery: 'Battery contributed',
+  battery: 'Battery added',
   sponsor: 'Test sponsorship',
-  reserve: 'Reserved for a take',
-  release: 'Reservation released',
-  spend: 'Take completed',
+  reserve: 'Shot started filming',
+  release: 'Battery came back',
+  spend: 'Take finished',
   refund: 'Sponsorship reversed'
 };
 
@@ -34,24 +39,14 @@ export default function Fund({
   const [cycle, reload] = useState(0);
   const [error, fail] = useState('');
   const [notice, say] = useState('');
-  const [goal, setGoal] = useState('');
   const [amount, choose] = useState(500);
   const [credit, setCredit] = useState(false);
-  const [units, setUnits] = useState('');
-  const [confirm, setConfirm] = useState(false);
   const active = useRef(false);
   const readSerial = useRef(0);
   const redirectTimer = useRef<number | undefined>(undefined);
   const pending = useRef(false);
-  const raised = data?.raisedUnits || 0;
-  const target = data?.goalCents || 0;
-  const open = target > 0;
-  const contribution = Number(units);
-  const goalCents = Math.round(Number(goal) * 100);
-  const validContribution =
-    Number.isSafeInteger(contribution) &&
-    contribution >= 10000 &&
-    contribution % 10000 === 0;
+  const open = Boolean(data?.goalCents);
+  const shotUnits = data?.shotUnits;
   useEffect(() => {
     active.current = true;
     function onShow(event: PageTransitionEvent) {
@@ -109,7 +104,7 @@ export default function Fund({
       )}
       <div className={panel + ' ' + design}>
         <div className="line">
-          <strong>Production fund</strong>
+          <strong>Movie Battery</strong>
           <button
             className="tool"
             disabled={busy}
@@ -141,9 +136,6 @@ export default function Fund({
               disabled={busy}
               onClick={() => {
                 setRetry(undefined);
-                setGoal('');
-                setUnits('');
-                setConfirm(false);
                 setCredit(false);
                 say(
                   'Retry dismissed. Check fund activity before starting another request.'
@@ -155,160 +147,58 @@ export default function Fund({
             </button>
           </div>
         )}
-        {!data && !error && <p>Loading production fund…</p>}
+        {!data && !error && <p>Loading…</p>}
         {data && (
           <>
             <div className="total">
               <h1>{data.title}</h1>
-              <div className="line">
-                <strong>{usd(raised / 10000)} raised</strong>
-                <span>{open ? 'Goal · ' + usd(target) : 'Funding closed'}</span>
-              </div>
-              {open && (
-                <progress
-                  aria-label="Production funding"
-                  max={target * 10000}
-                  value={Math.min(raised, target * 10000)}
-                />
+              {shotUnits && (
+                <strong>
+                  {shotCount(shotsIn(data.batteryUnits, shotUnits))} chipped in
+                </strong>
               )}
-              <div className="line">
-                <span>Pooled Battery · {usd(data.batteryUnits / 10000)}</span>
-                {(data.sponsorUnits > 0 || data.canSponsor) && (
-                  <span>Test sponsors · {usd(data.sponsorUnits / 10000)}</span>
-                )}
-              </div>
-            </div>
-            {data.team && (
-              <div className="stats">
-                <div>
-                  For new takes<strong>{energy(data.spendableUnits)}</strong>
-                </div>
-                <div>
-                  Reserved<strong>{energy(data.heldUnits)}</strong>
-                </div>
-                <div>
-                  Spent<strong>{energy(data.spentUnits)}</strong>
-                </div>
-              </div>
-            )}
-            {!demo && data.team && data.sponsorUnits > 0 && (
               <p>
-                Test credits count toward the goal. Only pooled Battery pays for
-                takes.
+                {data.team && shotUnits
+                  ? shotCount(shotsIn(data.spendableUnits, shotUnits)) + ' left'
+                  : open
+                    ? 'Help make this movie.'
+                    : 'Not taking Battery right now.'}
               </p>
-            )}
-            {data.canManage && (
-              <details open={!open}>
-                <summary>
-                  {open
-                    ? 'Manage goal and share link'
-                    : 'Open this movie for funding'}
-                </summary>
-                <p>
-                  Eligible Twinkle members with this link can see the title,
-                  totals, and contribute Battery. The cut and Team Chat stay
-                  private. Funding can exceed the goal.
-                </p>
-                <label>
-                  Goal in USD ($5–$1,000)
-                  <input
-                    type="number"
-                    step="0.01"
-                    min={5}
-                    max={1000}
-                    placeholder={String(target / 100 || 25)}
-                    value={goal}
-                    onChange={(e) => setGoal(e.target.value)}
-                  />
-                </label>
-                <div className="line">
-                  <button
-                    className="tool primary"
-                    disabled={
-                      busy ||
-                      !!retry ||
-                      !/^\d+(\.\d{1,2})?$/.test(goal) ||
-                      goalCents < 500 ||
-                      goalCents > 100000
-                    }
-                    onClick={() => submit({ goalCents })}
-                  >
-                    {open ? 'Update goal' : 'Open funding'}
-                  </button>
-                  {open && (
-                    <>
-                      <button className="tool" onClick={copy}>
-                        Copy funding link
-                      </button>
-                      <button
-                        className="tool"
-                        disabled={busy || !!retry}
-                        onClick={() => submit({ goalCents: 0 })}
-                      >
-                        Pause funding
-                      </button>
-                    </>
-                  )}
-                </div>
-                {open && (
-                  <p>
-                    Pausing stops new contributions. The movie keeps existing
-                    credits.
-                  </p>
-                )}
-              </details>
-            )}
-            {open && data.canContribute && (
+            </div>
+            {data.canContribute && shotUnits && (
               <article>
-                <h2>Contribute Battery</h2>
+                <h2>Add Battery</h2>
                 <p>
-                  This Energy stays with this movie to pay for approved takes.
-                  Contributions are permanent. Unused Energy expires if the
-                  movie is deleted.
+                  Your Battery films new shots for this movie. It stays with the
+                  movie and can’t be taken back.
                 </p>
-                <label>
-                  Energy in steps of 10,000
-                  <input
-                    type="number"
-                    step={10000}
-                    min={10000}
-                    placeholder="100000"
-                    value={units}
-                    disabled={busy || !!retry}
-                    onChange={(e) => {
-                      setUnits(e.target.value);
-                      setConfirm(false);
-                    }}
-                  />
-                </label>
-                <div className="line">
-                  {confirm && (
-                    <button
-                      className="tool"
-                      disabled={busy}
-                      onClick={() => setConfirm(false)}
-                    >
-                      Cancel
-                    </button>
-                  )}
-                  <button
-                    className="tool primary"
-                    disabled={busy || !!retry || !validContribution}
-                    onClick={() =>
-                      confirm
-                        ? submit({
-                            requestId: crypto.randomUUID(),
-                            units: contribution
-                          })
-                        : setConfirm(true)
-                    }
-                  >
-                    {confirm
-                      ? 'Confirm ' + energy(contribution)
-                      : 'Review contribution'}
-                  </button>
-                </div>
+                <AddShots
+                  shotUnits={shotUnits}
+                  perDay={data.dayUnits}
+                  remaining={data.remainingUnits}
+                  busy={busy || !!retry}
+                  add={(n) =>
+                    submit({
+                      requestId: crypto.randomUUID(),
+                      units: n * shotUnits
+                    })
+                  }
+                />
               </article>
+            )}
+            {data.canManage && open && (
+              <div className="line">
+                <button className="tool" onClick={copy}>
+                  Copy link for friends
+                </button>
+                <button
+                  className="tool"
+                  disabled={busy || !!retry}
+                  onClick={() => submit({ goalCents: 0 })}
+                >
+                  Turn off the link
+                </button>
+              </div>
             )}
             {open && data.canSponsor && (
               <article>
@@ -363,7 +253,7 @@ export default function Fund({
                 </p>
               </div>
             )}
-            <h2>{data.team ? 'Fund activity' : 'My contributions'}</h2>
+            <h2>{data.team ? 'Activity' : 'What I added'}</h2>
             {data.history
               .filter((r) => data.team || r.mine)
               .map((r) => (
@@ -378,7 +268,9 @@ export default function Fund({
                   <strong>
                     {r.kind === 'sponsor' || r.kind === 'refund'
                       ? usd(r.units / 10000)
-                      : energy(r.units)}
+                      : shotUnits
+                        ? shotCount(Math.round((r.units / shotUnits) * 10) / 10)
+                        : ''}
                   </strong>
                 </div>
               ))}
@@ -396,7 +288,7 @@ export default function Fund({
       await navigator.clipboard.writeText(
         demo ? location.href : location.origin + '/build/movies/' + id + '/fund'
       );
-      say('Funding link copied.');
+      say('Link copied.');
     } catch {
       say('Share this page’s address with friends or supporters.');
     }
@@ -440,14 +332,11 @@ export default function Fund({
       }
       setRetry(undefined);
       setData(result);
-      setGoal('');
-      setUnits('');
-      setConfirm(false);
       say(
         'goalCents' in action
-          ? 'Funding updated.'
+          ? 'Link turned off.'
           : 'units' in action
-            ? 'Battery contributed.'
+            ? 'Battery added. Thank you!'
             : 'Test sponsorship recorded.'
       );
     } catch (err: any) {
@@ -511,63 +400,24 @@ const design = css`
     padding: 2.2rem;
     border-radius: 1.6rem;
   }
-  .total .line {
-    justify-content: space-between;
-  }
-  progress {
-    appearance: none;
-    display: block;
-    width: 100%;
-    height: 1rem;
-    margin: 1.4rem 0;
-    border: 0;
-    border-radius: 1rem;
-    overflow: hidden;
-    background: #435978;
-    accent-color: #8ff9d8;
-  }
-  progress::-webkit-progress-bar {
-    background: #435978;
-  }
-  progress::-webkit-progress-value {
-    background: #8ff9d8;
-  }
-  .stats,
   .choices {
     display: flex;
     gap: 0.75rem;
     flex-wrap: wrap;
   }
-  .stats div {
-    flex: 1;
-    min-width: 11rem;
-    padding: 1rem;
-    border: 1px solid #cad5e2;
-    border-radius: 1rem;
+  small {
+    display: block;
   }
-  .stats strong,
   small {
     display: block;
   }
   small {
     font-size: 1.2rem;
   }
-  article,
-  details[open] {
+  article {
     display: grid;
     gap: 1.4rem;
     padding: 1.6rem;
-  }
-  details[open] {
-    border: 1px solid #cad5e2;
-    border-radius: 1rem;
-  }
-  details[open] > * + * {
-    margin-top: 1rem;
-  }
-  summary {
-    cursor: pointer;
-    font-weight: 700;
   }
   .line.record {
     justify-content: space-between;

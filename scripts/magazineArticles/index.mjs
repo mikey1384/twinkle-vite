@@ -4,11 +4,12 @@
 // file before any rewrite, so they need no routing. Adding a story means
 // adding it here and to src/containers/Magazine/articles.ts.
 import alzebra from './alzebra.mjs';
+import grammarbles from './grammarbles.mjs';
 import wordBattle from './word-battle.mjs';
 import { art, css, esc, json, picture } from './page.mjs';
 
 export const SITE = 'https://www.twin-kle.com';
-export const articles = [alzebra, wordBattle];
+export const articles = [alzebra, wordBattle, grammarbles];
 const languages = ['en', 'ko'];
 const names = { en: 'Twinkle World', ko: '트윈클 월드' };
 export function articlePath({ issue, slug }, language) {
