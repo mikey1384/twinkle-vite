@@ -20,9 +20,10 @@ export const card = css`
 export const startLabel = css`
   flex-shrink: 0;
   padding: 0.8rem 1.8rem;
-  border-radius: 8px;
-  background: #1c7a30;
-  color: #fff;
+  border-radius: 12px;
+  background: var(--tw-accent, #418ceb);
+  box-shadow: 0 2px 0 var(--tw-accent-lip, #2563b8);
+  color: var(--tw-accent-fg, #fff);
   font-size: 1.6rem;
   font-weight: bold;
 `;

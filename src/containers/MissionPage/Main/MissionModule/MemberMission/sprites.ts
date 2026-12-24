@@ -16,7 +16,9 @@ export const PALETTE: Record<string, string> = {
   m: '#2c9a4a',
   s: '#c9d3e6',
   t: '#7d89a8',
-  v: '#9a6bff'
+  v: '#9a6bff',
+  h: '#8a4b1f',
+  i: '#b96f30'
 };
 
 export const STAR = ['   yy   ', '   yy   ', 'yyyyyyyy', ' yyyyyy ', '  yyyy  ', ' yyyyyy ', ' yy  yy ', 'yy    yy'];
@@ -105,6 +107,46 @@ const cup = (eye: string, mouth: string, gem: string) => [
 ];
 
 export const BUDDIES: Record<string, PixelBuddy> = {
+  // the reward at the end of a mission
+  chest: {
+    title: 'TREASURE!',
+    a: [
+      '                ',
+      '                ',
+      '  kkkkkkkkkkkk  ',
+      ' kiiyiiiiiiyiik ',
+      'kiiiyiiiiiiyiiik',
+      'khhhyhhhhhhyhhhk',
+      'kyyyyyyyyyyyyyyk',
+      'kkkkkkkyykkkkkkk',
+      'khhhyhhyyhhyhhhk',
+      'khkkkhhkkhhkkkhk',
+      'khhhyhhhhhhyhhhk',
+      'kpphyhhkkhhyhppk',
+      'khhhyhhhhhhyhhhk',
+      'khhhyhhhhhhyhhhk',
+      'kyyyyyyyyyyyyyyk',
+      'kkkkkkkkkkkkkkkk'
+    ],
+    b: [
+      ' kkkkkkkkkkkkkk ',
+      'kiiiyiiiiiiyiiik',
+      'khhhyhhhhhhyhhhk',
+      'kyyyyyyyyyyyyyyk',
+      'kkkkkkkkkkkkkkkk',
+      'kkkkkkyykkkkkkkk',
+      'kkkyywyyyykyykkk',
+      'kkyyyyywyyyyywyk',
+      'kyywyyyyyyywyyyk',
+      'kyyyyyyyyyyyyyyk',
+      'kkkkkkkkkkkkkkkk',
+      'khwkyhhhhhhywkhk',
+      'khkkyhhhhhhykkhk',
+      'kpphyhkrrkhyhppk',
+      'kyyyyyyyyyyyyyyk',
+      'kkkkkkkkkkkkkkkk'
+    ]
+  },
   type: { title: 'PRINTED!', a: press('t', 'tttt', ' '), b: press('k', 'krrk', 'w') },
   picture: { title: 'GOT IT!', a: camera('t', 'stttts', ' '), b: camera('k', 'skrrks', 'y') },
   safe: { title: 'SAFE!', a: guard('t', 'wttw', 'd'), b: guard('k', 'krrk', 'r') },

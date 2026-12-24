@@ -34,6 +34,16 @@ export const TUNES: Record<string, Tune> = {
     lead: [[79, 0, 1], [78, 1, 0.5], [76, 1.5, 0.5], [78, 2, 1], [81, 3, 0.5], [79, 3.5, 2]],
     bass: [[43, 0, 1], [48, 1, 1], [50, 2, 1.5], [43, 3.5, 2]]
   },
+  // a bouncy one: held notes against quick ones, then a run up to the top
+  chest: {
+    bpm: 144,
+    lead: [
+      [86, 0, 0.5], [84, 0.5, 0.25], [86, 0.75, 1.25], [83, 2, 0.5], [84, 2.5, 0.5], [86, 3, 1],
+      [88, 4, 0.5], [86, 4.5, 0.25], [88, 4.75, 1.25], [86, 6, 0.5], [88, 6.5, 0.5], [90, 7, 0.5], [91, 7.5, 3]
+    ],
+    second: [[83, 0.75, 1.25], [81, 3, 1], [84, 4.75, 1.25], [83, 7.5, 3]],
+    bass: [[43, 0, 1.5], [47, 1.5, 0.5], [48, 2, 1], [50, 3, 1], [48, 4, 1.5], [47, 5.5, 0.5], [50, 6, 1.5], [43, 7.5, 3]]
+  },
   final: {
     bpm: 152,
     lead: [
@@ -54,7 +64,11 @@ export function playSceneSound(page: string, { boom, letters, calm }: { boom: nu
     if (!audio) return stop;
     const ctx = audio.ctx as AudioContext;
     const play = () => {
-      if (!gone) stop = schedule(ctx, audio.out, page, { boom, letters, calm });
+      try {
+        if (!gone) stop = schedule(ctx, audio.out, page, { boom, letters, calm });
+      } catch {
+        // decoration only
+      }
     };
     if (ctx.state === 'running') play();
     else {
@@ -100,20 +114,22 @@ export function schedule(
   let song = 0;
   if (!calm) {
     // each letter pops as it lands
-    for (let n = 0; n < letters; n++) {
-      if (page === 'type') playWhoosh(0.1, 0.035, 0.3 + n * 0.09, 3200, 1400);
+    for (let n = 0; n < letters && page !== 'chest'; n++) {
+      if (page === 'type') playWhoosh(0.1, 0.035, 0.3 + n * 0.09, 3200, 1400, mix);
       else voice('square', 72 + (n % 10), 0.25 + n * 0.045, 0.05, 0.022);
     }
     // the shaking builds up
     voice('triangle', 45, 0.6, boom - 0.6, 0.1, 69);
-    if (page === 'safe') [0.75, 1.0].forEach((at) => playThump(0.45, at));
-    if (page === 'picture') [0, 0.09].forEach((later) => playWhoosh(0.3, 0.05, boom - 0.12 + later, 4200, 1800));
+    if (page === 'safe') [0.75, 1.0].forEach((at) => playThump(0.45, at, mix));
+    if (page === 'picture') [0, 0.09].forEach((later) => playWhoosh(0.3, 0.05, boom - 0.12 + later, 4200, 1800, mix));
+    // coins pouring out
+    if (page === 'chest') for (let n = 0; n < 16; n++) playNote(91 + [0, 5, 2, 7][n % 4], { at: boom + 0.1 + n * 0.1, instrument: 'glock', out: mix, level: 0.035 });
     // awake!
-    playThump(0.8, boom);
-    playWhoosh(0.16, 0.45, boom, 3000, 400);
-    if (page === 'copy') [0.2, 0.36, 0.52].forEach((later) => playWhoosh(0.09, 0.12, boom + later, 900, 2600));
+    playThump(0.8, boom, mix);
+    playWhoosh(0.16, 0.45, boom, 3000, 400, mix);
+    if (page === 'copy') [0.2, 0.36, 0.52].forEach((later) => playWhoosh(0.09, 0.12, boom + later, 900, 2600, mix));
     // its name drops in
-    playThump(0.35, boom + 0.7);
+    playThump(0.35, boom + 0.7, mix);
     song = boom + 0.12;
   }
   const { bpm, lead, second = [], bass } = TUNES[page] || TUNES.type;
@@ -122,9 +138,12 @@ export function schedule(
   second.forEach(([midi, at, long]) => voice('square', midi, song + at * beat, long * beat * 0.92, 0.026));
   bass.forEach(([midi, at, long]) => voice('triangle', midi, song + at * beat, long * beat * 0.92, 0.12));
   const [last, lastAt] = lead[lead.length - 1];
-  playNote(last + 12, { at: song + lastAt * beat, instrument: 'glock', level: 0.06 });
-  if (page === 'final' && !calm) [0, 2, 4, 5, 7].forEach((up, n) => playNote(84 + up, { at: song + (lastAt + 0.5) * beat + n * 0.07, instrument: 'glock', level: 0.04 }));
+  playNote(last + 12, { at: song + lastAt * beat, instrument: 'glock', out: mix, level: 0.06 });
+  if (page === 'final' && !calm) [0, 2, 4, 5, 7].forEach((up, n) => playNote(84 + up, { at: song + (lastAt + 0.5) * beat + n * 0.07, instrument: 'glock', out: mix, level: 0.04 }));
+  // let go of it once everything has rung out
+  const done = window.setTimeout(() => mix.disconnect(), 12000);
   return () => {
+    window.clearTimeout(done);
     try {
       mix.gain.setTargetAtTime(0, ctx.currentTime, 0.03);
       window.setTimeout(() => mix.disconnect(), 300);

@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { css } from '@emotion/css';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import ErrorBoundary from '~/components/ErrorBoundary';
 import Loading from '~/components/Loading';
 import { mobileMaxWidth } from '~/constants/css';
@@ -16,8 +16,12 @@ import doneArt from '~/assets/missions/ch-xp.webp';
 import ChapterPath from './ChapterPath';
 import { missionArtPosition } from './ComicPanel';
 import NextUp from './NextUp';
-import { MissionCard, MissionRow } from './MissionCard';
+import MissionRow from './MissionRow';
+import MissionStop from './MissionStop';
 import { INK, SOFT, heading } from './styles';
+
+// the missions this page last showed as done, so a new check lands once
+const seen: { userId: number; done: number[] } = { userId: 0, done: [] };
 
 export default function Main({
   currentMissionId,
@@ -36,6 +40,8 @@ export default function Main({
 }) {
   useMissionTitleFont();
   const navigate = useNavigate();
+  // coming from the chest of a mission they just finished
+  const justFinished = Number(useLocation().state?.finished) || 0;
   const listRef = useRef<HTMLDivElement | null>(null);
   const pageVisible = useViewContext((v) => v.state.pageVisible);
   const onOpenSigninModal = useAppContext(
@@ -54,21 +60,17 @@ export default function Main({
   // admins also get the hidden ones, kept apart from what members see
   const shown = all.filter((mission) => Number(mission.isHidden) !== 1);
   const hidden = all.filter((mission) => Number(mission.isHidden) === 1);
-  const finished = shown.filter(isPassed);
   // a chapter added after they finished Explore brings it back up
   const moreToExplore = !!explore?.chapters.some((one) => !one.completed);
-  const left = shown.filter(
-    (mission) =>
-      !isPassed(mission) ||
-      (mission.missionType === 'explore' && moreToExplore)
-  );
+  const isDone = (mission: any) =>
+    isPassed(mission) && !(mission.missionType === 'explore' && moreToExplore);
+  const finished = shown.filter(isDone);
+  const left = shown.filter((mission) => !isDone(mission));
   const exploreShown = shown.some(
     (mission) => mission.missionType === 'explore'
   );
-  const next =
-    left.find((mission) => mission.missionType === 'explore') ||
-    left.find((mission) => mission.id === currentMissionId) ||
-    left[0];
+  // the one they are in the middle of, or the first one not done yet
+  const next = left.find((mission) => mission.id === currentMissionId) || left[0];
   const exploring = next?.missionType === 'explore';
 
   useEffect(() => {
@@ -86,6 +88,20 @@ export default function Main({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [userId, exploreShown, pageVisible]);
 
+  const doneIds = finished.map((mission) => mission.id);
+  const doneKey = doneIds.join();
+  const [fresh, setFresh] = useState<number[]>([]);
+  useEffect(() => {
+    if (!userId || !shown.length) return;
+    if (seen.userId === userId) {
+      const added = doneIds.filter((id) => !seen.done.includes(id));
+      if (added.length) setFresh(added);
+    }
+    seen.userId = userId;
+    seen.done = doneIds;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [doneKey, userId, shown.length]);
+
   useScrollAnchorRestoration({
     anchorKey: 'missions',
     containerRef: listRef,
@@ -102,8 +118,6 @@ export default function Main({
       .filter((one) => one.startedAt && !one.completed && !one.blocked)
       .sort((a, b) => b.activeAt - a.activeAt)[0] ||
     chapters.find((one) => !one.completed && !one.blocked);
-  const finishedRows = finished.filter((mission) => !left.includes(mission));
-  const others = left.filter((mission) => mission !== next);
 
   return (
     <ErrorBoundary componentPath="Mission/Main">
@@ -143,61 +157,31 @@ export default function Main({
           </h1>
           {!!userId && (
             <span style={{ fontSize: '1.5rem', fontWeight: 600, color: SOFT }}>
-              {finished.length} of {shown.length} finished
+              {finished.length} of {shown.length} missions done
             </span>
           )}
         </div>
-        {renderNext()}
-        {exploring && explore && (
-          <ChapterPath
-            explore={explore}
-            nextKey={chapter?.key || ''}
-            userId={userId}
-            onOpen={(key) => navigate('/missions/explore', { state: { chapter: key } })}
-          />
-        )}
-        {others.length > 0 && (
-          <>
-            <h2 className={heading}>More missions</h2>
-            <div
-              className={css`
-                display: grid;
-                grid-template-columns: repeat(2, minmax(0, 1fr));
-                gap: 2rem;
-                @media (max-width: ${mobileMaxWidth}) {
-                  grid-template-columns: minmax(0, 1fr);
-                  gap: 1rem;
-                }
-              `}
+        {!next && <div style={{ marginBottom: '2.4rem' }}>{renderNext()}</div>}
+        <ol style={{ margin: 0, padding: 0, listStyle: 'none' }}>
+          {shown.map((mission, index) => (
+            <MissionStop
+              key={mission.id}
+              mission={mission}
+              number={index + 1}
+              state={isDone(mission) ? 'done' : mission === next ? 'now' : 'later'}
+              note={isDone(mission) ? finishedNote(mission) : statusOf(mission)}
+              isLast={index === shown.length - 1}
+              isFresh={fresh.includes(mission.id) || mission.id === justFinished}
+              onOpen={() =>
+                isDone(mission) && mission.missionType === 'system-prompt'
+                  ? navigate('/missions/system-prompt/workshop')
+                  : open(mission)
+              }
             >
-              {others.map((mission) => (
-                <MissionCard
-                  key={mission.id}
-                  mission={mission}
-                  status={statusOf(mission)}
-                  onOpen={() => open(mission)}
-                />
-              ))}
-            </div>
-          </>
-        )}
-        {finishedRows.length > 0 && (
-          <>
-            <h2 className={heading}>Finished</h2>
-            {finishedRows.map((mission) => (
-              <MissionRow
-                key={mission.id}
-                mission={mission}
-                note={finishedNote(mission)}
-                onOpen={() =>
-                  mission.missionType === 'system-prompt'
-                    ? navigate('/missions/system-prompt/workshop')
-                    : open(mission)
-                }
-              />
-            ))}
-          </>
-        )}
+              {mission === next && renderNext()}
+            </MissionStop>
+          ))}
+        </ol>
         {hidden.length > 0 && (
           <>
             <h2 className={heading}>Hidden (only admins see these)</h2>
@@ -237,6 +221,14 @@ export default function Main({
     ]
       .filter(Boolean)
       .join(' and ');
+    const footer = exploring && explore && (
+      <ChapterPath
+        explore={explore}
+        nextKey={chapter?.key || ''}
+        userId={userId}
+        onOpen={(key) => navigate('/missions/explore', { state: { chapter: key } })}
+      />
+    );
     if (exploring && begun) {
       if (!chapter) {
         return (
@@ -246,22 +238,18 @@ export default function Main({
             name={next.title}
             line="Every chapter is done."
             button="Finish the mission"
+            footer={footer}
             onGo={() => open(next)}
           />
         );
       }
-      const { opens, intro = '' } = chapter;
-      const opensSomething =
-        !!opens &&
-        !!chapter.feature &&
-        explore!.lockedFeatures.includes(chapter.feature);
       return (
         <NextUp
           art={exploreArt(chapter.key)}
-          name={chapter.title}
-          line={opensSomething ? `Opens: ${opens}` : intro}
-          detail={`Explore Twinkle, chapter ${chapters.indexOf(chapter) + 1} of ${chapters.length}`}
+          name={next.title}
+          line={`Chapter ${chapters.indexOf(chapter) + 1}: ${chapter.title}. ${chapter.intro || ''}`}
           button={chapter.startedAt ? 'Continue' : 'Start'}
+          footer={footer}
           mission={next}
           onGo={() =>
             navigate('/missions/explore', { state: { chapter: chapter.key } })
@@ -284,6 +272,7 @@ export default function Main({
           !userId ? 'Sign up to play' : statusOf(next) ? 'Continue' : 'Start'
         }
         mission={userId ? next : null}
+        footer={footer}
         onGo={() => open(next)}
       />
     );
@@ -317,6 +306,6 @@ export default function Main({
   function finishedNote(mission: any) {
     if (mission.missionType === 'system-prompt') return 'Open workshop';
     if (mission.repeatable) return 'Play again';
-    return mission.xpReward ? `+${addCommasToNumber(mission.xpReward)} XP` : '';
+    return '';
   }
 }

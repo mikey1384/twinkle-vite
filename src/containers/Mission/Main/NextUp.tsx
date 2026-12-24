@@ -15,6 +15,7 @@ export default function NextUp({
   detail,
   button,
   mission,
+  footer,
   onGo
 }: {
   art: string;
@@ -24,6 +25,7 @@ export default function NextUp({
   detail?: string;
   button: string;
   mission?: { id: number; title: string } | null;
+  footer?: React.ReactNode;
   onGo: () => void;
 }) {
   return (
@@ -31,6 +33,7 @@ export default function NextUp({
       art={art}
       artPosition={artPosition}
       name={name}
+      footer={footer}
       actions={
         <div
           className={css`
@@ -57,7 +60,7 @@ export default function NextUp({
             />
           )}
           <Button
-            color="green"
+            color="theme"
             variant="solid"
             style={{ fontSize: '1.9rem', padding: '1.3rem 3rem' }}
             onClick={onGo}

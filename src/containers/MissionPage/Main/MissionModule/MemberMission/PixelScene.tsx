@@ -9,9 +9,11 @@ const W = 320;
 const H = 140;
 const CX = 164;
 const FLOOR = 113;
-const BOOM = 1.35; // seconds from a right answer to the burst
+export const BOOM = 1.35; // seconds from a right answer to the burst
 const INK = '#0b0a1f';
 const PAGE = '#fff3cf';
+const CONFETTI = ['#ffe12a', '#43ebd8', '#f43736', '#fff', '#61e265'];
+const COINS = ['#ffe12a', '#ffcf3a', '#c9861f', '#fff6c8', '#ffe12a'];
 
 const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 const rnd = (n: number) => {
@@ -24,16 +26,21 @@ export default function PixelScene({
   page,
   art,
   word = '',
-  label
+  label,
+  waiting = false
 }: {
   page: string;
   art: string;
   word?: string;
   label: string;
+  // still asleep: it plays once this turns false
+  waiting?: boolean;
 }) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const wordRef = useRef(word);
   wordRef.current = word;
+  const waitingRef = useRef(waiting);
+  waitingRef.current = waiting;
   const [muted, setMuted] = useState(isQuestMuted);
   const hushRef = useRef(() => {});
 
@@ -65,13 +72,18 @@ export default function PixelScene({
         page === 'copy' ? "IT'S AWAKE!" : BUDDIES[page]?.title || ''
       );
       // it starts once the pictures are here, so nothing is missed
-      const start = performance.now();
-      if (seen) hushRef.current = playSceneSound(page, { boom: BOOM, letters: Math.min(20, (wordRef.current || '●●●●●●●●●').length), calm });
+      let start = 0;
+      const wake = () => {
+        start = performance.now();
+        if (seen) hushRef.current = playSceneSound(page, { boom: BOOM, letters: Math.min(20, (wordRef.current || '●●●●●●●●●').length), calm });
+      };
+      if (!waitingRef.current) wake();
       const loop = (now: number) => {
         frame = requestAnimationFrame(loop);
+        if (!start && !waitingRef.current) wake();
         if (!seen || now - last < 33) return;
         last = now;
-        draw(c, now, { night, day, title, calm, page, start, word: wordRef.current });
+        draw(c, now, { night, day, title, calm, asleep: !start, page, start, word: wordRef.current });
       };
       frame = requestAnimationFrame(loop);
     });
@@ -181,6 +193,7 @@ function draw(
     day: HTMLCanvasElement;
     title: number[][];
     calm: boolean;
+    asleep: boolean;
     page: string;
     start: number;
     word: string;
@@ -192,7 +205,7 @@ function draw(
     c.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
   };
   const t = now / 1000;
-  const s = calm ? 9 : Math.max(0, now - o.start) / 1000;
+  const s = o.asleep ? 0 : calm ? 9 : Math.max(0, now - o.start) / 1000;
   const awake = s >= BOOM;
   let sx = 0;
   let sy = 0;
@@ -246,7 +259,7 @@ function draw(
   } else {
     buddy(R, BUDDIES[o.page]?.[awake ? 'b' : 'a'] || [], CX, FLOOR - hop, breath, hop);
   }
-  if (!awake && !calm) {
+  if (!awake && !calm && o.page !== 'chest') {
     // the answer flies in: the letters themselves, or sparks
     c.font = '700 13px Ubuntu, sans-serif';
     c.textAlign = 'center';
@@ -270,7 +283,7 @@ function draw(
       const y = FLOOR - 34 + Math.sin(a) * v * u + 75 * u * u;
       const z = 2 + (n % 3);
       if (y < H && u < 1 + rnd(n) * 1.6) {
-        R(CX + Math.cos(a) * v * u, y, z, z, ['#ffe12a', '#43ebd8', '#f43736', '#fff', '#61e265'][n % 5]);
+        R(CX + Math.cos(a) * v * u, y, z, z, (o.page === 'chest' ? COINS : CONFETTI)[n % 5]);
       }
     }
   }

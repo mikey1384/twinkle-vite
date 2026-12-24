@@ -20,6 +20,7 @@ export default function ComicPanel({
   name,
   isPageTitle,
   actions,
+  footer,
   children
 }: {
   art: string;
@@ -27,6 +28,8 @@ export default function ComicPanel({
   name: string;
   isPageTitle?: boolean;
   actions?: React.ReactNode;
+  // below the words, across the whole panel
+  footer?: React.ReactNode;
   children?: React.ReactNode;
 }) {
   const Heading = isPageTitle ? 'h1' : 'h2';
@@ -94,6 +97,7 @@ export default function ComicPanel({
         </div>
         {actions}
       </div>
+      {footer}
     </section>
   );
 }

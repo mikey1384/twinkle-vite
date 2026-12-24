@@ -13,6 +13,9 @@ export interface Hint {
   select?: [number, number];
   // the change that puts this one thing right: replace this part of their text
   fix?: [number, number, string];
+  // how many pieces before it are right, and what stands there now
+  step?: number;
+  got?: string;
   // the quiz question it belongs to
   id?: string;
 }
@@ -97,6 +100,8 @@ export function typeHint(text: string, typed: string, device: Device): Hint | nu
     fix,
     select: [fix[0], fix[1]],
     mark: [next.from, next.to],
+    step: n,
+    got: got.kind,
     ...more
   });
   const key = (...keys: string[]) => (device.touch ? {} : { keys });
@@ -159,6 +164,7 @@ export function typeHint(text: string, typed: string, device: Device): Hint | nu
     if (m(1).kind === need.kind && m(1).value === need.value) {
       return takeOut(`There is ${got.kind === 'break' ? 'a new line' : 'a space'} before ${nextName} that shouldn’t be there.`, got.from, got.to);
     }
+    if (alike(m(1), need)) return takeOut(`There is ${got.kind === 'break' ? 'a new line' : 'a space'} before ${nextName} that shouldn’t be there.`, got.from, got.to);
     return need.kind === 'mark'
       ? hint(`Put ${aMark(need.value)} right after ${before}.`, [got.from, got.from, need.value])
       : hint(`${nextName} comes right after ${before}, with no space.`, [got.from, got.to, need.value]);
@@ -313,6 +319,8 @@ export function basicsHint(key: string, page: any, answer: any, device: Device):
   return null;
 }
 
+const KEEP_GOING = 'Keep going. Press Check when you want me to look again.';
+
 // What the guide says while the member works on the box it pointed at. It never
 // says whether the stars are right: that is for Check.
 export function nextHint(shown: Hint, key: string, page: any, answer: any, device: Device): Hint | null {
@@ -326,8 +334,16 @@ export function nextHint(shown: Hint, key: string, page: any, answer: any, devic
   if (at === 'quiz' || !at) return null;
   const left = boxHint(at, page, answer, device);
   if (!left) return say(basicsHint(key, page, answer, device) ? 'That’s it! Now do the next part.' : 'That’s it! Now press Check.');
-  if (at !== 'text') return shown.text.startsWith('That’s it!') ? left : shown;
-  // still on that spot, or already past it
-  if (!shown.mark) return shown.text.startsWith('That’s it!') || shown.text.startsWith('Fixed!') ? null : shown;
-  return (left.mark?.[0] ?? 0) > shown.mark[0] ? say('Fixed! Keep going. Press Check when you want me to look again.') : shown;
+  // a paste is one move: say what is wrong with this one
+  if (at !== 'text') return left.text === shown.text ? shown : left;
+  if (shown.step === undefined) {
+    // it said they were done, or that the box was empty
+    return answer.text && shown.text.startsWith('This box') ? say(KEEP_GOING) : answer.text ? null : shown;
+  }
+  // past that spot, or the extra thing is out
+  if (left.step === undefined) return shown;
+  const passed = left.step > shown.step || (shown.fix?.[2] === '' && left.got !== shown.got);
+  // they had stopped early, and typed on
+  const typedOn = shown.got === 'end' && left.text !== shown.text && left.step >= shown.step;
+  return passed || typedOn ? say(typedOn ? KEEP_GOING : `Fixed! ${KEEP_GOING}`) : shown;
 }

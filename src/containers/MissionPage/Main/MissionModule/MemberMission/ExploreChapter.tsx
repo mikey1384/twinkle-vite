@@ -49,8 +49,8 @@ export default function ExploreChapter({
         <Tasks tasks={chapter.tasks || []} guide={`explore-${chapter.key}`} />
       )}
       <Button
-        color="theme"
-          tone="raised"
+        color={(chapter.tasks || []).every(taskDone) ? 'theme' : 'neutral'}
+          tone="raised\"
         // quiet until their tasks are done, so they start with those
         variant={(chapter.tasks || []).every(taskDone) ? 'solid' : 'outline'}
         loading={busy}

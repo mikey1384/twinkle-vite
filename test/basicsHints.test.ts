@@ -138,7 +138,7 @@ test('the guide follows the box it pointed at, and never says yes too early', ()
   const after = (shown: any, answer: any, key = 'type') => nextHint(shown, key, page, answer, pc);
   assert.equal(after(first, { text: 'ow, its' }), first);
   const moved = after(first, { text: 'Wow, its' })!;
-  assert.match(moved.text, /Fixed! Keep going/);
+  assert.match(moved.text, /^Fixed! Keep going/);
   const done = after(moved, { text: T })!;
   assert.match(done.text, /That’s it! Now press Check/);
   assert.equal(after(done, { text: T }), done);
@@ -149,4 +149,31 @@ test('the guide follows the box it pointed at, and never says yes too early', ()
   assert.match(after(stars, { pattern: [0, 1] }, 'picture')!.text, /You picked 2/);
   // wrong stars, and it doesn't say so before Check
   assert.match(after(stars, { pattern: [0, 1, 3, 5] }, 'picture')!.text, /four stars. Now press Check/);
+});
+
+test('a hint goes away as soon as its own spot is right', () => {
+  const page = { word: 'pixel-comet-42', link: 'https://x.y/z', text: T };
+  const go = (key: string, from: any, to: any) => {
+    const first = basicsHint(key, page, from, pc)!;
+    return [first.text, nextHint(first, key, page, to, pc)?.text || ''];
+  };
+  const line = "Wow, it's snowing in the castle!";
+  for (const [from, to] of [
+    [line, `${line}\n`],
+    [`${line} can the`, `${line}\ncan the`],
+    ['Wow,  its', 'Wow, its'],
+    ['', 'W'],
+    ['Wow,x its', 'Wow, its']
+  ]) {
+    const [was, now] = go('type', { text: from }, { text: to });
+    assert.match(now, /Keep going/, JSON.stringify([from, to, was, now]));
+  }
+  const [, part] = go('copy', {}, { word: 'pixel' });
+  assert.match(part, /only a part/);
+  const [, cleared] = go('copy', { word: page.word, link: page.word }, { word: page.word, link: '' });
+  assert.match(cleared, /still empty/);
+  // halfway through fixing a word, it stays
+  const [was, still] = go('type', { text: "Wow, it's snwing in" }, { text: "Wow, it's sn in" });
+  assert.equal(still, was);
+  assert.match(typeHint(Q, 'My robot said, " good morning!"', pc)!.text, /There is a space before “Good”/);
 });
