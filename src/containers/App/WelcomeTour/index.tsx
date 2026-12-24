@@ -162,6 +162,7 @@ export default function WelcomeTourHost() {
     setData(null);
     setMode('idle');
     setProjectHint(null);
+    setCheerNext(-1);
     opening.current += 1;
     run.current = { key: '', id: 0, seq: 0 };
     awaitingReturnFrom.current = '';
@@ -270,6 +271,8 @@ export default function WelcomeTourHost() {
       setDoneTasks(mine.done);
       handledTasks.current = mine.done;
       startTopic(openRequest.guide || 'zero', guided, topicKey, mine.startAt);
+      // what they did before keeps its tick
+      setVisited(mine.stops.filter((one, at) => at === mine.startAt || mine.done.includes(one.task || '')).map((one) => one.key));
       // what the Lumine stop offers may have changed since the page loaded
       if (mine.stops.some((one) => one.extra)) {
         const asked = opening.current;
@@ -597,6 +600,7 @@ export default function WelcomeTourHost() {
     open: { source: WelcomeTourSource; keepOrder: boolean; stopKey: string }
   ) {
     setTopic(null);
+    setCheerNext(-1);
     topicKeyRef.current = '';
     // In the Lumine chapter the tour's own Lumine stop makes the first game.
     const lumineOnly = !!source.mission?.lumineOpen && open.stopKey === 'lumine';
@@ -686,10 +690,10 @@ export default function WelcomeTourHost() {
     const asked = opening.current;
     const recipient = { id: guide === 'ciel' ? CIEL_TWINKLE_ID : ZERO_TWINKLE_ID, username: GUIDE_NAME[guide] };
     try {
-      const { channelId, pathId } = await loadDMChannel({ recipient });
+      const { channelId, pathId } = await loadDMChannel({ recipient, createIfNotExist: true });
       if (asked !== opening.current) return;
       if (!pathId) onOpenNewChatTab({ user: { id: userId, username: myUsername, profilePicUrl: myPicture }, recipient });
-      onUpdateSelectedChannelId(channelId);
+      else onUpdateSelectedChannelId(channelId);
       navigate(pathId ? `/chat/${pathId}` : '/chat/new');
     } catch {
       if (asked === opening.current) navigate(target.path);
@@ -947,8 +951,8 @@ function Spotlight({
       const at = el.getBoundingClientRect();
       // a page that opens where it was left moves after the first scroll
       const lost = at.bottom < 24 || at.top > window.innerHeight - 24;
-      const again = lost && !theirs && scrolls < 4 && frames > 0 && frames % 5 === 0 && frames <= 20;
-      if (scrolledTo !== el || again) {
+      const again = lost && scrolls < 4 && frames > 0 && frames % 5 === 0 && frames <= 20;
+      if (!theirs && (scrolledTo !== el || again)) {
         scrolls = scrolledTo === el ? scrolls + 1 : 0;
         scrolledTo = el;
         const box = at;
@@ -976,10 +980,11 @@ function Spotlight({
     }, 250);
     const onMove = () => measure();
     // once they scroll, the page is theirs
-    const onTheirs = () => {
-      theirs = true;
+    const onTheirs = (event: Event) => {
+      const key = (event as KeyboardEvent).key;
+      if (!key || ['PageDown', 'PageUp', 'End', 'Home', 'ArrowDown', 'ArrowUp'].includes(key)) theirs = true;
     };
-    const moves = ['wheel', 'touchmove', 'keydown', 'pointerdown'];
+    const moves = ['wheel', 'touchmove', 'keydown'];
     for (const move of moves) window.addEventListener(move, onTheirs, { capture: true, passive: true });
     window.addEventListener('resize', onMove);
     window.addEventListener('scroll', onMove, true);
