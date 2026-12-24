@@ -397,7 +397,11 @@ export default {
       ]
     },
     parents: {
-      heading: '학부모님께',
+      heading: '학부모님 Q&A',
+      join: {
+        button: '학부모이신가요?',
+        text: '트윈클닷컴이 어떤 곳인지 살펴보시고 학부모 계정을 만드실 수 있습니다.'
+      },
       items: [
         [
           '무엇을 익히나요?',

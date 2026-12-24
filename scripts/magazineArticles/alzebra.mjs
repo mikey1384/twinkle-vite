@@ -267,7 +267,7 @@ export default {
         '배틀에서 이기면 내가 한 동작을 한 줄 한 줄 수식으로 다시 볼 수 있습니다.'
     },
     parents: {
-      heading: '학부모님께',
+      heading: '학부모님 Q&A',
       items: [
         [
           '어떤 수학을 다루나요?',

@@ -1,6 +1,7 @@
 import {
   getWorldFrame,
   isPlayerWorld,
+  matchesWorld,
   type PlayerFrameTarget,
   type PlayerWorld
 } from '~/contexts/Chat/worldFrame';
@@ -20,6 +21,8 @@ export interface PendingFrame {
   channelId: number;
   subchannelId: number;
   player?: PlayerFrameTarget;
+  // Typed in the game's own chat: the same view twice is not worth a picture.
+  skipRepeats?: boolean;
   expiry: number;
 }
 
@@ -33,6 +36,35 @@ export function rememberFrame(
     if (value.expiry < now || pending.size >= 16) pending.delete(key);
   }
   pending.set(messageId, { ...entry, expiry: now + 15000 });
+}
+
+// The server names the one Player Chat message that a line typed in the game's
+// own chat became. Only that message may take this game's picture.
+export function rememberGameMessage(
+  pending: Map<number, PendingFrame>,
+  saved: any,
+  { viewer, nonce }: { viewer: number; nonce: string }
+) {
+  const { messageId, channelId, landmarkId } = saved?.playerMessage || {};
+  if (
+    !viewer ||
+    !saved?.created ||
+    !Number.isSafeInteger(messageId) ||
+    messageId <= 0 ||
+    !Number.isSafeInteger(channelId) ||
+    channelId <= 0 ||
+    channelId === GENERAL_CHAT_ID ||
+    !matchesWorld('firestar', landmarkId)
+  )
+    return;
+  rememberFrame(pending, messageId, {
+    viewer,
+    nonce,
+    channelId,
+    subchannelId: 0,
+    player: { world: 'firestar', channelId, landmarkId },
+    skipRepeats: true
+  });
 }
 
 export function matchesFrameReceipt(pending: PendingFrame, saved: any, messageId: number) {

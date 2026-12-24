@@ -57,6 +57,11 @@ details p{margin:.25rem 0}
 .parents h2{color:var(--ink)}
 .parents h3{margin:1.5rem 0 .25rem;font-size:1.2rem}
 .parents p{margin:0}
+.join{display:flex;flex-wrap:wrap;align-items:center;gap:.75rem 1.25rem;margin-top:2.25rem;padding-top:1.75rem;border-top:2px dashed #b88b59}
+.join a{display:inline-flex;align-items:center;justify-content:center;min-height:52px;padding:.5rem 1.5rem;border-radius:14px;background:var(--navy);color:#fff;font:400 1.2rem/1.2 var(--display);text-decoration:none}
+.join a:hover{background:var(--felt)}
+.parents :focus-visible{outline-color:var(--navy)}
+.join p{flex:1 1 16rem}
 footer{padding:2rem 0 3rem}
 footer a{display:inline-flex;align-items:center;min-height:44px}
 @media (max-width:520px){.board{padding:.75rem}.pans{gap:.25rem}.pan{height:210px;padding:.6rem}.equals{width:1.75rem;height:210px;font-size:2.2rem}.piece{width:46px;height:46px}.egg{width:66px;height:66px}.mini{width:22px;height:22px}.board button{padding:.4rem .5rem;font-size:.95rem}}

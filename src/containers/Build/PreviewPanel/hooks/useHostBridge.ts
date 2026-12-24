@@ -1,6 +1,8 @@
+import { isRepeatedView, readTinyView, type LastView } from '../helpers/repeatedView';
 import {
   matchesFrameReceipt,
   rememberFrame,
+  rememberGameMessage,
   requestPlayerRoom,
   type PendingFrame,
   type PlayerSubscription
@@ -425,6 +427,7 @@ export function useHostBridge({
   const frameActions = useRef({ uploadFrame, showFrame });
   frameActions.current = { uploadFrame, showFrame };
   const pendingFrames = useRef(new Map<number, PendingFrame>());
+  const lastGameView = useRef<LastView | null>(null);
   const requestPlayerChat = useAppContext((v) => v.requestHelpers.requestPlayerChat);
   const loadPlayerRooms = useAppContext((v) => v.requestHelpers.loadPlayerRooms);
   const acceptInvitation = useAppContext((v) => v.requestHelpers.acceptInvitation);
@@ -6604,6 +6607,13 @@ export function useHostBridge({
               clientMessageId: payload?.clientMessageId,
               token: chatWriteToken
             });
+            if (runtimeOnly && !isInstanceRef.current &&
+                isOfficialTwinkleWorldBuild(activeBuild, { adminUserId: ADMIN_USER_ID })) {
+              rememberGameMessage(pendingFrames.current, response, {
+                viewer: Number(previewAuth.userIdRef.current),
+                nonce: previewMessageNonce
+              });
+            }
             break;
           }
 
@@ -7044,6 +7054,15 @@ export function useHostBridge({
             }
             pendingFrames.current.delete(messageId);
             response = { attached: false };
+            const pixels = pending.skipRepeats ? await readTinyView(image) : null;
+            const view = pixels && {
+              pixels, viewer: pending.viewer,
+              landmarkId: pending.player?.landmarkId || '', at: Date.now()
+            };
+            const previousView = lastGameView.current;
+            if (view && isRepeatedView(previousView, view)) break;
+            // Taken before the upload, so a quick second line is a repeat too.
+            if (view) lastGameView.current = view;
             try {
               const token = await ensureBuildApiToken(['chat:write'], previewAuth);
               if (!token || pending.viewer !== Number(previewAuth.userIdRef.current) ||
@@ -7060,6 +7079,9 @@ export function useHostBridge({
               }
             } catch {
               // Text is already delivered. Do not retry or expose image data in errors.
+            } finally {
+              if (view && !response.attached && lastGameView.current === view)
+                lastGameView.current = previousView;
             }
             break;
           }
