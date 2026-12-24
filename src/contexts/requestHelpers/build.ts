@@ -710,9 +710,19 @@ export default function buildRequestHelpers({
         return throwLumineAppHostingError(error, handleError);
       }
     },
-    async authorizeAppSignin({ buildId, origin, codeChallenge, returnUrl }: { buildId: number; origin?: string; codeChallenge?: string; returnUrl?: string; }) {
+    async authorizeAppSignin({ buildId, origin, codeChallenge, returnUrl, token }: {
+      buildId: number;
+      origin?: string;
+      codeChallenge?: string;
+      returnUrl?: string;
+      // an account other than the one signed in here
+      token?: string;
+    }) {
+      const config = auth();
       try {
-        const { data } = await request.post(`${URL}/build/${buildId}/app-session/authorize`, { origin, codeChallenge, returnUrl }, auth());
+        const { data } = await request.post(`${URL}/build/${buildId}/app-session/authorize`, { origin, codeChallenge, returnUrl }, token
+          ? { ...config, headers: { ...config.headers, authorization: token } }
+          : config);
         return data;
       } catch (error: any) {
         return throwLumineAppHostingError(error, handleError);

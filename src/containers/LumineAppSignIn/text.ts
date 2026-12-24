@@ -62,12 +62,21 @@ export const SIGNIN_TEXT = {
     back: 'Back',
     accountTitle: 'Pick a username and password',
     accountBody: (app: string) => `You’ll use these to sign in to ${app} and Twinkle.`,
+    // a grown-up: an account for the app alone
+    appOnlyBody: (app: string) =>
+      `This account is just for ${app}. Next time, choose “Already have an account for this app?” when you sign in.`,
+    noWayIn:
+      'The Twinkle account signed in on this browser can’t be used in apps. Go back to the app to make an account there.',
+    noLinkTitle: 'Your account stays as it is',
+    noLinkBody: (app: string) =>
+      `You can keep using your ${app} account. Twinkle accounts for grown-ups are made on our website, www.twin-kle.com.`,
     username: 'Username',
     usernameHint: '3 to 19 letters, numbers or _',
     password: 'Password',
     passwordHint: 'At least 5 characters',
     email: 'Email for password reset (optional)',
-    emailHint: 'Only used if you forget your password. A parent’s approval email is separate.',
+    emailHint: 'Only used if you forget your password.',
+    emailHintParent: 'A parent’s approval email is separate.',
     badEmail: 'That doesn’t look like an email address.',
     showPassword: 'Show',
     hidePassword: 'Hide',
@@ -121,12 +130,20 @@ export const SIGNIN_TEXT = {
     back: '이전',
     accountTitle: '아이디와 비밀번호 정하기',
     accountBody: (app: string) => `${app}에도, 트윈클에도 이 아이디로 로그인해요.`,
+    appOnlyBody: (app: string) =>
+      `${app}에서만 쓰는 계정이에요. 다음에 로그인할 때는 ‘이 앱 계정이 이미 있어요’를 눌러 주세요.`,
+    noWayIn:
+      '지금 로그인한 트윈클 계정은 앱에서 쓸 수 없어요. 앱으로 돌아가 앱 계정을 만들어 주세요.',
+    noLinkTitle: '지금 계정을 그대로 쓰시면 돼요',
+    noLinkBody: (app: string) =>
+      `${app} 계정은 그대로 쓸 수 있어요. 어른용 트윈클 계정은 홈페이지(www.twin-kle.com)에서 만들어요.`,
     username: '아이디',
     usernameHint: '영문, 숫자, _ 3~19자',
     password: '비밀번호',
     passwordHint: '5자 이상',
     email: '비밀번호 재설정용 이메일 (선택)',
-    emailHint: '비밀번호를 잊었을 때만 써요. 부모님 동의 이메일과는 따로예요.',
+    emailHint: '비밀번호를 잊었을 때만 써요.',
+    emailHintParent: '부모님 동의 이메일과는 따로예요.',
     badEmail: '이메일 주소가 맞는지 확인해 주세요.',
     showPassword: '보기',
     hidePassword: '숨기기',

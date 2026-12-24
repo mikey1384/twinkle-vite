@@ -15,11 +15,13 @@ import {
 } from '~/containers/Newspaper/Newsprint';
 import {
   formatUtcDateKey,
+  getStoryPicture,
   normalizeNewspaperEdition,
   type NormalizedNewspaperEdition
 } from '~/containers/Newspaper/helpers';
 import type { DiscoverShelves } from '~/contexts/Explore/discoverSnapshot';
 import { trackEvent } from '~/helpers/analytics';
+import { getPlainPreviewText } from '~/helpers/stringHelpers';
 import { reportFeatureHealth } from '~/helpers/featureHealthBeacon';
 
 const newsstandClass = css`
@@ -477,10 +479,9 @@ function FrontPage({ edition }: { edition: NormalizedNewspaperEdition }) {
   const { masthead, pages, allStories } = edition;
   const front = pages.find((page) => page.key === 'front') || pages[0];
   const lead = front?.lead;
-  const attachment = lead?.attachment;
-  const imageUrl =
-    attachment?.isImage && (attachment.thumbUrl || attachment.url);
-  const deck = masthead.deck || lead?.summary;
+  const picture = getStoryPicture(lead);
+  const imageUrl = picture?.url;
+  const deck = masthead.deck || getPlainPreviewText(lead?.summary);
   const otherStories = allStories
     .filter((story) => story.headline !== lead?.headline)
     .slice(0, 2);
@@ -518,7 +519,7 @@ function FrontPage({ edition }: { edition: NormalizedNewspaperEdition }) {
           <img
             src={imageUrl}
             alt={masthead.headline}
-            data-kind={attachment?.kind}
+            data-kind={picture?.kind}
             loading="lazy"
             decoding="async"
             onError={() => setImgFailedUrl(imageUrl)}

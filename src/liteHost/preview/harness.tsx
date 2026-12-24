@@ -365,7 +365,7 @@ function Harness() {
             allow={noop}
             handBack={noop}
             onOpenSigninModal={noop}
-            signUp={<AppSignUp buildId={2} origin="https://red-square.lumine.app" appTitle="The Adventure of a Red Square" lang={signInLang()} t={SIGNIN_TEXT[signInLang()]} onBack={noop} onCreated={() => { document.body.dataset.created = '1'; }} />}
+            signUp={<AppSignUp buildId={2} origin="https://red-square.lumine.app" appTitle="The Adventure of a Red Square" lang={signInLang()} t={SIGNIN_TEXT[signInLang()]} signin={{ origin: 'https://red-square.lumine.app', codeChallenge: 'preview', returnUrl: '' }} link={new URLSearchParams(window.location.search).has('link')} onBack={noop} onCreated={() => { document.body.dataset.created = '1'; }} onAppAccount={() => { document.body.dataset.created = 'app'; }} />}
           />
         </LiteHostProviders>
       );

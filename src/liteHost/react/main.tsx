@@ -270,7 +270,11 @@ async function start() {
   // changes mode (audit D2/G8).
   let accountMode: 'twinkle' | 'app' | 'both' = 'twinkle';
   let accountModeLoaded = false;
-  let hasAppAccounts = false;
+  // a grown-up who makes an account for this app is offered it from then on
+  let hasAppAccounts = session.get()?.appPlayer?.kind === 'app';
+  session.subscribe((next) => {
+    if (next?.appPlayer?.kind === 'app') hasAppAccounts = true;
+  });
   let hasTwinklePlayers = false;
   const accountModeReady = fetch(
     `${config.apiOrigin}/build/${config.buildId}/app-session/info?origin=${encodeURIComponent(window.location.origin)}`
@@ -282,7 +286,7 @@ async function start() {
         accountMode = data.accountMode;
         accountModeLoaded = true;
       }
-      hasAppAccounts = Boolean(data.hasAppAccounts);
+      hasAppAccounts ||= Boolean(data.hasAppAccounts);
       hasTwinklePlayers = Boolean(data.hasTwinklePlayers);
     })
     .catch(() => {});

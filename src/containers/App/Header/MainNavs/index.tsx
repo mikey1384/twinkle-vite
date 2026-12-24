@@ -1,4 +1,5 @@
 import { getExploreSubpage } from '~/helpers/exploreNav';
+import { iconForContentNav } from '~/helpers/pageIcons';
 import React, {
   useEffect,
   useMemo,
@@ -26,7 +27,6 @@ import {
   getContentTab,
   getPagePinState,
   getProfileTab,
-  iconForContentNav,
   pinsDiffer
 } from './pageTabs';
 import { PagePinButton } from '~/components/PagePin';

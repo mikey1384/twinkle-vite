@@ -12,6 +12,7 @@ import { isValidUsername } from '~/helpers/stringHelpers';
 import {
   getGuardianConsent,
   clearGuardianConsent,
+  isGrownUpBirthMonth,
   needsGuardianConsent
 } from '~/helpers/signupPasses';
 import { readAppPass, removeAppPass, saveAppPass, type StoredAppPass } from './appSignupPass';
@@ -24,11 +25,13 @@ import type { SignInLang, SignInText } from './text';
 //   2. under 14: a parent's or guardian's approval (the invite sign-up's own
 //      step, GuardianConsent, bound to this app's pass);
 //   3. username and password.
+// A grown-up gets an account for this app only, not a Twinkle one (Mikey,
+// 2026-12-24): the server answers with the app's sign-in code instead.
 // No email, no passphrase, no student/teacher or branch questions. The pass
 // and a guardian request are kept in this browser, so closing the window and
 // coming back from the app resumes where it stopped.
 
-type Step = 'birth' | 'guardian' | 'account';
+type Step = 'birth' | 'guardian' | 'account' | 'noLink';
 
 export default function AppSignUp({
   buildId,
@@ -39,8 +42,12 @@ export default function AppSignUp({
   initialReferralCode = '',
   ambassadorToken = '',
   shareCode = '',
+  link = false,
+  keepSession = false,
+  signin,
   onBack,
-  onCreated
+  onCreated,
+  onAppAccount
 }: {
   buildId: number;
   origin: string;
@@ -50,8 +57,14 @@ export default function AppSignUp({
   initialReferralCode?: string;
   ambassadorToken?: string;
   shareCode?: string;
+  // opened by an app account to link a Twinkle account
+  link?: boolean;
+  // a parent is signed in here, and stays so whoever this account is for
+  keepSession?: boolean;
+  signin: { origin: string; codeChallenge: string; returnUrl: string };
   onBack: () => void;
   onCreated: (account: any) => void;
+  onAppAccount: (code: { code: string; origin: string; returnUrl: string }) => void;
 }) {
   const loadAppSignupPass = useAppContext((v) => v.requestHelpers.loadAppSignupPass);
   const signupFromApp = useAppContext((v) => v.requestHelpers.signupFromApp);
@@ -60,9 +73,15 @@ export default function AppSignUp({
   const [birth, setBirth] = useState<{ birthYear: number; birthMonth: number } | null>(
     resumed ? { birthYear: resumed.birthYear, birthMonth: resumed.birthMonth } : null
   );
-  const [step, setStep] = useState<Step>(resumed ? 'guardian' : 'birth');
+  // a grown-up's account is for the app alone: nothing to link
+  const stepFor = (value: { birthYear: number; birthMonth: number }): Step =>
+    link && isGrownUpBirthMonth(value.birthYear, value.birthMonth) ? 'noLink' : 'account';
+  const [step, setStep] = useState<Step>(() =>
+    !resumed ? 'birth' : stepFor(resumed) === 'noLink' ? 'noLink' : 'guardian'
+  );
   const [consent, setConsent] = useState<{ consentId: number; secret: string } | null>(null);
   const [error, setError] = useState('');
+  const grownUp = !!birth && isGrownUpBirthMonth(birth.birthYear, birth.birthMonth);
 
   useEffect(() => {
     if (pass) return;
@@ -102,9 +121,28 @@ export default function AppSignUp({
           }}
           onApproved={({ consentId, secret }) => {
             setConsent({ consentId, secret });
-            setStep('account');
+            setStep(stepFor(birth));
           }}
         />
+      </div>
+    );
+  }
+
+  if (step === 'noLink') {
+    return (
+      <div className={formClass}>
+        <h3 className={stepTitleClass}>{t.noLinkTitle}</h3>
+        <p className={mutedClass}>{t.noLinkBody(appTitle)}</p>
+        <button
+          type="button"
+          onClick={() => {
+            // someone else on this device may be the one linking
+            setBirth(null);
+            setStep('birth');
+          }}
+          className={secondaryClass}>
+          {t.back}
+        </button>
       </div>
     );
   }
@@ -114,6 +152,7 @@ export default function AppSignUp({
       <AccountStep
         t={t}
         lang={lang}
+        appOnly={grownUp}
         appTitle={appTitle}
         initialReferralCode={initialReferralCode}
         onBack={() => setStep(consent ? 'guardian' : 'birth')}
@@ -129,6 +168,9 @@ export default function AppSignUp({
               birthYear: birth.birthYear,
               birthMonth: birth.birthMonth,
               guardianConsent: consent || undefined,
+              // the server decides who is grown up; never a code to link with
+              ...(link ? {} : { signin }),
+              keepSession,
               ...(cleanCode ? { referralCode: cleanCode } : {}),
               ...(ambassadorToken ? { ambassadorToken } : {})
             });
@@ -143,6 +185,7 @@ export default function AppSignUp({
           }
           removeAppPass(buildId, origin, pass.token);
           if (getGuardianConsent(pass.token)) clearGuardianConsent();
+          if (account.appSignin) return onAppAccount(account.appSignin);
           clearAmbassadorAttribution();
           onCreated(account);
         }}
@@ -159,7 +202,8 @@ export default function AppSignUp({
       onBack={onBack}
       onContinue={(value) => {
         setBirth(value);
-        setStep(needsGuardianConsent(value.birthYear, value.birthMonth) ? 'guardian' : 'account');
+        if (needsGuardianConsent(value.birthYear, value.birthMonth)) return setStep('guardian');
+        setStep(stepFor(value));
       }}
     />
   );
@@ -242,6 +286,7 @@ function BirthStep({
 function AccountStep({
   t,
   lang,
+  appOnly,
   appTitle,
   initialReferralCode,
   onBack,
@@ -249,6 +294,8 @@ function AccountStep({
 }: {
   t: SignInText;
   lang: SignInLang;
+  // an account for this app only (a grown-up's)
+  appOnly: boolean;
   appTitle: string;
   initialReferralCode: string;
   onBack: () => void;
@@ -287,7 +334,7 @@ function AccountStep({
       }}
     >
       <h3 className={stepTitleClass}>{t.accountTitle}</h3>
-      <p className={mutedClass}>{t.accountBody(appTitle)}</p>
+      <p className={mutedClass}>{(appOnly ? t.appOnlyBody : t.accountBody)(appTitle)}</p>
       <label className={fieldClass}>
         <span>{t.username}</span>
         <input
@@ -325,14 +372,16 @@ function AccountStep({
       <label className={fieldClass}>
         <span>{t.email}</span>
         <input type="email" value={email} autoComplete="email" onChange={(event) => setEmail(event.target.value.trim())} />
-        <small>{t.emailHint}</small>
+        <small>{appOnly ? t.emailHint : `${t.emailHint} ${t.emailHintParent}`}</small>
       </label>
-      <FriendCodeField
-        value={referralCode}
-        onChange={setReferralCode}
-        variant="app"
-        lang={lang === 'ko' ? 'ko' : 'en'}
-      />
+      {!appOnly && (
+        <FriendCodeField
+          value={referralCode}
+          onChange={setReferralCode}
+          variant="app"
+          lang={lang === 'ko' ? 'ko' : 'en'}
+        />
+      )}
       {error && <p className={errorClass}>{error}</p>}
       <button type="submit" disabled={busy || !username || !password} className={primaryClass}>
         {busy ? t.creating : t.create}

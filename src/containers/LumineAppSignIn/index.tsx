@@ -50,8 +50,15 @@ export default function LumineAppSignIn() {
   // (from localStorage or the first-party cookie), never mix it with a later ?by=.
   const initialReferralCode = storedAmb ? storedAmb.code || '' : parsedAmb.by || '';
   const initialAmbassadorToken = storedAmb ? storedAmb.token || '' : parsedAmb.token || '';
-  const userId = useKeyContext((v) => v.myState.userId);
-  const username = useKeyContext((v) => v.myState.username);
+  // A parent, or a grown-up waiting to be let in, has no Twinkle account to
+  // bring to an app: like someone signed out, they make one for the app.
+  const limited = useKeyContext((v) => !!v.myState.limitedAccountKind);
+  const memberId = useKeyContext((v) => v.myState.userId);
+  const memberName = useKeyContext((v) => v.myState.username);
+  // an account just made beside a signed-in parent's: used here only
+  const [made, setMade] = useState<{ id: number; username: string; token: string } | null>(null);
+  const userId = made ? made.id : limited ? null : memberId;
+  const username = made ? made.username : memberName;
   const onOpenSigninModal = useAppContext((v) => v.user.actions.onOpenSigninModal);
   const onSignup = useAppContext((v) => v.user.actions.onSignup);
   const onSetUserState = useAppContext((v) => v.user.actions.onSetUserState);
@@ -128,7 +135,7 @@ export default function LumineAppSignIn() {
     setBusy(true);
     setError('');
     try {
-      const data = await authorizeAppSignin({ buildId, origin, codeChallenge: challenge, returnUrl });
+      const data = await authorizeAppSignin({ buildId, origin, codeChallenge: challenge, returnUrl, token: made?.token });
       deliver(data);
     } catch (e: any) {
       setError(e?.message || 'Something went wrong');
@@ -161,7 +168,7 @@ export default function LumineAppSignIn() {
       busy={busy}
       allow={allow}
       handBack={() => cancel()}
-      onOpenSigninModal={() => onOpenSigninModal()}
+      onOpenSigninModal={limited ? undefined : () => onOpenSigninModal()}
       onCreateAccount={accountMode !== 'app' ? () => setSigningUp(true) : undefined}
       link={link}
       signUp={
@@ -176,12 +183,20 @@ export default function LumineAppSignIn() {
             initialReferralCode={initialReferralCode}
             ambassadorToken={initialAmbassadorToken}
             shareCode={shareCode}
+            link={link}
+            keepSession={limited}
+            signin={{ origin, codeChallenge: challenge, returnUrl }}
+            onAppAccount={deliver}
             onBack={() => setSigningUp(false)}
             onCreated={(account) => {
-              onSignup(account);
-              onSetUserState({ userId: account.id, newState: account });
-              setAnalyticsUser(account);
               trackEvent('sign_up', { method: 'lumine_app', user_type: 'student' });
+              if (limited) {
+                setMade(account);
+              } else {
+                onSignup(account);
+                onSetUserState({ userId: account.id, newState: account });
+                setAnalyticsUser(account);
+              }
               setSigningUp(false);
               setAllowWhenSignedIn(true);
             }}
