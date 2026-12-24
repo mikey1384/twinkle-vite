@@ -30,7 +30,18 @@ export type LuminePose =
   // Investigating (Mikey 11-29, loading screens): sweeping a magnifying glass
   // across the scene, and peering through it with one huge eye.
   | 'search'
-  | 'peer';
+  | 'peer'
+  // Filming a movie shot (Mikey 12-24): snapping the clapperboard, cranking
+  // the camera, and calling "action" through a megaphone.
+  | 'clap'
+  | 'crank'
+  | 'call';
+
+export const FILMING_POSES: ReadonlySet<LuminePose> = new Set([
+  'clap',
+  'crank',
+  'call'
+]);
 
 export interface LumineSceneState {
   pose: LuminePose;
@@ -44,6 +55,8 @@ export interface LumineSceneState {
   savedLabel?: boolean;
   // The idle scene (nothing built yet): the screens show a prompt cursor.
   idle?: boolean;
+  // On a film set: the props replace the keyboard and the holo screens.
+  set?: boolean;
   // The small corner badge: Lumine, desk and keyboard only.
   compact?: boolean;
 }
@@ -616,6 +629,54 @@ function geometry(state: LumineSceneState, lay: Layout): PoseGeometry {
         eyes: blinkNow ? 'blink' : 'open',
         look: [0, 0],
         right: { fore: [cx + 30, 58], fist: [cx + 19, 47 + lean], kind: 'up' }
+      };
+    }
+    case 'clap': {
+      // Hold the board up, open... and SNAP, once every two seconds.
+      const beat = f % 20;
+      const open = beat < 12;
+      return {
+        ...base,
+        bob: beat === 13 ? 1 : 0,
+        eyes: beat >= 12 && beat < 15 ? 'closed' : blinkNow ? 'blink' : 'happy',
+        look: [0, 1],
+        left: { fore: [cx - 33, 66], fist: [cx - 21, 66], kind: 'side' },
+        right: {
+          fore: [cx + 32, open ? 54 : 60],
+          fist: [cx + 19, open ? 43 : 54],
+          kind: 'side'
+        }
+      };
+    }
+    case 'crank': {
+      // Left hand steadies the camera, right hand turns the handle.
+      const a = f * 0.55;
+      return {
+        ...base,
+        bob: Math.floor(f / 5) % 2,
+        eyes: blinkNow ? 'blink' : 'focus',
+        look: [-2, 1],
+        left: { fore: [cx - 38, 62], fist: [cx - 29, 73], kind: 'side' },
+        right: {
+          fore: [cx + 27, 66],
+          fist: [
+            Math.round(cx + 17 + Math.cos(a) * 6),
+            Math.round(64 + Math.sin(a) * 6)
+          ],
+          kind: 'side'
+        }
+      };
+    }
+    case 'call': {
+      // Megaphone up; the free hand points at the scene.
+      const shout = f % 14 < 8;
+      return {
+        ...base,
+        bob: shout ? f % 2 : 0,
+        eyes: shout ? 'closed' : blinkNow ? 'blink' : 'happy',
+        look: [1, 0],
+        left: { fore: [cx - 41, 50], fist: [cx - 48, 38 + (shout ? 0 : 2)], kind: 'up' },
+        right: { fore: [cx + 36, 56], fist: [cx + 25, 45], kind: 'side' }
       };
     }
     case 'celebrate': {
@@ -1217,9 +1278,140 @@ function drawMagnifier(
   drawFist(r, { fore: fist, fist, kind: 'up' });
 }
 
+// Two studio lamps on stands, with a soft cone of light on Lumine.
+function drawSetLights(r: Raster, lay: Layout, state: LumineSceneState) {
+  for (const side of [-1, 1] as const) {
+    const x = lay.cx + side * (state.compact ? 50 : 66);
+    if (x < 6 || x > r.w - 7) continue;
+    for (let i = 0; i < 52; i++) {
+      const half = 4 + i * 0.32;
+      for (let j = -half; j <= half; j++) {
+        r.blend(x - side * i, 21 + j + i * 0.35, C.starHi, 0.13 * (1 - i / 60));
+      }
+    }
+    r.rect(x, 28, 1, lay.deskY - 28, C.ink);
+    r.rect(x + 1, 28, 1, lay.deskY - 28, C.whiteLo);
+    part(r, roundRect(x - 6, 14, x + 6, 27, 2), [x - 7, 13, x + 7, 28], NAVY, { glint: 0 });
+    const face = x - side * 6;
+    r.rect(Math.min(face, face - side * 2), 15, 3, 12, C.starCore);
+  }
+}
+
+// The slate: striped top stick hinged on the left, lines to write on below.
+function drawClapper(r: Raster, cx: number, open: boolean) {
+  const x0 = cx - 17;
+  const y0 = 57;
+  r.rect(x0 - 1, y0 - 1, 36, 24, C.ink);
+  r.rect(x0, y0 + 5, 34, 17, C.navyLo);
+  const stripe = (i: number) => (Math.floor(i / 4) % 2 ? C.ink : C.whiteHi);
+  for (let i = 0; i < 34; i++) {
+    for (let j = 0; j < 4; j++) r.set(x0 + i, y0 + j, stripe(i + j));
+    const lift = open ? Math.round(i * 0.36) : 0;
+    r.set(x0 + i, y0 - 6 - lift, C.ink);
+    for (let j = 0; j < 4; j++) {
+      r.set(x0 + i, y0 - 5 - lift + j, stripe(i - j + 4));
+    }
+    r.set(x0 + i, y0 - 1 - lift, C.ink);
+  }
+  r.rect(x0 + 3, y0 + 9, 28, 1, C.whiteLo);
+  r.rect(x0 + 3, y0 + 14, 17, 1, C.whiteLo);
+  r.rect(x0 + 23, y0 + 14, 8, 1, C.goldHi);
+  r.rect(x0 + 3, y0 + 18, 11, 1, C.whiteLo);
+}
+
+// A little hand-cranked film camera on the desk, lens to the left.
+function drawCamera(
+  r: Raster,
+  lay: Layout,
+  state: LumineSceneState,
+  handle: [number, number] | null
+) {
+  const { cx, deskY } = lay;
+  const x = cx - 16;
+  const y = deskY - 24;
+  const spin = handle ? state.poseFrame * 0.4 : 0;
+  // Film reels, turning while the handle turns.
+  for (const [rx, ry, radius] of [
+    [x + 7, y - 6, 7],
+    [x + 21, y - 5, 6]
+  ]) {
+    part(r, ellipse(rx, ry, radius, radius), boxOf(rx, ry, radius, radius), WHITE, { glint: 0 });
+    for (let i = 0; i < 3; i++) {
+      const a = spin + (i / 3) * Math.PI * 2;
+      const hx = Math.round(rx + Math.cos(a) * radius * 0.5);
+      const hy = Math.round(ry + Math.sin(a) * radius * 0.5);
+      r.rect(hx - 1, hy - 1, 3, 3, C.navyLo);
+    }
+    r.set(rx, ry, C.ink);
+  }
+  part(r, roundRect(x, y, x + 27, y + 17, 2), [x - 1, y - 1, x + 28, y + 18], MUG, { glint: 0 });
+  r.rect(x + 1, y + 13, 26, 2, C.whiteHi);
+  part(r, roundRect(x - 8, y + 4, x - 1, y + 12, 1), [x - 9, y + 3, x, y + 13], WHITE, { glint: 0 });
+  part(r, ellipse(x - 8, y + 8.5, 2.6, 5), boxOf(x - 8, y + 8, 3, 5), LENS, { glint: 0 });
+  // Feet.
+  r.rect(x + 3, y + 18, 4, 5, C.ink);
+  r.rect(x + 21, y + 18, 4, 5, C.ink);
+  if (handle) {
+    line(r, cx + 13, 64, handle[0], handle[1], 3, C.ink);
+    line(r, cx + 13, 64, handle[0], handle[1], 1, C.goldHi);
+    // Recording light.
+    if (Math.floor(state.frame / 5) % 2) r.rect(x + 3, y + 3, 3, 3, C.starCore);
+  }
+}
+
+function drawFilming(r: Raster, lay: Layout, g: PoseGeometry, state: LumineSceneState) {
+  const { cx } = lay;
+  const f = state.poseFrame;
+  if (state.pose === 'clap') {
+    const beat = f % 20;
+    drawClapper(r, cx, beat < 12);
+    drawFist(r, g.left);
+    drawFist(r, g.right);
+    if (beat === 12 || beat === 13) {
+      const reach = beat === 12 ? 4 : 7;
+      for (let i = 0; i < 6; i++) {
+        const a = Math.PI + (i / 5) * Math.PI;
+        r.rect(cx + 14 + Math.round(Math.cos(a) * reach * 1.4), 49 + Math.round(Math.sin(a) * reach), 2, 2, C.spark);
+      }
+    }
+    return;
+  }
+  if (state.pose === 'crank') {
+    drawCamera(r, lay, state, g.right.fist);
+    drawFist(r, g.left);
+    drawFist(r, g.right);
+    return;
+  }
+  // The megaphone: narrow at the mouth, wide at the front.
+  const [fx, fy] = g.right.fist;
+  const x0 = cx + 14;
+  const y0 = 38 + g.bob;
+  for (let i = 0; i < 24; i++) {
+    const half = 2 + Math.round(i * 0.36);
+    r.rect(x0 + i, y0 - half - 1, 1, half * 2 + 3, C.ink);
+    r.rect(x0 + i, y0 - half, 1, half * 2 + 1, i > 20 ? C.goldHi : i < 3 ? C.goldLo : C.white);
+    if (i > 2 && i <= 20) r.rect(x0 + i, y0 + half - 2, 1, 3, C.whiteLo);
+  }
+  drawFist(r, { fore: g.right.fore, fist: [fx, fy + 1], kind: 'side' });
+  if (f % 14 < 8) {
+    // Sound coming out.
+    const step = Math.floor((f % 14) / 2);
+    for (let w = 0; w <= Math.min(2, step); w++) {
+      const wx = x0 + 28 + w * 5;
+      const half = 4 + w * 3;
+      for (let j = -half; j <= half; j++) {
+        const bend = Math.round((j * j) / (half * 2.4));
+        r.blend(wx - bend, y0 + j, C.lensHi, 0.95 - w * 0.2);
+        r.blend(wx - bend + 1, y0 + j, C.lensHi, 0.6 - w * 0.15);
+      }
+    }
+  }
+}
+
 function drawEffects(r: Raster, lay: Layout, g: PoseGeometry, state: LumineSceneState) {
   const { cx, deskY } = lay;
   const f = state.poseFrame;
+  if (FILMING_POSES.has(state.pose)) drawFilming(r, lay, g, state);
   if (state.pose === 'burst') {
     // Keys and sparks fly off the keyboard; speed lines by the fists.
     for (let i = 0; i < 6; i++) {
@@ -1409,7 +1601,8 @@ export function renderScene(width: number, state: LumineSceneState) {
   const g = geometry(state, lay);
   const screenBright = state.idle ? 0.7 : 1;
   drawRoom(r, lay, state);
-  if (!state.compact) {
+  if (state.set) drawSetLights(r, lay, state);
+  else if (!state.compact) {
     drawBeam(r, lay.main, lay.deskY);
     drawBeam(r, lay.side, lay.deskY);
     drawCodeScreen(r, lay.main, state, screenBright);
@@ -1422,11 +1615,15 @@ export function renderScene(width: number, state: LumineSceneState) {
   }
   drawLumine(r, lay, g, state);
   drawDesk(r, lay);
-  drawKeyboard(r, lay, g.litKeys, g.kbShake || 0);
+  if (!state.set) drawKeyboard(r, lay, g.litKeys, g.kbShake || 0);
+  // Between takes the camera rests on the desk, out of the way.
+  else if (!state.compact && !FILMING_POSES.has(state.pose))
+    drawCamera(r, { ...lay, cx: lay.cx - 58 }, state, null);
   if (state.compact) {
     if (!g.mugInHand) drawMug(r, lay.cx + 31, lay.deskY - 9, state, false);
   } else {
-    drawProps(r, lay, state, g.mugInHand);
+    if (!state.set) drawProps(r, lay, state, g.mugInHand);
+    else if (!g.mugInHand) drawMug(r, lay.cx + 34, lay.deskY - 9, state, false);
   }
   // Fists resting on the keyboard sit in front of it.
   for (const side of [-1, 1] as const) {

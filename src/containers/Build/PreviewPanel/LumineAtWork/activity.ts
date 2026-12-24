@@ -22,7 +22,18 @@ export type LumineWorkMode =
   | 'queued'
   | 'idle'
   // Looking something up (checkout searches, page loads): the magnifier.
-  | 'searching';
+  | 'searching'
+  // Making a movie shot (Lumine Movies): waiting for a camera, filming,
+  // checking the footage.
+  | 'standby'
+  | 'filming'
+  | 'reviewing';
+
+export const FILM_SET_MODES: ReadonlySet<LumineWorkMode> = new Set([
+  'standby',
+  'filming',
+  'reviewing'
+]);
 
 const PREVIEW_TEST_TOOLS = new Set(['view_preview', 'run_preview_test']);
 
@@ -119,7 +130,10 @@ export const POSE_TICKS: Record<LuminePose, [number, number]> = {
   test: [40, 56],
   flow: [42, 60],
   search: [44, 88],
-  peer: [32, 40]
+  peer: [32, 40],
+  clap: [40, 40],
+  crank: [60, 90],
+  call: [42, 42]
 };
 
 const WEIGHTS: Record<LumineWorkMode, Partial<Record<LuminePose, number>>> = {
@@ -129,7 +143,10 @@ const WEIGHTS: Record<LumineWorkMode, Partial<Record<LuminePose, number>>> = {
   working: { type: 2, burst: 2, slam: 1.5, flow: 1.5, think: 2, glance: 2, sip: 1.5, stretch: 1 },
   queued: { sip: 3, stretch: 2, think: 2, rest: 1, glance: 1 },
   idle: { rest: 3, wave: 2, sip: 1, stretch: 1 },
-  searching: { search: 5, peer: 2.5, think: 1, glance: 0.5 }
+  searching: { search: 5, peer: 2.5, think: 1, glance: 0.5 },
+  standby: { sip: 3, stretch: 2, rest: 1 },
+  filming: { crank: 4, clap: 3, call: 2, sip: 0.4 },
+  reviewing: { search: 4, peer: 3 }
 };
 
 // Pick the next pose. `roll` and `lengthRoll` are 0..1 (Math.random in the

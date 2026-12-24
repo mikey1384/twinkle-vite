@@ -8,7 +8,12 @@ import {
   type LuminePose,
   type LumineSceneState
 } from './pixelScene';
-import { nextLuminePose, POSE_TICKS, type LumineWorkMode } from './activity';
+import {
+  FILM_SET_MODES,
+  nextLuminePose,
+  POSE_TICKS,
+  type LumineWorkMode
+} from './activity';
 
 // Lumine at work (Mikey 11-24): "pixelated version of lumine typing
 // diligently ... different typing animation variation so keep users engaged".
@@ -81,7 +86,17 @@ export default function LumineAtWork({
     frame: 0,
     poseStart: 0,
     poseUntil: startPose ? POSE_TICKS[startPose][0] : 0,
-    pose: startPose || (mode === 'idle' ? 'wave' : 'type'),
+    pose:
+      startPose ||
+      (mode === 'idle'
+        ? 'wave'
+        : mode === 'filming'
+          ? 'clap'
+          : mode === 'reviewing'
+            ? 'search'
+            : mode === 'standby'
+              ? 'rest'
+              : 'type'),
     typed: 140
   });
   const lastSaveSignalRef = useRef(saveSignal);
@@ -131,6 +146,7 @@ export default function LumineAtWork({
         typed: s.typed,
         savedLabel: s.pose === 'celebrate',
         idle: modeRef.current === 'idle' && s.pose !== 'celebrate',
+        set: FILM_SET_MODES.has(modeRef.current),
         compact: variant !== 'stage'
       };
       image.data.set(renderScene(width, state));
@@ -190,7 +206,13 @@ export default function LumineAtWork({
       aria-label={
         mode === 'idle'
           ? 'Lumine waiting at the desk'
-          : 'Lumine typing at the desk'
+          : mode === 'filming'
+            ? 'Lumine filming a shot'
+            : mode === 'reviewing'
+              ? 'Lumine checking the footage'
+              : mode === 'standby'
+                ? 'Lumine waiting to film'
+                : 'Lumine typing at the desk'
       }
     />
   );

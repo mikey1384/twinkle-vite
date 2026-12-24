@@ -7,10 +7,10 @@ import {
   type ArtifactWorkspaceTabId
 } from '~/components/ArtifactWorkspace';
 import Icon from '~/components/Icon';
-import { borderRadius } from '~/constants/css';
 import { playBtnClass } from '~/components/Build/ProjectChannel/styles';
 import MainProjectButton from './MainProjectButton';
 import PreviewPanel from '../PreviewPanel';
+import { panelShellClass, shellFrameClass } from './studioFrame';
 import useBranchSendToOwner from './useBranchSendToOwner';
 import type { WorkspaceViewMode } from '../PreviewPanel/constants/workspaceView';
 import type {
@@ -20,8 +20,6 @@ import type {
 import ChatPanel from './ChatPanel';
 import type { ChatPanelProps } from './ChatPanel/types';
 import {
-  BUILD_WORKSPACE_COMPACT_LANDSCAPE_MEDIA_QUERY,
-  BUILD_WORKSPACE_COMPACT_MEDIA_QUERY,
   DEFAULT_BUILD_CHAT_PANEL_WIDTH,
   MIN_BUILD_CHAT_PANEL_WIDTH
 } from './constants';
@@ -32,30 +30,6 @@ import {
   type InitialStageTabIntent
 } from './helpers/initialStageTab';
 import type { MobilePanelTab, MobilePanelTabIntent } from './types';
-
-const panelShellClass = css`
-  display: flex;
-  flex-direction: column;
-  padding: 0.75rem 1.4rem 1.2rem;
-  overflow: hidden;
-  min-height: 0;
-  flex: 1 1 0;
-  @media ${BUILD_WORKSPACE_COMPACT_MEDIA_QUERY} {
-    padding: 0.5rem 0.75rem 0.75rem;
-  }
-  @media ${BUILD_WORKSPACE_COMPACT_LANDSCAPE_MEDIA_QUERY} {
-    padding: 0.3rem 0.5rem 0.4rem;
-  }
-`;
-
-const shellFrameClass = css`
-  flex: 1 1 0;
-  min-height: 0;
-  border-radius: ${borderRadius};
-  border: 1px solid var(--ui-border, #e2e8f0);
-  overflow: hidden;
-  background: #ffffff;
-`;
 
 const stageWrapperClass = css`
   position: relative;
