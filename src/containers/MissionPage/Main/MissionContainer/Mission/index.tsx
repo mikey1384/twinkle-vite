@@ -7,6 +7,7 @@ import PendingStatus from '../../PendingStatus';
 import Loading from '~/components/Loading';
 import MissionCover from '../../MissionCover';
 import { missionBody } from '../../../Styles';
+import { chestIsOpen } from '../../MissionModule/components/openChests';
 import {
   useViewContext,
   useAppContext,
@@ -65,6 +66,7 @@ export default function Mission({
 
     async function handleCheckMissionStatus() {
       if (skipPageVisibleReload && hasCheckedStatusRef.current) return;
+      if (chestIsOpen(missionId)) return;
       setLoading(true);
       const { filePath, feedback, status, reviewTimeStamp, reviewer } =
         await checkMissionStatus(missionId);

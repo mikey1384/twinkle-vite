@@ -177,3 +177,18 @@ test('a hint goes away as soon as its own spot is right', () => {
   assert.equal(still, was);
   assert.match(typeHint(Q, 'My robot said, " good morning!"', pc)!.text, /There is a space before “Good”/);
 });
+
+test('an emptied box and a removed extra word both move the hint on', () => {
+  const page = { text: T };
+  const next = (shown: any, text: string) => nextHint(shown, 'type', page, { text }, pc)?.text || '';
+  const at = (text: string) => basicsHint('type', page, { text }, pc)!;
+  const line = "Wow, it's snowing in the castle!";
+  const foo = at(`${line} foo bar`);
+  assert.match(foo.text, /foo/);
+  assert.equal(next(foo, `${line} fo bar`), foo.text);
+  assert.match(next(foo, `${line} bar`), /^Fixed!/);
+  assert.match(next(at("Wow,!? it's"), "Wow,? it's"), /^Fixed!/);
+  for (const shown of [foo, { at: 'text', text: 'That’s it! Now press Check.' }]) {
+    assert.match(next(shown, ''), /This box is/);
+  }
+});

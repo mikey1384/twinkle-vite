@@ -7,6 +7,7 @@ import { useAppContext, useMissionContext, useViewContext } from '~/contexts';
 import MissionCover from '../MissionCover';
 import { missionBody } from '../../Styles';
 import GoToNextTask from './GoToNextTask';
+import { chestIsOpen } from '../MissionModule/components/openChests';
 
 export default function Task({
   task,
@@ -65,8 +66,10 @@ export default function Task({
     }
 
     async function handleCheckMissionStatus() {
+      if (chestIsOpen(taskId)) return;
       const { filePath, feedback, status, reviewTimeStamp, reviewer } =
         await checkMissionStatus(taskId);
+      if (chestIsOpen(taskId)) return;
       if (status && !(status === 'fail' && myAttempt?.tryingAgain)) {
         onUpdateMissionAttempt({
           missionId: taskId,

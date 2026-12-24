@@ -11,6 +11,7 @@ import GameCTAButton from '~/components/Buttons/GameCTAButton';
 import { questAudio } from '~/containers/Home/GrammarGameModal/Quest/sfx';
 import finale from '~/assets/missions/bg-finale.webp';
 import PixelScene, { BOOM } from '../MemberMission/PixelScene';
+import { markChest } from './openChests';
 
 // These pay page by page, so the chest shows the whole haul
 const PAID_ALONG_THE_WAY = ['basics', 'explore', 'lumine'];
@@ -49,18 +50,23 @@ export default function TaskComplete({
   const timerRef = useRef(0);
   // what is still to be told to the rest of the site once the chest has opened
   const pendingRef = useRef<(() => void) | null>(null);
+  const busyRef = useRef(false);
+  const goneRef = useRef(false);
   const settle = () => {
+    window.clearTimeout(timerRef.current);
+    markChest(taskId, false);
     pendingRef.current?.();
     pendingRef.current = null;
   };
-  useEffect(
-    () => () => {
-      window.clearTimeout(timerRef.current);
-      pendingRef.current?.();
-      pendingRef.current = null;
-    },
-    []
-  );
+  const settleRef = useRef(settle);
+  settleRef.current = settle;
+  useEffect(() => {
+    goneRef.current = false;
+    return () => {
+      goneRef.current = true;
+      settleRef.current();
+    };
+  }, []);
 
   if (!opened && (myAttempt?.status || !allTasksComplete)) return null;
   const { xpReward = 0, coinReward = 0 } = mission;
@@ -132,7 +138,8 @@ export default function TaskComplete({
                 size="lg"
                 onClick={() => {
                   settle();
-                  if (!isTask) navigate('/missions', { state: { finished: taskId } });
+                  if (isTask) setOpened(false);
+                  else navigate('/missions', { state: { finished: taskId } });
                 }}
               >
                 {isTask ? 'Keep going' : 'See my missions'}
@@ -171,12 +178,16 @@ export default function TaskComplete({
   );
 
   async function handleTaskComplete() {
+    if (busyRef.current) return;
+    busyRef.current = true;
+    markChest(taskId, true);
     // browsers only wake sound inside the tap itself
     questAudio();
     setSubmitDisabled(true);
     setError('');
     // A refused claim (e.g. requirements not met) must not leave the
     // button stuck disabled.
+    let won = false;
     try {
       const { success, newXpAndRank, newCoins } = await uploadMissionAttempt({
         missionId: taskId,
@@ -198,12 +209,17 @@ export default function TaskComplete({
           newState: { status: 'pass' }
         });
       };
+      won = true;
+      // they left while it was opening: tell the site now
+      if (goneRef.current) return settle();
       setOpened(true);
       // the numbers in the header jump as the chest bursts
       timerRef.current = window.setTimeout(payOnce, BOOM * 1000);
     } catch {
       setError('The chest didn’t open. Check your internet and try again.');
     } finally {
+      busyRef.current = false;
+      if (!won) markChest(taskId, false);
       setSubmitDisabled(false);
     }
   }

@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { css } from '@emotion/css';
 import PixelIcon from '~/containers/Home/GrammarGameModal/Quest/PixelIcon';
-import { isQuestMuted, playQuestSound, setQuestMuted } from '~/containers/Home/GrammarGameModal/Quest/sfx';
+import { AUDIO_CHOICE_EVENT, isQuestMuted, playQuestSound, setQuestMuted } from '~/containers/Home/GrammarGameModal/Quest/sfx';
 import { playSceneSound } from './pixelSound';
 import { BUDDIES, PALETTE } from './sprites';
 
@@ -43,6 +43,16 @@ export default function PixelScene({
   waitingRef.current = waiting;
   const [muted, setMuted] = useState(isQuestMuted);
   const hushRef = useRef(() => {});
+  // two scenes can be on one page: a switch on either is a switch on both
+  useEffect(() => {
+    const sync = () => {
+      const quiet = isQuestMuted();
+      setMuted(quiet);
+      if (quiet) hushRef.current();
+    };
+    window.addEventListener(AUDIO_CHOICE_EVENT, sync);
+    return () => window.removeEventListener(AUDIO_CHOICE_EVENT, sync);
+  }, []);
 
   useEffect(() => {
     const canvas = canvasRef.current;

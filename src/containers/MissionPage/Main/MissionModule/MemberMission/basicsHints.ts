@@ -16,6 +16,8 @@ export interface Hint {
   // how many pieces before it are right, and what stands there now
   step?: number;
   got?: string;
+  // the part of their text the fix is about
+  was?: string;
   // the quiz question it belongs to
   id?: string;
 }
@@ -297,7 +299,11 @@ export function quizHint(questions: { id: string }[], choices: Record<string, nu
 export function boxHint(at: Hint['at'], page: any, answer: any, device: Device): Hint | null {
   if (at === 'word') return pasteHint('word', page.word, answer.word || '', page.word);
   if (at === 'link') return pasteHint('link', page.link, answer.link || '', page.word);
-  if (at === 'text') return typeHint(page.text, answer.text || '', device);
+  if (at === 'text') {
+    const text = answer.text || '';
+    const hint = typeHint(page.text, text, device);
+    return hint?.fix ? { ...hint, was: text.slice(hint.fix[0], hint.fix[1]).trim() } : hint;
+  }
   if (at === 'stars') return starsHint(page.pattern || [], answer.pattern || []);
   if (at === 'quiz') return quizHint(page.questions || [], answer.choices || {});
   return null;
@@ -336,13 +342,15 @@ export function nextHint(shown: Hint, key: string, page: any, answer: any, devic
   if (!left) return say(basicsHint(key, page, answer, device) ? 'That’s it! Now do the next part.' : 'That’s it! Now press Check.');
   // a paste is one move: say what is wrong with this one
   if (at !== 'text') return left.text === shown.text ? shown : left;
+  if (!(answer.text || '').trim()) return left.text === shown.text ? shown : left;
   if (shown.step === undefined) {
-    // it said they were done, or that the box was empty
-    return answer.text && shown.text.startsWith('This box') ? say(KEEP_GOING) : answer.text ? null : shown;
+    // they are typing on, or they undid what was right
+    return shown.text.startsWith('This box') ? say(KEEP_GOING) : shown.text.includes(KEEP_GOING) ? shown : null;
   }
   // past that spot, or the extra thing is out
   if (left.step === undefined) return shown;
-  const passed = left.step > shown.step || (shown.fix?.[2] === '' && left.got !== shown.got);
+  const another = left.got !== shown.got || (!!left.was && !shown.was?.includes(left.was));
+  const passed = left.step > shown.step || (shown.fix?.[2] === '' && another);
   // they had stopped early, and typed on
   const typedOn = shown.got === 'end' && left.text !== shown.text && left.step >= shown.step;
   return passed || typedOn ? say(typedOn ? KEEP_GOING : `Fixed! ${KEEP_GOING}`) : shown;
