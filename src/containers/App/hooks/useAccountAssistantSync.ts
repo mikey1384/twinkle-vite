@@ -16,7 +16,12 @@ import {
 // - a new pick here (on Home, or by calling one of them) is saved to the
 //   account.
 export default function useAccountAssistantSync() {
-  const userId = useAppContext((v) => Number(v.user.state.myState.userId || 0));
+  // not for a grown-up outside the community, who has no Zero or Ciel
+  const userId = useAppContext((v) =>
+    v.user.state.myState.limitedAccountKind
+      ? 0
+      : Number(v.user.state.myState.userId || 0)
+  );
   const sessionLoaded = useAppContext((v) => !!v.user.state.loaded);
   const accountSettings = useAppContext((v) => {
     const id = Number(v.user.state.myState.userId || 0);

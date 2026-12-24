@@ -1247,15 +1247,15 @@ export default function App() {
     // chat notifications before the push rollout (or whose browser rotated
     // the endpoint, or that re-log-in after logout tore the subscription
     // down). Runs once per user per session.
-    if (!userId) {
+    if (!memberId) {
       // Logout tears the subscription down; clear the guard so the same
       // account re-enrolls on its next login without a page reload.
       chatPushEnsuredUserIdRef.current = null;
       return;
     }
-    if (chatPushEnsuredUserIdRef.current === userId) return;
+    if (chatPushEnsuredUserIdRef.current === memberId) return;
     if (!chatPushAutoEnrollEligible()) return;
-    chatPushEnsuredUserIdRef.current = userId;
+    chatPushEnsuredUserIdRef.current = memberId;
     let cancelled = false;
     ensureChatPushSubscription();
 
@@ -1274,7 +1274,7 @@ export default function App() {
       if (
         cancelled ||
         !chatNotificationSettings ||
-        Number(chatNotificationSettings.userId) !== Number(userId)
+        Number(chatNotificationSettings.userId) !== Number(memberId)
       ) {
         return;
       }
@@ -1285,7 +1285,7 @@ export default function App() {
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [userId]);
+  }, [memberId]);
 
   useEffect(() => {
     let cancelled = false;
@@ -1406,12 +1406,30 @@ export default function App() {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
+    limitedAccountKind,
     location.pathname,
     pageVisible,
     sessionInterruption,
     signinModalShown,
     userId
   ]);
+
+  useLayoutEffect(() => {
+    if (!limitedAccountKind) return;
+    // signed in or signed up just now: known before the next page load, and
+    // the visitor's connection ends
+    setStoredItem('limitedAccountKind', limitedAccountKind);
+    socket.disconnect();
+  }, [limitedAccountKind]);
+
+  // let in as a member, or logged out: the parent page is not theirs any more
+  const prevLimitedKindRef = useRef(limitedAccountKind);
+  useEffect(() => {
+    const left = prevLimitedKindRef.current && !limitedAccountKind;
+    prevLimitedKindRef.current = limitedAccountKind;
+    if (left && location.pathname === '/parent') navigate('/', { replace: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [limitedAccountKind]);
 
   useEffect(() => {
     const handleAuthTokenStorageChange = (event: StorageEvent) => {
@@ -1432,6 +1450,17 @@ export default function App() {
         setSessionCredentialUnavailable(false);
         authRef.current = null;
         onAdoptCrossTabLogout();
+        return;
+      }
+
+      if (event.key === 'limitedAccountKind') {
+        // another tab learned that this account was let in, or taken out
+        if (
+          (event.newValue || '') !== (event.oldValue || '') &&
+          readAuthToken().token
+        ) {
+          void handleInit();
+        }
         return;
       }
 
@@ -1561,6 +1590,7 @@ export default function App() {
           !canonicalSessionUserId &&
           !userId) ||
         ((socket.connected ||
+          limitedAccountKind ||
           isLuminePreviewCaptureContext(
             window.location,
             readAuthToken().token
@@ -1646,6 +1676,7 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     canonicalSessionUserId,
+    limitedAccountKind,
     sessionCredentialUnavailable,
     sessionInterruption,
     userId

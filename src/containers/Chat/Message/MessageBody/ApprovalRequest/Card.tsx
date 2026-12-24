@@ -82,7 +82,9 @@ export default function Card({
   const canDecide =
     !isMine &&
     (!['dob', 'parentLink'].includes(type) || myId === MIKEY_USER_ID);
-  const isGrownUp = type === 'dob' && getAge(content) >= ADULT_AGE;
+  // absent while the server doesn't have parent accounts yet
+  const isGrownUp =
+    type === 'dob' && accountKind !== undefined && getAge(content) >= ADULT_AGE;
   const isNowParent = status === 'settled' && accountKind === 'parent';
   const note = canDecide && status === 'pending' ? getNote() : '';
   const ask = ASKS[type] || { icon: 'clipboard-check', text: 'Approval' };

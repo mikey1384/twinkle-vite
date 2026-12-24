@@ -5,6 +5,8 @@ import Loading from '~/components/Loading';
 import Modal from '~/components/Modal';
 import { useAppContext } from '~/contexts';
 
+const CODE_MS = 30 * 60 * 1000;
+
 interface Link {
   id: number;
   state: 'child' | 'review' | 'active';
@@ -38,7 +40,15 @@ export default function ConnectParentModal({ onHide }: { onHide: () => void }) {
           if (current && !code) setError(err.message);
         });
     check();
-    const timer = code ? window.setInterval(check, 4000) : 0;
+    const startedAt = Date.now();
+    const timer = code
+      ? window.setInterval(() => {
+          if (Date.now() - startedAt > CODE_MS) {
+            setCode('');
+            setError('That code has run out. Please get a new one.');
+          } else if (!document.hidden) check();
+        }, 4000)
+      : 0;
     return () => {
       current = false;
       window.clearInterval(timer);
@@ -102,7 +112,13 @@ export default function ConnectParentModal({ onHide }: { onHide: () => void }) {
                       color="red"
                       variant="solid"
                       disabled={busy}
-                      onClick={() => run(() => stop(link.id))}
+                      onClick={() =>
+                        run(async () => {
+                          const result = await stop(link.id);
+                          setStoppingId(0);
+                          return result;
+                        })
+                      }
                     >
                       Disconnect
                     </Button>
@@ -218,7 +234,8 @@ const body = css`
   .code {
     display: block;
     text-align: center;
-    font-size: 3.6rem;
+    font-size: clamp(2.4rem, 9vw, 3.6rem);
+    white-space: nowrap;
     font-weight: 800;
     letter-spacing: 0.08em;
     font-variant-numeric: tabular-nums;

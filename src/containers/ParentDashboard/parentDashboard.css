@@ -3408,6 +3408,10 @@
 }
 
 @media (max-width: 480px) {
+  .pd-code-row {
+    flex-direction: column;
+  }
+
   /* Parent sessions show Sign Out: keep the logo, drop the sub-label */
   .pd-header-inner:has(.pd-signout) .pd-brand-divider,
   .pd-header-inner:has(.pd-signout) .pd-brand-sub {

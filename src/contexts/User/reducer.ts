@@ -123,7 +123,9 @@ export default function UserReducer(
         ...(viewerChanged ? withoutViewerData(state, nextUserId) : {}),
         myState: {
           ...(accountChanged ? initialMyState : state.myState),
-          ...normalizeCommunityFundsState(action.data)
+          ...normalizeCommunityFundsState(action.data),
+          // a grown-up who was let in is an ordinary member again
+          limitedAccountKind: action.data?.limitedAccountKind || null
         },
         missions: action.data.state?.missions || {},
         loaded: true,

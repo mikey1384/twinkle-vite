@@ -288,12 +288,6 @@ export default function ParentDashboard({
     (v) => v.requestHelpers.loadParentLinks
   );
   const { limitedAccountKind, verifiedEmail } = useMyState();
-  // a parent account, or one of Mikey's own two accounts seeing the same page
-  const isParentAccount = limitedAccountKind === 'parent';
-  const actsAsParent = isParentAccount || isMikeyOperator(gate.userId);
-  // The family plan isn't open yet, and the emails go to emailed-link parents
-  const familyPlanShown = !actsAsParent;
-  const [links, setLinks] = useState<ParentLink[]>([]);
 
   const [lang, setLang] = useState<ParentLang>(() =>
     detectParentLang(location.search)
@@ -301,6 +295,16 @@ export default function ParentDashboard({
   const [session, setSession] = useState<StoredParentSession | null>(() =>
     readGuardianSession()
   );
+  // a parent account, or one of Mikey's own two accounts seeing the same page
+  const isParentAccount = limitedAccountKind === 'parent';
+  // (once the server answers with their list), unless he looks as someone else
+  const seesAsParent =
+    isMikeyOperator(gate.userId) && !gate.simulateLoggedOut && !session;
+  const [linksLoaded, setLinksLoaded] = useState(false);
+  const actsAsParent = isParentAccount || (seesAsParent && linksLoaded);
+  // The family plan isn't open yet, and the emails go to emailed-link parents
+  const familyPlanShown = !actsAsParent;
+  const [links, setLinks] = useState<ParentLink[]>([]);
   const [selectedChildId, setSelectedChildId] = useState<number | null>(() => {
     const raw = new URLSearchParams(location.search).get('childUserId');
     const n = Number(raw || 0);
@@ -506,6 +510,8 @@ export default function ParentDashboard({
       setToast(null);
       setPrefSavedBanner(null);
       if (contextChanged) {
+        setLinks([]);
+        setLinksLoaded(false);
         saveStoredSession(null);
         setSession(null);
         setSelectedChildId(null);
@@ -584,23 +590,29 @@ export default function ParentDashboard({
   // is waiting; the dashboard opens by itself once a child is connected.
   const waitingForChild = links.some((link) => link.state === 'child');
   useEffect(() => {
-    if (!actsAsParent || gate.simulateLoggedOut) return;
+    if (!isParentAccount && !seesAsParent) return;
     let current = true;
     const check = () =>
       loadParentLinks()
         .then((res: any) => {
-          if (current) setLinks(res?.links || []);
+          if (!current || !Array.isArray(res?.links)) return;
+          setLinks(res.links);
+          setLinksLoaded(true);
         })
         .catch(() => {
           // the page works without the list
         });
     check();
-    const timer = waitingForChild ? window.setInterval(check, 8000) : 0;
+    const timer = waitingForChild
+      ? window.setInterval(() => {
+          if (!document.hidden) check();
+        }, 8000)
+      : 0;
     return () => {
       current = false;
       window.clearInterval(timer);
     };
-  }, [actsAsParent, gate.simulateLoggedOut, waitingForChild]);
+  }, [gate.userId, isParentAccount, seesAsParent, waitingForChild]);
   const connectedCount = links.filter((link) => link.state === 'active').length;
   const seenConnectedCount = useRef(0);
   useEffect(() => {
@@ -901,6 +913,7 @@ export default function ParentDashboard({
         // the child on the page may be the one just disconnected
         if (
           selectedChildId &&
+          !designatedByOwner &&
           !next.some(
             (link) =>
               link.state === 'active' && link.child?.userId === selectedChildId
