@@ -193,7 +193,15 @@ export function useContentState({
   // Reducers replace a canonical entry when it changes. Preserve the merged
   // snapshot across visibility/height renders so memoized previews can skip.
   return useMemo(
-    () => state ? { ...defaultContentState, ...state } : defaultContentState,
+    () =>
+      state
+        ? {
+            ...defaultContentState,
+            ...state,
+            // an account that is gone sends null: a card without a name, not a crash
+            uploader: state.uploader || defaultContentState.uploader
+          }
+        : defaultContentState,
     [state]
   );
 }

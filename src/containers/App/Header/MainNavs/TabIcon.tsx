@@ -3,7 +3,7 @@ import Icon from '~/components/Icon';
 
 // The tab bar's own icons, on a 24 grid. A tab at rest is a grey outline; the
 // open one, or one with something new, is filled like a comic panel.
-type Part = [path: string, fill: string, kind?: 'line' | 'pole' | 'open' | 'bar'];
+type Part = [path: string, fill: string, kind?: 'line' | 'pole' | 'open' | 'bar' | 'chain'];
 interface Drawing {
   parts: Part[];
   star?: [x: number, y: number, r: number];
@@ -152,6 +152,48 @@ const DRAWINGS: Record<string, Drawing> = {
       ['M7.2 16.4L10 7.6L12.8 16.4M8.3 13.4H11.7M15 14L16.4 15.6L18.4 12.4', '', 'open']
     ]
   },
+  compass: {
+    parts: [
+      ['M2.8 12a9.2 9.2 0 1 0 18.4 0a9.2 9.2 0 1 0-18.4 0Z', SKY],
+      ['M17 7L13.8 13.8L7 17L10.2 10.2Z', RED]
+    ]
+  },
+  newspaper: {
+    parts: [
+      ['M6 4H21.4V18.2A2.2 2.2 0 0 1 19.2 20.4H4.8A2.2 2.2 0 0 1 2.6 18.2V9H6V18', YELLOW],
+      ['M9.4 7.6H18V11.6H9.4Z', RED],
+      ['M9.6 15.8H17.8', '', 'open']
+    ]
+  },
+  sparkles: {
+    parts: [
+      [starPath(9.4, 13.4, 8), YELLOW],
+      [starPath(18.4, 6, 4.4), PINK]
+    ]
+  },
+  'exchange-alt': {
+    parts: [
+      ['M2.6 9.8V6.2H14.4V2.6L21.4 8L14.4 13.4V9.8Z', GREEN],
+      ['M21.4 14.2V17.8H9.6V21.4L2.6 16L6.4 13.1L9.6 14.2Z', ORANGE]
+    ]
+  },
+  link: {
+    parts: [
+      ['M10.4 7.2L13.4 4.2A4.5 4.5 0 0 1 19.8 10.6L16.8 13.6', TEAL, 'chain'],
+      ['M13.6 16.8L10.6 19.8A4.5 4.5 0 0 1 4.2 13.4L7.2 10.4', PURPLE, 'chain'],
+      ['M9 15L15 9', '', 'open']
+    ]
+  },
+  image: {
+    parts: [
+      ['M4.4 3.6H19.6A2 2 0 0 1 21.6 5.6V18.4A2 2 0 0 1 19.6 20.4H4.4A2 2 0 0 1 2.4 18.4V5.6A2 2 0 0 1 4.4 3.6Z', SKY],
+      ['M2.8 18.6L8.6 11.4L13 16.4L15.6 13.8L21 19.4', GREEN],
+      ['M14.4 8a1.7 1.7 0 1 0 3.4 0a1.7 1.7 0 1 0-3.4 0Z', YELLOW]
+    ]
+  },
+  star: {
+    parts: [['M12 2.2L15 8.7L22 9.5L16.8 14.3L18.2 21.4L12 17.8L5.8 21.4L7.2 14.3L2 9.5L9 8.7Z', YELLOW]]
+  },
   lightbulb: {
     parts: [
       ['M9 17.4H15V21.4H9Z', SKY],
@@ -189,10 +231,10 @@ export default function TabIcon({
         strokeLinecap="round"
       >
         {parts.map(([path, color, kind]) =>
-          kind === 'line' ? (
+          kind === 'line' || kind === 'chain' ? (
             <React.Fragment key={path}>
-              <path d={path} strokeWidth={5} />
-              <path d={path} strokeWidth={1.7} stroke={lit ? color : '#fff'} />
+              <path d={path} fill="none" strokeWidth={5} />
+              <path d={path} fill="none" strokeWidth={1.7} stroke={lit ? color : '#fff'} />
             </React.Fragment>
           ) : (
             <path
