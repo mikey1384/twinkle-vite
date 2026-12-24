@@ -251,7 +251,9 @@ export default function Main({
       }
       const { opens, intro = '' } = chapter;
       const opensSomething =
-        !!chapter.feature && explore!.lockedFeatures.includes(chapter.feature);
+        !!opens &&
+        !!chapter.feature &&
+        explore!.lockedFeatures.includes(chapter.feature);
       return (
         <NextUp
           art={exploreArt(chapter.key)}

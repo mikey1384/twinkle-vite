@@ -135,7 +135,7 @@ export default function MemberMission({ mission }: { mission: any }) {
                   {type === 'basics' ? (
                     <BasicsPage chapter={chapter} busy={busy === chapter.key} onFinish={(a) => finish(chapter, a)} />
                   ) : type === 'explore' ? (
-                    <ExploreChapter chapter={chapter} gated={state.gated} busy={busy === chapter.key} onFinish={(a) => finish(chapter, a)} />
+                    <ExploreChapter chapter={chapter} busy={busy === chapter.key} onFinish={(a) => finish(chapter, a)} />
                   ) : (
                     <LumineStep chapter={chapter} mission={state} busy={busy === chapter.key} onFinish={(a) => finish(chapter, a)} />
                   )}
@@ -174,7 +174,7 @@ export default function MemberMission({ mission }: { mission: any }) {
     if (chapter.blocked) return chapter.blocked;
     const { xp, coins } = chapter;
     const pays = [xp ? `${addCommasToNumber(xp)} XP` : '', coins ? `${addCommasToNumber(coins)} Coins` : ''].filter(Boolean).join(' and ');
-    const opens = type === 'explore' && chapter.feature && state?.lockedFeatures.includes(chapter.feature) ? `Opens ${chapter.opens}` : '';
+    const opens = type === 'explore' && chapter.feature && state?.lockedFeatures.includes(chapter.feature) && chapter.opens ? `Opens ${chapter.opens}` : '';
     return [opens, pays].filter(Boolean).join('. ') || (chapter.startedAt ? 'In progress' : 'Ready to start');
   }
 

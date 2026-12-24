@@ -517,6 +517,15 @@ export default function Mission({
               isLegacy={Boolean(Number(mission.isHidden))}
               style={{ marginTop: '3rem' }}
             />
+            {/* its chapters stay open: new ones are added as the site grows */}
+            {mission.missionType === 'explore' && (
+              <MissionModule
+                mission={mission}
+                isRepeating={isRepeating}
+                onSetMissionState={onSetMissionState}
+                style={{ marginTop: '1rem' }}
+              />
+            )}
           </ErrorBoundary>
         )
       ) : mission.isMultiMission ? (

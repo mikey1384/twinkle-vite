@@ -117,7 +117,9 @@ export default function ChapterPath({
       {explore.chapters.map((chapter) => {
         const { opens } = chapter;
         const opensSomething =
-          !!chapter.feature && explore.lockedFeatures.includes(chapter.feature);
+          !!opens &&
+          !!chapter.feature &&
+          explore.lockedFeatures.includes(chapter.feature);
         return (
           <li key={chapter.key}>
             <button

@@ -18,6 +18,8 @@ export interface Chapter {
   intro?: string;
   opens?: string;
   trying?: string;
+  // beating it opens something this member doesn't have yet or earned here
+  locks?: boolean;
   // the server could not check its tasks just now
   unavailable?: boolean;
   xp: number;

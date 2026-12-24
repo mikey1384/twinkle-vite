@@ -8,33 +8,32 @@ import type { Chapter } from './api';
 
 export default function ExploreChapter({
   chapter,
-  gated,
   busy,
   onFinish
 }: {
   chapter: Chapter;
-  gated: boolean;
   busy: boolean;
   onFinish: (answer: any) => Promise<{ error: string; wrong?: string[] }>;
 }) {
   const { intro, opens, trying } = chapter;
+  const locks = chapter.locks && opens;
   const [choices, setChoices] = useState<Record<string, number>>({});
   const [wrong, setWrong] = useState<string[]>([]);
   const [error, setError] = useState('');
   if (chapter.completed) {
     return (
       <p style={{ margin: 0, fontWeight: 700, color: '#1c6b2d' }}>
-        {gated ? `Open for good: ${opens}.` : 'You beat this chapter.'}
+        {locks ? `Open for good: ${opens}.` : 'You beat this chapter.'}
       </p>
     );
   }
   return (
     <>
       <GuideLine>{intro}</GuideLine>
-      {gated && (
+      {locks && (
         <p>
-          <b>{chapter.key === 'people' ? 'Opens when you beat it:' : 'Open while you try it:'}</b> {trying}.
-          {chapter.key === 'people' ? '' : trying === opens ? ' Beat the chapter to keep it.' : ` Beat the chapter to open ${opens}.`}
+          <b>{trying ? 'Open while you try it:' : 'Opens when you beat it:'}</b> {trying || opens}.
+          {!trying ? '' : trying === opens ? ' Beat the chapter to keep it.' : ` Beat the chapter to open ${opens}.`}
         </p>
       )}
       {chapter.questions ? (
