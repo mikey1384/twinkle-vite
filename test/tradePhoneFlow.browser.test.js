@@ -42,11 +42,12 @@ function book() {
 const requestHelpers = {
   loadForgeState: async () => ({ satchel: { items: [], inkDustBalance: 0 }, recipes: [] }),
   loadMyListedAICards: async () => ({ cards: [] }), getMyAICardOffers: async () => ({ offers: [] }), getIncomingCardOffers: async () => ({ offers: [] }),
-  loadAuctionHouseCommodities: async () => { s.reads++; await wait(); if (s.failReads) throw new Error('Could not reach the market.'); return { commodities: book(), recipes: [], feeRatePercent: 0, listingDurationHours: 48, updatedAt: 1 }; },
+  loadAuctionHouseCommodities: async () => { s.reads++; s.reading++; await wait(); s.reading--; if (s.failReads) throw new Error('Could not reach the market.'); return { commodities: book(), recipes: [], feeRatePercent: 0, listingDurationHours: 48, updatedAt: 1 }; },
   loadMyAuctionHouseActivity: async () => { const uid = window.userId || 7; await wait(); if (uid !== 7) return { activeListings: [], pastListings: [], recentTrades: [], reclaimedItems: [], buyOrders: [] }; return { ...(s.refund ? { coins: s.refund } : {}), activeListings: [], pastListings: [], recentTrades: [], reclaimedItems: [], buyOrders: structuredClone(s.orders) }; },
   reclaimAuctionHouseBuyOrders: async () => ({}),
   createAuctionHouseBuyOrder: async (a) => {
     s.bids.push(a); await wait();
+    if (s.refuse) throw Object.assign(new Error('Cheaper listing.'), { status: 409, code: 'ASK_AVAILABLE', details: { itemSlug: a.itemSlug, quantity: 1, unitPriceCoins: 5, maxTotalCoins: 5 } });
     if (s.failBid) throw Object.assign(new Error('Market is busy. Try again.'), { status: 429 });
     s.coins -= a.quantity * a.unitPrice;
     const order = { id: s.orders.length + 1, itemSlug: a.itemSlug, unitPrice: a.unitPrice, qtyTotal: a.quantity, qtyRemaining: a.quantity, escrowedCoins: a.quantity * a.unitPrice, status: 'active', expiresAt: Math.floor(Date.now() / 1000) + 604800 };
@@ -133,7 +134,7 @@ async function open(browser, bundle, width, height, wholePage = false) {
     const names = ['Ink Dust', 'Parchment Essence', 'Bound Ink Ingot', 'Root-Word Amber', 'Syntax Crystal', 'Rare Spark', 'Elite Prism', 'Solar Relic', 'Boss Lexicon Core', 'Prismatic Lexicon Heart'];
     window.coins = 24741965;
     window.server = {
-      delay: 60, coins: 24741965, reads: 0, bids: [], sells: [], cancels: [], orders: [], owned: { ink_dust: 69 },
+      delay: 60, coins: 24741965, reads: 0, reading: 0, bids: [], sells: [], cancels: [], orders: [], owned: { ink_dust: 69 },
       rivals: { ink_dust: [{ unitPrice: 32, quantity: 7 }, { unitPrice: 30, quantity: 1 }] },
       items: names.map((name) => ({ itemSlug: name.toLowerCase().replace(/[ -]/g, '_'), name, category: 'reagent', rarity: 'common', iconKey: 'ink_dust' }))
     };
@@ -385,4 +386,58 @@ test('Back retraces Trade one step at a time, with no dead presses', { timeout: 
   await at('');
   await row.waitFor();
   assert.deepEqual(page.errors, []);
+});
+
+test('a refused order is reported after leaving, trading waits for the newest prices, typing keeps focus', { timeout: 60000 }, async (t) => {
+  const bundle = await compile();
+  const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH });
+  t.after(() => browser.close());
+  const page = await open(browser, bundle, 390, 760);
+  const server = (patch) => page.evaluate((p) => Object.assign(window.server, p), patch);
+  const row = page.getByRole('button', { name: /^Ink Dust,/ });
+  const post = page.getByRole('button', { name: /^Post buy order/ });
+
+  await row.click();
+  await page.getByRole('button', { name: 'Match top offer (32)' }).waitFor();
+  await server({ refuse: true, delay: 300 });
+  await post.click();
+  await page.evaluate(() => window.goBack());
+  const refused = page.getByText(/Your buy order wasn’t posted/);
+  await refused.waitFor();
+  assert.equal(await onScreen(page, refused), true);
+  await page.getByRole('button', { name: 'OK', exact: true }).click();
+  await refused.waitFor({ state: 'detached' });
+  await server({ refuse: false, delay: 60 });
+
+  // Refresh pressed while a trade's own refresh is still running.
+  await row.click();
+  await page.waitForFunction(() => [...document.querySelectorAll('button')].some((b) => /^Post buy order ·/.test(b.innerText.trim()) && !b.disabled));
+  await server({ delay: 300 });
+  await post.click();
+  await page.getByRole('button', { name: 'Done' }).click();
+  await page.waitForTimeout(100);
+  await page.getByRole('button', { name: 'Refresh', exact: true }).click();
+  const early = await page.evaluate(async () => {
+    let bad = 0;
+    for (const end = performance.now() + 900; performance.now() < end; await new Promise(requestAnimationFrame)) {
+      const b = [...document.querySelectorAll('button')].find((x) => /^Post(ing)? buy order/.test(x.innerText.trim()));
+      if (window.server.reading > 0 && b && !b.disabled) bad++;
+    }
+    return bad;
+  });
+  assert.equal(early, 0, 'no trade can start before the newest prices arrive');
+  assert.equal(await post.isEnabled(), true, 'and trading opens again afterwards');
+
+  // Desktop: a receipt never pulls the cursor out of the search box.
+  const wide = await open(browser, bundle, 1280, 900);
+  await wide.getByRole('button', { name: /^Ink Dust,/ }).click();
+  await wide.getByRole('button', { name: 'Match top offer (32)' }).waitFor();
+  await wide.evaluate(() => { window.server.delay = 300; });
+  await wide.getByRole('button', { name: /^Post buy order/ }).click();
+  const search = wide.getByRole('searchbox');
+  await search.focus();
+  await wide.getByTestId('ah-receipt').waitFor();
+  await wide.keyboard.type('Parch');
+  assert.equal(await search.inputValue(), 'Parch');
+  assert.deepEqual([...page.errors, ...wide.errors], []);
 });

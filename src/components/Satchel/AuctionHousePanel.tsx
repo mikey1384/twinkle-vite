@@ -384,22 +384,7 @@ function QuantityStepper({
   );
 }
 
-export default function AuctionHousePanel({
-  category,
-  onChangeCategory,
-  satchelItems,
-  initialFocusSlug,
-  initialFocusQty,
-  initialSellSlug,
-  onClearInitialIntent,
-  onMutated,
-  onOpenMyTrades,
-  onInspectCard,
-  onNavigateExternal,
-  onSatchelUpdated,
-  openItemSlug: routedOpenItemSlug,
-  onOpenItemChange
-}: {
+interface AuctionHousePanelProps {
   category: AuctionCategory;
   onChangeCategory: (next: AuctionCategory) => void;
   satchelItems: SatchelItem[];
@@ -416,7 +401,31 @@ export default function AuctionHousePanel({
   // Phone item view: controlled by the page URL when given, else kept here.
   openItemSlug?: string | null;
   onOpenItemChange?: (slug: string | null) => void;
-}) {
+}
+
+// A panel belongs to one member: switching accounts starts a new one, so no
+// price, order, receipt or late reply carries over.
+export default function AuctionHousePanel(props: AuctionHousePanelProps) {
+  const userId = useKeyContext((v) => v.myState.userId);
+  return <MemberAuctionHousePanel key={userId || 'signed-out'} {...props} />;
+}
+
+function MemberAuctionHousePanel({
+  category,
+  onChangeCategory,
+  satchelItems,
+  initialFocusSlug,
+  initialFocusQty,
+  initialSellSlug,
+  onClearInitialIntent,
+  onMutated,
+  onOpenMyTrades,
+  onInspectCard,
+  onNavigateExternal,
+  onSatchelUpdated,
+  openItemSlug: routedOpenItemSlug,
+  onOpenItemChange
+}: AuctionHousePanelProps) {
   const userId = useKeyContext((v) => v.myState.userId);
   const username = useKeyContext((v) => v.myState.username);
   const twinkleCoins = useKeyContext((v) => v.myState.twinkleCoins) ?? 0;
@@ -497,7 +506,7 @@ export default function AuctionHousePanel({
   const tradeRef = useRef(false);
   const awayRef = useRef<HTMLDivElement>(null);
   const rarityRowRef = useRef<HTMLDivElement>(null);
-  useRevealOnChange(awayRef, awayError || settledNote);
+  useRevealOnChange(awayRef, [awayError, settledNote].filter(Boolean).join('\n'));
   const [openFolds, setOpenFolds] = useState(readOpenFolds);
   const [raritiesShown, setRaritiesShown] = useState(false);
   const [cancellingKey, setCancellingKey] = useState('');
@@ -566,40 +575,48 @@ export default function AuctionHousePanel({
   const [cardChartOpen, setCardChartOpen] = useState(false);
 
   // Resolves true when this read put current prices on screen.
-  const refreshCommodities = useCallback(async (requireFresh = false) => {
-    const seq = ++bookSeqRef.current;
-    if (requireFresh) setBookStale(true);
-    try {
-      const payload: AuctionHouseCommoditiesPayload =
-        await loadAuctionHouseCommodities();
-      if (seq !== bookSeqRef.current) return false;
-      setBookData(payload);
-      setBookStale(false);
-      setBookError('');
-      lastRefreshedAtRef.current = Date.now();
-      return true;
-    } catch (err: any) {
-      if (seq !== bookSeqRef.current) return false;
-      setBookError(
-        err?.message ||
-          err?.response?.data?.error ||
-          'Could not load the Auction House right now. Please try again.'
-      );
-      return false;
-    }
-  }, [loadAuctionHouseCommodities]);
+  // One overtaken by a newer read waits for that one, so a trade never ends
+  // with old prices still showing.
+  const latestBookRead = useRef<Promise<boolean> | null>(null);
+  const refreshCommodities = useCallback(
+    (requireFresh = false) => {
+      const seq = ++bookSeqRef.current;
+      if (requireFresh) setBookStale(true);
+      async function read(): Promise<boolean> {
+        try {
+          const payload: AuctionHouseCommoditiesPayload =
+            await loadAuctionHouseCommodities();
+          if (seq !== bookSeqRef.current) return latestBookRead.current ?? false;
+          setBookData(payload);
+          setBookStale(false);
+          setBookError('');
+          lastRefreshedAtRef.current = Date.now();
+          return true;
+        } catch (err: any) {
+          if (seq !== bookSeqRef.current) return latestBookRead.current ?? false;
+          setBookError(
+            err?.message ||
+              err?.response?.data?.error ||
+              'Could not load the Auction House right now. Please try again.'
+          );
+          return false;
+        }
+      }
+      const reading = read();
+      latestBookRead.current = reading;
+      return reading;
+    },
+    [loadAuctionHouseCommodities]
+  );
   const bookLoading = !bookData && !bookError;
 
-  // Everything on screen belongs to one member.
+  const aliveRef = useRef(true);
   useEffect(() => {
-    setMyActivity(null);
-    setOrdersFailed(false);
-    setReceipt(null);
-    setActionError('');
-    setSettledNote('');
-    setAwayError('');
-    setBookData(null);
-  }, [userId]);
+    aliveRef.current = true;
+    return () => {
+      aliveRef.current = false;
+    };
+  }, []);
 
   const settleRef = useRef({ onSetUserState, onMutated });
   useEffect(() => {
@@ -638,6 +655,7 @@ export default function AuctionHousePanel({
 
   const refreshMarket = useCallback(
     async (requireFresh = false) => {
+      if (!aliveRef.current) return false;
       const [pricesOk, ordersOk] = await Promise.all([
         refreshCommodities(requireFresh),
         refreshMyOrders()
@@ -665,6 +683,7 @@ export default function AuctionHousePanel({
       document.removeEventListener('visibilitychange', handleVisible);
       myOrdersSeqRef.current++;
       bookSeqRef.current++;
+      latestBookRead.current = null;
     };
   }, [category, refreshMarket]);
 
@@ -784,7 +803,8 @@ export default function AuctionHousePanel({
     if (openItemSlug) setSelectedSlug(openItemSlug);
     setReceipt(null);
     setActionError('');
-  }, [openItemSlug]);
+    clearBidQuote();
+  }, [openItemSlug, clearBidQuote]);
 
   // The page restores its own scroll per URL. A chat pane or modal scrolls by
   // itself, so keep the list's place there while a material is open.
@@ -865,41 +885,37 @@ export default function AuctionHousePanel({
     ? quotedBid
     : null;
   // No trade starts while another runs or while prices may be out of date.
-  const tradeBlocked =
-    bidding ||
-    buying ||
-    listing ||
-    instantSelling ||
-    !!cancellingKey ||
-    bookLoading ||
-    bookStale ||
-    !!bookError;
+  const tradeBusy =
+    bidding || buying || listing || instantSelling || !!cancellingKey;
+  const tradeBlocked = tradeBusy || bookLoading || bookStale || !!bookError;
   const bidBlocked = tradeBlocked || !!askOffer;
 
   // What the member is looking at when a slow answer finally arrives.
-  const viewRef = useRef<{ userId?: number; slug?: string; shown: boolean }>({
-    shown: false
-  });
+  const viewRef = useRef<{ slug?: string; category?: string; open?: boolean }>(
+    {}
+  );
   useLayoutEffect(() => {
     viewRef.current = {
-      userId,
       slug: selectionSlug,
-      shown: category === 'materials' && (!isPhoneLayout() || !!openItemSlug)
+      category,
+      open: !!openItemSlug
     };
   });
   function isViewing(slug: string) {
     const view = viewRef.current;
-    return view.shown && view.slug === slug && view.userId === userId;
+    return (
+      view.slug === slug &&
+      view.category === 'materials' &&
+      (view.open || !isPhoneLayout())
+    );
   }
   // The result shows on the material it belongs to. If the member has moved
   // on, it goes to the banner instead of landing on another material's form.
   function showReceipt(slug: string, next: TradeReceiptInfo) {
-    if (viewRef.current.userId !== userId) return;
     if (isViewing(slug)) setReceipt(next);
     else setSettledNote(`${next.title}: ${next.message}`);
   }
   function showError(slug: string, name: string, message: string) {
-    if (viewRef.current.userId !== userId) return;
     if (isViewing(slug)) setActionError(message);
     else setAwayError(`${name}: ${message}`);
   }
@@ -1041,9 +1057,17 @@ export default function AuctionHousePanel({
   // Prefill the bid price once per material: one above the best offer while
   // still under the cheapest ask, else the last sale, else just under the ask.
   const bidPrefillSlugRef = useRef<string | null>(null);
+  const bidFormSlugRef = useRef<string | null>(null);
+  const bidTouchedRef = useRef(false);
   useEffect(() => {
     const slug = selectedCommodity?.itemSlug || null;
     if (!slug || bidPrefillSlugRef.current === slug) return;
+    if (bidFormSlugRef.current !== slug) {
+      bidFormSlugRef.current = slug;
+      bidTouchedRef.current = false;
+      setBidUnitPrice('');
+      setBidQty(1);
+    }
     // With an offer of ours on the book, wait to learn which offers aren't.
     if (
       !myActivity &&
@@ -1053,7 +1077,7 @@ export default function AuctionHousePanel({
       return;
     }
     bidPrefillSlugRef.current = slug;
-    setBidQty(1);
+    if (bidTouchedRef.current) return;
     const ask = selectedCommodity?.lowestUnitPrice ?? null;
     const top = rivalBidPrice;
     const last = selectedCommodity?.lastSoldPrice ?? null;
@@ -1151,13 +1175,20 @@ export default function AuctionHousePanel({
             )} Coins are held until it fills, you cancel, or it expires.`
       });
       if (isViewing(slug)) setBidQty(1);
-      await refreshMarket();
+      await refreshMarket(true);
     } catch (err: any) {
       const offer = readAskAvailable(err);
       const refused = request.reject(err);
       if (offer && offer.itemSlug === slug) {
-        if (attempt !== bidAttempt.current) return;
-        setQuotedBid({ ...offer, attempt, requestedQuantity: escrow.quantity });
+        if (attempt === bidAttempt.current && isViewing(slug)) {
+          setQuotedBid({ ...offer, attempt, requestedQuantity: escrow.quantity });
+        } else {
+          showError(
+            slug,
+            name,
+            'Your buy order wasn’t posted because someone is selling for that price or less. No Coins were used.'
+          );
+        }
         return;
       }
       showError(
@@ -1165,7 +1196,7 @@ export default function AuctionHousePanel({
         name,
         describeFailure(err, refused, 'Could not post that buy order.')
       );
-      if (!refused) await refreshMarket();
+      if (!refused) await refreshMarket(true);
     } finally {
       tradeRef.current = false;
       setBidding(false);
@@ -1259,7 +1290,7 @@ export default function AuctionHousePanel({
       });
       request.settle();
       applyCoins(result?.coins);
-      if (result?.satchel) onSatchelUpdated?.(result.satchel);
+      if (result?.satchel && aliveRef.current) onSatchelUpdated?.(result.satchel);
       const filled = Number(result?.filledQty) || 0;
       if (filled > 0 && !result?.duplicate) {
         trackEvent('trade_action', { action: 'instant_sell' });
@@ -1274,7 +1305,7 @@ export default function AuctionHousePanel({
         }`
       });
       if (isViewing(slug)) setInstantQty(1);
-      await Promise.all([refreshMarket(), onMutated()]);
+      await Promise.all([refreshMarket(true), onMutated()]);
     } catch (err: any) {
       const refused = request.reject(err);
       showError(
@@ -1284,7 +1315,7 @@ export default function AuctionHousePanel({
           ? 'Those buy offers were just filled or changed. Prices are refreshed — take another look.'
           : describeFailure(err, refused, 'Instant Sell could not complete.')
       );
-      await Promise.allSettled([refreshMarket(), onMutated()]);
+      await Promise.allSettled([refreshMarket(true), onMutated()]);
     } finally {
       tradeRef.current = false;
       setInstantSelling(false);
@@ -1358,14 +1389,14 @@ export default function AuctionHousePanel({
     setActionError('');
     try {
       showReceipt(slug, await cancel());
-      await Promise.all([refreshMarket(), onMutated()]);
+      await Promise.all([refreshMarket(true), onMutated()]);
     } catch (err: any) {
       showError(
         slug,
         name,
         err?.message || 'Could not cancel that order right now. Please try again.'
       );
-      await refreshMarket();
+      await refreshMarket(true);
     } finally {
       tradeRef.current = false;
       setCancellingKey('');
@@ -1461,7 +1492,7 @@ export default function AuctionHousePanel({
           result.totalCoinsPaid
         )} Coins!`
       });
-      await Promise.all([refreshMarket(), onMutated()]);
+      await Promise.all([refreshMarket(true), onMutated()]);
     } catch (err: any) {
       const refused = request.reject(err);
       showError(
@@ -1469,7 +1500,7 @@ export default function AuctionHousePanel({
         name,
         describeFailure(err, refused, 'Purchase could not complete.')
       );
-      await Promise.allSettled([refreshMarket(), onMutated()]);
+      await Promise.allSettled([refreshMarket(true), onMutated()]);
     } finally {
       tradeRef.current = false;
       setBuying(false);
@@ -1513,7 +1544,7 @@ export default function AuctionHousePanel({
       });
       if (isViewing(slug)) setSellQty(1);
       // Owned counts and the order book come back from the server.
-      await Promise.all([refreshMarket(), onMutated()]);
+      await Promise.all([refreshMarket(true), onMutated()]);
     } catch (err: any) {
       const refused = request.reject(err);
       showError(
@@ -1521,7 +1552,7 @@ export default function AuctionHousePanel({
         name,
         describeFailure(err, refused, 'Could not list that material.')
       );
-      if (!refused) await Promise.allSettled([refreshMarket(), onMutated()]);
+      if (!refused) await Promise.allSettled([refreshMarket(true), onMutated()]);
     } finally {
       tradeRef.current = false;
       setListing(false);
@@ -1585,6 +1616,7 @@ export default function AuctionHousePanel({
     buyQuote.totalCoins > 0 && twinkleCoins < buyQuote.totalCoins;
 
   const refreshButton = (
+    <>
     <Button
       variant="outline"
       color="darkerGray"
@@ -1619,10 +1651,11 @@ export default function AuctionHousePanel({
             ? 'Up to date'
             : 'Refresh'}
       </span>
+    </Button>
       <span className={srOnlyCls} role="status">
         {refreshState === 'done' ? 'Prices are up to date' : ''}
       </span>
-    </Button>
+    </>
   );
   const staleBookBanner =
     bookError && bookData ? (
@@ -1720,12 +1753,26 @@ export default function AuctionHousePanel({
           {awayError && (
             <div className={errorBannerCls} role="alert">
               <span>{awayError}</span>
+              <button
+                type="button"
+                className={dismissBtnCls}
+                onClick={() => setAwayError('')}
+              >
+                OK
+              </button>
             </div>
           )}
           {settledNote && (
             <div className={successBannerCls} role="status">
               <Icon icon="circle-check" />
               <span>{settledNote}</span>
+              <button
+                type="button"
+                className={dismissBtnCls}
+                onClick={() => setSettledNote('')}
+              >
+                OK
+              </button>
             </div>
           )}
         </div>
@@ -2635,7 +2682,7 @@ export default function AuctionHousePanel({
                                       size="sm"
                                       className={themeSolidBtnCls}
                                       loading={buying}
-                                      disabled={buying}
+                                      disabled={tradeBlocked}
                                       onClick={() => void handleBuyAskOffer()}
                                     >
                                       Buy {addCommasToNumber(askOffer.quantity)}
@@ -2718,6 +2765,7 @@ export default function AuctionHousePanel({
                                           disabled={bidding || buying}
                                           placeholder="e.g. 50"
                                           onChange={(e) => {
+                                            bidTouchedRef.current = true;
                                             setBidUnitPrice(
                                               sanitizeDigits(e.target.value, 8)
                                             );
@@ -2742,6 +2790,7 @@ export default function AuctionHousePanel({
                                         max={AH_MAX_BID_QTY}
                                         disabled={bidding || buying}
                                         onChange={(next) => {
+                                          bidTouchedRef.current = true;
                                           setBidQty(next);
                                           clearBidQuote();
                                         }}
@@ -2806,6 +2855,7 @@ export default function AuctionHousePanel({
                                             disabled={bidding || buying}
                                             onClick={() => {
                                               clearBidQuote();
+                                              bidTouchedRef.current = true;
                                               setBidUnitPrice(
                                                 String(chip.price)
                                               );
@@ -2837,7 +2887,7 @@ export default function AuctionHousePanel({
                                     <p className="sum-caption">
                                       No fee. Unused Coins come back if you cancel.
                                       If time runs out, you get them back when
-                                      you next open Trade.
+                                      you next visit Materials or My Trades.
                                     </p>
                                   </div>
 
@@ -3128,7 +3178,7 @@ export default function AuctionHousePanel({
                             buyOrders={myBuyOrders}
                             listings={myListings}
                             cancellingKey={cancellingKey}
-                            disabled={tradeBlocked && !bookError}
+                            disabled={tradeBusy}
                             onCancelBuyOrder={handleCancelBuyOrder}
                             onCancelListing={handleCancelListing}
                           />
@@ -3304,6 +3354,7 @@ export default function AuctionHousePanel({
                                       } else {
                                         setBuyMode('bid');
                                         clearBidQuote();
+                                        bidTouchedRef.current = true;
                                         setBidUnitPrice(
                                           String(materialMedianPrice)
                                         );
@@ -5298,6 +5349,18 @@ const awayFeedbackCls = css`
   flex-direction: column;
   gap: 8px;
   scroll-margin: 76px 0 96px;
+`;
+
+const dismissBtnCls = css`
+  margin-left: auto;
+  min-width: 44px;
+  min-height: 44px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
 `;
 
 const srOnlyCls = css`

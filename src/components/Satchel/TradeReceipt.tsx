@@ -28,6 +28,8 @@ export default function TradeReceipt({
   useRevealOnChange(ref, receipt);
   // The pressed button is gone; move focus here so the answer is read out.
   useEffect(() => {
+    // Never while the member is typing somewhere else.
+    if (document.activeElement?.matches('input, textarea, select')) return;
     ref.current?.focus({ preventScroll: true });
   }, [receipt]);
   return (
