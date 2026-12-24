@@ -113,6 +113,7 @@ export default function MainForm({
   birthMonth,
   birthDate,
   signupReason,
+  hagwonBranch,
   guardianConsent,
   userType,
   googleName,
@@ -159,6 +160,7 @@ export default function MainForm({
   birthMonth?: number;
   birthDate?: string;
   signupReason?: SignupReason;
+  hagwonBranch?: string | null;
   guardianConsent?: { consentId: number; secret: string };
   userType: string;
   // the whole name Google gave, in any alphabet
@@ -724,6 +726,7 @@ export default function MainForm({
         birthMonth,
         birthDate,
         signupReason,
+        hagwonBranch,
         guardianConsent,
         referralBuildId: getReferralBuildId(),
         userType,
