@@ -10,9 +10,11 @@ const GUIDES = {
   ciel: { name: 'Ciel', picture: cielGreet, color: '#c2257a' }
 };
 
-// The guide the member picked says each page's and chapter's opening line
-export default function GuideLine({ children }: { children: React.ReactNode }) {
-  const [guide, setGuide] = useState(missionGuide);
+// The guide the member picked says each page's and chapter's opening line, and
+// comes back with a hint right where it helps
+export default function GuideLine({ children, hint }: { children: React.ReactNode; hint?: boolean }) {
+  const [chosen, setGuide] = useState(missionGuide);
+  const guide = hint ? missionGuide() : chosen;
   const { name, picture, color } = GUIDES[guide];
   const other = guide === 'zero' ? 'ciel' : 'zero';
   return (
@@ -27,7 +29,13 @@ export default function GuideLine({ children }: { children: React.ReactNode }) {
       <img
         src={picture}
         alt={name}
-        style={{ width: '8rem', height: '9rem', objectFit: 'cover', objectPosition: 'top', flexShrink: 0 }}
+        style={{
+          width: hint ? '6rem' : '8rem',
+          height: hint ? '6.8rem' : '9rem',
+          objectFit: 'cover',
+          objectPosition: 'top',
+          flexShrink: 0
+        }}
       />
       <div
         style={{
@@ -41,25 +49,27 @@ export default function GuideLine({ children }: { children: React.ReactNode }) {
       >
         <div style={{ display: 'flex', justifyContent: 'space-between', gap: '1rem' }}>
           <b style={{ color }}>{name}</b>
-          <button
-            type="button"
-            onClick={() => {
-              saveMissionGuide(other);
-              setGuide(other);
-            }}
-            style={{
-              border: 0,
-              padding: 0,
-              background: 'none',
-              font: 'inherit',
-              fontSize: '1.3rem',
-              color: Color.darkerGray(),
-              textDecoration: 'underline',
-              cursor: 'pointer'
-            }}
-          >
-            Switch to {GUIDES[other].name}
-          </button>
+          {!hint && (
+            <button
+              type="button"
+              onClick={() => {
+                saveMissionGuide(other);
+                setGuide(other);
+              }}
+              style={{
+                border: 0,
+                padding: 0,
+                background: 'none',
+                font: 'inherit',
+                fontSize: '1.3rem',
+                color: Color.darkerGray(),
+                textDecoration: 'underline',
+                cursor: 'pointer'
+              }}
+            >
+              Switch to {GUIDES[other].name}
+            </button>
+          )}
         </div>
         {children}
       </div>

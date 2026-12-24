@@ -7,11 +7,16 @@ export default function Quiz({
   questions,
   picked,
   wrong,
+  guide,
+  guideAt,
   onPick
 }: {
   questions: QuizQuestion[];
   picked: Record<string, number>;
   wrong: string[];
+  // the guide speaks inside this question
+  guide: React.ReactNode;
+  guideAt?: string;
   onPick: (id: string, index: number) => void;
 }) {
   return (
@@ -26,7 +31,8 @@ export default function Quiz({
           <b style={{ color: Color.black() }}>
             {number + 1}. {question.ask}
           </b>
-          {wrong.includes(question.id) && (
+          {guideAt === question.id && <div style={{ marginTop: '1rem' }}>{guide}</div>}
+          {wrong.includes(question.id) && guideAt !== question.id && (
             <div style={{ color: '#b3261e', fontWeight: 700 }}>
               Think about this one again.
             </div>
