@@ -7,7 +7,7 @@ const roll = keyframes`
   60%, 100% { transform: translateY(2px); }
 `;
 const slide = keyframes`
-  0%, 15% { transform: translateY(5px); }
+  0%, 15% { transform: translateY(4px); }
   65%, 100% { transform: translateY(0); }
 `;
 // the page moves the other way from the finger, and down past the wheel
@@ -64,7 +64,7 @@ export default function ScrollDemo({ finger }: { finger: boolean }) {
           ))}
         </g>
       </svg>
-      <g transform={finger ? 'translate(7 3)' : 'translate(16 2)'}>
+      <g transform={finger ? 'translate(7 0)' : 'translate(16 2)'}>
         <g className={finger ? moving(slide) : undefined}>{pixels(finger ? FINGER : MOUSE)}</g>
         {!finger && <rect className={moving(roll)} x={3} y={2} width={2} height={1} fill={PALETTE.y} />}
       </g>

@@ -6,6 +6,7 @@ const site = 'https://www.twin-kle.com';
 
 test('a promo is read from its tour link, magazine link or the article they came from', () => {
   assert.equal(promoIn(`${site}/chat/vocabulary?tour=word-battle`), 'word-battle');
+  assert.equal(promoIn(`${site}/grammarbles?tour=grammarbles`), 'grammarbles');
   assert.equal(promoIn(`${site}/build#tw-world=1.build.qr.1234567890.abc.def`), 'build');
   assert.equal(promoIn(`${site}/magazine/1/ko/word-battle`), 'word-battle');
   assert.equal(promoIn(`${site}/signup`, `${site}/magazine/1/word-battle`), 'word-battle');
