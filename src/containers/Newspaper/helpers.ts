@@ -110,6 +110,24 @@ function toSafeImageUrl(value: unknown): string | null {
   }
 }
 
+// The picture that stands for a story outside the paper: the one attached to
+// it, or the first one its writer put in the text (kept on Twinkle, so never
+// an app, a video or someone else's site).
+const TEXT_IMAGE =
+  /!\[[^\]]*\]\((https:\/\/d3jvoamd2k4p0s\.cloudfront\.net\/[^)\s]+\.(?:png|jpe?g|webp|gif))[^)]*\)/i;
+
+export function getStoryPicture(
+  story?: { attachment?: any; summary?: unknown } | null
+): { url: string; kind: string } | null {
+  const attached = story?.attachment;
+  const url =
+    attached?.isImage &&
+    (toSafeImageUrl(attached.thumbUrl) || toSafeImageUrl(attached.url));
+  if (url) return { url, kind: toText(attached.kind, 32) || 'photo' };
+  const inText = TEXT_IMAGE.exec(toText(story?.summary))?.[1];
+  return inText ? { url: inText, kind: 'photo' } : null;
+}
+
 function normalizeStory(raw: any, pageKey: string): NormalizedNewspaperStory | null {
   if (!raw || typeof raw !== 'object') return null;
   const headline = toText(raw.headline, 240);

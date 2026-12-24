@@ -28,6 +28,7 @@ import {
   newspaperEditionKey,
   newspaperQuoteAnchorId,
   newspaperStoryAnchorId,
+  getStoryPicture,
   normalizeNewspaperEdition,
   parseStoryTarget,
   requestedNewspaperEdition
@@ -258,6 +259,25 @@ test('Newspaper helpers normalize editions, find viewer mentions, build share te
     path: '/app/363',
     isPost: false
   });
+});
+
+test('a story shows its attached picture, or else the first one in its text', () => {
+  const cdn = 'https://d3jvoamd2k4p0s.cloudfront.net/attachments';
+  const summary = `![Santa waving](${cdn}/embed/a-b/1-x.jpg)\n\nThe hunt opens tonight. ![two](${cdn}/2.png)`;
+  assert.deepEqual(getStoryPicture({ attachment: null, summary }), { url: `${cdn}/embed/a-b/1-x.jpg`, kind: 'photo' });
+  assert.deepEqual(
+    getStoryPicture({ attachment: { isImage: true, url: `${cdn}/3.png`, kind: 'ai_card' }, summary }),
+    { url: `${cdn}/3.png`, kind: 'ai_card' }
+  );
+  for (const text of [
+    'No picture',
+    '![](https://www.twin-kle.com/app/363)',
+    '![](https://example.com/a.jpg)',
+    `[a link](${cdn}/4.jpg)`
+  ]) {
+    assert.equal(getStoryPicture({ attachment: null, summary: text }), null);
+  }
+  assert.equal(getStoryPicture(null), null);
 });
 
 test('getSpotlightItemTargetPath prefers nativePath over momentPath and legacy path', () => {

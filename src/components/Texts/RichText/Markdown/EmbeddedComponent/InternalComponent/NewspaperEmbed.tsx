@@ -3,6 +3,7 @@ import { css } from '@emotion/css';
 import { Link } from 'react-router-dom';
 import Icon from '~/components/Icon';
 import { embedCard } from '~/components/embedCardStyles';
+import { getStoryPicture } from '~/containers/Newspaper/helpers';
 import { useAppContext } from '~/contexts';
 import { saveScrollAnchorForElement } from '~/helpers/hooks/useScrollAnchorRestoration';
 import { parseNewspaperPath } from '~/helpers/newspaperLinks';
@@ -53,11 +54,7 @@ function summarizeEditionResponse(res: any): CachedEditionSummary | null {
     if (Array.isArray(doc.briefs)) storyCount += doc.briefs.length;
   }
 
-  const att = lead?.attachment;
-  const imageUrl =
-    att?.isImage && (att.thumbUrl || att.url)
-      ? String(att.thumbUrl || att.url)
-      : null;
+  const picture = getStoryPicture(lead);
 
   return {
     dayIndex: Number.isInteger(Number(wrapper.dayIndex))
@@ -69,8 +66,8 @@ function summarizeEditionResponse(res: any): CachedEditionSummary | null {
     ),
     storyCount,
     commentCount: Number(wrapper.commentCount || 0),
-    imageUrl,
-    imageKind: String(att?.kind || 'photo')
+    imageUrl: picture?.url || null,
+    imageKind: picture?.kind || 'photo'
   };
 }
 
