@@ -6,16 +6,9 @@ import MissionReducer from './reducer';
 export const MissionContext = createContext({});
 export const initialMissionState = {
   missions: [],
-  pendingLoadMoreButton: false,
-  passLoadMoreButton: false,
-  failLoadMoreButton: false,
-  attemptObj: {},
-  managementObj: {},
   missionObj: {},
   myAttempts: {},
   prevUserId: null,
-  selectedManagementTab: 'pending',
-  selectedMissionsTab: 'missions',
   sharedPrompts: [] as any[],
   sharedPromptsLoaded: false,
   sharedPromptsLoadMoreButton: false,

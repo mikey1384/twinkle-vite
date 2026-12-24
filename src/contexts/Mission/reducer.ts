@@ -98,32 +98,6 @@ export default function MissionReducer(
         }
       };
     }
-    case 'SET_ATTEMPT_OBJ':
-      return {
-        ...state,
-        attemptObj: {
-          ...state.attemptObj,
-          ...action.attemptObj
-        }
-      };
-    case 'SET_MANAGEMENT_OBJ':
-      return {
-        ...state,
-        managementObj: {
-          ...state.managementObj,
-          ...action.managementObj
-        }
-      };
-    case 'SET_SELECTED_MANAGEMENT_TAB':
-      return {
-        ...state,
-        selectedManagementTab: action.selectedTab
-      };
-    case 'SET_SELECTED_MISSIONS_TAB':
-      return {
-        ...state,
-        selectedMissionsTab: action.selectedTab
-      };
     case 'SET_MISSION_ATTEMPT': {
       return {
         ...state,

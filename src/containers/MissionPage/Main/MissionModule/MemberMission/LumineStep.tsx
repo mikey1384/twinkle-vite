@@ -94,7 +94,7 @@ export default function LumineStep({
       )}
       <Button
         color={(chapter.tasks || []).every(taskDone) ? 'theme' : 'neutral'}
-          tone="raised\"
+          tone="raised"
         // quiet until their tasks are done, so they start with those
         variant={(chapter.tasks || []).every(taskDone) ? 'solid' : 'outline'}
         loading={busy}

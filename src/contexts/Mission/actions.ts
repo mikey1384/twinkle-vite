@@ -40,30 +40,6 @@ export default function MissionActions(dispatch: Dispatch) {
         hash
       });
     },
-    onSetAttemptObj(attemptObj: object) {
-      return dispatch({
-        type: 'SET_ATTEMPT_OBJ',
-        attemptObj
-      });
-    },
-    onSetManagementObj(managementObj: object) {
-      return dispatch({
-        type: 'SET_MANAGEMENT_OBJ',
-        managementObj
-      });
-    },
-    onSetSelectedManagementTab(selectedTab: string) {
-      return dispatch({
-        type: 'SET_SELECTED_MANAGEMENT_TAB',
-        selectedTab
-      });
-    },
-    onSetSelectedMissionsTab(selectedTab: string) {
-      return dispatch({
-        type: 'SET_SELECTED_MISSIONS_TAB',
-        selectedTab
-      });
-    },
     onSetMissionState({
       missionId,
       newState

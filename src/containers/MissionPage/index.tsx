@@ -20,11 +20,9 @@ import { lazyWithRetry } from '~/helpers/lazyImportHelpers';
 import { useScrollAnchorRestoration } from '~/helpers/hooks/useScrollAnchorRestoration';
 
 const Main = lazyWithRetry(() => import('./Main'));
-const RightMenu = lazyWithRetry(() => import('./RightMenu'));
 const SystemPromptMenu = lazyWithRetry(() => import('./SystemPromptMenu'));
 const SystemPromptShared = lazyWithRetry(() => import('./SystemPromptShared'));
 const WorkshopPage = lazyWithRetry(() => import('./WorkshopPage'));
-const Management = lazyWithRetry(() => import('./Management'));
 
 export default function MissionPage() {
   const [loading, setLoading] = useState(false);
@@ -33,7 +31,6 @@ export default function MissionPage() {
   const location = useLocation();
   const missionPageRef = useRef<HTMLDivElement | null>(null);
   const userId = useKeyContext((v) => v.myState.userId);
-  const isAdmin = useKeyContext((v) => v.myState.isAdmin);
   const loadMission = useAppContext((v) => v.requestHelpers.loadMission);
   const loadMissionTypeIdHash = useAppContext(
     (v) => v.requestHelpers.loadMissionTypeIdHash
@@ -64,7 +61,7 @@ export default function MissionPage() {
   const missionSharePath = useMemo(() => {
     // Preserve a nested task segment (e.g. /missions/<missionType>/<taskType>)
     // so shares from a task page point at the task, not the parent mission.
-    // Management sub-routes (manage/workshop/shared) aren't real task types, so
+    // Other sub-routes (workshop/shared) aren't real task types, so
     // validating against missionTypeIdHash excludes them.
     const subSegment = location.pathname.split('/')[3] || '';
     return subSegment && missionTypeIdHash?.[subSegment]
@@ -136,28 +133,22 @@ export default function MissionPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [userId, prevUserId, missionId, mission.loaded]);
 
-  const isManagementPage =
-    location.pathname === `/missions/${missionType}/manage`;
   const isWorkshopPage =
     location.pathname === `/missions/${missionType}/workshop`;
   const isSharedPage = location.pathname === `/missions/${missionType}/shared`;
   const isSystemPromptMission = missionType === 'system-prompt';
-  const allowManage = isAdmin && !isSystemPromptMission;
-  const hasSideMenu = isAdmin || isSystemPromptMission;
-  const missionRouteSection = isManagementPage
-    ? 'manage'
-    : isWorkshopPage
+  const missionRouteSection = isWorkshopPage
     ? 'workshop'
     : isSharedPage
-    ? 'shared'
-    : 'mission';
+      ? 'shared'
+      : 'mission';
 
   // room for the fixed menu on the right
   const besideMenu = css`
     display: flex;
     justify-content: center;
     width: 100%;
-    padding-right: ${hasSideMenu ? '23rem' : 0};
+    padding-right: ${isSystemPromptMission ? '23rem' : 0};
     @media (max-width: ${mobileMaxWidth}) {
       padding-right: 0;
     }
@@ -165,9 +156,11 @@ export default function MissionPage() {
   const column = css`
     width: 100%;
     min-width: 0;
-    max-width: ${missionRouteSection === 'mission' && !isSystemPromptMission
-      ? '96rem'
-      : '116rem'};
+    max-width: ${
+      missionRouteSection === 'mission' && !isSystemPromptMission
+        ? '96rem'
+        : '116rem'
+    };
     padding: 0 2rem;
     @media (max-width: ${mobileMaxWidth}) {
       padding: 0 ${missionRouteSection === 'mission' ? '1.2rem' : 0};
@@ -246,7 +239,7 @@ export default function MissionPage() {
             data-scroll-anchor-content-key={`mission:${missionType}:${missionRouteSection}`}
             className={column}
           >
-            {(isAdmin || isSystemPromptMission) && (
+            {isSystemPromptMission && (
               <FilterBar
                 bordered
                 className="mobile"
@@ -256,16 +249,12 @@ export default function MissionPage() {
                 }}
               >
                 <nav
-                  className={
-                    !isManagementPage && !isSharedPage && !isWorkshopPage
-                      ? 'active'
-                      : ''
-                  }
+                  className={!isSharedPage && !isWorkshopPage ? 'active' : ''}
                   onClick={() => navigate(`/missions/${missionType}`)}
                 >
                   Mission
                 </nav>
-                {isSystemPromptMission && missionCleared && (
+                {missionCleared && (
                   <nav
                     className={isWorkshopPage ? 'active' : ''}
                     onClick={() =>
@@ -275,22 +264,12 @@ export default function MissionPage() {
                     Workshop
                   </nav>
                 )}
-                {isSystemPromptMission && (
-                  <nav
-                    className={isSharedPage ? 'active' : ''}
-                    onClick={() => navigate(`/missions/${missionType}/shared`)}
-                  >
-                    Shared Prompts
-                  </nav>
-                )}
-                {allowManage && (
-                  <nav
-                    className={isManagementPage ? 'active' : ''}
-                    onClick={() => navigate(`/missions/${missionType}/manage`)}
-                  >
-                    Manage
-                  </nav>
-                )}
+                <nav
+                  className={isSharedPage ? 'active' : ''}
+                  onClick={() => navigate(`/missions/${missionType}/shared`)}
+                >
+                  Shared Prompts
+                </nav>
               </FilterBar>
             )}
           </div>
@@ -299,18 +278,6 @@ export default function MissionPage() {
           <div className={column}>
             <Suspense fallback={<Loading />}>
               <Routes>
-                {allowManage && (
-                  <Route
-                    path={`/manage`}
-                    element={
-                      <Management
-                        missionId={missionId}
-                        mission={mission}
-                        onSetMissionState={onSetMissionState}
-                      />
-                    }
-                  />
-                )}
                 {isSystemPromptMission && missionCleared && (
                   <Route
                     path="/workshop"
@@ -337,7 +304,7 @@ export default function MissionPage() {
               </Routes>
             </Suspense>
           </div>
-          {isSystemPromptMission ? (
+          {isSystemPromptMission && (
             <Suspense fallback={null}>
               <SystemPromptMenu
                 className="desktop"
@@ -345,12 +312,6 @@ export default function MissionPage() {
                 missionCleared={missionCleared}
               />
             </Suspense>
-          ) : (
-            isAdmin && (
-              <Suspense fallback={null}>
-                <RightMenu className="desktop" missionType={missionType} />
-              </Suspense>
-            )
           )}
         </div>
       </ErrorBoundary>

@@ -1,12 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import ErrorBoundary from '~/components/ErrorBoundary';
 import Main from './Main';
-import RightMenu from './RightMenu';
-import Management from './Management';
 import { useAppContext, useMissionContext, useKeyContext } from '~/contexts';
-import { mobileMaxWidth } from '~/constants/css';
-import { css } from '@emotion/css';
-import FilterBar from '~/components/FilterBar';
 
 export default function Mission() {
   const [loading, setLoading] = useState(false);
@@ -16,29 +11,11 @@ export default function Mission() {
   const loadMissionList = useAppContext(
     (v) => v.requestHelpers.loadMissionList
   );
-  const attemptObj = useMissionContext((v) => v.state.attemptObj);
-  const managementObj = useMissionContext((v) => v.state.managementObj);
   const missions = useMissionContext((v) => v.state.missions);
   const missionObj = useMissionContext((v) => v.state.missionObj);
   const myAttempts = useMissionContext((v) => v.state.myAttempts);
-  const selectedManagementTab = useMissionContext(
-    (v) => v.state.selectedManagementTab
-  );
-  const selectedMissionsTab = useMissionContext(
-    (v) => v.state.selectedMissionsTab
-  );
   const onLoadMissionList = useMissionContext(
     (v) => v.actions.onLoadMissionList
-  );
-  const onSetAttemptObj = useMissionContext((v) => v.actions.onSetAttemptObj);
-  const onSetManagementObj = useMissionContext(
-    (v) => v.actions.onSetManagementObj
-  );
-  const onSetSelectedManagementTab = useMissionContext(
-    (v) => v.actions.onSetSelectedManagementTab
-  );
-  const onSetSelectedMissionsTab = useMissionContext(
-    (v) => v.actions.onSetSelectedMissionsTab
   );
 
   useEffect(() => {
@@ -57,7 +34,6 @@ export default function Mission() {
             (mission: { isHidden: number | string }) =>
               Number(mission.isHidden) !== 1
           );
-          onSetSelectedMissionsTab('missions');
         }
         onLoadMissionList({
           missions: displayedMissions,
@@ -84,69 +60,14 @@ export default function Mission() {
   return (
     <ErrorBoundary componentPath="Mission/index">
       <div style={{ width: '100%' }}>
-        <div style={{ width: '100%', display: 'flex' }}>
-          <div
-            className={css`
-              width: ${isAdmin ? 'calc(100% - 23rem)' : '100%'};
-              @media (max-width: ${mobileMaxWidth}) {
-                width: 100%;
-              }
-            `}
-          >
-            {isAdmin && (
-              <FilterBar
-                className="mobile"
-                style={{
-                  fontSize: '1.6rem',
-                  height: '5rem'
-                }}
-              >
-                <nav
-                  className={selectedMissionsTab === 'missions' ? 'active' : ''}
-                  onClick={() => onSetSelectedMissionsTab('missions')}
-                >
-                  Missions
-                </nav>
-                <nav
-                  className={
-                    selectedMissionsTab === 'management' ? 'active' : ''
-                  }
-                  onClick={() => onSetSelectedMissionsTab('management')}
-                >
-                  Manage
-                </nav>
-              </FilterBar>
-            )}
-            {selectedMissionsTab === 'missions' && (
-              <Main
-                loading={loading}
-                userId={userId}
-                currentMissionId={currentMissionId}
-                missions={missions}
-                missionObj={missionObj}
-                myAttempts={myAttempts}
-              />
-            )}
-            {selectedMissionsTab === 'management' && (
-              <Management
-                attemptObj={attemptObj}
-                managementObj={managementObj}
-                onSetAttemptObj={onSetAttemptObj}
-                onSetManagementObj={onSetManagementObj}
-                selectedTab={selectedManagementTab}
-                onSelectTab={onSetSelectedManagementTab}
-              />
-            )}
-          </div>
-          {isAdmin && (
-            <RightMenu
-              className="desktop"
-              style={{ right: '3rem' }}
-              selectedTab={selectedMissionsTab}
-              onSelectTab={onSetSelectedMissionsTab}
-            />
-          )}
-        </div>
+        <Main
+          loading={loading}
+          userId={userId}
+          currentMissionId={currentMissionId}
+          missions={missions}
+          missionObj={missionObj}
+          myAttempts={myAttempts}
+        />
       </div>
     </ErrorBoundary>
   );
