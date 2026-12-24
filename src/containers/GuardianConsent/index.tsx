@@ -8,11 +8,7 @@ import {
   saveParentLang
 } from '~/containers/ParentDashboard/parentLang';
 import { useAppContext } from '~/contexts';
-import {
-  loadPhoneCheck,
-  openPhoneCheck,
-  takeReturnedCheck
-} from './phoneCheck';
+import { keepForReturn, takeReturn } from './cardCheck';
 import { CONSENT_TEXT, type ConsentSource } from './text';
 import '~/containers/ParentDashboard/parentDashboard.css';
 import './guardianConsent.css';
@@ -20,7 +16,7 @@ import './guardianConsent.css';
 // /signup/guardian?token=... : a parent or guardian approves (or declines) a
 // child's sign-up (Mikey, 2026-09-27; Korea's PIPA needs a legal guardian's
 // consent under 14). No account needed. Opening the page changes nothing (mail
-// scanners open links). Approving takes a phone identity check (Mikey,
+// scanners open links). Approving takes a card or an emailed reply (Mikey,
 // 2026-12-24); declining is one press.
 
 interface ConsentView {
@@ -46,8 +42,7 @@ export default function GuardianConsentPage() {
     () => new URLSearchParams(location.search),
     [location.search]
   );
-  const [returned] = useState(() => takeReturnedCheck(params));
-  const cameBack = params.get('checked') === '1';
+  const [returned] = useState(() => takeReturn(params));
   const token = params.get('token') || returned?.token || '';
   const choseDecline = params.get('choice') === 'decline';
   const helpers = useAppContext((v) => v.requestHelpers);
@@ -56,7 +51,7 @@ export default function GuardianConsentPage() {
     return asked === 'ko' || asked === 'en' ? asked : detectSavedParentLang();
   });
   const [consent, setConsent] = useState<ConsentView | null>(null);
-  // the version of the words to agree to; null: no phone check, a button does it
+  // the version of the words to agree to; null: a button is enough
   const [agreement, setAgreement] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState<'' | 'approve' | 'decline'>('');
@@ -69,22 +64,23 @@ export default function GuardianConsentPage() {
     let cancelled = false;
     (async () => {
       if (!token) {
-        if (cameBack) setError('lost');
+        if (returned) setError('lost');
         setLoading(false);
         return;
       }
       let problem = '';
-      if (returned) {
+      if (returned?.token) {
         // reloading must not ask again
         navigate(
           `/signup/guardian?token=${encodeURIComponent(returned.token)}`,
           { replace: true }
         );
-        try {
-          if (!returned.passed) throw { code: 'not_passed' };
-          await helpers.finishGuardianCheck(returned);
-        } catch (err: any) {
-          problem = err?.code || 'failed';
+        if (returned.finished) {
+          try {
+            await helpers.finishGuardianCheck(returned.token);
+          } catch (err: any) {
+            problem = err?.code || 'failed';
+          }
         }
       }
       try {
@@ -94,7 +90,6 @@ export default function GuardianConsentPage() {
         setAgreement(data.agreement || null);
         if (data.consent?.status === 'pending') {
           setError(problem);
-          if (data.agreement) loadPhoneCheck().catch(() => {});
         }
       } catch {
         if (!cancelled) setError('failed');
@@ -105,7 +100,7 @@ export default function GuardianConsentPage() {
     return () => {
       cancelled = true;
     };
-    // once per emailed link: coming back from the check only tidies the address
+    // once per emailed link: coming back from Stripe only tidies the address
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [token]);
 
@@ -237,37 +232,47 @@ export default function GuardianConsentPage() {
             {errorText}
           </p>
         )}
-        <div className="gc-actions">
+        {agreement ? (
+          <>
+            <h2>{t.waysTitle}</h2>
+            <div className="gc-way">
+              <h3>{t.card.title}</h3>
+              <p>{t.card.body}</p>
+              <button
+                type="button"
+                className="pd-btn pd-btn-blue"
+                disabled={!!busy || !ready}
+                onClick={handleCard}
+              >
+                {busy === 'approve' ? t.card.opening : t.card.button}
+              </button>
+              {!ready && <p className="gc-hint">{t.tickFirst}</p>}
+            </div>
+            <div className="gc-way">
+              <h3>{t.email.title}</h3>
+              <p>{t.email.body}</p>
+              <p className="gc-quote">{t.email.quote}</p>
+              <p>{t.email.after}</p>
+            </div>
+          </>
+        ) : (
           <button
             type="button"
             className="pd-btn pd-btn-blue"
-            disabled={!!busy || (!!agreement && !ready)}
-            onClick={agreement ? handlePhoneCheck : () => decide('approve')}
-          >
-            {busy === 'approve'
-              ? t.checking
-              : agreement
-                ? t.check
-                : t.approve}
-          </button>
-          <button
-            type="button"
-            className="pd-btn pd-btn-soft"
             disabled={!!busy}
-            onClick={() => decide('decline')}
+            onClick={() => decide('approve')}
           >
-            {t.decline}
+            {t.approve}
           </button>
-        </div>
-        {agreement && (
-          <>
-            <p className="pd-card-note">{t.checkNote}</p>
-            <details className="gc-no-phone">
-              <summary>{t.noPhone}</summary>
-              <p>{t.noPhoneBody}</p>
-            </details>
-          </>
         )}
+        <button
+          type="button"
+          className="pd-btn pd-btn-soft"
+          disabled={!!busy}
+          onClick={() => decide('decline')}
+        >
+          {t.decline}
+        </button>
         <p className="pd-card-note">
           {t.expiresOn(
             new Date(consent.expiresAt * 1000).toLocaleDateString(
@@ -297,26 +302,21 @@ export default function GuardianConsentPage() {
     }
   }
 
-  async function handlePhoneCheck() {
+  async function handleCard() {
     if (busy || !agreement) return;
     setBusy('approve');
     setError('');
     try {
-      const check = await helpers.startGuardianCheck({
+      if (!keepForReturn(token)) throw { code: 'unavailable' };
+      const { url } = await helpers.startGuardianCheck({
         token,
-        agreed: agreement
+        agreed: agreement,
+        language: lang
       });
-      const { passed } = await openPhoneCheck(token, check);
-      if (!passed) throw { code: 'not_passed' };
-      const { consent: view } = await helpers.finishGuardianCheck({
-        token,
-        checkId: check.checkId
-      });
-      setConsent(view as ConsentView);
-      window.scrollTo(0, 0);
+      // stays busy until Stripe's page takes over
+      window.location.assign(url);
     } catch (err: any) {
       setError(err?.code || 'failed');
-    } finally {
       setBusy('');
     }
   }

@@ -25,13 +25,12 @@ export interface ConsentText {
   privacyLink: string;
   agreeCollect: string;
   agreeGuardian: string;
-  // the phone check
-  check: string;
-  checking: string;
-  checkNote: string;
-  noPhone: string;
-  noPhoneBody: string;
-  // while the phone check is switched off
+  // the two ways to agree
+  waysTitle: string;
+  card: { title: string; body: string; button: string; opening: string };
+  tickFirst: string;
+  email: { title: string; body: string; quote: string; after: string };
+  // while the card check is switched off
   approve: string;
   decline: string;
   declineHint: string;
@@ -93,13 +92,21 @@ export const CONSENT_TEXT: Record<'ko' | 'en', ConsentText> = {
     agreeCollect:
       '위 내용을 확인했으며, 자녀의 개인정보 수집과 이용에 동의합니다.',
     agreeGuardian: '저는 이 자녀의 부모 또는 법정대리인입니다.',
-    check: '휴대폰으로 본인 확인하고 동의하기',
-    checking: '확인하는 중입니다...',
-    checkNote:
-      '본인 확인은 통신사와 인증 회사(포트원, NHN KCP)가 진행합니다. 트윈클닷컴은 성인이신지만 확인하며, 보호자님의 이름과 생년월일, 전화번호를 저장하지 않습니다.',
-    noPhone: '한국 휴대폰이 없으십니까?',
-    noPhoneBody:
-      '받으신 가입 요청 이메일에 답장해 주십시오. 저희가 직접 확인하고 도와드리겠습니다.',
+    waysTitle: '편하신 방법 하나로 동의해 주십시오',
+    card: {
+      title: '카드로 바로 동의하기',
+      body: '보호자이신지 확인하는 데에만 씁니다. 요금은 청구되지 않으며, 트윈클닷컴은 카드 번호를 보거나 보관하지 않습니다. 다음 화면은 결제 회사 Stripe의 페이지이며, 트윈클닷컴을 운영하는 Stage5 Tools LLC의 이름이 보입니다. Visa, Mastercard 등 해외에서도 쓸 수 있는 카드가 필요합니다.',
+      button: '카드로 동의하기',
+      opening: '카드 확인 페이지를 여는 중입니다...'
+    },
+    tickFirst: '위의 두 항목에 먼저 체크해 주십시오.',
+    email: {
+      title: '이메일 답장으로 동의하기',
+      body: '받으신 가입 요청 이메일에 아래와 같이 답장해 주십시오.',
+      quote: '부모 또는 법정대리인으로서 동의합니다',
+      after:
+        '저희가 직접 읽고 확인하므로 카드보다 시간이 조금 더 걸립니다.'
+    },
     approve: '부모 또는 법정대리인으로서 동의합니다',
     decline: '동의하지 않습니다',
     declineHint:
@@ -129,16 +136,17 @@ export const CONSENT_TEXT: Record<'ko' | 'en', ConsentText> = {
       '링크 일부가 빠졌을 수 있습니다. 이메일에 있는 링크를 다시 열어 주십시오.'
     ],
     errors: {
-      not_passed: '본인 확인이 끝나지 않았습니다. 다시 시도해 주십시오.',
-      not_adult:
-        '만 19세 이상만 동의하실 수 있습니다. 부모님 또는 법정대리인이 직접 확인해 주십시오.',
+      not_passed:
+        '카드 확인이 끝나지 않았습니다. 다시 시도하시거나 이메일로 동의해 주십시오.',
+      prepaid:
+        '선불카드나 기프트카드는 쓸 수 없습니다. 신용카드나 체크카드를 쓰시거나 이메일로 동의해 주십시오.',
       too_many:
-        '본인 확인을 너무 여러 번 시도하셨습니다. 자녀분이 새 요청을 보내면 다시 하실 수 있습니다.',
+        '카드 확인을 너무 여러 번 시도하셨습니다. 이메일로 동의해 주십시오.',
       not_open: '이 요청은 이미 끝났습니다. 페이지를 새로 고쳐 주십시오.',
       not_agreed: '내용이 바뀌었습니다. 페이지를 새로 고쳐 주십시오.',
       unavailable:
-        '지금은 본인 확인을 할 수 없습니다. 잠시 후 다시 시도해 주십시오.',
-      lost: '본인 확인 결과를 이어 가지 못했습니다. 이메일에 있는 링크를 다시 열어 주십시오.'
+        '지금은 카드로 확인할 수 없습니다. 이메일로 동의하시거나 잠시 후 다시 시도해 주십시오.',
+      lost: '카드 확인을 이어 가지 못했습니다. 이메일에 있는 링크를 다시 열어 주십시오.'
     },
     error: '문제가 생겼습니다. 잠시 후 다시 시도해 주십시오.'
   },
@@ -191,13 +199,20 @@ export const CONSENT_TEXT: Record<'ko' | 'en', ConsentText> = {
     agreeCollect:
       "I have read this and agree to the collection and use of my child's information.",
     agreeGuardian: 'I am this child’s parent or legal guardian.',
-    check: 'Confirm by phone and agree',
-    checking: 'Checking...',
-    checkNote:
-      'Your phone company and the identity services PortOne and NHN KCP do this check. It needs a Korean phone number. We only see whether you are an adult, and do not store your name, birth date or phone number.',
-    noPhone: 'No Korean phone number?',
-    noPhoneBody:
-      'Please reply to the email we sent you. We will check with you ourselves and help you finish.',
+    waysTitle: 'Agree in whichever way is easier',
+    card: {
+      title: 'Agree now with a card',
+      body: 'This only confirms that you are the parent or guardian. You will not be charged, and Twinkle never sees or keeps the card number. The next page belongs to Stripe, a payment company, and shows the name Stage5 Tools LLC, the company that runs Twinkle.',
+      button: 'Agree with a card',
+      opening: 'Opening the card page...'
+    },
+    tickFirst: 'Please tick the two boxes above first.',
+    email: {
+      title: 'Agree by email',
+      body: 'Reply to the email we sent you with these words.',
+      quote: 'I am the parent or legal guardian and I agree',
+      after: 'A person reads each reply, so this takes a little longer.'
+    },
     approve: 'I am the parent or legal guardian and I agree',
     decline: 'I do not agree',
     declineHint:
@@ -227,15 +242,16 @@ export const CONSENT_TEXT: Record<'ko' | 'en', ConsentText> = {
       'Part of the link may be missing. Please open the link in the email again.'
     ],
     errors: {
-      not_passed: 'The phone check was not finished. Please try again.',
-      not_adult:
-        'Only someone aged 19 or older can approve. Please ask a parent or legal guardian to do the check.',
-      too_many:
-        'There were too many tries. You can check again once your child sends a new request.',
+      not_passed:
+        'The card check was not finished. Please try again, or agree by email.',
+      prepaid:
+        "Prepaid and gift cards can't be used. Please use a credit or debit card, or agree by email.",
+      too_many: 'There were too many tries. Please agree by email.',
       not_open: 'This request was already answered. Please reload the page.',
       not_agreed: 'The text has changed. Please reload the page.',
-      unavailable: 'The phone check is not available right now. Please try again later.',
-      lost: "We couldn't pick up the phone check. Please open the link in the email again."
+      unavailable:
+        'The card check is not available right now. Please agree by email, or try again later.',
+      lost: "We couldn't pick up the card check. Please open the link in the email again."
     },
     error: 'Something went wrong. Please try again.'
   }

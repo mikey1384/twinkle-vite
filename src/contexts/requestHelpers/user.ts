@@ -3696,7 +3696,7 @@ export default function userRequestHelpers({
         );
         return data as {
           consent: GuardianConsentView | null;
-          // the words to agree to before the phone check; null: no check
+          // the words to agree to before the card check; null: no check
           agreement?: string | null;
         };
       } catch (error) {
@@ -3721,36 +3721,32 @@ export default function userRequestHelpers({
         return handleError(error);
       }
     },
-    // the guardian agreed: opens one phone identity check for this request
+    // the guardian agreed: Stripe's page for confirming their card (no charge)
     async startGuardianCheck({
       token,
-      agreed
+      agreed,
+      language
     }: {
       token: string;
       agreed: string;
+      language: 'ko' | 'en';
     }) {
       try {
         const { data } = await request.post(
           `${URL}/user/signup/guardian-consent/check/start`,
-          { token, agreed }
+          { token, agreed, language }
         );
-        return data as { checkId: string; storeId: string; channelKey: string };
+        return data as { url: string };
       } catch (error) {
         return handleError(error);
       }
     },
-    // the check's window closed: the server asks how it went
-    async finishGuardianCheck({
-      token,
-      checkId
-    }: {
-      token: string;
-      checkId: string;
-    }) {
+    // back from Stripe's page: the server asks how it went
+    async finishGuardianCheck(token: string) {
       try {
         const { data } = await request.post(
           `${URL}/user/signup/guardian-consent/check/finish`,
-          { token, checkId }
+          { token }
         );
         trackEvent('guardian_consent_decision', { decision: 'approve' });
         return data as { consent: GuardianConsentView };

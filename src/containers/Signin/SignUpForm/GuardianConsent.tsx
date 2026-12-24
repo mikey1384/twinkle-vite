@@ -46,7 +46,7 @@ const TEXT = {
   en: {
     askTitle: 'Ask a parent or guardian',
     askBody:
-      "Because you're under 14, a parent or guardian needs to say yes before we make your account. We'll email them what Twinkle is and how to approve. They'll need their phone.",
+      "Because you're under 14, a parent or guardian needs to say yes before we make your account. We'll email them what Twinkle is and how to approve.",
     firstName: 'Your first name',
     guardianEmail: "Your parent's or guardian's email",
     sending: 'Sending...',
@@ -80,7 +80,7 @@ const TEXT = {
   ko: {
     askTitle: '부모님께 허락받기',
     askBody:
-      '만 14세 미만은 계정을 만들기 전에 부모님이나 보호자의 동의가 필요해요. 부모님께 트윈클이 어떤 곳인지 이메일로 알려 드릴게요. 부모님은 휴대폰으로 본인 확인을 하시게 돼요.',
+      '만 14세 미만은 계정을 만들기 전에 부모님이나 보호자의 동의가 필요해요. 부모님께 트윈클이 어떤 곳인지 이메일로 알려 드릴게요.',
     firstName: '내 이름',
     guardianEmail: '부모님 또는 보호자의 이메일',
     sending: '보내는 중...',
