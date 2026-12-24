@@ -8,6 +8,9 @@ import { lazyWithRetry } from '~/helpers/lazyImportHelpers';
 import Waiting from './Waiting';
 
 const Magazine = lazyWithRetry(() => import('~/containers/Magazine'));
+const MagazineArticle = lazyWithRetry(
+  () => import('~/containers/Magazine/ArticleRedirect')
+);
 const ParentDashboard = lazyWithRetry(
   () => import('~/containers/ParentDashboard')
 );
@@ -45,6 +48,14 @@ export default function LimitedAccount({
           <Routes>
             {emailedPages}
             <Route path="/magazine/:issue?" element={<Magazine />} />
+            <Route
+              path="/magazine/:issue/:story"
+              element={<MagazineArticle />}
+            />
+            <Route
+              path="/magazine/:issue/ko/:story"
+              element={<MagazineArticle />}
+            />
             <Route
               path="/parent"
               element={<ParentDashboard onLogout={onLogout} />}
