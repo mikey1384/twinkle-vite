@@ -10,7 +10,7 @@ import {
   codeRedirectTarget,
   sameOriginUrl
 } from '../src/containers/LumineAppSignIn/handBack';
-import { isGrownUpBirthMonth } from '../src/helpers/signupReason';
+import { isGrownUpBirthMonth } from '../src/helpers/signupPasses';
 
 const ORIGIN = 'https://cool-game.lumine.app';
 

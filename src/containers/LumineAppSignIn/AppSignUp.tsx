@@ -8,11 +8,11 @@ import {
   normalizeReferralCode
 } from '~/helpers/ambassadorAttribution';
 import { getErrorMessage } from '~/helpers/errorMessageHelpers';
-import { isGrownUpBirthMonth } from '~/helpers/signupReason';
 import { isValidUsername } from '~/helpers/stringHelpers';
 import {
   getGuardianConsent,
   clearGuardianConsent,
+  isGrownUpBirthMonth,
   needsGuardianConsent
 } from '~/helpers/signupPasses';
 import { readAppPass, removeAppPass, saveAppPass, type StoredAppPass } from './appSignupPass';
