@@ -14,16 +14,12 @@ export default function MemberListItem({
   onlineMemberObj,
   creatorId,
   member,
-  style,
-  showRemoveButton,
-  onRemoveMember
+  style
 }: {
   onlineMemberObj: any;
   creatorId: number;
   member: any;
   style?: React.CSSProperties;
-  showRemoveButton?: boolean;
-  onRemoveMember?: () => void;
 }) {
   const chatStatus = useChatContext((v) => v.state.chatStatus);
   const updatedMemberState =
@@ -139,31 +135,6 @@ export default function MemberListItem({
             </div>
           ) : null}
         </div>
-
-        {showRemoveButton && member.id !== creatorId && (
-          <button
-            className={css`
-              background: transparent;
-              color: ${Color.darkerGray()};
-              border: none;
-              cursor: pointer;
-              font-size: 1.6rem;
-              display: flex;
-              align-items: center;
-              justify-content: center;
-              padding: 0.5rem;
-              border-radius: 4px;
-              transition: background 0.2s;
-              &:hover {
-                background: ${Color.highlightGray()};
-              }
-            `}
-            onClick={onRemoveMember}
-            aria-label="Remove Member"
-          >
-            <Icon icon="times" />
-          </button>
-        )}
       </div>
     </div>
   ) : null;

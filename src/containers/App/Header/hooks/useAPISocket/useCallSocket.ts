@@ -62,11 +62,9 @@ function getCallId(channelId: unknown) {
 }
 
 export default function useCallSocket({
-  selectedChannelId,
-  channelsObj
+  selectedChannelId
 }: {
   selectedChannelId: number;
-  channelsObj: { [key: string]: any };
 }) {
   const userId = useKeyContext((v) => v.myState.userId);
   const loadCallRelay = useAppContext((v) => v.requestHelpers.loadCallRelay);
@@ -75,13 +73,9 @@ export default function useCallSocket({
   const myStream = useChatContext((v) => v.state.myStream);
   const channelOnCall = useChatContext((v) => v.state.channelOnCall);
 
-  const selectedChannelIdRef = useRef(selectedChannelId);
-  const channelsObjRef = useRef(channelsObj);
   const channelOnCallRef = useRef(channelOnCall);
   const userIdRef = useRef(userId);
   const myStreamRef = useRef(myStream);
-  selectedChannelIdRef.current = selectedChannelId;
-  channelsObjRef.current = channelsObj;
   channelOnCallRef.current = channelOnCall;
   userIdRef.current = userId;
   myStreamRef.current = myStream;
@@ -166,8 +160,7 @@ export default function useCallSocket({
             membersHash[member.id] = member.socketId;
           }
           onSetCall({
-            channelId: selectedChannelId,
-            isClass: channelsObj[selectedChannelId]?.isClass
+            channelId: selectedChannelId
           });
           onSetMembersOnCall(membersHash);
           membersOnCall.current = callData.peers;
@@ -195,7 +188,7 @@ export default function useCallSocket({
     }
     prevMyStreamRef.current = myStream;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [channelOnCall.isClass, myStream]);
+  }, [myStream]);
 
   useEffect(() => {
     socket.on('call_terminated', handleCallTerminated);
@@ -281,13 +274,10 @@ export default function useCallSocket({
     }) {
       const currentChannelOnCall = channelOnCallRef.current;
       const currentUserId = userIdRef.current;
-      const currentSelectedChannelId = selectedChannelIdRef.current;
-      const currentChannelsObj = channelsObjRef.current;
       if (!currentChannelOnCall.id) {
         if (memberId !== currentUserId && !membersOnCall.current[peerId]) {
           onSetCall({
-            channelId,
-            isClass: currentChannelsObj[currentSelectedChannelId]?.isClass
+            channelId
           });
         }
       }

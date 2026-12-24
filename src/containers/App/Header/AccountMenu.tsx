@@ -21,13 +21,11 @@ import { teardownChatPushOnLogout } from '~/helpers/desktopNotifications';
 import { trackEvent } from '~/helpers/analytics';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useRoleColor } from '~/theme/hooks/useRoleColor';
-import { MY_CLASSES_PATH } from '~/containers/Classrooms/shared';
 import { QuickAskHeaderButton } from '../QuickAsk/QuickAskButton';
 
 const logInLabel = 'Log In';
 const profileLabel = 'Profile';
 const managementLabel = 'Management';
-const myClassesLabel = 'My classes';
 const connectParentLabel = 'Connect a parent';
 const logOutLabel = 'Log out';
 
@@ -45,8 +43,6 @@ export default function AccountMenu({
   const managementLevel = useKeyContext((v) => v.myState.managementLevel);
   const karmaPoints = useKeyContext((v) => v.myState.karmaPoints);
   const twinkleCoins = useKeyContext((v) => v.myState.twinkleCoins);
-  // approved teachers only: classroom sign-up (class codes)
-  const showMyClasses = useKeyContext((v) => !!v.myState.canMakeClasses);
   const canConnectParent = useKeyContext((v) => !!v.myState.canConnectParent);
   const [connectParentShown, setConnectParentShown] = useState(false);
   // iPad portrait is tight, so abbreviate the balance (1.2M / 12.3K) like the
@@ -104,24 +100,6 @@ export default function AccountMenu({
         )
       }
     ];
-    if (showMyClasses) {
-      result.push({
-        label: (
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: '0.8rem'
-            }}
-          >
-            <Icon icon="qrcode" />
-            <span>{myClassesLabel}</span>
-          </div>
-        ),
-        onClick: () => navigate(MY_CLASSES_PATH)
-      });
-    }
     if (canConnectParent) {
       result.push({
         label: (
@@ -177,7 +155,7 @@ export default function AccountMenu({
     });
     return result;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [canConnectParent, isOnProfilePage, karmaPoints, managementLevel, navigate, showMyClasses, username]);
+  }, [canConnectParent, isOnProfilePage, karmaPoints, managementLevel, navigate, username]);
 
   return (
     <div

@@ -121,8 +121,8 @@ export default function useChatSocket({
     (v) => v.state.chatNotificationSettings
   );
   const homeChannelIds = useChatContext((v) => v.state.homeChannelIds);
+  const lumineChannelIds = useChatContext((v) => v.state.lumineChannelIds);
   const favoriteChannelIds = useChatContext((v) => v.state.favoriteChannelIds);
-  const classChannelIds = useChatContext((v) => v.state.classChannelIds);
   const pageVisible = useViewContext((v) => v.state.pageVisible);
 
   const channelsObjRef = useRef(channelsObj);
@@ -191,7 +191,7 @@ export default function useChatSocket({
     [
       ...(homeChannelIds || []),
       ...(favoriteChannelIds || []),
-      ...(classChannelIds || [])
+      ...Object.values(lumineChannelIds || {}).flatMap((ids) => ids || [])
     ].map((channelId) => Number(channelId))
   );
 
@@ -250,9 +250,6 @@ export default function useChatSocket({
     (v) => v.actions.onSetGroupMemberState
   );
   const onSetUserState = useAppContext((v) => v.user.actions.onSetUserState);
-  const onRemoveMemberFromChannel = useChatContext(
-    (v) => v.actions.onRemoveMemberFromChannel
-  );
   const onFeatureTopic = useChatContext((v) => v.actions.onFeatureTopic);
   const onHideAttachment = useChatContext((v) => v.actions.onHideAttachment);
   const onSetChatAttachmentThumbUrl = useChatContext(
@@ -553,7 +550,6 @@ export default function useChatSocket({
     socket.on('project_channel_created', handleProjectChannelCreated);
     socket.on('project_channel_updated', handleProjectChannelUpdated);
     socket.on('project_channel_unlinked', handleProjectChannelUnlinked);
-    socket.on('removed_from_channel', handleRemovedFromChannel);
     socket.on('subject_changed', handleTopicChange);
     socket.on('topic_featured', handleTopicFeatured);
     socket.on('topic_settings_changed', onChangeTopicSettings);
@@ -627,7 +623,6 @@ export default function useChatSocket({
       socket.off('project_channel_created', handleProjectChannelCreated);
       socket.off('project_channel_updated', handleProjectChannelUpdated);
       socket.off('project_channel_unlinked', handleProjectChannelUnlinked);
-      socket.off('removed_from_channel', handleRemovedFromChannel);
       socket.off('new_wordle_attempt_received', handleNewWordleAttempt);
       socket.off('subject_changed', handleTopicChange);
       socket.off('topic_featured', handleTopicFeatured);
@@ -1236,14 +1231,12 @@ export default function useChatSocket({
       message,
       members,
       isTwoPeople,
-      isClass,
       pathId,
       quickAccess
     }: {
       message: any;
       members: any[];
       isTwoPeople: boolean;
-      isClass: boolean;
       pathId: number;
       quickAccess?: ChatQuickAccessState;
     }) {
@@ -1281,7 +1274,6 @@ export default function useChatSocket({
         members,
         isDuplicate,
         isTwoPeople,
-        isClass,
         pageVisible: pageVisibleRef.current,
         pathId,
         quickAccess,
@@ -1637,28 +1629,6 @@ export default function useChatSocket({
               )
           : undefined
       });
-    }
-
-    function handleRemovedFromChannel({
-      channelId,
-      memberId
-    }: {
-      channelId: number;
-      memberId: number;
-    }) {
-      onRemoveMemberFromChannel({ channelId, memberId });
-      onSetGroupMemberState({
-        groupId: channelId,
-        action: 'remove',
-        memberId
-      });
-      if (memberId === userId) {
-        markUnreadActivity();
-        onLeaveChannel({ channelId, userId });
-        navigate(`/chat/${GENERAL_CHAT_PATH_ID}`);
-        socket.emit('confirm_leave_channel', channelId);
-        queueGlobalUnreadCountResync();
-      }
     }
 
     function handleMemberJoined({

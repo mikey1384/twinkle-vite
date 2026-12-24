@@ -782,7 +782,6 @@ function MessageBody({
     currentChannel.id === channelId &&
     !currentChannel.isHidden &&
     !currentChannel.isClosed &&
-    !currentChannel.isClass &&
     !currentChannel.twoPeople &&
     currentChannel.allMemberIds?.includes(myId) &&
     (!subchannelId ||

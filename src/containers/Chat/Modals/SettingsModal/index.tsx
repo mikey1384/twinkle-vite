@@ -30,7 +30,6 @@ export default function SettingsModal({
   canChangeSubject,
   isTeamChat,
   description,
-  isClass,
   isPublic,
   isClosed,
   thumbPath,
@@ -50,7 +49,6 @@ export default function SettingsModal({
   canChangeSubject: string;
   isTeamChat: boolean;
   description?: string;
-  isClass: boolean;
   isPublic: boolean;
   isClosed: boolean;
   thumbPath: string;
@@ -339,7 +337,6 @@ export default function SettingsModal({
             await onSelectNewOwner(selection);
             if (selection.canApply?.() !== false) onHide();
           }}
-          isClass={isClass}
           channelId={channelId}
         />
       )}

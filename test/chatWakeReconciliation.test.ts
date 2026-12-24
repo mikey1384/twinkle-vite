@@ -302,7 +302,7 @@ test('catch-up gates sending without replacing the conversation or draft', () =>
   const atomicRecoveryCase = sourceBetween(
     reducerSource,
     "case 'RECOVER_SELECTED_CHANNEL':",
-    "case 'INVITE_USERS_TO_CHANNEL':"
+    "case 'LEAVE_CHANNEL':"
   );
   assert.match(atomicRecoveryCase, /type: 'ENTER_CHANNEL'/);
   assert.match(atomicRecoveryCase, /type: 'LOAD_SUBJECT'/);

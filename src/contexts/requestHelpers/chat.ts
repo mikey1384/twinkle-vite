@@ -682,13 +682,11 @@ export default function chatRequestHelpers({
     },
     async createNewChat({
       channelName,
-      isClass,
       isClosed,
       isPublic,
       selectedUsers = []
     }: {
       channelName: string;
-      isClass: boolean;
       isClosed: boolean;
       // API 2.7.65: optional, defaults to a private group
       isPublic?: boolean;
@@ -699,7 +697,6 @@ export default function chatRequestHelpers({
           `${URL}/chat/channel`,
           {
             channelName,
-            isClass,
             isClosed,
             ...(isPublic === true ? { isPublic: true } : {}),
             selectedUsers
@@ -2101,39 +2098,10 @@ export default function chatRequestHelpers({
         return handleError(error);
       }
     },
-    async inviteUsersToChannel(params: object) {
-      try {
-        const { data } = await request.post(
-          `${URL}/chat/invite`,
-          params,
-          auth()
-        );
-        return data;
-      } catch (error) {
-        return handleError(error);
-      }
-    },
     async leaveChannel(
       channelId: number, expectedUserId?: number, confirm?: ConfirmTeam, teamBuildId?: number
     ) {
       return changeMembership('leave', channelId, expectedUserId, confirm, teamBuildId);
-    },
-    async removeMemberFromChannel({
-      channelId,
-      memberId
-    }: {
-      channelId: number;
-      memberId: number;
-    }) {
-      try {
-        const { data } = await request.delete(
-          `${URL}/chat/channel/member?channelId=${channelId}&memberId=${memberId}`,
-          auth()
-        );
-        return data;
-      } catch (error) {
-        return handleError(error);
-      }
     },
     async listAICard({ cardId, price }: { cardId: number; price: number }) {
       try {

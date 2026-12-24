@@ -943,7 +943,7 @@ test('every unread-producing socket path converges on a visible canonical scope'
   );
   assert.match(
     unreadReducerCase,
-    /channelSummary[\s\S]*?homeChannelIds[\s\S]*?favoriteChannelIds[\s\S]*?classChannelIds/
+    /channelSummary[\s\S]*?homeChannelIds[\s\S]*?favoriteChannelIds/
   );
   assert.doesNotMatch(
     unreadReducerCase,

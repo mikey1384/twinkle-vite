@@ -45,7 +45,6 @@ function ChatInfo({
   channelName,
   isZeroChat,
   isCielChat,
-  isClass,
   onScrollToBottom
 }: {
   topicId: number;
@@ -57,7 +56,6 @@ function ChatInfo({
   channelName: string;
   isZeroChat: boolean;
   isCielChat: boolean;
-  isClass: boolean;
   onScrollToBottom: () => void;
 }) {
   const AI_FEATURES_DISABLED = useViewContext(
@@ -577,7 +575,6 @@ function ChatInfo({
           creatorId={currentChannel.creatorId}
           isAIChat={isZeroChat || isCielChat}
           isTwoPeople={Boolean(currentChannel?.twoPeople)}
-          isClass={isClass && !currentChannel?.settings?.meetupCrewId}
           footer={
             Number(currentChannel?.settings?.meetupCrewId) > 0 ? (
               <CrewTrackerPanel crewId={Number(currentChannel.settings.meetupCrewId)} />

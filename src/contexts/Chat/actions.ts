@@ -1040,12 +1040,6 @@ export default function ChatActions(dispatch: Dispatch) {
     onFinishChatBootstrap(bootstrapId: string) {
       return dispatch({ type: 'FINISH_CHAT_BOOTSTRAP', bootstrapId });
     },
-    onInviteUsersToChannel(data: object) {
-      return dispatch({
-        type: 'INVITE_USERS_TO_CHANNEL',
-        data
-      });
-    },
     onLeaveChannel({
       channelId,
       userId,
@@ -1060,19 +1054,6 @@ export default function ChatActions(dispatch: Dispatch) {
         channelId,
         userId,
         favoriteState
-      });
-    },
-    onRemoveMemberFromChannel({
-      channelId,
-      memberId
-    }: {
-      channelId: number;
-      memberId: number;
-    }) {
-      return dispatch({
-        type: 'REMOVE_MEMBER_FROM_CHANNEL',
-        channelId,
-        memberId
       });
     },
     onDelistAICard(cardId: number) {
@@ -1693,7 +1674,6 @@ export default function ChatActions(dispatch: Dispatch) {
     onReceiveFirstMsg({
       message,
       members,
-      isClass,
       isTwoPeople,
       isDuplicate,
       pageVisible,
@@ -1703,7 +1683,6 @@ export default function ChatActions(dispatch: Dispatch) {
     }: {
       message: object;
       members: object[];
-      isClass: boolean;
       isTwoPeople: boolean;
       isDuplicate: boolean;
       pageVisible: boolean;
@@ -1716,7 +1695,6 @@ export default function ChatActions(dispatch: Dispatch) {
         message,
         members,
         isDuplicate,
-        isClass,
         isTwoPeople,
         pageVisible,
         pathId,

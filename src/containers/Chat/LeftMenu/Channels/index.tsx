@@ -6,6 +6,8 @@ import React, {
   useState
 } from 'react';
 import Channel from './Channel';
+import LumineChannels from './LumineChannels';
+import type { PlayerRoomsState } from '../hooks/usePlayerRooms';
 import LoadMoreButton from '~/components/Buttons/LoadMoreButton';
 import ErrorBoundary from '~/components/ErrorBoundary';
 import { css } from '@emotion/css';
@@ -15,9 +17,11 @@ import { addEvent, removeEvent } from '~/helpers/listenerHelpers';
 
 export default function Channels({
   currentPathId,
+  playerRooms,
   style
 }: {
   currentPathId?: string | number;
+  playerRooms: PlayerRoomsState;
   style?: React.CSSProperties;
 }) {
   const ChannelsRef = useRef<HTMLDivElement>(null);
@@ -26,13 +30,9 @@ export default function Channels({
   );
   const chatType = useChatContext((v) => v.state.chatType);
   const channelsObj = useChatContext((v) => v.state.channelsObj);
-  const classChannelIds = useChatContext((v) => v.state.classChannelIds);
   const customChannelNames = useChatContext((v) => v.state.customChannelNames);
   const favoriteChannelIds = useChatContext((v) => v.state.favoriteChannelIds);
   const homeChannelIds = useChatContext((v) => v.state.homeChannelIds);
-  const classLoadMoreButton = useChatContext(
-    (v) => v.state.classLoadMoreButton
-  );
   const favoriteLoadMoreButton = useChatContext(
     (v) => v.state.favoriteLoadMoreButton
   );
@@ -49,13 +49,11 @@ export default function Channels({
     Record<string, boolean>
   >({
     home: false,
-    class: false,
     favorite: false
   });
 
   const loadingMoreStateRef = useRef<Record<string, boolean>>({
     home: false,
-    class: false,
     favorite: false
   });
   const channelIds = useMemo(() => {
@@ -64,24 +62,20 @@ export default function Channels({
         return homeChannelIds;
       case 'favorite':
         return favoriteChannelIds;
-      case 'class':
-        return classChannelIds;
       default:
         return [];
     }
-  }, [classChannelIds, favoriteChannelIds, homeChannelIds, selectedChatTab]);
+  }, [favoriteChannelIds, homeChannelIds, selectedChatTab]);
 
   const loadMoreButtonShown = useMemo(() => {
     const hash: {
       [key: string]: boolean;
     } = {
       home: homeLoadMoreButton,
-      class: classLoadMoreButton,
       favorite: favoriteLoadMoreButton
     };
     return hash[selectedChatTab];
   }, [
-    classLoadMoreButton,
     favoriteLoadMoreButton,
     homeLoadMoreButton,
     selectedChatTab
@@ -92,8 +86,7 @@ export default function Channels({
       [key: string]: number[];
     } = {
       home: homeChannelIds,
-      favorite: favoriteChannelIds,
-      class: classChannelIds
+      favorite: favoriteChannelIds
     };
 
     if (!loadingMoreStateRef.current[selectedChatTab]) {
@@ -123,7 +116,6 @@ export default function Channels({
   }, [
     // eslint-disable-next-line react-hooks/exhaustive-deps
     channelsObj?.[channelIds?.[channelIds?.length - 1]],
-    classChannelIds,
     favoriteChannelIds,
     homeChannelIds,
     selectedChannelId,
@@ -199,6 +191,12 @@ export default function Channels({
         `}
         style={style}
       >
+        {selectedChatTab === 'lumine' && (
+          <LumineChannels
+            currentPathId={currentPathId}
+            playerRooms={playerRooms}
+          />
+        )}
         {channelIds
           ?.map((channelId: number) => channelsObj[channelId])
           .filter(

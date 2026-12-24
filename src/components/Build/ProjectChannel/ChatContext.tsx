@@ -361,6 +361,8 @@ export function ProjectChannelChatProvider({
       onUpdateChannelProjectMetadata({
         channelId: nextState.link.channelId,
         projectChannel: {
+          // projectKind stays as the server gave it: it is only sent to
+          // people Lumine Movies is open to
           buildId: nextState.build.id,
           buildTitle: nextState.build.title,
           buildThumbnailUrl: nextState.build.thumbnailUrl,

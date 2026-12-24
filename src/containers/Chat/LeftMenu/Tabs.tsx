@@ -1,15 +1,29 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import Icon from '~/components/Icon';
 import FilterBar from '~/components/FilterBar';
 import { useChatContext } from '~/contexts';
 import { css } from '@emotion/css';
+import { Color } from '~/constants/css';
+import useLumineChats from './hooks/useLumineChats';
+import type { PlayerRoomsState } from './hooks/usePlayerRooms';
 
-export default function Tabs({ style }: { style?: React.CSSProperties }) {
+export default function Tabs({
+  playerRooms,
+  style
+}: {
+  playerRooms: PlayerRoomsState;
+  style?: React.CSSProperties;
+}) {
   const favoriteChannelIds = useChatContext((v) => v.state.favoriteChannelIds);
-  const classChannelIds = useChatContext((v) => v.state.classChannelIds);
+  const { hasUnread, isAvailable: isLumineAvailable } =
+    useLumineChats(playerRooms);
   const selectedChatTab = useChatContext((v) => v.state.selectedChatTab);
   const onSelectChatTab = useChatContext((v) => v.actions.onSelectChatTab);
-  if (!favoriteChannelIds?.length && !classChannelIds?.length) return null;
+  const isLumineTabStranded = selectedChatTab === 'lumine' && !isLumineAvailable;
+  useEffect(() => {
+    if (isLumineTabStranded) onSelectChatTab('home');
+  }, [isLumineTabStranded, onSelectChatTab]);
+  if (!favoriteChannelIds?.length && !isLumineAvailable) return null;
 
   return (
     <FilterBar
@@ -34,7 +48,7 @@ export default function Tabs({ style }: { style?: React.CSSProperties }) {
           > .nav-section > nav { padding-inline: 0.3rem; }
         } }
         @media (pointer: coarse) {
-          > .nav-section > nav { min-height: 44px; }
+          && > .nav-section > nav { min-height: 44px; }
         }
       `}
       style={{
@@ -69,18 +83,24 @@ export default function Tabs({ style }: { style?: React.CSSProperties }) {
           <Icon icon="star" />
         </nav>
       )}
-      {classChannelIds.length > 0 && (
+      {isLumineAvailable && (
         <nav
           role="button"
           tabIndex={0}
-          aria-label="Class channels"
-          aria-pressed={selectedChatTab === 'class'}
-          title="Class channels"
-          className={selectedChatTab === 'class' ? 'active' : ''}
-          onClick={() => onSelectChatTab('class')}
-          onKeyDown={(event) => handleKeyDown(event, 'class')}
+          aria-label={
+            hasUnread ? 'Lumine chats, unread team messages' : 'Lumine chats'
+          }
+          aria-pressed={selectedChatTab === 'lumine'}
+          title="Lumine chats"
+          className={selectedChatTab === 'lumine' ? 'active' : ''}
+          onClick={() => onSelectChatTab('lumine')}
+          onKeyDown={(event) => handleKeyDown(event, 'lumine')}
         >
-          <Icon icon="chalkboard-teacher" />
+          <span className={lumineTabClass}>
+            <Icon icon="sparkles" />
+            <b>Lumine</b>
+            {hasUnread && <span className="dot" aria-hidden="true" />}
+          </span>
         </nav>
       )}
     </FilterBar>
@@ -88,7 +108,7 @@ export default function Tabs({ style }: { style?: React.CSSProperties }) {
 
   function handleKeyDown(
     event: React.KeyboardEvent<HTMLElement>,
-    tab: 'home' | 'favorite' | 'class'
+    tab: 'home' | 'favorite' | 'lumine'
   ) {
     if (event.key === 'Enter' || event.key === ' ') {
       event.preventDefault();
@@ -96,3 +116,24 @@ export default function Tabs({ style }: { style?: React.CSSProperties }) {
     }
   }
 }
+
+const lumineTabClass = css`
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  b {
+    font-size: 1.3rem;
+  }
+  .dot {
+    width: 9px;
+    height: 9px;
+    flex: none;
+    border-radius: 50%;
+    background: ${Color.logoBlue()};
+  }
+  @container chat-channels (max-width: 180px) {
+    b {
+      display: none;
+    }
+  }
+`;

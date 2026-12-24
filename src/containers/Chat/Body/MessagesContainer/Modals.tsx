@@ -210,7 +210,6 @@ export default function Modals({
           currentChannel={currentChannel}
           selectedChannelId={selectedChannelId}
           onDone={onInviteUsersDone}
-          isOwner={Number(currentChannel.creatorId) === Number(userId)}
         />
       )}
       {buyTopicModalShown && !isLumineTeamChat(currentChannel) && (
@@ -240,7 +239,6 @@ export default function Modals({
           isTeamChat={isLumineTeamChat(currentChannel)}
           channelName={channelName}
           description={currentChannel.description}
-          isClass={currentChannel.isClass}
           isClosed={currentChannel.isClosed}
           isPublic={currentChannel.isPublic}
           members={currentChannel.members}
@@ -286,7 +284,6 @@ export default function Modals({
           onHide={onHideSelectNewOwnerModal}
           members={currentChannel.members}
           onSubmit={onSelectNewOwner}
-          isClass={currentChannel.isClass}
           loading={selectingNewOwner}
           andLeave
           channelId={currentChannel.id}

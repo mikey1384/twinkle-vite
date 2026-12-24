@@ -114,7 +114,6 @@ test('TodayStats +KP pill opens KarmaHistoryModal instead of linking directly to
         useLiveNowApps: () => []
       }),
       './WaitingOn': leaf,
-      './MyClassesRow': leaf,
       '~/components/Button': leaf,
       '~/components/Icon': leaf,
       '~/components/Loading': leaf,
