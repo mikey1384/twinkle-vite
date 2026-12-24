@@ -155,6 +155,7 @@ export default function BuildRewardApprovals() {
     }
   }, [rulesText]);
   const [rulesError, setRulesError] = useState('');
+  const [noteError, setNoteError] = useState('');
   const [proposalError, setProposalError] = useState('');
   // A new app name, and whether to offer the copy's thumbnail (null: offer it
   // whenever the copy has one).
@@ -636,8 +637,14 @@ export default function BuildRewardApprovals() {
                   <textarea
                     maxLength={1000}
                     value={reason}
-                    onChange={(event) => setReason(event.target.value)}
+                    onChange={(event) => {
+                      setReason(event.target.value);
+                      setNoteError('');
+                    }}
                   />
+                  {isOpenRequest(selected.status) &&
+                    noteRequiredForShop &&
+                    noteError && <span role="alert">{noteError}</span>}
                 </label>
                 <div className={actionsClass}>
                   {isOpenRequest(selected.status) ? (
@@ -693,6 +700,7 @@ export default function BuildRewardApprovals() {
     setOfferTitle(review.proposal?.title || '');
     setOfferThumbnail(null);
     setRulesError('');
+    setNoteError('');
     // Resume the reviewer's typed draft if there is one; otherwise start from
     // the request's own rules and prices (a code-only update carries the
     // previous approval forward; a prices-only app starts with its declared
@@ -928,6 +936,8 @@ export default function BuildRewardApprovals() {
 
   async function handleDecisionRequest(decision: string) {
     if (!selected || busy) return;
+    setRulesError('');
+    setNoteError('');
     let config: RewardConfig | undefined;
     if (decision === 'approve') {
       try {
@@ -946,7 +956,7 @@ export default function BuildRewardApprovals() {
         return;
       }
       if (configPaysPerson(config) && !reason.trim()) {
-        setRulesError(
+        setNoteError(
           'This app has a shop that pays a person. Add a short note before approving.'
         );
         return;
