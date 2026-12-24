@@ -887,6 +887,8 @@ registerMethods('management', [
   'loadSupermods',
   'retryDobApproval',
   'revertApproval',
+  'makeRequesterParent',
+  'answerParentRequest',
   'submitDobForApproval',
   'updateBanStatus',
   'loadAICardForImageRegeneration',
@@ -1429,7 +1431,9 @@ registerMethods('user', [
   'connectChildWithCode',
   'loadMyParentLinks',
   'makeParentCode',
-  'answerParentLink'
+  'answerParentLink',
+  'stopParentLink',
+  'stopMyParentLink'
 ]);
 
 registerMethods('newspaper', [

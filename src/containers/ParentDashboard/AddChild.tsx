@@ -21,10 +21,12 @@ export default function AddChild({
   onLinks: (links: ParentLink[]) => void;
 }) {
   const connect = useAppContext((v) => v.requestHelpers.connectChildWithCode);
+  const stop = useAppContext((v) => v.requestHelpers.stopParentLink);
+  const [stoppingId, setStoppingId] = useState(0);
+  const [stopFailed, setStopFailed] = useState(false);
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const waiting = links.filter((link) => link.state !== 'active');
   const first = !links.some((link) => link.state === 'active');
 
   return (
@@ -74,19 +76,70 @@ export default function AddChild({
           ) : null}
         </form>
         <ul className="pd-waiting" aria-live="polite">
-          {waiting.map((link) => (
+          {links.map((link) => (
             <li key={link.id}>
               <b>{link.child?.username || t.addChildUnnamed}</b>
               <span>
-                {link.state === 'child' ? t.addWaitingChild : t.addWaitingUs}
+                {stoppingId === link.id
+                  ? t.stopAsk
+                  : link.state === 'active'
+                    ? t.addConnected
+                    : link.state === 'child'
+                      ? t.addWaitingChild
+                      : t.addWaitingUs}
               </span>
+              {stoppingId === link.id ? (
+                <span className="pd-stop-row">
+                  <button type="button" disabled={busy} onClick={handleStop}>
+                    {t.stopYes}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => setStoppingId(0)}
+                  >
+                    {t.stopNo}
+                  </button>
+                </span>
+              ) : (
+                <span className="pd-stop-row">
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => {
+                      setStopFailed(false);
+                      setStoppingId(link.id);
+                    }}
+                  >
+                    {link.state === 'active' ? t.stopLink : t.stopRequest}
+                  </button>
+                </span>
+              )}
             </li>
           ))}
         </ul>
+        {stopFailed ? (
+          <p className="pd-status-err" role="alert">
+            {t.stopFailed}
+          </p>
+        ) : null}
         {email ? <p className="pd-card-note">{t.addNoAccount(email)}</p> : null}
       </div>
     </section>
   );
+
+  async function handleStop() {
+    setBusy(true);
+    try {
+      const { links } = await stop(stoppingId);
+      onLinks(links);
+    } catch {
+      setStopFailed(true);
+    } finally {
+      setStoppingId(0);
+      setBusy(false);
+    }
+  }
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();

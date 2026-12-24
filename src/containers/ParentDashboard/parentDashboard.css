@@ -2951,6 +2951,28 @@
   background-color: var(--pd-blue-tint);
 }
 
+.pd-stop-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+}
+
+.pd-stop-row button {
+  min-height: 40px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--pd-blue-ink);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.pd-stop-row button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
 .pd-addchild .pd-card-note {
   margin-top: 16px;
   overflow-wrap: anywhere;

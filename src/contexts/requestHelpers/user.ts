@@ -4393,6 +4393,13 @@ export default function userRequestHelpers({
     async answerParentLink(answer: { linkId: number; yes: boolean }) {
       return parentLinkRequest('post', 'child/answer', answer);
     },
+    // the parent's side, and the child's
+    async stopParentLink(linkId: number) {
+      return parentLinkRequest('post', 'links/stop', { linkId });
+    },
+    async stopMyParentLink(linkId: number) {
+      return parentLinkRequest('post', 'child/stop', { linkId });
+    },
     async loadParentDashboardAdminCandidates({
       queryText = ''
     }: { queryText?: string } = {}) {

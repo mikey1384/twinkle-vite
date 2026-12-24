@@ -1134,6 +1134,35 @@ export default function managementRequestHelpers({
         return data;
       } catch (error) { return handleError(error); }
     },
+    async makeRequesterParent(userId: number) {
+      try {
+        const {
+          data: { status }
+        } = await request.put(
+          `${URL}/management/approval/dob/parent`,
+          { userId },
+          auth()
+        );
+        return status;
+      } catch (error) {
+        return handleError(error);
+      }
+    },
+    // `yes` null takes the answer back
+    async answerParentRequest(answer: { itemId: number; yes: boolean | null }) {
+      try {
+        const {
+          data: { status }
+        } = await request.put(
+          `${URL}/management/approval/parentLink`,
+          answer,
+          auth()
+        );
+        return status;
+      } catch (error) {
+        return handleError(error);
+      }
+    },
     async loadApprovalItemById(approvalId: number) {
       try {
         const { data: approvalItem } = await request.get(

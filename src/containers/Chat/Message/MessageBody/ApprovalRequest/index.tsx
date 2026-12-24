@@ -4,6 +4,18 @@ import Loading from '~/components/Loading';
 import { useAppContext, useChatContext, useKeyContext } from '~/contexts';
 import { socket } from '~/constants/sockets/api';
 import type { SignupReason } from '~/helpers/signupReason';
+import type { NamedMember, ParentLinkRequest } from './parentFacts';
+
+interface RequestItem {
+  type: string;
+  content: string;
+  status: string;
+  signupReason?: SignupReason | null;
+  // for Mikey only: where a grown-up stands, and who they named
+  accountKind?: 'parent' | 'waiting' | 'declined' | null;
+  namedMembers?: NamedMember[];
+  parentLink?: ParentLinkRequest | null;
+}
 
 export default function ApprovalRequest({
   channelId,
@@ -29,9 +41,8 @@ export default function ApprovalRequest({
   const onUpdateMessageSettings = useChatContext(
     (v) => v.actions.onUpdateMessageSettings
   );
-  const [type, setType] = useState('');
-  const [content, setContent] = useState(null);
-  const [signupReason, setSignupReason] = useState<SignupReason | null>(null);
+  const [item, setItem] = useState<RequestItem | null>(null);
+  const [updates, setUpdates] = useState(0);
   const [status, setStatus] = useState('');
   const [unavailable, setUnavailable] = useState(false);
   const confirmedStatus = typeof cardSettings?.approvalCardStatus === 'string'
@@ -45,23 +56,26 @@ export default function ApprovalRequest({
   }, [confirmedStatus]);
 
   useEffect(() => {
+    let current = true;
     init();
     async function init() {
       try {
         const requestItem = await loadApprovalItemById(requestId);
-        setType(requestItem.type);
-        setContent(requestItem.content);
-        setSignupReason(requestItem.signupReason || null);
+        if (!current) return;
+        setItem(requestItem);
         setStatus(requestItem.status);
       } catch (error) {
         // Not visible to this viewer (or gone): render nothing rather than an
         // endless spinner.
         console.error(error);
-        setUnavailable(true);
+        if (current && !item) setUnavailable(true);
       }
     }
+    return () => {
+      current = false;
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [requestId]);
+  }, [requestId, confirmedStatus, updates]);
 
   useEffect(() => {
     socket.on('approval_result_received', handleApprovalResultReceived);
@@ -75,10 +89,12 @@ export default function ApprovalRequest({
     }) {
       // This notification is sent only to the requester. Another person's
       // approval card can be visible in the same chat at the same time.
-      if (Number(userId) === Number(myId) &&
-          (resultType === 'dob' || resultType === 'mentor') && resultType === type) {
+      if (Number(userId) !== Number(myId) || resultType !== item?.type) return;
+      if (resultType === 'dob' || resultType === 'mentor') {
         handleConfirmedStatus(resultStatus);
       }
+      // a child can have one for each parent
+      if (resultType === 'parentLink') setUpdates((count) => count + 1);
     }
 
     return function cleanUp() {
@@ -88,19 +104,18 @@ export default function ApprovalRequest({
 
   if (unavailable) return null;
 
-  if (!content) return <Loading />;
+  if (!item?.content) return <Loading />;
 
   return (
     <Card
-      content={content}
-      signupReason={signupReason}
+      item={item}
       displayedThemeColor={displayedThemeColor}
       messageId={messageId}
       myId={myId}
+      requestId={requestId}
       userId={userId}
       username={username}
-      status={confirmedStatus || status}
-      type={type}
+      status={(item.type !== 'parentLink' && confirmedStatus) || status}
       onSetStatus={handleConfirmedStatus}
     />
   );

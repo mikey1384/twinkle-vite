@@ -17,6 +17,8 @@ export default function ConnectParentModal({ onHide }: { onHide: () => void }) {
   const loadLinks = useAppContext((v) => v.requestHelpers.loadMyParentLinks);
   const makeCode = useAppContext((v) => v.requestHelpers.makeParentCode);
   const answer = useAppContext((v) => v.requestHelpers.answerParentLink);
+  const stop = useAppContext((v) => v.requestHelpers.stopMyParentLink);
+  const [stoppingId, setStoppingId] = useState(0);
   const [links, setLinks] = useState<Link[] | null>(null);
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
@@ -84,10 +86,42 @@ export default function ConnectParentModal({ onHide }: { onHide: () => void }) {
           <ul>
             {others.map((link) => (
               <li key={link.id}>
-                <b>{link.parent.realName || link.parent.username}</b>
-                <span>
-                  {link.state === 'active' ? 'Connected' : 'We’re checking'}
-                </span>
+                <div>
+                  <b>{link.parent.realName || link.parent.username}</b>
+                  <span>
+                    {link.state === 'active' ? 'Connected' : 'We’re checking'}
+                  </span>
+                </div>
+                {link.state !== 'active' ? null : stoppingId === link.id ? (
+                  <div className="row">
+                    <p>
+                      They’ll stop seeing your page right away. If you’re under
+                      14, we’ll check with you first before it ends for good.
+                    </p>
+                    <Button
+                      color="red"
+                      variant="solid"
+                      disabled={busy}
+                      onClick={() => run(() => stop(link.id))}
+                    >
+                      Disconnect
+                    </Button>
+                    <Button
+                      variant="soft"
+                      disabled={busy}
+                      onClick={() => setStoppingId(0)}
+                    >
+                      Keep
+                    </Button>
+                  </div>
+                ) : (
+                  <Button
+                    variant="ghost"
+                    onClick={() => setStoppingId(link.id)}
+                  >
+                    Disconnect
+                  </Button>
+                )}
               </li>
             ))}
           </ul>
@@ -201,13 +235,23 @@ const body = css`
   }
   li {
     display: flex;
+    flex-wrap: wrap;
+    align-items: center;
     justify-content: space-between;
-    gap: 1.6rem;
+    gap: 1rem 1.6rem;
     padding: 1rem 0;
     border-bottom: 1px solid var(--ui-border);
   }
+  li b,
+  li span {
+    display: block;
+    overflow-wrap: anywhere;
+  }
   li span {
     color: #64748b;
-    white-space: nowrap;
+  }
+  li p {
+    flex-basis: 100%;
+    margin: 0;
   }
 `;
