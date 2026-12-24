@@ -170,9 +170,10 @@ export default function SignUpForm({
   const [hagwonBranch, setHagwonBranch] = useState<string | null>();
   const [hagwonAnswered, setHagwonAnswered] = useState(false);
   const [hagwonYes, setHagwonYes] = useState(false);
-  // under 14: the students' question, or a parent's or guardian's approval
+  // under 14: a parent or guardian approves; a Twinkle student answers the
+  // students' question first
   const [youngPath, setYoungPath] = useState<'' | 'student' | 'parent'>(
-    resumed ? 'parent' : ''
+    resumed ? (resumed.asStudent ? 'student' : 'parent') : ''
   );
   const [serverSaysYoung, setServerSaysYoung] = useState(false);
   const [guardianConsent, setGuardianConsent] = useState<{
@@ -212,7 +213,7 @@ export default function SignUpForm({
               birthDate: consent.birthDate
             });
             setBirthAnswered(true);
-            setYoungPath('parent');
+            setYoungPath(consent.asStudent ? 'student' : 'parent');
             setInviteAccepted(true);
           }
         } else if (!unavailable) clearSignupInvite(); // used or expired
@@ -249,8 +250,8 @@ export default function SignUpForm({
           birthAnswered &&
           !needsReason &&
           (!isYoung ||
-            (youngPath === 'student' && passphraseAnswered) ||
-            (youngPath === 'parent' && guardianConsent))
+            (guardianConsent &&
+              (youngPath === 'parent' || passphraseAnswered)))
         ? 'student'
         : '';
   // the last question, once they may join: grown-ups said what brings them
@@ -347,9 +348,7 @@ export default function SignUpForm({
                 isTeacher || isParent
                   ? undefined
                   : activeInvite?.token ||
-                    (youngPath === 'parent' && guardianConsent
-                      ? directKey
-                      : undefined)
+                    (isYoung && guardianConsent ? directKey : undefined)
               }
               birthYear={isTeacher ? undefined : birth?.birthYear}
               birthMonth={isTeacher ? undefined : birth?.birthMonth}
@@ -361,10 +360,7 @@ export default function SignUpForm({
                     undefined
               }
               guardianConsent={
-                !isParent &&
-                isYoung &&
-                youngPath === 'parent' &&
-                guardianConsent
+                !isParent && isYoung && guardianConsent
                   ? guardianConsent
                   : undefined
               }
@@ -382,7 +378,10 @@ export default function SignUpForm({
               }}
             />
           ) : isTeacher ||
-            (!isParent && birthAnswered && youngPath === 'student') ? (
+            (!isParent &&
+              birthAnswered &&
+              youngPath === 'student' &&
+              !passphraseAnswered) ? (
             <SecretPassPhrase
               onSetPassphrase={setPassphrase}
               onSetIsPassphraseValid={onSetIsPassphraseValid}
@@ -441,7 +440,7 @@ export default function SignUpForm({
               onTeacher={() => setWho('work')}
               onContinue={() => setReasonAnswered(true)}
             />
-          ) : youngPath === 'parent' ? (
+          ) : youngPath ? (
             <GuardianConsent
               key={activeInvite?.token || directKey}
               inviteToken={activeInvite?.token || directKey}
@@ -449,6 +448,7 @@ export default function SignUpForm({
               birthMonth={birth.birthMonth}
               birthDate={birth.birthDate}
               initialFirstName={firstname}
+              asStudent={youngPath === 'student'}
               onApproved={({ consentId, secret, childFirstName }) => {
                 if (!firstname.trim()) onSetFirstname(childFirstName);
                 setGuardianConsent({ consentId, secret });
@@ -456,8 +456,8 @@ export default function SignUpForm({
             />
           ) : (
             <UnderFourteen
-              onStudent={() => setYoungPath('student')}
-              onParent={handleAskParent}
+              onStudent={() => handleYoungPath('student')}
+              onParent={() => handleYoungPath('parent')}
             />
           )}
         </div>
@@ -498,10 +498,10 @@ export default function SignUpForm({
     setBirthAnswered(true);
   }
 
-  function handleAskParent() {
+  function handleYoungPath(path: 'student' | 'parent') {
     // Each new request gets its own key: an approval works once.
     if (!getGuardianConsent(directKey)) setDirectKey(createDirectSignupKey());
-    setYoungPath('parent');
+    setYoungPath(path);
   }
 
   function clearHagwon() {
@@ -525,9 +525,8 @@ export default function SignUpForm({
 
   function leaveLastStep() {
     if (isParent) setBirthAnswered(false);
-    else if (isTeacher || (isYoung && youngPath === 'student')) {
-      handleLeaveQuestion();
-    } else if (guardianConsent) setGuardianConsent(null);
+    else if (isTeacher) handleLeaveQuestion();
+    else if (guardianConsent) setGuardianConsent(null);
     else if (reasonAnswered) setReasonAnswered(false);
     else setBirthAnswered(false);
   }

@@ -31,6 +31,7 @@ import {
   type ParentLang
 } from './copy';
 import ParentBetaBar from './ParentBetaBar';
+import ParentHeader from './ParentHeader';
 import type {
   CheerKind,
   ConciergeNote,
@@ -953,7 +954,6 @@ export default function ParentDashboard({
     !joinSkipped &&
     !linkExchangeError &&
     !error;
-  const brandMark = isLumineHost ? 'Lumine' : t.brandTitle;
   const greeting = greetingFor(t, new Date().getHours());
 
   const addChild = (
@@ -1727,29 +1727,15 @@ export default function ParentDashboard({
         />
       ) : null}
 
-      <header className="pd-header">
-        <div className="pd-shell pd-header-inner">
-          <button
-            type="button"
-            className="pd-brand"
-            aria-label={`${brandMark} ${t.brandSub}`}
-            onClick={() => {
-              setJoinSkipped(false);
-              navigate(`/parent?lang=${lang}`);
-            }}
-          >
-            <span className="pd-brand-logo">
-              <TwinkleLogo
-                alwaysVisible
-                linkHome={false}
-                style={{ width: 'auto', height: 'auto' }}
-              />
-            </span>
-            <span className="pd-brand-divider" aria-hidden="true" />
-            <span className="pd-brand-sub">{t.brandSub}</span>
-          </button>
-
-          {authenticated && dashboard ? (
+      <ParentHeader
+        lang={lang}
+        onSelectLang={handleSelectLang}
+        onHome={() => {
+          setJoinSkipped(false);
+          navigate(`/parent?lang=${lang}`);
+        }}
+        links={
+          authenticated && dashboard ? (
             <nav className="pd-links" aria-label={t.navSectionsLabel}>
               <a href="#pd-apps">{t.navApps}</a>
               <a href="#pd-growth">{t.navGrowth}</a>
@@ -1757,37 +1743,14 @@ export default function ParentDashboard({
                 <a href="#pd-membership">{t.navMembership}</a>
               ) : null}
             </nav>
-          ) : null}
-
-          <div className="pd-header-right">
-            {session || onLogout ? (
-              <button
-                type="button"
-                className="pd-signout"
-                onClick={onLogout || handleSignOutParentSession}
-              >
-                {t.navSignOut}
-              </button>
-            ) : null}
-            <div className="pd-seg pd-lang-seg" role="group" aria-label={t.langLabel}>
-              <button
-                type="button"
-                aria-pressed={lang === 'ko'}
-                onClick={() => handleSelectLang('ko')}
-              >
-                한국어
-              </button>
-              <button
-                type="button"
-                aria-pressed={lang === 'en'}
-                onClick={() => handleSelectLang('en')}
-              >
-                EN
-              </button>
-            </div>
-          </div>
-        </div>
-      </header>
+          ) : null
+        }
+        onSignOut={
+          session || onLogout
+            ? onLogout || handleSignOutParentSession
+            : undefined
+        }
+      />
 
       {pendingHashToken || exchanging || (loadingView &&
         !dashboard &&

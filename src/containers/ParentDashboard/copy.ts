@@ -306,9 +306,9 @@ export const PARENT_COPY = {
     recentCheersEmpty: '자녀가 만든 앱에 첫 번째 응원을 남겨 보세요.',
     recentCheersSend: '응원 보내기',
 
-    privacyFooterTitle: '자녀만의 사적인 공간을 지켜 드립니다',
+    privacyFooterTitle: '자녀의 사생활을 존중합니다',
     privacyFooterBody:
-      'Zero·Ciel과의 1:1 대화, 친구들과의 비공개 DM, Daily Reflection 일기 원문은 학부모 홈에 절대 표시되지 않습니다. 자녀가 눈치 보지 않고 솔직하게 생각하며 성장할 수 있도록, 공개된 작품과 성장 기록만 보여 드립니다.'
+      'Zero·Ciel과 나눈 1:1 대화, 친구와 주고받은 DM, Daily Reflection 일기 내용은 학부모 홈에 표시되지 않습니다. 자녀가 마음 편히 생각하고 표현할 수 있도록, 공개된 작품과 성장 기록만 보여 드립니다.'
   },
   en: {
     brandTitle: 'Twinkle',

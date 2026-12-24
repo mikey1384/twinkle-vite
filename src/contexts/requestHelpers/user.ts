@@ -43,7 +43,7 @@ import {
 interface GuardianConsentView {
   status: 'pending' | 'approved' | 'declined' | 'expired' | 'used';
   childFirstName: string;
-  inviteSource: 'guest' | 'minecraft';
+  inviteSource: 'guest' | 'minecraft' | 'app' | 'app-account' | 'direct';
   inviterName: string;
   minecraftName?: string;
   expiresAt: number;
@@ -3697,7 +3697,11 @@ export default function userRequestHelpers({
             token
           )}`
         );
-        return data as { consent: GuardianConsentView | null };
+        return data as {
+          consent: GuardianConsentView | null;
+          // the words to agree to before the card check; null: no check
+          agreement?: string | null;
+        };
       } catch (error) {
         return handleError(error);
       }
@@ -3715,6 +3719,39 @@ export default function userRequestHelpers({
           { token, decision }
         );
         trackEvent('guardian_consent_decision', { decision });
+        return data as { consent: GuardianConsentView };
+      } catch (error) {
+        return handleError(error);
+      }
+    },
+    // the guardian agreed: Stripe's page for confirming their card (no charge)
+    async startGuardianCheck({
+      token,
+      agreed,
+      language
+    }: {
+      token: string;
+      agreed: string;
+      language: 'ko' | 'en';
+    }) {
+      try {
+        const { data } = await request.post(
+          `${URL}/user/signup/guardian-consent/check/start`,
+          { token, agreed, language }
+        );
+        return data as { url: string };
+      } catch (error) {
+        return handleError(error);
+      }
+    },
+    // back from Stripe's page: the server asks how it went
+    async finishGuardianCheck(token: string) {
+      try {
+        const { data } = await request.post(
+          `${URL}/user/signup/guardian-consent/check/finish`,
+          { token }
+        );
+        trackEvent('guardian_consent_decision', { decision: 'approve' });
         return data as { consent: GuardianConsentView };
       } catch (error) {
         return handleError(error);

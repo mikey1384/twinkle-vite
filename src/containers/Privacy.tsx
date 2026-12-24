@@ -76,7 +76,7 @@ export default function Privacy() {
           font-weight: 600;
         `}
       >
-        Last Updated: September 27, 2026
+        Last Updated: December 24, 2026
       </p>
 
       <p
@@ -102,13 +102,12 @@ export default function Privacy() {
       >
         The Service began as a communication tool and homework platform for
         Twinkle English Academy students and teachers. Anyone can now join with
-        a verified email address and their birth date. Academy students can also
-        join with a code from their teacher, which needs neither. We use the
-        birth date to know whether a parent or guardian must approve and, for
-        users aged 13 or older, to review their age achievements. By
-        creating an account and using the Service, users (and, for younger
-        users, their parents or guardians) consent to data collection and use as
-        outlined in this policy.
+        a verified email address and their birth date. We use the birth date to
+        know whether a parent or guardian must approve and, for users aged 13 or
+        older, to review their age achievements. By creating an account and
+        using the Service, users (and, for younger users, their parents or
+        guardians) consent to data collection and use as outlined in this
+        policy.
       </p>
 
       <h2
@@ -155,17 +154,19 @@ export default function Privacy() {
         materials, and activities related to the Service and Twinkle English
         Academy.
       </p>
-      <p className={css`
-        margin-bottom: 1.25rem;
-        font-size: 1.1rem;
-      `}>
+      <p
+        className={css`
+          margin-bottom: 1.25rem;
+          font-size: 1.1rem;
+        `}
+      >
         <strong>Twinkle World emails are optional.</strong> If you opt in, the
-        Twinkle website team uses your account ID and verified email address
-        to send promotional emails about new magazine issues until you
-        unsubscribe. You can unsubscribe in Settings or through the link in
-        any issue without affecting your account. While the newsletter operates,
-        we keep a record of your choices and an email address fingerprint to
-        document consent and honor requests to stop emails.
+        Twinkle website team uses your account ID and verified email address to
+        send promotional emails about new magazine issues until you unsubscribe.
+        You can unsubscribe in Settings or through the link in any issue without
+        affecting your account. While the newsletter operates, we keep a record
+        of your choices and an email address fingerprint to document consent and
+        honor requests to stop emails.
       </p>
 
       <h3
@@ -258,13 +259,16 @@ export default function Privacy() {
         `}
       >
         {`Given that the Service is used by students, we take special
-        precautions to protect the privacy of users under 13. For academy
-        students, consent is established through the passphrase-protected
-        sign-up or their teacher's class code. Other users under 14 need a
-        parent or guardian's consent: we email the parent or guardian, and the account is
-        created only after they approve. We keep a record of that consent. We
-        encourage parents and guardians to monitor their children's use of the
-        Service. If we inadvertently collect data from children under 13
+        precautions to protect the privacy of users under 13. Every new
+        user under 14, academy students included, needs a parent or guardian's
+        consent. We email the parent or guardian what we collect, why and for
+        how long, and the account is created only after they agree. They agree
+        with a credit or debit card, which our payment provider Stripe checks
+        without charging it, or by replying to our email. We never receive or
+        keep the card number. We give Stripe the parent's or guardian's email
+        address for this check. We keep a record of that consent: the email
+        address, the date, what they agreed to and how. We encourage
+        parents and guardians to monitor their children's use of the Service. If we inadvertently collect data from children under 13
         without proper safeguards, we will take steps to delete it promptly.`}
       </p>
 
@@ -286,13 +290,16 @@ export default function Privacy() {
         `}
       >
         {`The Service includes a chat feature for its members. Replies from our AI
-        helpers and the Service's public posts are reviewed every day, and chats
-        between members are reviewed when a member reports them. Your chat
+        helpers and the Service's public posts are reviewed every day.
+        To check a reply, our team can also read the messages you sent to that
+        AI helper. Chats between members are reviewed when a member reports
+        them. Your chat
         history is part of your story on Twinkle, so we keep your messages,
         when they were sent, and who sent them for as long as your account
         exists, and you can look back on them years later. You can delete your
         own messages: a deleted message disappears from the chat for everyone,
-        but it stays in our records. When a message is reported, we keep a copy
+        but it stays in our records, where approved teachers and Twinkle staff can
+        see it. When a message is reported, we keep a copy
         of it for our safety review. If a report involves a child's safety, we
         preserve the whole conversation and both members' account records,
         including anything deleted or edited afterwards, until our review is

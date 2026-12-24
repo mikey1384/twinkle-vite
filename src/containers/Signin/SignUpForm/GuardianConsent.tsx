@@ -56,7 +56,7 @@ const TEXT = {
     waitingBody: (email: React.ReactNode) => (
       <>
         We emailed <b>{email}</b>. Ask them to open the email from Twinkle and
-        choose <b>Review and approve</b>.
+        agree there.
       </>
     ),
     updates: 'This page updates by itself.',
@@ -89,8 +89,8 @@ const TEXT = {
     waitingTitle: '부모님 답장을 기다리고 있어요',
     waitingBody: (email: React.ReactNode) => (
       <>
-        <b>{email}</b> 주소로 이메일을 보냈어요. 트윈클에서 온 메일을 열어{' '}
-        <b>확인하고 동의하기</b>를 눌러 달라고 부탁드려 보세요.
+        <b>{email}</b> 주소로 이메일을 보냈어요. 트윈클에서 온 메일을 열어 그
+        안내대로 동의해 달라고 부탁드려 보세요.
       </>
     ),
     updates: '이 화면은 저절로 바뀌어요.',
@@ -127,6 +127,7 @@ export default function GuardianConsent({
   birthMonth,
   birthDate,
   initialFirstName,
+  asStudent,
   lang = 'en',
   variant = 'step',
   approvedBody,
@@ -143,6 +144,8 @@ export default function GuardianConsent({
   birthMonth: number;
   birthDate?: string;
   initialFirstName?: string;
+  // a Twinkle student: coming back asks the students' question again
+  asStudent?: boolean;
   // left out when the window's footer has the way back
   onChangeBirth?: () => void;
   onApproved: (consent: {
@@ -357,11 +360,7 @@ export default function GuardianConsent({
         />
         <div className={sc.title}>{t.approvedTitle}</div>
         <p className={sc.body}>{approvedBody || t.approvedBody}</p>
-        <PrimaryButton
-          variant={variant}
-          autoFocus
-          onClick={handleContinue}
-        >
+        <PrimaryButton variant={variant} autoFocus onClick={handleContinue}>
           {t.continue}
         </PrimaryButton>
       </div>
@@ -379,11 +378,7 @@ export default function GuardianConsent({
       <div className={sc.title}>{title}</div>
       <p className={sc.body}>{body}</p>
       {phase !== 'used' && (
-        <PrimaryButton
-          variant={variant}
-          autoFocus
-          onClick={handleAskAgain}
-        >
+        <PrimaryButton variant={variant} autoFocus onClick={handleAskAgain}>
           {t.askAgain}
         </PrimaryButton>
       )}
@@ -422,16 +417,15 @@ export default function GuardianConsent({
         childFirstName: name,
         birthYear,
         birthMonth,
-        birthDate
+        birthDate,
+        ...(asStudent ? { asStudent } : {})
       };
       storeGuardianConsent(next);
       setStored(next);
       setDeliveryCheckToken(nextDeliveryCheckToken || null);
       setPhase('pending');
     } catch (error: any) {
-      setErrorMessage(
-        error?.message || t.sendFailed
-      );
+      setErrorMessage(error?.message || t.sendFailed);
     } finally {
       setSending(false);
     }
