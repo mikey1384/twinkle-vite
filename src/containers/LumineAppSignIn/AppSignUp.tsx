@@ -355,7 +355,7 @@ function AccountStep({
       <label className={fieldClass}>
         <span>{t.email}</span>
         <input type="email" value={email} autoComplete="email" onChange={(event) => setEmail(event.target.value.trim())} />
-        <small>{t.emailHint}</small>
+        <small>{appOnly ? t.emailHint : `${t.emailHint} ${t.emailHintParent}`}</small>
       </label>
       {!appOnly && (
         <FriendCodeField
