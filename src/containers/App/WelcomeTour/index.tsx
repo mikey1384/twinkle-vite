@@ -104,6 +104,14 @@ export default function WelcomeTourHost() {
   const [folded, setFolded] = useState(false);
   // the page the next stop's effect should not leave
   const stayOnce = useRef(false);
+  // each press of a task row opens its page, the same stop as before too
+  const [opened, setOpened] = useState(0);
+  // a chat still loading may only open for the press that asked for it
+  const opening = useRef(0);
+  // after going back a stop, what ends it must first be off the page
+  const armed = useRef(true);
+  // the member left the mission page with their guide
+  const leftMission = useRef(false);
   const [stops, setStops] = useState<WelcomeTourStop[]>([]);
   const [index, setIndex] = useState(0);
   // stops this run has shown (only these get a tick, also at the end)
@@ -154,6 +162,7 @@ export default function WelcomeTourHost() {
     setData(null);
     setMode('idle');
     setProjectHint(null);
+    opening.current += 1;
     run.current = { key: '', id: 0, seq: 0 };
     awaitingReturnFrom.current = '';
     shownRecorded.current = false;
@@ -211,7 +220,8 @@ export default function WelcomeTourHost() {
     params.delete('tour');
     const search = params.toString();
     navigate(`${location.pathname}${search ? `?${search}` : ''}${location.hash}`, { replace: true });
-    if (data.topics && Object.prototype.hasOwnProperty.call(data.topics, key)) startWelcomeTour({ topic: key });
+    // a mission's guide starts from its task row only
+    if (data.topics && Object.prototype.hasOwnProperty.call(data.topics, key) && !data.topics[key].mission) startWelcomeTour({ topic: key });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [data, location.search]);
 
@@ -262,7 +272,10 @@ export default function WelcomeTourHost() {
       startTopic(openRequest.guide || 'zero', guided, topicKey, mine.startAt);
       // what the Lumine stop offers may have changed since the page loaded
       if (mine.stops.some((one) => one.extra)) {
-        void refresh({ fresh: true }).then((loaded) => loaded && setData(loaded));
+        const asked = opening.current;
+        void refresh({ fresh: true }).then((loaded) => {
+          if (loaded && asked === opening.current) setData(loaded);
+        });
       }
       return;
     }
@@ -319,7 +332,7 @@ export default function WelcomeTourHost() {
     // the member opens this one with the stop's own button
     if (!stop.go) openStopPage(stop);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mode, stop?.key, finishing]);
+  }, [mode, stop?.key, finishing, opened]);
 
   // A topic tour follows what the member does: their word's monster showing,
   // then the battle opening, moves it on (`now` ticks twice a second).
@@ -327,7 +340,8 @@ export default function WelcomeTourHost() {
     if (mode !== 'tour' || !topic || finishing) return;
     if (cheerNext >= 0) return;
     const reached = (topic.mission ? missionStopReached : topicTourIndex)(stops, safeIndex, tourTargetShowing);
-    if (reached <= safeIndex || reached <= passedStop.current) return;
+    if (reached <= safeIndex) armed.current = true;
+    if (reached <= safeIndex || reached <= passedStop.current || !armed.current) return;
     passedStop.current = reached;
     if (reached >= stops.length) {
       setTopicDone(true);
@@ -337,10 +351,19 @@ export default function WelcomeTourHost() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mode, topic, finishing, now]);
 
+  // Back on the mission page with the task undone: the guide goes home too,
+  // and comes along again when a task is pressed.
+  useEffect(() => {
+    if (!mission) return;
+    if (!location.pathname.startsWith(`/missions/${mission.type}`)) leftMission.current = true;
+    else if (leftMission.current) closeTour();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mission?.type, location.pathname]);
+
   // A mission guide asks the server what counts: often at first, then less,
   // since an Arena test takes a while.
   useEffect(() => {
-    if (!mission || finishing) return;
+    if (!mission || finishing || cheerNext >= 0) return;
     let gone = false;
     let timer = 0;
     const startedAt = Date.now();
@@ -348,11 +371,15 @@ export default function WelcomeTourHost() {
       timer = window.setTimeout(check, Date.now() - startedAt < 120_000 ? 5000 : 15_000);
     };
     async function check() {
+      // nobody is still on one task after this long
+      if (Date.now() - startedAt > MISSION_GUIDE_MAX_MS) return closeTour();
       if (!document.hidden) {
         try {
           const state = await loadMemberMission(mission!.type);
           if (gone) return;
           const chapter = state?.chapters?.find((one: any) => one.key === mission!.chapter);
+          // finished in another tab
+          if (chapter?.completed) return closeTour();
           const done = (chapter?.tasks || [])
             .filter((one: any) => one.count >= one.goal)
             .map((one: any) => one.key as string);
@@ -369,7 +396,7 @@ export default function WelcomeTourHost() {
       window.clearTimeout(timer);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mission?.type, mission?.chapter, finishing, safeIndex]);
+  }, [mission?.type, mission?.chapter, finishing, safeIndex, cheerNext >= 0, opened]);
 
   // The task counts: say so where they are, then offer the next one.
   useEffect(() => {
@@ -606,6 +633,10 @@ export default function WelcomeTourHost() {
 
   function startTopic(picked: WelcomeTourGuide, chosen: TopicTour, key: string, startAt = 0) {
     passedStop.current = startAt;
+    armed.current = true;
+    leftMission.current = false;
+    opening.current += 1;
+    setOpened((count) => count + 1);
     setCheerNext(-1);
     setAnnounce(false);
     setFolded(false);
@@ -629,6 +660,10 @@ export default function WelcomeTourHost() {
     if (next < 0 || next >= stops.length) return;
     // moved on by what they did: a stop that starts here opens no page
     if (next !== safeIndex) stayOnce.current = onward && !!stops[next].stay;
+    if (mission && next < passedStop.current) {
+      passedStop.current = next;
+      armed.current = false;
+    }
     setCheerNext(-1);
     setFolded(false);
     if (!onward) setAnnounce(false);
@@ -647,14 +682,17 @@ export default function WelcomeTourHost() {
       if (!pathMatches(location.pathname, target.path)) navigate(target.path);
       return;
     }
+    opening.current += 1;
+    const asked = opening.current;
     const recipient = { id: guide === 'ciel' ? CIEL_TWINKLE_ID : ZERO_TWINKLE_ID, username: GUIDE_NAME[guide] };
     try {
       const { channelId, pathId } = await loadDMChannel({ recipient });
+      if (asked !== opening.current) return;
       if (!pathId) onOpenNewChatTab({ user: { id: userId, username: myUsername, profilePicUrl: myPicture }, recipient });
       onUpdateSelectedChannelId(channelId);
       navigate(pathId ? `/chat/${pathId}` : '/chat/new');
     } catch {
-      navigate(target.path);
+      if (asked === opening.current) navigate(target.path);
     }
   }
 
@@ -704,6 +742,7 @@ export default function WelcomeTourHost() {
   }
 
   function closeTour() {
+    opening.current += 1;
     topicKeyRef.current = '';
     setMode('idle');
     setCheerNext(-1);
@@ -865,6 +904,9 @@ function prefersReducedMotion() {
   return typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
 }
 
+// a mission guide stops asking the server after this long on one task
+const MISSION_GUIDE_MAX_MS = 60 * 60 * 1000;
+
 // A ring around the stop's feature, with the rest of the page dimmed. Waits a
 // moment for the page to draw the element; no ring if it never appears. With
 // reduced motion the page jumps to it instead of scrolling (review 11-26 #9).
@@ -889,6 +931,7 @@ function Spotlight({
     // scroll once to each element: a new word brings a new button
     let scrolledTo: HTMLElement | null = null;
     let scrolls = 0;
+    let theirs = false;
     let frames = 0;
     let found = false;
     const measure = () => {
@@ -904,7 +947,7 @@ function Spotlight({
       const at = el.getBoundingClientRect();
       // a page that opens where it was left moves after the first scroll
       const lost = at.bottom < 24 || at.top > window.innerHeight - 24;
-      const again = lost && scrolls < 4 && frames > 0 && frames % 5 === 0 && frames <= 20;
+      const again = lost && !theirs && scrolls < 4 && frames > 0 && frames % 5 === 0 && frames <= 20;
       if (scrolledTo !== el || again) {
         scrolls = scrolledTo === el ? scrolls + 1 : 0;
         scrolledTo = el;
@@ -932,10 +975,17 @@ function Spotlight({
       if (found && !follow && frames > 40) window.clearInterval(timer);
     }, 250);
     const onMove = () => measure();
+    // once they scroll, the page is theirs
+    const onTheirs = () => {
+      theirs = true;
+    };
+    const moves = ['wheel', 'touchmove', 'keydown', 'pointerdown'];
+    for (const move of moves) window.addEventListener(move, onTheirs, { capture: true, passive: true });
     window.addEventListener('resize', onMove);
     window.addEventListener('scroll', onMove, true);
     return () => {
       window.clearInterval(timer);
+      for (const move of moves) window.removeEventListener(move, onTheirs, true);
       window.removeEventListener('resize', onMove);
       window.removeEventListener('scroll', onMove, true);
     };
