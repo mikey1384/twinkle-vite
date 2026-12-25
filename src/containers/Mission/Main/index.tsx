@@ -23,7 +23,7 @@ import { INK, SOFT, heading } from './styles';
 // Missions that use a feature a new member opens in Explore Twinkle first
 const NEEDS: Record<string, string> = {
   // it asks for a recommendation
-  username: 'posting',
+  karma: 'posting',
   'system-prompt': 'companions',
   lumine: 'lumine'
 };

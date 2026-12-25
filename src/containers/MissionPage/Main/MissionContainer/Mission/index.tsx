@@ -49,7 +49,7 @@ export default function Mission({
   const hasCheckedStatusRef = useRef(false);
   // these keep their own work on the page, so coming back from another tab
   // never reloads them
-  const skipPageVisibleReload = ['system-prompt', 'basics', 'explore', 'lumine'].includes(mission.missionType);
+  const skipPageVisibleReload = ['system-prompt', 'basics', 'explore', 'karma', 'lumine'].includes(mission.missionType);
   const myAttempt = useMemo(
     () => myAttempts[missionId],
     [missionId, myAttempts]
@@ -113,7 +113,7 @@ export default function Mission({
       ) : (!mission.repeatable && myAttempt?.status === 'pass') ||
         (myAttempt?.status === 'fail' && !myAttempt?.tryingAgain) ? (
         // these stay open afterwards, and Explore gets new chapters as the site grows
-        ['system-prompt', 'build', 'basics', 'explore', 'lumine'].includes(
+        ['system-prompt', 'build', 'basics', 'explore', 'karma', 'lumine'].includes(
           mission.missionType
         ) ? (
           <MissionModule

@@ -34,12 +34,24 @@ export interface Chapter {
   note?: string;
   noteMin?: number;
 }
+export interface KarmaInfo {
+  points: number;
+  // what they want to open first
+  goal: string;
+  goals: { key: string; title: string; does: string; karma: number }[];
+  ways: { does: string; karma: number }[];
+  firstPick: number;
+  note: number;
+  authorXp: number;
+  boost: number;
+}
 export interface MemberMissionState {
-  missionType: 'basics' | 'explore' | 'lumine';
+  missionType: 'basics' | 'explore' | 'karma' | 'lumine';
   gated: boolean;
   lockedFeatures: string[];
   chapters: Chapter[];
   app?: { id: number; title: string; versionId: number } | null;
   firstVersionId?: number;
   powers?: string[];
+  karma?: KarmaInfo;
 }

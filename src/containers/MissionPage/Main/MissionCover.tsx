@@ -10,7 +10,7 @@ import { addCommasToNumber } from '~/helpers/stringHelpers';
 import { useMissionTitleFont } from '~/helpers/hooks/useMissionTitleFont';
 
 // The chapters below already say what these ask for
-const CHAPTER_MISSIONS = ['basics', 'explore', 'lumine'];
+const CHAPTER_MISSIONS = ['basics', 'explore', 'karma', 'lumine'];
 
 // The top of a mission's page: what it is, what to do and what it pays
 export default function MissionCover({

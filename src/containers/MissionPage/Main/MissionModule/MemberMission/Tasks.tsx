@@ -39,7 +39,16 @@ export const taskDone = (task: ChapterTask) => task.count >= task.goal;
 
 // The whole row is the button: a kid presses the words, not the small "Go".
 // With `guide`, Zero or Ciel walks them through it (App/WelcomeTour).
-export default function Tasks({ tasks, guide }: { tasks: ChapterTask[]; guide?: string }) {
+export default function Tasks({
+  tasks,
+  guide,
+  onGo
+}: {
+  tasks: ChapterTask[];
+  guide?: string;
+  // it is on this same page
+  onGo?: () => void;
+}) {
   const navigate = useNavigate();
   return (
     <ul
@@ -77,7 +86,9 @@ export default function Tasks({ tasks, guide }: { tasks: ChapterTask[]; guide?: 
                 type="button"
                 className={`${pressable} ${rowCls} ${openRow}`}
                 onClick={() =>
-                  guide
+                  onGo
+                    ? onGo()
+                    : guide
                     ? startWelcomeTour({ topic: guide, task: task.key, tasks, guide: missionGuide() })
                     : navigate(task.path)
                 }

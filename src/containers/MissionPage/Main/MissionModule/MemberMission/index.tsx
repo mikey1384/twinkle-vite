@@ -13,6 +13,7 @@ import { useMissionTitleFont } from '~/helpers/hooks/useMissionTitleFont';
 import TaskComplete from '../components/TaskComplete';
 import BasicsPage from './BasicsPage';
 import ExploreChapter from './ExploreChapter';
+import KarmaStep, { KARMA_STEPS } from './KarmaStep';
 import LumineStep from './LumineStep';
 import { BASICS_PAGES, LUMINE_STEPS, exploreArt } from './content';
 import { body, card, cardHead, cardTitle, startLabel, sub } from './styles';
@@ -43,7 +44,7 @@ const smallArt = css`
   }
 `;
 
-// Computer Basics, Explore Twinkle and the deep Lumine mission: chapters in one
+// Computer Basics, Explore Twinkle, Good Karma and the deep Lumine mission: chapters in one
 // magazine-style list. The server deals, checks and pays every one.
 export default function MemberMission({ mission }: { mission: any }) {
   useMissionTitleFont();
@@ -108,7 +109,7 @@ export default function MemberMission({ mission }: { mission: any }) {
   }, [stuck]);
 
   const known = (chapter: Chapter) =>
-    type === 'basics' ? !!BASICS_PAGES[chapter.key] : type === 'lumine' ? !!LUMINE_STEPS[chapter.key] : true;
+    type === 'basics' ? !!BASICS_PAGES[chapter.key] : type === 'lumine' ? !!LUMINE_STEPS[chapter.key] : type === 'karma' ? KARMA_STEPS.includes(chapter.key) && !!state?.karma : true;
   if (stuck) {
     return (
       <div role="alert" style={{ padding: '3rem 2rem', textAlign: 'center' }}>
@@ -191,6 +192,15 @@ export default function MemberMission({ mission }: { mission: any }) {
                     <BasicsPage chapter={chapter} busy={busy === chapter.key} onFinish={(a) => finish(chapter, a)} />
                   ) : type === 'explore' ? (
                     <ExploreChapter chapter={chapter} busy={busy === chapter.key} onFinish={(a) => finish(chapter, a)} />
+                  ) : type === 'karma' ? (
+                    <KarmaStep
+                      key={chapter.completed ? 'done' : 'open'}
+                      chapter={chapter}
+                      karma={state.karma!}
+                      busy={busy === chapter.key}
+                      onRefresh={() => loadMemberMission(type).then(apply).catch(() => undefined)}
+                      onFinish={(a) => finish(chapter, a)}
+                    />
                   ) : (
                     <LumineStep chapter={chapter} mission={state} busy={busy === chapter.key} onFinish={(a) => finish(chapter, a)} />
                   )}

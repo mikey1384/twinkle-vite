@@ -6,6 +6,7 @@ import { INK, SUN, title } from './styles';
 // which part of a square mission picture a wide panel keeps: the faces
 const MISSION_ART_POSITIONS: Record<string, string> = {
   basics: '50% 8%',
+  karma: '50% 45%',
   username: '50% 10%'
 };
 

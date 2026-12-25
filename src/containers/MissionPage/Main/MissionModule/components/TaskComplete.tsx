@@ -14,7 +14,7 @@ import PixelScene, { BOOM } from '../MemberMission/PixelScene';
 import { markChest } from './openChests';
 
 // These pay page by page, so the chest shows the whole haul
-const PAID_ALONG_THE_WAY = ['basics', 'explore', 'lumine'];
+const PAID_ALONG_THE_WAY = ['basics', 'explore', 'karma', 'lumine'];
 
 // The end of a mission: a treasure chest that opens on what it paid
 export default function TaskComplete({
