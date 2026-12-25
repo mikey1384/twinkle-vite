@@ -894,6 +894,7 @@ registerMethods('management', [
   'approveRequesterAsStaff',
   'makeRequesterParent',
   'answerParentRequest',
+  'answerParentReply',
   'submitDobForApproval',
   'updateBanStatus',
   'loadAICardForImageRegeneration',
