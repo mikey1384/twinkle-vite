@@ -69,7 +69,7 @@ const goalRow = css`
     }
   }
 `;
-const plural = (karma: number) => `${addCommasToNumber(karma)} Karma`;
+const plural = (karma: number) => `${addCommasToNumber(karma)} KP`;
 
 // Good Karma: why anyone would want it comes first, then they earn it, use it and
 // see how it grows. The words' numbers come from the server.
@@ -121,7 +121,7 @@ export default function KarmaStep({
       <div ref={topRef} style={{ scrollMarginTop: '16rem' }}>
         {part === 0 && (
           <>
-            <GuideLine>You know XP and Coins. Karma is different. You get it when you lift someone else up.</GuideLine>
+            <GuideLine>You know XP and Coins. KP is different. It stands for Karma Points, and you get it when you lift someone else up.</GuideLine>
             <ul className={list}>
               <li>
                 <b>XP</b> <span>shows how much you’ve done</span>
@@ -130,15 +130,15 @@ export default function KarmaStep({
                 <b>Coins</b> <span>are for spending</span>
               </li>
               <li>
-                <b>Karma</b> <span>shows how much good you’ve done for others</span>
+                <b>KP</b> <span>shows how much good you’ve done for others</span>
               </li>
             </ul>
-            {next('Why would I want it?')}
+            {next('Why would I want KP?')}
           </>
         )}
         {part === 1 && (
           <>
-            <GuideLine>Karma opens things that XP and Coins can’t. Which one do you want most?</GuideLine>
+            <GuideLine>KP opens things that XP and Coins can’t. Which one do you want most?</GuideLine>
             <div role="radiogroup" aria-label="Which one do you want most?" style={{ marginBottom: '1.8rem' }}>
               {karma.goals.map((one) => (
                 <button
@@ -165,11 +165,11 @@ export default function KarmaStep({
         )}
         {part === 2 && (
           <>
-            <GuideLine>Good pick. And here’s the best part: you never spend Karma.</GuideLine>
+            <GuideLine>Good pick. And here’s the best part: you never spend KP.</GuideLine>
             {wanted && (
               <div className={box}>
-                When you reach {plural(wanted.karma)}, you can open {wanted.title}. You still have all {plural(wanted.karma)}, so it
-                counts toward the next one too.
+                When you reach {plural(wanted.karma)}, you can open {wanted.title}. You still have all {plural(wanted.karma)}, so they
+                count toward the next one too.
               </div>
             )}
             <p>
@@ -181,7 +181,7 @@ export default function KarmaStep({
         )}
         {part === 3 && (
           <>
-            <GuideLine>Let’s see if you’ve got it. XP, Coins or Karma?</GuideLine>
+            <GuideLine>Let’s see if you’ve got it. XP, Coins or KP?</GuideLine>
             {questions()}
             {finish()}
           </>
@@ -201,7 +201,7 @@ export default function KarmaStep({
         <div className={box}>
           You have {plural(karma.points)}.
           <div style={{ fontWeight: 400 }}>
-            Your first recommendation ever earns {karma.firstPick}. A thoughtful note earns {karma.note}. Say what stood out to you.
+            Your first recommendation ever earns {plural(karma.firstPick)}. A thoughtful note earns {plural(karma.note)}. Say what stood out to you.
           </div>
         </div>
         {!ready && (
@@ -219,13 +219,13 @@ export default function KarmaStep({
       <>
         <GuideLine>
           {ready
-            ? 'See? You opened something, and your Karma is all still there.'
-            : 'Time to use it. Open Reward Boost, then look at your Karma.'}
+            ? 'See? You opened something, and your KP is all still there.'
+            : 'Time to use it. Open Reward Boost, then look at your KP.'}
         </GuideLine>
         <div className={box}>
           {ready
             ? `Reward Boost needed ${plural(karma.boost)}. You still have ${plural(karma.points)}.`
-            : `You have ${plural(karma.points)}. Reward Boost needs ${karma.boost}. It gives you more XP and Coins from XP Videos.`}
+            : `You have ${plural(karma.points)}. Reward Boost needs ${plural(karma.boost)}. It gives you more XP and Coins from XP Videos.`}
         </div>
         {!ready && karma.points < karma.boost && (
           <p>You need {plural(karma.boost - karma.points)} more. Recommend another post on Home and say why.</p>
@@ -243,7 +243,7 @@ export default function KarmaStep({
       <ul className={list}>
         {karma.ways.map((way) => (
           <li key={way.does}>
-            <span>{way.does}</span> <b>+{way.karma}</b>
+            <span>{way.does}</span> <b>+{plural(way.karma)}</b>
           </li>
         ))}
       </ul>
