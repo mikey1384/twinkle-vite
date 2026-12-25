@@ -2,14 +2,12 @@ import { Z_INDEX } from '~/constants/zIndex';
 import { css, keyframes } from '@emotion/css';
 import { mobileMaxWidth } from '~/constants/css';
 import { APP_SHELL_FIXED_BOTTOM_OFFSET_STYLE } from '~/constants/appShell';
+import { GUIDE_COLOR } from '~/components/GuideSpotlightRing';
 import type { WelcomeTourGuide } from './rules';
 
 // One look for the greeter and the tour: a visual-novel dialogue box in deep
 // navy with the guide's colour as its accent (solid colours only).
-export const GUIDE_COLOR: Record<WelcomeTourGuide, string> = {
-  zero: 'rgb(65, 140, 235)',
-  ciel: 'rgb(255, 105, 180)'
-};
+export { GUIDE_COLOR };
 export const GUIDE_SOFT: Record<WelcomeTourGuide, string> = {
   zero: 'rgba(65, 140, 235, 0.18)',
   ciel: 'rgba(255, 105, 180, 0.18)'
@@ -273,23 +271,20 @@ export const closeClass = css`
 `;
 
 // ---- the tour panel --------------------------------------------------------
-// A topic tour darkens the whole screen, site header and phone bar too. The
-// bar's long-press menu lives inside the header: while it is open the tour goes
-// back under both. The panel comes after the spotlight in the page, so it wins
-// at the same level.
-const TOPIC_Z = Z_INDEX.mobileNav;
+// The tour darkens the whole screen, site header and phone bar too. The bar's
+// long-press menu lives inside the header: while it is open the tour goes back
+// under both. The panel comes after the spotlight in the page, so it wins at
+// the same level.
+const TOUR_Z = Z_INDEX.mobileNav;
 const underPhoneMenu = `
-  body:has([data-long-press-menu]) &[data-topic='true'] {
+  body:has([data-long-press-menu]) & {
     z-index: ${WELCOME_Z};
   }
 `;
 
 export const tourDockClass = css`
   position: fixed;
-  z-index: ${WELCOME_Z};
-  &[data-topic='true'] {
-    z-index: ${TOPIC_Z};
-  }
+  z-index: ${TOUR_Z};
   ${underPhoneMenu}
   ${overGrammarbles(2)}
   right: 2.4rem;
@@ -311,7 +306,7 @@ export const tourDockClass = css`
     left: 2.4rem;
   }
   @media (min-height: 521px) {
-    &[data-topic='true'][data-panel$='-left'] {
+    &[data-panel$='-left'] {
       /* about half the window: what it points at is on the right */
       width: clamp(38rem, calc(50vw - 3.6rem), 44rem);
     }
@@ -325,8 +320,7 @@ export const tourDockClass = css`
     &[data-panel^='top'] {
       top: 1rem;
     }
-    &[data-panel$='-left'],
-    &[data-topic='true'][data-panel$='-left'] {
+    &[data-panel$='-left'] {
       width: auto;
       left: 1rem;
       right: 1rem;
@@ -697,24 +691,11 @@ export const skipButtonClass = css`
   }
 `;
 
-export const spotlightClass = css`
-  position: fixed;
-  z-index: ${WELCOME_Z - 1};
-  ${overGrammarbles(1)}
-  pointer-events: none;
-  border-radius: 1.2rem;
-  box-shadow: 0 0 0 3px var(--guide), 0 0 0 9999px rgba(6, 9, 26, 0.42);
-  /* one thing to press: everything else goes dark */
-  &[data-topic='true'] {
-    z-index: ${TOPIC_Z};
-    box-shadow: 0 0 0 4px var(--guide), 0 0 2.4rem 0.8rem var(--guide), 0 0 0 9999px rgba(4, 6, 18, 0.76);
-  }
+// the layer only: the look is GuideSpotlightRing's
+export const spotlightLayerClass = css`
+  z-index: ${TOUR_Z};
   ${underPhoneMenu}
-  transition: top 0.25s ease, left 0.25s ease, width 0.25s ease, height 0.25s ease;
-  /* reduced motion: still, placed at once (review 11-26 #9) */
-  @media (prefers-reduced-motion: reduce) {
-    transition: none;
-  }
+  ${overGrammarbles(1)}
 `;
 
 // small cards and chips inside the panel
