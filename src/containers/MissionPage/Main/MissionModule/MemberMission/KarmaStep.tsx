@@ -168,7 +168,7 @@ export default function KarmaStep({
             <GuideLine>Good pick. And here’s the best part: you never spend KP.</GuideLine>
             {wanted && (
               <div className={box}>
-                When you reach {plural(wanted.karma)}, you can open {wanted.title}. You still have all {plural(wanted.karma)}, so they
+                When you reach {plural(wanted.karma)}, you can unlock “{wanted.title}”. You still have all {plural(wanted.karma)}, so they
                 count toward the next one too.
               </div>
             )}
@@ -277,7 +277,7 @@ export default function KarmaStep({
         <span className={goalRow}>
           <img src={KARMA_ITEM_EMBLEMS[key]} alt="" />
           <span style={{ flex: 1, minWidth: 0 }}>
-            <b>{there ? `You can open ${title} in Settings!` : `You want ${title}`}</b>
+            <b>{there ? `You can unlock “${title}” in Settings!` : `You picked “${title}”`}</b>
             <small>
               {there ? `It needs ${plural(needs)}. You have ${addCommasToNumber(karma.points)}.` : `${addCommasToNumber(karma.points)} of ${plural(needs)}`}
             </small>
