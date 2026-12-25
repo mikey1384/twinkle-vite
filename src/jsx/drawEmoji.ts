@@ -16,7 +16,7 @@ export function drawEmoji(type: unknown, props: any) {
   if (!children.some((child) => typeof child === 'string' && child.includes(TWINKLE_MARK))) return props;
   // Each child keeps its place, so React keeps what the others hold.
   return { ...props, children: children.map((child) => (
-    typeof child === 'string' && child.includes(TWINKLE_MARK) ? createElement(Fragment, null, pictures(child)) : child
+    typeof child === 'string' && child.includes(TWINKLE_MARK) ? pictures(child) : child
   )) };
 }
 
@@ -29,6 +29,7 @@ function pictures(text: string): ReactNode {
     last = index + found.length;
   }
   if (last < text.length) parts.push(text.slice(last));
-  return createElement(Fragment, null, ...parts);
+  // One element, so a row that lines up its children still sees one piece of text.
+  return createElement('span', null, ...parts);
 }
 

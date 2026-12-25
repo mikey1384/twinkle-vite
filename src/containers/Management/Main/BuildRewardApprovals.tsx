@@ -612,6 +612,7 @@ export default function BuildRewardApprovals() {
                       with.
                     </span>
                     <textarea
+                      data-plain-text
                       value={rulesText}
                       spellCheck={false}
                       style={{ minHeight: '18rem', fontFamily: 'monospace' }}

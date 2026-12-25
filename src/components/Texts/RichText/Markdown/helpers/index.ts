@@ -1,3 +1,5 @@
+import { STANDARD_EMOJI_ATTR, TWINKLE_EMOJI_ATTR } from './rehypeTwinkleEmoji';
+
 const INLINE_LABEL_TAGS = new Set([
   'strong',
   'em',
@@ -158,6 +160,11 @@ export function isSectionLabelParagraph(nodes?: any[]) {
     }
   );
   if (!normalizedNodes.length) {
+    return false;
+  }
+  // "So good: 😂" ends with the emoji, not the colon.
+  const lastNode = normalizedNodes[normalizedNodes.length - 1];
+  if (lastNode.attribs?.[STANDARD_EMOJI_ATTR] || lastNode.attribs?.[TWINKLE_EMOJI_ATTR]) {
     return false;
   }
   const allInlineNodes = normalizedNodes.every((child: any) => {

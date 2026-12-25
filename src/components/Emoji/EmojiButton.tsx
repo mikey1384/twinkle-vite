@@ -4,7 +4,7 @@ import Icon from '~/components/Icon';
 import Loading from '~/components/Loading';
 import { isMobile } from '~/helpers';
 import { importWithRecovery } from '~/helpers/lazyImportHelpers';
-import { caretOf, insertAtCaret } from '~/helpers/emojiField';
+import { caretOf, insertAtCaret, loadEmojiFont } from '~/helpers/emojiField';
 import EmojiPopover from './EmojiPopover';
 
 const EmojiPanel = lazy(() => importWithRecovery(() => import('./EmojiPanel')));
@@ -68,6 +68,7 @@ export default function EmojiButton({
   function toggle() {
     const field = fieldRef.current;
     if (!field) return;
+    void loadEmojiFont();
     // On a phone the keyboard would cover the picker. On a computer, enter the
     // box now, so a one-line box grows before the picker is placed beside it.
     if (!open && deviceIsMobile) field.blur();
@@ -75,7 +76,8 @@ export default function EmojiButton({
     setOpen(!open);
   }
 
-  function handlePick(text: string) {
+  async function handlePick(text: string) {
+    await loadEmojiFont();
     const field = fieldRef.current;
     if (!field) return;
     const caret = document.activeElement === field ? caretOf(field) : caretRef.current;

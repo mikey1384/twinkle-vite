@@ -50,7 +50,9 @@ const native = (field: Field) =>
     field instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype, 'value')!;
 const shown = (field: Field): string => native(field).get!.call(field);
 
-function loadFont() {
+// The picker asks for this as it opens, so a first pick goes in as one character
+// and the remembered caret stays right.
+export function loadEmojiFont() {
   fontLoading ||= new FontFace('Twinkle Emoji Slots', `url(${FONT_URL})`, { unicodeRange: 'U+E000-E3FF' }).load()
     .then((face) => document.fonts.add(face))
     .then(() => (fontReady = true))
@@ -74,6 +76,8 @@ export function attachEmojiField(field: Field, earned = false) {
   let layer: HTMLDivElement | null = null;
   let body: HTMLDivElement | null = null;
   let drawn = '';
+  let inlineFont: string | null = null; // The box's own, while ours is on.
+  let pageFont = '';
   let composing = false;
   const box: Box = { earned, draw };
   boxes.set(field, box);
@@ -93,14 +97,16 @@ export function attachEmojiField(field: Field, earned = false) {
     }
   });
 
+  const parent = field.parentElement;
   const observer = new ResizeObserver(() => {
     if (field.isConnected) return place();
+    if (parent) observer.unobserve(parent);
     layer?.remove();
     layer = body = null;
     drawn = '';
   });
   observer.observe(field);
-  if (field.parentElement) observer.observe(field.parentElement);
+  if (parent) observer.observe(parent);
   field.addEventListener('compositionstart', () => { composing = true; });
   field.addEventListener('compositionend', () => { composing = false; refresh(); });
   field.addEventListener('input', refresh);
@@ -117,9 +123,13 @@ export function attachEmojiField(field: Field, earned = false) {
   function refresh() {
     const text = shown(field);
     if (fontReady && !composing) {
-      const next = codesToSlots(text, box.earned);
+      // The browser counts a picture as one letter. Past the limit, show the
+      // saved text instead, so the limit holds.
+      const over = field.maxLength > 0 && slotsToCodes(text).length > field.maxLength;
+      const show = (part: string) => (over ? slotsToCodes(part) : codesToSlots(part, box.earned));
+      const next = show(text);
       if (next !== text) {
-        const at = [field.selectionStart, field.selectionEnd].map((spot) => codesToSlots(text.slice(0, spot ?? text.length), box.earned).length);
+        const at = [field.selectionStart, field.selectionEnd].map((spot) => show(text.slice(0, spot ?? text.length)).length);
         native(field).set!.call(field, next);
         if (document.activeElement === field) field.setSelectionRange(at[0], at[1]);
       }
@@ -132,7 +142,7 @@ export function attachEmojiField(field: Field, earned = false) {
     if (text === drawn && layer?.isConnected) return follow();
     if (!field.parentElement || codesToSlots(text, box.earned).search(SLOT_PATTERN) < 0) return clear();
     if (!fontReady) {
-      void loadFont().then((ready) => { if (ready && field.isConnected) refresh(); });
+      void loadEmojiFont().then((ready) => { if (ready && field.isConnected) refresh(); });
       return;
     }
     drawn = text;
@@ -144,9 +154,11 @@ export function attachEmojiField(field: Field, earned = false) {
       body = document.createElement('div');
       layer.append(body);
     }
-    const base = field.dataset.emojiFont ?? getComputedStyle(field).fontFamily;
-    field.dataset.emojiFont = base;
-    field.style.fontFamily = `'Twinkle Emoji Slots', ${base}`;
+    if (inlineFont === null) {
+      inlineFont = field.style.fontFamily;
+      pageFont = getComputedStyle(field).fontFamily;
+    }
+    field.style.fontFamily = `'Twinkle Emoji Slots', ${pageFont}`;
     body!.replaceChildren(...text.split(/([\ue000-\ue3ff])/).map((part, index) => {
       const code = index % 2 ? codes[part.charCodeAt(0) - SLOT_FIRST] : undefined;
       if (!code) return document.createTextNode(part);
@@ -170,9 +182,9 @@ export function attachEmojiField(field: Field, earned = false) {
   function clear() {
     drawn = '';
     layer?.remove();
-    if (field.dataset.emojiFont === undefined) return;
-    field.style.fontFamily = '';
-    delete field.dataset.emojiFont;
+    if (inlineFont === null) return;
+    field.style.fontFamily = inlineFont;
+    inlineFont = null;
   }
 
   // Lay the layer's text out exactly as the box lays out its own.
