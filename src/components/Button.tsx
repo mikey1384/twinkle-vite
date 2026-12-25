@@ -18,6 +18,8 @@ export interface ButtonProps {
   // Announced as unavailable while staying focusable and clickable (the
   // caller ignores the click); defaults to `disabled`.
   'aria-disabled'?: boolean;
+  // Spends the user's Coins: Zero and Ciel light it up, the user taps it.
+  agentOwnTap?: boolean;
   buttonRef?: React.Ref<HTMLButtonElement>;
   className?: string;
   color?: string; // 'theme' | 'partner' | 'neutral' | 'wand' | 'karma' | 'forge' | 'success' | 'danger' | keyof Color
@@ -119,6 +121,7 @@ export default function Button(props: ButtonProps) {
     'aria-describedby': ariaDescribedBy,
     'aria-busy': ariaBusy,
     'aria-disabled': ariaDisabled,
+    agentOwnTap,
     buttonRef,
     className = '',
     color,
@@ -604,6 +607,7 @@ export default function Button(props: ButtonProps) {
     <button
       type={type}
       ref={buttonRef}
+      data-agent-own-tap={agentOwnTap ? '' : undefined}
       aria-label={ariaLabel}
       aria-pressed={ariaPressed}
       aria-expanded={ariaExpanded}

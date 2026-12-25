@@ -221,6 +221,7 @@ function RecipeProgressCard({
           <button
             type="button"
             className={buyToCompleteBtnCls}
+            data-agent-own-tap=""
             disabled={buyBusy}
             onClick={() => onBuyToComplete?.(qtyToComplete)}
           >

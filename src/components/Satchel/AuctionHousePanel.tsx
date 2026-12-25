@@ -2717,6 +2717,7 @@ function MemberAuctionHousePanel({
                                       uppercase={false}
                                       size="sm"
                                       className={themeSolidBtnCls}
+                                      agentOwnTap
                                       loading={buying}
                                       disabled={tradeBlocked}
                                       onClick={() => void handleBuyAskOffer()}
@@ -2967,6 +2968,7 @@ function MemberAuctionHousePanel({
 
                                   <button
                                     type="submit"
+                                    data-agent-own-tap=""
                                     className={fullPrimaryBtnCls}
                                     disabled={
                                       bidBlocked ||
@@ -3165,6 +3167,7 @@ function MemberAuctionHousePanel({
                                     <button
                                       type="button"
                                       className={fullPrimaryBtnCls}
+                                      data-agent-own-tap=""
                                       data-testid="ah-primary-buy-cta"
                                       disabled={
                                         tradeBlocked ||

@@ -1,6 +1,19 @@
-import request from 'axios';
+import axios, { AxiosRequestConfig } from 'axios';
+import labelledRequest from './axiosInstance';
 import URL from '~/constants/URL';
 import { withErrorDetails } from '~/helpers/requestErrorDetails';
+
+// Coins leave the member on these four, so the server must hear when the tap
+// was Zero's or Ciel's (it refuses those). Posts are never retried.
+const SPENDS_COINS = /\/inventory\/ah\/(buy|buy-orders|shares\/buy|shares\/bids)$/;
+const request = {
+  get: axios.get,
+  post(url: string, data?: unknown, config?: AxiosRequestConfig) {
+    return SPENDS_COINS.test(url)
+      ? labelledRequest.post(url, data, config)
+      : axios.post(url, data, config);
+  }
+};
 
 export default function inventoryRequestHelpers({
   auth,

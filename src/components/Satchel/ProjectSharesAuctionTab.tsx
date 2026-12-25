@@ -801,6 +801,7 @@ export default function ProjectSharesAuctionTab({
                           tone="flat"
                           color="logoBlue"
                           uppercase={false}
+                          agentOwnTap
                           loading={busyKey === `buy:${lot.id}`}
                           disabled={Boolean(busyKey) || missingCoins > 0}
                           onClick={() => void handleBuyNow(lot, index)}
@@ -1331,6 +1332,7 @@ export default function ProjectSharesAuctionTab({
                 tone="raised"
                 color="logoBlue"
                 uppercase={false}
+                agentOwnTap
                 loading={busyKey === 'bid-submit'}
                 disabled={Boolean(busyKey)}
               >
