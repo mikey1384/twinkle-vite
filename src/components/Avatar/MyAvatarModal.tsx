@@ -103,7 +103,10 @@ const PARTS: Array<{
   id: Part;
   label: string;
   zoom?: Zoom;
-  example?: (design: AvatarDesign) => Partial<AvatarDesign>;
+  example?: (
+    design: AvatarDesign,
+    freeAccessories?: boolean
+  ) => Partial<AvatarDesign>;
 }> = [
   { id: 'skin', label: 'Skin', zoom: 'face' },
   { id: 'eyes', label: 'Eyes', zoom: 'close' },
@@ -124,10 +127,10 @@ const PARTS: Array<{
   {
     id: 'head',
     label: 'On head',
-    example: (design) =>
+    example: (design, freeAccessories) =>
       design.extra !== 'none' || wornHeadwear(design) !== 'none'
         ? {}
-        : COVERED_HAIR.has(design.hair)
+        : !freeAccessories || COVERED_HAIR.has(design.hair)
           ? { extra: 'crown' }
           : { headwear: 'cap' }
   },
@@ -135,8 +138,12 @@ const PARTS: Array<{
     id: 'ears',
     label: 'Ears',
     zoom: 'face',
-    example: ({ earrings, hearingAid }) =>
-      earrings === 'none' && !hearingAid ? { earrings: 'hoops' } : {}
+    example: ({ earrings, hearingAid }, freeAccessories) =>
+      earrings !== 'none' || hearingAid
+        ? {}
+        : freeAccessories
+          ? { earrings: 'hoops' }
+          : { hearingAid: true }
   },
   {
     id: 'scarf',
@@ -192,14 +199,15 @@ export default function MyAvatarModal({
     load();
     async function load() {
       const sentBefore = changesSent.current;
+      const lookBefore = getLook(userId);
       loadWaiting.current = true;
       try {
         const loaded = readState(await loadMyAvatar(userId));
         if (!active || sentBefore !== changesSent.current) return;
         loadWaiting.current = false;
         setLook(userId, {
-          // Only when nothing newer is known: PictureChoice saves these itself.
-          ...(!getLook(userId)?.shows && {
+          // Unless one was changed here meanwhile: PictureChoice saves these.
+          ...(getLook(userId) === lookBefore && {
             shows: loaded.shows,
             hover: loaded.hover,
             frameStyle: loaded.frameStyle
@@ -242,7 +250,7 @@ export default function MyAvatarModal({
       ...(!COVERED_HAIR.has(design.hair) && { coverColor }),
       ...(design.glasses === 'none' && { glassesColor }),
       ...(wornHeadwear(design) === 'none' && { headwearColor }),
-      ...(design.scarf === 'none' && { scarfColor }),
+      ...((design.scarf === 'none' || !canWearScarf(design)) && { scarfColor }),
       ...(FIXED_COLOR_OUTFITS.has(design.outfit) && { outfitColor })
     };
   }, [design, saved]);
@@ -440,7 +448,7 @@ export default function MyAvatarModal({
                 }
               >
                 <span className={cx('picture', zoom)}>
-                  <Thumbnail design={design} change={example?.(design) || {}} />
+                  <Thumbnail design={design} change={example?.(design, saved.freeAccessories) || {}} />
                 </span>
                 {label}
               </button>
@@ -555,10 +563,11 @@ export default function MyAvatarModal({
       case 'outfit':
         return (
           <>
-            {FIXED_COLOR_OUTFITS.has(design.outfit) ? (
-              <p className={hintClass}>This outfit has its own colors.</p>
-            ) : (
-              swatches('Outfit color', 'outfitColor', CLOTH_COLORS)
+            {swatches(
+              'Outfit color',
+              'outfitColor',
+              CLOTH_COLORS,
+              !FIXED_COLOR_OUTFITS.has(design.outfit)
             )}
             {pictures('Outfit', 'outfit', OUTFITS)}
             <div className={flagsClass}>
@@ -587,7 +596,7 @@ export default function MyAvatarModal({
                 {profilePicUrl
                   ? shows
                     ? 'What everyone sees. Changes here are saved right away.'
-                    : 'What everyone sees. Your avatar is your picture only when you have no photo.'
+                    : 'Everyone sees your photo. Your avatar shows only if you have no photo.'
                   : 'What everyone sees. With no photo, your saved avatar is your picture.'}
               </p>
             </div>
@@ -805,7 +814,9 @@ export default function MyAvatarModal({
     setPart(id);
     const choices = choicesRef.current;
     const bar = partsRef.current?.getBoundingClientRect();
-    if (choices && bar && choices.getBoundingClientRect().top < bar.bottom)
+    if (!choices || !bar) return;
+    choices.style.setProperty('--parts-height', `${Math.ceil(bar.height)}px`);
+    if (choices.getBoundingClientRect().top < bar.bottom)
       choices.scrollIntoView({ block: 'start' });
   }
 
@@ -1134,11 +1145,11 @@ const partsClass = css`
 `;
 const panelClass = css`
   /* A choice reached by keyboard stops below the parts that stay on top. */
-  scroll-margin-top: 16.5rem;
+  scroll-margin-top: var(--parts-height, 180px);
   /* The window keeps its size from part to part. */
   min-height: min(38rem, 44vh);
   button {
-    scroll-margin-top: 18rem;
+    scroll-margin-top: calc(var(--parts-height, 180px) + 12px);
   }
   @media (max-width: ${mobileMaxWidth}) {
     flex: 0 0 100%;

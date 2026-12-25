@@ -153,7 +153,8 @@ export default function ProfilePic({
       : null;
   const hoverAvatar = useHoverAvatar(
     photoUrl && !avatarFailed ? look?.hover : 'off',
-    avatarUrl
+    avatarUrl,
+    userId
   );
 
   useEffect(() => {

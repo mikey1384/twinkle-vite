@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { beforeEach, test } from 'node:test';
 import path from 'node:path';
@@ -25,7 +26,7 @@ new Function('module', 'exports', 'require', code)(
   bundled.exports,
   createRequire(import.meta.url)
 );
-const { askAgainForShown, describeHeld, getLook, resetLooksForTest, setLook, subscribeToLook } =
+const { askAgainForShown, describeHeld, frameArtFor, getLook, resetLooksForTest, setLook, subscribeToLook } =
   bundled.exports as typeof import('../src/components/Avatar/looks') &
     typeof import('../src/components/Satchel/types');
 
@@ -158,4 +159,21 @@ test('an API without the picture settings leaves them missing, which means the p
   await wait();
   assert.equal(getLook(8)?.shows, undefined);
   assert.equal(getLook(8)?.hover, undefined);
+});
+
+test('a frame matches the picture on show unless its owner chose one style', () => {
+  for (const style of ['match', undefined, 'gold'])
+    assert.deepEqual([frameArtFor(style, false), frameArtFor(style, true)], ['painted', 'pixel'], style);
+  for (const style of ['painted', 'pixel'])
+    assert.deepEqual([frameArtFor(style, false), frameArtFor(style, true)], [style, style]);
+});
+
+test('every avatar request the website can make is on its list of requests', async () => {
+  // A request left off the list is undefined in the app, and only there.
+  const read = (file: string) =>
+    readFileSync(new URL(`../src/contexts/requestHelpers/${file}`, import.meta.url), 'utf8');
+  const made = [...read('avatar.ts').matchAll(/^ {4}async (\w+)\(/gm)].map(([, name]) => name);
+  const listed = read('index.ts').match(/registerMethods\('avatar', \[([^\]]*)\]/)![1];
+  assert.ok(made.length >= 4);
+  for (const name of made) assert.ok(listed.includes(`'${name}'`), name);
 });

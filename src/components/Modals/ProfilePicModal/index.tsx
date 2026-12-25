@@ -117,7 +117,7 @@ export default function ProfilePicModal({
         footer={footerContent}
       >
         {screen === 'select' && (
-          <>
+          <div style={{ width: '100%', minWidth: 0 }}>
             <SelectionScreen
               hasCurrentPic={!!currentPicUrl}
               onUploadSelect={() => setScreen('upload')}
@@ -128,7 +128,7 @@ export default function ProfilePicModal({
             >
               <PictureChoice userId={userId} photoUrl={currentPicUrl} />
             </div>
-          </>
+          </div>
         )}
         {screen === 'upload' && (
           <FileUploadOption onFileSelect={handleFileSelect} accept="image/*" />

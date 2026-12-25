@@ -11,7 +11,9 @@ const PEEK_MS = 1200;
 // nothing shows before it has loaded.
 export function useHoverAvatar(
   effect: HoverEffect | undefined,
-  avatarUrl: string
+  avatarUrl: string,
+  // Whose picture it is, where one place shows one member after another
+  userId?: number
 ) {
   const active = effect === 'stay' || effect === 'peek';
   const [asked, setAsked] = useState(false);
@@ -22,8 +24,10 @@ export function useHoverAvatar(
 
   useEffect(() => {
     setPlaying(false);
+    setAsked(false);
+    setLoadedUrl('');
     return () => clearTimeout(startTimer.current);
-  }, [effect]);
+  }, [effect, avatarUrl, userId]);
 
   // A peek ends by itself. It plays again when the mouse comes back.
   useEffect(() => {

@@ -79,7 +79,8 @@ function registerMethods(
 registerMethods('avatar', [
   'loadMyAvatar',
   'saveMyAvatar',
-  'saveAvatarFrame'
+  'saveAvatarFrame',
+  'saveAvatarShown'
 ]);
 
 registerMethods('inventory', [

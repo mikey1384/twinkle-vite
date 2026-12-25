@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { css } from '@emotion/css';
 import { useAppContext } from '~/contexts';
 import { cloudFrontURL } from '~/constants/defaultValues';
@@ -62,7 +62,8 @@ export default function PictureChoice({
                 chosen={(hover || 'off') === id}
                 photoUrl={photoUrl}
                 avatarUrl={avatarUrl}
-                onChoose={() => !saving && hover !== id && save({ hover: id })}
+                onChoose={() => hover !== id && save({ hover: id })}
+                disabled={saving}
               />
             ))}
           </fieldset>
@@ -85,6 +86,7 @@ function HoverButton({
   chosen,
   photoUrl,
   avatarUrl,
+  disabled,
   onChoose
 }: {
   effect: HoverEffect;
@@ -92,13 +94,26 @@ function HoverButton({
   chosen: boolean;
   photoUrl: string;
   avatarUrl: string;
+  disabled: boolean;
   onChoose: () => void;
 }) {
   const hoverAvatar = useHoverAvatar(effect, avatarUrl);
+  const usedMouse = useRef(false);
+  // On a phone nothing else says the member moved on to another choice.
+  const { stop } = hoverAvatar;
+  useEffect(() => {
+    if (!chosen) stop();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [chosen]);
   return (
     <button
       type="button"
       aria-pressed={chosen}
+      // Not really disabled: that would drop the mouse leaving it.
+      aria-disabled={disabled}
+      onPointerDown={(event) => {
+        usedMouse.current = event.pointerType === 'mouse';
+      }}
       onPointerEnter={(event) => {
         if (event.pointerType === 'mouse') hoverAvatar.start();
       }}
@@ -106,8 +121,10 @@ function HoverButton({
         if (event.pointerType === 'mouse') hoverAvatar.stop();
       }}
       onClick={(event) => {
+        if (disabled) return;
         onChoose();
-        if ((event.nativeEvent as PointerEvent).pointerType === 'mouse') return;
+        // A mouse already plays it by resting there; a key press has no detail.
+        if (usedMouse.current && event.detail) return;
         if (hoverAvatar.shown) hoverAvatar.stop();
         else hoverAvatar.start(0);
       }}
@@ -135,11 +152,13 @@ export function useSavePictureSettings(userId: number) {
     setError('');
     try {
       const saved = await saveAvatarShown({ userId, ...change });
-      setLook(userId, {
-        shows: saved.shows,
-        hover: saved.hover,
-        frameStyle: saved.frameStyle
-      });
+      // Only what this save changed: another one may still be on its way.
+      setLook(
+        userId,
+        Object.fromEntries(
+          Object.keys(change).map((key) => [key, saved[key]])
+        )
+      );
     } catch (saveError: any) {
       setError(
         isAccountChangedError(saveError)
@@ -212,7 +231,8 @@ export const choiceClass = css`
     line-height: 1.4;
     color: #475569;
   }
-  img {
+  fieldset button > img,
+  .sample img {
     width: 5.6rem;
     height: 5.6rem;
     border-radius: 50%;

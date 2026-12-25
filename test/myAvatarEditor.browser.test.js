@@ -28,10 +28,10 @@ before(async () => {
         import { DEFAULT_AVATAR } from '~/components/Avatar/catalog';
         import { setLook } from '~/components/Avatar/looks';
         library.add(faCheck, faHammer, faLock, faTimes);
-        window.start = (old) => {
+        window.start = (old, xp) => {
           const design = { ...DEFAULT_AVATAR };
           if (old) for (const key of ['headwear', 'headwearColor', 'earrings', 'scarf', 'scarfColor']) delete design[key];
-          const state = { design, picture: null, frameChoice: 'auto', frame: old ? null : 'platinum', framesShown: true, twinkleXP: old ? 0 : 2e8, wardrobe: [], ...(old ? {} : { shows: 'photo', hover: 'off', frameStyle: 'match' }) };
+          const state = { design, picture: null, frameChoice: 'auto', frame: 'platinum', framesShown: true, twinkleXP: xp, wardrobe: [], ...(old ? {} : { shows: 'photo', hover: 'off', frameStyle: 'match' }) };
           window.sent = [];
           window.testRequests = {
             loadMyAvatar: async () => state,
@@ -39,7 +39,7 @@ before(async () => {
             saveAvatarFrame: async () => state,
             saveAvatarShown: async (change) => { window.sent.push(change); return { shows: 'photo', hover: 'off', frameStyle: 'match', ...change }; }
           };
-          if (!old) setLook(7, { shows: 'photo', hover: 'off', frameStyle: 'match' });
+          setLook(7, { picture: null, frame: null });
           createRoot(document.getElementById('app')).render(<MyAvatarModal userId={7} profilePicUrl="/photo.png" onHide={() => {}} />);
         };`,
       resolveDir: root,
@@ -87,7 +87,7 @@ before(async () => {
 });
 after(() => browser?.close());
 
-async function open(device, { old = false } = {}) {
+async function open(device, { old = false, xp = 2e8 } = {}) {
   const [width, height] = DEVICES[device];
   const page = await browser.newPage({
     viewport: { width, height },
@@ -109,7 +109,7 @@ async function open(device, { old = false } = {}) {
   });
   await page.goto('http://twinkle.test/');
   await page.addScriptTag({ content: code });
-  await page.evaluate((o) => window.start(o), old);
+  await page.evaluate(([o, x]) => window.start(o, x), [old, xp]);
   await page.getByRole('img', { name: 'Your avatar' }).waitFor();
   await page.waitForTimeout(400);
   return page;
@@ -174,6 +174,7 @@ for (const device of Object.keys(DEVICES)) {
     assert.ok(await inView(page.getByRole('img', { name: 'Your avatar' })), 'the avatar stays in view');
     await keep(page, `${device}-hair-scrolled`);
     await press(page, part(page, 'Ears'), 'Ears, from down the list');
+    assert.ok(await inView(page.locator('#my-avatar-choices legend').first()), 'a part opens at its top');
     await press(page, choice(page, 'Studs'), 'Studs');
     await press(page, choice(page, 'Hearing aid'), 'Hearing aid');
     await keep(page, `${device}-ears`);
@@ -220,14 +221,32 @@ test('a crafted piece and a free one take each other off, and free ones come fir
   assert.deepEqual(names.slice(0, 4), ['None', 'Cap', 'Hair bow', 'Hair clip']);
   assert.ok(names.slice(4).every((name) => /Craft/.test(name)), names.join());
   await page.getByRole('button', { name: 'Cap', exact: true }).click();
-  await page.getByRole('button', { name: /craft it/ }).first().click();
-  assert.equal(await page.locator('#my-avatar-choices button[aria-pressed="true"]:has(canvas)').count(), 1);
+  const on = () => page.locator('#my-avatar-choices button[aria-pressed="true"]:has(canvas)').allInnerTexts();
+  assert.match((await on()).join(), /^\s*Cap\s*$/);
+  await page.getByRole('button', { name: /Gem crown/ }).click();
+  assert.match((await on()).join(), /^\s*Gem crown/);
+  assert.ok(await page.getByRole('button', { name: 'Save avatar' }).isDisabled(), 'it has to be crafted first');
+  await page.getByRole('button', { name: 'Hair bow', exact: true }).click();
+  assert.match((await on()).join(), /^\s*Hair bow\s*$/);
+  assert.ok(await page.getByRole('button', { name: 'Save avatar' }).isEnabled());
   // Nothing free fits a hijab, and it says so.
   await page.getByRole('tab', { name: 'Hair' }).click();
   await page.getByRole('button', { name: 'Hijab', exact: true }).click();
   await page.getByRole('tab', { name: 'On head' }).click();
   assert.ok(await page.getByRole('button', { name: /Cap, not with this look/ }).isDisabled());
   await keep(page, 'desktop-no-fit');
+  await page.close();
+});
+
+test('a locked color on something out of sight never stops a save', async () => {
+  const page = await open('desktop', { xp: 0 });
+  await page.getByRole('tab', { name: 'Scarf' }).click();
+  await page.getByRole('button', { name: 'Scarf', exact: true }).click();
+  await page.getByRole('button', { name: /^Navy/ }).click();
+  assert.ok(await page.getByRole('button', { name: 'Save avatar' }).isDisabled());
+  await page.getByRole('tab', { name: 'Hair' }).click();
+  await page.getByRole('button', { name: 'Hijab', exact: true }).click();
+  assert.ok(await page.getByRole('button', { name: 'Save avatar' }).isEnabled());
   await page.close();
 });
 
@@ -250,5 +269,9 @@ test('an API without the new pieces is never offered them', async () => {
   await page.getByRole('tab', { name: 'Ears' }).click();
   assert.equal(await page.getByRole('button', { name: 'Studs' }).count(), 0);
   assert.equal(await page.getByRole('button', { name: 'Hearing aid' }).count(), 1);
+  await page.getByRole('tab', { name: 'How others see me' }).click();
+  await page.getByRole('switch', { name: /XP frame/ }).waitFor();
+  for (const name of ['My picture shows', 'When someone hovers over my photo', 'Frame style'])
+    assert.equal(await page.getByRole('group', { name }).count(), 0, name);
   await page.close();
 });
