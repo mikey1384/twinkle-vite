@@ -28,6 +28,7 @@ export interface PendingArmedSubmit {
   envelope: TeamChatAskIntentEnvelope;
   channelId: number;
   subchannelId: number;
+  saveFailed?: boolean;
 }
 
 export interface FailedAskDispatchState {
@@ -213,6 +214,18 @@ export function toggleArmedState(
   };
 }
 
+// Another runner makes a new client nonce, so changing it while a send is on
+// its way, or before retrying the same draft, could post the message twice.
+export function isAskRunnerLocked(
+  state: TeamChatAskSendState,
+  draft: string
+): boolean {
+  if (state.postFailureNotice || state.failedDispatch) return true;
+  const pending = state.pendingSubmit;
+  if (!pending) return false;
+  return !pending.saveFailed || pending.text === draft.trim();
+}
+
 export function beginArmedSendSubmit({
   state,
   text,
@@ -340,6 +353,7 @@ export function applyAskSendPostFailure({
   }
   return {
     ...state,
+    pendingSubmit: { ...state.pendingSubmit, saveFailed: true },
     // Keep armed ON and keep pendingSubmit (with same clientNonce) so retry
     // or lost-ack reconciliation never reposts!
     armed: true,

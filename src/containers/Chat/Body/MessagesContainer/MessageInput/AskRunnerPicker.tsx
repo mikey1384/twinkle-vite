@@ -18,6 +18,8 @@ import type {
 export default function AskRunnerPicker({
   agents,
   armed,
+  disabled,
+  hintId,
   locked,
   onSelect,
   roomLabel,
@@ -25,7 +27,11 @@ export default function AskRunnerPicker({
 }: {
   agents: ProjectChannelCliAgent[];
   armed: boolean;
-  // A send that failed must retry with the same runner, or it could post twice.
+  // Follows the switch beside it.
+  disabled: boolean;
+  // The switch is described by this text.
+  hintId: string;
+  // A send on its way or failed keeps its runner, or it could post twice.
   locked: boolean;
   onSelect: (runner: SelectedAskSendRunner) => void;
   roomLabel: string;
@@ -33,7 +39,7 @@ export default function AskRunnerPicker({
 }) {
   return (
     <>
-      <span role="status" className={composerSrOnlyClass}>
+      <span id={hintId} role="status" className={composerSrOnlyClass}>
         {armed ? runner.statusHint : ''}
       </span>
       {armed ? renderSegment() : null}
@@ -44,7 +50,6 @@ export default function AskRunnerPicker({
     if (locked || !runner.canChooseRunner) {
       return (
         <span
-          aria-hidden="true"
           className={composerAskRunnerSegmentClass}
           title={runner.statusHint}
           data-testid="composer-ask-runner"
@@ -53,8 +58,28 @@ export default function AskRunnerPicker({
         </span>
       );
     }
+    if (disabled) {
+      return (
+        <button
+          type="button"
+          disabled
+          className={composerAskRunnerSegmentClass}
+          title={runner.statusHint}
+          data-testid="composer-ask-runner-picker"
+        >
+          {renderText(true)}
+        </button>
+      );
+    }
     return (
       <HeaderMenu
+        overTyping
+        heading={
+          <span className={composerAskRunnerHeadingClass}>
+            <b>Who answers?</b>
+            <small>The reply shows in {roomLabel}.</small>
+          </span>
+        }
         label="Who answers this message"
         items={getItems()}
         renderTrigger={({ onToggle, triggerProps }) => (
@@ -90,14 +115,6 @@ export default function AskRunnerPicker({
 
   function getItems(): HeaderMenuItem[] {
     return [
-      {
-        label: (
-          <span className={composerAskRunnerHeadingClass}>
-            <b>Who answers?</b>
-            <small>The reply shows in {roomLabel}.</small>
-          </span>
-        )
-      },
       getOption({
         name: 'Built-in Lumine',
         isOnline: true,
@@ -129,6 +146,7 @@ export default function AskRunnerPicker({
   }): HeaderMenuItem {
     return {
       onClick: () => onSelect(value),
+      current: selected,
       style: selected ? { background: 'var(--tw-accent-tint)' } : undefined,
       label: (
         <span className={composerAskRunnerOptionClass}>

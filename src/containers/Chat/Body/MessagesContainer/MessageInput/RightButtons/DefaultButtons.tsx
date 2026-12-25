@@ -1,5 +1,5 @@
 import React from 'react';
-import AddButtons from './AddButtons';
+import AddButtons, { type RenderAskRunner } from './AddButtons';
 import Loading from '~/components/Loading';
 
 export default function DefaultButtons({
@@ -31,7 +31,7 @@ export default function DefaultButtons({
 }: {
   askLumineArmed?: boolean;
   askLumineDisabled?: boolean;
-  askLumineRunnerPicker?: React.ReactNode;
+  askLumineRunnerPicker?: RenderAskRunner;
   askLumineToggleShown?: boolean;
   currentTransactionId: number;
   inputText: string;

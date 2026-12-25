@@ -627,6 +627,12 @@ export const composerAskRunnerSegmentClass = css`
     cursor: pointer;
   }
 
+  &:disabled {
+    opacity: 0.5;
+    cursor: default;
+    pointer-events: none;
+  }
+
   &:is(button)::after {
     content: '';
     position: absolute;
@@ -678,6 +684,22 @@ export const composerAskRunnerSegmentClass = css`
 
   @media (max-width: ${mobileMaxWidth}) {
     padding: 0 8px;
+  }
+
+  /* One row with little room (both side menus open): the typing box comes
+     first. The menu, tooltip and spoken text keep the full names. */
+  @media (min-width: 901px) {
+    @container composer-row (width > 640px) and (max-width: 860px) {
+      max-width: 13rem;
+      padding: 0 0.7rem;
+    }
+  }
+  /* rem widths grow with the page past 1512px */
+  @media (width > 1512px) {
+    @container composer-row (width > 640px) and (max-width: 86rem) {
+      max-width: 13rem;
+      padding: 0 0.7rem;
+    }
   }
 `;
 

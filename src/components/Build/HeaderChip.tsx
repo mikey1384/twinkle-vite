@@ -1,4 +1,10 @@
-import React, { useEffect, useId, useRef, useState } from 'react';
+import React, {
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState
+} from 'react';
 import { css } from '@emotion/css';
 import DropdownList from '~/components/DropdownList';
 import Icon from '~/components/Icon';
@@ -249,7 +255,23 @@ export interface HeaderMenuItem {
   separator?: boolean;
   // the menu stays open after this item (Copy shows "Copied!" in place)
   keepOpen?: boolean;
+  // the choice in use; a menu opened by keyboard starts on it
+  current?: boolean;
 }
+
+// Keys the menu takes from the message box it opened over (overTyping).
+const OUTSIDE_KEYS: Record<
+  string,
+  'start' | 'first' | 'last' | 'next' | 'prev' | 'close' | undefined
+> = {
+  Enter: 'start',
+  ArrowDown: 'start',
+  ArrowUp: 'start',
+  Home: 'first',
+  End: 'last',
+  Escape: 'close',
+  Tab: 'close'
+};
 
 const MENU_ITEM_SELECTOR = '[role="menuitem"]:not([aria-disabled="true"])';
 
@@ -262,6 +284,8 @@ export function HeaderMenu({
   renderTrigger,
   menuStyle,
   label,
+  heading,
+  overTyping = false,
   onOpenChange
 }: {
   items: HeaderMenuItem[];
@@ -273,10 +297,19 @@ export function HeaderMenu({
   menuStyle?: React.CSSProperties;
   // the menu's accessible name
   label: string;
+  // text above the rows, read with the menu's name; not a row itself
+  heading?: React.ReactNode;
+  // The menu belongs to a message bar. It opens upward above the on-screen
+  // keyboard, stays open while the chat scrolls, takes the arrow and Enter
+  // keys from the message box, and gives focus back to where it was. Opened
+  // by touch it leaves focus alone, so the phone keyboard stays up.
+  overTyping?: boolean;
   onOpenChange?: (open: boolean) => void;
 }) {
   const triggerRef = useRef<HTMLDivElement>(null);
   const keyboardOpenRef = useRef(false);
+  const touchedRef = useRef(false);
+  const returnFocusRef = useRef<HTMLElement | null>(null);
   const menuId = useId();
   const [dropdownContext, setDropdownContext] = useState<DOMRect | null>(null);
   const open = !!dropdownContext;
@@ -297,7 +330,7 @@ export function HeaderMenu({
   useEffect(() => {
     if (!open || !keyboardOpenRef.current) return;
     keyboardOpenRef.current = false;
-    const frame = window.requestAnimationFrame(() => focusItem('first'));
+    const frame = window.requestAnimationFrame(() => focusItem('start'));
     return () => window.cancelAnimationFrame(frame);
     // focusItem reads the rendered menu by id
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -313,11 +346,47 @@ export function HeaderMenu({
     return () => document.removeEventListener('keydown', onKeyDown);
   }, [open]);
 
+  // While the menu is open its keys must not reach the message box: Enter
+  // there would send the draft.
+  useEffect(() => {
+    if (!open || !overTyping) return;
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.isComposing || event.keyCode === 229) return;
+      const target = event.target as Node;
+      if (target !== returnFocusRef.current && target !== document.body) return;
+      if (triggerRef.current?.contains(target)) return;
+      const which = OUTSIDE_KEYS[event.key];
+      if (!which) return;
+      event.preventDefault();
+      event.stopPropagation();
+      if (which === 'close') closeAndReturnFocus();
+      else focusItem(which);
+    }
+    document.addEventListener('keydown', onKeyDown, true);
+    return () => document.removeEventListener('keydown', onKeyDown, true);
+    // the handlers read refs and the rendered menu by id
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, overTyping]);
+
+  // The whole control can go away while open (a send starts).
+  useLayoutEffect(() => {
+    if (!open || !overTyping) return;
+    return () => {
+      if (menuElement()?.contains(document.activeElement)) {
+        returnFocusRef.current?.focus({ preventScroll: true });
+      }
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, overTyping]);
+
   return (
     <div
       ref={triggerRef}
       className={menuTriggerClass}
       onKeyDown={handleKeyDown}
+      onPointerDown={(event) => {
+        touchedRef.current = event.pointerType === 'touch';
+      }}
     >
       {renderTrigger({
         open,
@@ -335,9 +404,25 @@ export function HeaderMenu({
           onHideMenu={handleHide}
           className={menuListClass}
           fitToViewport
-          listProps={{ id: menuId, role: 'menu', 'aria-label': label }}
+          aboveTrigger={overTyping}
+          closeOnScroll={overTyping ? false : undefined}
+          listProps={{
+            id: menuId,
+            role: 'menu',
+            'aria-label': label,
+            'aria-describedby': heading ? `${menuId}-heading` : undefined,
+            // a tap on a row must not take focus from the message box
+            onMouseDown: overTyping
+              ? (event) => event.preventDefault()
+              : undefined
+          }}
           style={{ minWidth: '15rem', width: 'max-content', ...menuStyle }}
         >
+          {heading ? (
+            <li role="none" id={`${menuId}-heading`} className={headingRowClass}>
+              {heading}
+            </li>
+          ) : null}
           {items.map((item, index) => {
             if (item.separator) return <hr key={index} role="separator" />;
             const inert = item.disabled || (!item.onClick && !item.href);
@@ -374,6 +459,7 @@ export function HeaderMenu({
                 role="menuitem"
                 tabIndex={inert ? undefined : -1}
                 aria-disabled={inert || undefined}
+                data-current={item.current || undefined}
                 style={item.style}
                 className={rowClass}
                 onClick={inert ? undefined : () => handleActivate(item)}
@@ -388,7 +474,7 @@ export function HeaderMenu({
   );
 
   function handleActivate(item: HeaderMenuItem) {
-    if (!item.keepOpen) closeAndFocusTrigger();
+    if (!item.keepOpen) closeAndReturnFocus();
     item.onClick?.();
   }
 
@@ -400,14 +486,17 @@ export function HeaderMenu({
     return triggerRef.current?.querySelector<HTMLElement>('button') || null;
   }
 
-  function focusItem(which: 'first' | 'last' | 'next' | 'prev') {
+  function focusItem(which: 'start' | 'first' | 'last' | 'next' | 'prev') {
     const rows = Array.from(
       menuElement()?.querySelectorAll<HTMLElement>(MENU_ITEM_SELECTOR) || []
     );
     if (!rows.length) return;
     const current = rows.indexOf(document.activeElement as HTMLElement);
+    const start = rows.findIndex((row) => row.dataset.current);
     const index =
-      which === 'first'
+      which === 'start'
+        ? Math.max(0, start)
+        : which === 'first'
         ? 0
         : which === 'last'
           ? rows.length - 1
@@ -421,9 +510,10 @@ export function HeaderMenu({
     rows[index].focus();
   }
 
-  function closeAndFocusTrigger() {
+  function closeAndReturnFocus() {
+    const back = overTyping ? returnFocusRef.current : null;
     setMenuContext(null);
-    triggerButton()?.focus({ preventScroll: true });
+    (back?.isConnected ? back : triggerButton())?.focus({ preventScroll: true });
   }
 
   function handleKeyDown(event: React.KeyboardEvent) {
@@ -431,6 +521,7 @@ export function HeaderMenu({
       menuElement()?.contains(event.target as Node)
     );
     if (!open) {
+      touchedRef.current = false;
       if (event.key === 'Enter' || event.key === ' ') {
         // the button's click follows and opens the menu
         keyboardOpenRef.current = true;
@@ -446,7 +537,7 @@ export function HeaderMenu({
       case 'Tab':
         event.preventDefault();
         event.stopPropagation();
-        closeAndFocusTrigger();
+        closeAndReturnFocus();
         return;
       case 'ArrowDown':
         event.preventDefault();
@@ -479,6 +570,14 @@ export function HeaderMenu({
   }
 
   function handleToggle() {
+    if (overTyping) {
+      if (open) return closeAndReturnFocus();
+      const focused = document.activeElement as HTMLElement | null;
+      returnFocusRef.current =
+        focused && focused !== document.body ? focused : triggerButton();
+      if (!touchedRef.current) keyboardOpenRef.current = true;
+      touchedRef.current = false;
+    }
     setMenuContext(
       dropdownContext
         ? null
@@ -491,6 +590,17 @@ export function HeaderMenu({
     setMenuContext(null);
   }
 }
+
+const headingRowClass = css`
+  && {
+    cursor: default;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    &&:hover {
+      background: transparent;
+    }
+  }
+`;
 
 // A link row: the anchor fills the row so the whole row is the link.
 const linkRowClass = css`

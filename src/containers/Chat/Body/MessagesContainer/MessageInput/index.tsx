@@ -83,6 +83,7 @@ import {
   applyAskSendServerAck,
   beginArmedSendSubmit,
   createInitialTeamChatAskSendState,
+  isAskRunnerLocked,
   isReplyTargetLumineMessage,
   resolveTeamChatArmedRunner,
   toggleArmedState,
@@ -965,7 +966,11 @@ export default function MessageInput({
       onMessageSubmit,
       onSetTextAreaHeight,
       socketConnected,
-      inputText
+      inputText,
+      // Enter right after picking who answers must send with that pick
+      resolvedArmedRunner,
+      askLumineToggleShown,
+      isDirectReplyToLumine
     ]
   );
 
@@ -1520,20 +1525,19 @@ export default function MessageInput({
           <RightButtons
             askLumineArmed={askLumineToggleShown && askSendState.armed}
             askLumineDisabled={isAskLumineBusy || checkingDelivery}
-            askLumineRunnerPicker={
+            askLumineRunnerPicker={(switchState) => (
               <AskRunnerPicker
+                {...switchState}
                 agents={enabledCliAgents}
                 armed={askSendState.armed}
-                locked={Boolean(
-                  askSendState.postFailureNotice || askSendState.failedDispatch
-                )}
+                locked={isAskRunnerLocked(askSendState, inputText)}
                 roomLabel={askLumineRoomLabel}
                 runner={resolvedArmedRunner}
                 onSelect={(selectedRunner) =>
                   setAskSendState((prev) => ({ ...prev, selectedRunner }))
                 }
               />
-            }
+            )}
             askLumineToggleShown={askLumineToggleShown}
             buttonColor={buttonColorKey}
             currentTransactionId={currentTransactionId}

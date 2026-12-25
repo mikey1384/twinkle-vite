@@ -1,4 +1,5 @@
 import React, {
+  useEffect,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -11,6 +12,10 @@ import { css } from '@emotion/css';
 import { createPortal } from 'react-dom';
 import { useOutsideClick } from '~/helpers/hooks';
 import { isMobile } from '~/helpers';
+import {
+  getVisibleArea,
+  placeAboveTrigger
+} from '~/helpers/dropdownPlacement';
 
 const deviceIsMobile = isMobile(navigator);
 
@@ -49,6 +54,8 @@ export default function DropdownList({
   onMouseLeave = () => null,
   zIndex,
   fitToViewport = false,
+  aboveTrigger = false,
+  closeOnScroll = deviceIsMobile,
   listProps
 }: {
   xAdjustment?: number;
@@ -70,6 +77,12 @@ export default function DropdownList({
   // Keep the whole list on screen: its width and height stop at the
   // viewport edge on the side it opens toward, and a tall list scrolls.
   fitToViewport?: boolean;
+  // Always open upward, inside the area the on-screen keyboard leaves visible,
+  // and follow the trigger when that area changes. For triggers that sit in a
+  // message bar.
+  aboveTrigger?: boolean;
+  // By default any scroll outside the menu closes it on phones and tablets.
+  closeOnScroll?: boolean;
   // Extra attributes for the list (role, id, aria-label, key handling).
   listProps?: React.HTMLAttributes<HTMLUListElement>;
 }) {
@@ -83,14 +96,15 @@ export default function DropdownList({
     return element;
   });
   const [portalRoot, setPortalRoot] = useState<HTMLElement | null>(null);
-  const { x, y, width, height } = dropdownContext;
+  const [movedRect, setMovedRect] = useState<DOMRect | null>(null);
+  const { x, y, width, height } = movedRect || dropdownContext;
   const outsideClickRefs = useMemo(
     () => [MenuRef, triggerRef],
     [triggerRef]
   );
   useOutsideClick(outsideClickRefs, onHideMenu, {
     capture: true,
-    closeOnScroll: deviceIsMobile,
+    closeOnScroll,
     // a tap on a feed card that only closes this menu (an app card's Share
     // menu in the Home feed) must not also open the card
     suppressFeedCardNavigation: true
@@ -99,17 +113,18 @@ export default function DropdownList({
     return window.innerWidth / 2 - x > 0;
   }, [x]);
   const isReversed = useMemo(() => {
-    return window.innerHeight / 2 - y < 0;
-  }, [y]);
+    return aboveTrigger || window.innerHeight / 2 - y < 0;
+  }, [aboveTrigger, y]);
   const edge = 8;
   const horizontalAnchor = Math.max(edge, Math.min(window.innerWidth - edge,
     displaysToTheRight ? x : x + xAdjustment + width));
-  const verticalAnchor = Math.max(edge, Math.min(window.innerHeight - edge,
+  const above = aboveTrigger ? placeAboveTrigger(y, getVisibleArea()) : null;
+  const verticalAnchor = above ? above.bottom : Math.max(edge, Math.min(window.innerHeight - edge,
     isReversed ? y - 5 : y + height + 5));
   const roomX = fitToViewport
     ? (displaysToTheRight ? window.innerWidth - horizontalAnchor : horizontalAnchor) - edge
     : window.innerWidth - 2 * edge;
-  const roomY = (isReversed ? verticalAnchor : window.innerHeight - verticalAnchor) - edge;
+  const roomY = above ? above.maxHeight : (isReversed ? verticalAnchor : window.innerHeight - verticalAnchor) - edge;
   const maxWidth = `min(${cssLength(style.maxWidth ?? (fitToViewport ? roomX : Math.max(360, width)))}, ${roomX}px)`;
   const viewportStyle: React.CSSProperties = {
     ...style,
@@ -123,6 +138,21 @@ export default function DropdownList({
   const plainItems = !listProps && React.Children.toArray(children).every(
     child => React.isValidElement(child) && (child.type === 'li' || child.type === 'hr')
   );
+
+  useEffect(() => {
+    const viewport = window.visualViewport;
+    if (!aboveTrigger || !viewport) return;
+    function follow() {
+      const rect = triggerRef?.current?.getBoundingClientRect();
+      if (rect) setMovedRect(rect);
+    }
+    viewport.addEventListener('resize', follow);
+    viewport.addEventListener('scroll', follow);
+    return () => {
+      viewport.removeEventListener('resize', follow);
+      viewport.removeEventListener('scroll', follow);
+    };
+  }, [aboveTrigger, triggerRef]);
 
   useLayoutEffect(() => {
     if (!portalContainer || typeof document === 'undefined') return;

@@ -25,13 +25,22 @@ function load(filename, dependencies = {}) {
 }
 
 let menuItems = [];
-const { resolveTeamChatArmedRunner } = load('teamChatAskSendState.ts');
+let menuHeading = null;
+const {
+  applyAskSendPostFailure,
+  applyAskSendServerAck,
+  beginArmedSendSubmit,
+  createInitialTeamChatAskSendState,
+  isAskRunnerLocked,
+  resolveTeamChatArmedRunner
+} = load('teamChatAskSendState.ts');
 const { default: AskRunnerPicker } = load('AskRunnerPicker.tsx', {
   react: React,
   '~/components/Icon': () => null,
   '~/components/Build/HeaderChip': {
-    HeaderMenu: ({ items, renderTrigger }) => {
+    HeaderMenu: ({ heading, items, renderTrigger }) => {
       menuItems = items;
+      menuHeading = heading;
       return renderTrigger({
         onToggle: () => {},
         triggerProps: { 'aria-haspopup': 'menu', 'aria-expanded': false }
@@ -47,6 +56,7 @@ const codex = { id: 8, agentName: 'Codex', isEnabled: true, isOnline: false };
 function render({
   agents = [claude],
   armed = true,
+  disabled = false,
   askQueue = null,
   locked = false,
   roomLabel = 'Main',
@@ -59,7 +69,7 @@ function render({
   });
   return renderToStaticMarkup(
     React.createElement(AskRunnerPicker, {
-      agents, armed, locked, onSelect, roomLabel, runner
+      agents, armed, disabled, hintId: 'hint', locked, onSelect, roomLabel, runner
     })
   );
 }
@@ -83,6 +93,7 @@ test('waiting, queued and branch replies keep their own wording', () => {
   );
   const queued = render({ askQueue: { agent: claude, sourceIds: new Set() } });
   assert.match(queued, />Queued · one reply in Main</);
+  assert.doesNotMatch(queued, /aria-hidden/);
   assert.doesNotMatch(queued, /<button/);
 });
 
@@ -94,12 +105,13 @@ test('the menu names the room, marks the current runner and passes the pick on',
     onSelect: (pick) => picks.push(pick)
   });
   const labels = menuItems.map((item) => renderToStaticMarkup(item.label));
-  assert.match(labels[0], /The reply shows in Fireflies\./);
-  assert.match(labels[2], /Claude.*, selected/);
-  assert.match(labels[3], /Codex.*Offline/);
-  assert.equal(menuItems[0].onClick, undefined);
-  menuItems[1].onClick();
-  menuItems[3].onClick();
+  assert.match(renderToStaticMarkup(menuHeading), /The reply shows in Fireflies\./);
+  assert.equal(labels.length, 3);
+  assert.match(labels[1], /Claude.*, selected/);
+  assert.match(labels[2], /Codex.*Offline/);
+  assert.deepEqual(menuItems.map((item) => item.current), [false, true, false]);
+  menuItems[0].onClick();
+  menuItems[2].onClick();
   assert.deepEqual(picks, [
     { runnerKind: 'builtin', targetAgentId: null },
     { runnerKind: 'cli', targetAgentId: 8 }
@@ -113,6 +125,45 @@ test('there is no menu without a choice or while a failed send awaits retry', ()
   const locked = render({ locked: true });
   assert.match(locked, /Claude/);
   assert.doesNotMatch(locked, /<button/);
+});
+
+test('the picker is disabled with the switch, and the switch reads its hint', () => {
+  const off = render({ disabled: true });
+  assert.match(off, /<button type="button" disabled=""/);
+  assert.doesNotMatch(off, /aria-haspopup/);
+  assert.match(off, /<span id="hint" role="status"/);
+  const buttons = readFileSync(
+    path.join(inputRoot, 'RightButtons/AddButtons.tsx'),
+    'utf8'
+  );
+  assert.match(buttons, /disabled: disabled \|\| askLumineDisabled,\s*hintId/);
+  assert.match(buttons, /disabled=\{disabled \|\| askLumineDisabled\}/);
+  assert.match(buttons, /aria-describedby=\{askLumineArmed \? askLumineHintId/);
+});
+
+test('the runner cannot change while a send is pending or its draft can be retried', () => {
+  const runner = resolveTeamChatArmedRunner({});
+  const start = { ...createInitialTeamChatAskSendState(), armed: true };
+  assert.equal(isAskRunnerLocked(start, 'hello'), false);
+
+  const sending = beginArmedSendSubmit({
+    state: start, text: 'hello', channelId: 9, subchannelId: 0, runner,
+    makeNonce: () => 'n1'
+  }).nextState;
+  assert.equal(isAskRunnerLocked(sending, ''), true);
+  assert.equal(isAskRunnerLocked(sending, 'next message'), true);
+
+  const failed = applyAskSendPostFailure({ state: sending, clientNonce: 'n1' });
+  assert.equal(isAskRunnerLocked(failed, 'hello'), true);
+  // The notice is gone after switching off and on again
+  const reopened = { ...failed, postFailureNotice: '' };
+  assert.equal(isAskRunnerLocked(reopened, 'hello '), true);
+  assert.equal(isAskRunnerLocked(reopened, 'another message'), false);
+
+  const saved = applyAskSendServerAck({
+    state: sending, clientNonce: 'n1', messageId: 5
+  }).nextState;
+  assert.equal(isAskRunnerLocked(saved, ''), false);
 });
 
 test('the Ask Lumine control takes its colors from the profile theme', () => {
