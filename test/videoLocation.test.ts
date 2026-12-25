@@ -267,6 +267,103 @@ test('thousands of large pieces cost a few bytes each', async () => {
   assert.ok(bytesRead < 1024 * 1024, `${bytesRead} bytes read`);
 });
 
+test('user data, metadata and XML that describe the whole file are covered', async () => {
+  const xml = box('xml ', u32(0), ascii('<rdf exif:GPSLatitude="0,140.0000N"/>'));
+  const cases: Record<string, Buffer[]> = {
+    'file user data': [box('udta', box('\xa9xyz', ascii(PLACE)))],
+    'file metadata': [keyedMeta([['com.apple.quicktime.location.ISO6709', PLACE]], { full: true })],
+    'file metadata, XML': [box('meta', u32(0), handler('mp7t'), xml)]
+  };
+  for (const [name, tags] of Object.entries(cases)) {
+    const { plan, output } = await clean(
+      Buffer.concat([ftyp, ...tags, box('moov', track('vide', 'avc1')), box('mdat', picture)])
+    );
+    assert.equal(plan.status, 'removed', name);
+    assert.ok(!output.includes(ascii('140.0000')), name);
+    assert.ok(output.includes(picture), name);
+  }
+  const inMovie = await clean(
+    Buffer.concat([ftyp, box('moov', track('vide', 'avc1'), box('meta', u32(0), handler('mp7t'), xml)), box('mdat', picture)])
+  );
+  assert.equal(inMovie.plan.status, 'removed');
+  assert.ok(!inMovie.output.includes(ascii('140.0000')));
+});
+
+test('a GPS track kept in fragments is reported as not fully checked, never clean', async () => {
+  const tag = keyedMeta([['com.apple.quicktime.location.ISO6709', PLACE]]);
+  const build = (kind: string, format: string, ...more: Buffer[]) =>
+    Buffer.concat([
+      ftyp,
+      box('moov', track('vide', 'avc1', []), track(kind, format, []), box('mvex', box('trex', u32(0, 2, 1, 0, 0, 0))), ...more),
+      box('moof', box('mfhd', u32(0, 1))),
+      box('mdat', picture, ascii(PLACE))
+    ]);
+  const alone = build('meta', 'gpmd');
+  const { plan, output } = await clean(alone);
+  assert.equal(plan.status, 'failed');
+  assert.ok(output.equals(alone));
+  const tagged = await clean(build('meta', 'gpmd', tag));
+  assert.equal(tagged.plan.status, 'failed');
+  assert.equal(tagged.output.toString('latin1').split('140.0000').length, 2); // the tag went, the track stayed
+  assert.equal((await clean(build('soun', 'mp4a'))).plan.status, 'clean');
+});
+
+test('cut short keys and very long text are reported as not fully checked', async () => {
+  const movie = (...tags: Buffer[]) => Buffer.concat([ftyp, box('moov', track('vide', 'avc1'), ...tags), box('mdat', picture)]);
+  const key = Buffer.concat([u32(12), ascii('mdta'), ascii('make')]);
+  const cases: Record<string, Buffer> = {
+    'empty keys': movie(box('meta', handler('mdta'), box('keys', u32(0)))),
+    'fewer keys than named': movie(box('meta', handler('mdta'), box('keys', u32(0, 2), key))),
+    'long XMP': movie(box('uuid', Buffer.alloc(1024 * 1024 + 1, 0x20), ascii(PLACE))),
+    'long user data': movie(box('udta', box('note', Buffer.alloc(1024 * 1024 + 1, 0x20), ascii(PLACE))))
+  };
+  for (const [name, input] of Object.entries(cases)) {
+    const plan = await planVideoLocationRemoval(new File([new Uint8Array(input)], 'clip.mp4'));
+    assert.deepEqual([plan.status, plan.patches], ['failed', []], name);
+  }
+  // it does not stop a GPS track from being blanked
+  const point = ascii(PLACE);
+  const { plan, output } = await clean(Buffer.concat([
+    ftyp,
+    box('mdat', picture, point),
+    box('moov', track('vide', 'avc1', [4], ftyp.length + 8), track('meta', 'gpmd', [point.length], ftyp.length + 8 + picture.length)),
+    box('free', Buffer.alloc(1024 * 1024 + 1))
+  ]), 'clip.mp4');
+  assert.equal(plan.status, 'failed');
+  assert.ok(!output.includes(ascii('140.0000')));
+});
+
+test('a place split into endless pieces is left alone, a real one per frame is not', async () => {
+  // picture and place in turns, every place `gap` bytes after the last
+  const build = (pieces: number, gap: number) => {
+    const at = ftyp.length + 8;
+    const chunks = (first: number) => u32(0, pieces, ...Array.from({ length: pieces }, (_, i) => first + i * gap));
+    const spread = (kind: string, format: string, first: number, size: number) =>
+      box('trak', box('mdia', handler(kind), box('minf', box('stbl',
+        box('stsd', u32(0, 1), box(format, Buffer.alloc(8))),
+        box('stsz', u32(0, size, pieces)),
+        box('stsc', u32(0, 1, 1, 1, 1)),
+        box('stco', chunks(first))
+      ))));
+    return Buffer.concat([
+      ftyp,
+      box('mdat', Buffer.alloc(pieces * gap, 1)),
+      box('moov', spread('vide', 'avc1', at, 1), spread('meta', 'gpmd', at + 1, 1),
+        box('udta', box('\xa9xyz', ascii(PLACE))))
+    ]);
+  };
+  const plan = (bytes: Buffer) => planVideoLocationRemoval(new File([new Uint8Array(bytes)], 'clip.mp4'));
+  const crafted = await plan(build(100_000, 2));
+  assert.equal(crafted.status, 'failed');
+  assert.ok(crafted.patches.length <= 2, 'only the ordinary tag');
+  const real = await plan(build(6000, 2000)); // 100 seconds at 60 frames, a low bit rate
+  assert.equal(real.status, 'removed');
+  assert.ok(real.patches.length >= 6000);
+  const tags = Array.from({ length: 6000 }, () => box('uuid', ascii(PLACE)));
+  const many = await plan(Buffer.concat([ftyp, box('moov', track('vide', 'avc1')), ...tags]));
+  assert.deepEqual([many.status, many.patches], ['failed', []]);
+});
+
 test('a file without a place is sent byte for byte', async () => {
   const input = Buffer.concat([ftyp, box('mdat', picture), box('moov', track('vide', 'hvc1'), box('udta', u32(0)))]);
   const { plan, output } = await clean(input);

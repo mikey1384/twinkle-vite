@@ -10,7 +10,8 @@
 // ©xyz / loci / GPS user-data tags, QuickTime and iTunes metadata keys, XMP
 // blocks, and separate timed GPS tracks. It is the same list the cleanup of
 // already stored videos uses.
-// Not covered: MKV, WebM, AVI, WMV and fragmented timed GPS tracks.
+// Not covered: MKV, WebM, AVI, WMV, and GPS tracks of fragmented files, which
+// are reported as not fully checked.
 
 import {
   blobByteSource,
@@ -46,7 +47,11 @@ const TIMED_LOCATION_FORMATS = new Set([
 ]);
 const MAX_TEXT_BYTES = 1024 * 1024;
 const MAX_SAMPLES = 2_000_000;
-const MAX_TIMED_CHUNKS = 400_000;
+// A file with a place beside every single frame has some hundred pieces in one
+// upload part. Past these a crafted file could tie up the browser.
+const MAX_PATCHES = 200_000;
+const MAX_NEARBY_PATCHES = 5000;
+const NEARBY_BYTES = 5 * 1024 * 1024;
 
 // One overwrite: `fill` repeats a byte, `text` writes these exact characters.
 export interface BytePatch {
@@ -59,6 +64,12 @@ export interface BytePatch {
 interface ByteRange {
   start: number;
   end: number;
+}
+
+interface Findings {
+  patches: BytePatch[];
+  // Something was too long or cut short, so a place may still be in it.
+  unread: boolean;
 }
 
 // What the tracks of one file say about where their samples are.
@@ -157,23 +168,27 @@ export async function findVideoLocationPatches(
   const tracks: TrackSamples = { places: [], media: [] };
   const soundAndPicture: ByteRange[] = [];
   let complete = true;
+  let unread = false;
   let hasMovie = false;
+  let hasFragments = false;
   // One damaged section must not hide the tags in the others.
-  const attempt = async (scan: (out: BytePatch[]) => Promise<void>) => {
-    const found: BytePatch[] = [];
+  const attempt = async (scan: (out: Findings) => Promise<void>) => {
+    const found: Findings = { patches: [], unread: false };
     try {
       await scan(found);
     } catch {
       complete = false;
     }
-    for (const patch of found) patches.push(patch);
+    for (const patch of found.patches) patches.push(patch);
+    unread ||= found.unread;
   };
   await attempt(async () => {
     for await (const box of reader.boxes(0, reader.size)) {
       if (box.type === 'mdat') {
         soundAndPicture.push({ start: box.body, end: box.end });
       } else if (box.type !== 'moov') {
-        await attempt((out) => scanLooseBox(reader, box, out));
+        hasFragments ||= box.type === 'moof';
+        await attempt((out) => scanTagBox(reader, box, out));
       } else {
         hasMovie = true;
         for await (const child of reader.boxes(box.body, box.end)) {
@@ -182,49 +197,63 @@ export async function findVideoLocationPatches(
       }
     }
   });
-  // With any part unread, what those samples share is unknown: leave them.
-  if (tracks.places.length && complete) {
+  if (tracks.places.length && hasFragments) {
+    // The points are listed piece by piece through the file; not followed here.
+    unread = true;
+  } else if (tracks.places.length && complete) {
+    // With any part damaged, what those samples share is unknown: leave them.
     await attempt((out) =>
       blankTimedPlaces(reader, tracks, soundAndPicture, out)
     );
   }
-  return { patches: mergePatches(patches), complete: complete && hasMovie };
+  const merged = mergePatches(patches);
+  checkPatchCount(merged);
+  return { patches: merged, complete: complete && hasMovie && !unread };
 }
 
 async function scanMovieChild(
   reader: Mp4Reader,
   box: Mp4Box,
-  out: BytePatch[],
+  out: Findings,
   tracks: TrackSamples
 ) {
+  if (box.type === 'trak') await scanTrack(reader, box, out, tracks);
+  else await scanTagBox(reader, box, out);
+}
+
+// User data and metadata can describe the whole file as well as the movie.
+async function scanTagBox(reader: Mp4Reader, box: Mp4Box, out: Findings) {
   if (box.type === 'udta') await scanUserData(reader, box, out);
   else if (box.type === 'meta') await scanMetadata(reader, box, out);
-  else if (box.type === 'trak') await scanTrack(reader, box, out, tracks);
   else await scanLooseBox(reader, box, out);
 }
 
+const TEXT_BOXES = ['uuid', 'XMP_', 'xml ', 'bxml'];
+const PADDING_BOXES = ['free', 'skip'];
+
 // Boxes that are not part of the picture or sound: XMP blocks and the padding
 // some cameras hide GPS lines in.
-async function scanLooseBox(reader: Mp4Reader, box: Mp4Box, out: BytePatch[]) {
-  if (!['uuid', 'XMP_', 'free', 'skip'].includes(box.type)) return;
-  if (await hasLocationText(reader, box)) {
-    out.push({ start: box.body, end: box.end, fill: 0 });
-    if (box.type === 'uuid' || box.type === 'XMP_') out.push(asPadding(box));
+async function scanLooseBox(reader: Mp4Reader, box: Mp4Box, out: Findings) {
+  const isText = TEXT_BOXES.includes(box.type);
+  if (!isText && !PADDING_BOXES.includes(box.type)) return;
+  if (await hasLocationText(reader, box, out)) {
+    out.patches.push({ start: box.body, end: box.end, fill: 0 });
+    if (isText) out.patches.push(asPadding(box));
   }
 }
 
 async function scanUserData(
   reader: Mp4Reader,
   userData: Mp4Box,
-  out: BytePatch[]
+  out: Findings
 ) {
   for await (const box of reader.boxes(userData.body, userData.end)) {
     if (box.type === 'meta') {
       await scanMetadata(reader, box, out);
     } else if (LOCATION_ATOMS.has(box.type)) {
-      out.push(asPadding(box), { start: box.body, end: box.end, fill: 0 });
-    } else if (await hasLocationText(reader, box)) {
-      out.push({ start: box.body, end: box.end, fill: 0 }, asPadding(box));
+      out.patches.push(asPadding(box), { start: box.body, end: box.end, fill: 0 });
+    } else if (await hasLocationText(reader, box, out)) {
+      out.patches.push({ start: box.body, end: box.end, fill: 0 }, asPadding(box));
     }
   }
 }
@@ -232,7 +261,7 @@ async function scanUserData(
 async function scanMetadata(
   reader: Mp4Reader,
   metadata: Mp4Box,
-  out: BytePatch[]
+  out: Findings
 ) {
   const head = await reader.read(metadata.body, 8);
   if (head.length < 8) return;
@@ -247,6 +276,10 @@ async function scanMetadata(
     } else if (box.type === 'keys') {
       if (box.end - box.body > MAX_TEXT_BYTES) throw new Error('bad_keys');
       const bytes = await reader.read(box.body, box.end - box.body);
+      if (bytes.length < 8) {
+        out.unread = true;
+        continue;
+      }
       const count = uint32(bytes, 4);
       let offset = 8;
       for (let i = 0; i < count && offset + 8 <= bytes.length; i++) {
@@ -263,6 +296,7 @@ async function scanMetadata(
         });
         offset += length;
       }
+      if (keys.length < count) out.unread = true;
     } else if (box.type === 'ilst') {
       list = box;
     } else {
@@ -292,7 +326,7 @@ async function scanMetadata(
     }
     if (
       !named &&
-      (item.type === 'covr' || !(await hasLocationText(reader, item)))
+      (item.type === 'covr' || !(await hasLocationText(reader, item, out)))
     ) {
       continue;
     }
@@ -300,7 +334,7 @@ async function scanMetadata(
       if (value.end - value.body <= 8) continue;
       const isText =
         (uint32(await reader.read(value.body, 4), 0) & 0xffffff) === 1;
-      out.push({
+      out.patches.push({
         start: value.body + 8,
         end: value.end,
         fill: isText ? 0x20 : 0
@@ -309,13 +343,13 @@ async function scanMetadata(
     if (!named) continue;
     if (key) {
       const length = key.end - key.start;
-      out.push({
+      out.patches.push({
         start: key.start,
         end: key.end,
         text: 'removed'.slice(0, length).padEnd(length, '.')
       });
     } else if (!custom) {
-      out.push(asPadding(item));
+      out.patches.push(asPadding(item));
     }
   }
 }
@@ -323,7 +357,7 @@ async function scanMetadata(
 async function scanTrack(
   reader: Mp4Reader,
   track: Mp4Box,
-  out: BytePatch[],
+  out: Findings,
   tracks: TrackSamples
 ) {
   let media: Mp4Box | null = null;
@@ -376,25 +410,36 @@ async function blankTimedPlaces(
   reader: Mp4Reader,
   tracks: TrackSamples,
   mediaData: ByteRange[],
-  out: BytePatch[]
+  out: Findings
 ) {
-  const places: ByteRange[] = [];
+  const places: BytePatch[] = [];
   for (const tables of tracks.places) {
-    for (const range of await sampleRanges(reader, tables)) {
-      const home = lastStartingBy(mediaData, range.start);
-      if (!home || range.end > home.end) throw new Error('outside_media_data');
-      places.push(range);
-      if (places.length > MAX_TIMED_CHUNKS) throw new Error('track_too_long');
-    }
+    await eachSampleRange(reader, tables, (start, end) => {
+      const home = lastStartingBy(mediaData, start);
+      if (!home || end > home.end) throw new Error('outside_media_data');
+      places.push({ start, end, fill: 0 });
+      if (places.length > MAX_PATCHES) throw new Error('too_many_pieces');
+    });
   }
-  const blanks = mergePatches(places.map((range) => ({ ...range, fill: 0 })));
+  const blanks = mergePatches(places);
+  checkPatchCount(blanks);
   for (const tables of tracks.media) {
-    for (const { start, end } of await sampleRanges(reader, tables)) {
+    await eachSampleRange(reader, tables, (start, end) => {
       const near = lastStartingBy(blanks, end - 1);
       if (near && near.end > start) throw new Error('shared_samples');
+    });
+  }
+  for (const blank of blanks) out.patches.push(blank);
+}
+
+// patches: sorted. Each becomes a piece of its own in the upload part it is in.
+function checkPatchCount(patches: BytePatch[]) {
+  if (patches.length > MAX_PATCHES) throw new Error('too_many_pieces');
+  for (let i = MAX_NEARBY_PATCHES; i < patches.length; i++) {
+    if (patches[i].start - patches[i - MAX_NEARBY_PATCHES].start < NEARBY_BYTES) {
+      throw new Error('too_many_pieces');
     }
   }
-  for (const blank of blanks) out.push(blank);
 }
 
 // ranges: sorted, not overlapping.
@@ -409,9 +454,13 @@ function lastStartingBy<T extends ByteRange>(ranges: T[], offset: number) {
   return ranges[low - 1];
 }
 
-// Where a track's samples are, one range per chunk. Throws unless its tables
-// are whole and agree with each other.
-async function sampleRanges(reader: Mp4Reader, tables: Map<string, Mp4Box>) {
+// Visits where a track's samples are, one range per chunk. Throws unless its
+// tables are whole and agree with each other.
+async function eachSampleRange(
+  reader: Mp4Reader,
+  tables: Map<string, Mp4Box>,
+  visit: (start: number, end: number) => void
+) {
   const sizes = tables.get('stsz');
   const layout = tables.get('stsc');
   const chunks = tables.get('stco') || tables.get('co64');
@@ -426,8 +475,7 @@ async function sampleRanges(reader: Mp4Reader, tables: Map<string, Mp4Box>) {
   const wide = chunks.type === 'co64' ? 8 : 4;
   const chunkCount = await entryCount(reader, chunks, 4);
   const offsets = await tableBytes(reader, chunks, 8, chunkCount * wide);
-  const ranges: ByteRange[] = [];
-  if (!sampleCount) return ranges;
+  if (!sampleCount) return;
   if (!runCount || uint32(runs, 0) !== 1) throw new Error('bad_track');
   let sample = 0;
   let run = 0;
@@ -453,10 +501,9 @@ async function sampleRanges(reader: Mp4Reader, tables: Map<string, Mp4Box>) {
     }
     sample += count;
     if (end > reader.size) throw new Error('bad_track');
-    if (end > start) ranges.push({ start, end });
+    if (end > start) visit(start, end);
   }
   if (sample !== sampleCount) throw new Error('bad_track');
-  return ranges;
 }
 
 async function entryCount(reader: Mp4Reader, box: Mp4Box, at: number) {
@@ -476,12 +523,20 @@ async function tableBytes(
   return reader.read(box.body + at, length);
 }
 
-async function hasLocationText(reader: Mp4Reader, box: Mp4Box) {
+async function hasLocationText(
+  reader: Mp4Reader,
+  box: Mp4Box,
+  out: Findings
+) {
   await reader.breathe();
   const text = latin1(
     await reader.read(box.body, Math.min(MAX_TEXT_BYTES, box.end - box.body))
   );
-  return ISO6709.test(text) || XMP_LOCATION.test(text) || NMEA.test(text);
+  if (ISO6709.test(text) || XMP_LOCATION.test(text) || NMEA.test(text)) {
+    return true;
+  }
+  if (box.end - box.body > MAX_TEXT_BYTES) out.unread = true;
+  return false;
 }
 
 // Renames a box to 'free', the standard "ignore this space" marker.
