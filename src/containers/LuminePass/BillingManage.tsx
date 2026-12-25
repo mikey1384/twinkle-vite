@@ -296,8 +296,10 @@ export default function BillingManage({
         setSubs(null);
       }
       setError(
-        err?.code === 'academy_visits' && lang === 'ko'
-          ? '자녀가 트윈클 어학원에 다니는 것으로 보입니다. 재원생에게는 멤버십이 무료로 제공되므로 결제하지 않았습니다. 지점에 학기 코드를 문의해 주세요. 이미 퇴원하셨다면 마지막 수업 약 두 달 뒤부터 가입하실 수 있습니다.'
+        err?.code === 'academy_waiting'
+          ? `${t.branchWaitingTitle}. ${t.branchWaitingBody}`
+          : err?.code === 'academy_visits' && lang === 'ko'
+          ? '자녀가 트윈클 어학원에 다니는 것으로 보입니다. 재원생에게는 멤버십이 무료로 제공되므로 결제하지 않았습니다. 다니는 지점을 알려 주시면 확인해 드리겠습니다. 이미 퇴원하셨다면 마지막 수업 약 두 달 뒤부터 가입하실 수 있습니다.'
           : err?.message || 'Could not start USD Stripe Checkout.'
       );
     } finally {
@@ -372,7 +374,7 @@ export default function BillingManage({
                       <article key={sub.id} className="lp-sub-card">
                         <div className="lp-sub-top">
                           <div>
-                            <strong>Lumine Builder Pass · {sub.childUsername}</strong>
+                            <strong>{t.brand} · {sub.childUsername}</strong>
                             <div style={{ fontSize: '1rem', color: 'var(--lp-muted)' }}>
                               {t.tierLabels[sub.priceTier] || sub.priceTier} · $
                               {(sub.amountCents / 100).toFixed(2)} USD /{' '}

@@ -551,6 +551,21 @@
   gap: 6px;
 }
 
+.lp-question {
+  font-size: 15.5px;
+  color: var(--lp-ink);
+}
+
+.lp-seg-answer {
+  align-self: flex-start;
+}
+
+.lp-seg-answer button {
+  min-width: 84px;
+  height: 40px;
+  font-size: 15px;
+}
+
 .lp-field label {
   font-size: 13.5px;
   font-weight: 700;
@@ -1898,6 +1913,12 @@
   .lp-shell,
   .lp-shell-narrow {
     padding: 0 16px;
+  }
+
+  /* .lp-section sets its own padding, which would drop the sides */
+  .lp-shell-narrow.lp-section {
+    padding-left: 16px;
+    padding-right: 16px;
   }
 
   .lp-header-inner {

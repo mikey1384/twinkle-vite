@@ -120,7 +120,7 @@ export const PARENT_COPY = {
     signInSentHint:
       '링크는 30분 동안 한 번 사용하실 수 있습니다. 메일이 보이지 않으면 스팸함을 확인해 주세요.',
     signInBack: '다른 이메일로 다시 받기',
-    signInOfferCta: 'Lumine Builder Pass 알아보기',
+    signInOfferCta: '트윈클닷컴 가족 멤버십 알아보기',
 
     ownerBarTitle: '관리자 미리보기',
     ownerBarSub: '자녀 지정 (Parent Mode)',
@@ -417,7 +417,7 @@ export const PARENT_COPY = {
     signInSentHint:
       'Your one-time link is valid for 30 minutes. Check spam if it does not arrive shortly.',
     signInBack: 'Use a different email',
-    signInOfferCta: 'Explore Lumine Builder Pass',
+    signInOfferCta: 'Explore the Twinkle Family Membership',
 
     ownerBarTitle: 'Owner preview',
     ownerBarSub: 'Designate child (Parent Mode)',

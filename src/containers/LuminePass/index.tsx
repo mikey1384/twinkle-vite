@@ -17,6 +17,7 @@ import {
 } from './copy';
 import PassBetaBar, { type OriginPreviewMode } from './PassBetaBar';
 import PassFooter from './PassFooter';
+import HagwonQuestion, { type HagwonAnswer } from './HagwonQuestion';
 import CreatorHandoff from './CreatorHandoff';
 import ChargeNotice from './ChargeNotice';
 import PassHeader from './PassHeader';
@@ -71,6 +72,7 @@ interface OfferResponse {
     tier: string;
     isGrandfathered: boolean;
     enrolled: boolean;
+    branchWaiting: boolean;
     hasPlanEntitlement: boolean;
     canSelfCheckout: boolean;
     purchaserReason: string;
@@ -122,6 +124,7 @@ export default function LuminePass({
   const [offer, setOffer] = useState<OfferResponse | null>(null);
   const [loadingOffer, setLoadingOffer] = useState(false);
   const [parentEmail, setParentEmail] = useState('');
+  const [hagwonBranch, setHagwonBranch] = useState<HagwonAnswer>(undefined);
   const [consentChecked, setConsentChecked] = useState(false);
   const [checkoutConsentChecked, setCheckoutConsentChecked] = useState(false);
   const [withdrawalChecked, setWithdrawalChecked] = useState(false);
@@ -171,7 +174,7 @@ export default function LuminePass({
         }
       }
     } catch (err: any) {
-      if (seq === offerSeq.current) setError(err?.message || 'Could not load Builder Pass details.');
+      if (seq === offerSeq.current) setError(err?.message || 'Could not load the membership details.');
     } finally {
       if (seq === offerSeq.current) setLoadingOffer(false);
     }
@@ -181,6 +184,7 @@ export default function LuminePass({
     setOffer(null);
     setParentEmail('');
     setError('');
+    setHagwonBranch(undefined);
     setConsentChecked(false);
     setCheckoutConsentChecked(false);
     setWithdrawalChecked(false);
@@ -206,7 +210,7 @@ export default function LuminePass({
 
   async function handleSelfTrial(e: React.FormEvent) {
     e.preventDefault();
-    if (submitting) return;
+    if (submitting || hagwonBranch === undefined || hagwonBranch === '') return;
     setError('');
     setTrialMessage('');
     setSubmitting(true);
@@ -215,11 +219,14 @@ export default function LuminePass({
         payerEmail: parentEmail.trim(),
         lang,
         priceTier: selectedTier,
+        hagwonBranch,
         consentAccepted: consentChecked,
         consentCheckboxText: t.consentCheckbox,
         simulateLoggedOut: gate.simulateLoggedOut
       });
-      if (res?.subscription) {
+      if (res?.branchWaiting) {
+        await refreshOffer();
+      } else if (res?.subscription) {
         if (res.idempotent === false) trackEvent('pass_trial_start', {tier: res.subscription.priceTier, audience: gate.audience});
         setTrialMessage(t.parentTrialStartedTitle);
         await refreshOffer();
@@ -267,6 +274,8 @@ export default function LuminePass({
   const activeSub = viewer?.subscription || null;
   const creator = viewer && (viewer.enrolled || !viewer.canSelfCheckout) ? viewer : null;
   const enrolled = Boolean(viewer?.enrolled);
+  const branchWaiting = Boolean(viewer?.branchWaiting);
+  const namesBranch = typeof hagwonBranch === 'string';
   const isPaidActive =
     activeSub?.status === 'active' || activeSub?.status === 'past_due' || activeSub?.paymentScheduled;
   const isAlreadyActive =
@@ -383,7 +392,7 @@ export default function LuminePass({
                 className="lp-btn-secondary"
                 onClick={() => navigate(`/term-pass?lang=${lang}`)}
               >
-                {t.academyWallTermCta}
+                {t.academyWallBranchCta}
               </button>
             </div>
           </div>
@@ -398,6 +407,7 @@ export default function LuminePass({
             <CreatorHandoff
               key={creator.userId}
               enrolled={creator.enrolled}
+              branchWaiting={branchWaiting}
               returning={creator.priorTrialUsed || isAlreadyActive}
               audience={audience}
               lang={lang}
@@ -769,11 +779,11 @@ export default function LuminePass({
               <div className="lp-card">
                 <span className="lp-eyebrow">{t.trialEyebrow}</span>
                 <h2 className="lp-h2 lp-h2-card">
-                  {viewer && (viewer.priorTrialUsed || isAlreadyActive)
+                  {viewer && (viewer.priorTrialUsed || isAlreadyActive || branchWaiting)
                     ? t.trialBoxUnavailableTitle
                     : t.trialBoxTitle}
                 </h2>
-                <p className="lp-lead">
+                {!branchWaiting ? <p className="lp-lead">
                   {!viewer
                     ? t.trialBoxLoggedOutLead
                     : isAlreadyActive
@@ -781,14 +791,21 @@ export default function LuminePass({
                       : viewer.priorTrialUsed
                         ? t.trialBoxPriorUsedLead
                         : t.trialBoxAdultLead}
-                </p>
+                </p> : null}
 
                 {error ? <div className="lp-banner lp-banner-error">{error}</div> : null}
                 {trialMessage ? <div className="lp-banner">{trialMessage}</div> : null}
 
-                {viewer && viewer.canSelfCheckout ? (
+                {branchWaiting ? (
+                  <div className="lp-banner" role="status">
+                    <strong>{t.branchWaitingTitle}</strong>
+                    <div>{t.branchWaitingBody}</div>
+                  </div>
+                ) : viewer && viewer.canSelfCheckout ? (
                   !viewer.priorTrialUsed && !isAlreadyActive ? (
                     <form className="lp-form-grid" onSubmit={handleSelfTrial}>
+                      <HagwonQuestion forSelf lang={lang} value={hagwonBranch} onChange={setHagwonBranch} />
+                      {!namesBranch ? <>
                       <div className="lp-field">
                         <label htmlFor="lp-self-email">{t.labelSelfEmail}</label>
                         <input
@@ -809,13 +826,14 @@ export default function LuminePass({
                         />
                         <span>{t.consentCheckbox}</span>
                       </label>
+                      </> : null}
                       <div>
                         <button
                           type="submit"
                           className="lp-btn-primary"
-                          disabled={submitting || !consentChecked || !parentEmail.trim()}
+                          disabled={submitting || (namesBranch ? !hagwonBranch : hagwonBranch !== null || !consentChecked || !parentEmail.trim())}
                         >
-                          {submitting ? t.btnSending : t.btnStartSelfTrial}
+                          {submitting ? t.btnSending : namesBranch ? t.branchSend : t.btnStartSelfTrial}
                         </button>
                       </div>
                     </form>
@@ -850,7 +868,9 @@ export default function LuminePass({
                 )}
               </div>
 
-              {viewer && viewer.canSelfCheckout && !isPaidActive ? (
+              {/* anyone who had a trial was asked about the hagwon then */}
+              {viewer && viewer.canSelfCheckout && !isPaidActive && !branchWaiting &&
+              (viewer.priorTrialUsed || isAlreadyActive || hagwonBranch === null) ? (
                 <div className="lp-card" ref={checkoutBoxRef} id="usd-checkout">
                   <h2 className="lp-h2 lp-h2-card">{t.checkoutCardTitle}</h2>
                   <p className="lp-lead">{t.checkoutCardLead}</p>

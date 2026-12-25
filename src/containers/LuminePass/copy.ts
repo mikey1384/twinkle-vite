@@ -1,6 +1,6 @@
 // Copy & regulatory disclosures for the Twinkle Family Membership pages
-// (Lumine Family Membership offer, zero-card 14-day free trial, parent consent,
-// billing management, and the free Twinkle Academy term pass).
+// (offer, zero-card 14-day free trial, parent consent, billing management, and
+// the page where hagwon families name their branch).
 //
 // Guardrails enforced across every string:
 // - Plain parent language only: no internal limits, model names, unit counts or
@@ -9,6 +9,8 @@
 // - Korean parent copy uses 트윈클닷컴 for the community and the official academy
 //   name 트윈클 어학원 (no other academy name, ever).
 // - The trial collects no card and never auto-charges.
+// - The plan is "Twinkle Family Membership" on every screen. The legal footer,
+//   the Arena exclusion and the seller's emails still say Lumine: legal text.
 // - The consent / withdrawal checkbox texts are legal records sent to the server
 //   verbatim (Korean Civil Act Art. 5, PIPA cross-border notice, E-Commerce Act
 //   Art. 17). Change them only with a deliberate legal review.
@@ -46,16 +48,15 @@ const COPYRIGHT_YEAR = new Date().getFullYear();
 
 export const PASS_COPY = {
   ko: {
-    brand: 'Lumine 가족 멤버십',
+    brand: '트윈클닷컴 가족 멤버십',
     brandSub: '가족 멤버십',
-    termBrandSub: '어학원 학기 패스',
+    branchBrandSub: '트윈클 어학원',
     navOffer: '멤버십 안내',
     navPlans: '멤버십 안내',
     navIncluded: '포함 내용',
     navFaq: '자주 묻는 질문',
     navShowcase: '아이들의 작품',
     navManage: '멤버십 관리',
-    navTermPass: '어학원 학기 패스',
     tierLabels: {
       founding_50: '첫 50가정 월간',
       standard: '월간',
@@ -79,7 +80,7 @@ export const PASS_COPY = {
       refunded: '환불 완료'
     } as Record<string, string>,
     manageEyebrow: '부모님 전용',
-    termEyebrow: '무료 · 결제 정보 불필요',
+    branchEyebrow: '무료 · 결제 정보 불필요',
     heroEyebrow: '트윈클닷컴 가족 멤버십',
     heroTitleParts: [
       { text: '아이가 ' },
@@ -115,9 +116,9 @@ export const PASS_COPY = {
     academyWallEyebrow: '트윈클 어학원 안내',
     academyWallTitle: '가족 멤버십은 twinkle.network에서 안내해 드립니다.',
     academyWallBody:
-      '트윈클 어학원 재원생은 twin-kle.com에서 무료 학기 패스로 계속 이용하실 수 있습니다. 졸업생 가정과 개별 가입 가정을 위한 Lumine 가족 멤버십과 14일 무료 체험은 twinkle.network에서 확인해 주세요.',
+      '트윈클 어학원 재원생은 twin-kle.com에서 무료로 계속 이용하실 수 있습니다. 졸업생 가정과 개별 가입 가정을 위한 트윈클닷컴 가족 멤버십과 14일 무료 체험은 twinkle.network에서 확인해 주세요.',
     academyWallCta: 'twinkle.network에서 멤버십 보기',
-    academyWallTermCta: '어학원 학기 코드 입력하기',
+    academyWallBranchCta: '다니는 지점 알려 주기',
     grandfatheredNote:
       '기존 트윈클닷컴 회원 계정의 무료 이용 혜택은 그대로 유지됩니다. 가족 멤버십은 원하시는 가정만 선택하시면 됩니다.',
     activePassBannerTitle: (status: string) =>
@@ -140,10 +141,10 @@ export const PASS_COPY = {
     academyPlanFree: '재원 시 무료',
     academyPlanDesc:
       '현재 트윈클 어학원에 재원 중이신가요? 트윈클닷컴 커뮤니티와 부모님 홈이 포함되어 있어 별도의 구독이 필요하지 않습니다.',
-    academyPlanCta: '어학원 학기 코드 입력하기',
+    academyPlanCta: '다니는 지점 알려 주기',
     academyPlanFoot:
-      '캠퍼스에서 받은 학기 코드를 한 번만 입력하시면 됩니다. 결제하실 것도, 카드도 필요하지 않습니다.',
-    memberPlanTitle: 'Lumine 가족 멤버십',
+      '지점을 알려 주시면 저희가 확인해 드립니다. 결제도 카드도 필요하지 않습니다.',
+    memberPlanTitle: '트윈클닷컴 가족 멤버십',
     memberPlanWho: '졸업생 가정 및 개별 가입 가정',
     memberPlanDesc:
       '졸업 후에도 자녀의 또래 커뮤니티, 창작 스튜디오, 맞춤 .app/.com 도메인, 부모님 홈, 주간 소식을 계속 이용하실 수 있습니다. 세계 어디에서나 가입하실 수도 있습니다.',
@@ -205,7 +206,7 @@ export const PASS_COPY = {
       },
       {
         q: '어학원과 멤버십 사이를 옮기면 어떻게 되나요?',
-        a: '아이가 느끼는 변화는 없습니다. 트윈클 어학원에 재원하는 동안에는 모든 것이 포함됩니다. 졸업 후에, 또는 다른 이유로 그만두시더라도 Lumine 가족 멤버십으로 계속 이용하실 수 있습니다. 계정, 친구, 게임, 도메인 모두 그대로입니다.'
+        a: '아이가 느끼는 변화는 없습니다. 트윈클 어학원에 재원하는 동안에는 모든 것이 포함됩니다. 졸업 후에, 또는 다른 이유로 그만두시더라도 트윈클닷컴 가족 멤버십으로 계속 이용하실 수 있습니다. 계정, 친구, 게임, 도메인 모두 그대로입니다.'
       },
       {
         q: '결제는 어떻게 되나요? 언제든지 해지할 수 있나요?',
@@ -349,34 +350,41 @@ export const PASS_COPY = {
     manageNoSubs: '이 이메일로 등록된 가족 멤버십 내역이 없습니다.',
     manageDomainLink: '구매한 맞춤 도메인 관리',
     manageSignOut: '로그아웃',
-    // Term Pass Page
-    termTitle: '트윈클 어학원 재원생 무료 학기 패스',
-    termSub:
-      '현재 트윈클 어학원에 재원 중인 학생은 학기 코드를 입력해 무료로 이용하실 수 있습니다. 결제 정보나 실명·전화번호는 전혀 필요하지 않습니다.',
-    termSignInPrompt: '학기 코드를 등록하려면 먼저 자녀의 트윈클닷컴 계정으로 로그인해 주세요.',
-    termCodeLabel: '캠퍼스 학기 코드',
-    termCodePlaceholder: '예: DAECHI-2027Q1',
-    termSubmitBtn: '무료 학기 패스 등록하기',
-    termActiveTitle: '재원생 무료 학기 패스 적용 중',
-    termGrandfatheredTitle: '기존 트윈클닷컴 회원 무료 혜택 적용 중',
-    termNoPaymentFooter:
-      '트윈클 어학원 재원생 학기 패스는 무료이며, 유료 결제나 자동 전환이 전혀 발생하지 않습니다.',
+    // Hagwon question and the "tell us your branch" page
+    hagwonQuestion: '자녀가 트윈클 어학원에 다니고 있나요?',
+    hagwonQuestionSelf: '트윈클 어학원에 다니고 계신가요?',
+    hagwonYes: '네',
+    hagwonNo: '아니요',
+    branchLabel: '지점',
+    branchPick: '지점을 선택해 주세요',
+    branchesFailed: '지점 목록을 불러오지 못했습니다.',
+    branchesRetry: '다시 시도',
+    branchSend: '지점 알려 주기',
+    branchWaitingTitle: '지점에 확인하고 있습니다',
+    branchWaitingBody:
+      '재원생은 트윈클닷컴을 무료로 이용합니다. 확인이 끝날 때까지 체험이나 결제는 시작되지 않습니다.',
+    branchTitle: '다니는 지점을 알려 주세요',
+    branchSub:
+      '현재 트윈클 어학원에 다니는 학생은 무료입니다. 지점을 알려 주시면 저희가 확인해 드립니다.',
+    branchSignInPrompt: '먼저 자녀의 트윈클닷컴 계정으로 로그인해 주세요.',
+    branchConfirmed: (name: string) => `${name} · 재원생으로 확인되었습니다`,
+    branchSaveFailed: '저장하지 못했습니다. 다시 시도해 주세요.',
+    branchNoPaymentFooter: '재원생은 무료이며, 유료 결제로 자동 전환되지 않습니다.',
     footerSeller:
       '판매자: Stage5 Tools LLC · 대표 Jong Uk Lee · 30 N Gould St, Sheridan, WY 82801, USA · 문의 support@twinkle.network',
     footerLegal:
       'Lumine 가족 멤버십(Lumine Builder Pass)은 Stage5 Tools LLC가 독립적으로 제공하는 AI 창작 소프트웨어 구독이며, 트윈클 어학원 및 아레나 시험 대비와는 법적·상업적으로 분리되어 있습니다. 만 19세 미만은 법정대리인 동의가 필요하며(민법 제5조), 유료 결제 후 7일 이내 청약철회가 가능합니다(미사용 시, 도메인 등록 실비 제외 · 전자상거래법 제17조). Lumine의 결과물은 AI 보조 소프트웨어로 생성됩니다(AI 기본법 안내).'
   },
   en: {
-    brand: 'Family Membership',
+    brand: 'Twinkle Family Membership',
     brandSub: 'Family Membership',
-    termBrandSub: 'Academy Term Pass',
+    branchBrandSub: 'Twinkle Academy',
     navOffer: 'Membership',
     navPlans: 'Plans',
     navIncluded: 'What’s included',
     navFaq: 'Questions',
     navShowcase: 'What kids made',
     navManage: 'Manage membership',
-    navTermPass: 'Academy Term Pass',
     tierLabels: {
       founding_50: 'First 50 Families · Monthly',
       standard: 'Monthly',
@@ -400,7 +408,7 @@ export const PASS_COPY = {
       refunded: 'Refunded'
     } as Record<string, string>,
     manageEyebrow: 'For parents',
-    termEyebrow: 'Free · No payment details',
+    branchEyebrow: 'Free · No payment details',
     heroEyebrow: 'Twinkle Family Membership',
     heroTitleParts: [
       { text: 'A safe place where kids build ' },
@@ -436,9 +444,9 @@ export const PASS_COPY = {
     academyWallEyebrow: 'Twinkle Academy',
     academyWallTitle: 'The Family Membership lives on twinkle.network.',
     academyWallBody:
-      'Students enrolled at Twinkle Academy keep free access on twin-kle.com with a term pass. Graduated and independent families can find the Lumine Family Membership and its 14-day free trial on twinkle.network.',
+      'Students enrolled at Twinkle Academy keep free access on twin-kle.com. Graduated and independent families can find the Twinkle Family Membership and its 14-day free trial on twinkle.network.',
     academyWallCta: 'See the membership on twinkle.network',
-    academyWallTermCta: 'Enter Academy Term Code',
+    academyWallBranchCta: 'Tell us your branch',
     grandfatheredNote:
       'Existing Twinkle accounts keep their free access. The Family Membership is entirely optional.',
     activePassBannerTitle: (status: string) =>
@@ -461,10 +469,10 @@ export const PASS_COPY = {
     academyPlanFree: 'Free with enrollment',
     academyPlanDesc:
       'Currently enrolled at Twinkle Academy? Your family’s Twinkle community and Parent Home are included — no separate subscription needed.',
-    academyPlanCta: 'Enter your Academy term code',
+    academyPlanCta: 'Tell us your branch',
     academyPlanFoot:
-      'Enter the term code from your campus once. Nothing to pay, no card needed.',
-    memberPlanTitle: 'Lumine Family Membership',
+      'Tell us the branch and we’ll confirm it. Nothing to pay, no card needed.',
+    memberPlanTitle: 'Twinkle Family Membership',
     memberPlanWho: 'For alumni & independent families',
     memberPlanDesc:
       'Keep your child’s peer community, creation studio, custom .app/.com domain, Parent Home, and Weekly Notes after graduation — or join from anywhere in the world.',
@@ -528,7 +536,7 @@ export const PASS_COPY = {
       },
       {
         q: 'We’re switching between the Academy and membership. What happens?',
-        a: 'Nothing your child would notice. While enrolled at Twinkle Academy, everything is included. After graduation — or if you leave for any reason — you can continue with the Lumine Family Membership. Same account, same friends, same games, same domain.'
+        a: 'Nothing your child would notice. While enrolled at Twinkle Academy, everything is included. After graduation — or if you leave for any reason — you can continue with the Twinkle Family Membership. Same account, same friends, same games, same domain.'
       },
       {
         q: 'How is it billed, and can I cancel anytime?',
@@ -675,18 +683,26 @@ export const PASS_COPY = {
     manageNoSubs: 'No Family Membership found for this email.',
     manageDomainLink: 'Manage custom domains',
     manageSignOut: 'Sign out',
-    // Term Pass Page
-    termTitle: 'Free Term Pass for Twinkle Academy students',
-    termSub:
-      'Students currently enrolled at Twinkle Academy keep free access with their campus term code. No payment details or personal information needed.',
-    termSignInPrompt: 'Please sign in to your child’s Twinkle account first to add a term code.',
-    termCodeLabel: 'Campus term code',
-    termCodePlaceholder: 'e.g. DAECHI-2027Q1',
-    termSubmitBtn: 'Activate free term pass',
-    termActiveTitle: 'Academy term pass active',
-    termGrandfatheredTitle: 'Your free Twinkle access is active',
-    termNoPaymentFooter:
-      'Twinkle Academy term passes are free and never turn into a paid subscription.',
+    // Hagwon question and the "tell us your branch" page
+    hagwonQuestion: 'Does your child go to a Twinkle hagwon?',
+    hagwonQuestionSelf: 'Do you go to a Twinkle hagwon?',
+    hagwonYes: 'Yes',
+    hagwonNo: 'No',
+    branchLabel: 'Branch',
+    branchPick: 'Pick a branch',
+    branchesFailed: 'The branch list didn’t load.',
+    branchesRetry: 'Try again',
+    branchSend: 'Tell us your branch',
+    branchWaitingTitle: 'We’re checking with the branch',
+    branchWaitingBody:
+      'Twinkle is free for hagwon students. No trial or payment starts while we check.',
+    branchTitle: 'Tell us your branch',
+    branchSub:
+      'Twinkle is free for current Twinkle Academy students. Tell us which branch and we’ll confirm it.',
+    branchSignInPrompt: 'Please sign in to your child’s Twinkle account first.',
+    branchConfirmed: (name: string) => `${name} · Confirmed as a student`,
+    branchSaveFailed: 'That didn’t save. Please try again.',
+    branchNoPaymentFooter: 'Students stay free. This never turns into a paid plan.',
     footerSeller:
       'Seller: Stage5 Tools LLC · Rep: Jong Uk Lee · 30 N Gould St, Sheridan, WY 82801, USA · support@twinkle.network',
     footerLegal:
