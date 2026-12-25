@@ -1357,7 +1357,15 @@ function MessageBody({
                 suggestion={teamSuggestion}
                 messageId={Number(messageId)}
                 isFounder={canManageMainSuggestion}
-                busy={!!projectChannelChat?.hasActiveLumineRun}
+                viewerUserId={myId}
+                askQueue={projectChannelChat?.askQueue}
+                batteryOffers={projectChannelChat?.state.batteryOffers}
+                asking={projectChannelChat?.actionBusyId === `ask-${messageId}`}
+                running={!!projectChannelChat?.hasActiveLumineRun}
+                testIdPrefix="chat-ask-lumine-btn"
+                onAskLumine={
+                  canAskTeamLumine ? projectChannelChat?.onAskLumine : undefined
+                }
               />
             )}
             {projectChannelChat &&

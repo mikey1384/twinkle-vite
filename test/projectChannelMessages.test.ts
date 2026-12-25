@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { resolveAskQueue } from '../src/components/Build/ProjectChannel/askQueue';
 import {
   buildAskLumineRequest,
+  suggestionReplyState,
   normalizeChannelMessage
 } from '../src/components/Build/ProjectChannel/channelMessages';
 import type { ProjectChannelMessage } from '../src/components/Build/ProjectChannel/types';
@@ -73,7 +75,7 @@ test('project metadata and legacy branch suggestions survive both event formats'
   assert.equal(project?.targetMessage, null);
 });
 
-test('Ask preserves default, built-in and queued CLI targets without copying private review flags', () => {
+test('Ask preserves default, built-in and queued CLI targets without copying a review flag from an older page', () => {
   const ids = { buildId: 1, messageId: 8 };
   assert.deepEqual(buildAskLumineRequest(1, 8), ids);
   assert.deepEqual(
@@ -87,4 +89,31 @@ test('Ask preserves default, built-in and queued CLI targets without copying pri
   const cli = { targetRunner: 'cli' as const, targetAgentId: 7, queueDraft: true };
   const extra = { ...cli, branchReview: true, messageId: 7 };
   assert.deepEqual(buildAskLumineRequest(1, 8, extra), { ...ids, ...cli });
+});
+
+test('a suggestion shows everyone the newest reply, live or as loaded', () => {
+  const card = {
+    rootBuildId: 1,
+    branchBuildId: 2,
+    ownerUserId: 3,
+    contributorUserId: 4,
+    status: 'open' as const
+  };
+  const reply = (id: number, proposalStatus: string, sourceMessageId = 8) =>
+    ({ id, meta: { kind: 'lumine_reply', proposalStatus, sourceMessageId } }) as ProjectChannelMessage;
+  const state = (messages: ProjectChannelMessage[], loaded?: 'working' | 'answered') =>
+    suggestionReplyState(
+      { ...card, ...(loaded ? { lumineReply: loaded } : {}) },
+      8,
+      resolveAskQueue(messages, new Map())
+    );
+  assert.equal(state([]), undefined);
+  assert.equal(state([], 'answered'), 'answered');
+  assert.equal(state([reply(9, 'building')]), 'working');
+  assert.equal(state([reply(9, 'preview_ready')], 'working'), 'answered');
+  // A failed, stopped or unrelated reply leaves it free to ask.
+  assert.equal(state([reply(9, 'failed')], 'working'), undefined);
+  assert.equal(state([reply(9, 'dismissed')]), undefined);
+  assert.equal(state([reply(9, 'building', 7)]), undefined);
+  assert.equal(state([reply(12, 'building'), reply(9, 'failed')]), 'working');
 });

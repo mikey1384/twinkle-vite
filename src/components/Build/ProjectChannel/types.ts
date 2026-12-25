@@ -350,6 +350,8 @@ export interface ProjectChannelMessage {
     ownerUserId: number;
     contributorUserId: number;
     status: 'open' | 'closed' | 'declined';
+    // As loaded; a live reply in the chat is newer (askQueue.replyStatus).
+    lumineReply?: 'working' | 'answered';
   } | null;
   id: number;
   channelId: number;

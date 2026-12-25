@@ -333,7 +333,13 @@ export default function ProjectMessageRow({
             suggestion={message.branchSuggestion}
             messageId={message.id}
             isFounder={isFounder}
-            busy={activeRunState === 'running'}
+            viewerUserId={viewerUserId}
+            askQueue={askQueue}
+            batteryOffers={batteryOffers}
+            asking={actionBusyId === `ask-${message.id}`}
+            running={activeRunState === 'running'}
+            testIdPrefix="ask-lumine-btn"
+            onAskLumine={onAskLumine}
           />
         ) : (
           <>

@@ -9938,8 +9938,7 @@ export default function buildRequestHelpers({
       targetRunner,
       targetAgentId,
       batteryOfferId,
-      queueDraft,
-      branchReview
+      queueDraft
     }: {
       buildId: number;
       messageId: number;
@@ -9947,7 +9946,6 @@ export default function buildRequestHelpers({
       runRequestId?: string;
       targetRunner?: 'builtin' | 'cli';
       queueDraft?: boolean;
-      branchReview?: boolean;
       targetAgentId?: number | null;
       batteryOfferId?: number | null;
     }) {
@@ -9957,7 +9955,6 @@ export default function buildRequestHelpers({
           {
             ...(subchannelId && subchannelId > 0 ? { subchannelId } : {}),
             ...(queueDraft ? { queueDraft } : {}),
-            ...(branchReview ? { branchReview } : {}),
             ...(runRequestId ? { runRequestId } : {}),
             ...(targetRunner ? { targetRunner } : {}),
             ...(targetAgentId ? { targetAgentId } : {}),

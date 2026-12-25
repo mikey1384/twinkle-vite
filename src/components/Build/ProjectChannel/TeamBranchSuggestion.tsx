@@ -1,8 +1,15 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { css } from '@emotion/css';
 import { useNavigate } from 'react-router-dom';
-import { useAppContext, useKeyContext } from '~/contexts';
-import type { ProjectChannelMessage } from './types';
+import AskLumineSplitButton from './AskLumineSplitButton';
+import type { AskQueue } from './askQueue';
+import { suggestionReplyState } from './channelMessages';
+import { projectActionTouchTarget } from './styles';
+import type {
+  AskLumineTargetOptions,
+  ProjectChannelMessage,
+  TeamBatteryOffersViewerPayload
+} from './types';
 
 type Suggestion = NonNullable<ProjectChannelMessage['branchSuggestion']>;
 
@@ -12,24 +19,41 @@ export default function TeamBranchSuggestion({
   suggestion,
   messageId,
   isFounder,
-  busy
+  viewerUserId = 0,
+  askQueue,
+  batteryOffers,
+  asking = false,
+  running = false,
+  testIdPrefix,
+  onAskLumine
 }: {
   suggestion: Suggestion;
   messageId: number;
   isFounder: boolean;
-  busy: boolean;
+  viewerUserId?: number;
+  askQueue?: AskQueue;
+  batteryOffers?: TeamBatteryOffersViewerPayload | null;
+  asking?: boolean;
+  running?: boolean;
+  testIdPrefix?: string;
+  onAskLumine?: (messageId: number, target?: AskLumineTargetOptions) => void;
 }) {
   const { rootBuildId, ownerUserId, branchBuildId, status } = suggestion;
-  const viewer = useKeyContext((v) => v.myState.userId);
-  const ask = useAppContext(
-    (v) => v.requestHelpers.askLumineOnProjectChannelMessage
-  );
   const navigate = useNavigate();
-  const [pending, setPending] = useState(false);
-  const [review, setReview] = useState('');
-  const [error, setError] = useState('');
+  const isOpen = status === 'open';
   const canReview =
-    isFounder && Number(viewer) === Number(ownerUserId) && status === 'open';
+    isFounder && Number(viewerUserId) === Number(ownerUserId) && isOpen;
+  const reply = isOpen
+    ? suggestionReplyState(suggestion, messageId, askQueue)
+    : undefined;
+  const note =
+    reply === 'working'
+      ? 'Lumine is replying in this chat.'
+      : reply === 'answered'
+        ? 'Lumine replied in this chat.'
+        : canReview && onAskLumine
+          ? 'Lumine replies here for the whole team, using AI Energy.'
+          : '';
 
   return (
     <div className={cardClass}>
@@ -42,116 +66,84 @@ export default function TeamBranchSuggestion({
             : ''}
       </strong>
       {canReview && (
-        <>
-          <div>
-            <button
-              type="button"
-              disabled={busy || pending}
-              onClick={reviewBranch}
-            >
-              {pending ? 'Reviewing…' : '✦ Ask Lumine'}
-            </button>
-            <button
-              type="button"
-              onClick={() =>
-                navigate(`/build/${rootBuildId}`, {
-                  state: {
-                    openVersionsPanel: true,
-                    contributionBuildId: branchBuildId
-                  }
-                })
-              }
-            >
-              View changes
-            </button>
-          </div>
-          <small>
-            Built-in Lumine reviews the changes privately for you using AI
-            Energy.
-          </small>
-          {error && <div role="alert">{error}</div>}
-          {review && (
-            <div role="status">
-              <strong>Only you can see this review</strong>
-              <p>{review}</p>
-            </div>
+        <div className={actionsClass}>
+          {onAskLumine && (
+            // Only built-in Lumine takes suggestions, so no helper list here.
+            <AskLumineSplitButton
+              messageId={messageId}
+              batteryOffers={batteryOffers}
+              viewerUserId={viewerUserId}
+              ownerUserId={ownerUserId}
+              busy={asking}
+              requested={Boolean(reply)}
+              disabled={running}
+              testIdPrefix={testIdPrefix}
+              onAskLumine={onAskLumine}
+            />
           )}
-        </>
+          <button
+            type="button"
+            className={viewBtnClass}
+            onClick={() =>
+              navigate(`/build/${rootBuildId}`, {
+                state: {
+                  openVersionsPanel: true,
+                  contributionBuildId: branchBuildId
+                }
+              })
+            }
+          >
+            View changes
+          </button>
+        </div>
+      )}
+      {note && (
+        <small role="status" data-testid={`suggestion-lumine-${messageId}`}>
+          {note}
+        </small>
       )}
     </div>
   );
-
-  async function reviewBranch() {
-    if (!canReview || pending || busy) return;
-    setPending(true);
-    setError('');
-    setReview('');
-    try {
-      const result = await ask({
-        buildId: rootBuildId,
-        messageId,
-        targetRunner: 'builtin',
-        branchReview: true
-      });
-      const reply = result?.branchReview;
-      if (
-        Number(reply?.branchBuildId) !== Number(branchBuildId) ||
-        !reply?.summary?.trim()
-      ) {
-        throw new Error(
-          'Could not review this suggestion. Check the latest changes.'
-        );
-      }
-      setReview(reply.summary);
-    } catch (err: any) {
-      setError(
-        err?.response?.data?.error ||
-          err?.message ||
-          'Could not review this suggestion.'
-      );
-    } finally {
-      setPending(false);
-    }
-  }
 }
 
 const cardClass = css`
   margin-top: 0.5rem;
   padding: 0.8rem 1rem;
-  color: #243566;
-  border: 1px solid #bfd5fa;
-  background: #f3f7ff;
+  color: var(--tw-ink-2, #1e293b);
+  border: 1px solid var(--tw-line, #e2e8f0);
+  background: var(--tw-surface, #ffffff);
   border-radius: 1rem;
   overflow-wrap: anywhere;
-  button {
-    cursor: pointer;
-    border: 1px solid #b8c9e8;
-    border-radius: 0.8rem;
-    padding: 0.5rem 0.9rem;
-    margin: 0.5rem 0.5rem 0.5rem 0;
-    color: #255293;
-    background: white;
-    font-weight: 800;
-    &:first-child {
-      color: white;
-      background: #4654c4;
-    }
-    &:disabled {
-      opacity: 0.55;
-      cursor: wait;
-    }
-  }
   small {
     display: block;
+    margin-top: 0.6rem;
+    color: var(--tw-body, #334155);
+    font-size: 1.2rem;
+    line-height: 1.4;
   }
-  [role] {
-    margin-top: 0.75rem;
-  }
-  [role='alert'] {
-    color: #ab2121;
-  }
-  p {
-    white-space: pre-wrap;
-    margin: 0.5rem 0;
+`;
+
+const actionsClass = css`
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  margin-top: 0.6rem;
+`;
+
+const viewBtnClass = css`
+  ${projectActionTouchTarget};
+  min-height: 30px;
+  padding: 0.35rem 0.9rem;
+  border-radius: 10px;
+  border: 1px solid var(--tw-line-strong, #cbd5e1);
+  background: var(--tw-surface, #ffffff);
+  color: var(--tw-ink-2, #1e293b);
+  font-size: 1.22rem;
+  font-weight: 700;
+  cursor: pointer;
+  @media (hover: hover) and (pointer: fine) {
+    &:hover {
+      background: var(--tw-well-hover, #f1f5f9);
+    }
   }
 `;

@@ -30,16 +30,15 @@ const splitChevronBtnClass = css`
   justify-content: center;
   padding: 0 0.72rem;
   border-radius: 0 10px 10px 0;
-  border: 1px solid #c7d2fe;
-  border-left: 1px solid #c7d2fe;
-  background: #eef2ff;
-  color: #4338ca;
+  border: 1px solid var(--tw-accent-border, #bfdbfe);
+  background: var(--tw-accent-tint, #eaf3fe);
+  color: var(--tw-accent-ink, #418ceb);
   font-size: 1.05rem;
   cursor: pointer;
   transition: background-color 0.12s ease;
   @media (hover: hover) and (pointer: fine) {
     &:hover:not(:disabled) {
-      background: #e0e7ff;
+      background: var(--tw-accent-tint-hover, #dbeafe);
     }
   }
   &:disabled {
@@ -134,6 +133,7 @@ export default function AskLumineSplitButton({
   ownerUserId = 0,
   askQueue,
   busy = false,
+  requested = false,
   disabled = false,
   testIdPrefix = 'ask-lumine-btn',
   onAskLumine
@@ -147,6 +147,8 @@ export default function AskLumineSplitButton({
   ownerUserId?: number;
   askQueue?: import('./askQueue').AskQueue;
   busy?: boolean;
+  // This message already has its one answer, or it is on the way.
+  requested?: boolean;
   disabled?: boolean;
   testIdPrefix?: string;
   onAskLumine: (messageId: number, target?: AskLumineTargetOptions) => void;
@@ -240,18 +242,18 @@ export default function AskLumineSplitButton({
   );
 
   const queueAgent = askQueue?.agent;
-  const alreadyRequested = askQueue?.sourceIds.has(messageId);
+  const alreadyRequested = requested || askQueue?.sourceIds.has(messageId);
   const hasSplit = enabledAgents.length > 0 || payerChoices.length > 0;
   const mainTitle = activeDefaultAgent
     ? `Ask ${activeDefaultAgent.agentName} (@${activeDefaultAgent.ownerUsername}) · ${agentConnectionLabel(activeDefaultAgent)}`
     : 'Ask Built-in Lumine';
 
-  if (!hasSplit || queueAgent) {
+  if (!hasSplit || queueAgent || requested) {
     return (
       <button
         type="button"
         className={askLumineBtnClass}
-        disabled={busy || (queueAgent ? alreadyRequested : disabled)}
+        disabled={busy || requested || (queueAgent ? alreadyRequested : disabled)}
         onClick={() =>
           onAskLumine(
             messageId,
@@ -266,7 +268,7 @@ export default function AskLumineSplitButton({
         <Icon icon="sparkles" />
         {queueAgent
           ? busy ? 'Queuing...' : alreadyRequested ? 'Already requested' : `Queue for ${queueAgent.agentName}`
-          : busy ? 'Asking Lumine...' : 'Ask Lumine'}
+          : busy ? 'Asking Lumine...' : requested ? 'Already requested' : 'Ask Lumine'}
       </button>
     );
   }

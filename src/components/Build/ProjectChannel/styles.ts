@@ -907,9 +907,9 @@ export const askLumineBtnClass = css`
   min-height: 30px;
   padding: 0.35rem 0.9rem;
   border-radius: 10px;
-  border: 1px solid #c7d2fe;
-  background-color: #eef2ff;
-  color: #4338ca;
+  border: 1px solid var(--tw-accent-border, #bfdbfe);
+  background-color: var(--tw-accent-tint, #eaf3fe);
+  color: var(--tw-accent-ink, #418ceb);
   font-size: 1.22rem;
   font-weight: 700;
   cursor: pointer;
@@ -921,8 +921,7 @@ export const askLumineBtnClass = css`
   }
   @media (hover: hover) and (pointer: fine) {
     &:hover:not(:disabled) {
-      background-color: #e0e7ff;
-      border-color: #a5b4fc;
+      background-color: var(--tw-accent-tint-hover, #dbeafe);
     }
   }
 `;
