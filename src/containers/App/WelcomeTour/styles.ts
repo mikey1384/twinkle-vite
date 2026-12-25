@@ -273,10 +273,16 @@ export const closeClass = css`
 `;
 
 // ---- the tour panel --------------------------------------------------------
-// A topic tour darkens the whole screen, site header and phone bar too, but
-// stays below that bar's long-press menu. The panel comes after the spotlight
-// in the page, so it wins at the same level.
+// A topic tour darkens the whole screen, site header and phone bar too. The
+// bar's long-press menu lives inside the header: while it is open the tour goes
+// back under both. The panel comes after the spotlight in the page, so it wins
+// at the same level.
 const TOPIC_Z = Z_INDEX.mobileNav;
+const underPhoneMenu = `
+  body:has([data-long-press-menu]) &[data-topic='true'] {
+    z-index: ${WELCOME_Z};
+  }
+`;
 
 export const tourDockClass = css`
   position: fixed;
@@ -284,6 +290,7 @@ export const tourDockClass = css`
   &[data-topic='true'] {
     z-index: ${TOPIC_Z};
   }
+  ${underPhoneMenu}
   ${overGrammarbles(2)}
   right: 2.4rem;
   bottom: 2.4rem;
@@ -352,6 +359,16 @@ export const tourPanelClass = css`
     margin-top: 0;
     padding: 0.4rem 1rem 0;
     > :not(nav, button, :has(nav)) {
+      /* still there for focus and screen readers */
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      min-height: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+    > :last-child {
       display: none;
     }
   }
@@ -692,6 +709,7 @@ export const spotlightClass = css`
     z-index: ${TOPIC_Z};
     box-shadow: 0 0 0 4px var(--guide), 0 0 2.4rem 0.8rem var(--guide), 0 0 0 9999px rgba(4, 6, 18, 0.76);
   }
+  ${underPhoneMenu}
   transition: top 0.25s ease, left 0.25s ease, width 0.25s ease, height 0.25s ease;
   /* reduced motion: still, placed at once (review 11-26 #9) */
   @media (prefers-reduced-motion: reduce) {

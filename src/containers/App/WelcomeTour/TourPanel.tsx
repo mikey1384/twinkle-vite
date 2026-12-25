@@ -142,10 +142,11 @@ export default function TourPanel({
   }, [line, reduceMotion]);
 
   useEffect(() => {
+    if (!usualPlace) return;
     const onResize = () => setWindowSize(`${window.innerWidth}x${window.innerHeight}`);
     window.addEventListener('resize', onResize);
     return () => window.removeEventListener('resize', onResize);
-  }, []);
+  }, [usualPlace]);
 
   // Try both places before anything is painted: the styles own where they are.
   useLayoutEffect(() => {

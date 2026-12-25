@@ -699,6 +699,7 @@ function Spotlight({
     // the numbers, not the object: it is measured four times a second
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [onPoint, rect?.left, rect?.top, rect?.width, rect?.height, isQuestion]);
+  useLayoutEffect(() => () => onPoint?.(null), [onPoint]);
   useLayoutEffect(() => {
     setRect(null);
     if (!active) return;
@@ -746,11 +747,19 @@ function Spotlight({
       // the page may still be loading: stop only once it has been pointed at
       if (found && !follow && frames > 40) window.clearInterval(timer);
     }, 250);
-    const onMove = () => measure();
+    // once a frame, however many scroll events come
+    let frame = 0;
+    const onMove = () => {
+      frame ||= window.requestAnimationFrame(() => {
+        frame = 0;
+        measure();
+      });
+    };
     window.addEventListener('resize', onMove);
     window.addEventListener('scroll', onMove, true);
     return () => {
       window.clearInterval(timer);
+      window.cancelAnimationFrame(frame);
       window.removeEventListener('resize', onMove);
       window.removeEventListener('scroll', onMove, true);
     };

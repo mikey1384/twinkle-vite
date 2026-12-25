@@ -1866,6 +1866,7 @@ export default function MainNavs({
         <>
           <LongPressMenuBackdrop onDismiss={() => setLongPressMenu(null)} />
           <div
+            data-long-press-menu=""
             className={css`
               position: fixed;
               z-index: 100001;
