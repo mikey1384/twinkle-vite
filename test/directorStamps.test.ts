@@ -1,7 +1,19 @@
 import assert from 'node:assert/strict';
 import { afterEach, test } from 'node:test';
-import { addStampCost, getStampState, parseStamp } from '../src/components/Satchel/directorStamps';
-import { claimForgeRequest, getPendingForgeRequest, resetPendingGrantRequestsForTest, resolveForgeRequest } from '../src/helpers/pendingGrantRequests';
+import React from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import * as directorStamps from '../src/components/Satchel/directorStamps';
+import * as forgeRefinement from '../src/components/Satchel/forgeRefinement';
+import * as itemArt from '../src/components/Satchel/itemArt';
+import { arenaExamPath } from '../src/helpers/arenaActivity';
+import * as distillation from '../src/helpers/aiCardDistillation';
+import * as pending from '../src/helpers/pendingGrantRequests';
+// @ts-ignore shared CommonJS test harness
+import harness from './helpers/chatDialogHarness.cjs';
+
+const { compile, driver, css, nodes, settle } = harness as any;
+const { addStampCost, getStampState, parseStamp } = directorStamps;
+const { claimForgeRequest, getPendingForgeRequest, resetPendingGrantRequestsForTest, resolveForgeRequest } = pending;
 
 afterEach(resetPendingGrantRequestsForTest);
 
@@ -36,4 +48,151 @@ test('a craft whose answer was lost keeps its stamp for the retry', () => {
   assert.equal(retry.stamp, 'sat-math:easy');
   resolveForgeRequest(key);
   assert.equal(getPendingForgeRequest(key), null);
+});
+
+// ---- The stamp shown is the stamp sent ----
+
+const esm = (value: any) => ({ __esModule: true, default: value });
+const emotion = { css, cx: (...names: any[]) => names.filter(Boolean).join(' ') };
+const text = (tree: any) => renderToStaticMarkup(React.createElement(React.Fragment, null, tree)).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+const recipes = ['forge_common', 'forge_rare', 'ingot'].map((slug) => ({
+  slug, name: slug, description: '', category: slug === 'ingot' ? 'catalyst_transmute' : 'black_card',
+  outputType: slug === 'ingot' ? 'satchel_item' : 'word_battle_black_card', outputConfig: { itemSlug: 'x', quality: 'rare' },
+  outputItemMeta: null, ingredientsDetailed: [], craftable: true, blockedReason: null
+}));
+const forgeState = (easy: string, { cores = 5, ...recipe }: any = {}) => ({
+  recipes: recipes.map((entry) => ({ ...entry, ...recipe })), recentJobs: [], satchel: { items: [] }, conqueredWords: [],
+  directorStamps: {
+    cost: { ...core(1, cores), name: 'Boss Lexicon Core', rarity: 'epic', iconKey: 'boss_lexicon_core', visualMeta: null, locked: 0 },
+    directors: [{ ...director(false), looks: { easy: 'his calculator' }, stamps: [{ level: 'easy', state: easy }] }]
+  }
+});
+
+function mountForge(first: any) {
+  const view = driver();
+  const Picker = () => null;
+  const sent: any[] = [];
+  const at = { state: first, lose: false };
+  const react = { ...React, ...view.hooks, useSyncExternalStore: (_: any, get: any) => get() };
+  const Forge = compile('src/components/Satchel/ForgeBench.tsx', {
+    '~/helpers/analytics': { trackEvent: () => {} },
+    react: { ...react, default: react },
+    '@emotion/css': emotion,
+    '~/components/AICard': esm(() => null),
+    '~/components/Icon': esm(() => null),
+    '~/contexts': {
+      useAppContext: (fn: any) => fn({ requestHelpers: { forgeRecipe: async (args: any) => {
+        sent.push(args);
+        if (at.lose) throw { status: 502 };
+        return { card: { id: 1, word: 'owl' } };
+      } } }),
+      useKeyContext: (fn: any) => fn({ myState: { userId: 1 } })
+    },
+    '~/helpers/aiCardDistillation': distillation,
+    '~/helpers/satchelSnapshot': { publishSatchelSnapshot: () => true },
+    '~/helpers/pendingGrantRequests': pending,
+    './itemArt': itemArt,
+    './forgeRefinement': forgeRefinement,
+    './directorStamps': directorStamps,
+    './DirectorStampPicker': esm(Picker)
+  }).default;
+  const render = () => view.render(() => Forge({ forgeState: at.state, onForged: async () => {}, onOpenExam: () => {} }));
+  const picker = () => nodes(render(), (n: any) => n.type === Picker)[0]?.props;
+  const press = async (label: RegExp) => {
+    const [button] = nodes(render(), (n: any) => n.type === 'button' && label.test(text(n)));
+    assert.ok(button && !button.props.disabled, String(label));
+    await button.props.onClick();
+    await settle();
+  };
+  const showsCore = () => /Boss Lexicon Core/.test(text(render()));
+  return { at, sent, render, picker, press, showsCore };
+}
+
+test('a lost craft shows and locks its own stamp until it is settled, also after a remount', async () => {
+  const forge = mountForge(forgeState('ready'));
+  forge.picker().onChange('sat-math:easy');
+  assert.ok(forge.showsCore());
+  forge.at.lose = true;
+  await forge.press(/with Easy Stamp/);
+  // The server had committed it, so the stamp now reads as used.
+  forge.at.state = forgeState('used');
+  for (const bench of [forge, mountForge(forgeState('used'))]) {
+    const { value, disabled, replaying } = bench.picker();
+    assert.deepEqual({ value, disabled, replaying }, { value: 'sat-math:easy', disabled: true, replaying: true });
+    assert.ok(bench.showsCore());
+    bench.picker().onChange('');
+    assert.equal(bench.picker().value, 'sat-math:easy');
+  }
+  forge.at.lose = false;
+  await forge.press(/Retry last craft/);
+  assert.deepEqual(forge.sent.map((args) => args.stamp), ['sat-math:easy', 'sat-math:easy']);
+  assert.equal(forge.sent[1].clientRequestId, forge.sent[0].clientRequestId);
+  assert.equal(forge.picker().value, '');
+  assert.equal(forge.picker().disabled, false);
+});
+
+test('a lost craft without a stamp can’t show one', async () => {
+  const forge = mountForge(forgeState('ready'));
+  forge.at.lose = true;
+  await forge.press(/Forge Rare Black Card/);
+  forge.picker().onChange('sat-math:easy');
+  assert.equal(forge.picker().value, '');
+  assert.equal(forge.showsCore(), false);
+  await forge.press(/Retry last craft/);
+  assert.equal(forge.sent[1].stamp, undefined);
+});
+
+test('a stamp is forgotten after a forge, on other recipes, and once used', async () => {
+  const forge = mountForge(forgeState('ready'));
+  const pick = () => { forge.picker().onChange('sat-math:easy'); assert.equal(forge.picker().value, 'sat-math:easy'); };
+  pick();
+  await forge.press(/forge_rare/);
+  assert.equal(forge.picker().value, 'sat-math:easy', 'kept between Black Cards');
+  await forge.press(/ingot/);
+  assert.equal(forge.picker(), undefined);
+  await forge.press(/forge_common/);
+  assert.equal(forge.picker().value, '');
+  pick();
+  forge.at.state = forgeState('used');
+  assert.equal(forge.picker().value, '');
+  forge.at.state = forgeState('ready');
+  assert.equal(forge.picker().value, '', 'never comes back by itself');
+  pick();
+  await forge.press(/with Easy Stamp/);
+  assert.equal(forge.picker().value, '');
+});
+
+test('the extra core is named even when the recipe is short too', () => {
+  const forge = mountForge(forgeState('ready', { cores: 0, craftable: false, blockedReason: 'Gather more.' }));
+  forge.picker().onChange('sat-math:easy');
+  assert.match(text(forge.render()), /Gather more\. .*With the stamp, you need 1 more Boss Lexicon Core ?\./);
+});
+
+test('a stamp that is only being looked at never looks chosen', () => {
+  const view = driver();
+  const Picker = compile('src/components/Satchel/DirectorStampPicker.tsx', {
+    react: { ...React, ...view.hooks, default: React },
+    '@emotion/css': emotion,
+    '~/helpers/arenaActivity': { arenaExamPath },
+    './directorStamps': directorStamps
+  }).default;
+  const props: any = { value: '', disabled: false, replaying: false, onOpenExam: () => {}, onChange: (stamp: string) => { props.value = stamp; } };
+  let easy = 'locked';
+  const render = () => view.render(() => Picker({ ...props, stamps: forgeState(easy).directorStamps }));
+  const button = (label: RegExp) => nodes(render(), (n: any) => n.type === 'button' && label.test(n.props['aria-label'] || text(n)))[0];
+  button(/The Math Tutor/).props.onClick();
+  assert.equal(button(/Easy/).props['aria-pressed'], false);
+  props.disabled = true;
+  assert.equal(button(/Go to the exam/).props.disabled, true);
+  props.disabled = false;
+  easy = 'ready';
+  assert.equal(props.value, '');
+  for (const label of [/The Math Tutor/, /Easy/]) assert.equal(button(label).props['aria-pressed'], false);
+  assert.doesNotMatch(text(render()), /This adds/);
+  button(/Easy/).props.onClick();
+  assert.equal(props.value, 'sat-math:easy');
+  for (const label of [/The Math Tutor/, /Easy/]) assert.equal(button(label).props['aria-pressed'], true);
+  assert.match(text(render()), /This adds 1 Boss Lexicon Core/);
+  button(/Easy/).props.onClick();
+  assert.equal(props.value, '', 'pressing it again takes it out');
 });

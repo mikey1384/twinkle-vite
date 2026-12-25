@@ -208,15 +208,30 @@ export default function ForgeBench({
   const isBlackCardRecipe =
     selectedRecipe?.outputType === 'word_battle_black_card';
   const { directorStamps } = forgeState;
+  const pendingCraft = selectedRecipe
+    ? getPendingForgeRequest({ userId, recipeSlug: selectedRecipe.slug })
+    : null;
+  // An unresolved craft (outcome unknown): only a same-ID replay is offered
+  // until the server answers.
+  const unresolvedCraft = pendingCraft?.status === 'unresolved';
   const pickedStamp = isBlackCardRecipe
     ? parseStamp(chosenStamp, directorStamps)
     : null;
-  // A stamp used since it was chosen (here or in another tab) drops out.
-  const activeStamp =
+  const pickedStampReady = Boolean(
     pickedStamp &&
-    getStampState(pickedStamp.director, pickedStamp.level) === 'ready'
-      ? pickedStamp
-      : null;
+      getStampState(pickedStamp.director, pickedStamp.level) === 'ready'
+  );
+  // A sent craft keeps the stamp and word it was sent with, even once the
+  // server has marked that stamp used.
+  const activeStampKey = pendingCraft
+    ? pendingCraft.stamp || ''
+    : pickedStampReady
+      ? chosenStamp
+      : '';
+  const activeStamp = isBlackCardRecipe
+    ? parseStamp(activeStampKey, directorStamps)
+    : null;
+  const shownWord = pendingCraft ? pendingCraft.chosenWord || '' : chosenWord;
   const ingredients =
     selectedRecipe && activeStamp && directorStamps
       ? addStampCost(selectedRecipe, directorStamps.cost)
@@ -227,13 +242,13 @@ export default function ForgeBench({
         ?.missing) ||
     0;
   const craftable = Boolean(selectedRecipe?.craftable) && !stampCostMissing;
-  // An unresolved craft for this recipe (outcome unknown): only a same-ID
-  // replay is offered until the server answers.
-  const unresolvedCraft = Boolean(
-    selectedRecipe &&
-      getPendingForgeRequest({ userId, recipeSlug: selectedRecipe.slug })
-        ?.status === 'unresolved'
-  );
+
+  // A choice that was used, or left behind on another kind of recipe, is gone.
+  // It must not come back by itself later.
+  useEffect(() => {
+    if (chosenStamp && !pickedStampReady) setChosenStamp('');
+  }, [chosenStamp, pickedStampReady]);
+
   const qualityKey = String(
     selectedRecipe?.outputConfig?.quality || 'common'
   ).toLowerCase();
@@ -272,7 +287,7 @@ export default function ForgeBench({
         userId,
         recipeSlug: recipe.slug,
         chosenWord: isBlackCardRecipe ? chosenWord : undefined,
-        stamp: activeStamp ? chosenStamp : undefined
+        stamp: activeStampKey || undefined
       });
       const result = await forgeRecipe({
         recipeSlug: recipe.slug,
@@ -281,6 +296,7 @@ export default function ForgeBench({
         stamp: pending.stamp
       });
       resolveForgeRequest({ userId, recipeSlug: recipe.slug });
+      setChosenStamp('');
       const grantedItem = getForgeGrantedItem(result);
       if ((result?.card || grantedItem) && !result?.duplicate) {
         trackEvent('trade_action', { action: 'forge' });
@@ -633,8 +649,9 @@ export default function ForgeBench({
 
             {isBlackCardRecipe && (
               <div className="anvil-note">
-                Forges a genuine Black AI Card with retro Word Battle pixel art
-                inspired directly by the materials you assemble.
+                {activeStamp?.level === 'gold'
+                  ? `Forges a genuine Black AI Card starring ${activeStamp.director.name}, in pixel art inspired by the materials you assemble.`
+                  : 'Forges a genuine Black AI Card with retro Word Battle pixel art inspired directly by the materials you assemble.'}
               </div>
             )}
 
@@ -777,10 +794,14 @@ export default function ForgeBench({
                 </label>
                 <select
                   id="forge-word-select"
-                  value={chosenWord}
+                  value={shownWord}
                   onChange={(e) => setChosenWord(e.target.value)}
-                  disabled={forging}
+                  disabled={forging || Boolean(pendingCraft)}
                 >
+                  {shownWord &&
+                    !eligibleWords.some((w) => w.word === shownWord) && (
+                      <option value={shownWord}>{shownWord}</option>
+                    )}
                   <option value="">
                     {eligibleWords.length > 0
                       ? `Auto-pick conquered word (Lv ${minWordLevel}+)`
@@ -798,8 +819,9 @@ export default function ForgeBench({
             {isBlackCardRecipe && Boolean(directorStamps?.directors.length) && (
               <DirectorStampPicker
                 stamps={directorStamps!}
-                value={activeStamp ? chosenStamp : ''}
-                disabled={forging}
+                value={activeStamp ? activeStampKey : ''}
+                disabled={forging || Boolean(pendingCraft)}
+                replaying={unresolvedCraft && !forging}
                 onChange={setChosenStamp}
                 onOpenExam={onOpenExam}
               />
@@ -825,14 +847,13 @@ export default function ForgeBench({
                 <div className="anvil-hint">{selectedRecipe.blockedReason}</div>
               )}
 
-            {selectedRecipe.craftable &&
-              stampCostMissing > 0 &&
-              !unresolvedCraft && (
-                <div className="anvil-hint">
-                  The stamp needs {stampCostMissing} more{' '}
-                  {directorStamps?.cost.name}.
-                </div>
-              )}
+            {stampCostMissing > 0 && !pendingCraft && (
+              <div className="anvil-hint">
+                With the stamp, you need {stampCostMissing} more{' '}
+                {directorStamps?.cost.name}
+                {stampCostMissing > 1 ? 's' : ''}.
+              </div>
+            )}
 
             <div className="anvil-cta">
               <button

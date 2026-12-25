@@ -14,25 +14,31 @@ export default function DirectorStampPicker({
   stamps,
   value,
   disabled,
+  replaying,
   onChange,
   onOpenExam
 }: {
   stamps: DirectorStamps;
-  // '<exam key>:<level>', or '' for no stamp
+  // The stamp this forge sends: '<exam key>:<level>', or '' for none
   value: string;
   disabled: boolean;
+  // The next press sends an earlier craft again, stamp and all.
+  replaying: boolean;
   onChange: (stamp: string) => void;
   onOpenExam: (path: string) => void;
 }) {
-  // A stamp that isn't ready can be looked at, but never goes in the forge.
+  // Any stamp can be looked at. Only `value` goes in the forge.
   const [viewed, setViewed] = useState('');
-  const shown = parseStamp(value || viewed, stamps);
+  const chosen = parseStamp(value, stamps);
+  const shown = chosen || (replaying ? null : parseStamp(viewed, stamps));
   const state = shown && getStampState(shown.director, shown.level);
 
   function show(director: DirectorStampOption, level: StampLevel) {
     const stamp = `${director.examKey}:${level}`;
     setViewed(stamp);
-    onChange(getStampState(director, level) === 'ready' ? stamp : '');
+    onChange(
+      stamp !== value && getStampState(director, level) === 'ready' ? stamp : ''
+    );
   }
 
   function pickDirector(director: DirectorStampOption) {
@@ -59,7 +65,8 @@ export default function DirectorStampPicker({
               key={director.examKey}
               type="button"
               disabled={disabled}
-              aria-pressed={shown?.director.examKey === director.examKey}
+              aria-expanded={shown?.director.examKey === director.examKey}
+              aria-pressed={chosen?.director.examKey === director.examKey}
               aria-label={`${director.name}, ${status === 'None' ? 'no stamps ready' : status}`}
               className={cx(!director.gold && !ready && 'empty')}
               onClick={() => pickDirector(director)}
@@ -85,13 +92,14 @@ export default function DirectorStampPicker({
                   key={level}
                   type="button"
                   disabled={disabled}
-                  aria-pressed={shown.level === level}
+                  aria-current={shown.level === level}
+                  aria-pressed={chosen?.level === level}
                   className={levelState}
                   onClick={() => show(shown.director, level)}
                 >
                   {label}
                   <small>
-                    {levelState === 'ready' ? 'Ready' : levelState === 'used' ? 'Used' : 'Not earned'}
+                    {levelState === 'ready' ? 'Ready' : levelState === 'used' ? 'Used' : 'Locked'}
                   </small>
                 </button>
               );
@@ -101,9 +109,9 @@ export default function DirectorStampPicker({
             {shown.level === 'gold'
               ? `${shown.director.name} becomes the star of the picture, in place of the word’s monster.`
               : `The word’s monster holds ${shown.director.looks[shown.level]}.`}{' '}
-            {state === 'ready' && `This adds ${stamps.cost.required} ${stamps.cost.name}.`}
+            {chosen && `This adds ${stamps.cost.required} ${stamps.cost.name}.`}
           </p>
-          {state === 'ready' && (
+          {chosen && !replaying && (
             <p>
               {shown.director.gold
                 ? 'You mastered this exam, so your stamps never run out.'
@@ -111,13 +119,16 @@ export default function DirectorStampPicker({
               {shown.level === 'gold' && ' This card can’t be made into an emoji.'}
             </p>
           )}
-          {state === 'used' && (
+          {!chosen && state === 'ready' && (
+            <p>You have this stamp, but this card won’t use it. Press {shown.label} to add it.</p>
+          )}
+          {!chosen && state === 'used' && (
             <p>
-              You already used this stamp, so this card is forged without one.
+              You already used this stamp, so the next card is forged without it.
               Master the exam to use every stamp again.
             </p>
           )}
-          {state === 'locked' && (
+          {!chosen && state === 'locked' && (
             <p>
               {shown.level === 'gold'
                 ? 'Master this exam in the Arena to earn the Gold Stamp. It never runs out.'
@@ -125,6 +136,7 @@ export default function DirectorStampPicker({
               <button
                 type="button"
                 className="ds-link"
+                disabled={disabled}
                 onClick={() => onOpenExam(arenaExamPath(shown.director.examKey))}
               >
                 Go to the exam
@@ -133,8 +145,15 @@ export default function DirectorStampPicker({
             </p>
           )}
         </>
-      ) : (
+      ) : replaying ? null : (
         <p>Dress the monster as an exam director. You earn stamps by beating their exams in the Arena.</p>
+      )}
+      {replaying && (
+        <p>
+          {chosen
+            ? 'Your last craft used this stamp. Retry sends that same craft, so the stamp can’t be changed now.'
+            : 'Your last craft had no stamp. Retry sends that same craft, so a stamp can’t be added now.'}
+        </p>
       )}
     </div>
   );
@@ -188,6 +207,10 @@ const boxCls = css`
     &:hover:not(:disabled) {
       border-color: #94a3b8;
     }
+    &[aria-expanded='true'],
+    &[aria-current='true'] {
+      border-color: #475569;
+    }
     &[aria-pressed='true'] {
       border-color: #2563eb;
       box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.14);
@@ -198,6 +221,16 @@ const boxCls = css`
     }
     &:disabled {
       cursor: not-allowed;
+    }
+  }
+  /* Phones, and the narrower Trade window on them: labels stay inside. */
+  @media (max-width: 400px) {
+    .ds-directors,
+    .ds-levels {
+      gap: 4px;
+    }
+    span {
+      font-size: 11px;
     }
   }
   .ds-link {
