@@ -347,6 +347,14 @@ export const tourPanelClass = css`
   border-radius: 1.6rem;
   box-shadow: 0 1.6rem 4rem rgba(5, 8, 24, 0.45);
   padding: 1.2rem 1.6rem 1.4rem;
+  /* the stops and Skip tour only */
+  [data-slim] & {
+    margin-top: 0;
+    padding: 0.4rem 1rem 0;
+    > :not(nav, button, :has(nav)) {
+      display: none;
+    }
+  }
   animation: ${slideUp} 0.4s cubic-bezier(0.2, 0.8, 0.2, 1) both;
   /* reduced motion: still, placed at once (review 11-26 #9) */
   @media (prefers-reduced-motion: reduce) {
@@ -359,6 +367,9 @@ export const tourPanelClass = css`
 `;
 
 export const tourSpriteClass = css`
+  [data-slim] & {
+    display: none;
+  }
   position: absolute;
   left: 0.8rem;
   bottom: calc(100% - 5.4rem);
@@ -384,6 +395,9 @@ export const tourHeadClass = css`
   /* room for Skip tour in the corner */
   padding-right: 7.6rem;
   min-height: 4.4rem;
+  [data-slim] & {
+    padding-left: 0;
+  }
   @media (max-width: ${mobileMaxWidth}) {
     padding-left: 7rem;
     min-height: 3.6rem;
@@ -509,6 +523,10 @@ export const actionsClass = css`
   flex-wrap: wrap;
   align-items: center;
   gap: 0.8rem;
+  /* Next keeps its corner when the row wraps */
+  > :last-child {
+    margin-left: auto;
+  }
   .spacer {
     flex: 1;
   }

@@ -81,7 +81,7 @@ export default function WelcomeTourHost() {
   const passedStop = useRef(0);
   // they did what the topic tour shows (not just Next and Finish)
   const [topicDone, setTopicDone] = useState(false);
-  const [pointedAt, setPointedAt] = useState<DOMRect | null>(null);
+  const [pointedAt, setPointedAt] = useState<PointedAt | null>(null);
   const [stops, setStops] = useState<WelcomeTourStop[]>([]);
   const [index, setIndex] = useState(0);
   // stops this run has shown (only these get a tick, also at the end)
@@ -668,6 +668,12 @@ function prefersReducedMotion() {
 // A ring around the stop's feature, with the rest of the page dimmed. Waits a
 // moment for the page to draw the element; no ring if it never appears. With
 // reduced motion the page jumps to it instead of scrolling (review 11-26 #9).
+interface PointedAt {
+  box: DOMRect;
+  // a question the page asks on the way to the stop
+  isQuestion: boolean;
+}
+
 function Spotlight({
   target,
   guide,
@@ -683,15 +689,16 @@ function Spotlight({
   follow: boolean;
   pathname: string;
   // where it points now, for the panel to stay clear of
-  onPoint?: (rect: DOMRect | null) => void;
+  onPoint?: (at: PointedAt | null) => void;
 }) {
   const [rect, setRect] = useState<DOMRect | null>(null);
+  const [isQuestion, setIsQuestion] = useState(false);
   // before painting, so the panel never shows in its old place first
   useLayoutEffect(() => {
-    onPoint?.(rect);
+    onPoint?.(rect && { box: rect, isQuestion });
     // the numbers, not the object: it is measured four times a second
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [onPoint, rect?.left, rect?.top, rect?.width, rect?.height]);
+  }, [onPoint, rect?.left, rect?.top, rect?.width, rect?.height, isQuestion]);
   useLayoutEffect(() => {
     setRect(null);
     if (!active) return;
@@ -704,6 +711,7 @@ function Spotlight({
       const pressed = [
         ...document.querySelectorAll<HTMLElement>(`[data-welcome-tour="${target}"], [data-welcome-tour-also="${target}"]`)
       ].find((item) => item.offsetParent !== null && getComputedStyle(item).visibility !== 'hidden');
+      setIsQuestion(!!pressed?.dataset.welcomeTourAlso);
       // lit together with what it belongs to (a monster and its button)
       const el = pressed?.closest<HTMLElement>('[data-welcome-tour-frame]') || pressed;
       if (!el) {

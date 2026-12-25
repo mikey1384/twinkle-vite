@@ -231,9 +231,13 @@ const coveredArea = (a: TourBox, b: TourBox) =>
   Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
 
 // The panel never sits on what it points at: it goes to its other place when
-// that uncovers it. Where neither place is clear (a phone on its side) it stays.
-export function tourPanelMoves(target: TourBox, usual: TourBox, other: TourBox) {
-  return coveredArea(target, other) < coveredArea(target, usual) / 4;
+// that uncovers it. Where neither place is clear (a phone on its side) it
+// stays, but over a question the page asks it is only a slim bar.
+export function tourPanelPlace(target: TourBox, usual: TourBox, other: TourBox, isQuestion: boolean) {
+  const covered = coveredArea(target, usual);
+  if (!covered) return 'usual';
+  if (coveredArea(target, other) < covered / 4) return 'other';
+  return isQuestion ? 'slim' : 'usual';
 }
 
 // The tour data as the panel reads it during a topic tour: its own ending,

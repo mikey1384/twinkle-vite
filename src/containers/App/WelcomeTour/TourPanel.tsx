@@ -6,7 +6,7 @@ import { TourApps, TourArenaExams } from './StopExtras';
 import {
   clampWelcomeStopIndex,
   lumineStopFor,
-  tourPanelMoves,
+  tourPanelPlace,
   type StopMark,
   type WelcomeTourData,
   type WelcomeTourGuide,
@@ -81,7 +81,7 @@ export default function TourPanel({
   finishing: boolean;
   isTopic: boolean;
   // the spotlight's box: the panel stays clear of it
-  pointedAt: DOMRect | null;
+  pointedAt: { box: DOMRect; isQuestion: boolean } | null;
   making: boolean;
   makeError: string;
   // stops this run has shown (only these are ticked at the end)
@@ -111,7 +111,7 @@ export default function TourPanel({
   const [makeOpen, setMakeOpen] = useState(false);
   const stripRef = useRef<HTMLDivElement | null>(null);
   const dockRef = useRef<HTMLDivElement | null>(null);
-  const [moved, setMoved] = useState(false);
+  const [place, setPlace] = useState<ReturnType<typeof tourPanelPlace>>('usual');
   const [windowSize, setWindowSize] = useState('');
   const lineDone = typed >= line.length;
   const usualPlace = stop?.panel;
@@ -150,15 +150,18 @@ export default function TourPanel({
   // Try both places before anything is painted: the styles own where they are.
   useLayoutEffect(() => {
     const dock = dockRef.current;
-    if (!dock || !usualPlace || !otherPlace || !pointedAt) return setMoved(false);
+    if (!dock || !usualPlace || !otherPlace || !pointedAt) return setPlace('usual');
     const shown = dock.getAttribute('data-panel') || '';
-    const boxAt = (place: string) => {
-      dock.setAttribute('data-panel', place);
+    const slim = dock.hasAttribute('data-slim');
+    dock.removeAttribute('data-slim');
+    const boxAt = (panel: string) => {
+      dock.setAttribute('data-panel', panel);
       return dock.getBoundingClientRect();
     };
-    const moves = tourPanelMoves(pointedAt, boxAt(usualPlace), boxAt(otherPlace));
+    const next = tourPanelPlace(pointedAt.box, boxAt(usualPlace), boxAt(otherPlace), pointedAt.isQuestion);
     dock.setAttribute('data-panel', shown);
-    setMoved(moves);
+    if (slim) dock.setAttribute('data-slim', 'true');
+    setPlace(next);
     // again whenever the panel itself may have grown or moved
   }, [pointedAt, usualPlace, otherPlace, besideDock, makeOpen, lineDone, windowSize]);
 
@@ -188,7 +191,8 @@ export default function TourPanel({
       data-welcome-tour-panel=""
       data-topic={isTopic ? 'true' : undefined}
       data-beside-dock={besideDock ? 'true' : undefined}
-      data-panel={moved ? otherPlace : usualPlace}
+      data-panel={place === 'other' ? otherPlace : usualPlace}
+      data-slim={place === 'slim' ? 'true' : undefined}
     >
       <div
         className={tourPanelClass}
