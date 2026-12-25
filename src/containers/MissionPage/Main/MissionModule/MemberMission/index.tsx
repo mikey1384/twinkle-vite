@@ -155,7 +155,7 @@ export default function MemberMission({ mission }: { mission: any }) {
                 onClick={() => toggle(chapter, open)}
               >
                 {type !== 'explore' ? (
-                  <span className={cardTitle} style={{ color: '#d5361f', minWidth: '2.2rem' }}>
+                  <span className={cardTitle} style={{ color: chapter.blocked ? SOFT : '#d5361f', minWidth: '2.2rem' }}>
                     {index + 1}
                   </span>
                 ) : (
@@ -170,7 +170,7 @@ export default function MemberMission({ mission }: { mission: any }) {
                   )
                 )}
                 <span style={{ flex: 1, minWidth: 0 }}>
-                  <span className={cardTitle}>{chapter.title}</span>
+                  <span className={cardTitle} style={chapter.blocked ? { color: SOFT } : undefined}>{chapter.title}</span>
                   <span className={sub}>{line(chapter)}</span>
                 </span>
                 {chapter.key === nextKey && !open ? (

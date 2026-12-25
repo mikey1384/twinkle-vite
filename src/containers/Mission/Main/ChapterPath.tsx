@@ -5,7 +5,7 @@ import { mobileMaxWidth } from '~/constants/css';
 import { addCommasToNumber } from '~/helpers/stringHelpers';
 import { exploreArt } from '~/containers/MissionPage/Main/MissionModule/MemberMission/content';
 import type { MemberMissionState } from '~/containers/MissionPage/Main/MissionModule/MemberMission/api';
-import { LINE, SOFT, SUN, pressable } from './styles';
+import { INK, LINE, SOFT, SUN, pressable } from './styles';
 
 // what this page last showed as done, so a newly finished chapter gets its check once
 const shown: { userId: number; done: string[] } = { userId: 0, done: [] };
@@ -28,14 +28,32 @@ const picture = css`
   &.next {
     outline: 4px solid ${SUN};
   }
-  .check {
+  /* can't be played yet */
+  &.locked img {
+    filter: grayscale(1);
+    opacity: 0.5;
+  }
+  .mark {
     position: absolute;
     right: 0.4rem;
     bottom: 0.4rem;
     font-size: 2.1rem;
-    color: #16a34a;
+    color: ${INK};
     background: #fff;
     border-radius: 50%;
+  }
+  .check {
+    color: #16a34a;
+  }
+  .lock,
+  .play {
+    width: 1.2rem;
+    height: 1.2rem;
+    padding: 0.45rem;
+    box-sizing: content-box;
+  }
+  .lock {
+    color: ${SOFT};
   }
   @keyframes chapterCheck {
     0% {
@@ -62,10 +80,16 @@ const picture = css`
     &.next {
       outline-width: 3px;
     }
-    .check {
+    .mark {
       right: 0.2rem;
       bottom: 0.2rem;
       font-size: 1.8rem;
+    }
+    .lock,
+    .play {
+      width: 1.1rem;
+      height: 1.1rem;
+      padding: 0.35rem;
     }
   }
 `;
@@ -131,6 +155,7 @@ export default function ChapterPath({
       >
         {explore.chapters.map((chapter, number) => {
           const { opens } = chapter;
+          const locked = !!chapter.blocked && !chapter.completed;
           const opensSomething =
             !!opens &&
             !!chapter.feature &&
@@ -159,16 +184,18 @@ export default function ChapterPath({
                 `}`}
               >
                 <span
-                  className={`${picture} ${chapter.key === nextKey ? 'next' : ''} ${woke.includes(chapter.key) ? 'woke' : ''}`}
+                  className={`${picture} ${chapter.key === nextKey ? 'next' : ''} ${woke.includes(chapter.key) ? 'woke' : ''} ${locked ? 'locked' : ''}`}
                 >
                   <img src={exploreArt(chapter.key)} alt="" loading="lazy" />
-                  {chapter.completed && (
-                    <Icon icon="check-circle" className="check" />
-                  )}
+                  <Icon
+                    icon={chapter.completed ? 'check-circle' : locked ? 'lock' : 'play'}
+                    className={`mark ${chapter.completed ? 'check' : locked ? 'lock' : 'play'}`}
+                  />
                 </span>
                 <b
                   className={css`
                     display: block;
+                    color: ${locked ? SOFT : INK};
                     @media (max-width: ${mobileMaxWidth}) {
                       align-self: end;
                     }
@@ -188,6 +215,8 @@ export default function ChapterPath({
                 >
                   {chapter.completed
                     ? 'Done'
+                    : locked
+                      ? 'Locked'
                     : opensSomething
                       ? opens
                       : `${addCommasToNumber(chapter.xp)} XP`}

@@ -129,8 +129,10 @@ export default function FeatureGate({ children }: { children: React.ReactNode })
     setRefused(null);
     navigate('/missions/explore');
   };
-  const why = (title?: string) =>
-    title ? `This opens in Explore Twinkle, in the chapter “${title}”.` : 'This opens in Explore Twinkle.';
+  const why = (title?: string, feature?: string) => {
+    const what = feature === 'people' ? 'Chatting and teaming up with other members' : 'This';
+    return title ? `${what} opens in Explore Twinkle, in the chapter “${title}”.` : `${what} opens in Explore Twinkle.`;
+  };
 
   return (
     <>
@@ -176,7 +178,7 @@ export default function FeatureGate({ children }: { children: React.ReactNode })
             </Button>
           }
         >
-          <p style={{ margin: 0, padding: '1rem 0', fontSize: '1.6rem', lineHeight: 1.6 }}>{why(refused.title || lockedChapters?.[refused.feature])}</p>
+          <p style={{ margin: 0, padding: '1rem 0', fontSize: '1.6rem', lineHeight: 1.6 }}>{why(refused.title || lockedChapters?.[refused.feature], refused.feature)}</p>
         </Modal>
       )}
     </>

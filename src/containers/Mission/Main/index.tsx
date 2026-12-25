@@ -5,7 +5,7 @@ import ErrorBoundary from '~/components/ErrorBoundary';
 import Loading from '~/components/Loading';
 import { mobileMaxWidth } from '~/constants/css';
 import { returnMissionThumb } from '~/constants/defaultValues';
-import { useAppContext, useViewContext } from '~/contexts';
+import { useAppContext, useKeyContext, useViewContext } from '~/contexts';
 import { addCommasToNumber } from '~/helpers/stringHelpers';
 import { checkMultiMissionPassStatus } from '~/helpers/userDataHelpers';
 import { useMissionTitleFont } from '~/helpers/hooks/useMissionTitleFont';
@@ -19,6 +19,14 @@ import NextUp from './NextUp';
 import MissionRow from './MissionRow';
 import MissionStop from './MissionStop';
 import { INK, SOFT, heading } from './styles';
+
+// Missions that use a feature a new member opens in Explore Twinkle first
+const NEEDS: Record<string, string> = {
+  // it asks for a recommendation
+  username: 'posting',
+  'system-prompt': 'companions',
+  lumine: 'lumine'
+};
 
 // the missions this page last showed as done, so a new check lands once
 const seen: { userId: number; done: number[] } = { userId: 0, done: [] };
@@ -50,6 +58,10 @@ export default function Main({
   const loadMemberMission = useAppContext(
     (v) => v.requestHelpers.loadMemberMission
   );
+  const lockedFeatures = useKeyContext((v) => v.myState.lockedFeatures);
+  const lockedChapters = useKeyContext((v) => v.myState.lockedChapters);
+  const isLocked = (mission: any) =>
+    !!userId && !!lockedFeatures?.includes(NEEDS[mission.missionType]);
   const [loaded, setLoaded] = useState<{
     userId: number;
     explore: MemberMissionState;
@@ -70,7 +82,8 @@ export default function Main({
     (mission) => mission.missionType === 'explore'
   );
   // the one they are in the middle of, or the first one not done yet
-  const next = left.find((mission) => mission.id === currentMissionId) || left[0];
+  const playable = left.filter((mission) => !isLocked(mission));
+  const next = playable.find((mission) => mission.id === currentMissionId) || playable[0] || left[0];
   const exploring = next?.missionType === 'explore';
 
   useEffect(() => {
@@ -168,14 +181,17 @@ export default function Main({
               key={mission.id}
               mission={mission}
               number={index + 1}
-              state={isDone(mission) ? 'done' : mission === next ? 'now' : 'later'}
-              note={isDone(mission) ? finishedNote(mission) : statusOf(mission)}
+              state={isDone(mission) ? 'done' : mission === next ? 'now' : isLocked(mission) ? 'locked' : 'later'}
+              opensAfter={lockedChapters?.[NEEDS[mission.missionType]] || ''}
+              note={isDone(mission) ? finishedNote(mission) : isLocked(mission) ? '' : statusOf(mission)}
               isLast={index === shown.length - 1}
               isFresh={fresh.includes(mission.id) || mission.id === justFinished}
               onOpen={() =>
                 isDone(mission) && mission.missionType === 'system-prompt'
                   ? navigate('/missions/system-prompt/workshop')
-                  : open(mission)
+                  : !isDone(mission) && isLocked(mission)
+                    ? navigate('/missions/explore')
+                    : openMission(mission)
               }
             >
               {mission === next && renderNext()}
@@ -190,7 +206,7 @@ export default function Main({
                 key={mission.id}
                 mission={mission}
                 note=""
-                onOpen={() => open(mission)}
+                onOpen={() => openMission(mission)}
               />
             ))}
           </>
@@ -239,7 +255,7 @@ export default function Main({
             line="Every chapter is done."
             button="Finish the mission"
             footer={footer}
-            onGo={() => open(next)}
+            onGo={() => openMission(next)}
           />
         );
       }
@@ -273,12 +289,12 @@ export default function Main({
         }
         mission={userId ? next : null}
         footer={footer}
-        onGo={() => open(next)}
+        onGo={() => openMission(next)}
       />
     );
   }
 
-  function open(mission: any) {
+  function openMission(mission: any) {
     if (!userId) return onOpenSigninModal();
     navigate(`/missions/${mission.missionType}`);
   }

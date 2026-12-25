@@ -6,7 +6,7 @@ import { returnMissionThumb } from '~/constants/defaultValues';
 import { addCommasToNumber } from '~/helpers/stringHelpers';
 import { INK, LINE, SOFT, SUN, pressable, title } from './styles';
 
-export type StopState = 'done' | 'now' | 'later';
+export type StopState = 'done' | 'now' | 'later' | 'locked';
 
 // One mission on the path: its number (or a check), and its card. The current
 // one passes its big panel as children.
@@ -15,6 +15,7 @@ export default function MissionStop({
   number,
   state,
   note,
+  opensAfter,
   isLast,
   isFresh,
   onOpen,
@@ -24,6 +25,8 @@ export default function MissionStop({
   number: number;
   state: StopState;
   note: string;
+  // the Explore chapter a locked one waits for
+  opensAfter: string;
   isLast: boolean;
   // finished since they last saw this page
   isFresh: boolean;
@@ -45,7 +48,7 @@ export default function MissionStop({
           type="button"
           onClick={onOpen}
           data-scroll-anchor-id={`mission:${mission.id}`}
-          className={cx(pressable, card)}
+          className={cx(pressable, card, state === 'locked' && 'locked')}
         >
           <img src={returnMissionThumb(mission.missionType)} alt="" loading="lazy" />
           <span style={{ flex: 1, minWidth: 0 }}>
@@ -55,6 +58,10 @@ export default function MissionStop({
                 <b>Done</b>
                 {reward(mission) && <span>You earned {reward(mission)}</span>}
               </span>
+            ) : state === 'locked' ? (
+              <span className="line">
+                {opensAfter ? `Finish “${opensAfter}” in Explore Twinkle first.` : 'Opens in Explore Twinkle.'}
+              </span>
             ) : (
               <>
                 <span className="line">{mission.subtitle}</span>
@@ -63,7 +70,7 @@ export default function MissionStop({
             )}
           </span>
           {note && <span className="note">{note}</span>}
-          <Icon icon="chevron-right" style={{ color: SOFT, fontSize: '1.6rem' }} />
+          <Icon icon={state === 'locked' ? 'lock' : 'chevron-right'} style={{ color: SOFT, fontSize: '1.6rem' }} />
         </button>
       )}
     </li>
@@ -209,6 +216,15 @@ const card = css`
     object-position: 50% 30%;
     border-radius: 8px;
     background: #e7ebf2;
+  }
+  /* can't be played yet */
+  &.locked {
+    background: #f3f5f9;
+    color: ${SOFT};
+    img {
+      filter: grayscale(1);
+      opacity: 0.5;
+    }
   }
   .name {
     margin-bottom: 0.3rem;
