@@ -221,7 +221,7 @@ function MessageBody({
     projectChannelChat && Number(messageId || 0) > 0
       ? projectChannelChat.messagesById.get(Number(messageId)) || null
       : null;
-  const teamSuggestion = projectChannelMsg?.branchSuggestion || readTeamSuggestion(message || {});
+  const teamSuggestion = readTeamSuggestion(message || {}) || projectChannelMsg?.branchSuggestion;
   const projectChannelMeta = projectChannelMsg?.meta || null;
   const isProjectChannelLumine = Boolean(
     message?.isLumineSender || isLumineProjectChannelMeta(projectChannelMeta)

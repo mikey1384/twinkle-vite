@@ -201,9 +201,6 @@ export default function AskLumineSplitButton({
     };
   }, [menuOpen]);
 
-  // Otherwise the menu would reopen by itself if that answer fails.
-  if (menuOpen && requested) setMenuOpen(false);
-
   useEffect(() => {
     if (!menuOpen) return;
     function handleOutside(event: PointerEvent) {
@@ -251,7 +248,11 @@ export default function AskLumineSplitButton({
     ? `Ask ${activeDefaultAgent.agentName} (@${activeDefaultAgent.ownerUsername}) · ${agentConnectionLabel(activeDefaultAgent)}`
     : 'Ask Built-in Lumine';
 
-  if (!hasSplit || queueAgent || requested) {
+  const showsSplit = hasSplit && !queueAgent && !requested;
+  // A menu left open here would come back by itself with the split button.
+  if (menuOpen && !showsSplit) setMenuOpen(false);
+
+  if (!showsSplit) {
     return (
       <button
         type="button"
@@ -282,7 +283,10 @@ export default function AskLumineSplitButton({
         type="button"
         className={splitMainBtnClass}
         disabled={busy || disabled}
-        onClick={() => onAskLumine(messageId)}
+        onClick={() => {
+          setMenuOpen(false);
+          onAskLumine(messageId);
+        }}
         title={mainTitle}
         data-testid={`${testIdPrefix}-${messageId}`}
       >

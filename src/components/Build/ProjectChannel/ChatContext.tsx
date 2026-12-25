@@ -62,12 +62,7 @@ export interface TeamChatAskIntentOutcomeListener {
   }) => void;
 }
 
-import {
-  mergeReply,
-  queueMessages,
-  reloadMessages,
-  resolveAskQueue
-} from './askQueue';
+import { mergeReply, queueMessages, resolveAskQueue } from './askQueue';
 
 export interface ProjectChannelChatContextValue {
   askQueue: ReturnType<typeof resolveAskQueue>;
@@ -345,11 +340,8 @@ export function ProjectChannelChatProvider({
     const prevChannelId = prevInitialChannelIdRef.current;
     prevInitialChannelIdRef.current = nextChannelId;
     setState(initialState);
-    setMessagesById((previous) =>
-      reloadMessages(
-        nextChannelId && nextChannelId === prevChannelId ? previous : new Map(),
-        initialState
-      )
+    setMessagesById(
+      new Map(queueMessages(initialState).map((m) => [m.id, m]))
     );
     setActionError('');
     if (!initialState?.link || (prevChannelId > 0 && prevChannelId !== nextChannelId)) {

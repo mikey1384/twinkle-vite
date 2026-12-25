@@ -22,6 +22,37 @@ export function readTeamSuggestion(msg: Pick<NativeMessage, 'rootType' | 'settin
     Suggestion | undefined;
 }
 
+// Where to end the page that brings back the newest loaded card sitting above
+// the newest page, or 0 when there is none.
+export function olderSuggestionCursor(
+  page: Array<{ id: number }>,
+  loaded: Record<string, NativeMessage> = {}
+) {
+  const first = Math.min(...page.map((message) => message.id));
+  const older = Object.values(loaded)
+    .filter((message) => message && readTeamSuggestion(message))
+    .map((message) => Number(message.id))
+    .filter((id) => id < first);
+  return older.length ? Math.max(...older) + 1 : 0;
+}
+
+// The chat's stored message is the one record of a card, so its latest state
+// is still there after leaving the chat and coming back.
+export function suggestionCardUpdates(
+  channelId: number,
+  messages: ProjectChannelMessage[] = []
+) {
+  return messages.flatMap((message) =>
+    message.branchSuggestion
+      ? [{
+          channelId,
+          messageId: Number(message.id),
+          settings: { buildTeamBranchSuggestion: message.branchSuggestion }
+        }]
+      : []
+  );
+}
+
 // Native Chat and Studio can put the channel ID in different parts of
 // new_message_received. Never route a conflicting envelope to either channel.
 export function normalizeChannelMessage(

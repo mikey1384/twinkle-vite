@@ -1,16 +1,17 @@
 const assert = require('node:assert/strict');
+const { readFileSync } = require('node:fs');
 const path = require('node:path');
 const test = require('node:test');
 const React = require('react');
 const { renderToStaticMarkup } = require('react-dom/server');
 const { MemoryRouter } = require('react-router-dom');
-const { buildSync } = require('esbuild');
+const { buildSync, transformSync } = require('esbuild');
 
 const root = path.resolve(__dirname, '..');
 function load(file) {
   const { outputFiles } = buildSync({
     absWorkingDir: root,
-    entryPoints: [`src/components/Build/ProjectChannel/${file}`],
+    entryPoints: [`src/${file}`],
     bundle: true,
     write: false,
     format: 'cjs',
@@ -28,8 +29,27 @@ function load(file) {
   return mod.exports;
 }
 // The real card and the real Ask Lumine button, bundled as the app has them.
-const { default: Card } = load('TeamBranchSuggestion.tsx');
-const queue = load('askQueue.ts');
+const { default: Card } = load('components/Build/ProjectChannel/TeamBranchSuggestion.tsx');
+const messages = load('components/Build/ProjectChannel/channelMessages.ts');
+// The real chat reducer with its real settings merge. Its other imports would
+// open the site's socket, and these actions use none of them.
+const chatReducer = (() => {
+  const mod = { exports: {} };
+  const real = {
+    '~/helpers/chatReplyTargetSettings': load('helpers/chatReplyTargetSettings.ts'),
+    '.': { initialChatState: {} }
+  };
+  new Function(
+    'require',
+    'module',
+    'exports',
+    transformSync(
+      readFileSync(path.join(root, 'src/contexts/Chat/reducer.ts'), 'utf8'),
+      { loader: 'ts', format: 'cjs' }
+    ).code
+  )((name) => real[name] || {}, mod, mod.exports);
+  return mod.exports.default;
+})();
 
 const card = {
   rootBuildId: 1,
@@ -140,23 +160,74 @@ test('the battery menu closes once Lumine is asked', () => {
   assert.doesNotMatch(asked.html, /ask-menu-8/);
 });
 
-test('coming back online updates a card above the newest page', () => {
-  const message = (id, branchSuggestion) => ({ id, branchSuggestion });
-  const newest = { messages: [message(90), message(91)] };
-  const working = message(40, { ...card, lumineReply: 'working' });
-  const answered = message(40, { ...card, lumineReply: 'answered' });
-  const loaded = {
-    40: { id: 40, settings: { buildTeamBranchSuggestion: card } },
-    41: { id: 41 },
-    90: { id: 90, settings: { buildTeamBranchSuggestion: card } }
+test('the battery menu closes when the main half is pressed or the last offer goes', () => {
+  const sent = [];
+  const pressed = render(
+    card,
+    { batteryOffers, onAskLumine: (...args) => sent.push(args) },
+    true
+  );
+  assert.deepEqual(pressed.menuChanges, []);
+  pressed.ask.onClick();
+  assert.equal(sent.length, 1);
+  assert.deepEqual(pressed.menuChanges, [false]);
+  assert.deepEqual(render(card, { batteryOffers: { offers: [] } }, true).menuChanges, [false]);
+});
+
+test('an older card keeps its latest state after switching chats and coming back', () => {
+  const row = (id) => ({
+    id,
+    rootType: 'buildTeamBranchSuggestion',
+    // Some paths leave settings as text.
+    settings: JSON.stringify({ buildTeamBranchSuggestion: card })
+  });
+  let state = {
+    selectedChannelId: 51,
+    channelsObj: {
+      51: { id: 51, loaded: true, messageIds: [90, 40], messagesObj: { 40: row(40), 90: { id: 90 } } },
+      52: { id: 52, loaded: true, messageIds: [], messagesObj: {} }
+    }
   };
-  assert.equal(queue.olderSuggestionCursor(newest.messages, loaded), 41);
-  assert.equal(queue.olderSuggestionCursor(newest.messages, { 41: loaded[41] }), 0);
-  const known = new Map([[40, working], [41, message(41)]]);
-  // Without the older page the card keeps what it showed.
-  assert.equal(queue.reloadMessages(known, newest).get(40), working);
-  const page = queue.withOlderSuggestions(newest, [message(39), answered]);
-  const after = queue.reloadMessages(known, page);
-  assert.equal(after.get(40), answered);
-  assert.deepEqual([...after.keys()], [40, 90, 91]);
+  const visit = (channelId) => {
+    state = chatReducer(state, { type: 'UPDATE_SELECTED_CHANNEL_ID', channelId });
+    assert.equal(state.selectedChannelId, channelId);
+  };
+  // What the socket and every loaded page do with a card.
+  const update = (lumineReply) => {
+    for (const change of messages.suggestionCardUpdates(51, [
+      { id: 40, branchSuggestion: { ...card, ...(lumineReply ? { lumineReply } : {}) } },
+      { id: 90 }
+    ]))
+      state = chatReducer(state, { type: 'UPDATE_MESSAGE_SETTINGS', ...change });
+  };
+  const shown = () =>
+    render(messages.readTeamSuggestion(state.channelsObj[51].messagesObj[40]));
+
+  assert.ok(!shown().ask.disabled);
+  update('working');
+  visit(52);
+  visit(51);
+  assert.match(shown().html, /Lumine is replying in this chat/);
+  visit(52);
+  // The answer arrives while the other chat is open.
+  update('answered');
+  visit(51);
+  assert.match(shown().html, /Lumine replied in this chat/);
+  assert.equal(shown().ask.disabled, true);
+  update();
+  assert.ok(!shown().ask.disabled);
+});
+
+test('coming back online asks for the page with the newest older card', () => {
+  const row = (id) => ({
+    id,
+    rootType: 'buildTeamBranchSuggestion',
+    settings: JSON.stringify({ buildTeamBranchSuggestion: card })
+  });
+  const page = [{ id: 90 }, { id: 91 }];
+  assert.equal(
+    messages.olderSuggestionCursor(page, { 20: row(20), 40: row(40), 41: { id: 41 }, 90: row(90) }),
+    41
+  );
+  assert.equal(messages.olderSuggestionCursor(page, { 41: { id: 41 } }), 0);
 });

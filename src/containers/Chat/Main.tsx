@@ -20,8 +20,8 @@ import AICardModal from '~/components/Modals/AICardModal';
 import queryString from 'query-string';
 import {
   olderSuggestionCursor,
-  withOlderSuggestions
-} from '~/components/Build/ProjectChannel/askQueue';
+  suggestionCardUpdates
+} from '~/components/Build/ProjectChannel/channelMessages';
 import { isMobile, isTablet, parseChannelPath } from '~/helpers';
 import {
   SOCKET_BIND_ACK_TIMEOUT_MS,
@@ -210,6 +210,9 @@ export default function Main({
   const omokModalShown = useChatContext((v) => v.state.omokModalShown);
   const aiCallChannelId = useChatContext((v) => v.state.aiCallChannelId);
   const channelsObj = useChatContext((v) => v.state.channelsObj);
+  const onUpdateMessageSettings = useChatContext(
+    (v) => v.actions.onUpdateMessageSettings
+  );
   const channelsObjRef = useRef(channelsObj);
   channelsObjRef.current = channelsObj;
   const channelPathIdHash = useChatContext((v) => v.state.channelPathIdHash);
@@ -451,11 +454,14 @@ export default function Main({
         subchannelId: currentSubchannelIdForProject
       };
       let next: ProjectChannelState | null = null;
+      const cards: ProjectChannelState['messages'] = [];
       try {
         const data = await loadProjectChannelByChatId(target);
         if (data?.link && data.build) next = data;
+        cards.push(...(next?.messages || []));
+        // Suggested changes are only in Main.
         const beforeMessageId =
-          reconnecting && next
+          reconnecting && next && !target.subchannelId
             ? olderSuggestionCursor(
                 next.messages,
                 channelsObjRef.current[target.channelId]?.messagesObj
@@ -467,7 +473,7 @@ export default function Main({
             beforeMessageId,
             limit: 80
           }).catch(() => null);
-          next = withOlderSuggestions(next, older?.messages);
+          cards.push(...(older?.messages || []));
         }
       } catch {
         if (reconnecting) return;
@@ -475,6 +481,9 @@ export default function Main({
       // An older answer that comes back late must not undo a newer one.
       if (cancelled || turn < shownTurn) return;
       shownTurn = turn;
+      suggestionCardUpdates(target.channelId, cards).forEach(
+        onUpdateMessageSettings
+      );
       setLinkedProjectChannel(next);
     };
     void load(false);
@@ -488,7 +497,8 @@ export default function Main({
     canHaveProjectChannel,
     currentChannelIdForProject,
     currentSubchannelIdForProject,
-    loadProjectChannelByChatId
+    loadProjectChannelByChatId,
+    onUpdateMessageSettings
   ]);
 
   const matchingLinkedProjectChannel =

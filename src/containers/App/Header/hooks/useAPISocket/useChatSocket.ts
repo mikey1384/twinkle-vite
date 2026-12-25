@@ -1,3 +1,4 @@
+import { suggestionCardUpdates } from '~/components/Build/ProjectChannel/channelMessages';
 import { emojiTokensToText } from '~/helpers/twinkleEmoji';
 import React, { useEffect, useRef } from 'react';
 import { socket } from '~/constants/sockets/api';
@@ -549,6 +550,7 @@ export default function useChatSocket({
     socket.on('new_wordle_attempt_received', handleNewWordleAttempt);
     socket.on('online_status_changed', handleOnlineStatusChange);
     socket.on('project_channel_created', handleProjectChannelCreated);
+    socket.on('project_channel_message_updated', handleSuggestionCardUpdated);
     socket.on('project_channel_updated', handleProjectChannelUpdated);
     socket.on('project_channel_unlinked', handleProjectChannelUnlinked);
     socket.on('subject_changed', handleTopicChange);
@@ -622,6 +624,10 @@ export default function useChatSocket({
       socket.off('new_vocab_feed_received', handleReceiveVocabFeed);
       socket.off('online_status_changed', handleOnlineStatusChange);
       socket.off('project_channel_created', handleProjectChannelCreated);
+      socket.off(
+        'project_channel_message_updated',
+        handleSuggestionCardUpdated
+      );
       socket.off('project_channel_updated', handleProjectChannelUpdated);
       socket.off('project_channel_unlinked', handleProjectChannelUnlinked);
       socket.off('new_wordle_attempt_received', handleNewWordleAttempt);
@@ -716,6 +722,15 @@ export default function useChatSocket({
         messageId,
         settings: { buildReviewRequest: payload.request }
       });
+    }
+
+    // Lumine's reply, a decline or a merge changed a Suggested changes card,
+    // in whichever chat is open.
+    function handleSuggestionCardUpdated(payload: any) {
+      if (!payload?.message) return;
+      suggestionCardUpdates(Number(payload.channelId || 0), [
+        payload.message
+      ]).forEach(onUpdateMessageSettings);
     }
 
     // A teammate's "Request Team Chat" DM card was activated or declined.
