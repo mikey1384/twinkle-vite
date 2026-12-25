@@ -199,6 +199,7 @@ function ReplyTargetCardContent({
       actions.onUpdateChannelPathIdHash({ channelId: id, pathId: path });
     }
     const response = await requests.acceptInvitation(id, true);
+    if (response?.teamRequested) return 'requested';
     if (response && Number(response.channel.id) === Number(id)) {
       emitAcceptedChatGroupMembership({
         response,

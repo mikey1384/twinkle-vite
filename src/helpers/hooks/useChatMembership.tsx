@@ -5,6 +5,7 @@ import { useAppContext, useKeyContext } from '~/contexts';
 import { useToast } from '~/contexts/Toast';
 import { isAccountChangedError } from '~/helpers/authTokenIdentity';
 import {
+  askTeamCopy,
   joinTeamChatCopy,
   leaveTeamChatCopy,
   type TeamAction,
@@ -35,7 +36,26 @@ export function useChatMembership() {
     };
   }, [key, viewerId]);
 
-  const joining = decision?.team.action === 'join';
+  const wording = {
+    join: {
+      title: 'Join the team for',
+      description: joinTeamChatCopy,
+      button: 'Join team',
+      color: 'logoBlue'
+    },
+    ask: {
+      title: 'Ask to join the team for',
+      description: askTeamCopy,
+      button: 'Send join request',
+      color: 'logoBlue'
+    },
+    leave: {
+      title: 'Leave the team for',
+      description: leaveTeamChatCopy,
+      button: 'Leave team',
+      color: 'red'
+    }
+  }[decision?.team.action || 'join'];
   return {
     acceptInvitation: (id: number, inlineError = false) =>
       change('join', id, undefined, inlineError),
@@ -43,14 +63,10 @@ export function useChatMembership() {
       change('leave', id, teamBuildId, !teamBuildId),
     membershipModal: decision && (
       <ConfirmModal
-        title={
-          joining
-            ? `Join the team for ${decision.team.title}?`
-            : `Leave the team for ${decision.team.title}?`
-        }
-        description={joining ? joinTeamChatCopy : leaveTeamChatCopy}
-        confirmButtonLabel={joining ? 'Join team' : 'Leave team'}
-        confirmButtonColor={joining ? 'logoBlue' : 'red'}
+        title={`${wording.title} ${decision.team.title}?`}
+        description={wording.description}
+        confirmButtonLabel={wording.button}
+        confirmButtonColor={wording.color}
         onHide={() => decide(false)}
         onConfirm={() => decide(true)}
       />
@@ -88,6 +104,7 @@ export function useChatMembership() {
         teamBuildId
       );
       if (scope !== active.current || !result) return null;
+      if (result.teamRequested) return result;
       if (
         action === 'join'
           ? result.channel?.id !== channelId

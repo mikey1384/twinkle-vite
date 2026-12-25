@@ -66,6 +66,17 @@ export default function chatRequestHelpers({
         teamBuildId,
         assertStillBound,
         confirm,
+        async ask(team) {
+          await request.post(
+            `${URL}/build/${team.buildId}/collaboration-requests`,
+            {
+              joinMode: 'invite_only',
+              expectedOwnerUserId: team.ownerId,
+              message: ''
+            },
+            { ...config, meta: { maxRetries: 0 } }
+          );
+        },
         async send(fields) {
           const options = fields ? { ...config, meta: { maxRetries: 0 } } : config;
           const response = action === 'join'

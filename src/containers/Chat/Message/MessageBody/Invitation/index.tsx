@@ -4,9 +4,11 @@ import Button from '~/components/Button';
 import { Color, mobileMaxWidth } from '~/constants/css';
 import { css } from '@emotion/css';
 import { parseChannelPath } from '~/helpers';
+import { askTeamSentCopy } from '~/helpers/teamMembership';
 import { useAppContext, useChatContext, useKeyContext } from '~/contexts';
 import { useReplyCardPresentation } from '../ReplyCardPresentation';
 const alreadyJoinedLabel = 'Already Joined';
+const requestSentLabel = 'Request Sent';
 
 export default function Invitation({
   invitationChannelId,
@@ -20,7 +22,8 @@ export default function Invitation({
   invitePath: string;
   channelId: number;
   messageId: number;
-  onAcceptGroupInvitation: (channelId: string) => void | Promise<void>;
+  // 'requested': a teammate's card to a project team, now up to its owner
+  onAcceptGroupInvitation: (channelId: string) => unknown;
   sender: {
     id: number;
     username: string;
@@ -33,6 +36,7 @@ export default function Invitation({
   // The server's reason when it refuses the card (for example, its sender
   // has left the group); the button is usable again.
   const [acceptError, setAcceptError] = useState('');
+  const [requested, setRequested] = useState(false);
   const userId = useKeyContext((v) => v.myState.userId);
   const chatInvitationColor = useKeyContext(
     (v) => v.theme.chatInvitation.color
@@ -129,7 +133,8 @@ export default function Invitation({
     setAccepting(true);
     setAcceptError('');
     try {
-      await onAcceptGroupInvitation(invitePath);
+      const outcome = await onAcceptGroupInvitation(invitePath);
+      if (outcome === 'requested') setRequested(true);
     } catch (error: any) {
       // The server's own reason for a refusal (4xx); a server or network
       // failure gets a generic line instead of raw error text.
@@ -149,13 +154,16 @@ export default function Invitation({
     return `Accept ${sender.username}'s Invitation`;
   }, [sender?.username]);
 
+  const requestShown = requested && !alreadyJoined;
+  const noteShown = !!acceptError || requestShown;
+
   return (
     <div
       className={css`
-        height: ${inReply || acceptError ? 'auto' : desktopHeight};
+        height: ${inReply || noteShown ? 'auto' : desktopHeight};
         min-height: ${inReply ? '0' : desktopHeight};
         @media (max-width: ${mobileMaxWidth}) {
-          height: ${inReply || acceptError ? 'auto' : mobileHeight};
+          height: ${inReply || noteShown ? 'auto' : mobileHeight};
           min-height: ${inReply ? '0' : mobileHeight};
         }
       `}
@@ -181,10 +189,26 @@ export default function Invitation({
           color={chatInvitationColor}
           onClick={handleAcceptGroupInvitation}
           loading={accepting}
-          disabled={alreadyJoined}
+          disabled={alreadyJoined || requestShown}
         >
-          {alreadyJoined ? alreadyJoinedLabel : acceptGroupInvitationLabel}
+          {alreadyJoined
+            ? alreadyJoinedLabel
+            : requestShown
+              ? requestSentLabel
+              : acceptGroupInvitationLabel}
         </Button>
+      )}
+      {userId !== sender.id && requestShown && (
+        <div
+          role="status"
+          className={css`
+            margin-top: 0.7rem;
+            color: ${Color.darkerGray()};
+            font-size: 1.3rem;
+          `}
+        >
+          {askTeamSentCopy}
+        </div>
       )}
       {userId !== sender.id && acceptError && !alreadyJoined && (
         <div

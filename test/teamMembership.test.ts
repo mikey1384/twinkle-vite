@@ -181,3 +181,50 @@ test('rejected confirmations do not prompt twice or turn into an ordinary write'
     assert.equal(requests, 2);
   }
 });
+
+test('a teammate’s card asks the owner once, and only after confirmation', async () => {
+  const needsOwner = {
+    response: {
+      status: 409,
+      data: { code: 'team_approval_required', team: { ...team, action: 'join' } }
+    }
+  };
+  for (const agreed of [true, false]) {
+    const events: unknown[] = [];
+    const result = await changeChatMembership({
+      ...base,
+      action: 'join',
+      async send(fields) {
+        events.push(['send', fields]);
+        throw needsOwner;
+      },
+      async confirm(prompt) {
+        events.push(['confirm', prompt.action]);
+        return agreed;
+      },
+      async ask(target) {
+        events.push(['ask', target.buildId, target.ownerId]);
+      }
+    });
+    assert.deepEqual(result, agreed ? { teamRequested: true } : null);
+    assert.deepEqual(events, [
+      ['send', undefined],
+      ['confirm', 'ask'],
+      ...(agreed ? [['ask', team.buildId, team.ownerId]] : [])
+    ]);
+  }
+  // Opening a link in the background never asks for anything.
+  assert.equal(
+    await changeChatMembership({
+      ...base,
+      action: 'join',
+      async send() {
+        throw needsOwner;
+      },
+      async ask() {
+        assert.fail('asked without confirmation');
+      }
+    }),
+    null
+  );
+});
