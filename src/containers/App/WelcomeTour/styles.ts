@@ -311,6 +311,10 @@ export const tourDockClass = css`
       width: clamp(38rem, calc(50vw - 3.6rem), 44rem);
     }
   }
+  &[data-panel='top-narrow-left'] {
+    /* the same on a wide, short screen */
+    width: clamp(34rem, calc(50vw - 3.6rem), 44rem);
+  }
   @media (max-width: ${mobileMaxWidth}) {
     left: 1rem;
     right: 1rem;

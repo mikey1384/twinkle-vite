@@ -745,7 +745,11 @@ function Spotlight({
         }
       }
       const box = el.getBoundingClientRect();
-      setIsPage(!pressed?.dataset.welcomeTourAlso && box.height > window.innerHeight * (panel ? 0.7 : 0.15));
+      // (on a short screen a card can be as tall as a page, never as wide)
+      const isPageSized = panel
+        ? box.height > window.innerHeight * 0.7 && box.width > window.innerWidth * 0.5
+        : box.height > window.innerHeight * 0.15;
+      setIsPage(!pressed?.dataset.welcomeTourAlso && isPageSized);
       // a page-sized target is pointed at by its visible part only
       // the site's bar stays dark: on top, or at the bottom of a phone
       // (a stop with its own panel place may be over it, full screen)

@@ -114,9 +114,10 @@ export default function TourPanel({
   const lineDone = typed >= line.length;
   // unset is the bottom corner
   const usualPlace = stop?.panel || 'bottom';
-  // on a wide, short screen it fills the height: only the other side is clear
+  // on a wide, short screen it fills the height: only the other side is clear,
+  // or the same side when narrower (taller too, so not unless it has to be)
   const isShort = window.innerHeight <= 520 && window.innerWidth > 767;
-  const otherPlace = { bottom: isShort ? 'bottom-left' : 'top', top: 'bottom', 'top-left': 'bottom-left' }[usualPlace];
+  const otherPlace = { bottom: isShort ? 'bottom-left' : 'top', top: 'bottom', 'top-left': isShort ? 'top-narrow-left' : 'bottom-left' }[usualPlace];
   const headingRef = useRef<HTMLHeadingElement | null>(null);
   const reduceMotion =
     typeof window !== 'undefined' &&
