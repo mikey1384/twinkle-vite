@@ -599,6 +599,7 @@ export default function InPlacePreviewModal({
                 ownerUserId={state.build.ownerId}
                 ownerUsername={state.build.ownerUsername}
                 isFounder={state.permissions.isFounder}
+                isCeo={state.permissions.isCeo}
                 viewerUserId={myUserId}
                 askQueue={askQueue}
                 activeRunState={activeRunState}
@@ -642,7 +643,9 @@ export default function InPlacePreviewModal({
               {replyTarget ? (
                 <StudioReplyBar
                   replyTarget={replyTarget}
-                  isFounder={state.permissions.isFounder}
+                  isFounder={Boolean(
+                    state.permissions.isFounder || state.permissions.isCeo
+                  )}
                   cliDuty={state.permissions.isFounder ? state.cliDuty : null}
                   onClear={() => setReplyTarget(null)}
                 />
@@ -695,7 +698,9 @@ export default function InPlacePreviewModal({
                     build={snapshot.build}
                     code={snapshot.code}
                     projectFiles={snapshot.projectFiles}
-                    isOwner={state.permissions.isFounder}
+                    isOwner={Boolean(
+                      state.permissions.isFounder || state.permissions.isCeo
+                    )}
                     runtimeOnly
                     runtimeHostVisible={effectiveActiveTab === 'preview'}
                     preventFrameSuspend

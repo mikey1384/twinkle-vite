@@ -41,6 +41,8 @@ export interface BuildRewardReviewCardPayload {
   buildId?: number;
   ownerId?: number;
   ownerUsername?: string | null;
+  // The app's CEO sent it for the owner.
+  sentByCeo?: { userId: number; username: string } | null;
   title?: string;
   thumbnailUrl?: string | null;
   status?: BuildRewardReviewStatus | string;

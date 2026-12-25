@@ -79,7 +79,10 @@ export default function BuildRewardReview({
       : { title: '', thumbnailUrl: '' };
   const sourceVersionId = Number(review?.sourceVersionId || 0);
   const budgets = review?.budgets || {};
-  const sentByMe = Number(sender.id) === Number(myId);
+  // Sent by the app's CEO: this card only says how it went. The rewards, the
+  // reviewer's note and any suggestion are the owner's, in their workspace.
+  const sentByCeo = Boolean(review?.sentByCeo);
+  const sentByMe = Number(sender.id) === Number(myId) && !sentByCeo;
   const isReviewer = Number(myId) === ADMIN_USER_ID;
   // Both sides of an open offer can play the suggested version first; while
   // pending, the authorized reviewer can play the exact submitted version
@@ -116,6 +119,11 @@ export default function BuildRewardReview({
       title={title}
       chips={
         <>
+          {review?.sentByCeo ? (
+            <BuildMessageCardChip icon="user" themeName={sender.profileTheme}>
+              Sent by {review.ownerUsername || 'the owner'}’s CEO
+            </BuildMessageCardChip>
+          ) : null}
           <BuildMessageCardChip
             icon={
               status === 'approved' || status === 'resolved_without_rewards'
@@ -139,7 +147,8 @@ export default function BuildRewardReview({
               })}
             </BuildMessageCardChip>
           ) : null}
-          {status !== 'resolved_without_rewards' &&
+          {!sentByCeo &&
+          status !== 'resolved_without_rewards' &&
           (hasRules || coinPrices.length === 0) ? (
             <BuildMessageCardChip icon="coins" themeName={sender.profileTheme}>
               {rulesSummary}
@@ -253,7 +262,7 @@ export default function BuildRewardReview({
               </GameCTAButton>
             </>
           ) : null}
-          {sentByMe ? (
+          {Number(sender.id) === Number(myId) ? (
             <GameCTAButton
               variant="logoBlue"
               size="md"
@@ -303,7 +312,13 @@ export default function BuildRewardReview({
         )}
         <div className={messageClass}>
           <div className={leadClass}>
-            {status === 'pending' ? (
+            {sentByCeo ? (
+              ceoReviewText({
+                status,
+                title,
+                ownerUsername: review?.ownerUsername || 'the owner'
+              })
+            ) : status === 'pending' ? (
               sentByMe ? (
                 <>
                   You sent <strong>{title}</strong> for XP & Coin reward review.
@@ -503,6 +518,29 @@ export default function BuildRewardReview({
       setAnswering('');
       setConfirmingDecline(null);
     }
+  }
+}
+
+function ceoReviewText({
+  status,
+  title,
+  ownerUsername
+}: {
+  status: ReturnType<typeof normalizeBuildRewardReviewStatus>;
+  title: string;
+  ownerUsername: string;
+}) {
+  switch (status) {
+    case 'pending':
+      return `This update to “${title}” is waiting for approval. What the app pays hasn’t changed. Saving a newer version closes this request.`;
+    case 'approved':
+      return `This update to “${title}” was approved.`;
+    case 'superseded':
+      return `This request for “${title}” is closed.`;
+    case 'revoked':
+      return `“${title}” no longer gives XP or Coins.`;
+    default:
+      return `The reviewer answered about “${title}”. ${ownerUsername} can see the answer in the app’s XP & Coin rewards.`;
   }
 }
 

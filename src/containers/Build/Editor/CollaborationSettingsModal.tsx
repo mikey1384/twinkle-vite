@@ -6,7 +6,9 @@ import Icon from '~/components/Icon';
 import { useAppContext } from '~/contexts';
 import { Color } from '~/constants/css';
 import { useRoleColor } from '~/theme/hooks/useRoleColor';
+import BuildCeoCard from './BuildCeoCard';
 import ContributorInvitePicker from './ContributorInvitePicker';
+import type { BuildCeo } from '~/helpers/buildCeo';
 import {
   normalizeBuildCollaborationMode,
   teamJoinPolicy,
@@ -26,6 +28,7 @@ interface BuildLike {
   contributionAccess?: BuildContributionAccess;
   lumineChatVisibility?: BuildLumineChatVisibility | 'public';
   lumineFixReviewRequired?: boolean | number;
+  ceo?: BuildCeo | null;
 }
 
 interface BuildContributorInvite {
@@ -494,6 +497,17 @@ export default function CollaborationSettingsModal({
               />
             ) : null}
           </div>
+        ) : null}
+        {contributorsReady ? (
+          <BuildCeoCard
+            buildId={Number(build.id)}
+            ceo={build.ceo || null}
+            teammates={contributors.filter(
+              (contributor) => Number(contributor.acceptedAt || 0) > 0
+            )}
+            disabled={savingSettings}
+            onChange={(ceo) => onBuildPatch({ ceo })}
+          />
         ) : null}
         {settingsError ? (
           <span className={errorClass}>{settingsError}</span>

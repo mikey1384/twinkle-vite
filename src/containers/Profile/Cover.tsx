@@ -1,7 +1,8 @@
 import PagePin from '~/components/PagePin';
-import React, { useEffect, useRef, useState } from 'react';
+import React, { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { useMatch, useNavigate } from 'react-router-dom';
 import ProfilePic from '~/components/ProfilePic';
+import { useLook } from '~/components/Avatar/looks';
 import ColorSelector from '~/components/ColorSelector';
 import { TactileActionButton } from '~/components/ContentActions';
 import Icon from '~/components/Icon';
@@ -30,6 +31,7 @@ import { useAppContext, useKeyContext, useChatContext } from '~/contexts';
 import ScopedTheme from '~/theme/ScopedTheme';
 import { useThemeTokens } from '~/theme/hooks/useThemeTokens';
 import { getCanonicalProfilePictureUrl } from '~/helpers/profileCanonicalState';
+import { importWithRecovery } from '~/helpers/lazyImportHelpers';
 import { getStoredItem, setStoredItem } from '~/helpers/userDataHelpers';
 import ThemeCoverBackdrop from '~/components/ThemeCoverBackdrop';
 import { platinumCoverInk } from '~/components/PlatinumSurface/styles';
@@ -42,6 +44,10 @@ import {
 import CoverControls from './CoverControls';
 import usePlatinumCover from './usePlatinumCover';
 
+// The avatar art loads only when its owner opens the editor.
+const MyAvatarModal = lazy(() =>
+  importWithRecovery(() => import('~/components/Avatar/MyAvatarModal'))
+);
 const deviceIsMobile = isMobile(navigator);
 const THEME_LADDER_COLORS = PROFILE_THEME_LADDER.map((t) => t.theme);
 const platinumSeenKey = (userId: number) => `platinum-unlock-seen:${userId}`;
@@ -82,6 +88,9 @@ export default function Cover({
   const [colorSelectorShown, setColorSelectorShown] = useState(false);
   // platinum stays marked New inside the panel that announced it
   const [platinumNewInPanel, setPlatinumNewInPanel] = useState(false);
+  const look = useLook(profile.id);
+  const framed = !!look?.frame;
+  const [avatarModalShown, setAvatarModalShown] = useState(false);
   const [imageModalShown, setImageModalShown] = useState(false);
   const [imageEditModalShown, setImageEditModalShown] = useState(false);
   const [profilePicModalShown, setProfilePicModalShown] = useState(false);
@@ -151,6 +160,10 @@ export default function Cover({
   useEffect(() => {
     setBroughtFriendsModalShown(false);
   }, [profileId]);
+
+  useEffect(() => {
+    setAvatarModalShown(false);
+  }, [profileId, userId]);
 
   useEffect(() => {
     // the profile payload carries referrals; a profile first loaded elsewhere
@@ -535,6 +548,9 @@ export default function Cover({
                   busy={platinumCover.saving}
                   uploading={platinumCover.uploading}
                   uploadProgress={platinumCover.uploadProgress}
+                  onOpenAvatar={
+                    look ? () => setAvatarModalShown(true) : undefined
+                  }
                   onOpenThemes={handleOpenThemes}
                   onPickPhoto={handlePickCoverPhoto}
                   onReposition={handleStartReposition}
@@ -617,22 +633,25 @@ export default function Cover({
         <div
           className={css`
             position: absolute;
-            top: 7rem;
-            left: 3rem;
+            /* A framed picture is a little smaller, so the frame keeps clear
+               of the name and the edge of the screen. */
+            top: ${framed ? '9.5rem' : '7rem'};
+            left: ${framed ? '5rem' : '3rem'};
             @media (max-width: ${mobileMaxWidth}) {
-              left: 1rem;
-              top: 5rem;
+              left: ${framed ? '2rem' : '1rem'};
+              top: ${framed ? '6rem' : '5rem'};
             }
           `}
         >
           <ProfilePic
             isProfilePage
+            avatarSwapShown
             className={css`
-              --profile-pic-size: 22rem;
+              --profile-pic-size: ${framed ? '18rem' : '22rem'};
               font-size: 2rem;
               z-index: 10;
               @media (max-width: ${mobileMaxWidth}) {
-                --profile-pic-size: 10rem;
+                --profile-pic-size: ${framed ? '8.4rem' : '10rem'};
               }
             `}
             userId={profile.id}
@@ -666,6 +685,15 @@ export default function Cover({
             src={`${cloudFrontURL}${profilePicUrl}`}
             onHide={() => setImageModalShown(false)}
           />
+        )}
+        {avatarModalShown && userId === profile.id && (
+          <Suspense fallback={null}>
+            <MyAvatarModal
+              userId={profile.id}
+              profilePicUrl={profilePicUrl}
+              onHide={() => setAvatarModalShown(false)}
+            />
+          </Suspense>
         )}
         {imageEditModalShown && (
           <ImageEditModal

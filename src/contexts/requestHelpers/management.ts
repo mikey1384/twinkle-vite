@@ -1177,6 +1177,25 @@ export default function managementRequestHelpers({
         return handleError(error);
       }
     },
+    // a parent's emailed reply; `answer` null takes back "not yet"
+    async answerParentReply(answer: {
+      itemId: number;
+      answer: 'approve' | 'answer' | 'decline' | 'wait' | null;
+      text?: string;
+    }) {
+      try {
+        const {
+          data: { status }
+        } = await request.put(
+          `${URL}/management/approval/parentReply`,
+          answer,
+          auth()
+        );
+        return status;
+      } catch (error) {
+        return handleError(error);
+      }
+    },
     async loadApprovalItemById(approvalId: number) {
       try {
         const { data: approvalItem } = await request.get(

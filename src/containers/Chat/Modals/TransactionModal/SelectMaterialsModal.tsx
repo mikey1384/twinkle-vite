@@ -11,9 +11,10 @@ import {
 } from '~/components/Satchel/itemArt';
 import MaterialRecipePopover from '~/components/Satchel/MaterialRecipePopover';
 import { buildOwnedBySlug } from '~/components/Satchel/recipeProgress';
-import type {
-  CatalogRecipe,
-  MaterialDropSource
+import {
+  describeHeld,
+  type CatalogRecipe,
+  type MaterialDropSource
 } from '~/components/Satchel/types';
 import type { TradeMaterial } from '../../Trade/types';
 
@@ -26,6 +27,7 @@ interface PickerMaterialItem {
   flavorText: string;
   quantity: number;
   lockedQuantity: number;
+  worn?: boolean;
   availableQuantity: number;
   usedInRecipes?: Array<{ recipeSlug: string; recipeName: string }>;
   dropSources?: MaterialDropSource[];
@@ -37,7 +39,8 @@ const CATEGORIES = [
   { key: 'all', label: 'All' },
   { key: 'reagent', label: 'Reagents' },
   { key: 'shard_core', label: 'Shards & Cores' },
-  { key: 'curio', label: 'Curios' }
+  { key: 'curio', label: 'Curios' },
+  { key: 'cosmetic', label: 'Avatar' }
 ];
 
 export default function SelectMaterialsModal({
@@ -138,6 +141,7 @@ export default function SelectMaterialsModal({
         return false;
       }
       if (category === 'curio' && item.category !== 'curio') return false;
+      if (category === 'cosmetic' && item.category !== 'cosmetic') return false;
       if (
         q &&
         !item.name.toLowerCase().includes(q) &&
@@ -339,7 +343,7 @@ export default function SelectMaterialsModal({
                         ))}
                       {item.lockedQuantity > 0 && (
                         <span className="escrow-pill">
-                          <Icon icon="lock" /> {item.lockedQuantity} escrowed
+                          <Icon icon="lock" /> {describeHeld(item, type === 'offer')}
                         </span>
                       )}
                       {disabledOtherSide && (

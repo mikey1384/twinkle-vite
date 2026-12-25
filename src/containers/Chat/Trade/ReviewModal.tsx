@@ -2,6 +2,8 @@ import React, { useState } from 'react';
 import Modal from '~/components/Modal';
 import Button from '~/components/Button';
 import { AppOwnershipNotice } from '~/components/Build/TradeBuilds';
+import GiftAppOptions from '~/components/Build/GiftAppOptions';
+import type { BuildGiftOptions } from '~/helpers/buildCeo';
 import Exchange from './Exchange';
 import { batteryExpiresAtForOffer } from '~/helpers/battery';
 import {
@@ -28,13 +30,23 @@ export default function ReviewModal({
   onInspectCard: (id: number) => void;
   isAICardModalShown: boolean;
   onHide: () => void;
-  onConfirm: () => Promise<void>;
+  onConfirm: (giftOptions: BuildGiftOptions[]) => Promise<void>;
 }) {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [batteryHoldError, setBatteryHoldError] =
     useState<BatteryHoldInfo | null>(null);
   const { terms, mode } = review;
+  const giftedBuilds = mode === 'send' ? terms.give.builds : [];
+  const [giftOptions, setGiftOptions] = useState<
+    Record<number, BuildGiftOptions>
+  >({});
+  // An app whose settings can't be read is still a plain gift: it goes without
+  // options, by the ordinary transfer rules.
+  const [plainGiftIds, setPlainGiftIds] = useState<number[]>([]);
+  const giftOptionsReady = giftedBuilds.every(
+    (app) => giftOptions[app.id] || plainGiftIds.includes(app.id)
+  );
   const action =
     mode === 'accept'
       ? 'Accept trade'
@@ -118,7 +130,7 @@ export default function ReviewModal({
             <Button
               color={mode === 'send' ? 'orange' : 'logoBlue'}
               loading={submitting}
-              disabled={isAICardModalShown}
+              disabled={isAICardModalShown || !giftOptionsReady}
               onClick={handleConfirm}
             >
               {action}
@@ -135,6 +147,24 @@ export default function ReviewModal({
         >
           {explanation}
         </p>
+        {giftedBuilds.map((app) => (
+          <GiftAppOptions
+            key={app.id}
+            build={app}
+            recipientName={partnerName}
+            value={giftOptions[app.id] || null}
+            disabled={submitting}
+            onChange={(options) =>
+              setGiftOptions((current) => ({ ...current, [app.id]: options }))
+            }
+            onUnavailable={(unavailable) =>
+              setPlainGiftIds((current) => [
+                ...current.filter((id) => id !== app.id),
+                ...(unavailable ? [app.id] : [])
+              ])
+            }
+          />
+        ))}
         <Exchange
           terms={terms}
           partnerName={partnerName}
@@ -187,12 +217,14 @@ export default function ReviewModal({
   );
 
   async function handleConfirm() {
-    if (submitting) return;
+    if (submitting || !giftOptionsReady) return;
     setSubmitting(true);
     setError('');
     setBatteryHoldError(null);
     try {
-      await onConfirm();
+      await onConfirm(
+        giftedBuilds.map((app) => giftOptions[app.id]).filter(Boolean)
+      );
     } catch (error: any) {
       const held = extractBatteryHoldFromError(error);
       if (held) {

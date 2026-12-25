@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import Card from './Card';
+import ParentReplyCard, { type ParentReply } from './ParentReplyCard';
 import Loading from '~/components/Loading';
 import { useAppContext, useChatContext, useKeyContext } from '~/contexts';
 import { socket } from '~/constants/sockets/api';
@@ -15,6 +16,7 @@ interface RequestItem {
   accountKind?: 'parent' | 'waiting' | 'declined' | null;
   namedMembers?: NamedMember[];
   parentLink?: ParentLinkRequest | null;
+  parentReply?: ParentReply | null;
 }
 
 export default function ApprovalRequest({
@@ -105,6 +107,20 @@ export default function ApprovalRequest({
   if (unavailable) return null;
 
   if (!item?.content) return <Loading />;
+
+  if (item.type === 'parentReply') {
+    return item.parentReply ? (
+      <ParentReplyCard
+        reply={item.parentReply}
+        requestId={requestId}
+        status={status}
+        onAnswered={(nextStatus) => {
+          handleConfirmedStatus(nextStatus);
+          setUpdates((count) => count + 1);
+        }}
+      />
+    ) : null;
+  }
 
   return (
     <Card

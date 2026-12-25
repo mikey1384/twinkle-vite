@@ -12,6 +12,7 @@ export async function releaseBuild({
   save,
   preparePublish,
   loadRewards,
+  managesRewards = true,
   requestReview,
   confirmUpdate,
   publish
@@ -23,6 +24,9 @@ export async function releaseBuild({
   confirmUpdate?: () => Promise<boolean>;
   preparePublish?: () => Promise<{ thumbnailUrl?: string }>;
   loadRewards: (buildId: number) => Promise<RewardSettings>;
+  // False for the app's CEO. They may send an update for review; the server
+  // refuses it when what the app pays has changed.
+  managesRewards?: boolean;
   requestReview: (buildId: number) => Promise<RewardSettings>;
   publish: (options: {
     buildId: number;
@@ -69,6 +73,14 @@ export async function releaseBuild({
   }
 
   async function submit(current: RewardSettings): Promise<BuildReleaseOutcome> {
+    if (
+      !managesRewards &&
+      ['changes_offered', 'changes_requested', 'paused'].includes(current.state)
+    ) {
+      throw new Error(
+        'The reviewer’s answer is waiting for the app’s owner, under XP & Coin rewards.'
+      );
+    }
     // An outstanding proposal must remain available to accept or decline.
     // Retrying an existing request should not send another admin notification.
     if (
@@ -106,23 +118,27 @@ export function getBuildReleaseAction({
   isPublic,
   hasUnpublishedChanges,
   hasUnsavedChanges = false,
-  busy = false
+  busy = false,
+  managesRewards = true
 }: {
   settings: RewardSettings | null;
   isPublic: boolean;
   hasUnpublishedChanges?: boolean;
   hasUnsavedChanges?: boolean;
   busy?: boolean;
+  managesRewards?: boolean;
 }) {
   const currentReview = !hasUnsavedChanges && settings?.approvalRequired;
   const approvalRequested = Boolean(
     currentReview && settings.state === 'in_review'
   );
   const changesOffered = Boolean(
-    currentReview && settings.state === 'changes_offered'
+    managesRewards && currentReview && settings.state === 'changes_offered'
   );
   const feedbackAvailable = Boolean(
-    currentReview && ['changes_requested', 'paused'].includes(settings.state)
+    managesRewards &&
+    currentReview &&
+    ['changes_requested', 'paused'].includes(settings.state)
   );
   const upToDate = Boolean(
     !hasUnsavedChanges &&

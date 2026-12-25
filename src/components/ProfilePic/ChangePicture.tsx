@@ -9,7 +9,9 @@ export default function ChangePicture({ shown }: { shown: boolean }) {
       style={{
         display: 'flex',
         justifyContent: 'center',
-        alignItems: 'center',
+        // At the top of the half: clear of the status tag and the avatar button
+        alignItems: 'flex-start',
+        paddingTop: '0.8rem',
         width: '100%',
         height: '50%',
         bottom: 0,
@@ -36,7 +38,7 @@ export default function ChangePicture({ shown }: { shown: boolean }) {
         }}
       >
         <Icon icon="camera-alt" size="lg" />
-        <div style={{ fontSize: '1.5rem', marginTop: '0.5rem' }}>
+        <div style={{ fontSize: '1.1rem', marginTop: '0.2rem' }}>
           {changePictureLabel}
         </div>
       </div>

@@ -1248,17 +1248,23 @@ function MessageBody({
                     projectChannelChat?.state?.build?.ownerUsername || ''
                   }
                   isFounder={Boolean(
-                    projectChannelChat?.state?.permissions?.isFounder
+                    projectChannelChat?.state?.permissions?.isFounder ||
+                      projectChannelChat?.state?.permissions?.isCeo
                   )}
                   actionBusyId={projectChannelChat?.actionBusyId || ''}
                   onApproveProposal={projectChannelChat?.onApproveProposal}
                   onDismissProposal={projectChannelChat?.onDismissProposal}
                   onFallbackCliTask={
-                    projectChannelChat && projectChannelChat.askQueue.count === 1
+                    projectChannelChat?.state?.permissions?.isFounder &&
+                    projectChannelChat.askQueue.count === 1
                       ? projectChannelChat.onFallbackCliTask
                       : undefined
                   }
-                  onCancelCliTask={projectChannelChat?.onCancelCliTask}
+                  onCancelCliTask={
+                    projectChannelChat?.state?.permissions?.isFounder
+                      ? projectChannelChat.onCancelCliTask
+                      : undefined
+                  }
                   onWatchLumineCode={projectChannelChat?.onWatchLumineCode}
                   onTryOptionB={projectChannelChat?.onTryOptionB}
                   onHandToCli={projectChannelChat?.onHandToCli}

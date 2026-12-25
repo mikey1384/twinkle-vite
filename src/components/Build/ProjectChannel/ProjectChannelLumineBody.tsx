@@ -109,20 +109,25 @@ export default function ProjectChannelLumineBody({
     isViaLumineCli,
     hasHandler: Boolean(onWatchLumineCode)
   });
+  // Only the owner may cancel a helper's task; others get no handler for it.
+  const canCancel =
+    isViaLumineCli && cliTaskId > 0
+      ? Boolean(onCancelCliTask)
+      : Boolean(onDismissProposal);
   const showBuildingCancel = shouldShowBuildingCancelButton({
     isBuilding,
     isFounder,
     isViaLumineCli,
-    hasDismissHandler: Boolean(onDismissProposal),
-    cliTaskId
+    hasDismissHandler: canCancel,
+    cliTaskId: canCancel ? cliTaskId : 0
   });
   const showBuildingActions = shouldShowBuildingActionRow({
     isBuilding,
     isFounder,
     isViaLumineCli,
     hasWatchHandler: Boolean(onWatchLumineCode),
-    hasDismissHandler: Boolean(onDismissProposal),
-    cliTaskId
+    hasDismissHandler: canCancel,
+    cliTaskId: canCancel ? cliTaskId : 0
   });
   const hasPreview = Boolean(meta?.artifactVersionId);
   const publishedState = resolvePublishedMessageState({

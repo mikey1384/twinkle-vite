@@ -65,7 +65,10 @@ export default function TargetMessage({
   );
   const lumineReplyCue = getLumineReplyBarCue({
     isLumineTarget,
-    isFounder: Boolean(projectChannelChat?.state?.permissions?.isFounder),
+    isFounder: Boolean(
+      projectChannelChat?.state?.permissions?.isFounder ||
+        projectChannelChat?.state?.permissions?.isCeo
+    ),
     cliDuty: projectChannelChat?.state?.cliDuty
   });
 

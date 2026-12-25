@@ -1,0 +1,144 @@
+import assert from 'node:assert/strict';
+import { beforeEach, test } from 'node:test';
+import path from 'node:path';
+import { createRequire } from 'node:module';
+import { buildSync } from 'esbuild';
+
+// Bundled, because the website's code reads Vite's import.meta.env.
+const code = buildSync({
+  stdin: {
+    contents: `export * from '~/components/Avatar/looks';
+      export { describeHeld } from '~/components/Satchel/types';`,
+    resolveDir: process.cwd(),
+    loader: 'ts'
+  },
+  bundle: true,
+  write: false,
+  format: 'cjs',
+  platform: 'node',
+  alias: { '~': path.resolve('src') },
+  define: { 'import.meta.env': '{}' }
+}).outputFiles[0].text;
+const bundled = { exports: {} as any };
+new Function('module', 'exports', 'require', code)(
+  bundled,
+  bundled.exports,
+  createRequire(import.meta.url)
+);
+const { askAgainForShown, describeHeld, getLook, resetLooksForTest, setLook, subscribeToLook } =
+  bundled.exports as typeof import('../src/components/Avatar/looks') &
+    typeof import('../src/components/Satchel/types');
+
+const asked: number[][] = [];
+let answer: (ids: number[]) => Promise<any>;
+const wait = (ms = 60) => new Promise((resolve) => setTimeout(resolve, ms));
+
+beforeEach(() => {
+  asked.length = 0;
+  answer = async (ids) =>
+    Object.fromEntries(ids.map((id) => [id, { picture: null, frame: 'iron' }]));
+  resetLooksForTest((ids) => {
+    asked.push(ids);
+    return answer(ids);
+  });
+});
+
+test('a long feed asks once for every member on screen, not once per picture', async () => {
+  for (let i = 0; i < 240; i++) subscribeToLook((i % 120) + 1, () => {});
+  await wait();
+  assert.deepEqual(asked.map((ids) => ids.length), [100, 20]);
+  subscribeToLook(5, () => {});
+  await wait();
+  assert.equal(asked.length, 2, 'a member already known is not asked for again');
+});
+
+test('only pictures of the member that changed are told', async () => {
+  let one = 0;
+  let two = 0;
+  subscribeToLook(1, () => one++);
+  subscribeToLook(2, () => two++);
+  await wait();
+  assert.deepEqual([one, two], [1, 1]);
+  setLook(1, { picture: null, frame: null });
+  assert.deepEqual([one, two], [2, 1]);
+  assert.equal(getLook(1)?.frame, null, 'a frame turned off is gone at once');
+});
+
+test('a save made while an older answer is on its way wins', async () => {
+  let reply: (value: any) => void = () => {};
+  answer = () => new Promise((resolve) => (reply = resolve));
+  subscribeToLook(7, () => {});
+  await wait();
+  setLook(7, { picture: '/thumbs/avatars/new.png', frame: null });
+  reply({ 7: { picture: '/thumbs/avatars/old.png', frame: 'gold' } });
+  await wait(5);
+  assert.deepEqual(getLook(7), { picture: '/thumbs/avatars/new.png', frame: null });
+});
+
+test('a failed request leaves pictures alone and does not loop', async () => {
+  answer = async () => {
+    throw new Error('offline');
+  };
+  subscribeToLook(3, () => {});
+  await wait();
+  subscribeToLook(3, () => {});
+  await wait();
+  assert.equal(asked.length, 1);
+  assert.equal(getLook(3), undefined);
+  subscribeToLook(0, () => {});
+  await wait();
+  assert.equal(asked.length, 1, 'a missing member id is never asked for');
+});
+
+test('coming back to a page asks again only for members still on it', async () => {
+  const stop = subscribeToLook(11, () => {});
+  subscribeToLook(12, () => {});
+  await wait();
+  stop();
+  const { now } = Date;
+  Date.now = () => now() + 6 * 60 * 1000;
+  try {
+    askAgainForShown();
+    await wait();
+    assert.deepEqual(asked, [[11, 12], [12]]);
+    askAgainForShown();
+    await wait();
+    assert.equal(asked.length, 2, 'not again while it is fresh');
+  } finally {
+    Date.now = now;
+  }
+});
+
+test('a save while the page is about to ask needs no request', async () => {
+  subscribeToLook(13, () => {});
+  setLook(13, { picture: null, frame: 'gold' });
+  await wait();
+  assert.equal(getLook(13)?.frame, 'gold');
+  assert.deepEqual(asked, []);
+});
+
+test('a member left out of the answer shows nothing: avatars switched off for the site', async () => {
+  let told = 0;
+  const stop = subscribeToLook(4, () => told++);
+  await wait();
+  assert.equal(getLook(4)?.frame, 'iron');
+  stop();
+  answer = async () => ({});
+  const { now } = Date;
+  Date.now = () => now() + 6 * 60 * 1000;
+  try {
+    subscribeToLook(4, () => told++);
+    await wait();
+  } finally {
+    Date.now = now;
+  }
+  assert.equal(getLook(4), undefined);
+  assert.equal(told, 2);
+});
+
+test('a held item says whether it is worn, in a trade, or both', () => {
+  assert.equal(describeHeld({ lockedQuantity: 1, worn: true }), 'You’re wearing it');
+  assert.equal(describeHeld({ lockedQuantity: 1, worn: true }, false), 'They’re wearing it');
+  assert.equal(describeHeld({ lockedQuantity: 2, worn: false }), '2 escrowed');
+  assert.equal(describeHeld({ lockedQuantity: 3, worn: true }), 'You’re wearing it, 2 escrowed');
+});

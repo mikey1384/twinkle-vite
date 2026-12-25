@@ -3,6 +3,7 @@ import { css } from '@emotion/css';
 import Button from '~/components/Button';
 import Icon from '~/components/Icon';
 import { useKeyContext } from '~/contexts';
+import type { BuildGiftState } from '~/helpers/buildCeo';
 
 // A live domain on the app and who owns it. A domain stays its buyer's when
 // the app changes hands (twinkle-api domainOwnership.ts, ruling 11-26).
@@ -22,6 +23,8 @@ export interface TradeBuild {
   creatorUsername?: string;
   unavailable?: boolean;
   domains?: TradeBuildDomain[];
+  // on an app that was given: what is switched on now
+  giftState?: BuildGiftState;
 }
 
 export function appDomainNote(domain: TradeBuildDomain, viewerId: number) {

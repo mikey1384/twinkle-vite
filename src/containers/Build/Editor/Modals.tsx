@@ -27,6 +27,7 @@ interface ModalsProps {
   collaborationSettingsModalShown: boolean;
   descriptionModalShown: boolean;
   isOwner: boolean;
+  isAppOwner: boolean;
   savingDescription: boolean;
   savingThumbnail: boolean;
   sendingThumbnailToOwner: boolean;
@@ -75,6 +76,7 @@ export default function Modals({
   collaborationSettingsModalShown,
   descriptionModalShown,
   isOwner,
+  isAppOwner,
   savingDescription,
   savingThumbnail,
   sendingThumbnailToOwner,
@@ -133,7 +135,7 @@ export default function Modals({
           onSubmit={onSubmitBuildMetadata}
         />
       ) : null}
-      {collaborationSettingsModalShown && isOwner ? (
+      {collaborationSettingsModalShown && isAppOwner ? (
         <CollaborationSettingsModal
           build={build}
           canShowLumineChatVisibilitySetting={

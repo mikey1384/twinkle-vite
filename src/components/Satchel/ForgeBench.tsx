@@ -158,8 +158,15 @@ export default function ForgeBench({
       forgeState.recipes.filter(
         (recipe) =>
           recipe.outputType !== 'word_battle_black_card' &&
-          recipe.category !== 'catalyst_transmute'
+          recipe.category !== 'catalyst_transmute' &&
+          recipe.category !== 'avatar_wear'
       ),
+    [forgeState.recipes]
+  );
+
+  const avatarRecipes = useMemo(
+    () =>
+      forgeState.recipes.filter((recipe) => recipe.category === 'avatar_wear'),
     [forgeState.recipes]
   );
 
@@ -490,14 +497,25 @@ export default function ForgeBench({
             </>
           )}
 
-          {quickCraftRecipes.length > 0 && (
-            <>
+          {[
+            {
+              title: 'Quick Battle Crafts',
+              note: 'Fast Ink Dust brews',
+              recipes: quickCraftRecipes
+            },
+            {
+              title: 'Avatar Clothes',
+              note: 'Wear them in My avatar',
+              recipes: avatarRecipes
+            }
+          ].map(({ title, note, recipes }) => recipes.length > 0 && (
+            <React.Fragment key={title}>
               <div className={sectionHeadCls} style={{ marginTop: '1.2rem' }}>
-                <span className="sec-title">Quick Battle Crafts</span>
-                <span className="sec-sub">Fast Ink Dust brews</span>
+                <span className="sec-title">{title}</span>
+                <span className="sec-sub">{note}</span>
               </div>
               <div className={quickGridCls}>
-                {quickCraftRecipes.map((recipe) => {
+                {recipes.map((recipe) => {
                   const active = selectedRecipe?.slug === recipe.slug;
                   const cap = recipe.outputItemMeta?.stackCap;
                   const held = recipe.outputItemMeta?.owned ?? 0;
@@ -536,8 +554,8 @@ export default function ForgeBench({
                   );
                 })}
               </div>
-            </>
-          )}
+            </React.Fragment>
+          ))}
         </div>
 
         {selectedRecipe && (
@@ -559,7 +577,11 @@ export default function ForgeBench({
               ) : selectedRecipe.category === 'catalyst_transmute' ? (
                 <span className="quality-pill">CATALYST TRANSMUTE</span>
               ) : (
-                <span className="quality-pill">SATCHEL CRAFT</span>
+                <span className="quality-pill">
+                  {selectedRecipe.category === 'avatar_wear'
+                    ? 'AVATAR CLOTHES'
+                    : 'SATCHEL CRAFT'}
+                </span>
               )}
               {isBlackCardRecipe && (
                 <span className="style-pill">Style: Word Battle</span>
@@ -1001,7 +1023,7 @@ const recipeGridCls = css`
 
 const quickGridCls = css`
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
   gap: 0.65rem;
 `;
 

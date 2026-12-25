@@ -1,0 +1,156 @@
+import { useCallback, useSyncExternalStore } from 'react';
+import axios from 'axios';
+import URL from '~/constants/URL';
+import type { FrameKey } from './catalog';
+
+// Every member's avatar picture and XP frame, for the profile pictures on
+// screen. Pictures that appear together ask together: one request for up to 100
+// members, never one per picture.
+export interface Look {
+  // null: no avatar made yet, so the default one stands in
+  picture: string | null;
+  // null: no frame earned, or the member turned theirs off
+  frame: FrameKey | null;
+}
+
+const GATHER_MS = 30;
+const FRESH_MS = 5 * 60 * 1000;
+const RETRY_MS = 60 * 1000;
+const MAX_IDS = 100;
+const MAX_KEPT = 2000;
+
+const looks = new Map<number, Look>();
+const askAgainAt = new Map<number, number>();
+const listeners = new Map<number, Set<() => void>>();
+const waiting = new Set<number>();
+// Members saved while an older answer was still on its way.
+const savedSince = new Set<number>();
+let timer: ReturnType<typeof setTimeout> | undefined;
+
+let fetchLooks = async (ids: number[]): Promise<Record<string, Look>> => {
+  const { data } = await axios.get(`${URL}/user/looks?ids=${ids.join(',')}`);
+  return data?.looks || {};
+};
+
+export function useLook(userId?: number): Look | undefined {
+  const id = Number(userId) || 0;
+  return useSyncExternalStore(
+    useCallback((listener: () => void) => subscribeToLook(id, listener), [id]),
+    () => looks.get(id),
+    () => undefined
+  );
+}
+
+// The member's own save, as the server confirmed it. Their other tabs hear it.
+export function setLook(userId: number, look: Look) {
+  keepLook(userId, look);
+  otherTabs?.postMessage({ userId, look });
+}
+
+function keepLook(userId: number, look: Look) {
+  looks.set(userId, look);
+  savedSince.add(userId);
+  waiting.delete(userId);
+  askAgainAt.set(userId, Date.now() + FRESH_MS);
+  listeners.get(userId)?.forEach((listener) => listener());
+}
+
+const otherTabs =
+  typeof window !== 'undefined' && 'BroadcastChannel' in window
+    ? new BroadcastChannel('twinkle-looks')
+    : null;
+if (otherTabs)
+  otherTabs.onmessage = ({ data }) => {
+    if (data?.userId > 0 && data.look) keepLook(data.userId, data.look);
+  };
+// Coming back to a page left open: ask again for the members still on it.
+if (typeof document !== 'undefined')
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) askAgainForShown();
+  });
+
+export function askAgainForShown() {
+  for (const id of listeners.keys()) askIfDue(id);
+}
+
+function askIfDue(id: number) {
+  if ((askAgainAt.get(id) || 0) > Date.now()) return;
+  waiting.add(id);
+  timer ??= setTimeout(ask, GATHER_MS);
+}
+
+export function subscribeToLook(id: number, listener: () => void) {
+  if (id <= 0) return () => {};
+  const own = listeners.get(id) || new Set<() => void>();
+  own.add(listener);
+  listeners.set(id, own);
+  askIfDue(id);
+  return () => {
+    own.delete(listener);
+    if (!own.size) listeners.delete(id);
+  };
+}
+
+function ask() {
+  timer = undefined;
+  const ids = [...waiting];
+  waiting.clear();
+  for (let at = 0; at < ids.length; at += MAX_IDS)
+    void load(ids.slice(at, at + MAX_IDS));
+}
+
+// A long scroll meets thousands of members: forget those no longer on screen.
+function forgetOffScreen() {
+  if (askAgainAt.size <= MAX_KEPT) return;
+  for (const id of askAgainAt.keys())
+    if (!listeners.has(id)) {
+      askAgainAt.delete(id);
+      looks.delete(id);
+      savedSince.delete(id);
+    }
+}
+
+async function load(ids: number[]) {
+  forgetOffScreen();
+  for (const id of ids) {
+    savedSince.delete(id);
+    askAgainAt.set(id, Date.now() + FRESH_MS);
+  }
+  try {
+    const loaded = await fetchLooks(ids);
+    for (const id of ids) {
+      // A save made while this was loading is newer than this answer.
+      if (savedSince.has(id)) continue;
+      const next = loaded[id];
+      const known = looks.get(id);
+      // Left out of the answer: nothing to show, and nothing kept from before
+      // (a closed account, or avatars switched off for the site).
+      if (!next) {
+        if (looks.delete(id)) listeners.get(id)?.forEach((listener) => listener());
+        continue;
+      }
+      if (known?.picture === next.picture && known?.frame === next.frame)
+        continue;
+      looks.set(id, { picture: next.picture, frame: next.frame });
+      listeners.get(id)?.forEach((listener) => listener());
+    }
+  } catch {
+    // Pictures simply stay as they are; ask again later, not in a loop.
+    for (const id of ids) askAgainAt.set(id, Date.now() + RETRY_MS);
+  }
+}
+
+export function resetLooksForTest(fetcher: typeof fetchLooks) {
+  looks.clear();
+  askAgainAt.clear();
+  listeners.clear();
+  waiting.clear();
+  savedSince.clear();
+  clearTimeout(timer);
+  timer = undefined;
+  fetchLooks = fetcher;
+}
+
+export function getLook(id: number) {
+  return looks.get(id);
+}

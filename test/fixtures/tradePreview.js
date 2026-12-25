@@ -21,7 +21,7 @@ import Modal from './src/components/Modal';
 import CardThumb from './src/components/CardThumb';
 library.add(faSpinner,faSearch,faCaretDown,faCheckCircle,faUser,faClock,faGift,faCoins,faArrowUp,faArrowDown,faLaptopCode,faUsers,faCardsBlank,faEye,faTimes,faXmark,faCheck,faSparkles,faRedo,faRightLeft,faChevronDown,faChevronUp,faChevronRight,faBolt,faHourglassHalf);
 window.viewer=1; localStorage.setItem('userId','1'); localStorage.setItem('username','Orbit'); localStorage.setItem('token','local-preview');
-window.posts=[];window.accepts=[];window.closes=[];window.partnerApps=[];window.coinUpdates=[];window.handoffs=[];window.serverCoins=5000;
+window.posts=[];window.ceoEnds=[];window.accepts=[];window.closes=[];window.partnerApps=[];window.coinUpdates=[];window.handoffs=[];window.serverCoins=5000;
 window.addEventListener('twinkle:build-ownership-changed',e=>window.handoffs.push(e.detail));
 const artwork='data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="240" height="160" viewBox="0 0 240 160"><rect width="240" height="160" rx="12" fill="#122744"/><circle cx="160" cy="45" r="22" fill="#e8dba2"/><path d="M0 123 Q70 78 130 123 T260 100 V160 H0Z" fill="#347673"/><path d="M0 148 Q110 84 240 141 V160 H0Z" fill="#163e52"/><g fill="#b7d8c0"><circle cx="52" cy="95" r="5"/><circle cx="83" cy="115" r="5"/><circle cx="142" cy="126" r="6"/></g></svg>');
 window.app={id:21,userId:1,title:'Moon Garden',thumbnailUrl:artwork,isPublic:1,username:'Orbit',creatorId:7,creatorUsername:'Luna'};
@@ -41,6 +41,7 @@ window.receipts={
  pending:window.pending,
  gift:{...window.makePending(),id:73,type:'send',from:1,to:2,offer:{coins:0,cardIds:[],groupIds:[],buildIds:[21],builds:[window.app]},want:{}},
  giftReceived:{...window.makePending(),id:77,type:'send',from:2,to:1,offer:{coins:0,cardIds:[],groupIds:[],buildIds:[21],builds:[window.app]},want:{}},
+ giftReceivedCeo:{...window.makePending(),id:81,type:'send',from:2,to:1,offer:{coins:0,cardIds:[],groupIds:[],buildIds:[21],builds:[{...window.app,giftState:{published:true,openSource:true,openJoining:true,teamChat:true,giverUserId:2,giverOnTeam:true,giverIsCeo:true,canPublish:true,canMerge:true}}]},want:{}},
  withdrawn:{...window.makePending(),id:74,isCancelled:true,cancelReason:'withdraw'},
  declined:{...window.makePending(),id:75,isCancelled:true,cancelReason:'decline'},
  showcase:{...window.makePending(),id:76,type:'show',from:1,to:2,offer:{coins:0,cardIds:[42],cards:[window.cards[42]],groupIds:[],buildIds:[21],builds:[window.app]},want:{}}
@@ -58,6 +59,10 @@ window.requests={
  loadBatteryTradeInfo:async()=>{setFullBatteryUnits(1200000);return window.batteryInfo||{enabled:true,giveableUnits:720000,receiveRoomUnits:600000,dayEndsAt:batteryExpiresAtForOffer(Math.floor(Date.now()/1000)),allowed:true,message:null};},
  acceptTrade:async payload=>{window.accepts.push(payload);window.serverCoins=3500;return {coins:3500,channelId:20};},
  loadCoins:async()=>window.serverCoins,
+ loadAppAddress:async()=>({enabled:false}),
+ // GET /build/:id/gift-choices and DELETE /build/:id/ceo
+ loadBuildGiftChoices:async()=>window.giftChoices||{published:true,openSource:false,openJoining:false,teamChat:false,hasTeammates:false},
+ endBuildCeo:async payload=>{window.ceoEnds.push(payload);return {success:true,ceo:null};},
  closeTransaction:async payload=>{window.closes.push(payload);return {...payload};},
  loadAICard:async id=>({card:window.cards[id]}),
  checkChatAccessible:async()=>({isAccessible:false,isPublic:false})
@@ -66,7 +71,7 @@ function Fixture(){const [receiptKey,setReceiptKey]=useState('completed'),[mode,
  window.openFixture=(next,viewer=1)=>{window.viewer=viewer;localStorage.setItem('userId',String(viewer));setCardId(0);setMode(next);setRevision(v=>v+1);};
  return <main><div className="preview-brand">✦ <b>Twinkle</b><span>TRADE ROOM</span></div><p className="preview-tag">Interactive preview · Example accounts · No real transfers</p><h1>{mode==='messages'?'The trade, in your chat.':<>A trade you can read<br/>at a glance.</>}</h1><p className="preview-lead">Coins, cards, communities and creations.<br/>Two clear sides. One exact agreement.</p><nav><button onClick={()=>{window.pending=window.makePending();window.openFixture('pending')}}>Mixed trade example</button><button onClick={()=>window.openFixture('chat')}>Start a new offer</button><button onClick={()=>window.openFixture('app')}>Sell or give an app</button><button onClick={()=>window.openFixture('messages')}>Chat messages</button><button onClick={()=>window.openFixture('apps')}>App picker</button><button onClick={()=>window.openFixture('groups')}>Group picker</button><button onClick={()=>window.openFixture('cards')}>Card picker</button></nav>
  {mode==='messages'&&<section className="preview-chat" aria-label="Chat message preview">
- <nav aria-label="Message examples">{[['interest','Interest'],['interestDeclined','Declined interest'],['interestWithdrawn','Withdrawn interest'],['completed','Completed trade'],['pending','Pending offer'],['gift','Gift sent'],['giftReceived','Gift received'],['withdrawn','Withdrawn'],['declined','Declined'],['showcase','Showcase']].map(([key,label])=><button key={key} aria-pressed={receiptKey===key} onClick={()=>setReceiptKey(key)}>{label}</button>)}</nav>
+ <nav aria-label="Message examples">{[['interest','Interest'],['interestDeclined','Declined interest'],['interestWithdrawn','Withdrawn interest'],['completed','Completed trade'],['pending','Pending offer'],['gift','Gift sent'],['giftReceived','Gift received'],['giftReceivedCeo','Gift with CEO'],['withdrawn','Withdrawn'],['declined','Declined'],['showcase','Showcase']].map(([key,label])=><button key={key} aria-pressed={receiptKey===key} onClick={()=>setReceiptKey(key)}>{label}</button>)}</nav>
  <div className="chat-heading"><span className="avatar">N</span><div><strong>Nova</strong><p>Your conversation</p></div></div>
  <div className="chat-stream"><p className="chat-bubble">The app and the guild, plus 1,500 coins for my Phoenix?</p>
  <TransactionDetails channelId={20} transaction={window.receipts[receiptKey]} currentTransactionId={window.receipts[receiptKey].id} partner={{id:window.viewer===1?2:1,username:window.viewer===1?'Nova':'Orbit'}} groupObjs={groups} onSetGroupObjs={setGroups} isAICardModalShown={!!cardId} onSetAICardModalCardId={setCardId} onClick={receiptKey==='pending'||receiptKey==='giftReceived'||receiptKey==='interest'?()=>{window.pending=window.receipts[receiptKey];window.openFixture('pending');}:undefined}/>
