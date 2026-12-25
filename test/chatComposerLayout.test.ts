@@ -84,6 +84,43 @@ test('mobile composer stacks for DM and General channels with 3+ actions', () =>
   assert.equal(getComposerLayout(dmAllWithWand), 'stacked');
 });
 
+test('Lumine team chats leave out the video and Wand buttons', () => {
+  const member = getComposerActionCount({ ...baseInput, hasVideoButton: false });
+  assert.equal(member, 1); // Upload only
+  assert.equal(getComposerLayout(member), 'inline');
+
+  // The wide Ask Lumine switch still gets its own row on mobile.
+  const owner = getComposerActionCount({
+    ...baseInput,
+    hasVideoButton: false,
+    hasAskLumineToggle: true
+  });
+  assert.equal(owner, 2);
+  assert.equal(getComposerLayout(owner, true), 'stacked');
+
+  const root = 'src/containers/Chat/Body/MessagesContainer/';
+  assert.match(
+    readSource(`${root}index.tsx`),
+    /videoAndWandHidden:\s*getLumineChatKind\(currentChannel\) === 'team' \|\|\s*\(Number\(selectedChannelId\) > 0 && !currentChannel\.id\)/
+  );
+  const input = readSource(`${root}MessageInput/index.tsx`);
+  assert.match(input, /disabled: isAIChannel \|\| videoAndWandHidden/);
+  assert.match(input, /videoButtonShown=\{!videoAndWandHidden\}/);
+  assert.match(input, /hasVideoButton: !videoAndWandHidden/);
+  assert.match(input, /askLumineToggleShown && isRightButtonsShown\s*\),/);
+  assert.match(input, /isAIChannel,\s*videoAndWandHidden,\s*isRightButtonsShown,/);
+  for (const file of ['index.tsx', 'DefaultButtons.tsx']) {
+    assert.match(
+      readSource(`${root}MessageInput/RightButtons/${file}`),
+      /videoButtonShown=\{videoButtonShown\}/
+    );
+  }
+  assert.match(
+    readSource(`${root}MessageInput/RightButtons/AddButtons.tsx`),
+    /!isAIChannel && videoButtonShown && \(/
+  );
+});
+
 test('mobile composer stays inline for Group, AI, and restricted/read-only channels', () => {
   const groupChat = getComposerActionCount({ ...baseInput });
   assert.equal(groupChat, 2);

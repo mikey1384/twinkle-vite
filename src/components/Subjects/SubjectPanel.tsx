@@ -18,7 +18,6 @@ import type { WritingProvenanceFields } from '~/types';
 import Link from '~/components/Link';
 import SecretAnswer from '~/components/SecretAnswer';
 import LocalContext from './Context';
-import RewardStatus from '~/components/RewardStatus';
 import RecommendationStatus from '~/components/RecommendationStatus';
 import {
   RecommendActionButton,
@@ -27,11 +26,10 @@ import {
   useRecommendAction
 } from '~/components/ContentActions';
 import { css } from '@emotion/css';
-import { Color, mobileMaxWidth, borderRadius } from '~/constants/css';
+import { Color, borderRadius } from '~/constants/css';
 import { timeSince } from '~/helpers/timeStampHelpers';
 import { useContentState, useMyLevel } from '~/helpers/hooks';
 import { useAppContext, useContentContext, useKeyContext } from '~/contexts';
-import { resolveDirectSubjectRewardLevel } from '~/helpers/rewardLevel';
 import { hasSubjectSecretSignal } from '~/helpers/subjectSecretHelpers';
 import { invalidateSecretVisibilityRequest } from '~/contexts/Content/secretVisibilityRequests';
 const commentLabel = 'Comment';
@@ -99,9 +97,6 @@ export default function SubjectPanel({
     (v) => v.actions.onChangeSpoilerStatus
   );
   const onInitContent = useContentContext((v) => v.actions.onInitContent);
-  const onEditRewardComment = useContentContext(
-    (v) => v.actions.onEditRewardComment
-  );
   const level = useKeyContext((v) => v.myState.level);
   const myId = useKeyContext((v) => v.myState.userId);
   const checkUserChange = useKeyContext((v) => v.helpers.checkUserChange);
@@ -185,6 +180,7 @@ export default function SubjectPanel({
     contentType: 'subject',
     uploaderId: userId,
     recommendations,
+    rewards,
     noteEligibility: { isBotAuthor, noteRewardEligible, noteRewardSkipReason }
   });
   const attributionItem = useSubjectAttributionMenuItem({
@@ -242,15 +238,6 @@ export default function SubjectPanel({
     () => subjectHasSecretMessage && !(secretShown || userIsUploader),
     [secretShown, subjectHasSecretMessage, userIsUploader]
   );
-  const finalRewardLevel = useMemo(() => {
-    return resolveDirectSubjectRewardLevel({
-      rootRewardLevel,
-      subject: {
-        byUser
-      }
-    });
-  }, [byUser, rootRewardLevel]);
-
   const CommentsRef: React.RefObject<any> = useRef(null);
 
   return !isDeleted ? (
@@ -434,6 +421,7 @@ export default function SubjectPanel({
               uploaderId={userId}
               uploaderName={username}
               recommendations={recommendAction.recommendations}
+              rewards={rewards}
               {...recommendAction.noteEligibility}
               allowNoteEdit
               justRecommended={recommendAction.justRecommended}
@@ -441,21 +429,6 @@ export default function SubjectPanel({
               waitForRecommendation={recommendAction.waitForRecommendation}
               onNoteSaved={recommendAction.handleNoteSaved}
               onDismissNote={recommendAction.dismissNote}
-            />
-            <RewardStatus
-              contentType="subject"
-              contentId={subjectId}
-              rewardLevel={finalRewardLevel}
-              onCommentEdit={onEditRewardComment}
-              rewards={rewards}
-              className={css`
-                margin-left: CALC(-1rem - 1px);
-                margin-right: CALC(-1rem - 1px);
-                @media (max-width: ${mobileMaxWidth}) {
-                  margin-left: 0px;
-                  margin-right: 0px;
-                }
-              `}
             />
             <Comments
               isSubjectPannelComments

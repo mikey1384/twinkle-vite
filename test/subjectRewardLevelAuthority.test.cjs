@@ -122,10 +122,6 @@ test('comments and replies attached to a level-2 subject use level 2', () => {
 
 test('subject reward surfaces are wired to the shared resolver', () => {
   assertSourceIncludes(
-    '../src/components/Subjects/SubjectPanel.tsx',
-    /resolveDirectSubjectRewardLevel/
-  );
-  assertSourceIncludes(
     '../src/components/ContentPanel/Body/index.tsx',
     /resolveContentRewardLevel/
   );

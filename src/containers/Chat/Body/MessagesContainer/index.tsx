@@ -19,6 +19,7 @@ import {
   CHAT_AI_GENERATION_RECONCILE_AFTER_MS
 } from '~/constants/defaultValues';
 import { socket } from '~/constants/sockets/api';
+import { getLumineChatKind } from '~/contexts/Chat/lumineChats';
 import { isMobile, parseChannelPath } from '~/helpers';
 import { trackEvent } from '~/helpers/analytics';
 import { getChatProjectionActivityRevision } from '~/helpers/chatUnreadActivity';
@@ -1972,6 +1973,12 @@ export default function MessagesContainer({
     socketConnected,
     isRespondingToSubject: appliedIsRespondingToSubject,
     isTwoPeopleChannel: currentChannel.twoPeople,
+    // Lumine team chats have a crowded input bar, so it leaves out the video and
+    // Wand buttons. A chat opened by link has no data yet: wait for it, so the
+    // buttons don't flash in a team chat.
+    videoAndWandHidden:
+      getLumineChatKind(currentChannel) === 'team' ||
+      (Number(selectedChannelId) > 0 && !currentChannel.id),
     isCrewChannel: Number(currentChannel.settings?.meetupCrewId || 0) > 0,
     onChessButtonClick: handleChessModalShown,
     onOmokButtonClick: handleOmokModalShown,

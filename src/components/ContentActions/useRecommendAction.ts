@@ -10,6 +10,7 @@ import {
   usePicksState,
   type PicksStatus
 } from '~/helpers/picksStore';
+import { withLegacyRewards } from '~/helpers/legacyRewardRecommendations';
 import {
   isBotPostRecommendation,
   readRecommendationNoteEligibility,
@@ -91,6 +92,8 @@ export interface UseRecommendActionParams {
   rootType?: string;
   uploaderId?: number;
   recommendations: any[];
+  // old Twinkle rewards on this post, shown as recommendations
+  rewards?: any[];
   disabled?: boolean;
   // the content's own note-reward fields (isBotAuthor and friends), so the
   // note bar is right before the first recommend response arrives
@@ -104,6 +107,7 @@ export function useRecommendAction({
   rootType,
   uploaderId,
   recommendations = [],
+  rewards,
   disabled = false,
   noteEligibility: contentNoteEligibility,
   onUpdated
@@ -290,6 +294,12 @@ export function useRecommendAction({
         (rec: any) => Number(rec?.userId) === Number(userId)
       ),
     [shownRecommendations, userId]
+  );
+
+  // the strip folds old rewards in the same way, so the two always agree
+  const recommendationsCount = useMemo(
+    () => withLegacyRewards(shownRecommendations, rewards, userId).length,
+    [rewards, shownRecommendations, userId]
   );
 
   const isOwnContent = useMemo(
@@ -702,7 +712,7 @@ export function useRecommendAction({
     isOwnContent,
     // what to draw: use these, never the raw rows, beside the button
     recommendations: shownRecommendations,
-    recommendationsCount: shownRecommendations.length,
+    recommendationsCount,
     waitForRecommendation,
     toggleRecommend,
     confirmPaid:

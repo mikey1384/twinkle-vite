@@ -158,6 +158,7 @@ export default function MessageInput({
   isTwoPeopleChannel,
   isCrewChannel = false,
   isCielChannel,
+  videoAndWandHidden = false,
   isZeroChannel,
   topicPostingNotice,
   topicPostingChecking = false,
@@ -195,6 +196,7 @@ export default function MessageInput({
   currentlyStreamingAIMsgId: number;
   isBanned: boolean;
   isCielChannel: boolean;
+  videoAndWandHidden?: boolean;
   isZeroChannel: boolean;
   isOwner: boolean;
   isRestrictedChannel: boolean;
@@ -298,7 +300,9 @@ export default function MessageInput({
   const effectiveIsRestrictedChannel =
     isRestrictedChannel || isArchivedBranchSubchannel;
   const showEnergy = isAIChannel || canAskTeamLumine;
-  const openWand = useCommentOpenWand({ disabled: isAIChannel });
+  const openWand = useCommentOpenWand({
+    disabled: isAIChannel || videoAndWandHidden
+  });
   const [askSendState, setAskSendState] = useState<TeamChatAskSendState>(() =>
     createInitialTeamChatAskSendState()
   );
@@ -1144,6 +1148,7 @@ export default function MessageInput({
         getComposerActionCount({
           aiInputDisabled,
           hasAskLumineToggle: askLumineToggleShown,
+          hasVideoButton: !videoAndWandHidden,
           hasWandButton: openWand.available,
           hasWordleButton,
           isAIChannel,
@@ -1153,7 +1158,8 @@ export default function MessageInput({
           legacyTopicButtonShown,
           showStopButton,
           topicId: legacyTopicObj?.id
-        })
+        }),
+        askLumineToggleShown && isRightButtonsShown
       ),
     [
       aiInputDisabled,
@@ -1161,6 +1167,7 @@ export default function MessageInput({
       openWand.available,
       hasWordleButton,
       isAIChannel,
+      videoAndWandHidden,
       isRightButtonsShown,
       selectedTab,
       isTwoPeopleChannel,
@@ -1663,6 +1670,7 @@ export default function MessageInput({
             onWandButtonClick={handleOpenWandModal}
             selectedChannelId={selectedChannelId}
             socketConnected={socketConnected}
+            videoButtonShown={!videoAndWandHidden}
             wandButtonShown={openWand.available}
           />
         )}

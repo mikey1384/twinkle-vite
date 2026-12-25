@@ -53,7 +53,7 @@ test('paid confirmation requires a debit and expires at the canonical website-da
   const contexts = context(account, helpers, {
     onRecommendContent: noop, onSetUserState: update => balances.push(update)
   });
-  const deps = { react: hooks, '~/contexts': contexts, '~/helpers/recommendationNotes': statusHarness.recommendationNotes };
+  const deps = { react: hooks, '~/contexts': contexts, '~/helpers/recommendationNotes': statusHarness.recommendationNotes, '~/helpers/legacyRewardRecommendations': statusHarness.bundle('helpers/legacyRewardRecommendations.ts') };
   const store = compile('src/helpers/picksStore.ts', deps);
   const { useRecommendAction } = compile('src/components/ContentActions/useRecommendAction.ts', {
     ...deps, '~/constants/sockets/api': { socket: { on: noop, off: noop } }, '~/helpers/analyticsEvents': { recommendationResult: () => undefined }, '~/helpers/analytics': { trackEvent: noop }, '~/helpers/picksStore': store

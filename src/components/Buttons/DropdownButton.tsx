@@ -36,6 +36,7 @@ export default function DropdownButton({
   buttonStyle?: any;
   color?: string;
   className?: string;
+  disabled?: boolean;
   isMenuShownWhenMounted?: boolean;
   onDropdownShown?: (isShown: boolean) => void;
   style?: React.CSSProperties;

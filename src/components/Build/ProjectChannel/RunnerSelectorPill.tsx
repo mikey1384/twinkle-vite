@@ -358,7 +358,7 @@ const primarySubmitBtnClass = css`
   border-radius: 10px;
   border: 1px solid var(--tw-accent, #1d4ed8);
   background: var(--tw-accent, #2563eb);
-  color: #ffffff;
+  color: var(--tw-accent-fg, #ffffff);
   font-size: 1.24rem;
   font-weight: 700;
   cursor: pointer;

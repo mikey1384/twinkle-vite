@@ -132,7 +132,8 @@ export default function Details({
     contentId: Number(videoId),
     contentType: 'video',
     uploaderId: uploader?.id,
-    recommendations
+    recommendations,
+    rewards
   });
   const [likesModalShown, setLikesModalShown] = useState(false);
 
@@ -454,6 +455,7 @@ export default function Details({
               uploaderId={uploader?.id}
               uploaderName={uploader?.username}
               recommendations={recommendAction.recommendations}
+              rewards={rewards}
               {...recommendAction.noteEligibility}
               allowNoteEdit
               justRecommended={recommendAction.justRecommended}

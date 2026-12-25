@@ -16,6 +16,10 @@ export const WEBSITE_AGENT_NO_PLAY_ATTRIBUTE = 'data-agent-no-play';
 // pointing, opening things) where every answer is typed and submitted by the
 // user (missions, Mikey 2026-09-23).
 export const WEBSITE_AGENT_GUIDE_ONLY_ATTRIBUTE = 'data-agent-guide-only';
+// Marks a button that spends the user's Coins, where their own tap at the
+// price on it is the yes (the Auction House). Zero and Ciel set everything
+// up and light the button up; no extra question, and no tap that fails.
+export const WEBSITE_AGENT_OWN_TAP_ATTRIBUTE = 'data-agent-own-tap';
 // The agent's own spotlight never shows up in what it sees.
 export const WEBSITE_AGENT_UI_ATTRIBUTE = 'data-website-agent-ui';
 // Marks the part of the screen a component already reports exactly in its
@@ -485,7 +489,10 @@ export function readWebsiteAgentPage() {
             : ', inside an XP activity: the user plays it'
           : element.closest(`[${WEBSITE_AGENT_GUIDE_ONLY_ATTRIBUTE}]`)
             ? ', guide only: the user types and submits'
-            : '';
+            : element.closest(`[${WEBSITE_AGENT_OWN_TAP_ATTRIBUTE}]`) &&
+                !(element as HTMLButtonElement).disabled
+              ? ', spends Coins, their own tap is the yes: highlight it with wait_for_user'
+              : '';
       // What the user has typed so far (a draft, a guess, a prompt), never
       // a password or code.
       const typed =
@@ -791,6 +798,16 @@ export async function performWebsiteAgentClick({
       ok: false,
       error:
         'Here you guide only: the user makes every answer and submission themselves. Point at it and explain instead.'
+    };
+  }
+  if (element.closest(`[${WEBSITE_AGENT_OWN_TAP_ATTRIBUTE}]`)) {
+    if ((element as HTMLButtonElement).disabled) {
+      return { ok: false, error: 'That element is disabled right now.' };
+    }
+    return {
+      ok: false,
+      code: 'own_tap',
+      error: `"${describeName(element)}" spends their Coins, so the last tap is theirs. Nothing was tapped or spent. Highlight it now with wait_for_user and a short, warm caption (what they get and the price); their tap is the yes, so do not ask again.`
     };
   }
   if (effect === 'view' && looksConsequential(element)) {

@@ -25,6 +25,7 @@ export default function DefaultButtons({
   onWandButtonClick,
   selectedChannelId,
   socketConnected,
+  videoButtonShown = true,
   wandButtonShown = false
 }: {
   askLumineArmed?: boolean;
@@ -50,6 +51,7 @@ export default function DefaultButtons({
   onWandButtonClick?: () => void;
   selectedChannelId: number;
   socketConnected: boolean;
+  videoButtonShown?: boolean;
   wandButtonShown?: boolean;
 }) {
   return (
@@ -77,6 +79,7 @@ export default function DefaultButtons({
         onToggleAskLumine={onToggleAskLumine}
         onWandButtonClick={onWandButtonClick}
         isTwoPeopleChannel={isTwoPeopleChannel}
+        videoButtonShown={videoButtonShown}
         wandButtonShown={wandButtonShown}
       />
       {!socketConnected && (

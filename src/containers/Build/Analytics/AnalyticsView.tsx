@@ -1546,7 +1546,7 @@ const primaryBtnClass = css`
   border: 0;
   border-radius: 999px;
   background: var(--tw-accent, #2563eb);
-  color: #ffffff;
+  color: var(--tw-accent-fg, #ffffff);
   font: inherit;
   font-size: 1.3rem;
   font-weight: 700;
