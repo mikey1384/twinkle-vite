@@ -1,5 +1,5 @@
 import { trackEvent } from '~/helpers/analytics';
-import React, { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import ErrorBoundary from '~/components/ErrorBoundary';
 import { useAppContext, useKeyContext } from '~/contexts';
@@ -340,7 +340,7 @@ export default function WelcomeTourHost() {
       ) : null}
       {mode === 'tour' && !blocked && stop ? (
         <>
-          <Spotlight target={stop.target} guide={guide} active={!finishing} follow={!!topic} pathname={location.pathname} onPoint={setPointedAt} />
+          <Spotlight target={stop.target} guide={guide} active={!finishing} follow={!!topic} pathname={location.pathname} onPoint={stop.panel ? setPointedAt : undefined} />
           <TourPanel
             guide={guide}
             stops={stops}
@@ -683,16 +683,16 @@ function Spotlight({
   follow: boolean;
   pathname: string;
   // where it points now, for the panel to stay clear of
-  onPoint: (rect: DOMRect | null) => void;
+  onPoint?: (rect: DOMRect | null) => void;
 }) {
   const [rect, setRect] = useState<DOMRect | null>(null);
-  useEffect(() => {
-    onPoint(rect);
-    return () => onPoint(null);
+  // before painting, so the panel never shows in its old place first
+  useLayoutEffect(() => {
+    onPoint?.(rect);
     // the numbers, not the object: it is measured four times a second
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [onPoint, rect?.left, rect?.top, rect?.width, rect?.height]);
-  useEffect(() => {
+  useLayoutEffect(() => {
     setRect(null);
     if (!active) return;
     // scroll once to each element: a new word brings a new button
@@ -703,7 +703,7 @@ function Spotlight({
       // or a question the page asks on the way there (-also)
       const pressed = [
         ...document.querySelectorAll<HTMLElement>(`[data-welcome-tour="${target}"], [data-welcome-tour-also="${target}"]`)
-      ].find((item) => item.offsetParent !== null);
+      ].find((item) => item.offsetParent !== null && getComputedStyle(item).visibility !== 'hidden');
       // lit together with what it belongs to (a monster and its button)
       const el = pressed?.closest<HTMLElement>('[data-welcome-tour-frame]') || pressed;
       if (!el) {
@@ -731,6 +731,7 @@ function Spotlight({
       }
       setRect(new DOMRect(box.left - 6, top - 6, box.width + 12, bottom - top + 12));
     };
+    measure();
     const timer = window.setInterval(() => {
       frames += 1;
       measure();

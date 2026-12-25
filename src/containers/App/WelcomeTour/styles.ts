@@ -273,14 +273,16 @@ export const closeClass = css`
 `;
 
 // ---- the tour panel --------------------------------------------------------
-// A topic tour darkens the whole screen, site header and phone bar too.
-const TOPIC_Z = Z_INDEX.mobileNavOverlay + 10;
+// A topic tour darkens the whole screen, site header and phone bar too, but
+// stays below that bar's long-press menu. The panel comes after the spotlight
+// in the page, so it wins at the same level.
+const TOPIC_Z = Z_INDEX.mobileNav;
 
 export const tourDockClass = css`
   position: fixed;
   z-index: ${WELCOME_Z};
   &[data-topic='true'] {
-    z-index: ${TOPIC_Z + 1};
+    z-index: ${TOPIC_Z};
   }
   ${overGrammarbles(2)}
   right: 2.4rem;
@@ -298,10 +300,14 @@ export const tourDockClass = css`
     bottom: auto;
   }
   &[data-panel$='-left'] {
-    /* never past the middle: what it points at is on the right */
-    width: min(44rem, calc(50vw - 3.6rem));
     right: auto;
     left: 2.4rem;
+  }
+  @media (min-height: 521px) {
+    &[data-topic='true'][data-panel$='-left'] {
+      /* about half the window: what it points at is on the right */
+      width: clamp(38rem, calc(50vw - 3.6rem), 44rem);
+    }
   }
   @media (max-width: ${mobileMaxWidth}) {
     left: 1rem;
@@ -312,13 +318,20 @@ export const tourDockClass = css`
     &[data-panel^='top'] {
       top: 1rem;
     }
-    &[data-panel$='-left'] {
+    &[data-panel$='-left'],
+    &[data-topic='true'][data-panel$='-left'] {
       width: auto;
       left: 1rem;
       right: 1rem;
     }
     &[data-beside-dock='true'] {
       left: 1rem;
+    }
+  }
+  /* a phone on its side: from the top edge, so its buttons stay on screen */
+  @media (max-height: 520px) {
+    &[data-panel^='top'] {
+      top: 1rem;
     }
   }
 `;
@@ -493,6 +506,7 @@ export const extraClass = css`
 
 export const actionsClass = css`
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 0.8rem;
   .spacer {

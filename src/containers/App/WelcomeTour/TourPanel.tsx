@@ -112,6 +112,8 @@ export default function TourPanel({
   const stripRef = useRef<HTMLDivElement | null>(null);
   const dockRef = useRef<HTMLDivElement | null>(null);
   const [moved, setMoved] = useState(false);
+  const [windowSize, setWindowSize] = useState('');
+  const lineDone = typed >= line.length;
   const usualPlace = stop?.panel;
   const otherPlace = usualPlace === 'top-left' ? 'bottom-left' : usualPlace ? 'bottom' : undefined;
   const headingRef = useRef<HTMLHeadingElement | null>(null);
@@ -139,6 +141,12 @@ export default function TourPanel({
     return () => window.clearInterval(timer);
   }, [line, reduceMotion]);
 
+  useEffect(() => {
+    const onResize = () => setWindowSize(`${window.innerWidth}x${window.innerHeight}`);
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
+
   // Try both places before anything is painted: the styles own where they are.
   useLayoutEffect(() => {
     const dock = dockRef.current;
@@ -151,7 +159,8 @@ export default function TourPanel({
     const moves = tourPanelMoves(pointedAt, boxAt(usualPlace), boxAt(otherPlace));
     dock.setAttribute('data-panel', shown);
     setMoved(moves);
-  }, [pointedAt, usualPlace, otherPlace]);
+    // again whenever the panel itself may have grown or moved
+  }, [pointedAt, usualPlace, otherPlace, besideDock, makeOpen, lineDone, windowSize]);
 
   // keep the current stop in view in the strip
   useEffect(() => {
