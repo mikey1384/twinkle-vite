@@ -5,6 +5,7 @@ import { clientVersion } from '~/constants/defaultValues';
 import { css } from '@emotion/css';
 import API_URL from '~/constants/URL';
 import {
+  describeFailedPreloads,
   getLazyImportFailureUrl,
   isLazyImportLoadError,
   isLazyLoadConnectionError,
@@ -185,7 +186,7 @@ export default class ErrorBoundary extends Component<
           cause: rawCause,
           chunk
         })}`,
-        info: buildErrorInfo(errorInfo)
+        info: buildErrorInfo(errorInfo, describeFailedPreloads())
       });
     }
 
@@ -402,8 +403,9 @@ function shouldSuppressErrorReport(error: Error) {
   return isLazyImportLoadError(error) || isLocalDevelopmentRuntime();
 }
 
-function buildErrorInfo(errorInfo: React.ErrorInfo) {
+function buildErrorInfo(errorInfo: React.ErrorInfo, failedFiles = '') {
   const info = [
+    failedFiles ? `Failed files: ${failedFiles}` : '',
     getCurrentLocation(),
     getCurrentUserAgent(),
     errorInfo.componentStack

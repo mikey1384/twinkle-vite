@@ -39,12 +39,27 @@ const LAZY_IMPORT_REVALIDATE_TIMEOUT_MS = 2500;
 const MAX_TRACKED_FAILED_LAZY_ASSETS = 8;
 const MAX_REVALIDATED_ENTRY_SCRIPTS = 4;
 const MAX_TRACED_REVALIDATED_CHUNKS = 4;
+// A page is one chunk plus every file it shares with other pages (the video
+// page: 95). A dropped connection can fail them all, and each has to be healthy
+// again before a reload helps, so these get a longer download window.
+const MAX_TRACKED_FAILED_PRELOADS = 150;
+const LAZY_IMPORT_REVALIDATE_PRELOADS_TIMEOUT_MS = 8000;
+const MAX_REPORTED_FAILED_PRELOADS = 5;
+// A page component asks again in place this many times (see importWithRecovery)
+const LAZY_PAGE_RETRIES = 2;
+// How long after opening a page still counts as just opened
+const JUST_OPENED_PAGE_MS = 60 * 1000;
 
 // Our own built files that failed to load on this page, oldest first. A
 // recovery reload downloads them again past the HTTP cache first: they are
 // served as immutable, so a cut-off copy Safari cached would otherwise come
 // back on every reload (12-23).
 const failedLazyAssetUrls = new Set<string>();
+// Files whose <link rel="modulepreload"> or stylesheet failed. Vite adds one
+// for every file a page needs, and its error event is the only thing that names
+// the failed file in Safari, whose import error names none (12-25).
+const failedPreloadUrls = new Set<string>();
+watchFailedPreloads();
 let manualRecoveryPromise: Promise<void> | null = null;
 // how many manual recoveries this page has started
 let manualRecoveryCount = 0;
@@ -53,6 +68,7 @@ let autoRecoveryInFlight = false;
 
 export function resetLazyImportRecoveryStateForTests() {
   failedLazyAssetUrls.clear();
+  failedPreloadUrls.clear();
   manualRecoveryPromise = null;
   manualRecoveryCount = 0;
   autoRecoveryInFlight = false;
@@ -72,7 +88,7 @@ function fetchWithProbeTimeout(url: string, init: RequestInit) {
 export function lazyWithRetry<T extends ComponentType<any>>(
   importer: () => Promise<{ default: T }>
 ) {
-  return lazy(() => importWithRecovery(importer));
+  return lazy(() => importWithRecovery(importer, undefined, { isPage: true }));
 }
 
 // A retry's fresh copy of one chunk, for loaders whose result can be checked
@@ -96,16 +112,24 @@ export interface FreshCopyOptions {
 //   URL. Page components never do: their importers can reshape the module and
 //   their CSS would not be loaded again (review r1).
 // - A stale or truncated chunk reloads as before (capped). A dropped
-//   connection never reloads by itself: typed work stays, and the member gets
+//   connection never reloads a page in use: typed work stays, and the member gets
 //   a LazyLoadConnectionError in plain words (the boundary adds a Reload
 //   button). The next call tries again.
+// - Page components also ask their importer again in place. Checked 12-25:
+//   current Chrome fetches a failed file again, and so does Safari for the
+//   page's own chunk. Safari keeps a failed shared file for the page's life,
+//   and then only a reload helps, once that file is downloaded again. It
+//   happens by itself only on a page nobody has touched yet (nothing to lose);
+//   otherwise the member gets the Reload button.
 // - Waiting for the device to come online shares one 30 s budget per call,
 //   and a loader with no fresh copy to ask for waits once and then decides:
 //   retrying its importer only gets the kept failure back (review r2).
 export async function importWithRecovery<T>(
   importer: () => Promise<T>,
-  freshCopy?: FreshCopyOptions
+  freshCopy?: FreshCopyOptions,
+  { isPage = false }: { isPage?: boolean } = {}
 ): Promise<T> {
+  const preloadFailuresBefore = new Set(failedPreloadUrls);
   let lastError: unknown;
   let freshCopyUrl: string | null = null;
   let failedChunkUrl: string | null = null;
@@ -148,8 +172,13 @@ export async function importWithRecovery<T>(
       failedChunkUrl = failedAssetUrls[0] || failedChunkUrl || freshCopyUrl;
       const canRetry =
         !exportMismatch &&
-        attempt < lazyImportRetryDelays.length &&
-        freshCopyUrl !== null;
+        ((attempt < lazyImportRetryDelays.length && freshCopyUrl !== null) ||
+          (isPage &&
+            attempt < LAZY_PAGE_RETRIES &&
+            !truncated &&
+            // Vite never asks for a failed stylesheet twice: a retry would
+            // show the page without its styles
+            !isStylesheetPreloadError(error)));
       // a truncated chunk (failed to parse) goes straight to the capped
       // reload; a stale one (a deploy replaced it) reloads as soon as the
       // probe confirms it, instead of burning the retry delays
@@ -175,7 +204,80 @@ export async function importWithRecovery<T>(
       await waitForUsablePage();
     }
   }
-  throw new LazyLoadConnectionError(lastError, failedChunkUrl);
+  const failedPreload = Array.from(failedPreloadUrls).find(
+    (url) => !preloadFailuresBefore.has(url)
+  );
+  if (
+    isPage &&
+    isJustOpenedUntouchedPage() &&
+    (await reloadAfterLazyImportFailure(
+      'connection',
+      lastError,
+      manualRecoveryCount
+    ))
+  ) {
+    return await waitForReloadOrGiveUp<T>(
+      lastError,
+      failedPreload || failedChunkUrl
+    );
+  }
+  throw new LazyLoadConnectionError(lastError, failedPreload || failedChunkUrl);
+}
+
+// Nobody has tapped, typed or scrolled here yet, so a reload loses nothing. A
+// browser that cannot tell counts as touched.
+function isJustOpenedUntouchedPage() {
+  try {
+    if (!isPageUsable()) return false;
+    const { userActivation } = navigator as Navigator & {
+      userActivation?: { hasBeenActive: boolean };
+    };
+    return (
+      userActivation?.hasBeenActive === false &&
+      performance.now() < JUST_OPENED_PAGE_MS &&
+      window.scrollY === 0
+    );
+  } catch {
+    return false;
+  }
+}
+
+function isStylesheetPreloadError(error: unknown) {
+  return String((error as Error)?.message || error || '').includes(
+    'Unable to preload CSS for'
+  );
+}
+
+function watchFailedPreloads() {
+  if (typeof window === 'undefined') return;
+  // a resource's error event does not bubble: only capturing sees it
+  window.addEventListener?.('error', (event) => noteFailedPreload(event), true);
+}
+
+export function noteFailedPreload(event: { target?: unknown }) {
+  const link = event.target as {
+    tagName?: unknown;
+    rel?: unknown;
+    href?: unknown;
+  } | null;
+  if (link?.tagName !== 'LINK') return;
+  if (link.rel !== 'modulepreload' && link.rel !== 'stylesheet') return;
+  const url = toOwnLazyAssetUrl(link.href);
+  if (url && failedPreloadUrls.size < MAX_TRACKED_FAILED_PRELOADS) {
+    failedPreloadUrls.add(url);
+  }
+}
+
+// The `/assets/` paths of the files that failed on this page, for reports.
+export function describeFailedPreloads() {
+  const paths = Array.from(failedPreloadUrls)
+    .map(extractLazyAssetPathname)
+    .filter((path): path is string => !!path);
+  const more = paths.length - MAX_REPORTED_FAILED_PRELOADS;
+  return (
+    paths.slice(0, MAX_REPORTED_FAILED_PRELOADS).join(', ') +
+    (more > 0 ? ` and ${more} more` : '')
+  );
 }
 
 // A reload is under way: the caller waits for the new page. If this page is
@@ -357,9 +459,11 @@ async function revalidateFailedLazyAssets(
       ...extraUrls.map(toOwnLazyAssetUrl),
       ...Array.from(failedLazyAssetUrls).reverse()
     ].filter((url): url is string => !!url);
-    let urls = Array.from(new Set(known)).slice(
-      0,
-      MAX_TRACKED_FAILED_LAZY_ASSETS
+    let urls = Array.from(
+      new Set([
+        ...known.slice(0, MAX_TRACKED_FAILED_LAZY_ASSETS),
+        ...failedPreloadUrls
+      ])
     );
     if (urls.length === 0) urls = extractOwnEntryScriptUrls();
     if (urls.length === 0) return result;
@@ -391,7 +495,9 @@ async function revalidateFailedLazyAssets(
         result.timedOut = true;
         controller.abort();
         resolve();
-      }, LAZY_IMPORT_REVALIDATE_TIMEOUT_MS);
+      }, failedPreloadUrls.size
+        ? LAZY_IMPORT_REVALIDATE_PRELOADS_TIMEOUT_MS
+        : LAZY_IMPORT_REVALIDATE_TIMEOUT_MS);
     });
     await Promise.race([Promise.allSettled(refreshes), timeout]);
   } catch {
@@ -417,11 +523,12 @@ function describeRevalidation({
   };
 }
 
-type LazyImportReloadReason = 'update' | 'truncated' | 'export';
+type LazyImportReloadReason = 'update' | 'truncated' | 'export' | 'connection';
 
 // Why a reload can fix this failure, or null when it can't.
 // - truncated: the chunk arrived cut off; the browser keeps it broken.
 // - update: a newer deploy replaced the chunk (or the entry assets).
+// - connection: never decided here (see importWithRecovery).
 // A chunk that merely failed to download never reloads by itself (it could
 // land offline on the browser's error page, or drop typed work).
 // Every reload is capped: never within a minute of the last (the URL param
@@ -624,6 +731,17 @@ async function reloadAfterLazyImportFailure(
         : await revalidateFailedLazyAssets(collectFailedLazyAssetUrls(error));
     // the member tapped Reload meanwhile: the overlay is theirs now
     if (manualTookOver()) return false;
+    // still not downloading, or touched meanwhile: a reload would not help, or
+    // could drop what was just typed
+    if (
+      reason === 'connection' &&
+      (!revalidation?.attempted ||
+        revalidation.refreshed < revalidation.attempted ||
+        !isJustOpenedUntouchedPage())
+    ) {
+      removeLazyImportReloadOverlay();
+      return false;
+    }
     // a game can also start while the files download; the budget is spent only
     // once nothing else can stop the reload
     if (
