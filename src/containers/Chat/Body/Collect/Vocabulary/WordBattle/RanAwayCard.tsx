@@ -147,7 +147,7 @@ export default function RanAwayCard({
             </button>
           )}
           {pastLimit && (
-            <span className={waitCls}>
+            <span className={payNoteCls}>
               Half XP and Coins now, full pay after {resetTimeLabel(escape.resetAt)}.
             </span>
           )}
@@ -298,6 +298,14 @@ const waitCls = css`
   font-family: ${PIXEL_FONT};
   font-size: 9px;
   line-height: 1.6;
+  color: #6f6590;
+`;
+
+const payNoteCls = css`
+  flex-basis: 100%;
+  margin-bottom: 4px;
+  font-size: 1.2rem;
+  line-height: 1.4;
   color: #6f6590;
 `;
 

@@ -212,7 +212,6 @@ export default function MonsterDen({
     [answerWordBattle, continueWordBattle, loadWordBattleAudio, startWordBattle]
   );
 
-
   async function handleWaitingTap(item: DenItem) {
     setNotice('');
     try {
