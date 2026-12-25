@@ -701,9 +701,11 @@ function Spotlight({
     let found = false;
     const measure = () => {
       // or a question the page asks on the way there (-also)
-      const el = [
+      const pressed = [
         ...document.querySelectorAll<HTMLElement>(`[data-welcome-tour="${target}"], [data-welcome-tour-also="${target}"]`)
       ].find((item) => item.offsetParent !== null);
+      // lit together with what it belongs to (a monster and its button)
+      const el = pressed?.closest<HTMLElement>('[data-welcome-tour-frame]') || pressed;
       if (!el) {
         setRect(null);
         return;
