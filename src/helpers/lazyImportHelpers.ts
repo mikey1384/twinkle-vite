@@ -57,8 +57,11 @@ const JUST_OPENED_PAGE_MS = 60 * 1000;
 const failedLazyAssetUrls = new Set<string>();
 // Files whose <link rel="modulepreload"> or stylesheet failed. Vite adds one
 // for every file a page needs, and its error event is the only thing that names
-// the failed file in Safari, whose import error names none (12-25).
-const failedPreloadUrls = new Set<string>();
+// the failed file in Safari, whose import error names none (12-25). The value
+// is whether it has been downloaded again since.
+const failedPreloadUrls = new Map<string, boolean>();
+// pages that fail together share one connection recovery
+let connectionRecoveryPromise: Promise<boolean> | null = null;
 watchFailedPreloads();
 let manualRecoveryPromise: Promise<void> | null = null;
 // how many manual recoveries this page has started
@@ -69,6 +72,7 @@ let autoRecoveryInFlight = false;
 export function resetLazyImportRecoveryStateForTests() {
   failedLazyAssetUrls.clear();
   failedPreloadUrls.clear();
+  connectionRecoveryPromise = null;
   manualRecoveryPromise = null;
   manualRecoveryCount = 0;
   autoRecoveryInFlight = false;
@@ -129,7 +133,7 @@ export async function importWithRecovery<T>(
   freshCopy?: FreshCopyOptions,
   { isPage = false }: { isPage?: boolean } = {}
 ): Promise<T> {
-  const preloadFailuresBefore = new Set(failedPreloadUrls);
+  const preloadFailuresBefore = new Set(failedPreloadUrls.keys());
   let lastError: unknown;
   let freshCopyUrl: string | null = null;
   let failedChunkUrl: string | null = null;
@@ -204,17 +208,14 @@ export async function importWithRecovery<T>(
       await waitForUsablePage();
     }
   }
-  const failedPreload = Array.from(failedPreloadUrls).find(
+  const failedPreload = Array.from(failedPreloadUrls.keys()).find(
     (url) => !preloadFailuresBefore.has(url)
   );
   if (
     isPage &&
-    isJustOpenedUntouchedPage() &&
-    (await reloadAfterLazyImportFailure(
-      'connection',
-      lastError,
-      manualRecoveryCount
-    ))
+    !isTruncatedScriptError(lastError) &&
+    !isChunkExportError(lastError) &&
+    (await recoverJustOpenedPage(lastError))
   ) {
     return await waitForReloadOrGiveUp<T>(
       lastError,
@@ -222,6 +223,20 @@ export async function importWithRecovery<T>(
     );
   }
   throw new LazyLoadConnectionError(lastError, failedPreload || failedChunkUrl);
+}
+
+async function recoverJustOpenedPage(error: unknown) {
+  if (!connectionRecoveryPromise) {
+    if (!isJustOpenedUntouchedPage()) return false;
+    connectionRecoveryPromise = reloadAfterLazyImportFailure(
+      'connection',
+      error,
+      manualRecoveryCount
+    ).finally(() => {
+      connectionRecoveryPromise = null;
+    });
+  }
+  return connectionRecoveryPromise;
 }
 
 // Nobody has tapped, typed or scrolled here yet, so a reload loses nothing. A
@@ -235,7 +250,9 @@ function isJustOpenedUntouchedPage() {
     return (
       userActivation?.hasBeenActive === false &&
       performance.now() < JUST_OPENED_PAGE_MS &&
-      window.scrollY === 0
+      window.scrollY === 0 &&
+      // the page's own scroller everywhere but iOS phones (styles.css)
+      !document.getElementById('App')?.scrollTop
     );
   } catch {
     return false;
@@ -263,14 +280,19 @@ export function noteFailedPreload(event: { target?: unknown }) {
   if (link?.tagName !== 'LINK') return;
   if (link.rel !== 'modulepreload' && link.rel !== 'stylesheet') return;
   const url = toOwnLazyAssetUrl(link.href);
-  if (url && failedPreloadUrls.size < MAX_TRACKED_FAILED_PRELOADS) {
-    failedPreloadUrls.add(url);
+  if (!url) return;
+  failedPreloadUrls.delete(url);
+  failedPreloadUrls.set(url, false);
+  if (failedPreloadUrls.size > MAX_TRACKED_FAILED_PRELOADS) {
+    const oldest = failedPreloadUrls.keys().next().value;
+    if (oldest) failedPreloadUrls.delete(oldest);
   }
 }
 
-// The `/assets/` paths of the files that failed on this page, for reports.
+// The `/assets/` paths of the files that failed, newest first, for reports.
 export function describeFailedPreloads() {
-  const paths = Array.from(failedPreloadUrls)
+  const paths = Array.from(failedPreloadUrls.keys())
+    .reverse()
     .map(extractLazyAssetPathname)
     .filter((path): path is string => !!path);
   const more = paths.length - MAX_REPORTED_FAILED_PRELOADS;
@@ -459,10 +481,13 @@ async function revalidateFailedLazyAssets(
       ...extraUrls.map(toOwnLazyAssetUrl),
       ...Array.from(failedLazyAssetUrls).reverse()
     ].filter((url): url is string => !!url);
+    const failedPreloads = Array.from(failedPreloadUrls)
+      .filter(([, repaired]) => !repaired)
+      .map(([url]) => url);
     let urls = Array.from(
       new Set([
         ...known.slice(0, MAX_TRACKED_FAILED_LAZY_ASSETS),
-        ...failedPreloadUrls
+        ...failedPreloads
       ])
     );
     if (urls.length === 0) urls = extractOwnEntryScriptUrls();
@@ -486,6 +511,7 @@ async function revalidateFailedLazyAssets(
       if (!response.ok) return;
       // read to the end, or the browser may not commit it to its cache
       await response.arrayBuffer();
+      if (failedPreloadUrls.has(url)) failedPreloadUrls.set(url, true);
       if (!result.timedOut) result.refreshed += 1;
     });
     // raced, not only aborted: a fetch that ignores the abort cannot hold the
@@ -495,7 +521,7 @@ async function revalidateFailedLazyAssets(
         result.timedOut = true;
         controller.abort();
         resolve();
-      }, failedPreloadUrls.size
+      }, failedPreloads.length
         ? LAZY_IMPORT_REVALIDATE_PRELOADS_TIMEOUT_MS
         : LAZY_IMPORT_REVALIDATE_TIMEOUT_MS);
     });
@@ -731,13 +757,12 @@ async function reloadAfterLazyImportFailure(
         : await revalidateFailedLazyAssets(collectFailedLazyAssetUrls(error));
     // the member tapped Reload meanwhile: the overlay is theirs now
     if (manualTookOver()) return false;
-    // still not downloading, or touched meanwhile: a reload would not help, or
-    // could drop what was just typed
+    // still not downloading: a reload would not help. (A tap meanwhile landed on
+    // the overlay, so it does not count as using the page.)
     if (
       reason === 'connection' &&
       (!revalidation?.attempted ||
-        revalidation.refreshed < revalidation.attempted ||
-        !isJustOpenedUntouchedPage())
+        revalidation.refreshed < revalidation.attempted)
     ) {
       removeLazyImportReloadOverlay();
       return false;

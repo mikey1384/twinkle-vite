@@ -11,7 +11,12 @@ const SAFARI_ERROR = () =>
   new TypeError('Importing a module script failed.');
 const helpers = await import('../src/helpers/lazyImportHelpers');
 
-function installPage({ touched = false, scrollY = 0, fileOk = true } = {}) {
+function installPage({
+  touched = false,
+  scrollY = 0,
+  appScrollTop = 0,
+  fileOk = true
+} = {}) {
   helpers.resetLazyImportRecoveryStateForTests();
   const store = new Map<string, string>();
   const replaced: string[] = [];
@@ -20,7 +25,8 @@ function installPage({ touched = false, scrollY = 0, fileOk = true } = {}) {
     visibilityState: 'visible',
     body: null,
     documentElement: { outerHTML: '' },
-    getElementById: () => null,
+    getElementById: (id: string) =>
+      id === 'App' ? { scrollTop: appScrollTop } : null,
     querySelector: () => null,
     querySelectorAll: () => []
   });
@@ -97,6 +103,7 @@ test('a just-opened page downloads the failed file again, then reloads once', as
 for (const [name, state] of [
   ['touched', { touched: true }],
   ['scrolled', { scrollY: 300 }],
+  ['scrolled desktop', { appScrollTop: 300 }],
   ['still disconnected', { fileOk: false }]
 ] as const) {
   test(`a ${name} page never reloads by itself and names the failed file`, async () => {
@@ -110,15 +117,57 @@ for (const [name, state] of [
   });
 }
 
-test('a page touched while its files download is not reloaded', async () => {
+test('a tap on the reloading screen does not cancel the reload', async () => {
   const page = installPage();
   const download = globalThis.fetch;
   (globalThis as any).fetch = async (url: string, init: RequestInit) => {
-    page.activation.hasBeenActive = true;
+    if (init?.cache === 'reload') page.activation.hasBeenActive = true;
     return download(url, init);
   };
   await assert.rejects(loadPage(alwaysFails));
+  assert.equal(page.replaced.length, 1);
+});
+
+test('parts of a page that fail together share one recovery', async () => {
+  const page = installPage();
+  const order: string[] = [];
+  const replace = window.location.replace;
+  window.location.replace = (url: string) => {
+    order.push('reload');
+    replace(url);
+  };
+  const part = () => loadPage(alwaysFails).catch(() => order.push('error'));
+  await Promise.all([part(), part(), part()]);
+  assert.equal(page.replaced.length, 1);
+  assert.deepEqual(order, ['reload', 'error', 'error', 'error']);
+});
+
+test('a cached export mismatch never gets a second reload as a dropped connection', async () => {
+  const page = installPage();
+  window.sessionStorage.setItem(
+    'twinkleLazyImportReloadCounts',
+    JSON.stringify({ '/videos/27544': 1 })
+  );
+  await assert.rejects(
+    loadPage(async () => {
+      throw new SyntaxError(
+        "The requested module './base-DTzaVxil.js' does not provide an export named 'a'"
+      );
+    })
+  );
   assert.deepEqual(page.replaced, []);
+});
+
+test('a file already downloaded again is not downloaded twice', async () => {
+  const page = installPage({ touched: true });
+  failPreload(`${PAGE}/assets/one.js`);
+  await helpers.reloadForLazyImportRecovery();
+  failPreload(`${PAGE}/assets/two.js`);
+  await helpers.reloadForLazyImportRecovery();
+  assert.deepEqual(page.downloads, [
+    `${PAGE}/assets/one.js`,
+    `${PAGE}/assets/two.js`
+  ]);
 });
 
 test('a failed stylesheet is never retried in place', async () => {
@@ -155,6 +204,6 @@ test('only our own failed files are remembered, and a report lists five', () => 
   }
   assert.equal(
     helpers.describeFailedPreloads(),
-    '/assets/shared-0.js, /assets/shared-1.js, /assets/shared-2.js, /assets/shared-3.js, /assets/shared-4.js and 2 more'
+    '/assets/shared-6.js, /assets/shared-5.js, /assets/shared-4.js, /assets/shared-3.js, /assets/shared-2.js and 2 more'
   );
 });
