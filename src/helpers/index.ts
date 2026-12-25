@@ -719,10 +719,13 @@ export async function attemptUpload({
   emitAdminTelemetry({
     message: `Attempting to upload file ${fileName}`
   });
-  // Phones write where a video was filmed into the file. The tags are blanked
-  // as the parts go out; the file keeps its exact size.
-  const locationPlan = await planVideoLocationRemoval(selectedFile, fileName);
-  reportVideoLocationOutcome(locationPlan);
+  // Phones write where a video was filmed into the file. For a post, comment
+  // or embedded video the tags are blanked as the parts go out; the file keeps
+  // its exact size. Chat and every other upload goes out as it is.
+  const locationPlan = ['feed', 'embed'].includes(context)
+    ? await planVideoLocationRemoval(selectedFile, fileName)
+    : null;
+  if (locationPlan) reportVideoLocationOutcome(locationPlan);
   const { uploadId, urls, key, uploadToken, partByteLengths } =
     await initiateUpload();
   emitAdminTelemetry({
@@ -740,7 +743,7 @@ export async function attemptUpload({
         selectedFile,
         start,
         end,
-        locationPlan.patches
+        locationPlan?.patches || []
       );
       emitAdminTelemetry({
         message: `Uploading part ${partNumber + 1} of ${

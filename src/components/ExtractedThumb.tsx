@@ -1,11 +1,16 @@
 import React, { useEffect, useRef, useState } from 'react';
 import Loading from '~/components/Loading';
-import { captureVideoFrames, pickPosterIndex } from '~/helpers/videoPoster';
+import {
+  captureVideoFrames,
+  captureVideoPoster,
+  pickPosterIndex
+} from '~/helpers/videoPoster';
 import { getVideoFormat, reportVideoPosterFailure } from '~/helpers/videoTelemetry';
 
 const THUMBNAIL_CHOICES = 9;
 
 export default function ExtractedThumb({
+  hasChoices,
   isHidden,
   src,
   onThumbnailLoad,
@@ -13,6 +18,8 @@ export default function ExtractedThumb({
   thumbUrl,
   onThumbnailLoadFail
 }: {
+  // for a form that lets the member pick one of several pictures
+  hasChoices?: boolean;
   isHidden?: boolean;
   src: string;
   onThumbnailLoad?: (data: {
@@ -41,11 +48,17 @@ export default function ExtractedThumb({
       setLoadingThumb(true);
       let thumbnails: string[] = [];
       try {
-        thumbnails = await captureVideoFrames({
-          src,
-          count: THUMBNAIL_CHOICES,
-          signal: controller.signal
-        });
+        const { signal } = controller;
+        if (hasChoices) {
+          thumbnails = await captureVideoFrames({
+            src,
+            count: THUMBNAIL_CHOICES,
+            signal
+          });
+        } else {
+          const thumbnail = await captureVideoPoster({ src, signal });
+          thumbnails = thumbnail ? [thumbnail] : [];
+        }
       } catch (error) {
         if (!controller.signal.aborted) console.error(error);
       }
@@ -60,7 +73,7 @@ export default function ExtractedThumb({
       setCaptured({ src, url: thumbnails[selectedIndex] });
       callbacksRef.current.onThumbnailLoad?.({ thumbnails, selectedIndex });
     }
-  }, [src, thumbUrl]);
+  }, [hasChoices, src, thumbUrl]);
 
   if (isHidden) return null;
   if (thumbnail && thumbnail !== brokenUrl) {

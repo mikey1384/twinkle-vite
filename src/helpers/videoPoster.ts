@@ -14,6 +14,12 @@ const EMPTY_RETRIES = 3;
 // The middle first: it is the one most likely to be the default pick.
 const SINGLE_POSTER_MOMENTS = [0.5, 0.25, 0.75, 0.1, 0.9];
 
+// One pair of canvases serves every try of a capture.
+interface Drawing {
+  frame: HTMLCanvasElement;
+  sample: HTMLCanvasElement;
+}
+
 export type FrameKind = 'empty' | 'dark' | 'picture';
 
 // pixels: RGBA values of a small copy of the frame.
@@ -56,11 +62,15 @@ export async function captureVideoFrames({
   count?: number;
   signal?: AbortSignal;
 }): Promise<string[]> {
-  return withVideo(src, signal, async (video) => {
+  return withVideo(src, signal, async (video, drawing) => {
     const frames: string[] = [];
     for (let i = 0; i < count; i++) {
-      signal?.throwIfAborted();
-      const frame = await captureAt(video, (i / count) * video.duration);
+      const frame = await captureAt(
+        video,
+        (i / count) * video.duration,
+        drawing,
+        signal
+      );
       if (frame) frames.push(frame);
     }
     return frames;
@@ -74,10 +84,14 @@ export async function captureVideoPoster({
   src: string;
   signal?: AbortSignal;
 }): Promise<string | null> {
-  return withVideo(src, signal, async (video) => {
+  return withVideo(src, signal, async (video, drawing) => {
     for (const moment of SINGLE_POSTER_MOMENTS) {
-      signal?.throwIfAborted();
-      const frame = await captureAt(video, moment * video.duration);
+      const frame = await captureAt(
+        video,
+        moment * video.duration,
+        drawing,
+        signal
+      );
       if (frame) return frame;
     }
     return null;
@@ -87,10 +101,14 @@ export async function captureVideoPoster({
 async function withVideo<T>(
   src: string,
   signal: AbortSignal | undefined,
-  run: (video: HTMLVideoElement) => Promise<T>
+  run: (video: HTMLVideoElement, drawing: Drawing) => Promise<T>
 ): Promise<T> {
   signal?.throwIfAborted();
   const video = document.createElement('video');
+  const drawing: Drawing = {
+    frame: document.createElement('canvas'),
+    sample: document.createElement('canvas')
+  };
   video.muted = true;
   video.playsInline = true;
   video.preload = 'auto';
@@ -118,25 +136,37 @@ async function withVideo<T>(
       throw new Error('video_has_no_length');
     }
     video.pause();
-    return await run(video);
+    return await run(video, drawing);
   } finally {
     video.pause();
     video.removeAttribute('src');
     video.load();
     video.remove();
+    // Phones keep a canvas's memory until it is shrunk.
+    for (const canvas of [drawing.frame, drawing.sample]) {
+      canvas.width = 0;
+      canvas.height = 0;
+    }
   }
 }
 
-async function captureAt(video: HTMLVideoElement, seconds: number) {
+async function captureAt(
+  video: HTMLVideoElement,
+  seconds: number,
+  drawing: Drawing,
+  signal?: AbortSignal
+) {
+  signal?.throwIfAborted();
   const target = Math.min(seconds, Math.max(0, video.duration - 0.05));
   if (Math.abs(video.currentTime - target) > 0.01) {
-    const seeked = waitFor(video, 'seeked', SEEK_TIMEOUT_MS);
+    const seeked = waitFor(video, 'seeked', SEEK_TIMEOUT_MS, signal);
     video.currentTime = target;
     await seeked;
   }
   for (let attempt = 0; attempt < EMPTY_RETRIES; attempt++) {
     await nextDrawnFrame(attempt);
-    const frame = drawFrame(video);
+    signal?.throwIfAborted();
+    const frame = drawFrame(video, drawing);
     if (frame.kind === 'picture') return frame.url;
     if (frame.kind === 'dark') return null;
   }
@@ -144,16 +174,16 @@ async function captureAt(video: HTMLVideoElement, seconds: number) {
 }
 
 function drawFrame(
-  video: HTMLVideoElement
+  video: HTMLVideoElement,
+  { frame: canvas, sample }: Drawing
 ): { kind: 'picture'; url: string } | { kind: 'empty' | 'dark' } {
   const size = fitWithin(video.videoWidth, video.videoHeight, MAX_POSTER_SIDE);
-  const canvas = document.createElement('canvas');
+  // Setting the size also clears what the last try left.
   canvas.width = size.width;
   canvas.height = size.height;
   const context = canvas.getContext('2d');
   if (!context) return { kind: 'empty' };
   context.drawImage(video, 0, 0, size.width, size.height);
-  const sample = document.createElement('canvas');
   sample.width = 32;
   sample.height = 32;
   const sampleContext = sample.getContext('2d', { willReadFrequently: true });

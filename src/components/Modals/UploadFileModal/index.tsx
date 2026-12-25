@@ -647,6 +647,7 @@ function UploadFileModal({
             )}
             {!isMultiImageMode && videoSrc && (
               <ExtractedThumb
+                hasChoices
                 isHidden
                 src={videoSrc}
                 onThumbnailLoad={handleThumbnailLoad}

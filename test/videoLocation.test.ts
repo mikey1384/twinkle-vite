@@ -146,7 +146,7 @@ test('a separate GPS track is zeroed without touching the picture beside it', as
   const input = Buffer.concat([
     ftyp,
     mdat,
-    box('moov', track('vide', 'avc1'), track('meta', 'gpmd', points.map((p) => p.length), at))
+    box('moov', track('vide', 'avc1', [4], ftyp.length + 8), track('meta', 'gpmd', points.map((p) => p.length), at))
   ]);
   const { plan, output } = await clean(input);
   assert.equal(plan.status, 'removed');
@@ -154,6 +154,117 @@ test('a separate GPS track is zeroed without touching the picture beside it', as
   assert.equal(output.indexOf(picture), ftyp.length + 8);
   assert.ok(output.lastIndexOf(picture) > at);
   assert.equal(output.length, input.length);
+});
+
+test('a GPS track whose tables do not add up leaves the file byte for byte', async () => {
+  const point = ascii(PLACE);
+  const at = ftyp.length + 8 + picture.length;
+  const good: Record<string, Buffer> = {
+    stsz: u32(0, 0, 2, point.length, point.length),
+    stsc: u32(0, 1, 1, 2, 1),
+    stco: u32(0, 1, at)
+  };
+  const build = (tables: Record<string, Buffer>, media: Buffer = track('vide', 'avc1', [4], ftyp.length + 8)) =>
+    Buffer.concat([
+      ftyp,
+      box('mdat', picture, point, point),
+      box('moov', media, box('trak', box('mdia', handler('meta'), box('minf', box('stbl',
+        box('stsd', u32(0, 1), box('gpmd', Buffer.alloc(8))),
+        ...Object.entries(tables).map(([type, body]) => box(type, body))
+      ))))),
+      box('free', Buffer.alloc(64))
+    ]);
+  assert.equal((await clean(build(good))).plan.status, 'removed');
+  const moovAt = build(good).indexOf(ascii('moov'));
+  const cases: Record<string, Record<string, Buffer>> = {
+    'sizes cut short': { ...good, stsz: u32(0, 0, 2, point.length) },
+    'more sizes than fit': { ...good, stsz: u32(0, 0, 4_000_000_000) },
+    'empty layout': { ...good, stsc: u32(0, 0) },
+    'layout count past its box': { ...good, stsc: u32(0, 9, 1, 2, 1) },
+    'layout not from the first chunk': { ...good, stsc: u32(0, 1, 2, 2, 1) },
+    'samples left over': { ...good, stsc: u32(0, 1, 1, 1, 1) },
+    'offsets past their box': { ...good, stco: u32(0, 3, at) },
+    'points into the movie header': { ...good, stco: u32(0, 1, moovAt) },
+    'points past the end': { ...good, stco: u32(0, 1, 4_000_000_000) },
+    'points at the file type': { ...good, stco: u32(0, 1, 0) },
+    'points at the picture': { ...good, stco: u32(0, 1, ftyp.length + 8) },
+    'no layout': { stsz: good.stsz, stco: good.stco }
+  };
+  for (const [name, tables] of Object.entries(cases)) {
+    const input = build(tables);
+    const { plan, output } = await clean(input);
+    assert.equal(plan.status, 'failed', name);
+    assert.ok(output.equals(input), name);
+  }
+});
+
+test('the same place named twice is still removed, not given up on', async () => {
+  const twice = keyedMeta([['com.apple.quicktime.location.ISO6709', PLACE], ['x', 'kept']]);
+  const second = twice.lastIndexOf(u32(2)); // the second value points at the first key too
+  u32(1).copy(twice, second);
+  const point = ascii(PLACE);
+  const at = ftyp.length + 8 + picture.length;
+  const input = Buffer.concat([
+    ftyp,
+    box('mdat', picture, point, point),
+    box('moov', track('vide', 'avc1', [4], ftyp.length + 8), twice,
+      track('meta', 'gpmd', [point.length, point.length], at),
+      track('meta', 'gpmd', [point.length], at + 5),
+      track('meta', 'camm', [point.length], at))
+  ]);
+  const { plan, output } = await clean(input);
+  assert.equal(plan.status, 'removed');
+  assert.ok(!output.includes(ascii('140.0000')));
+  assert.ok(output.includes(picture));
+  assert.equal(output.length, input.length);
+  for (let i = 1; i < plan.patches.length; i++) {
+    assert.ok(plan.patches[i].start >= plan.patches[i - 1].end);
+  }
+});
+
+test('a file made of endless tiny boxes neither freezes the page nor changes', async () => {
+  const tiny = box('free');
+  const input = Buffer.concat([ftyp, ...Array.from({ length: 1 << 18 }, () => tiny), box('mdat', picture)]);
+  let last = performance.now();
+  let longest = 0;
+  const timer = setInterval(() => {
+    longest = Math.max(longest, performance.now() - last);
+    last = performance.now();
+  }, 1);
+  const plan = await planVideoLocationRemoval(new File([new Uint8Array(input)], 'clip.mp4'));
+  clearInterval(timer);
+  assert.deepEqual([plan.status, plan.patches], ['failed', []]);
+  assert.ok(longest > 0 && longest < 250, `held the page for ${longest} ms`);
+});
+
+test('thousands of large pieces cost a few bytes each', async () => {
+  const pieces = 2000;
+  const piece = 2 * 1024 * 1024;
+  const header = Buffer.concat([u32(piece), ascii('mdat')]);
+  const tail = box('moov', track('vide', 'avc1'), keyedMeta([['com.apple.quicktime.location.ISO6709', PLACE]]));
+  const tailAt = ftyp.length + pieces * piece;
+  let bytesRead = 0;
+  const { patches, complete } = await findVideoLocationPatches({
+    size: tailAt + tail.length,
+    read: async (start, end) => {
+      bytesRead += end - start;
+      const out = Buffer.alloc(end - start);
+      const put = (bytes: Buffer, at: number) => {
+        if (at < end && at + bytes.length > start) {
+          bytes.copy(out, Math.max(0, at - start), Math.max(0, start - at));
+        }
+      };
+      put(ftyp, 0);
+      const near = Math.max(0, Math.floor((start - ftyp.length) / piece));
+      for (const index of [near, near + 1]) {
+        if (index < pieces) put(header, ftyp.length + index * piece);
+      }
+      put(tail, tailAt);
+      return new Uint8Array(out);
+    }
+  });
+  assert.ok(complete && patches.length > 0);
+  assert.ok(bytesRead < 1024 * 1024, `${bytesRead} bytes read`);
 });
 
 test('a file without a place is sent byte for byte', async () => {

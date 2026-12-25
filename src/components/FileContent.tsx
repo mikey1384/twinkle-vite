@@ -51,6 +51,7 @@ export default function FileContent({
     >
       {videoSrc && (
         <ExtractedThumb
+          hasChoices
           isHidden
           src={videoSrc}
           onThumbnailLoad={onThumbnailLoad}

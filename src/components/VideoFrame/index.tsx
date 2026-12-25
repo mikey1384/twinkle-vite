@@ -21,11 +21,7 @@ import {
   isShownOutsidePage,
   releasePlayback
 } from './activeVideo';
-import {
-  DEFAULT_RATIO,
-  getVideoFrameColors,
-  toFrameRatio
-} from './appearance';
+import { DEFAULT_RATIO, getVideoFrameColors, toFrameRatio } from './appearance';
 
 const deviceIsMobile = isMobile(navigator);
 const REMEMBERED_VIDEOS = 400;
@@ -84,8 +80,7 @@ function VideoFrame({
   const [capturedPoster, setCapturedPoster] = useState('');
   const { themeName: appliedTheme } = useRoleColor('link', { themeName });
   const colors = getVideoFrameColors(appliedTheme);
-  const storedPoster =
-    posterUrl && posterUrl !== brokenPoster ? posterUrl : '';
+  const storedPoster = posterUrl && posterUrl !== brokenPoster ? posterUrl : '';
   const poster = storedPoster || capturedPoster;
   const canCinema = !deviceIsMobile && hasStarted && !failure;
   const { cinemaLevel, isCinema, setCinemaLevel } = useCinemaMode({
@@ -179,9 +174,7 @@ function VideoFrame({
     <div
       ref={frameRef}
       className={cx(frameClass, isCinema && cinemaBoxClass)}
-      data-video-frame={
-        failure ? 'failed' : hasStarted ? 'started' : 'ready'
-      }
+      data-video-frame={failure ? 'failed' : hasStarted ? 'started' : 'ready'}
       style={
         {
           '--video-frame-max-height': maxHeight,
@@ -211,9 +204,13 @@ function VideoFrame({
           <Icon icon="film" />
         </span>
       )}
-      {isNear && !failure && (
-        // Out of reach until it plays, so the frame has one play button.
-        <div className="video-frame__layer" inert={!hasStarted}>
+      {isNear && failure !== 'unplayable' && (
+        // Out of reach until it plays, so the frame has one play button. After
+        // a lost connection it stays, for "Try again" to play within the tap.
+        <div
+          className="video-frame__layer"
+          inert={!hasStarted || Boolean(failure)}
+        >
           <VideoPlayer
             ref={videoRef}
             framed
@@ -258,9 +255,7 @@ function VideoFrame({
           type="button"
           className="video-frame__start"
           aria-label={
-            duration
-              ? `Play video, ${describeLength(duration)}`
-              : 'Play video'
+            duration ? `Play video, ${describeLength(duration)}` : 'Play video'
           }
           onClick={handleStart}
         >
@@ -399,6 +394,7 @@ function VideoFrame({
     if (code === 1) return; // the page itself stopped the load
     const outcome = getPlaybackOutcome(code);
     setPlaying(false);
+    releasePlayback(event.currentTarget as HTMLVideoElement);
     // A missing connection also arrives as "not supported".
     setFailure(
       outcome === 'network_error' || !navigator.onLine
@@ -412,8 +408,16 @@ function VideoFrame({
   }
 
   function handleRetry() {
+    const video = videoRef.current;
     setFailure('');
-    setPlayRequested(true);
+    if (!video) {
+      setPlayRequested(true);
+      return;
+    }
+    const stoppedAt = video.currentTime;
+    video.load();
+    if (stoppedAt) video.currentTime = stoppedAt;
+    startVideo();
   }
 }
 
@@ -486,7 +490,7 @@ const frameClass = css`
     inset: 0;
     z-index: 1;
   }
-  &[data-video-frame='ready'] .video-frame__layer {
+  &:not([data-video-frame='started']) .video-frame__layer {
     opacity: 0;
   }
   .video-frame__poster {

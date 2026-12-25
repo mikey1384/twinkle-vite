@@ -4,6 +4,11 @@
 // name the codec of a video that would not play.
 
 const BLOCK_BYTES = 64 * 1024;
+// A real file has a few hundred boxes, a long fragmented one some thousands.
+const MAX_BOXES = 100_000;
+// Past this, the next header is cheaper to fetch alone than with its block.
+const SPARSE_BYTES = 4096;
+const BUSY_MS = 12;
 
 export interface ByteSource {
   size: number;
@@ -31,6 +36,8 @@ export class Mp4Reader {
   private blocks = new Map<number, Uint8Array>();
   private maxBytes: number;
   private bytesRead = 0;
+  private boxesSeen = 0;
+  private busySince = now();
 
   constructor(source: ByteSource, { maxBytes = 64 * 1024 * 1024 } = {}) {
     this.source = source;
@@ -58,13 +65,40 @@ export class Mp4Reader {
     return result;
   }
 
+  // Hands the thread back now and then, so a crafted or very long file never
+  // freezes the page while it is looked at.
+  async breathe() {
+    if (now() - this.busySince < BUSY_MS) return;
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    this.busySince = now();
+  }
+
+  // Far-apart headers are fetched on their own: some screen recorders write
+  // thousands of boxes of a few kilobytes.
+  private async header(offset: number, farFromLast: boolean) {
+    const end = Math.min(this.size, offset + 16);
+    if (
+      !farFromLast ||
+      this.blocks.has(Math.floor(offset / BLOCK_BYTES)) ||
+      end <= offset
+    ) {
+      return this.read(offset, 16);
+    }
+    this.count(end - offset);
+    return this.source.read(offset, end);
+  }
+
+  private count(bytes: number) {
+    this.bytesRead += bytes;
+    if (this.bytesRead > this.maxBytes) throw new Error('read_limit');
+  }
+
   private async block(index: number) {
     const cached = this.blocks.get(index);
     if (cached) return cached;
     const start = index * BLOCK_BYTES;
     const end = Math.min(this.size, start + BLOCK_BYTES);
-    this.bytesRead += end - start;
-    if (this.bytesRead > this.maxBytes) throw new Error('read_limit');
+    this.count(end - start);
     const block = await this.source.read(start, end);
     // Keep a few recent blocks: headers are read in order.
     if (this.blocks.size >= 32) {
@@ -78,8 +112,11 @@ export class Mp4Reader {
   // caller never acts on offsets it cannot trust.
   async *boxes(start: number, end: number): AsyncGenerator<Mp4Box> {
     let offset = start;
+    let farFromLast = false;
     while (offset + 8 <= end) {
-      const header = await this.read(offset, 16);
+      if (++this.boxesSeen > MAX_BOXES) throw new Error('too_many_boxes');
+      await this.breathe();
+      const header = await this.header(offset, farFromLast);
       let size = uint32(header, 0);
       const type = latin1(header, 4, 8);
       let headerBytes = 8;
@@ -101,8 +138,13 @@ export class Mp4Reader {
         end: offset + size
       };
       offset += size;
+      farFromLast = size > SPARSE_BYTES;
     }
   }
+}
+
+function now() {
+  return performance.now();
 }
 
 export function uint32(bytes: Uint8Array, offset: number) {
@@ -156,10 +198,7 @@ export async function readMp4VideoCodec(source: ByteSource): Promise<string> {
     const mdia = await find(reader, track.body, track.end, 'mdia');
     if (!mdia) continue;
     const handler = await find(reader, mdia.body, mdia.end, 'hdlr');
-    if (
-      !handler ||
-      latin1(await reader.read(handler.body + 8, 4)) !== 'vide'
-    ) {
+    if (!handler || latin1(await reader.read(handler.body + 8, 4)) !== 'vide') {
       continue;
     }
     const minf = await find(reader, mdia.body, mdia.end, 'minf');

@@ -46,12 +46,15 @@ const touchSizedClass = css`
     outline-offset: -2px;
     border-radius: 0.5rem;
   }
+  /* In px: a rem is only 8px on a phone, and a finger is not smaller there. */
   @media ${noHoverQuery} {
-    padding: 0.2rem 0.6rem 0.2rem;
+    padding: 2px 5px;
     button,
     a {
-      min-width: 4.4rem;
-      height: 4.4rem;
+      flex: 0 1 44px;
+      width: 44px;
+      min-width: 0;
+      height: 44px;
     }
     > [role='slider'] {
       height: 2.8rem;
@@ -65,6 +68,59 @@ const touchSizedClass = css`
       display: none;
     }
   }
+  /* A narrow frame (a reply on a small phone) keeps every button: the time
+     moves above the bar. */
+  @container (max-width: 310px) {
+    @media ${noHoverQuery} {
+      padding-top: 1.6rem;
+      .video-controls__row {
+        justify-content: space-between;
+      }
+      .video-controls__time {
+        position: absolute;
+        top: 0.3rem;
+        left: 0.8rem;
+      }
+      .video-controls__space {
+        display: none;
+      }
+    }
+  }
+`;
+
+// One row across the player: a column of six would not fit in a short frame.
+const speedRowClass = css`
+  position: absolute;
+  right: 0.6rem;
+  bottom: 3.8rem;
+  z-index: 1;
+  display: flex;
+  width: 36rem;
+  max-width: calc(100% - 1.2rem);
+  border-radius: 0.6rem;
+  background: rgba(0, 0, 0, 0.92);
+  && button {
+    flex: 1 1 0;
+    width: auto;
+    min-width: 0;
+    height: 44px;
+    padding: 0;
+    text-align: center;
+  }
+  @media ${noHoverQuery} {
+    bottom: 48px;
+  }
+`;
+
+const speedColumnClass = css`
+  position: absolute;
+  bottom: 3.4rem;
+  right: 0;
+  background: rgba(0, 0, 0, 0.9);
+  border-radius: 0.6rem;
+  padding: 0.4rem 0;
+  min-width: 6rem;
+  box-shadow: 0 0.4rem 1.2rem rgba(0, 0, 0, 0.5);
 `;
 
 function clamp(value: number, min: number, max: number) {
@@ -352,11 +408,11 @@ function VideoControls({
         </div>
 
         <div
-          className={css`
+          className={`video-controls__time ${css`
             font-size: 1.1rem;
             font-variant-numeric: tabular-nums;
             white-space: nowrap;
-          `}
+          `}`}
         >
           {formatTime(scrubbing ? scrubFraction * duration : currentTime)}
           <span
@@ -370,15 +426,22 @@ function VideoControls({
         </div>
 
         <div
-          className={css`
+          className={`video-controls__space ${css`
             flex: 1;
-          `}
+          `}`}
         />
 
         <div
-          className={css`
-            position: relative;
-          `}
+          className={
+            touchSized
+              ? css`
+                  display: flex;
+                  min-width: 0;
+                `
+              : css`
+                  position: relative;
+                `
+          }
         >
           <button
             type="button"
@@ -398,16 +461,7 @@ function VideoControls({
           </button>
           {speedOpen && (
             <div
-              className={css`
-                position: absolute;
-                bottom: 3.4rem;
-                right: 0;
-                background: rgba(0, 0, 0, 0.9);
-                border-radius: 0.6rem;
-                padding: 0.4rem 0;
-                min-width: 6rem;
-                box-shadow: 0 0.4rem 1.2rem rgba(0, 0, 0, 0.5);
-              `}
+              className={touchSized ? speedRowClass : speedColumnClass}
             >
               {PLAYBACK_RATES.map((rate) => (
                 <button
@@ -433,7 +487,7 @@ function VideoControls({
                     setSpeedOpen(false);
                   }}
                 >
-                  {rate === 1 ? 'Normal' : `${rate}×`}
+                  {rate === 1 && !touchSized ? 'Normal' : `${rate}×`}
                 </button>
               ))}
             </div>

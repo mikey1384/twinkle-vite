@@ -45,7 +45,8 @@ const TIMED_LOCATION_FORMATS = new Set([
   'metx'
 ]);
 const MAX_TEXT_BYTES = 1024 * 1024;
-const MAX_TIMED_SAMPLES = 400_000;
+const MAX_SAMPLES = 2_000_000;
+const MAX_TIMED_CHUNKS = 400_000;
 
 // One overwrite: `fill` repeats a byte, `text` writes these exact characters.
 export interface BytePatch {
@@ -55,12 +56,19 @@ export interface BytePatch {
   text?: string;
 }
 
+interface ByteRange {
+  start: number;
+  end: number;
+}
+
+// What the tracks of one file say about where their samples are.
+interface TrackSamples {
+  places: Map<string, Mp4Box>[];
+  media: Map<string, Mp4Box>[];
+}
+
 export type VideoLocationStatus =
-  | 'not_video'
-  | 'not_covered'
-  | 'clean'
-  | 'removed'
-  | 'failed';
+  'not_video' | 'not_covered' | 'clean' | 'removed' | 'failed';
 
 export interface VideoLocationPlan {
   status: VideoLocationStatus;
@@ -126,7 +134,11 @@ export function sliceWithPatches(
   return new Blob(parts, { type: file.type });
 }
 
-function patchBytes({ start, fill = 0, text }: BytePatch, from: number, to: number) {
+function patchBytes(
+  { start, fill = 0, text }: BytePatch,
+  from: number,
+  to: number
+) {
   const bytes = new Uint8Array(to - from).fill(fill);
   if (text !== undefined) {
     for (let i = 0; i < bytes.length; i++) {
@@ -142,6 +154,8 @@ export async function findVideoLocationPatches(
   const reader = new Mp4Reader(source);
   if (!isMp4Header(await reader.read(0, 16))) throw new Error('not_mp4');
   const patches: BytePatch[] = [];
+  const tracks: TrackSamples = { places: [], media: [] };
+  const soundAndPicture: ByteRange[] = [];
   let complete = true;
   let hasMovie = false;
   // One damaged section must not hide the tags in the others.
@@ -152,41 +166,46 @@ export async function findVideoLocationPatches(
     } catch {
       complete = false;
     }
-    patches.push(...found);
+    for (const patch of found) patches.push(patch);
   };
   await attempt(async () => {
     for await (const box of reader.boxes(0, reader.size)) {
-      if (box.type !== 'moov') {
+      if (box.type === 'mdat') {
+        soundAndPicture.push({ start: box.body, end: box.end });
+      } else if (box.type !== 'moov') {
         await attempt((out) => scanLooseBox(reader, box, out));
-        continue;
-      }
-      hasMovie = true;
-      for await (const child of reader.boxes(box.body, box.end)) {
-        await attempt((out) => scanMovieChild(reader, child, out));
+      } else {
+        hasMovie = true;
+        for await (const child of reader.boxes(box.body, box.end)) {
+          await attempt((out) => scanMovieChild(reader, child, out, tracks));
+        }
       }
     }
   });
+  // With any part unread, what those samples share is unknown: leave them.
+  if (tracks.places.length && complete) {
+    await attempt((out) =>
+      blankTimedPlaces(reader, tracks, soundAndPicture, out)
+    );
+  }
   return { patches: mergePatches(patches), complete: complete && hasMovie };
 }
 
 async function scanMovieChild(
   reader: Mp4Reader,
   box: Mp4Box,
-  out: BytePatch[]
+  out: BytePatch[],
+  tracks: TrackSamples
 ) {
   if (box.type === 'udta') await scanUserData(reader, box, out);
   else if (box.type === 'meta') await scanMetadata(reader, box, out);
-  else if (box.type === 'trak') await scanTrack(reader, box, out);
+  else if (box.type === 'trak') await scanTrack(reader, box, out, tracks);
   else await scanLooseBox(reader, box, out);
 }
 
 // Boxes that are not part of the picture or sound: XMP blocks and the padding
 // some cameras hide GPS lines in.
-async function scanLooseBox(
-  reader: Mp4Reader,
-  box: Mp4Box,
-  out: BytePatch[]
-) {
+async function scanLooseBox(reader: Mp4Reader, box: Mp4Box, out: BytePatch[]) {
   if (!['uuid', 'XMP_', 'free', 'skip'].includes(box.type)) return;
   if (await hasLocationText(reader, box)) {
     out.push({ start: box.body, end: box.end, fill: 0 });
@@ -221,7 +240,7 @@ async function scanMetadata(
   const start = metadata.body + (latin1(head, 4, 8) === 'hdlr' ? 0 : 4);
   let handler = '';
   let list: Mp4Box | null = null;
-  const keys: { name: string; start: number; end: number }[] = [];
+  const keys: { isPlace: boolean; start: number; end: number }[] = [];
   for await (const box of reader.boxes(start, metadata.end)) {
     if (box.type === 'hdlr') {
       handler = latin1(await reader.read(box.body + 8, 4));
@@ -236,7 +255,9 @@ async function scanMetadata(
           throw new Error('bad_keys');
         }
         keys.push({
-          name: latin1(bytes, offset + 8, offset + length),
+          isPlace: LOCATION_KEY.test(
+            latin1(bytes, offset + 8, offset + length)
+          ),
           start: box.body + offset + 8,
           end: box.body + offset + length
         });
@@ -252,19 +273,23 @@ async function scanMetadata(
   for await (const item of reader.boxes(list.body, list.end)) {
     const index = uint32(await reader.read(item.start + 4, 4), 0);
     const key = handler === 'mdta' ? keys[index - 1] : undefined;
-    let name = key ? key.name : item.type;
+    let named = key ? key.isPlace : LOCATION_KEY.test(item.type);
     let custom = false;
     const values: Mp4Box[] = [];
     for await (const child of reader.boxes(item.body, item.end)) {
       if (child.type === 'data') values.push(child);
       if (child.type === 'name') {
         custom = true;
-        name += `:${latin1(
-          await reader.read(child.body + 4, Math.min(256, child.end - child.body - 4))
-        )}`;
+        named ||= LOCATION_KEY.test(
+          latin1(
+            await reader.read(
+              child.body + 4,
+              Math.min(256, child.end - child.body - 4)
+            )
+          )
+        );
       }
     }
-    const named = LOCATION_KEY.test(name);
     if (
       !named &&
       (item.type === 'covr' || !(await hasLocationText(reader, item)))
@@ -295,7 +320,12 @@ async function scanMetadata(
   }
 }
 
-async function scanTrack(reader: Mp4Reader, track: Mp4Box, out: BytePatch[]) {
+async function scanTrack(
+  reader: Mp4Reader,
+  track: Mp4Box,
+  out: BytePatch[],
+  tracks: TrackSamples
+) {
   let media: Mp4Box | null = null;
   for await (const box of reader.boxes(track.body, track.end)) {
     if (box.type === 'mdia') media = box;
@@ -312,12 +342,16 @@ async function scanTrack(reader: Mp4Reader, track: Mp4Box, out: BytePatch[]) {
       info = box;
     }
   }
-  if (!info || ['vide', 'soun', 'hint', 'alis', ''].includes(handler)) return;
+  if (!info || ['hint', 'alis', ''].includes(handler)) return;
   for await (const box of reader.boxes(info.body, info.end)) {
     if (box.type !== 'stbl') continue;
     const tables = new Map<string, Mp4Box>();
     for await (const table of reader.boxes(box.body, box.end)) {
       tables.set(table.type, table);
+    }
+    if (handler === 'vide' || handler === 'soun') {
+      tracks.media.push(tables);
+      return;
     }
     const description = tables.get('stsd');
     if (!description) return;
@@ -329,56 +363,121 @@ async function scanTrack(reader: Mp4Reader, track: Mp4Box, out: BytePatch[]) {
       TIMED_LOCATION_FORMATS.has(latin1(bytes, 12, 16)) ||
       LOCATION_KEY.test(latin1(bytes))
     ) {
-      await blankTrackSamples(reader, tables, out);
+      tracks.places.push(tables);
     }
   }
 }
 
 // A timed GPS track keeps its points among the picture and sound data, so its
-// own samples are looked up and zeroed one by one.
-async function blankTrackSamples(
+// samples are looked up and zeroed. A wrong table here could wipe the picture,
+// so it is all or nothing: every range must lie inside the media data and away
+// from every picture and sound sample, or the file is sent as it is.
+async function blankTimedPlaces(
   reader: Mp4Reader,
-  tables: Map<string, Mp4Box>,
+  tracks: TrackSamples,
+  mediaData: ByteRange[],
   out: BytePatch[]
 ) {
+  const places: ByteRange[] = [];
+  for (const tables of tracks.places) {
+    for (const range of await sampleRanges(reader, tables)) {
+      const home = lastStartingBy(mediaData, range.start);
+      if (!home || range.end > home.end) throw new Error('outside_media_data');
+      places.push(range);
+      if (places.length > MAX_TIMED_CHUNKS) throw new Error('track_too_long');
+    }
+  }
+  const blanks = mergePatches(places.map((range) => ({ ...range, fill: 0 })));
+  for (const tables of tracks.media) {
+    for (const { start, end } of await sampleRanges(reader, tables)) {
+      const near = lastStartingBy(blanks, end - 1);
+      if (near && near.end > start) throw new Error('shared_samples');
+    }
+  }
+  for (const blank of blanks) out.push(blank);
+}
+
+// ranges: sorted, not overlapping.
+function lastStartingBy<T extends ByteRange>(ranges: T[], offset: number) {
+  let low = 0;
+  let high = ranges.length;
+  while (low < high) {
+    const middle = (low + high) >> 1;
+    if (ranges[middle].start <= offset) low = middle + 1;
+    else high = middle;
+  }
+  return ranges[low - 1];
+}
+
+// Where a track's samples are, one range per chunk. Throws unless its tables
+// are whole and agree with each other.
+async function sampleRanges(reader: Mp4Reader, tables: Map<string, Mp4Box>) {
   const sizes = tables.get('stsz');
   const layout = tables.get('stsc');
   const chunks = tables.get('stco') || tables.get('co64');
   if (!sizes || !layout || !chunks) throw new Error('unsupported_track');
-  const sizeHead = await reader.read(sizes.body, 12);
-  const fixedSize = uint32(sizeHead, 4);
-  const sampleCount = uint32(sizeHead, 8);
-  if (sampleCount > MAX_TIMED_SAMPLES) throw new Error('track_too_long');
+  const fixedSize = uint32(await tableBytes(reader, sizes, 4, 4), 0);
+  const sampleCount = await entryCount(reader, sizes, 8);
   const sizeTable = fixedSize
     ? null
-    : await reader.read(sizes.body + 12, sampleCount * 4);
-  const runs = await reader.read(layout.body + 8, layout.end - layout.body - 8);
+    : await tableBytes(reader, sizes, 12, sampleCount * 4);
+  const runCount = await entryCount(reader, layout, 4);
+  const runs = await tableBytes(reader, layout, 8, runCount * 12);
   const wide = chunks.type === 'co64' ? 8 : 4;
-  const chunkCount = uint32(await reader.read(chunks.body + 4, 4), 0);
-  if (chunkCount > MAX_TIMED_SAMPLES) throw new Error('track_too_long');
-  const offsets = await reader.read(chunks.body + 8, chunkCount * wide);
+  const chunkCount = await entryCount(reader, chunks, 4);
+  const offsets = await tableBytes(reader, chunks, 8, chunkCount * wide);
+  const ranges: ByteRange[] = [];
+  if (!sampleCount) return ranges;
+  if (!runCount || uint32(runs, 0) !== 1) throw new Error('bad_track');
   let sample = 0;
   let run = 0;
   for (let chunk = 1; chunk <= chunkCount && sample < sampleCount; chunk++) {
-    while ((run + 1) * 12 < runs.length && uint32(runs, (run + 1) * 12) <= chunk) {
+    if (chunk % 1024 === 0) await reader.breathe();
+    if (run + 1 < runCount && uint32(runs, (run + 1) * 12) <= chunk) {
       run++;
+      if (uint32(runs, run * 12) !== chunk) throw new Error('bad_track');
     }
     const at = (chunk - 1) * wide;
     const start =
       wide === 8
         ? uint32(offsets, at) * 2 ** 32 + uint32(offsets, at + 4)
         : uint32(offsets, at);
+    const count = Math.min(uint32(runs, run * 12 + 4), sampleCount - sample);
     let end = start;
-    const perChunk = uint32(runs, run * 12 + 4);
-    for (let i = 0; i < perChunk && sample < sampleCount; i++, sample++) {
-      end += sizeTable ? uint32(sizeTable, sample * 4) : fixedSize;
+    if (sizeTable) {
+      for (let i = 0; i < count; i++) {
+        end += uint32(sizeTable, (sample + i) * 4);
+      }
+    } else {
+      end += count * fixedSize;
     }
+    sample += count;
     if (end > reader.size) throw new Error('bad_track');
-    if (end > start) out.push({ start, end, fill: 0 });
+    if (end > start) ranges.push({ start, end });
   }
+  if (sample !== sampleCount) throw new Error('bad_track');
+  return ranges;
+}
+
+async function entryCount(reader: Mp4Reader, box: Mp4Box, at: number) {
+  const count = uint32(await tableBytes(reader, box, at, 4), 0);
+  if (count > MAX_SAMPLES) throw new Error('track_too_long');
+  return count;
+}
+
+// Bytes of one table, never beyond the box that holds it.
+async function tableBytes(
+  reader: Mp4Reader,
+  box: Mp4Box,
+  at: number,
+  length: number
+) {
+  if (box.body + at + length > box.end) throw new Error('short_table');
+  return reader.read(box.body + at, length);
 }
 
 async function hasLocationText(reader: Mp4Reader, box: Mp4Box) {
+  await reader.breathe();
   const text = latin1(
     await reader.read(box.body, Math.min(MAX_TEXT_BYTES, box.end - box.body))
   );
@@ -390,13 +489,23 @@ function asPadding(box: Mp4Box): BytePatch {
   return { start: box.start + 4, end: box.start + 8, text: 'free' };
 }
 
+// Sorted and free of overlaps. Two tags can name the same bytes (two entries
+// under one key, two tracks sharing samples): the first one writes them and
+// the other covers only what is left.
 function mergePatches(patches: BytePatch[]) {
   const sorted = [...patches].sort((a, b) => a.start - b.start);
   const merged: BytePatch[] = [];
-  for (const patch of sorted) {
-    if (patch.end <= patch.start) continue;
+  for (let patch of sorted) {
     const last = merged[merged.length - 1];
-    if (last && patch.start < last.end) throw new Error('overlapping_tags');
+    if (last && patch.start < last.end) {
+      const covered = last.end - patch.start;
+      patch = {
+        ...patch,
+        start: last.end,
+        text: patch.text?.slice(covered)
+      };
+    }
+    if (patch.end <= patch.start) continue;
     if (
       last &&
       last.end === patch.start &&

@@ -1101,6 +1101,7 @@ const rootClass = css`
 // The frame's own blurred picture shows beside a tall video.
 const framedRootClass = css`
   background: transparent;
+  container-type: inline-size;
   &:fullscreen {
     background: #000;
   }
