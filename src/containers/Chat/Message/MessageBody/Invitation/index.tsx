@@ -145,7 +145,7 @@ export default function Invitation({
             {alreadyJoined
               ? 'Joined'
               : requestShown
-                ? 'Request sent'
+                ? 'Waiting for the owner'
                 : 'Invitation pending'}
           </BuildMessageCardChip>
         )
@@ -175,16 +175,13 @@ export default function Invitation({
         )
       }
     >
-      <div className={bodyClass}>
-        {alreadyJoined && !sentByMe
-          ? 'You’re in this chat.'
-          : requestShown
-            ? null
-            : sentByMe
-              ? 'You sent an invitation to this chat.'
-              : `${sender.username} invited you to join.`}
-        {requestShown ? <span role="status">{askTeamSentCopy}</span> : null}
-      </div>
+      {requestShown ? (
+        <div className={bodyClass} role="status">
+          {askTeamSentCopy}
+        </div>
+      ) : sentByMe || alreadyJoined ? null : (
+        <div className={bodyClass}>{sender.username} invited you to join.</div>
+      )}
       {invitationChannel?.channelName ? (
         <ChannelDetail
           key={resolvedChannelId}
