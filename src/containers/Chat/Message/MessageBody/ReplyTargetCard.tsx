@@ -174,7 +174,7 @@ function ReplyTargetCardContent({
       onClick={environment.onChessBoardClick} />;
   }
   if (kind === 'groupInvitation') {
-    return <Invitation channelId={channelId} invitationChannelId={Number(message.invitationChannelId || 0)}
+    return <Invitation key={`${myId}:${message.id}`} channelId={channelId} invitationChannelId={Number(message.invitationChannelId || 0)}
       invitePath={String(message.invitePath)} messageId={Number(message.id)}
       sender={{ id: senderId, username: senderName }} onAcceptGroupInvitation={acceptInvitation} />;
   }

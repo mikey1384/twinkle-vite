@@ -6,6 +6,7 @@ import { useToast } from '~/contexts/Toast';
 import { isAccountChangedError } from '~/helpers/authTokenIdentity';
 import {
   askTeamCopy,
+  askTeamSentCopy,
   joinTeamChatCopy,
   leaveTeamChatCopy,
   type TeamAction,
@@ -104,7 +105,13 @@ export function useChatMembership() {
         teamBuildId
       );
       if (scope !== active.current || !result) return null;
-      if (result.teamRequested) return result;
+      if (result.teamRequested) {
+        // An invitation card says so itself; everywhere else a toast does,
+        // and nobody has joined.
+        if (inlineError) return result;
+        showToast({ message: askTeamSentCopy });
+        return null;
+      }
       if (
         action === 'join'
           ? result.channel?.id !== channelId

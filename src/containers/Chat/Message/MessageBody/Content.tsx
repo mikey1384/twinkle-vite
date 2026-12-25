@@ -378,6 +378,7 @@ export default function Content({
         />
       ) : invitePath ? (
         <Invitation
+          key={`${myId}:${messageId}`}
           sender={{ id: userId, username: appliedUsername }}
           channelId={channelId}
           invitationChannelId={invitationChannelId}

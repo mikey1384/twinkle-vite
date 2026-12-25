@@ -147,8 +147,7 @@ export default function Invitation({
     } finally {
       setAccepting(false);
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [invitePath]);
+  }, [invitePath, onAcceptGroupInvitation]);
 
   const acceptGroupInvitationLabel = useMemo(() => {
     return `Accept ${sender.username}'s Invitation`;
