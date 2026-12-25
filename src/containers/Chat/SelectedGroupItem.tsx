@@ -9,6 +9,8 @@ import { useNavigate } from 'react-router-dom';
 import Icon from '~/components/Icon';
 import { emitAcceptedChatGroupMembership } from '~/helpers/chatGroupMembership';
 import { useChatMembership } from '~/helpers/hooks/useChatMembership';
+import { askTeamSentCopy } from '~/helpers/teamMembership';
+import { useToast } from '~/contexts/Toast';
 
 export default function SelectedGroupItem({
   group,
@@ -36,6 +38,7 @@ export default function SelectedGroupItem({
   const navigate = useNavigate();
   const userId = useKeyContext((v) => v.myState.userId);
   const { acceptInvitation, membershipModal } = useChatMembership();
+  const showToast = useToast();
   const channelPathIdHash = useChatContext((v) => v.state.channelPathIdHash);
   const checkChatAccessible = useAppContext(
     (v) => v.requestHelpers.checkChatAccessible
@@ -238,6 +241,10 @@ export default function SelectedGroupItem({
             });
           }
           const response = await acceptInvitation(group.id, true);
+          if (response?.teamRequested) {
+            showToast({ message: askTeamSentCopy });
+            return;
+          }
           if (response?.channel?.id === group.id) {
             emitAcceptedChatGroupMembership({
               response,

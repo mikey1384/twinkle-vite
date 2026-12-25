@@ -114,8 +114,7 @@ export default function Invitation({
     } finally {
       setAccepting(false);
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [invitePath]);
+  }, [invitePath, onAcceptGroupInvitation]);
 
   const sentByMe = userId === sender.id;
   const requestShown = requested && !alreadyJoined;
