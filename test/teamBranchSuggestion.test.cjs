@@ -172,11 +172,15 @@ test('the battery menu closes when the main half is pressed or the last offer go
   assert.equal(sent.length, 1);
   assert.deepEqual(pressed.menuChanges, [false]);
   assert.deepEqual(render(card, { batteryOffers: { offers: [] } }, true).menuChanges, [false]);
+  // Another Lumine run turned the button off.
+  assert.deepEqual(render(card, { batteryOffers, running: true }, true).menuChanges, [false]);
 });
 
 test('an older card keeps its latest state after switching chats and coming back', () => {
   const row = (id) => ({
     id,
+    // It arrived live, so it still carries the card as it was then.
+    branchSuggestion: card,
     rootType: 'buildTeamBranchSuggestion',
     // Some paths leave settings as text.
     settings: JSON.stringify({ buildTeamBranchSuggestion: card })
@@ -219,15 +223,30 @@ test('an older card keeps its latest state after switching chats and coming back
 });
 
 test('coming back online asks for the page with the newest older card', () => {
-  const row = (id) => ({
+  const row = (id, status = 'open') => ({
     id,
     rootType: 'buildTeamBranchSuggestion',
-    settings: JSON.stringify({ buildTeamBranchSuggestion: card })
+    settings: JSON.stringify({ buildTeamBranchSuggestion: { ...card, status } })
   });
   const page = [{ id: 90 }, { id: 91 }];
   assert.equal(
-    messages.olderSuggestionCursor(page, { 20: row(20), 40: row(40), 41: { id: 41 }, 90: row(90) }),
+    messages.olderSuggestionCursor(page, {
+      20: row(20), 40: row(40), 41: { id: 41 },
+      50: row(50, 'closed'), 60: row(60, 'declined'), 90: row(90)
+    }),
     41
   );
   assert.equal(messages.olderSuggestionCursor(page, { 41: { id: 41 } }), 0);
+});
+
+test('a slower page load never replaces a newer live update', () => {
+  const live = new Map();
+  const newer = (turn) => messages.isNewerLive(live, 40, turn);
+  // Load 1 starts, the answer lands, then load 1 comes back.
+  assert.equal(newer(1), false);
+  messages.noteLiveUpdate(live, { message: { id: 40 } }, 1);
+  assert.equal(newer(1), true);
+  // Load 2 started after the answer, so its copy is current.
+  assert.equal(newer(2), false);
+  assert.equal(messages.isNewerLive(live, 41, 1), false);
 });

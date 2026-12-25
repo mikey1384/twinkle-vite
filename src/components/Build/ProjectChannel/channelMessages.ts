@@ -16,21 +16,23 @@ export interface NativeChatEvent {
 }
 
 export function readTeamSuggestion(msg: Pick<NativeMessage, 'rootType' | 'settings' | 'branchSuggestion'>) {
-  if (msg.branchSuggestion) return msg.branchSuggestion;
-  if (msg.rootType !== 'buildTeamBranchSuggestion') return null;
-  return parseMessageSettings(msg.settings).buildTeamBranchSuggestion as
-    Suggestion | undefined;
+  // Updates land in settings. A message that arrived live also carries the card
+  // as it was then, which must not hide them.
+  const stored =
+    msg.rootType === 'buildTeamBranchSuggestion' &&
+    (parseMessageSettings(msg.settings).buildTeamBranchSuggestion as Suggestion | undefined);
+  return stored || msg.branchSuggestion || null;
 }
 
-// Where to end the page that brings back the newest loaded card sitting above
-// the newest page, or 0 when there is none.
+// Where to end the page that brings back the newest open card sitting above the
+// newest page, or 0 when there is none. Closed and declined cards stay so.
 export function olderSuggestionCursor(
   page: Array<{ id: number }>,
   loaded: Record<string, NativeMessage> = {}
 ) {
   const first = Math.min(...page.map((message) => message.id));
   const older = Object.values(loaded)
-    .filter((message) => message && readTeamSuggestion(message))
+    .filter((message) => message && readTeamSuggestion(message)?.status === 'open')
     .map((message) => Number(message.id))
     .filter((id) => id < first);
   return older.length ? Math.max(...older) + 1 : 0;
@@ -51,6 +53,17 @@ export function suggestionCardUpdates(
         }]
       : []
   );
+}
+
+// Notes which load was the last to start before each live update, so that a
+// slower load can tell its copy of a message is the older one.
+export function noteLiveUpdate(live: Map<number, number>, payload: any, turn: number) {
+  const id = Number(payload?.message?.id || 0);
+  if (id) live.set(id, turn);
+}
+
+export function isNewerLive(live: Map<number, number>, id: number, turn: number) {
+  return (live.get(Number(id)) ?? 0) >= turn;
 }
 
 // Native Chat and Studio can put the channel ID in different parts of

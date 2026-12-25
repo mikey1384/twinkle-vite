@@ -249,8 +249,8 @@ export default function AskLumineSplitButton({
     : 'Ask Built-in Lumine';
 
   const showsSplit = hasSplit && !queueAgent && !requested;
-  // A menu left open here would come back by itself with the split button.
-  if (menuOpen && !showsSplit) setMenuOpen(false);
+  // Nothing in the menu can be picked now, and it would come back by itself.
+  if (menuOpen && (!showsSplit || busy || disabled)) setMenuOpen(false);
 
   if (!showsSplit) {
     return (

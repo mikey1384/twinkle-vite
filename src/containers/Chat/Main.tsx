@@ -19,6 +19,8 @@ import LoadingBackground from './LoadingBackground';
 import AICardModal from '~/components/Modals/AICardModal';
 import queryString from 'query-string';
 import {
+  isNewerLive,
+  noteLiveUpdate,
   olderSuggestionCursor,
   suggestionCardUpdates
 } from '~/components/Build/ProjectChannel/channelMessages';
@@ -447,6 +449,8 @@ export default function Main({
     }
     let lastTurn = 0;
     let shownTurn = 0;
+    const live = new Map<number, number>();
+    const noteLive = (payload: any) => noteLiveUpdate(live, payload, lastTurn);
     const load = async (reconnecting: boolean) => {
       const turn = ++lastTurn;
       const target = {
@@ -481,16 +485,19 @@ export default function Main({
       // An older answer that comes back late must not undo a newer one.
       if (cancelled || turn < shownTurn) return;
       shownTurn = turn;
-      suggestionCardUpdates(target.channelId, cards).forEach(
-        onUpdateMessageSettings
-      );
+      suggestionCardUpdates(
+        target.channelId,
+        cards.filter((card) => !isNewerLive(live, card.id, turn))
+      ).forEach(onUpdateMessageSettings);
       setLinkedProjectChannel(next);
     };
+    socket.on('project_channel_message_updated', noteLive);
     void load(false);
     // Replies that finished while this tab was offline sent no update here.
     const stopListening = onSocketAuthReady(() => void load(true));
     return () => {
       cancelled = true;
+      socket.off('project_channel_message_updated', noteLive);
       stopListening();
     };
   }, [

@@ -3,7 +3,9 @@ import { useAgentPresence } from './useAgentPresence';
 import {
   buildAskLumineRequest,
   normalizeChannelMessage,
-  type NativeChatEvent
+  type NativeChatEvent,
+  isNewerLive,
+  noteLiveUpdate
 } from './channelMessages';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -207,7 +209,12 @@ export default function ProjectChannel({
   const studioBridgeRef = useRef(studioBridge);
   studioBridgeRef.current = studioBridge;
   const askingRef = useRef(new Set<number>());
-  const refreshRef = useRef({ target: '', last: 0, shown: 0 });
+  const refreshRef = useRef({
+    target: '',
+    last: 0,
+    shown: 0,
+    live: new Map<number, number>()
+  });
 
   const refreshState = useCallback(async (quiet = false) => {
     if (!buildId && !channelId) return;
@@ -231,7 +238,19 @@ export default function ProjectChannel({
       if (isLate()) return;
       refresh.shown = turn;
       if (data && data.build) {
-        setState(data);
+        setState((prev) => {
+          if (!prev || prev.link?.channelId !== data.link?.channelId) return data;
+          const known = new Map(queueMessages(prev).map((row) => [row.id, row]));
+          const keepNewer = (row: ProjectChannelMessage) =>
+            (isNewerLive(refresh.live, row.id, turn) && known.get(row.id)) || row;
+          return {
+            ...data,
+            messages: data.messages.map(keepNewer),
+            ...(data.activeReplies
+              ? { activeReplies: data.activeReplies.map(keepNewer) }
+              : {})
+          };
+        });
         if (
           !data.link &&
           Array.isArray(data.eligibleGroups) &&
@@ -376,6 +395,7 @@ export default function ProjectChannel({
         return;
       }
       const incoming = payload.message;
+      noteLiveUpdate(refreshRef.current.live, payload, refreshRef.current.last);
       setState((prev) => {
         if (!prev) return prev;
         // An update to a message older than the loaded history belongs to a
