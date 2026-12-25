@@ -3,6 +3,7 @@ export type ComposerLayoutMode = 'inline' | 'stacked';
 export interface ComposerActionCountInput {
   aiInputDisabled: boolean;
   hasAskLumineToggle?: boolean;
+  hasVideoButton?: boolean;
   hasWandButton?: boolean;
   hasWordleButton: boolean;
   isAIChannel: boolean;
@@ -22,6 +23,7 @@ export const STACKED_COMPOSER_ACTION_THRESHOLD = 3;
 export function getComposerActionCount({
   aiInputDisabled,
   hasAskLumineToggle = false,
+  hasVideoButton = true,
   hasWandButton = false,
   hasWordleButton,
   isAIChannel,
@@ -50,7 +52,9 @@ export function getComposerActionCount({
   if (!aiInputDisabled && isRightButtonsShown && !showStopButton) {
     rightCount += 1; // Upload
     if (!isAIChannel) {
-      rightCount += 1; // Attach video
+      if (hasVideoButton) {
+        rightCount += 1; // Attach video
+      }
       if (hasAskLumineToggle) {
         rightCount += 1; // One-message Ask Lumine switch
       }
@@ -66,8 +70,13 @@ export function getComposerActionCount({
   return leftCount + rightCount;
 }
 
-export function getComposerLayout(actionCount: number): ComposerLayoutMode {
-  return actionCount >= STACKED_COMPOSER_ACTION_THRESHOLD
+// The Ask Lumine switch is wide (it has a label), so on mobile it always takes
+// the second row and leaves the full width for typing.
+export function getComposerLayout(
+  actionCount: number,
+  hasAskLumineToggle = false
+): ComposerLayoutMode {
+  return hasAskLumineToggle || actionCount >= STACKED_COMPOSER_ACTION_THRESHOLD
     ? 'stacked'
     : 'inline';
 }

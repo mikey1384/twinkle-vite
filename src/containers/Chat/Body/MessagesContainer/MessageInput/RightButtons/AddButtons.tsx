@@ -30,6 +30,7 @@ export default function AddButtons({
   onSetTransactionModalShown,
   onToggleAskLumine,
   onWandButtonClick,
+  videoButtonShown = true,
   wandButtonShown = false
 }: {
   askLumineArmed?: boolean;
@@ -48,6 +49,7 @@ export default function AddButtons({
   onSetTransactionModalShown: (v: boolean) => any;
   onToggleAskLumine?: () => void;
   onWandButtonClick?: () => void;
+  videoButtonShown?: boolean;
   wandButtonShown?: boolean;
 }) {
   const [transactionButtonIsGlowing, setTransactionButtonIsGlowing] =
@@ -175,7 +177,7 @@ export default function AddButtons({
               : 0
         }}
       />
-      {!isAIChannel && (
+      {!isAIChannel && videoButtonShown && (
         <Button
           aria-label="Attach a video"
           variant="outline"

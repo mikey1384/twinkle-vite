@@ -31,6 +31,7 @@ export default function RightButtons({
   onWandButtonClick,
   selectedChannelId,
   socketConnected,
+  videoButtonShown = true,
   wandButtonShown = false
 }: {
   askLumineArmed?: boolean;
@@ -59,6 +60,7 @@ export default function RightButtons({
   onWandButtonClick?: () => void;
   selectedChannelId: number;
   socketConnected: boolean;
+  videoButtonShown?: boolean;
   wandButtonShown?: boolean;
 }) {
   const cancelAIMessage = useAppContext(
@@ -142,6 +144,7 @@ export default function RightButtons({
           onWandButtonClick={onWandButtonClick}
           selectedChannelId={selectedChannelId}
           socketConnected={socketConnected}
+          videoButtonShown={videoButtonShown}
           wandButtonShown={wandButtonShown}
         />
       </div>
