@@ -152,7 +152,7 @@ export const PASS_COPY = {
     billingYearly: '연간',
     billingAria: '결제 주기',
     foundingTag: (n: number) => `첫 50가정 특가 · ${n}자리 남음`,
-    yearlySaveTag: '$29 월간 요금 대비 28% 절약',
+    yearlySaveTag: (monthly: string, percent: number) => `${monthly} 월간 요금 대비 ${percent}% 절약`,
     memberPlanTrialLine: '체험이 끝나면 직접 결정하시면 됩니다. 자동으로 결제되지 않습니다.',
     memberPlanArenaFoot: '아레나 시험 대비는 이 멤버십에 포함되지 않습니다.',
     featureCommunity: '안전한 또래 커뮤니티',
@@ -234,27 +234,21 @@ export const PASS_COPY = {
       founding_50: {
         badge: '첫 50가정 한정',
         name: '첫 50가정 월간',
-        price: '$19',
         period: '/ 월',
-        krw: '약 ₩26,000 · 환율에 따라 변동 · 부가세 포함',
         domainNote: '2개월차부터 맞춤 도메인 포함',
         cta: '14일 무료 체험 시작'
       },
       standard: {
         badge: '월간',
         name: '월간',
-        price: '$29',
         period: '/ 월',
-        krw: '약 ₩39,000 · 환율에 따라 변동 · 부가세 포함',
         domainNote: '2개월차부터 맞춤 도메인 포함',
         cta: '14일 무료 체험 시작'
       },
       annual: {
-        badge: '$29 월간 요금 대비 28% 절약',
+        badge: '연간',
         name: '연간',
-        price: '$249',
         period: '/ 년',
-        krw: '월 $20.75 · 약 ₩340,000/년 · 환율에 따라 변동 · 부가세 포함',
         domainNote: '결제 첫날부터 .app / .com 도메인 포함',
         cta: '14일 무료 체험 시작'
       }
@@ -480,7 +474,7 @@ export const PASS_COPY = {
     billingYearly: 'Yearly',
     billingAria: 'Billing period',
     foundingTag: (n: number) => `First 50 families · ${n} left`,
-    yearlySaveTag: 'Save 28% vs the $29 monthly plan',
+    yearlySaveTag: (monthly: string, percent: number) => `Save ${percent}% vs the ${monthly} monthly plan`,
     memberPlanTrialLine: 'When the trial ends, you decide. We never charge automatically.',
     memberPlanArenaFoot: 'Arena exam prep is not part of this membership.',
     featureCommunity: 'Safe peer community',
@@ -565,27 +559,21 @@ export const PASS_COPY = {
       founding_50: {
         badge: 'First 50 Families',
         name: 'First 50 Families · Monthly',
-        price: '$19',
         period: '/ mo',
-        krw: 'About ₩26,000 (varies with exchange rate) · VAT incl.',
         domainNote: 'Custom domain included from month 2',
         cta: 'Start 14-Day Free Trial'
       },
       standard: {
         badge: 'Monthly',
         name: 'Monthly',
-        price: '$29',
         period: '/ mo',
-        krw: 'About ₩39,000 (varies with exchange rate) · VAT incl.',
         domainNote: 'Custom domain included from month 2',
         cta: 'Start 14-Day Free Trial'
       },
       annual: {
-        badge: 'Save 28% vs the $29 monthly plan',
+        badge: 'Yearly',
         name: 'Yearly',
-        price: '$249',
         period: '/ yr',
-        krw: '$20.75/mo · About ₩340,000/yr (varies with exchange rate) · VAT incl.',
         domainNote: 'Custom .app / .com domain from day 1',
         cta: 'Start 14-Day Free Trial'
       }

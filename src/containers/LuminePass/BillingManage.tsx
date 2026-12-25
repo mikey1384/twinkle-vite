@@ -5,6 +5,7 @@ import InvalidPage from '~/components/InvalidPage';
 import Loading from '~/components/Loading';
 import { isLumineHost, isTwinkleNetworkHost } from '~/constants/siteBrand';
 import { useAppContext } from '~/contexts';
+import { planPrice, type OfferPlan } from './planPrice';
 import { detectPassLang, PASS_COPY, type PassLang, type PassTierKey } from './copy';
 import PassBetaBar from './PassBetaBar';
 import PassHeader from './PassHeader';
@@ -86,6 +87,7 @@ export default function BillingManage({
   const [error, setError] = useState('');
   const [portalBusyId, setPortalBusyId] = useState(0);
   const [upgradeSubId, setUpgradeSubId] = useState<number | null>(null);
+  const [plans, setPlans] = useState<OfferPlan[]>([]);
   const [upgradeTier, setUpgradeTier] = useState<PassTierKey>('founding_50');
   const [upgradeConsent, setUpgradeConsent] = useState(false);
   const [upgradeWithdrawal, setUpgradeWithdrawal] = useState(false);
@@ -190,6 +192,7 @@ export default function BillingManage({
           if (typeof res?.foundingRemaining === 'number') {
             setFoundingRemaining(res.foundingRemaining);
           }
+          if (Array.isArray(res?.plans)) setPlans(res.plans);
           if (typeof res?.stripeCheckoutReady === 'boolean') {
             setStripeCheckoutReady(res.stripeCheckoutReady);
           }
@@ -308,7 +311,7 @@ export default function BillingManage({
   }
 
   const offerRendered = gate.allowed && !gate.checking && !isAcademyOrigin && session && stripeCheckoutReady && upgradeSubId && subs?.some(s => s.id === upgradeSubId) && (upgradeTier !== 'founding_50' || foundingRemaining !== 0);
-  usePassOffer(upgradeTier, offerRendered ? Number(t.plans[upgradeTier].price.slice(1)) : null, gate.audience);
+  usePassOffer(upgradeTier, offerRendered ? planPrice(plans, upgradeTier, lang).dollars : null, gate.audience);
 
   if (gate.checking) return null;
 
@@ -483,6 +486,7 @@ export default function BillingManage({
                                     {(['founding_50', 'standard', 'annual'] as PassTierKey[]).map(
                                       (tierKey) => {
                                         const p = t.plans[tierKey];
+                                        const cost = planPrice(plans, tierKey, lang);
                                         const soldOut =
                                           tierKey === 'founding_50' &&
                                           foundingRemaining !== null &&
@@ -500,10 +504,10 @@ export default function BillingManage({
                                           >
                                             <span className="lp-plan-name">{p.name}</span>
                                             <span className="lp-plan-price-row">
-                                              <span className="lp-plan-price">{p.price}</span>
+                                              <span className="lp-plan-price">{cost.price}</span>
                                               <span className="lp-plan-period">{p.period}</span>
                                             </span>
-                                            <span className="lp-plan-krw">{p.krw}</span>
+                                            <span className="lp-plan-krw">{cost.fine}</span>
                                             <span className="lp-plan-note">{p.domainNote}</span>
                                             {tierKey === 'founding_50' &&
                                             foundingRemaining !== null ? (

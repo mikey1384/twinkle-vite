@@ -31,6 +31,7 @@ export default function HagwonBranchPage({
   const [picked, setPicked] = useState('');
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [loaded, setLoaded] = useState(false);
 
   const t = PASS_COPY[lang];
   const signedIn = Boolean(gate.userId) && !gate.simulateLoggedOut;
@@ -47,14 +48,19 @@ export default function HagwonBranchPage({
   useEffect(() => {
     let current = true;
     setOwn(null);
+    setLoaded(false);
     setPicked('');
     if (gate.allowed && signedIn) {
       loadHagwonBranch()
         .then((data: OwnBranch) => {
-          if (current) setOwn(data);
+          // an answer sent meanwhile is newer
+          if (current) setOwn((sent) => sent || data);
         })
         .catch(() => {
           // the picker below still works
+        })
+        .finally(() => {
+          if (current) setLoaded(true);
         });
     }
     return () => {
@@ -106,7 +112,7 @@ export default function HagwonBranchPage({
 
           {!signedIn ? (
             <div className="lp-banner lp-banner-warm">{t.branchSignInPrompt}</div>
-          ) : own?.waiting ? (
+          ) : !loaded ? null : own?.waiting ? (
             <div className="lp-banner" role="status">
               <strong>
                 {nameOf(own.waiting)} · {t.branchWaitingTitle}

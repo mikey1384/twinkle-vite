@@ -45,19 +45,8 @@ import {
   TickIcon
 } from './passVisuals';
 import { useOffenseBetaGate } from '~/helpers/hooks/useOffenseBetaGate';
+import { planPrice, type OfferPlan } from './planPrice';
 import './luminePass.css';
-
-interface OfferPlan {
-  tier: PassTierKey;
-  billingInterval: 'month' | 'year';
-  currency: 'USD';
-  amountCents: number;
-  taxInclusive: boolean;
-  approxKrwLabel: string;
-  customDomainUnlock: 'day_1' | 'month_2';
-  available: boolean;
-  stripePriceConfigured: boolean;
-}
 
 interface OfferResponse {
   trialDays: number;
@@ -258,7 +247,11 @@ export default function LuminePass({
         redirectToCheckout(res, 'self', gate.audience);
       }
     } catch (err: any) {
-      setCheckoutError(err?.message || 'Could not start USD checkout.');
+      setCheckoutError(
+        err?.code === 'academy_waiting'
+          ? `${t.branchWaitingTitle}. ${t.branchWaitingBody}`
+          : err?.message || 'Could not start USD checkout.'
+      );
     } finally {
       setSubmitting(false);
     }
@@ -294,6 +287,7 @@ export default function LuminePass({
   const foundingSoldOut = foundingRemaining !== null && foundingRemaining <= 0;
   const billingPeriod: 'month' | 'year' = selectedTier === 'annual' ? 'year' : 'month';
   const displayPlan = t.plans[selectedTier];
+  const displayPrice = planPrice(offer?.plans, selectedTier, lang);
 
   // One canonical primary action shared by the hero, the membership card and
   // the closing card, so every "start" button routes the same way.
@@ -331,7 +325,7 @@ export default function LuminePass({
     if (period === 'year') {
       setSelectedTier('annual');
     } else {
-      // Founding price while it is genuinely purchasable; otherwise the $29 plan.
+      // Founding price while it is genuinely purchasable; otherwise the plain monthly plan.
       const foundingSpec = offer?.plans?.find((p) => p.tier === 'founding_50') || null;
       const foundingUnavailable = Boolean(
         foundingSpec && (!foundingSpec.available || !foundingSpec.stripePriceConfigured)
@@ -633,7 +627,7 @@ export default function LuminePass({
                   </div>
                   <div className="lp-billing">
                     <div className="lp-price">
-                      <b>{displayPlan.price}</b>
+                      <b>{displayPrice.price || '\u00a0'}</b>
                       <span>{displayPlan.period}</span>
                       {selectedTier === 'founding_50' ? (
                         <span className="lp-tag is-gold">
@@ -641,8 +635,10 @@ export default function LuminePass({
                             ? t.foundingTag(foundingRemaining)
                             : displayPlan.badge}
                         </span>
-                      ) : selectedTier === 'annual' ? (
-                        <span className="lp-tag is-gold">{t.yearlySaveTag}</span>
+                      ) : selectedTier === 'annual' && displayPrice.savePercent > 0 ? (
+                        <span className="lp-tag is-gold">
+                          {t.yearlySaveTag(displayPrice.monthly, displayPrice.savePercent)}
+                        </span>
                       ) : null}
                     </div>
                     <div className="lp-seg" role="group" aria-label={t.billingAria}>
@@ -663,7 +659,7 @@ export default function LuminePass({
                     </div>
                   </div>
                   <p className="lp-price-fine">
-                    {displayPlan.krw} · {displayPlan.domainNote}
+                    {[displayPrice.fine, displayPlan.domainNote].filter(Boolean).join(' · ')}
                   </p>
                   <p className="lp-path-desc">{t.memberPlanDesc}</p>
                   <ul className="lp-checks">
@@ -878,7 +874,7 @@ export default function LuminePass({
                     <strong>
                       {t.checkoutSelectedPlanLabel(
                         t.plans[selectedTier].name,
-                        t.plans[selectedTier].price,
+                        displayPrice.price,
                         t.plans[selectedTier].period
                       )}
                     </strong>
