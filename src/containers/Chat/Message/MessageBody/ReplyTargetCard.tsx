@@ -176,7 +176,7 @@ function ReplyTargetCardContent({
   if (kind === 'groupInvitation') {
     return <Invitation channelId={channelId} invitationChannelId={Number(message.invitationChannelId || 0)}
       invitePath={String(message.invitePath)} messageId={Number(message.id)}
-      sender={{ id: senderId, username: senderName }} onAcceptGroupInvitation={acceptInvitation} />;
+      sender={{ id: senderId, username: senderName, profileTheme: message.profileTheme }} onAcceptGroupInvitation={acceptInvitation} />;
   }
   if (kind === 'approvalRequest') {
     return <ApprovalRequest channelId={channelId} cardSettings={parseMessageSettings(message.settings)}

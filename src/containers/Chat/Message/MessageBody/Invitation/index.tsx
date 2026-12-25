@@ -1,14 +1,14 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import ChannelDetail from './ChannelDetail';
-import Button from '~/components/Button';
-import { Color, mobileMaxWidth } from '~/constants/css';
+import GameCTAButton from '~/components/Buttons/GameCTAButton';
+import BuildMessageCard, { BuildMessageCardChip } from '../BuildMessageCard';
+import { Color } from '~/constants/css';
 import { css } from '@emotion/css';
+import { useNavigate } from 'react-router-dom';
 import { parseChannelPath } from '~/helpers';
 import { askTeamSentCopy } from '~/helpers/teamMembership';
 import { useAppContext, useChatContext, useKeyContext } from '~/contexts';
 import { useReplyCardPresentation } from '../ReplyCardPresentation';
-const alreadyJoinedLabel = 'Already Joined';
-const requestSentLabel = 'Request Sent';
 
 export default function Invitation({
   invitationChannelId,
@@ -28,9 +28,11 @@ export default function Invitation({
     id: number;
     username: string;
     profilePicUrl?: string;
+    profileTheme?: string | null;
   };
 }) {
   const inReply = useReplyCardPresentation();
+  const navigate = useNavigate();
   const [accepting, setAccepting] = useState(false);
   const [loadedChannelId, setLoadedChannelId] = useState(0);
   // The server's reason when it refuses the card (for example, its sender
@@ -38,9 +40,6 @@ export default function Invitation({
   const [acceptError, setAcceptError] = useState('');
   const [requested, setRequested] = useState(false);
   const userId = useKeyContext((v) => v.myState.userId);
-  const chatInvitationColor = useKeyContext(
-    (v) => v.theme.chatInvitation.color
-  );
   const loadChatChannel = useAppContext(
     (v) => v.requestHelpers.loadChatChannel
   );
@@ -97,38 +96,6 @@ export default function Invitation({
     return invitationChannel?.allMemberIds?.includes(userId);
   }, [invitationChannel, userId]);
 
-  const desktopHeight = useMemo(() => {
-    if (userId === sender.id) {
-      if (!invitationChannel || invitationChannel.members?.length > 3) {
-        return '10rem';
-      } else {
-        return '8rem';
-      }
-    } else {
-      if (!invitationChannel || invitationChannel.members?.length > 3) {
-        return '15rem';
-      } else {
-        return '13rem';
-      }
-    }
-  }, [invitationChannel, sender.id, userId]);
-
-  const mobileHeight = useMemo(() => {
-    if (userId === sender.id) {
-      if (!invitationChannel || invitationChannel.members?.length > 3) {
-        return '8rem';
-      } else {
-        return '6rem';
-      }
-    } else {
-      if (!invitationChannel || invitationChannel.members?.length > 3) {
-        return '13rem';
-      } else {
-        return '11rem';
-      }
-    }
-  }, [invitationChannel, sender.id, userId]);
-
   const handleAcceptGroupInvitation = useCallback(async () => {
     setAccepting(true);
     setAcceptError('');
@@ -150,71 +117,89 @@ export default function Invitation({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [invitePath]);
 
-  const acceptGroupInvitationLabel = useMemo(() => {
-    return `Accept ${sender.username}'s Invitation`;
-  }, [sender?.username]);
-
+  const sentByMe = userId === sender.id;
   const requestShown = requested && !alreadyJoined;
-  const noteShown = !!acceptError || requestShown;
+  const isStudio = Number(invitationChannel?.projectChannel?.buildId || 0) > 0;
+  const kindLabel = isStudio ? 'Studio invitation' : 'Chat invitation';
+  const actionSize = inReply ? 'sm' : 'md';
 
   return (
-    <div
-      className={css`
-        height: ${inReply || noteShown ? 'auto' : desktopHeight};
-        min-height: ${inReply ? '0' : desktopHeight};
-        @media (max-width: ${mobileMaxWidth}) {
-          height: ${inReply || noteShown ? 'auto' : mobileHeight};
-          min-height: ${inReply ? '0' : mobileHeight};
-        }
-      `}
+    <BuildMessageCard
+      themeName={sender.profileTheme}
+      bannerIcon="user-plus"
+      bannerText={sentByMe ? `${kindLabel} sent` : kindLabel}
+      title={
+        <span
+          className={css`
+            overflow-wrap: anywhere;
+          `}
+        >
+          {invitationChannel?.channelName || 'Chat group'}
+        </span>
+      }
+      chips={
+        sentByMe ? null : (
+          <BuildMessageCardChip
+            themeName={sender.profileTheme}
+            icon={alreadyJoined ? 'check' : 'comments'}
+          >
+            {alreadyJoined
+              ? 'Joined'
+              : requestShown
+                ? 'Request sent'
+                : 'Invitation pending'}
+          </BuildMessageCardChip>
+        )
+      }
+      actions={
+        alreadyJoined ? (
+          <GameCTAButton
+            variant="logoBlue"
+            size={actionSize}
+            icon="comments"
+            onClick={() => navigate(`/chat/${invitePath}`)}
+          >
+            Open chat
+          </GameCTAButton>
+        ) : sentByMe || requestShown ? null : (
+          <GameCTAButton
+            variant="success"
+            size={actionSize}
+            icon="check"
+            shiny
+            loading={accepting}
+            disabled={accepting}
+            onClick={handleAcceptGroupInvitation}
+          >
+            Accept
+          </GameCTAButton>
+        )
+      }
     >
-      {invitationChannel?.channelName && (
+      <div className={bodyClass}>
+        {alreadyJoined && !sentByMe
+          ? 'You’re in this chat.'
+          : requestShown
+            ? null
+            : sentByMe
+              ? 'You sent an invitation to this chat.'
+              : `${sender.username} invited you to join.`}
+        {requestShown ? <span role="status">{askTeamSentCopy}</span> : null}
+      </div>
+      {invitationChannel?.channelName ? (
         <ChannelDetail
           key={resolvedChannelId}
-          invitePath={invitePath}
-          alreadyJoined={alreadyJoined}
-          channelName={invitationChannel.channelName}
           members={invitationChannel.members}
-          allMemberIds={invitationChannel?.allMemberIds}
+          allMemberIds={invitationChannel.allMemberIds}
           channelId={resolvedChannelId}
           sourceChannelId={currentChannelId}
           invitationMessageId={messageId}
         />
-      )}
-      {userId !== sender.id && (
-        <Button
-          size={inReply ? 'sm' : undefined}
-          variant="soft"
-          tone="raised"
-          color={chatInvitationColor}
-          onClick={handleAcceptGroupInvitation}
-          loading={accepting}
-          disabled={alreadyJoined || requestShown}
-        >
-          {alreadyJoined
-            ? alreadyJoinedLabel
-            : requestShown
-              ? requestSentLabel
-              : acceptGroupInvitationLabel}
-        </Button>
-      )}
-      {userId !== sender.id && requestShown && (
-        <div
-          role="status"
-          className={css`
-            margin-top: 0.7rem;
-            color: ${Color.darkerGray()};
-            font-size: 1.3rem;
-          `}
-        >
-          {askTeamSentCopy}
-        </div>
-      )}
-      {userId !== sender.id && acceptError && !alreadyJoined && (
+      ) : null}
+      {!sentByMe && acceptError && !alreadyJoined ? (
         <div
           role="alert"
           className={css`
-            margin-top: 0.7rem;
             color: ${Color.rose()};
             font-size: 1.3rem;
             font-weight: 700;
@@ -222,7 +207,14 @@ export default function Invitation({
         >
           {acceptError}
         </div>
-      )}
-    </div>
+      ) : null}
+    </BuildMessageCard>
   );
 }
+
+const bodyClass = css`
+  color: ${Color.darkerGray()};
+  font-size: 1.3rem;
+  font-weight: 700;
+  line-height: 1.45;
+`;

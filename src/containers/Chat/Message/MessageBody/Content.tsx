@@ -378,7 +378,7 @@ export default function Content({
         />
       ) : invitePath ? (
         <Invitation
-          sender={{ id: userId, username: appliedUsername }}
+          sender={{ id: userId, username: appliedUsername, profileTheme }}
           channelId={channelId}
           invitationChannelId={invitationChannelId}
           invitePath={invitePath}
