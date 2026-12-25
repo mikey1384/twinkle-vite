@@ -41,7 +41,18 @@ export const FEATURE_HEALTH_CLIENT_EVENTS = {
     'subtab_switch',
     'search_submit',
     'newspaper_action'
-  ]
+  ],
+  // detail: device:format:codec (videoTelemetry.ts), never a file or a person
+  video_playback: [
+    'started',
+    'unsupported',
+    'decode_error',
+    'network_error',
+    'no_picture'
+  ],
+  // detail: device:format. Says whether tags were found, never what they held
+  video_location: ['removed', 'clean', 'failed', 'not_covered'],
+  video_poster: ['failed']
 } as const;
 
 export type FeatureHealthFeature = keyof typeof FEATURE_HEALTH_CLIENT_EVENTS;
