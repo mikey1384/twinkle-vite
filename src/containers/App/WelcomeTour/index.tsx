@@ -2,6 +2,7 @@ import { trackEvent } from '~/helpers/analytics';
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import ErrorBoundary from '~/components/ErrorBoundary';
+import GuideSpotlightRing from '~/components/GuideSpotlightRing';
 import { useAppContext, useKeyContext } from '~/contexts';
 import { LOADED_BUILD_RUNTIME_SESSION_SELECTOR } from '~/constants/appShell';
 import {
@@ -45,7 +46,7 @@ import {
   reportWelcomeMedia,
   startWelcomeTour
 } from './store';
-import { GUIDE_COLOR, GUIDE_NAME, spotlightClass } from './styles';
+import { GUIDE_NAME, spotlightLayerClass } from './styles';
 
 type Mode = 'idle' | 'banner' | 'picker' | 'tour';
 type StepEvent = 'start' | 'stop' | 'skip' | 'finish' | 'decline';
@@ -340,7 +341,7 @@ export default function WelcomeTourHost() {
       ) : null}
       {mode === 'tour' && !blocked && stop ? (
         <>
-          <Spotlight target={stop.target} guide={guide} active={!finishing} follow={!!topic} pathname={location.pathname} onPoint={stop.panel ? setPointedAt : undefined} />
+          <Spotlight target={stop.target} guide={guide} active={!finishing} follow={!!topic} pathname={location.pathname} onPoint={setPointedAt} />
           <TourPanel
             guide={guide}
             stops={stops}
@@ -350,7 +351,6 @@ export default function WelcomeTourHost() {
             replay={replay}
             data={topic ? topicTourData(data, topic, topicDone) : data}
             finishing={finishing}
-            isTopic={!!topic}
             pointedAt={finishing ? null : pointedAt}
             making={making}
             makeError={makeError}
@@ -689,17 +689,17 @@ function Spotlight({
   follow: boolean;
   pathname: string;
   // where it points now, for the panel to stay clear of
-  onPoint?: (at: PointedAt | null) => void;
+  onPoint: (at: PointedAt | null) => void;
 }) {
   const [rect, setRect] = useState<DOMRect | null>(null);
   const [isQuestion, setIsQuestion] = useState(false);
   // before painting, so the panel never shows in its old place first
   useLayoutEffect(() => {
-    onPoint?.(rect && { box: rect, isQuestion });
+    onPoint(rect && { box: rect, isQuestion });
     // the numbers, not the object: it is measured four times a second
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [onPoint, rect?.left, rect?.top, rect?.width, rect?.height, isQuestion]);
-  useLayoutEffect(() => () => onPoint?.(null), [onPoint]);
+  useLayoutEffect(() => () => onPoint(null), [onPoint]);
   useLayoutEffect(() => {
     setRect(null);
     if (!active) return;
@@ -766,19 +766,11 @@ function Spotlight({
   }, [target, active, follow, pathname]);
   if (!rect) return null;
   return (
-    <div
-      className={spotlightClass}
+    <GuideSpotlightRing
+      box={rect}
+      guide={guide}
+      className={spotlightLayerClass}
       data-welcome-spotlight=""
-      data-topic={follow ? 'true' : undefined}
-      style={
-        {
-          '--guide': GUIDE_COLOR[guide],
-          top: rect.top,
-          left: rect.left,
-          width: rect.width,
-          height: rect.height
-        } as React.CSSProperties
-      }
     />
   );
 }
