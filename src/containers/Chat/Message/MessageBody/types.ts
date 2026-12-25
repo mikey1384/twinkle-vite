@@ -33,7 +33,6 @@ export interface MessageBodyProps {
   onCancelRewindRequest: () => void;
   onAcceptRewind: (v: any) => void;
   onDeclineRewind: () => void;
-  onReceiveNewMessage: () => void;
   onAiUsagePolicyUpdate?: (policy?: any) => void;
   onOptimisticAiMessageSaveError?: (payload: {
     content?: string;

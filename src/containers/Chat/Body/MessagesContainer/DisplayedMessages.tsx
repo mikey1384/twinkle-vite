@@ -32,6 +32,10 @@ import {
   countConfirmedRealtimeMessageArrivals,
   getChatMessageIdentity
 } from './newMessageIndicator';
+import {
+  createChatFollower,
+  isFollowingChatBottom
+} from './helpers/followChatBottom';
 import LumineDialoguePhase from './LumineDialoguePhase';
 import PlayerHistoryRow, { historyRowClass } from './PlayerHistoryRow';
 import PlayerHistoryTop from './PlayerHistoryTop';
@@ -57,7 +61,6 @@ import { css } from '@emotion/css';
 import { useChatPins } from '../../Pins/context';
 import { useProjectChannelChat } from '~/components/Build/ProjectChannel/ChatContext';
 
-const unseenButtonThreshold = -1;
 const deviceIsMobile = isMobile(navigator);
 
 export default function DisplayedMessages({
@@ -243,7 +246,6 @@ export default function DisplayedMessages({
   const [loadingMore, setLoadingMore] = useState(false);
   const [loadingMoreRecent, setLoadingMoreRecent] = useState(false);
   const MessagesDomRef = useRef<Record<string, any>>({});
-  const scrolledToBottomRef = useRef(true);
   const loadMoreButtonLock = useRef(false);
   const prevScrollPosition = useRef(null);
   const isChessCountdownActive = useMemo(
@@ -394,6 +396,26 @@ export default function DisplayedMessages({
     playerWorld
   ]);
 
+  // Before every other effect that scrolls, so the follower sees them all.
+  const followerRef = useRef<ReturnType<typeof createChatFollower> | null>(
+    null
+  );
+  useLayoutEffect(() => {
+    if (!MessagesRef.current) return;
+    const follower = createChatFollower(MessagesRef.current, () =>
+      setUnseenMessageCount(0)
+    );
+    followerRef.current = follower;
+    return follower.disconnect;
+  }, [MessagesRef]);
+  useLayoutEffect(() => {
+    followerRef.current?.reset();
+  }, [appliedTopicId, isSearchActive, isSearching, pageLoading, selectedTab]);
+  const newestLoaded = !pins?.history && !loadMoreShownAtBottom;
+  useLayoutEffect(() => {
+    followerRef.current?.setLive(newestLoaded);
+  }, [newestLoaded]);
+
   const wasPlayerFocus = useRef(false);
   useEffect(() => {
     if (playerFocus) onClearPlayerRegion?.();
@@ -500,7 +522,7 @@ export default function DisplayedMessages({
     }
     const prevNewestMessageId = prevNewestMessageIdRef.current;
     prevNewestMessageIdRef.current = newestMessageId;
-    if (scrolledToBottomRef.current) return;
+    if (isFollowingChatBottom(MessagesRef.current)) return;
     const arrivedCount = countConfirmedRealtimeMessageArrivals({
       messages: shown,
       previousNewestMessageId: prevNewestMessageId,
@@ -509,7 +531,7 @@ export default function DisplayedMessages({
     if (arrivedCount > 0) {
       setUnseenMessageCount((count) => count + arrivedCount);
     }
-  }, [entries, unseenMessageScopeKey, userId]);
+  }, [MessagesRef, entries, unseenMessageScopeKey, userId]);
 
   const loadMoreButtonShown = useMemo(() => {
     if (pins?.history) return pins.history.hasOlder;
@@ -856,8 +878,6 @@ export default function DisplayedMessages({
         offsetHeight = 0
       } = MessagesRef.current || {};
 
-      scrolledToBottomRef.current = scrollTop >= unseenButtonThreshold;
-
       const distanceFromTop = scrollHeight - offsetHeight + scrollTop;
       if (distanceFromTop < 3) {
         handleLoadOlder();
@@ -881,9 +901,6 @@ export default function DisplayedMessages({
         }
       }
 
-      if (scrollTop >= unseenButtonThreshold) {
-        setUnseenMessageCount(0);
-      }
       setShowGoToBottom(scrollTop < -10000);
     }
   });
@@ -1084,7 +1101,6 @@ export default function DisplayedMessages({
                   onClick={() => {
                     setUnseenMessageCount(0);
                     onScrollToBottom();
-                    scrolledToBottomRef.current = true;
                   }}
                 />
               ) : showGoToBottom ? (
@@ -1092,7 +1108,6 @@ export default function DisplayedMessages({
                   theme={displayedThemeColor}
                   onClick={() => {
                     onScrollToBottom();
-                    scrolledToBottomRef.current = true;
                     setShowGoToBottom(false);
                   }}
                 />
@@ -1267,7 +1282,6 @@ export default function DisplayedMessages({
                       onOptimisticAiMessageSaveError
                     }
                     onDelete={handleShowDeleteModal}
-                    onReceiveNewMessage={handleReceiveNewMessage}
                     onReplyClick={handleReplyClick}
                     onRequestRewind={handleRequestChessRewind}
                     onRewardMessageSubmit={handleRewardMessageSubmit}
@@ -1383,17 +1397,6 @@ export default function DisplayedMessages({
       </div>
     </ErrorBoundary>
   );
-
-  function handleReceiveNewMessage() {
-    // Counting happens in the messages-diff effect above; this only keeps the
-    // view pinned when the user is already at the bottom.
-    if (
-      !pins?.history &&
-      (!MessagesRef.current || scrolledToBottomRef.current)
-    ) {
-      onScrollToBottom();
-    }
-  }
 
   async function handleLoadPinHistory(direction: 'older' | 'newer') {
     if (!pins?.history || pins.historyLoading) return;

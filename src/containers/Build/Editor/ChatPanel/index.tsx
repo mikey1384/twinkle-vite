@@ -26,7 +26,7 @@ import {
   BUILD_WORKSPACE_COMPACT_LANDSCAPE_MEDIA_QUERY,
   BUILD_WORKSPACE_COMPACT_MEDIA_QUERY
 } from '../constants';
-import { resolveChatStickToBottom } from '../helpers/chatStickToBottom';
+import { resolveChatStickToBottom } from '~/helpers/chatStickToBottom';
 import { LUMINE_MODE_LABELS } from '../helpers/lumineModelSelection';
 import { resolveLumineEnergyPreflight } from '../helpers/lumineEnergySteps';
 import { type ChatPanelCommunicationMode, type ChatPanelProps } from './types';

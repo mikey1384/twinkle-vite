@@ -60,7 +60,6 @@ function Message({
   onChessSpoilerClick,
   onOmokBoardClick,
   onOmokSpoilerClick,
-  onReceiveNewMessage,
   onAiUsagePolicyUpdate,
   onOptimisticAiMessageSaveError,
   onReplyClick,
@@ -126,7 +125,6 @@ function Message({
   onChessSpoilerClick: (v: number) => void;
   onOmokBoardClick: () => void;
   onOmokSpoilerClick: (v: number) => void;
-  onReceiveNewMessage: () => void;
   onAiUsagePolicyUpdate?: (policy?: any) => void;
   onOptimisticAiMessageSaveError?: (payload: {
     content?: string;
@@ -394,7 +392,6 @@ function Message({
                 onCancelRewindRequest={onCancelRewindRequest}
                 onAcceptRewind={onAcceptRewind}
                 onDeclineRewind={onDeclineRewind}
-                onReceiveNewMessage={onReceiveNewMessage}
                 onAiUsagePolicyUpdate={onAiUsagePolicyUpdate}
                 onOptimisticAiMessageSaveError={onOptimisticAiMessageSaveError}
                 onReplyClick={onReplyClick}

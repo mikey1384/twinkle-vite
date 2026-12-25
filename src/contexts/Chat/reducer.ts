@@ -5780,6 +5780,10 @@ export default function ChatReducer(
         (subchannelId
           ? !(subchannelId === currentSubchannelId && scopeIsOpen)
           : !(scopeIsOpen && currentSubchannelId === 0));
+      // Lumine's team chat messages carry the project owner's user id, so they
+      // are new to the owner too.
+      const isArrival =
+        !action.isMyMessage || !!action.message.isLumineSender;
       const isChessMoveMessage =
         action.message.isChessMsg &&
         !!action.message.chessState &&
@@ -5810,7 +5814,7 @@ export default function ChatReducer(
               message: action.message,
               messageId,
               eventSequence: action.eventSequence,
-              isNewMessage: !action.isMyMessage
+              isNewMessage: isArrival
             })
           };
       const members = action.newMembers
@@ -5859,7 +5863,7 @@ export default function ChatReducer(
                   message: action.message,
                   messageId,
                   eventSequence: action.eventSequence,
-                  isNewMessage: !action.isMyMessage
+                  isNewMessage: isArrival
                 })
               }
             }

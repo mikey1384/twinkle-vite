@@ -20,6 +20,7 @@ import {
 } from '~/constants/defaultValues';
 import { socket } from '~/constants/sockets/api';
 import { getLumineChatKind } from '~/contexts/Chat/lumineChats';
+import { isFollowingChatBottom } from './helpers/followChatBottom';
 import { isMobile, parseChannelPath } from '~/helpers';
 import { trackEvent } from '~/helpers/analytics';
 import { getChatProjectionActivityRevision } from '~/helpers/chatUnreadActivity';
@@ -1229,9 +1230,7 @@ export default function MessagesContainer({
   const handleSaveScrollPositionForAll = useCallback(() => {
     // If user is at the bottom, don't save a scroll position
     // This allows the default "scroll to bottom" behavior to work when returning
-    const scrollTop = MessagesRef.current?.scrollTop ?? 0;
-    const isAtBottom = scrollTop >= -1;
-    if (isAtBottom) {
+    if (isFollowingChatBottom(MessagesRef.current)) {
       MessageToScrollToFromAll.current = null;
       return;
     }

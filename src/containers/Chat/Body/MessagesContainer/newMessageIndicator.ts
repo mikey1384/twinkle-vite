@@ -3,6 +3,7 @@ export interface ConfirmedRealtimeMessage {
   tempMessageId?: number | string;
   userId?: number | string;
   isNewMessage?: boolean;
+  isLumineSender?: boolean;
 }
 
 export function getChatMessageIdentity(
@@ -25,11 +26,11 @@ export function countConfirmedRealtimeMessageArrivals({
     (message) => getChatMessageIdentity(message) === previousNewestMessageId
   );
   if (previousNewestIndex <= 0) return 0;
-  return messages
-    .slice(0, previousNewestIndex)
-    .filter(
-      (message) =>
-        message.isNewMessage === true &&
-        Number(message.userId) !== Number(viewerUserId)
-    ).length;
+  return messages.slice(0, previousNewestIndex).filter(
+    (message) =>
+      message.isNewMessage === true &&
+      // Lumine's team chat messages carry the project owner's user id.
+      (message.isLumineSender ||
+        Number(message.userId) !== Number(viewerUserId))
+  ).length;
 }

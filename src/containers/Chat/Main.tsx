@@ -60,6 +60,7 @@ import { enterRoutedTopic } from './topicRoute';
 import { shareInFlight } from './inFlightRequests';
 import { getChatTopicProjectionIds } from '~/helpers/chatTopicProjection';
 import { SITE_NAME } from '~/constants/siteBrand';
+import { followChatBottom } from './Body/MessagesContainer/helpers/followChatBottom';
 import { ProjectChannelChatProvider } from '~/components/Build/ProjectChannel/ChatContext';
 import type { ProjectChannelState } from '~/components/Build/ProjectChannel/types';
 import { useAgentScreenState } from '~/helpers/websiteAgentScreenState';
@@ -1739,6 +1740,9 @@ export default function Main({
 
   async function handleScrollToBottom() {
     if (MessagesRef.current) {
+      // Now, not on the scroll event: a message sent with this scroll renders
+      // before that event arrives.
+      followChatBottom(MessagesRef.current);
       if (deviceIsMobile || deviceIsTablet) {
         (MessagesRef.current || {}).scrollTop = 0;
         (MessagesRef.current || {}).scrollTop = 1000;

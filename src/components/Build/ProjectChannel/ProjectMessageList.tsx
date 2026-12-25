@@ -1,5 +1,5 @@
 import React, { useLayoutEffect, useRef } from 'react';
-import { resolveChatStickToBottom } from '~/containers/Build/Editor/helpers/chatStickToBottom';
+import { resolveChatStickToBottom } from '~/helpers/chatStickToBottom';
 import { messageListClass } from './styles';
 
 // Studio and Try Preview both render chronological rows. The mobile sheet can

@@ -139,7 +139,6 @@ function MessageBody({
     isAbort,
     isDraw,
     isDrawOffer,
-    isNewMessage,
     isReloadedSubject,
     isSubject,
     moveViewTimeStamp,
@@ -166,7 +165,6 @@ function MessageBody({
   onChessSpoilerClick,
   onOmokBoardClick,
   onOmokSpoilerClick,
-  onReceiveNewMessage,
   onAiUsagePolicyUpdate,
   onOptimisticAiMessageSaveError,
   onReplyClick,
@@ -305,13 +303,6 @@ function MessageBody({
     (genericActionsAllowed ||
       message?.rootType === SPONSORED_HELP_ROOT_TYPE ||
       message?.rootType === SPONSORED_HELP_GROUP_ROOT_TYPE);
-
-  useEffect(() => {
-    if (isLastMsg && isNewMessage && !userIsUploader) {
-      onReceiveNewMessage();
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isLastMsg, isNewMessage, userIsUploader]);
 
   useEffect(() => {
     const pendingReactionIndicatorTimers =
