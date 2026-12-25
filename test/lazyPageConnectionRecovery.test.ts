@@ -55,7 +55,12 @@ function installPage({
     value: { onLine: true, userActivation: activation }
   });
   (globalThis as any).fetch = async (url: string, init: RequestInit) => {
-    if (init?.cache !== 'reload') return new Response('', { status: 200 });
+    // the stale-chunk probe: the file is still deployed
+    if (init?.cache !== 'reload') {
+      return new Response('', {
+        headers: { 'content-type': 'application/javascript' }
+      });
+    }
     downloads.push(url);
     return new Response('x', { status: fileOk ? 200 : 503 });
   };
@@ -194,6 +199,42 @@ test('a report names only the file that is still broken', async () => {
     2,
     'files are not all tried a second time when one stays broken'
   );
+});
+
+test('when only the page file stays broken, the repaired shared file is not blamed', async () => {
+  const page = installPage();
+  const chunk = `${PAGE}/assets/Page-ABC.js`;
+  const download = globalThis.fetch;
+  (globalThis as any).fetch = async (url: string, init: RequestInit) =>
+    init?.cache === 'reload' && url === chunk
+      ? new Response('', { status: 503 })
+      : download(url, init);
+  await assert.rejects(
+    loadPage(async () => {
+      failPreload();
+      throw new TypeError(
+        `Failed to fetch dynamically imported module: ${chunk}`
+      );
+    }),
+    (error: any) => error.chunkUrl === chunk
+  );
+  assert.deepEqual(page.replaced, []);
+  assert.equal(helpers.describeFailedPreloads(), '');
+});
+
+test('a second repair pass that fails stops the reload', async () => {
+  const page = installPage();
+  const download = globalThis.fetch;
+  const late = `${PAGE}/assets/late.js`;
+  (globalThis as any).fetch = async (url: string, init: RequestInit) => {
+    if (init?.cache === 'reload' && url === late) {
+      return new Response('', { status: 503 });
+    }
+    if (init?.cache === 'reload' && url === SHARED) failPreload(late);
+    return download(url, init);
+  };
+  await assert.rejects(loadPage(alwaysFails));
+  assert.deepEqual(page.replaced, []);
 });
 
 test('a file already downloaded again is not downloaded twice', async () => {

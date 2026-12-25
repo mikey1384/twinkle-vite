@@ -212,8 +212,9 @@ export async function importWithRecovery<T>(
     const isNew = (url: string) => !preloadFailuresBefore.has(url);
     return (
       getUnrepairedPreloads().find(isNew) ||
+      failedChunkUrl ||
       Array.from(failedPreloadUrls.keys()).find(isNew) ||
-      failedChunkUrl
+      null
     );
   };
   if (
@@ -297,13 +298,10 @@ function getUnrepairedPreloads() {
     .map(([url]) => url);
 }
 
-// The `/assets/` paths of the files that failed, newest first, for reports:
-// only the ones still broken, if any, since they kept the page from recovering.
+// The `/assets/` paths of the files still broken, newest first, for reports.
 export function describeFailedPreloads() {
-  const broken = getUnrepairedPreloads().reverse();
-  const paths = (
-    broken.length ? broken : Array.from(failedPreloadUrls.keys()).reverse()
-  )
+  const paths = getUnrepairedPreloads()
+    .reverse()
     .map(extractLazyAssetPathname)
     .filter((path): path is string => !!path);
   const more = paths.length - MAX_REPORTED_FAILED_PRELOADS;
@@ -769,12 +767,12 @@ async function reloadAfterLazyImportFailure(
     // still not downloading: a reload would not help. (A tap meanwhile landed on
     // the overlay, so it does not count as using the page.)
     if (reason === 'connection') {
-      const allRefreshed =
-        !!revalidation?.attempted &&
-        revalidation.refreshed === revalidation.attempted;
+      const isComplete = (pass: LazyAssetRevalidation | null) =>
+        !!pass?.attempted && pass.refreshed === pass.attempted;
+      let allRefreshed = isComplete(revalidation);
       if (allRefreshed && getUnrepairedPreloads().length > 0) {
         // another part of the page failed while these downloaded
-        await revalidateFailedLazyAssets();
+        allRefreshed = isComplete(await revalidateFailedLazyAssets());
         if (manualTookOver()) return false;
       }
       if (!allRefreshed || getUnrepairedPreloads().length > 0) {
