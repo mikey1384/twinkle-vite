@@ -341,7 +341,7 @@ export default function WelcomeTourHost() {
       ) : null}
       {mode === 'tour' && !blocked && stop ? (
         <>
-          <Spotlight target={stop.target} guide={guide} active={!finishing} follow={!!topic} pathname={location.pathname} onPoint={setPointedAt} />
+          <Spotlight target={stop.target} guide={guide} active={!finishing} follow={!!topic} panel={stop.panel} pathname={location.pathname} onPoint={setPointedAt} />
           <TourPanel
             guide={guide}
             stops={stops}
@@ -679,6 +679,7 @@ function Spotlight({
   guide,
   active,
   follow,
+  panel,
   pathname,
   onPoint
 }: {
@@ -687,21 +688,26 @@ function Spotlight({
   active: boolean;
   // the target can go and come back (a word's monster): keep looking
   follow: boolean;
+  // the stop's own place for the panel; unset is the bottom corner
+  panel?: string;
   pathname: string;
   // where it points now, for the panel to stay clear of
   onPoint: (at: PointedAt | null) => void;
 }) {
   const [rect, setRect] = useState<DOMRect | null>(null);
   const [isQuestion, setIsQuestion] = useState(false);
-  // most of the page: there is no clear place to move the panel to, and it
-  // would only jump while the page scrolls there
+  // a page or a section of one, not a thing to press: the panel stays put
   const [isPage, setIsPage] = useState(false);
   // before painting, so the panel never shows in its old place first
   useLayoutEffect(() => {
-    onPoint(rect && !isPage ? { box: rect, isQuestion } : null);
+    const at = rect && !isPage ? { box: rect, isQuestion } : null;
+    if (panel || !at) return onPoint(at);
+    // the page scrolls to it first: the panel moves once, when that is over
+    const timer = window.setTimeout(() => onPoint(at), 300);
+    return () => window.clearTimeout(timer);
     // the numbers, not the object: it is measured four times a second
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [onPoint, rect?.left, rect?.top, rect?.width, rect?.height, isQuestion, isPage]);
+  }, [onPoint, rect?.left, rect?.top, rect?.width, rect?.height, isQuestion, isPage, panel]);
   useLayoutEffect(() => () => onPoint(null), [onPoint]);
   useLayoutEffect(() => {
     setRect(null);
@@ -729,12 +735,14 @@ function Spotlight({
       if (scrolledTo !== el) {
         scrolledTo = el;
         const box = el.getBoundingClientRect();
-        if (box.top < 0 || box.top > window.innerHeight * 0.55) {
-          el.scrollIntoView({ block: 'center', behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
+        // a phone on its side has room for it only above the panel
+        const isTight = !panel && window.innerHeight <= 520;
+        if (box.top < 0 || box.top > window.innerHeight * (isTight ? 0.2 : 0.55)) {
+          el.scrollIntoView({ block: isTight ? 'start' : 'center', behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
         }
       }
       const box = el.getBoundingClientRect();
-      setIsPage(!pressed?.dataset.welcomeTourAlso && box.height > window.innerHeight * 0.7);
+      setIsPage(!pressed?.dataset.welcomeTourAlso && box.height > window.innerHeight * (panel ? 0.7 : 0.15));
       // a page-sized target is pointed at by its visible part only
       const top = Math.max(box.top, 8);
       const bottom = Math.min(box.bottom, window.innerHeight - 8);
@@ -769,7 +777,7 @@ function Spotlight({
       window.removeEventListener('resize', onMove);
       window.removeEventListener('scroll', onMove, true);
     };
-  }, [target, active, follow, pathname]);
+  }, [target, active, follow, panel, pathname]);
   if (!rect) return null;
   return (
     <GuideSpotlightRing
