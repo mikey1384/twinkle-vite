@@ -7,6 +7,7 @@ import { useAppContext } from '~/contexts';
 export default function RightButtons({
   askLumineArmed = false,
   askLumineDisabled = false,
+  askLumineRunnerPicker,
   askLumineToggleShown = false,
   buttonColor: _buttonColor,
   currentTransactionId,
@@ -36,6 +37,7 @@ export default function RightButtons({
 }: {
   askLumineArmed?: boolean;
   askLumineDisabled?: boolean;
+  askLumineRunnerPicker?: React.ReactNode;
   askLumineToggleShown?: boolean;
   buttonColor: string;
   currentTransactionId: number;
@@ -123,6 +125,7 @@ export default function RightButtons({
         <DefaultButtons
           askLumineArmed={askLumineArmed}
           askLumineDisabled={askLumineDisabled}
+          askLumineRunnerPicker={askLumineRunnerPicker}
           askLumineToggleShown={askLumineToggleShown}
           currentTransactionId={currentTransactionId}
           inputText={inputText}

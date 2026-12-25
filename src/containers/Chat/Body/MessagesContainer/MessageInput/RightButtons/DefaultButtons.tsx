@@ -5,6 +5,7 @@ import Loading from '~/components/Loading';
 export default function DefaultButtons({
   askLumineArmed = false,
   askLumineDisabled = false,
+  askLumineRunnerPicker,
   askLumineToggleShown = false,
   currentTransactionId,
   isChatBanned,
@@ -30,6 +31,7 @@ export default function DefaultButtons({
 }: {
   askLumineArmed?: boolean;
   askLumineDisabled?: boolean;
+  askLumineRunnerPicker?: React.ReactNode;
   askLumineToggleShown?: boolean;
   currentTransactionId: number;
   inputText: string;
@@ -59,6 +61,7 @@ export default function DefaultButtons({
       <AddButtons
         askLumineArmed={askLumineArmed}
         askLumineDisabled={askLumineDisabled}
+        askLumineRunnerPicker={askLumineRunnerPicker}
         askLumineToggleShown={askLumineToggleShown}
         channelId={selectedChannelId}
         disabled={

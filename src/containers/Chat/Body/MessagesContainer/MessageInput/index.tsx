@@ -18,6 +18,7 @@ import { loadAskStarters } from '~/containers/App/QuickAsk/askSuggestions';
 import AiEnergyCard from '~/components/AiEnergyCard';
 import Button from '~/components/Button';
 import Icon from '~/components/Icon';
+import AskRunnerPicker from './AskRunnerPicker';
 import InputArea from './InputArea';
 import TargetMessagePreview from '../TargetMessagePreview';
 import TargetSubjectPreview from '../TargetSubjectPreview';
@@ -73,8 +74,6 @@ import {
   composerAskLumineBannerClass,
   composerAskLumineBannerTextClass,
   composerAskLumineDismissBtnClass,
-  composerAskRunnerMenuClass,
-  composerAskRunnerMenuItemClass,
   composerRowClass,
   composerRowContainerClass
 } from './composerStyles';
@@ -306,8 +305,6 @@ export default function MessageInput({
   const [askSendState, setAskSendState] = useState<TeamChatAskSendState>(() =>
     createInitialTeamChatAskSendState()
   );
-  const [askRunnerMenuOpen, setAskRunnerMenuOpen] = useState(false);
-  const askRunnerMenuRef = useRef<HTMLDivElement | null>(null);
   const [retryingAskIntent, setRetryingAskIntent] = useState(false);
   const [checkingDelivery, setCheckingDelivery] = useState(false);
   const askSendStateRef = useRef(askSendState);
@@ -323,7 +320,6 @@ export default function MessageInput({
   // Reset armed toggle & transient Ask state on actor/room/access change
   useEffect(() => {
     setAskSendState(createInitialTeamChatAskSendState());
-    setAskRunnerMenuOpen(false);
     setRetryingAskIntent(false);
     setCheckingDelivery(false);
   }, [myId, selectedChannelId, subchannelId, canAskTeamLumine]);
@@ -332,31 +328,8 @@ export default function MessageInput({
   useEffect(() => {
     if (isDirectReplyToLumine && askSendStateRef.current.armed) {
       setAskSendState((prev) => (prev.armed ? { ...prev, armed: false } : prev));
-      setAskRunnerMenuOpen(false);
     }
   }, [isDirectReplyToLumine]);
-
-  // Dismiss armed runner picker on outside tap/click or Escape
-  useEffect(() => {
-    if (!askRunnerMenuOpen) return;
-    function handleOutside(event: PointerEvent) {
-      if (
-        askRunnerMenuRef.current &&
-        !askRunnerMenuRef.current.contains(event.target as Node)
-      ) {
-        setAskRunnerMenuOpen(false);
-      }
-    }
-    function handleEsc(event: KeyboardEvent) {
-      if (event.key === 'Escape') setAskRunnerMenuOpen(false);
-    }
-    document.addEventListener('pointerdown', handleOutside);
-    document.addEventListener('keydown', handleEsc);
-    return () => {
-      document.removeEventListener('pointerdown', handleOutside);
-      document.removeEventListener('keydown', handleEsc);
-    };
-  }, [askRunnerMenuOpen]);
 
   // Consume armed toggle ONLY on confirmed server ack for matching clientNonce;
   // restore draft & keep armed switch on definite post failure!
@@ -375,7 +348,6 @@ export default function MessageInput({
           });
           return nextState;
         });
-        setAskRunnerMenuOpen(false);
       },
       onSaveFailed: ({
         clientNonce,
@@ -882,7 +854,6 @@ export default function MessageInput({
         });
         askSendStateRef.current = prepared.nextState;
         setAskSendState(prepared.nextState);
-        setAskRunnerMenuOpen(false);
         lumineAskIntentEnvelope = prepared.envelope;
       }
       try {
@@ -1290,8 +1261,7 @@ export default function MessageInput({
       {renderAiUsagePolicy()}
       {canAskTeamLumine && (askSendState.postFailureNotice ||
         askSendState.failedDispatch ||
-        isDirectReplyToLumine ||
-        (askLumineToggleShown && askSendState.armed)) && (
+        isDirectReplyToLumine) && (
         <div
           role="status"
           data-testid="composer-ask-lumine-banner"
@@ -1307,9 +1277,7 @@ export default function MessageInput({
               ? askSendState.postFailureNotice
               : askSendState.failedDispatch
                 ? askSendState.failedDispatch.failureMessage
-                : isDirectReplyToLumine
-                  ? `A direct reply already asks Lumine in ${askLumineRoomLabel}.`
-                  : resolvedArmedRunner.statusHint}
+                : `A direct reply already asks Lumine in ${askLumineRoomLabel}.`}
           </span>
           {askSendState.postFailureNotice && askSendState.pendingSubmit ? (
             <button
@@ -1362,90 +1330,6 @@ export default function MessageInput({
               </button>
             </div>
           ) : null}
-          {!askSendState.postFailureNotice &&
-            !askSendState.failedDispatch &&
-            askLumineToggleShown &&
-            askSendState.armed &&
-            resolvedArmedRunner.canChooseRunner && (
-              <div ref={askRunnerMenuRef} style={{ position: 'relative' }}>
-                <button
-                  type="button"
-                  className={composerAskLumineActionBtnClass}
-                  aria-haspopup="menu"
-                  aria-expanded={askRunnerMenuOpen}
-                  onClick={() => setAskRunnerMenuOpen((prev) => !prev)}
-                  data-testid="composer-ask-runner-picker"
-                >
-                  <span>{resolvedArmedRunner.label}</span>
-                  <Icon icon="chevron-down" />
-                </button>
-                {askRunnerMenuOpen && (
-                  <div
-                    role="menu"
-                    className={composerAskRunnerMenuClass}
-                  >
-                    <button
-                      type="button"
-                      role="menuitem"
-                      className={composerAskRunnerMenuItemClass}
-                      data-selected={
-                        resolvedArmedRunner.runnerKind === 'builtin'
-                          ? 'true'
-                          : 'false'
-                      }
-                      onClick={() => {
-                        setAskSendState((prev) => ({
-                          ...prev,
-                          selectedRunner: {
-                            runnerKind: 'builtin',
-                            targetAgentId: null
-                          }
-                        }));
-                        setAskRunnerMenuOpen(false);
-                      }}
-                    >
-                      <span>Built-in Lumine</span>
-                      {resolvedArmedRunner.runnerKind === 'builtin' && (
-                        <Icon icon="check" />
-                      )}
-                    </button>
-                    {enabledCliAgents.map((agent) => (
-                      <button
-                        key={agent.id}
-                        type="button"
-                        role="menuitem"
-                        className={composerAskRunnerMenuItemClass}
-                        data-selected={
-                          resolvedArmedRunner.runnerKind === 'cli' &&
-                          resolvedArmedRunner.targetAgentId === agent.id
-                            ? 'true'
-                            : 'false'
-                        }
-                        onClick={() => {
-                          setAskSendState((prev) => ({
-                            ...prev,
-                            selectedRunner: {
-                              runnerKind: 'cli',
-                              targetAgentId: agent.id
-                            }
-                          }));
-                          setAskRunnerMenuOpen(false);
-                        }}
-                      >
-                        <span>
-                          {agent.agentName}
-                          {agent.isOnline ? '' : ' (Offline)'}
-                        </span>
-                        {resolvedArmedRunner.runnerKind === 'cli' &&
-                          resolvedArmedRunner.targetAgentId === agent.id && (
-                            <Icon icon="check" />
-                          )}
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </div>
-            )}
         </div>
       )}
       {attachedConceptLab && (
@@ -1636,6 +1520,20 @@ export default function MessageInput({
           <RightButtons
             askLumineArmed={askLumineToggleShown && askSendState.armed}
             askLumineDisabled={isAskLumineBusy || checkingDelivery}
+            askLumineRunnerPicker={
+              <AskRunnerPicker
+                agents={enabledCliAgents}
+                armed={askSendState.armed}
+                locked={Boolean(
+                  askSendState.postFailureNotice || askSendState.failedDispatch
+                )}
+                roomLabel={askLumineRoomLabel}
+                runner={resolvedArmedRunner}
+                onSelect={(selectedRunner) =>
+                  setAskSendState((prev) => ({ ...prev, selectedRunner }))
+                }
+              />
+            }
             askLumineToggleShown={askLumineToggleShown}
             buttonColor={buttonColorKey}
             currentTransactionId={currentTransactionId}

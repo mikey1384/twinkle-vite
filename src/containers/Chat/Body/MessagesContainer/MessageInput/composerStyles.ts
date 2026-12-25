@@ -371,6 +371,24 @@ export const composerChatWandButtonClass = css`
   }
 `;
 
+// One control: the Ask Lumine switch and, while it is on, who answers and
+// where. The switch stays on the right so it never moves under the finger.
+export const composerAskLumineGroupClass = css`
+  display: inline-flex;
+  align-items: stretch;
+  min-width: 0;
+  border-radius: var(--tw-radius-sm, 10px);
+  border: 1px solid var(--tw-line-strong, #cbd5e1);
+  background: var(--tw-surface, #ffffff);
+  color: var(--tw-body, #334155);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
+
+  &[data-armed='true'] {
+    border-color: var(--tw-accent-border, #bfdbfe);
+    color: var(--tw-ink, #0f172a);
+  }
+`;
+
 export const composerAskLumineToggleClass = css`
   &&&& {
     position: relative;
@@ -378,12 +396,12 @@ export const composerAskLumineToggleClass = css`
     align-items: center;
     justify-content: center;
     gap: 0.65rem;
-    height: 4rem;
+    height: calc(4rem - 2px);
     padding: 0 1.1rem;
-    border-radius: var(--tw-radius-sm, 10px);
-    border: 1px solid #dad9e9;
-    background: #ffffff;
-    color: #595078;
+    border: 0;
+    border-radius: inherit;
+    background: transparent;
+    color: inherit;
     font-family: 'Ubuntu', sans-serif, Arial, Helvetica;
     font-size: 1.35rem;
     font-weight: 700;
@@ -391,40 +409,31 @@ export const composerAskLumineToggleClass = css`
     white-space: nowrap;
     flex-shrink: 0;
     cursor: pointer;
-    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
     -webkit-tap-highlight-color: transparent;
     touch-action: manipulation;
     transition:
       background-color 0.14s ease,
-      border-color 0.14s ease,
-      color 0.14s ease,
       opacity 0.14s ease;
 
     &::after {
       content: '';
       position: absolute;
-      inset: -4px;
+      inset: -5px;
     }
 
-    &[aria-checked='true'] {
-      background: #f0ebff;
-      border-color: #bba5f2;
-      color: #5d34b1;
+    /* the runner segment starts where this one ends */
+    &[aria-checked='true']::after {
+      left: 0;
     }
 
     &:focus-visible {
-      outline: 2px solid ${Color.logoBlue()};
+      outline: 2px solid var(--tw-focus-border, #64748b);
       outline-offset: 2px;
     }
 
     @media (hover: hover) and (pointer: fine) {
       &:hover:not(:disabled) {
-        background: #f5f3ff;
-        border-color: #c4b5fd;
-        color: #5d34b1;
-      }
-      &[aria-checked='true']:hover:not(:disabled) {
-        background: #e7ddff;
+        background: var(--tw-well-hover, #f1f5f9);
       }
     }
 
@@ -439,14 +448,16 @@ export const composerAskLumineToggleClass = css`
     }
 
     @media (max-width: ${mobileMaxWidth}) {
-      height: 36px;
-      min-height: 36px;
+      height: 34px;
+      min-height: 34px;
       padding: 0 9px;
       gap: 6px;
       font-size: clamp(11.5px, 1.3rem, 13px);
     }
 
     @media (max-width: 345px) {
+      height: 30px;
+      min-height: 30px;
       padding: 0 6px;
       gap: 5px;
       font-size: 11px;
@@ -470,7 +481,7 @@ export const composerAskLumineSwitchTrackClass = css`
   transition: background-color 0.14s ease;
 
   &[data-checked='true'] {
-    background: #7650d4;
+    background: var(--tw-accent, #418ceb);
   }
 
   &::after {
@@ -484,6 +495,7 @@ export const composerAskLumineSwitchTrackClass = css`
   }
 
   &[data-checked='true']::after {
+    background: var(--tw-accent-fg, #ffffff);
     transform: translateX(12px);
   }
 
@@ -500,25 +512,28 @@ export const composerAskLumineBannerClass = css`
   align-items: center;
   flex-wrap: wrap;
   gap: 0.6rem 0.9rem;
-  margin: 0 0 0.65rem;
-  padding: 0.65rem 0.95rem;
-  border-radius: 10px;
-  background: #f0ecff;
-  border: 1px solid #ddd6fe;
-  color: #5b3da8;
+  margin: 0 0 0.5rem;
+  padding: 0 0.2rem;
+  color: var(--tw-body, #334155);
   font-size: 1.25rem;
   line-height: 1.35;
 
   &[data-tone='warn'] {
+    margin-bottom: 0.65rem;
+    padding: 0.65rem 0.95rem;
+    border-radius: 10px;
     background: #fff4eb;
-    border-color: #fed7aa;
+    border: 1px solid #fed7aa;
     color: #9a3412;
   }
 
   @media (max-width: ${mobileMaxWidth}) {
-    margin: 0 0 0.5rem;
-    padding: 0.55rem 0.8rem;
     font-size: 1.2rem;
+
+    &[data-tone='warn'] {
+      margin-bottom: 0.5rem;
+      padding: 0.55rem 0.8rem;
+    }
   }
 `;
 
@@ -546,9 +561,9 @@ export const composerAskLumineActionBtnClass = css`
   min-height: 28px;
   padding: 0.2rem 0.75rem;
   border-radius: 8px;
-  border: 1px solid #c4b5fd;
-  background: #ffffff;
-  color: #5b3da8;
+  border: 1px solid var(--tw-line-strong, #cbd5e1);
+  background: var(--tw-surface, #ffffff);
+  color: var(--tw-ink-2, #1e293b);
   font-size: 1.2rem;
   font-weight: 700;
   cursor: pointer;
@@ -556,13 +571,13 @@ export const composerAskLumineActionBtnClass = css`
   touch-action: manipulation;
 
   &:focus-visible {
-    outline: 2px solid ${Color.logoBlue()};
+    outline: 2px solid var(--tw-focus-border, #64748b);
     outline-offset: 2px;
   }
 
   @media (hover: hover) and (pointer: fine) {
     &:hover:not(:disabled) {
-      background: #f5f3ff;
+      background: var(--tw-well-hover, #f1f5f9);
     }
   }
 
@@ -588,30 +603,134 @@ export const composerAskLumineDismissBtnClass = css`
   }
 `;
 
-export const composerAskRunnerMenuClass = css`
-  position: absolute;
-  right: 0;
-  bottom: calc(100% + 6px);
-  z-index: 80;
-  min-width: 21rem;
-  max-width: min(26rem, calc(100vw - 2rem));
-  padding: 0.45rem;
-  border-radius: 10px;
-  border: 1px solid var(--tw-line-strong, #cbd5e1);
-  background: var(--tw-surface, #ffffff);
-  box-shadow: 0 10px 26px rgba(15, 23, 42, 0.16);
-  display: flex;
+export const composerAskRunnerSegmentClass = css`
+  position: relative;
+  display: inline-flex;
   flex-direction: column;
-  gap: 0.25rem;
+  align-items: flex-start;
+  justify-content: center;
+  min-width: 0;
+  max-width: 24rem;
+  padding: 0 1rem;
+  border: 0;
+  border-right: 1px solid var(--tw-line, #e2e8f0);
+  border-radius: calc(var(--tw-radius-sm, 10px) - 1px) 0 0
+    calc(var(--tw-radius-sm, 10px) - 1px);
+  background: transparent;
+  color: inherit;
+  font-family: 'Ubuntu', sans-serif, Arial, Helvetica;
+  text-align: left;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+
+  &:is(button) {
+    cursor: pointer;
+  }
+
+  &:is(button)::after {
+    content: '';
+    position: absolute;
+    inset: -5px 0 -5px -5px;
+  }
+
+  [data-runner-line] {
+    max-width: 100%;
+    white-space: nowrap;
+  }
+
+  [data-runner-line='name'] {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    font-size: 1.3rem;
+    font-weight: 700;
+    line-height: 1.2;
+
+    svg {
+      flex-shrink: 0;
+      font-size: 0.75em;
+    }
+  }
+
+  [data-runner-line='name'] > span,
+  [data-runner-line='note'] {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  [data-runner-line='note'] {
+    color: var(--tw-body, #334155);
+    font-size: 1.15rem;
+    line-height: 1.25;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--tw-focus-border, #64748b);
+    outline-offset: 2px;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    &:is(button):hover {
+      background: var(--tw-well-hover, #f1f5f9);
+    }
+  }
+
+  @media (max-width: ${mobileMaxWidth}) {
+    padding: 0 8px;
+  }
 `;
 
-export const composerAskRunnerMenuItemClass = css`
-  ${composerAskLumineActionBtnClass};
-  width: 100%;
-  justify-content: space-between;
-  border-color: transparent;
-  &[data-selected='true'] {
-    border-color: #7650d4;
-    background: #f5f3ff;
+export const composerAskRunnerHeadingClass = css`
+  display: flex;
+  flex-direction: column;
+  color: var(--tw-ink-2, #1e293b);
+
+  && > small {
+    color: var(--tw-muted, #64748b);
+    font-size: 0.9em;
+    font-weight: 500;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+`;
+
+export const composerAskRunnerOptionClass = css`
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 0.8rem;
+
+  > i {
+    width: 8px;
+    height: 8px;
+    flex-shrink: 0;
+    border-radius: 50%;
+    background: var(--tw-line-strong, #cbd5e1);
+
+    &[data-online='true'] {
+      background: var(--tw-success, #16a34a);
+    }
+  }
+
+  /* A long name wraps, so two similar ones can be told apart */
+  &&& > span:first-of-type {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  > small {
+    flex-shrink: 0;
+    color: var(--tw-body, #334155);
+    font-size: 0.9em;
+    font-weight: 500;
+  }
+
+  > svg {
+    margin-left: auto;
+  }
+
+  @media (max-width: ${mobileMaxWidth}), (pointer: coarse) {
+    min-height: 26px; /* 44px rows with the menu's padding */
   }
 `;

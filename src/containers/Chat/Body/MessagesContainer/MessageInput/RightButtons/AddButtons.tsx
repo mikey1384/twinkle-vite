@@ -5,6 +5,7 @@ import Icon from '~/components/Icon';
 import UploadButton from '~/components/Buttons/UploadButton';
 import { useAppContext } from '~/contexts';
 import {
+  composerAskLumineGroupClass,
   composerAskLumineSwitchTrackClass,
   composerAskLumineToggleClass,
   composerChatWandButtonClass,
@@ -16,6 +17,7 @@ import {
 export default function AddButtons({
   askLumineArmed = false,
   askLumineDisabled = false,
+  askLumineRunnerPicker,
   askLumineToggleShown = false,
   channelId,
   currentTransactionId,
@@ -35,6 +37,7 @@ export default function AddButtons({
 }: {
   askLumineArmed?: boolean;
   askLumineDisabled?: boolean;
+  askLumineRunnerPicker?: React.ReactNode;
   askLumineToggleShown?: boolean;
   channelId: number;
   currentTransactionId: number;
@@ -86,6 +89,8 @@ export default function AddButtons({
       data-composer-area="right"
       style={{
         display: 'flex',
+        // A long runner name shortens instead of pushing past the row
+        maxWidth: '100%',
         margin: '0.2rem 0 0.2rem 0',
         alignItems: 'center'
       }}
@@ -120,25 +125,31 @@ export default function AddButtons({
         </>
       )}
       {showAskLumineToggle && (
-        <button
-          type="button"
-          role="switch"
-          aria-checked={askLumineArmed}
-          aria-label="Ask Lumine on this message"
-          data-testid="composer-ask-lumine-switch"
-          title="Ask Lumine on this message"
-          disabled={disabled || askLumineDisabled}
-          onClick={onToggleAskLumine}
-          className={cx(composerAskLumineToggleClass, 'unselectable')}
+        <div
+          className={composerAskLumineGroupClass}
+          data-armed={askLumineArmed ? 'true' : 'false'}
           style={{ marginLeft: showTradeButton ? '0.5rem' : 0 }}
         >
-          <span
-            aria-hidden="true"
-            data-checked={askLumineArmed ? 'true' : 'false'}
-            className={composerAskLumineSwitchTrackClass}
-          />
-          <span>Ask Lumine</span>
-        </button>
+          {askLumineRunnerPicker}
+          <button
+            type="button"
+            role="switch"
+            aria-checked={askLumineArmed}
+            aria-label="Ask Lumine on this message"
+            data-testid="composer-ask-lumine-switch"
+            title="Ask Lumine on this message"
+            disabled={disabled || askLumineDisabled}
+            onClick={onToggleAskLumine}
+            className={cx(composerAskLumineToggleClass, 'unselectable')}
+          >
+            <span
+              aria-hidden="true"
+              data-checked={askLumineArmed ? 'true' : 'false'}
+              className={composerAskLumineSwitchTrackClass}
+            />
+            <span>Ask Lumine</span>
+          </button>
+        </div>
       )}
       {showOpenWandButton && (
         <button
