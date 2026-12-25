@@ -295,7 +295,8 @@ export const themeAccentRegistry: Record<ThemeName, AccentPack> = {
     hover: '#e6c300',
     press: '#d4b000',
     lip: '#cca300',
-    fg: '#ffffff',
+    // white on gold is unreadable (1.4:1); this ink is 11:1
+    fg: '#1b2333',
     ink: '#e5a800',
     tint: '#fffbe6',
     tintHover: '#fef3c7',
