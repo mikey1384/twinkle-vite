@@ -374,7 +374,7 @@ export default function WordBattleGate({
                 : pastLimit && awake
                   ? captured
                     ? `It waits in your Den. Battle now for half XP and Coins, or for full pay after ${resetTimeLabel(state?.resetAt)}.`
-                    : `You've had today's ${state?.battleLimit || 30} full-pay battles. Battle now for half XP and Coins, or capture it for full pay tomorrow.`
+                    : `You've had today's ${state?.battleLimit || 30} full-pay battles. Battle now for half XP and Coins, or capture it for full pay after ${resetTimeLabel(state?.resetAt)}.`
                   : captured && awake
                     ? 'Captured! It waits in your Den, or beat it now to see what it means.'
                     : awake

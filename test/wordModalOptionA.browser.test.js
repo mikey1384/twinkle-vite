@@ -359,7 +359,7 @@ test('past today\'s full-pay battles, Next stops at the half-pay choice, and Bat
     await page.getByRole('button', { name: /Bonus Chance · 500/ }).click();
     await page.getByRole('button', { name: 'Spin the Wheel' }).click();
     await page.locator('[data-next-battle]').click({ timeout: 15000 });
-    await page.getByText(/30 full-pay battles\. Battle now for half XP and Coins, or capture it for full pay tomorrow/).waitFor({ timeout: 30000 });
+    await page.getByText(/30 full-pay battles\. Battle now for half XP and Coins, or capture it for full pay after /).waitFor({ timeout: 30000 });
     assert.equal(await page.getByRole('button', { name: /Capture/ }).count(), 1);
     assert.equal(await page.getByRole('button', { name: 'Just read it' }).count(), 0);
     assert.equal(await page.evaluate(() => window.battleOpened || 0), 0);
