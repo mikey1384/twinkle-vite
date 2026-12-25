@@ -76,7 +76,7 @@ export default function Privacy() {
           font-weight: 600;
         `}
       >
-        Last Updated: December 24, 2026
+        Last Updated: December 25, 2026
       </p>
 
       <p
@@ -261,8 +261,9 @@ export default function Privacy() {
         {`Given that the Service is used by students, we take special
         precautions to protect the privacy of users under 13. Every new
         user under 14, academy students included, needs a parent or guardian's
-        consent. We email the parent or guardian what we collect, why and for
-        how long, and the account is created only after they agree. They agree
+        consent. We tell the parent or guardian what we collect, why and for
+        how long, by email or on the parent page when they make the account
+        themselves, and the account is created only after they agree. They agree
         with a credit or debit card, which our payment provider Stripe checks
         without charging it, or by replying to our email. We never receive or
         keep the card number. We give Stripe the parent's or guardian's email
