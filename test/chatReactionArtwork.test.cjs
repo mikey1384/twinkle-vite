@@ -10,7 +10,8 @@ function load(file, dependencies = {}) {
   new Function('require','module','exports',transformSync(readFileSync(path.join(root,file),'utf8'),{loader:file.endsWith('.tsx')?'tsx':'ts',format:'cjs',jsx:'transform'}).code)(name=>{assert.ok(Object.hasOwn(dependencies,name),name);return dependencies[name];},mod,mod.exports);
   return mod.exports;
 }
-const registry = load('src/constants/chatReactions.ts');
+const twinkleEmoji = load('src/helpers/twinkleEmoji.ts', { './redSquareCast': load('src/helpers/redSquareCast.ts') });
+const registry = load('src/constants/chatReactions.ts', { '~/helpers/twinkleEmoji': twinkleEmoji });
 
 test('reaction artwork preserves existing keys and adds the requested expression scale safely', () => {
   assert.deepEqual(registry.chatReactionOptions.map(item=>item.key), ['thumb','heart','laughing','surprised','wave','crying','angry','fire','eyes','thinking','celebrate','clap','thanks','happy','unimpressed','sad','miserable','panicking']);
@@ -32,7 +33,8 @@ test('each generated reaction is a small project-local RGBA PNG with matching di
 test('emoji renderer is decorative, has a fixed layout and recovers from failed or unknown artwork', () => {
   let failed = '';
   const Emoji = load('src/components/ChatReactionEmoji.tsx', {
-    react:{...React,useState:()=>[failed,value=>{failed=value;}]}, '~/constants/chatReactions':registry
+    react:{...React,useState:()=>[failed,value=>{failed=value;}]}, '~/constants/chatReactions':registry,
+    '~/helpers/twinkleEmoji':twinkleEmoji, '~/components/Emoji/TwinkleEmojiImage':{default:()=>null}
   }).default;
   const image = Emoji({reaction:'thumb',size:28});
   assert.equal(image.type,'img'); assert.equal(image.props.src,'/img/chat-reactions/thumb-v2.png');
@@ -42,4 +44,6 @@ test('emoji renderer is decorative, has a fixed layout and recovers from failed 
   assert.equal(Emoji({reaction:'thumb'}).props.children,'👍');
   assert.equal(Emoji({reaction:'heart'}).type,'img','failure must not leak into another reaction');
   assert.equal(Emoji({reaction:'unknown'}).props.children,'?');
+  assert.equal(Emoji({reaction:':monster-fossil-2:',size:22}).props.token,':monster-fossil-2:');
+  assert.equal(Emoji({reaction:':monster-fossil-9:'}).props.children,'?');
 });

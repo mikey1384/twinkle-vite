@@ -17,6 +17,10 @@ import {
   parseAICardGroupIds
 } from '~/helpers/aiCardEmbedHelpers';
 import rehypeGroupAICards from './helpers/rehypeGroupAICards';
+import rehypeTwinkleEmoji, { STANDARD_EMOJI_ATTR, TWINKLE_EMOJI_ATTR } from './helpers/rehypeTwinkleEmoji';
+import { supportsTwinkleEmoji } from '~/helpers/twinkleEmoji';
+import StandardEmojiImage from '~/components/Emoji/StandardEmojiImage';
+import TwinkleEmojiImage from '~/components/Emoji/TwinkleEmojiImage';
 import PdfAttachmentLink from '~/components/PdfAttachment/Link';
 import { getPdfAttachmentName } from '~/helpers/pdfAttachment';
 import { measureOwnerLayout } from '~/helpers/ownerTrace';
@@ -153,6 +157,7 @@ function Markdown({
           if (shouldGroupAICards) {
             processor.use(rehypeGroupAICards);
           }
+          processor.use(rehypeTwinkleEmoji, { earned: supportsTwinkleEmoji(contentType) });
           return processor
             .use(rehypeKatex)
             .use(rehypeStringify)
@@ -166,6 +171,7 @@ function Markdown({
         if (shouldGroupAICards) {
           processor.use(rehypeGroupAICards);
         }
+        processor.use(rehypeTwinkleEmoji, { earned: supportsTwinkleEmoji(contentType) });
         return processor
           .use(rehypeStringify)
           .processSync(preprocessedText)
@@ -248,6 +254,7 @@ function Markdown({
         {parse(string || '', {
           replace: (domNode) => {
             if (domNode.type === 'tag') {
+              if (domNode.attribs?.[TWINKLE_EMOJI_ATTR] || domNode.attribs?.[STANDARD_EMOJI_ATTR]) return renderTwinkleEmoji(domNode.attribs);
               if (domNode?.attribs?.class) {
                 domNode.attribs.className = domNode.attribs.class;
                 delete domNode.attribs.class;
@@ -610,6 +617,23 @@ function Markdown({
     );
   }
 
+  function renderTwinkleEmoji(attribs: Record<string, string>, key?: string) {
+    // A preview has room for lines of text only.
+    const big = !!attribs['data-big'] && !isPreview;
+    if (attribs[STANDARD_EMOJI_ATTR]) {
+      return <StandardEmojiImage key={key} emoji={attribs[STANDARD_EMOJI_ATTR]} size={big ? '3.4em' : undefined} />;
+    }
+    return (
+      <TwinkleEmojiImage
+        key={key}
+        token={`:${attribs[TWINKLE_EMOJI_ATTR]}:`}
+        size={big ? '4em' : undefined}
+        interactive={!isPreview && !isInvisible}
+        named
+      />
+    );
+  }
+
   function convertToJSX(
     nodes: {
       children?: any[];
@@ -643,6 +667,8 @@ function Markdown({
         return node.data.trim() !== '' || /^ +$/.test(node.data)
           ? node.data
           : null;
+      } else if (node.type === 'tag' && (node.attribs?.[TWINKLE_EMOJI_ATTR] || node.attribs?.[STANDARD_EMOJI_ATTR])) {
+        return renderTwinkleEmoji(node.attribs, `emoji-${index}`);
       } else if (node.type === 'tag') {
         const TagName = node.name;
         const children: any = node.children

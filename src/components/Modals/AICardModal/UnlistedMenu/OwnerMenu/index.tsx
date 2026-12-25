@@ -7,7 +7,7 @@ export default function OwnerMenu({
   cardIsBurning = false,
   cardLevel,
   cardQuality,
-  craftBadge,
+  craftBadges,
   distillationYield,
   onSetSellModalShown,
   onBurnConfirm,
@@ -20,7 +20,7 @@ export default function OwnerMenu({
   cardIsBurning?: boolean;
   cardLevel: number;
   cardQuality: string;
-  craftBadge: CardCraftBadge | null;
+  craftBadges: CardCraftBadge[];
   distillationYield: unknown;
   onSetSellModalShown: (v: boolean) => void;
   onBurnConfirm: () => Promise<void> | void;
@@ -36,7 +36,7 @@ export default function OwnerMenu({
         cardIsBurning={cardIsBurning}
         cardLevel={cardLevel}
         cardQuality={cardQuality}
-        craftBadge={craftBadge}
+        craftBadges={craftBadges}
         distillationYield={distillationYield}
         xpNumberColor={xpNumberColor}
         onBurnConfirm={onBurnConfirm}

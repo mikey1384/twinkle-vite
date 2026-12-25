@@ -127,6 +127,7 @@ export default function SubjectInputForm({
         ) : (
           <>
             <Input
+              emojiPicker
               readOnly={submitting}
               autoFocus={autoFocus}
               placeholder={titlePlaceholder}
@@ -151,6 +152,7 @@ export default function SubjectInputForm({
             )}
             <div style={{ position: 'relative' }}>
               <Textarea
+                emojiPicker
                 style={{
                   marginTop: '1rem'
                 }}

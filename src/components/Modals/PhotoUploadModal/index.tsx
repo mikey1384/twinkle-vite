@@ -201,6 +201,7 @@ export default function PhotoUploadModal({
                 reorderDisabled={multiImageUploading || !!embeddingAttachmentId}
               />
               <Textarea
+                emojiPicker
                 autoFocus
                 placeholder="Add a caption..."
                 hasError={!!captionExceedsCharLimit}
