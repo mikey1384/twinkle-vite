@@ -20,7 +20,7 @@ export default function MusicChoice() {
   const [error, setError] = useState('');
 
   return (
-    <section className={panelCls} aria-labelledby="quest-music-title">
+    <section className={panelCls} aria-labelledby="quest-music-title" data-welcome-tour-also="quest-cover">
       <PixelIcon name="musicOn" scale={4} />
       <h2 id="quest-music-title">Music for your quest?</h2>
       <p>Want background music while you explore and play?</p>

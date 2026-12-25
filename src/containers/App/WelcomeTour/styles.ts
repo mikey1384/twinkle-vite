@@ -273,9 +273,15 @@ export const closeClass = css`
 `;
 
 // ---- the tour panel --------------------------------------------------------
+// A topic tour darkens the whole screen, site header and phone bar too.
+const TOPIC_Z = Z_INDEX.mobileNavOverlay + 10;
+
 export const tourDockClass = css`
   position: fixed;
   z-index: ${WELCOME_Z};
+  &[data-topic='true'] {
+    z-index: ${TOPIC_Z + 1};
+  }
   ${overGrammarbles(2)}
   right: 2.4rem;
   bottom: 2.4rem;
@@ -291,7 +297,9 @@ export const tourDockClass = css`
     top: 6rem;
     bottom: auto;
   }
-  &[data-panel='top-left'] {
+  &[data-panel$='-left'] {
+    /* never past the middle: what it points at is on the right */
+    width: min(44rem, calc(50vw - 3.6rem));
     right: auto;
     left: 2.4rem;
   }
@@ -304,7 +312,8 @@ export const tourDockClass = css`
     &[data-panel^='top'] {
       top: 1rem;
     }
-    &[data-panel='top-left'] {
+    &[data-panel$='-left'] {
+      width: auto;
       left: 1rem;
       right: 1rem;
     }
@@ -646,6 +655,11 @@ export const spotlightClass = css`
   pointer-events: none;
   border-radius: 1.2rem;
   box-shadow: 0 0 0 3px var(--guide), 0 0 0 9999px rgba(6, 9, 26, 0.42);
+  /* one thing to press: everything else goes dark */
+  &[data-topic='true'] {
+    z-index: ${TOPIC_Z};
+    box-shadow: 0 0 0 4px var(--guide), 0 0 2.4rem 0.8rem var(--guide), 0 0 0 9999px rgba(4, 6, 18, 0.76);
+  }
   transition: top 0.25s ease, left 0.25s ease, width 0.25s ease, height 0.25s ease;
   /* reduced motion: still, placed at once (review 11-26 #9) */
   @media (prefers-reduced-motion: reduce) {

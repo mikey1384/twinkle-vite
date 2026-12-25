@@ -81,6 +81,7 @@ export default function WelcomeTourHost() {
   const passedStop = useRef(0);
   // they did what the topic tour shows (not just Next and Finish)
   const [topicDone, setTopicDone] = useState(false);
+  const [pointedAt, setPointedAt] = useState<DOMRect | null>(null);
   const [stops, setStops] = useState<WelcomeTourStop[]>([]);
   const [index, setIndex] = useState(0);
   // stops this run has shown (only these get a tick, also at the end)
@@ -339,7 +340,7 @@ export default function WelcomeTourHost() {
       ) : null}
       {mode === 'tour' && !blocked && stop ? (
         <>
-          <Spotlight target={stop.target} guide={guide} active={!finishing} follow={!!topic} pathname={location.pathname} />
+          <Spotlight target={stop.target} guide={guide} active={!finishing} follow={!!topic} pathname={location.pathname} onPoint={setPointedAt} />
           <TourPanel
             guide={guide}
             stops={stops}
@@ -349,6 +350,8 @@ export default function WelcomeTourHost() {
             replay={replay}
             data={topic ? topicTourData(data, topic, topicDone) : data}
             finishing={finishing}
+            isTopic={!!topic}
+            pointedAt={finishing ? null : pointedAt}
             making={making}
             makeError={makeError}
             lumine={lumineStopFor(data, projectHint)}
@@ -670,7 +673,8 @@ function Spotlight({
   guide,
   active,
   follow,
-  pathname
+  pathname,
+  onPoint
 }: {
   target: string;
   guide: WelcomeTourGuide;
@@ -678,8 +682,16 @@ function Spotlight({
   // the target can go and come back (a word's monster): keep looking
   follow: boolean;
   pathname: string;
+  // where it points now, for the panel to stay clear of
+  onPoint: (rect: DOMRect | null) => void;
 }) {
   const [rect, setRect] = useState<DOMRect | null>(null);
+  useEffect(() => {
+    onPoint(rect);
+    return () => onPoint(null);
+    // the numbers, not the object: it is measured four times a second
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [onPoint, rect?.left, rect?.top, rect?.width, rect?.height]);
   useEffect(() => {
     setRect(null);
     if (!active) return;
@@ -688,8 +700,11 @@ function Spotlight({
     let frames = 0;
     let found = false;
     const measure = () => {
-      const el = document.querySelector<HTMLElement>(`[data-welcome-tour="${target}"]`);
-      if (!el || el.offsetParent === null) {
+      // or a question the page asks on the way there (-also)
+      const el = [
+        ...document.querySelectorAll<HTMLElement>(`[data-welcome-tour="${target}"], [data-welcome-tour-also="${target}"]`)
+      ].find((item) => item.offsetParent !== null);
+      if (!el) {
         setRect(null);
         return;
       }
@@ -734,6 +749,7 @@ function Spotlight({
     <div
       className={spotlightClass}
       data-welcome-spotlight=""
+      data-topic={follow ? 'true' : undefined}
       style={
         {
           '--guide': GUIDE_COLOR[guide],
