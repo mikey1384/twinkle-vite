@@ -60,8 +60,8 @@ const sectionTitles = new Map([
   ['mcp', 'Lumine Connections'], ['auth', 'Sign In'], ['lumine-app', 'Lumine Sign In'],
   ['showcase', 'Showcase'], ['domain', 'Domain'], ['domains', 'Domains'],
   ['parents', 'Parents'], ['parent', 'Parents'], ['billing', 'Billing'],
-  ['lumine-pass', 'Lumine Builder Pass'], ['pass', 'Lumine Builder Pass'],
-  ['term-pass', 'Term Pass'], ['wand', 'Open Wand'],
+  ['lumine-pass', 'Twinkle Family Membership'], ['pass', 'Twinkle Family Membership'],
+  ['term-pass', 'Hagwon Branch'], ['wand', 'Open Wand'],
   ['signup', 'Guardian Consent'],
   // a parent approving an app's secret keys (link from the parent email)
   ['app-secrets', 'App Secrets Approval'],

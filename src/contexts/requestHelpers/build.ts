@@ -9276,6 +9276,7 @@ export default function buildRequestHelpers({
     async startLuminePassZeroCardTrial({
       token,
       freeLink,
+      hagwonBranch,
       payerEmail,
       payerName,
       lang = 'ko',
@@ -9286,6 +9287,7 @@ export default function buildRequestHelpers({
     }: {
       token?: string;
       freeLink?: boolean;
+      hagwonBranch?: string | null;
       payerEmail?: string;
       payerName?: string;
       lang?: 'ko' | 'en';
@@ -9301,6 +9303,7 @@ export default function buildRequestHelpers({
           {
             token,
             freeLink,
+            hagwonBranch,
             payerEmail,
             payerName,
             lang,
