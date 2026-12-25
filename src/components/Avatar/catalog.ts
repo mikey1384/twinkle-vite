@@ -343,6 +343,53 @@ export const EXTRAS: AvatarOption[] = [
   { id: 'crown', label: 'Gem crown', item: 'avatar_gem_crown' }
 ];
 
+// Free for everyone from the start (Mikey 2026-12-26). One thing on the head at
+// a time: a crafted piece in ‘extra’ goes before these.
+export const HEADWEAR: AvatarOption[] = [
+  { id: 'none', label: 'None' },
+  { id: 'cap', label: 'Cap' },
+  { id: 'bow', label: 'Hair bow' },
+  { id: 'clip', label: 'Hair clip' }
+];
+
+export const EARRINGS: AvatarOption[] = [
+  { id: 'none', label: 'None' },
+  { id: 'studs', label: 'Studs' },
+  { id: 'hoops', label: 'Small hoops' }
+];
+
+export const SCARVES: AvatarOption[] = [
+  { id: 'none', label: 'None' },
+  { id: 'scarf', label: 'Scarf' }
+];
+
+// Hair too short to hold a bow or a clip.
+const SHORT_HAIR = ['bald', 'balding', 'buzz', 'mohawk'];
+
+// Whether a hairstyle or head covering has room for a free piece.
+export function headwearFits(id: string, hair: string) {
+  if (id === 'none') return true;
+  if (COVERED_HAIR.has(hair)) return false;
+  if (id === 'cap') return true;
+  return !SHORT_HAIR.includes(hair) && !(id === 'clip' && hair === 'cornrows');
+}
+
+// What is really on the head. A choice that doesn’t fit right now stays saved
+// and comes back with a hairstyle it fits.
+export function wornHeadwear(design: AvatarDesign) {
+  return design.extra === 'none' && headwearFits(design.headwear, design.hair)
+    ? design.headwear
+    : 'none';
+}
+
+export function canWearScarf(design: AvatarDesign) {
+  return design.hair !== 'hijab';
+}
+
+export function canWearEarrings(design: AvatarDesign) {
+  return design.hair !== 'hijab' && design.extra !== 'headphones';
+}
+
 export const BACKGROUNDS: AvatarOption[] = [
   { id: 'sky', label: 'Sky', colors: ['#dff0fd'] },
   { id: 'peach', label: 'Peach', colors: ['#fde0cc'], xp: XP.sapphire },
@@ -374,6 +421,11 @@ export interface AvatarDesign {
   goldTrim: boolean;
   extra: string;
   background: string;
+  headwear: string;
+  headwearColor: string;
+  earrings: string;
+  scarf: string;
+  scarfColor: string;
 }
 
 // Exactly today's default picture.
@@ -394,8 +446,23 @@ export const DEFAULT_AVATAR: Readonly<AvatarDesign> = Object.freeze({
   outfitColor: 'slate',
   goldTrim: false,
   extra: 'none',
-  background: 'sky'
+  background: 'sky',
+  headwear: 'none',
+  headwearColor: 'red',
+  earrings: 'none',
+  scarf: 'none',
+  scarfColor: 'red'
 });
+
+// Choices added after release 1. A page from before doesn’t send them; the
+// server then keeps what is saved.
+export const ADDED_CHOICES = [
+  'headwear',
+  'headwearColor',
+  'earrings',
+  'scarf',
+  'scarfColor'
+] as const;
 
 export const AVATAR_CHOICES: Record<string, AvatarOption[]> = {
   skin: SKINS,
@@ -411,7 +478,12 @@ export const AVATAR_CHOICES: Record<string, AvatarOption[]> = {
   outfit: OUTFITS,
   outfitColor: CLOTH_COLORS,
   extra: EXTRAS,
-  background: BACKGROUNDS
+  background: BACKGROUNDS,
+  headwear: HEADWEAR,
+  headwearColor: CLOTH_COLORS,
+  earrings: EARRINGS,
+  scarf: SCARVES,
+  scarfColor: CLOTH_COLORS
 };
 const FLAGS = ['freckles', 'hearingAid', 'goldTrim'] as const;
 
@@ -465,6 +537,8 @@ export function findDesignProblem(
     message: 'That avatar choice doesn’t exist. Reload Twinkle and try again.'
   };
   for (const [key, list] of Object.entries(AVATAR_CHOICES)) {
+    if (input[key] === undefined && ADDED_CHOICES.some((added) => added === key))
+      continue;
     const option = findOption(list, input[key]);
     if (!option) return unknownChoice;
     if (option.xp && xp < option.xp) return locked(option.label, option.xp);

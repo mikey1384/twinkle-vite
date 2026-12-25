@@ -4,10 +4,15 @@ import { useAppContext } from '~/contexts';
 import { cloudFrontURL } from '~/constants/defaultValues';
 import { mobileMaxWidth } from '~/constants/css';
 import { isAccountChangedError } from '~/helpers/authTokenIdentity';
-import { setLook, useLook } from './looks';
-import { switchClass } from './switchClass';
+import { useHoverAvatar } from './HoverAvatar';
+import { setLook, useLook, type HoverEffect, type Look } from './looks';
 
 const DEFAULT_AVATAR_URL = '/img/default-avatar-4.png';
+const HOVER_CHOICES: Array<{ id: HoverEffect; label: string }> = [
+  { id: 'off', label: 'Off' },
+  { id: 'stay', label: 'Stay' },
+  { id: 'peek', label: 'Quick peek' }
+];
 
 // What a member's own profile picture shows everyone: their photo or their
 // avatar. Saved at once, and the photo itself is never changed.
@@ -19,12 +24,8 @@ export default function PictureChoice({
   // The whole address. Without a photo there is nothing to choose.
   photoUrl?: string;
 }) {
-  const saveAvatarShown = useAppContext(
-    (v) => v.requestHelpers.saveAvatarShown
-  );
   const look = useLook(userId);
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState('');
+  const { saving, error, save } = useSavePictureSettings(userId);
   // An API without the setting doesn't send it.
   if (!photoUrl || !look?.shows) return null;
   const { shows, hover } = look;
@@ -50,33 +51,95 @@ export default function PictureChoice({
         ))}
       </fieldset>
       {shows === 'photo' && (
-        <button
-          type="button"
-          role="switch"
-          aria-checked={!!hover}
-          disabled={saving}
-          className={switchClass}
-          onClick={() => save({ hover: !hover })}
-        >
-          <span>
-            <strong>Show my avatar when people hover over my photo</strong>
-            <small>
-              Works with a mouse. Phones and tablets always show your photo.
-            </small>
-          </span>
-          <i aria-hidden="true" data-on={!!hover} />
-        </button>
+        <>
+          <fieldset>
+            <legend>When someone hovers over my photo</legend>
+            {HOVER_CHOICES.map(({ id, label }) => (
+              <HoverButton
+                key={id}
+                effect={id}
+                label={label}
+                chosen={(hover || 'off') === id}
+                photoUrl={photoUrl}
+                avatarUrl={avatarUrl}
+                onChoose={() => !saving && hover !== id && save({ hover: id })}
+              />
+            ))}
+          </fieldset>
+          <small>
+            Try each one here. Others see it only with a mouse: phones and
+            tablets always show your photo.
+          </small>
+        </>
       )}
       <p role="status">{error}</p>
     </div>
   );
+}
 
-  async function save(change: { shows?: 'photo' | 'avatar'; hover?: boolean }) {
+// Plays its own effect on the member's own picture: under a mouse, or by a tap
+// where there is none.
+function HoverButton({
+  effect,
+  label,
+  chosen,
+  photoUrl,
+  avatarUrl,
+  onChoose
+}: {
+  effect: HoverEffect;
+  label: string;
+  chosen: boolean;
+  photoUrl: string;
+  avatarUrl: string;
+  onChoose: () => void;
+}) {
+  const hoverAvatar = useHoverAvatar(effect, avatarUrl);
+  return (
+    <button
+      type="button"
+      aria-pressed={chosen}
+      onPointerEnter={(event) => {
+        if (event.pointerType === 'mouse') hoverAvatar.start();
+      }}
+      onPointerLeave={(event) => {
+        if (event.pointerType === 'mouse') hoverAvatar.stop();
+      }}
+      onClick={(event) => {
+        onChoose();
+        if ((event.nativeEvent as PointerEvent).pointerType === 'mouse') return;
+        if (hoverAvatar.shown) hoverAvatar.stop();
+        else hoverAvatar.start(0);
+      }}
+      onBlur={hoverAvatar.stop}
+    >
+      <span className="sample">
+        <img alt="" src={photoUrl} />
+        {hoverAvatar.picture()}
+      </span>
+      {label}
+    </button>
+  );
+}
+
+export function useSavePictureSettings(userId: number) {
+  const saveAvatarShown = useAppContext(
+    (v) => v.requestHelpers.saveAvatarShown
+  );
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+  return { saving, error, save };
+
+  async function save(change: Pick<Look, 'shows' | 'hover' | 'frameStyle'>) {
     setSaving(true);
     setError('');
     try {
       const saved = await saveAvatarShown({ userId, ...change });
-      setLook(userId, { shows: saved.shows, hover: saved.hover });
+      setLook(userId, {
+        shows: saved.shows,
+        hover: saved.hover,
+        frameStyle: saved.frameStyle
+      });
     } catch (saveError: any) {
       setError(
         isAccountChangedError(saveError)
@@ -90,14 +153,15 @@ export default function PictureChoice({
   }
 }
 
-const choiceClass = css`
+export const choiceClass = css`
   display: grid;
   gap: 1rem;
   width: 100%;
   text-align: left;
   fieldset {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
     gap: 0.8rem;
     min-width: 0;
     margin: 0;
@@ -134,6 +198,19 @@ const choiceClass = css`
   fieldset button:focus-visible {
     outline: 3px solid #3876d3;
     outline-offset: 2px;
+  }
+  .sample {
+    position: relative;
+    overflow: hidden;
+    width: 5.6rem;
+    height: 5.6rem;
+    border-radius: 50%;
+    isolation: isolate;
+  }
+  small {
+    font-size: 1.3rem;
+    line-height: 1.4;
+    color: #475569;
   }
   img {
     width: 5.6rem;

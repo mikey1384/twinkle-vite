@@ -34,7 +34,7 @@ before(async () => {
     bundle: true,
     write: false,
     alias: { '~': path.join(root, 'src') },
-    define: { 'process.env.NODE_ENV': '"production"' },
+    define: { 'process.env.NODE_ENV': '"production"', 'import.meta.env': '{}' },
     plugins: [
       {
         name: 'pretend-page',
@@ -55,9 +55,11 @@ before(async () => {
               export const isPhone = () => false;
               export const ZERO_TWINKLE_ID = -1, CIEL_TWINKLE_ID = -2;
               export const cloudFrontURL = 'http://pictures.test';
+              export { frameArtFor } from './src/components/Avatar/looks.ts';
               export const useLook = () => window.testLook;
               export default () => null;`,
-            loader: 'js'
+            loader: 'js',
+            resolveDir: root
           }));
         }
       }
@@ -115,6 +117,81 @@ test('a photo shows only the photo, with a mouse on it too', async () => {
     );
     await page.close();
   }
+});
+
+test('a quick peek ends by itself, plays again on the next visit, and a passing mouse sets nothing off', async () => {
+  const page = await open(
+    { picture: AVATAR, frame: null, shows: 'photo', hover: 'peek' },
+    { profilePicUrl: PHOTO }
+  );
+  const picture = page.locator('img[alt="Thumbnail"]');
+  const avatar = page.locator('img[data-shown="true"]');
+  const gone = page.locator('img[data-shown="false"]');
+  await picture.hover();
+  await page.waitForTimeout(60);
+  await page.mouse.move(700, 500);
+  await page.waitForTimeout(400);
+  assert.equal(await page.locator('img[data-shown]').count(), 0, 'just passing');
+  for (let visit = 0; visit < 2; visit++) {
+    await picture.hover();
+    await avatar.waitFor();
+    const from = Date.now();
+    await gone.waitFor({ state: 'attached' });
+    const lasted = Date.now() - from;
+    assert.ok(lasted > 900 && lasted < 1700, `${lasted} ms`);
+    await page.waitForTimeout(1500);
+    assert.equal(await avatar.count(), 0, 'once per visit');
+    await page.mouse.move(700, 500);
+  }
+  await page.close();
+});
+
+test('an effect this page doesn’t know, or a missing one, does nothing', async () => {
+  for (const hover of [undefined, 'off', 'spin', true]) {
+    const page = await open(
+      { picture: AVATAR, frame: null, shows: 'photo', hover },
+      { profilePicUrl: PHOTO }
+    );
+    await page.locator('img[alt="Thumbnail"]').hover();
+    await page.waitForTimeout(500);
+    assert.equal(await page.locator('img[data-shown]').count(), 0, `${hover}`);
+    await page.close();
+  }
+});
+
+test('the owner’s choice decides: their avatar, or the avatar on hover', async () => {
+  const props = { profilePicUrl: PHOTO };
+  const chosen = await open(
+    { picture: AVATAR, frame: null, shows: 'avatar', hover: 'stay' },
+    props
+  );
+  await settled(chosen, 'avatars/abc');
+  await chosen.locator('img[alt="Thumbnail"]').hover();
+  await chosen.waitForTimeout(300);
+  assert.equal(await chosen.locator('img[src*="photo.jpg"]').count(), 0);
+  await chosen.close();
+
+  const hover = await open(
+    { picture: AVATAR, frame: null, shows: 'photo', hover: 'stay' },
+    props
+  );
+  assert.equal(await hover.locator('img[data-shown]').count(), 0);
+  await hover.locator('img[alt="Thumbnail"]').hover();
+  await hover.locator('img[data-shown="true"][src*="avatars/abc"]').waitFor();
+  await hover.mouse.move(700, 500);
+  await hover.locator('img[data-shown="false"]').waitFor({ state: 'attached' });
+  assert.match(await shown(hover), /photo\.jpg/);
+  await hover.close();
+});
+
+test('a broken avatar picture gives way to the photo', async () => {
+  const page = await open(
+    { picture: AVATAR, frame: null, shows: 'avatar' },
+    { profilePicUrl: PHOTO },
+    ['avatars/abc']
+  );
+  await settled(page, 'photo.jpg');
+  await page.close();
 });
 
 test('with no photo the avatar is the picture, or the default one', async () => {

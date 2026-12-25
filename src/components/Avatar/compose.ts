@@ -4,6 +4,8 @@
 // the saved picture can never differ. Keep the two copies byte-identical.
 import {
   BACKGROUNDS,
+  canWearEarrings,
+  canWearScarf,
   CLOTH_COLORS,
   COVERED_HAIR,
   EYE_COLORS,
@@ -11,6 +13,7 @@ import {
   GLASSES_COLORS,
   HAIR_COLORS,
   SKINS,
+  wornHeadwear,
   type AvatarDesign
 } from './catalog';
 
@@ -31,7 +34,11 @@ export interface AvatarArt {
   // How each hairstyle meets things worn on the head.
   // top: the row where the hair starts above the forehead
   hairTop: Record<string, number>;
-  // Beside the wizard hat's brim, hair above this row is hidden with the rest.
+  // Where a bow and a clip sit on each hairstyle: left, top. Missing: that
+  // hairstyle has nothing to hold one.
+  bowAt: Record<string, number[]>;
+  clipAt: Record<string, number[]>;
+  // Beside a hat's brim, hair above this row is hidden with the rest.
   hatBrim: number;
   // Rows at the top of the headphones that follow the height of the hair.
   bandRows: number;
@@ -108,7 +115,12 @@ export function composeAvatar(
     k1: mix(line, skin[0], 0.66)
   };
   const coverRoles = { ...roles, c0: cover[0], c1: cover[1], c2: cover[2] };
+  const color = (id: string) => {
+    const [c0, c1, c2] = findOption(CLOTH_COLORS, id)!.colors!;
+    return { ...roles, c0, c1, c2 };
+  };
   const covered = COVERED_HAIR.has(design.hair);
+  const headwear = wornHeadwear(design);
 
   const drawn = new Uint8Array(AVATAR_SIZE * AVATAR_SIZE);
   const backdrop = rgb(background);
@@ -122,6 +134,8 @@ export function composeAvatar(
     draw(`beard-${design.beard}`);
   draw(`outfit-${design.outfit}`);
   if (design.goldTrim) draw(`trim-${design.outfit}`, { ...roles, t0: GOLD });
+  if (design.scarf !== 'none' && canWearScarf(design))
+    draw(`scarf-${design.scarf}`, color(design.scarfColor));
   if (design.beard !== 'none' && design.beard !== 'stubble' && design.beard !== 'moustache')
     draw(`beard-${design.beard}`);
   if (design.hair !== 'bald')
@@ -131,10 +145,17 @@ export function composeAvatar(
       0,
       AVATAR_SIZE,
       0,
-      design.extra === 'wizard-hat' ? underTheHat() : undefined
+      design.extra === 'wizard-hat'
+        ? underTheHat('extra-wizard-hat')
+        : headwear === 'cap'
+          ? underTheHat('wear-cap')
+          : undefined
     );
   if (design.hearingAid && design.hair !== 'hijab') draw('hearing-aid');
+  if (design.earrings !== 'none' && canWearEarrings(design))
+    draw(`earrings-${design.earrings}`);
   if (design.glasses !== 'none') draw(`glasses-${design.glasses}`);
+  drawHeadwear();
   drawExtra();
   fillPinholes();
   return data;
@@ -153,7 +174,8 @@ export function composeAvatar(
     toRow = AVATAR_SIZE,
     shift = 0,
     // The first row to draw in each column.
-    startsAt?: number[]
+    startsAt?: number[],
+    right = 0
   ) {
     const layer = art.layers[name];
     if (!layer) return;
@@ -168,8 +190,9 @@ export function composeAvatar(
         const index = map[y * AVATAR_SIZE + x];
         if (index >= 0 && !(startsAt && y < startsAt[x])) {
           // b0 is background showing where the hair is narrower than the head.
-          drawn[row * AVATAR_SIZE + x] = layer.colors[index] === 'b0' ? 0 : 1;
-          put((row * AVATAR_SIZE + x) * 4, colors[index]);
+          const at = row * AVATAR_SIZE + x + right;
+          drawn[at] = layer.colors[index] === 'b0' ? 0 : 1;
+          put(at * 4, colors[index]);
         }
       }
     }
@@ -223,14 +246,21 @@ export function composeAvatar(
   }
 
   // Hair shows only below the hat, so any style tucks into it.
-  function underTheHat() {
-    const layer = art.layers['extra-wizard-hat'];
+  function underTheHat(hat: string) {
+    const layer = art.layers[hat];
     const map = pixels(layer);
     return Array.from({ length: AVATAR_SIZE }, (_, x) => {
       for (let y = AVATAR_SIZE - 1; y >= 0; y--)
         if (map[y * AVATAR_SIZE + x] >= 0) return y;
       return art.hatBrim;
     });
+  }
+
+  function drawHeadwear() {
+    const use = color(design.headwearColor);
+    if (headwear === 'cap') draw('wear-cap', use);
+    const at = headwear === 'bow' ? art.bowAt : headwear === 'clip' ? art.clipAt : {};
+    if (at[design.hair]) draw(`wear-${headwear}`, use, 0, AVATAR_SIZE, at[design.hair][1], undefined, at[design.hair][0]);
   }
 
   // Things worn on the head sit on the hair that is there: lower on a buzz

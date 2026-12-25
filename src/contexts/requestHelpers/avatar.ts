@@ -55,17 +55,19 @@ export default function avatarRequestHelpers({
     async saveAvatarShown({
       userId,
       shows,
-      hover
+      hover,
+      frameStyle
     }: {
       userId: number;
       shows?: 'photo' | 'avatar';
-      hover?: boolean;
+      hover?: 'off' | 'stay' | 'peek';
+      frameStyle?: 'match' | 'painted' | 'pixel';
     }) {
       try {
         const binding = bindRequestToRequiredAccount(auth, userId);
         const { data } = await request.put(
           `${URL}/user/avatar/shown`,
-          { shows, hover },
+          { shows, hover, frameStyle },
           binding.config
         );
         binding.assertStillBound();

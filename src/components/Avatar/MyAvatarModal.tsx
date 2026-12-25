@@ -19,16 +19,20 @@ import { importWithRecovery } from '~/helpers/lazyImportHelpers';
 import { mobileMaxWidth } from '~/constants/css';
 import { profileThemeLabel } from '~/constants/profileThemes';
 import AvatarCanvas from './AvatarCanvas';
-import { getLook, setLook, useLook } from './looks';
+import FrameStyleChoice from './FrameStyleChoice';
+import { frameArtFor, getLook, setLook, useLook, type Look } from './looks';
 import PictureChoice from './PictureChoice';
 import { switchClass } from './switchClass';
 import {
   AVATAR_FRAMES,
   BACKGROUNDS,
   BEARDS,
+  canWearEarrings,
+  canWearScarf,
   CLOTH_COLORS,
   COVERED_HAIR,
   DEFAULT_AVATAR,
+  EARRINGS,
   EXTRAS,
   EYE_COLORS,
   EYES,
@@ -41,10 +45,14 @@ import {
   GOLD_TRIM_XP,
   HAIR_COLORS,
   HAIRS,
+  HEADWEAR,
+  headwearFits,
   MOUTHS,
   OUTFITS,
   readDesign,
+  SCARVES,
   SKINS,
+  wornHeadwear,
   type AvatarDesign,
   type AvatarOption,
   type FrameChoice,
@@ -64,17 +72,85 @@ export interface MyAvatarState {
   framesShown: boolean;
   // Missing from an API without these settings
   shows?: 'photo' | 'avatar';
-  hover?: boolean;
+  hover?: Look['hover'];
+  frameStyle?: Look['frameStyle'];
+  // false: an API without the free accessories, which would drop them on saving
+  freeAccessories?: boolean;
   twinkleXP: number;
   wardrobe: Array<{ itemSlug: string; owned: number; available: number }>;
 }
 
-type Tab = 'face' | 'hair' | 'clothes' | 'frame';
-const TABS: Array<{ id: Tab; label: string }> = [
-  { id: 'face', label: 'Face' },
-  { id: 'hair', label: 'Hair' },
-  { id: 'clothes', label: 'Clothes' },
-  { id: 'frame', label: 'XP frame' }
+// Everything about the avatar itself, one part at a time. How others see the
+// member (photo or avatar, XP frame) is not a part of it and has its own page.
+type Part =
+  | 'skin'
+  | 'eyes'
+  | 'mouth'
+  | 'hair'
+  | 'beard'
+  | 'glasses'
+  | 'head'
+  | 'ears'
+  | 'scarf'
+  | 'outfit'
+  | 'background';
+// Hairstyles are shown without a hat over them.
+const BARE_HEAD = { extra: 'none', headwear: 'none' };
+type Zoom = 'face' | 'close' | 'neck';
+// The button shows the member's own avatar, wearing an example when that part
+// is empty.
+const PARTS: Array<{
+  id: Part;
+  label: string;
+  zoom?: Zoom;
+  example?: (design: AvatarDesign) => Partial<AvatarDesign>;
+}> = [
+  { id: 'skin', label: 'Skin', zoom: 'face' },
+  { id: 'eyes', label: 'Eyes', zoom: 'close' },
+  { id: 'mouth', label: 'Mouth', zoom: 'close' },
+  { id: 'hair', label: 'Hair', example: () => BARE_HEAD },
+  {
+    id: 'beard',
+    label: 'Beard',
+    zoom: 'face',
+    example: ({ beard }) => (beard === 'none' ? { beard: 'full' } : {})
+  },
+  {
+    id: 'glasses',
+    label: 'Glasses',
+    zoom: 'face',
+    example: ({ glasses }) => (glasses === 'none' ? { glasses: 'round' } : {})
+  },
+  {
+    id: 'head',
+    label: 'On head',
+    example: (design) =>
+      design.extra !== 'none' || wornHeadwear(design) !== 'none'
+        ? {}
+        : COVERED_HAIR.has(design.hair)
+          ? { extra: 'crown' }
+          : { headwear: 'cap' }
+  },
+  {
+    id: 'ears',
+    label: 'Ears',
+    zoom: 'face',
+    example: ({ earrings, hearingAid }) =>
+      earrings === 'none' && !hearingAid ? { earrings: 'hoops' } : {}
+  },
+  {
+    id: 'scarf',
+    label: 'Scarf',
+    zoom: 'neck',
+    example: ({ scarf }) => (scarf === 'none' ? { scarf: 'scarf' } : {})
+  },
+  { id: 'outfit', label: 'Outfit', zoom: 'neck' },
+  { id: 'background', label: 'Backdrop' }
+];
+type View = 'look' | 'others';
+const VIEWS: Array<{ id: View; label: string }> = [
+  { id: 'look', label: 'My look' },
+  { id: 'others', label: 'How others see me' }
 ];
 const HAIR_GROUPS = [...new Set(HAIRS.map((hair) => hair.group))];
 
@@ -94,7 +170,8 @@ export default function MyAvatarModal({
   );
   const [saved, setSaved] = useState<MyAvatarState | null>(null);
   const [design, setDesign] = useState<AvatarDesign>({ ...DEFAULT_AVATAR });
-  const [tab, setTab] = useState<Tab>('face');
+  const [view, setView] = useState<View>('look');
+  const [part, setPart] = useState<Part>('skin');
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
   const [justSaved, setJustSaved] = useState(false);
@@ -107,7 +184,8 @@ export default function MyAvatarModal({
   const changesSent = useRef(0);
   // A load was asked for and its answer has not been shown yet.
   const loadWaiting = useRef(false);
-  const choicesRef = useRef<HTMLElement>(null);
+  const partsRef = useRef<HTMLDivElement>(null);
+  const choicesRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     let active = true;
@@ -123,7 +201,8 @@ export default function MyAvatarModal({
           // Only when nothing newer is known: PictureChoice saves these itself.
           ...(!getLook(userId)?.shows && {
             shows: loaded.shows,
-            hover: loaded.hover
+            hover: loaded.hover,
+            frameStyle: loaded.frameStyle
           }),
           picture: loaded.picture,
           frame: loaded.frame
@@ -156,11 +235,14 @@ export default function MyAvatarModal({
   // colors) is out of sight, so it never stands in the way of saving.
   const wanted = useMemo(() => {
     if (!saved) return design;
-    const { coverColor, glassesColor, outfitColor } = saved.design;
+    const { coverColor, glassesColor, outfitColor, headwearColor, scarfColor } =
+      saved.design;
     return {
       ...design,
       ...(!COVERED_HAIR.has(design.hair) && { coverColor }),
       ...(design.glasses === 'none' && { glassesColor }),
+      ...(wornHeadwear(design) === 'none' && { headwearColor }),
+      ...(design.scarf === 'none' && { scarfColor }),
       ...(FIXED_COLOR_OUTFITS.has(design.outfit) && { outfitColor })
     };
   }, [design, saved]);
@@ -199,8 +281,19 @@ export default function MyAvatarModal({
   }, [saved, wanted, xp]);
 
   const frameOn = saved?.frameChoice !== 'off';
-  const tabs = TABS.filter(({ id }) => id !== 'frame' || saved?.framesShown);
-  const shows = useLook(userId)?.shows;
+  const parts = PARTS.filter(
+    ({ id }) => id !== 'scarf' || saved?.freeAccessories
+  );
+  const look = useLook(userId);
+  const shows = look?.shows;
+  const photoUrl = profilePicUrl
+    ? `${cloudFrontURL}${profilePicUrl}`
+    : undefined;
+  // The list draws each frame the way it would look on this member.
+  const frameArt = frameArtFor(
+    look?.frameStyle,
+    !profilePicUrl || shows === 'avatar'
+  );
   const nextFrame = AVATAR_FRAMES.find((frame) => xp < frame.xp);
 
   return (
@@ -268,13 +361,220 @@ export default function MyAvatarModal({
           <Loading />
         )
       ) : (
-        <div className={layoutClass}>
-          <aside className={previewClass}>
-            <AvatarCanvas
-              design={design}
-              label="Your avatar"
-              className={bigAvatarClass}
-            />
+        <div style={{ width: '100%', minWidth: 0 }}>
+          <div className={viewsClass} role="tablist" aria-label="My avatar">
+            {VIEWS.map(({ id, label }) => (
+              <button
+                key={id}
+                id={`my-avatar-view-${id}`}
+                type="button"
+                role="tab"
+                aria-selected={view === id}
+                aria-controls="my-avatar-view"
+                tabIndex={view === id ? 0 : -1}
+                onClick={() => setView(id)}
+                onKeyDown={(event) =>
+                  moveTab(event, VIEWS, view, setView, 'view')
+                }
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          <div
+            id="my-avatar-view"
+            role="tabpanel"
+            aria-labelledby={`my-avatar-view-${view}`}
+          >
+            {view === 'look' ? renderLook(saved) : renderOthers(saved)}
+          </div>
+        </div>
+      )}
+      {recipeSlug && (
+        <Suspense fallback={null}>
+          <SatchelModal
+            isOpen
+            initialTab="forge"
+            initialRecipeSlug={recipeSlug}
+            modalLevel={2}
+            onClose={() => {
+              setRecipeSlug(null);
+              setError('');
+              setReloadKey((key) => key + 1);
+            }}
+          />
+        </Suspense>
+      )}
+    </Modal>
+  );
+
+  function renderLook(saved: MyAvatarState) {
+    return (
+      <div className={layoutClass}>
+        <div className={previewClass}>
+          <AvatarCanvas
+            design={design}
+            label="Your avatar"
+            className={bigAvatarClass}
+          />
+        </div>
+        <div className={choicesClass}>
+          <div
+            ref={partsRef}
+            className={partsClass}
+            role="tablist"
+            aria-label="Avatar parts"
+          >
+            {parts.map(({ id, label, zoom, example }) => (
+              <button
+                key={id}
+                id={`my-avatar-part-${id}`}
+                type="button"
+                role="tab"
+                aria-selected={part === id}
+                aria-controls="my-avatar-choices"
+                tabIndex={part === id ? 0 : -1}
+                onClick={() => openPart(id)}
+                onKeyDown={(event) =>
+                  moveTab(event, parts, part, openPart, 'part')
+                }
+              >
+                <span className={cx('picture', zoom)}>
+                  <Thumbnail design={design} change={example?.(design) || {}} />
+                </span>
+                {label}
+              </button>
+            ))}
+          </div>
+          <div
+            ref={choicesRef}
+            id="my-avatar-choices"
+            className={panelClass}
+            role="tabpanel"
+            aria-labelledby={`my-avatar-part-${part}`}
+          >
+            {renderPart(saved)}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  function renderPart({ freeAccessories }: MyAvatarState) {
+    switch (part) {
+      case 'skin':
+        return (
+          <>
+            {swatches('Skin', 'skin', SKINS)}
+            <div className={flagsClass}>{flag('freckles', 'Freckles')}</div>
+          </>
+        );
+      case 'eyes':
+        return (
+          <>
+            {swatches('Eye color', 'eyeColor', EYE_COLORS)}
+            {pictures('Eyes', 'eyes', EYES, 'face')}
+          </>
+        );
+      case 'mouth':
+        return pictures('Mouth', 'mouth', MOUTHS, 'face');
+      case 'hair':
+        return (
+          <>
+            {COVERED_HAIR.has(design.hair) &&
+              swatches('Covering color', 'coverColor', CLOTH_COLORS)}
+            {/* Beards use it too, so it stays with a bald or covered head. */}
+            {swatches('Hair color', 'hairColor', HAIR_COLORS)}
+            {HAIR_GROUPS.map((group) =>
+              pictures(
+                group!,
+                'hair',
+                HAIRS.filter((hair) => hair.group === group)
+              )
+            )}
+          </>
+        );
+      case 'beard':
+        return (
+          <>
+            {pictures('Beard', 'beard', BEARDS, 'face')}
+            <p className={hintClass}>A beard has the color of your hair.</p>
+          </>
+        );
+      case 'glasses':
+        return (
+          <>
+            {swatches(
+              'Glasses color',
+              'glassesColor',
+              GLASSES_COLORS,
+              design.glasses !== 'none'
+            )}
+            {pictures('Glasses', 'glasses', GLASSES, 'face')}
+          </>
+        );
+      case 'head':
+        return (
+          <>
+            {freeAccessories &&
+              swatches(
+                'Color',
+                'headwearColor',
+                CLOTH_COLORS,
+                wornHeadwear(design) !== 'none'
+              )}
+            {pictures(
+              'On your head',
+              'extra',
+              freeAccessories ? HEAD_PIECES : EXTRAS
+            )}
+          </>
+        );
+      case 'ears':
+        return (
+          <>
+            {freeAccessories &&
+              pictures('Earrings', 'earrings', EARRINGS, 'face')}
+            <div className={flagsClass}>
+              {flag('hearingAid', 'Hearing aid')}
+            </div>
+          </>
+        );
+      case 'scarf':
+        return (
+          <>
+            {swatches(
+              'Scarf color',
+              'scarfColor',
+              CLOTH_COLORS,
+              design.scarf !== 'none' && canWearScarf(design)
+            )}
+            {pictures('Scarf', 'scarf', SCARVES)}
+          </>
+        );
+      case 'outfit':
+        return (
+          <>
+            {FIXED_COLOR_OUTFITS.has(design.outfit) ? (
+              <p className={hintClass}>This outfit has its own colors.</p>
+            ) : (
+              swatches('Outfit color', 'outfitColor', CLOTH_COLORS)
+            )}
+            {pictures('Outfit', 'outfit', OUTFITS)}
+            <div className={flagsClass}>
+              {flag('goldTrim', 'Gold trim', GOLD_TRIM_XP)}
+            </div>
+          </>
+        );
+      case 'background':
+        return swatches('Background', 'background', BACKGROUNDS);
+    }
+  }
+
+  function renderOthers(saved: MyAvatarState) {
+    return (
+      <div className={othersClass}>
+        <div>
             <div className={asSeenClass}>
               <div style={{ width: '8rem', flexShrink: 0 }}>
                 <ProfilePic
@@ -286,18 +586,18 @@ export default function MyAvatarModal({
               <p>
                 {profilePicUrl
                   ? shows
-                    ? 'What everyone sees.'
+                    ? 'What everyone sees. Changes here are saved right away.'
                     : 'What everyone sees. Your avatar is your picture only when you have no photo.'
                   : 'What everyone sees. With no photo, your saved avatar is your picture.'}
               </p>
             </div>
             <PictureChoice
               userId={userId}
-              photoUrl={
-                profilePicUrl ? `${cloudFrontURL}${profilePicUrl}` : undefined
-              }
+              photoUrl={photoUrl}
             />
-            {saved.framesShown && (
+        </div>
+        {saved.framesShown && (
+          <div>
               <button
                 type="button"
                 role="switch"
@@ -318,67 +618,7 @@ export default function MyAvatarModal({
                 </span>
                 <i aria-hidden="true" data-on={frameOn} />
               </button>
-            )}
-          </aside>
-          <section ref={choicesRef} className={choicesClass}>
-            <div className={tabsClass} role="tablist" aria-label="Avatar parts">
-              {tabs.map(({ id, label }) => (
-                <button
-                  key={id}
-                  id={`my-avatar-tab-${id}`}
-                  type="button"
-                  role="tab"
-                  aria-selected={tab === id}
-                  aria-controls="my-avatar-choices"
-                  tabIndex={tab === id ? 0 : -1}
-                  onClick={() => openTab(id)}
-                  onKeyDown={handleTabKey}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-            <div
-              id="my-avatar-choices"
-              role="tabpanel"
-              aria-labelledby={`my-avatar-tab-${tab}`}
-            >
-            {tab === 'face' && (
-              <>
-                {swatches('Skin', 'skin', SKINS)}
-                {pictures('Eyes', 'eyes', EYES, 'face')}
-                {swatches('Eye color', 'eyeColor', EYE_COLORS)}
-                {pictures('Mouth', 'mouth', MOUTHS, 'face')}
-                {pictures('Beard', 'beard', BEARDS, 'face')}
-                {pictures('Glasses', 'glasses', GLASSES, 'face')}
-                {design.glasses !== 'none' && swatches('Glasses color', 'glassesColor', GLASSES_COLORS)}
-                <div className={flagsClass}>
-                  {flag('freckles', 'Freckles')}
-                  {flag('hearingAid', 'Hearing aid')}
-                </div>
-              </>
-            )}
-            {tab === 'hair' && (
-              <>
-                {COVERED_HAIR.has(design.hair) && swatches('Covering color', 'coverColor', CLOTH_COLORS)}
-                {/* Beards use it too, so it stays with a bald or covered head. */}
-                {swatches('Hair color', 'hairColor', HAIR_COLORS)}
-                {HAIR_GROUPS.map((group) => pictures(group!, 'hair', HAIRS.filter((hair) => hair.group === group)))}
-              </>
-            )}
-            {tab === 'clothes' && (
-              <>
-                {pictures('Outfit', 'outfit', OUTFITS)}
-                {!FIXED_COLOR_OUTFITS.has(design.outfit) && swatches('Outfit color', 'outfitColor', CLOTH_COLORS)}
-                {pictures('On your head', 'extra', EXTRAS)}
-                <div className={flagsClass}>
-                  {flag('goldTrim', 'Gold trim', GOLD_TRIM_XP)}
-                </div>
-                {swatches('Background', 'background', BACKGROUNDS)}
-              </>
-            )}
-            {tab === 'frame' && (
-              <>
+                <FrameStyleChoice userId={userId} photoUrl={photoUrl} />
                 <p className={hintClass}>
                   Frames unlock on their own as you earn XP. You always keep the
                   ones you’ve earned, whether the frame is on or off.
@@ -422,43 +662,27 @@ export default function MyAvatarModal({
                     </button>
                   ))}
                 </div>
-              </>
-            )}
-            </div>
-          </section>
-        </div>
-      )}
-      {recipeSlug && (
-        <Suspense fallback={null}>
-          <SatchelModal
-            isOpen
-            initialTab="forge"
-            initialRecipeSlug={recipeSlug}
-            modalLevel={2}
-            onClose={() => {
-              setRecipeSlug(null);
-              setError('');
-              setReloadKey((key) => key + 1);
-            }}
-          />
-        </Suspense>
-      )}
-    </Modal>
-  );
+          </div>
+        )}
+      </div>
+    );
+  }
 
   // Plain functions, not components: a choice must keep its focus when tapped.
   function swatches(
     title: string,
     part: keyof AvatarDesign,
-    options: AvatarOption[]
+    options: AvatarOption[],
+    // false: nothing on the avatar has this color right now
+    inUse = true
   ) {
     return (
-      <fieldset key={title} className={groupClass}>
+      <fieldset key={title} className={groupClass} disabled={!inUse}>
         <legend>
           {title}: <b>{findOption(options, design[part])?.label}</b>
         </legend>
         <div className={swatchesClass}>
-          {options.map((option) => {
+          {freeFirst(options).map((option) => {
             const locked = !!option.xp && xp < option.xp;
             const name = lockedName(option, locked);
             return (
@@ -491,8 +715,13 @@ export default function MyAvatarModal({
       <fieldset key={title} className={groupClass}>
         <legend>{title}</legend>
         <div className={picturesClass}>
-          {options.map((option) => {
+          {freeFirst(options).map((option) => {
             const locked = !!option.xp && xp < option.xp;
+            const change = pick(part, option.id);
+            const chosen = Object.entries(change).every(
+              ([key, value]) => design[key as keyof AvatarDesign] === value
+            );
+            const fits = pieceFits(part, option.id, design);
             const unowned =
               !!option.item &&
               !wearing(saved!.design, option.item) &&
@@ -503,16 +732,21 @@ export default function MyAvatarModal({
               <button
                 key={option.id}
                 type="button"
-                aria-pressed={design[part] === option.id}
+                aria-pressed={chosen}
+                disabled={!fits && !chosen}
                 aria-label={
-                  unowned ? `${option.label}, craft it` : lockedName(option, locked)
+                  !fits ? `${option.label}, not with this look` : unowned ? `${option.label}, craft it` : lockedName(option, locked)
                 }
                 onClick={() => choose(part, option.id)}
               >
                 <span className={cx('picture', zoom)}>
-                  <Thumbnail design={design} part={part} id={option.id} />
+                  <Thumbnail
+                    design={design}
+                    change={part === 'hair' ? { ...change, ...BARE_HEAD } : change}
+                  />
                 </span>
                 <span>{option.label}</span>
+                {!fits && <small>{NO_FIT}</small>}
                 {(locked || unowned) && (
                   <small>
                     <Icon icon={locked ? 'lock' : 'hammer'} />{' '}
@@ -551,7 +785,7 @@ export default function MyAvatarModal({
   function choose(part: keyof AvatarDesign, value: string | boolean) {
     setError('');
     setJustSaved(false);
-    setDesign((current) => ({ ...current, [part]: value }));
+    setDesign((current) => ({ ...current, ...pick(part, value) }));
   }
 
   function show(state: MyAvatarState) {
@@ -566,32 +800,34 @@ export default function MyAvatarModal({
     if (loadWaiting.current) setReloadKey((key) => key + 1);
   }
 
-  // A tab opens at its top, even from halfway down a long one.
-  function openTab(id: Tab) {
-    setTab(id);
+  // A part opens at its top, even from halfway down a long one.
+  function openPart(id: Part) {
+    setPart(id);
     const choices = choicesRef.current;
-    const bar = choices?.querySelector('[role="tablist"]');
-    if (
-      choices &&
-      bar &&
-      bar.getBoundingClientRect().top - choices.getBoundingClientRect().top > 1
-    )
+    const bar = partsRef.current?.getBoundingClientRect();
+    if (choices && bar && choices.getBoundingClientRect().top < bar.bottom)
       choices.scrollIntoView({ block: 'start' });
   }
 
-  function handleTabKey(event: React.KeyboardEvent<HTMLButtonElement>) {
-    const at = tabs.findIndex(({ id }) => id === tab);
+  function moveTab<Id extends string>(
+    event: React.KeyboardEvent<HTMLButtonElement>,
+    list: Array<{ id: Id }>,
+    current: Id,
+    open: (id: Id) => void,
+    kind: 'view' | 'part'
+  ) {
+    const at = list.findIndex(({ id }) => id === current);
     const next = {
       ArrowRight: at + 1,
-      ArrowLeft: at - 1 + tabs.length,
+      ArrowLeft: at - 1 + list.length,
       Home: 0,
-      End: tabs.length - 1
+      End: list.length - 1
     }[event.key];
     if (next === undefined) return;
     event.preventDefault();
-    const { id } = tabs[next % tabs.length];
-    openTab(id);
-    document.getElementById(`my-avatar-tab-${id}`)?.focus();
+    const { id } = list[next % list.length];
+    open(id);
+    document.getElementById(`my-avatar-${kind}-${id}`)?.focus();
   }
 
   async function handleSave() {
@@ -635,7 +871,11 @@ export default function MyAvatarModal({
 
 // An option this page doesn't know yet (a newer server) becomes the default one.
 function readState(state: MyAvatarState): MyAvatarState {
-  return { ...state, design: readDesign(state.design) };
+  return {
+    ...state,
+    freeAccessories: 'headwear' in state.design,
+    design: readDesign(state.design)
+  };
 }
 
 function failure(error: any, fallback: string, useMessage = true) {
@@ -649,18 +889,49 @@ function failure(error: any, fallback: string, useMessage = true) {
 // One choice shown on the look being edited.
 function Thumbnail({
   design,
-  part,
-  id
+  change
 }: {
   design: AvatarDesign;
-  part: keyof AvatarDesign;
-  id: string;
+  change: Partial<AvatarDesign>;
 }) {
+  const key = JSON.stringify(change);
   const shown = useMemo(
-    () => ({ ...design, [part]: id }),
-    [design, id, part]
+    () => ({ ...design, ...JSON.parse(key) }),
+    [design, key]
   );
   return <AvatarCanvas design={shown} />;
+}
+
+// One thing on the head at a time: a free piece takes a crafted one off, and
+// the other way round. The two are kept apart because crafted ones are items.
+const FREE_HEAD_PIECES = HEADWEAR.filter(({ id }) => id !== 'none');
+const HEAD_PIECES = [EXTRAS[0], ...FREE_HEAD_PIECES, ...EXTRAS.slice(1)];
+
+function pick(
+  part: keyof AvatarDesign,
+  value: string | boolean
+): Partial<AvatarDesign> {
+  if (part !== 'extra') return { [part]: value };
+  return FREE_HEAD_PIECES.some(({ id }) => id === value)
+    ? { extra: 'none', headwear: value as string }
+    : { extra: value as string, headwear: 'none' };
+}
+
+// What anyone can wear comes first, then what XP unlocks, then crafted pieces.
+function freeFirst(options: AvatarOption[]) {
+  const rank = (option: AvatarOption) => (option.item ? 2 : option.xp ? 1 : 0);
+  return [...options].sort((a, b) => rank(a) - rank(b));
+}
+
+const NO_FIT = 'Not with this look';
+
+function pieceFits(part: keyof AvatarDesign, id: string, design: AvatarDesign) {
+  if (id === 'none') return true;
+  if (part === 'extra' && FREE_HEAD_PIECES.some((piece) => piece.id === id))
+    return headwearFits(id, design.hair);
+  if (part === 'earrings') return canWearEarrings(design);
+  if (part === 'scarf') return canWearScarf(design);
+  return true;
 }
 
 function wearing(design: AvatarDesign, item: string) {
@@ -676,34 +947,76 @@ function lockedName(option: AvatarOption, locked: boolean) {
     : option.label;
 }
 
+const viewsClass = css`
+  display: flex;
+  gap: 0.4rem;
+  width: 100%;
+  margin-bottom: 1.6rem;
+  border-bottom: 1px solid #dbe2ec;
+  button {
+    min-height: 44px;
+    padding: 0.9rem 1.4rem;
+    border: 0;
+    border-bottom: 3px solid transparent;
+    background: none;
+    color: #475569;
+    font-size: 1.45rem;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  button[aria-selected='true'] {
+    border-color: #2563eb;
+    color: #1d4ed8;
+  }
+  button:focus-visible {
+    outline: 3px solid #3876d3;
+    outline-offset: -3px;
+  }
+`;
+/* The avatar and the parts stay on top while the choices scroll under them. On
+   a phone they share one row, so both are items of this flex box. */
 const layoutClass = css`
   width: 100%;
-  display: grid;
-  grid-template-columns: 24rem minmax(0, 1fr);
+  display: flex;
+  align-items: flex-start;
   gap: 2.4rem;
-  align-items: start;
   text-align: left;
   @media (max-width: ${mobileMaxWidth}) {
-    grid-template-columns: minmax(0, 1fr);
-    /* Clears the white above the tabs, so the switch keeps its focus ring. */
-    gap: 2.2rem;
+    flex-wrap: wrap;
+    align-items: stretch;
+    gap: 0;
   }
 `;
 const previewClass = css`
   position: sticky;
   top: 0;
-  z-index: 2;
-  display: grid;
-  gap: 1.4rem;
+  z-index: 3;
+  flex: 0 0 24rem;
   background: #fff;
   @media (max-width: ${mobileMaxWidth}) {
-    position: static;
-    grid-template-columns: 11rem minmax(0, 1fr);
+    flex-basis: 11.4rem;
+    display: flex;
     align-items: center;
-    > button,
-    > :nth-child(n + 3) {
-      grid-column: 1 / -1;
-    }
+    padding-right: 1rem;
+    box-shadow: 0 -1.4rem 0 #fff;
+  }
+  @media (max-height: 520px) {
+    position: static;
+  }
+`;
+const othersClass = css`
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 2.4rem;
+  align-items: start;
+  text-align: left;
+  > div {
+    display: grid;
+    gap: 1.4rem;
+    min-width: 0;
+  }
+  @media (max-width: ${mobileMaxWidth}) {
+    grid-template-columns: minmax(0, 1fr);
   }
 `;
 const bigAvatarClass = css`
@@ -716,7 +1029,7 @@ const bigAvatarClass = css`
 const asSeenClass = css`
   display: flex;
   align-items: center;
-  gap: 2.4rem;
+  gap: 3.4rem;
   padding: 2.8rem 1.4rem 2.2rem 2.4rem;
   border: 1px solid #dbe2ec;
   border-radius: 12px;
@@ -727,7 +1040,7 @@ const asSeenClass = css`
     color: #475569;
   }
   @media (max-width: ${mobileMaxWidth}) {
-    gap: 2.4rem;
+    gap: 3.4rem;
     padding: 2.6rem 1.4rem 2.2rem 2.2rem;
   }
   @media (max-width: ${mobileMaxWidth}) {
@@ -737,54 +1050,100 @@ const asSeenClass = css`
   }
 `;
 const choicesClass = css`
+  flex: 1;
   min-width: 0;
-  scroll-margin-top: 1.4rem;
-  /* A choice reached by keyboard stops below the tabs that stay on top. */
-  [role='tabpanel'] button {
-    scroll-margin-top: 7.4rem;
+  @media (max-width: ${mobileMaxWidth}) {
+    display: contents;
   }
   button:focus-visible {
     outline: 3px solid #3876d3;
     outline-offset: 2px;
   }
 `;
-const tabsClass = css`
-  display: flex;
-  gap: 0.4rem;
-  margin-bottom: 1.6rem;
-  border-bottom: 1px solid #dbe2ec;
+const partsClass = css`
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 0.6rem;
+  padding-bottom: 1.2rem;
+  background: #fff;
+  box-shadow: 0 -1.4rem 0 #fff;
   button {
-    padding: 0.9rem 1.2rem;
-    border: 0;
-    border-bottom: 3px solid transparent;
-    background: none;
-    color: #475569;
-    font-size: 1.35rem;
-    font-weight: 700;
+    min-width: 0;
+    min-height: 44px;
+    padding: 0.4rem 0.2rem 0.5rem;
+    border: 1px solid #dbe2ec;
+    border-radius: 10px;
+    background: #fff;
+    color: #1e293b;
+    font-size: 1.25rem;
+    font-weight: 600;
+    line-height: 1.2;
+    text-align: center;
     cursor: pointer;
   }
   button[aria-selected='true'] {
     border-color: #2563eb;
+    background: #e8f0fe;
     color: #1d4ed8;
+    box-shadow: inset 0 0 0 1px #2563eb;
+  }
+  .picture {
+    display: block;
+    overflow: hidden;
+    width: 4.4rem;
+    margin: 0 auto 0.3rem;
+    border-radius: 8px;
+  }
+  canvas {
+    display: block;
+    width: 100%;
+    aspect-ratio: 1;
+  }
+  .face canvas {
+    transform: scale(1.7);
+    transform-origin: 50% 57%;
+  }
+  .close canvas {
+    transform: scale(2.7);
+    transform-origin: 50% 60%;
+  }
+  .neck canvas {
+    transform: scale(1.5);
+    transform-origin: 50% 100%;
   }
   @media (max-width: ${mobileMaxWidth}) {
+    flex: 1;
+    min-width: 0;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0.4rem;
     button {
-      flex: 1;
-      padding: 0.9rem 0.3rem;
-      font-size: 1.25rem;
+      padding: 0.3rem 0 0.4rem;
+      font-size: 1.2rem;
     }
+    .picture {
+      width: 2.8rem;
+      margin-bottom: 0.2rem;
+    }
+  }
+  @media (max-height: 520px) {
+    position: static;
+  }
+`;
+const panelClass = css`
+  /* A choice reached by keyboard stops below the parts that stay on top. */
+  scroll-margin-top: 16.5rem;
+  /* The window keeps its size from part to part. */
+  min-height: min(38rem, 44vh);
+  button {
+    scroll-margin-top: 18rem;
   }
   @media (max-width: ${mobileMaxWidth}) {
-    button {
-      min-height: 44px;
-    }
+    flex: 0 0 100%;
+    min-width: 0;
   }
-  /* Always in reach, however long the list of hairstyles. */
-  position: sticky;
-  top: 0;
-  z-index: 3;
-  background: #fff;
-  box-shadow: 0 -1.4rem 0 #fff;
 `;
 const groupClass = css`
   min-width: 0;
@@ -818,6 +1177,13 @@ const swatchesClass = css`
     font-size: 1.2rem;
     cursor: pointer;
   }
+  fieldset:disabled & {
+    opacity: 0.4;
+  }
+  fieldset:disabled & button {
+    cursor: default;
+    box-shadow: none;
+  }
   button svg {
     filter: drop-shadow(0 0 2px #0f172a) drop-shadow(0 0 1px #0f172a);
   }
@@ -828,8 +1194,8 @@ const swatchesClass = css`
   }
   @media (max-width: ${mobileMaxWidth}) {
     button {
-      width: 4.4rem;
-      height: 4.4rem;
+      width: 44px;
+      height: 44px;
     }
   }
 `;
@@ -851,6 +1217,14 @@ const picturesClass = css`
   button[aria-pressed='true'] {
     border-color: #2563eb;
     box-shadow: inset 0 0 0 2px #2563eb;
+  }
+  button:disabled {
+    cursor: default;
+    background: #f8fafc;
+    color: #64748b;
+  }
+  button:disabled .picture {
+    opacity: 0.45;
   }
   .picture {
     display: block;
@@ -897,6 +1271,7 @@ const flagsClass = css`
   gap: 0.8rem;
   margin-bottom: 2rem;
   button {
+    min-height: 36px;
     padding: 0.8rem 1.4rem;
     border: 1px solid #cbd5e1;
     border-radius: 999px;

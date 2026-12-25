@@ -7,7 +7,8 @@ import { isActivityShown, isPresenceHidden } from '~/helpers/hiddenPresence';
 import StatusTag from './StatusTag';
 import ActivityBadge from './ActivityBadge';
 import AvatarFrame from '~/components/Avatar/AvatarFrame';
-import { useLook } from '~/components/Avatar/looks';
+import { useHoverAvatar } from '~/components/Avatar/HoverAvatar';
+import { frameArtFor, useLook } from '~/components/Avatar/looks';
 import { css, cx } from '@emotion/css';
 
 const deviceIsMobile = isMobile(navigator);
@@ -59,28 +60,6 @@ const circleClass = css`
   isolation: isolate;
 `;
 
-// The owner lets others see their avatar by resting the mouse on the photo.
-const hoverAvatarClass = css`
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  opacity: 0;
-  transform: scale(0.94);
-  transition:
-    opacity 0.18s ease,
-    transform 0.18s ease;
-  &[data-shown='true'] {
-    opacity: 1;
-    transform: none;
-  }
-  @media (prefers-reduced-motion: reduce) {
-    transform: none;
-    transition: none;
-  }
-`;
-
 export default function ProfilePic({
   activityBadgeShown = true,
   className,
@@ -129,9 +108,6 @@ export default function ProfilePic({
   const [hasError, setHasError] = useState(false);
   const [avatarFailed, setAvatarFailed] = useState(false);
   const [changePictureShown, setChangePictureShown] = useState(false);
-  const [hovered, setHovered] = useState(false);
-  // The avatar is only downloaded once a mouse asks for it.
-  const [hoverStarted, setHoverStarted] = useState(false);
   const look = useLook(userId);
   const displayedProfilePicUrl = useMemo(() => {
     if (preferProvidedProfilePicUrl && profilePicUrl) {
@@ -175,7 +151,10 @@ export default function ProfilePic({
     displayedProfilePicUrl && !hasError && !avatarChosen
       ? `${cloudFrontURL}${displayedProfilePicUrl}`
       : null;
-  const hoverShowsAvatar = !!look?.hover && !!photoUrl && !avatarFailed;
+  const hoverAvatar = useHoverAvatar(
+    photoUrl && !avatarFailed ? look?.hover : 'off',
+    avatarUrl
+  );
 
   useEffect(() => {
     setHasError(false);
@@ -184,11 +163,6 @@ export default function ProfilePic({
   useEffect(() => {
     setAvatarFailed(false);
   }, [look?.picture]);
-
-  useEffect(() => {
-    setHovered(false);
-    setHoverStarted(false);
-  }, [userId]);
 
   const {
     width: styleWidth,
@@ -228,11 +202,9 @@ export default function ProfilePic({
       onMouseEnter={() => setChangePictureShown(true)}
       onMouseLeave={() => setChangePictureShown(false)}
       onPointerEnter={(event) => {
-        if (event.pointerType !== 'mouse') return;
-        setHoverStarted(true);
-        setHovered(true);
+        if (event.pointerType === 'mouse') hoverAvatar.start();
       }}
-      onPointerLeave={() => setHovered(false)}
+      onPointerLeave={hoverAvatar.stop}
     >
       <div className={squareFrameClass}>
         <div className={circleClass}>
@@ -250,15 +222,7 @@ export default function ProfilePic({
               photoUrl ? setHasError(true) : setAvatarFailed(true)
             }
           />
-          {hoverShowsAvatar && hoverStarted && (
-            <img
-              alt=""
-              className={hoverAvatarClass}
-              data-shown={hovered}
-              src={avatarUrl}
-              onError={() => setAvatarFailed(true)}
-            />
-          )}
+          {hoverAvatar.picture(() => setAvatarFailed(true))}
           {!deviceIsMobile && (
             <ChangePicture
               shown={
@@ -269,7 +233,15 @@ export default function ProfilePic({
             />
           )}
         </div>
-        {look?.frame && <AvatarFrame frame={look.frame} />}
+        {look?.frame && (
+          <AvatarFrame
+            frame={look.frame}
+            art={frameArtFor(
+              look.frameStyle,
+              !photoUrl || hoverAvatar.shown
+            )}
+          />
+        )}
         {statusTagShown && (
           <StatusTag
             status={resolvedStatus}

@@ -6,6 +6,9 @@ import type { FrameKey } from './catalog';
 // Every member's avatar picture and XP frame, for the profile pictures on
 // screen. Pictures that appear together ask together: one request for up to 100
 // members, never one per picture.
+// 'stay': the avatar until the mouse leaves. 'peek': the avatar for a moment.
+export type HoverEffect = 'off' | 'stay' | 'peek';
+
 export interface Look {
   // null: no avatar made yet, so the default one stands in
   picture: string | null;
@@ -13,8 +16,16 @@ export interface Look {
   frame: FrameKey | null;
   // The owner's choice of picture. Missing (an older API): the photo.
   shows?: 'photo' | 'avatar';
-  // The owner lets a mouse on their photo show the avatar. Missing: no.
-  hover?: boolean;
+  // What a mouse resting on the photo does. Missing or unknown: nothing.
+  hover?: HoverEffect;
+  // How the owner wants the frame drawn. Missing or unknown: to match.
+  frameStyle?: 'match' | 'painted' | 'pixel';
+}
+
+// A frame matches the picture on show, unless its owner chose one style.
+export function frameArtFor(style: Look['frameStyle'], avatarShown: boolean) {
+  if (style === 'painted' || style === 'pixel') return style;
+  return avatarShown ? 'pixel' : 'painted';
 }
 
 const GATHER_MS = 30;
@@ -139,14 +150,16 @@ async function load(ids: number[]) {
         known?.picture === next.picture &&
         known?.frame === next.frame &&
         known?.shows === next.shows &&
-        known?.hover === next.hover
+        known?.hover === next.hover &&
+        known?.frameStyle === next.frameStyle
       )
         continue;
       looks.set(id, {
         picture: next.picture,
         frame: next.frame,
         shows: next.shows,
-        hover: next.hover
+        hover: next.hover,
+        frameStyle: next.frameStyle
       });
       listeners.get(id)?.forEach((listener) => listener());
     }
