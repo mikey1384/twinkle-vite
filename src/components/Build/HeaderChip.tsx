@@ -571,12 +571,13 @@ export function HeaderMenu({
 
   function handleToggle() {
     if (overTyping) {
+      const byTouch = touchedRef.current;
+      touchedRef.current = false;
       if (open) return closeAndReturnFocus();
       const focused = document.activeElement as HTMLElement | null;
       returnFocusRef.current =
         focused && focused !== document.body ? focused : triggerButton();
-      if (!touchedRef.current) keyboardOpenRef.current = true;
-      touchedRef.current = false;
+      if (!byTouch) keyboardOpenRef.current = true;
     }
     setMenuContext(
       dropdownContext

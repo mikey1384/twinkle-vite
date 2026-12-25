@@ -141,16 +141,19 @@ export default function DropdownList({
 
   useEffect(() => {
     const viewport = window.visualViewport;
-    if (!aboveTrigger || !viewport) return;
+    if (!aboveTrigger) return;
     function follow() {
       const rect = triggerRef?.current?.getBoundingClientRect();
       if (rect) setMovedRect(rect);
     }
-    viewport.addEventListener('resize', follow);
-    viewport.addEventListener('scroll', follow);
+    // Some phones and tablets report the keyboard or a split view only here.
+    window.addEventListener('resize', follow);
+    viewport?.addEventListener('resize', follow);
+    viewport?.addEventListener('scroll', follow);
     return () => {
-      viewport.removeEventListener('resize', follow);
-      viewport.removeEventListener('scroll', follow);
+      window.removeEventListener('resize', follow);
+      viewport?.removeEventListener('resize', follow);
+      viewport?.removeEventListener('scroll', follow);
     };
   }, [aboveTrigger, triggerRef]);
 
