@@ -33,10 +33,11 @@ import {
   computeInstantSellQuote,
   instantSellLevelsFor
 } from './auctionHouseMarket';
-import type {
-  AuctionHouseCommoditiesPayload,
-  ForgeStatePayload,
-  SatchelItem
+import {
+  describeHeld,
+  type AuctionHouseCommoditiesPayload,
+  type ForgeStatePayload,
+  type SatchelItem
 } from './types';
 import {
   shouldSyncExternalTradeProps,
@@ -55,7 +56,8 @@ type CategoryFilter =
   | 'shard_core'
   | 'curio'
   | 'consumable'
-  | 'trophy';
+  | 'trophy'
+  | 'cosmetic';
 
 const CATEGORY_TABS: Array<{ key: CategoryFilter; label: string }> = [
   { key: 'all', label: 'All' },
@@ -63,7 +65,8 @@ const CATEGORY_TABS: Array<{ key: CategoryFilter; label: string }> = [
   { key: 'shard_core', label: 'Shards & Relics' },
   { key: 'curio', label: 'Curios' },
   { key: 'consumable', label: 'Battle Crafts' },
-  { key: 'trophy', label: 'Trophies' }
+  { key: 'trophy', label: 'Trophies' },
+  { key: 'cosmetic', label: 'Avatar' }
 ];
 
 function makeDisenchantRequestId(itemSlug: string) {
@@ -371,6 +374,7 @@ export default function TwinkleTradeWorkspace({
         return false;
       }
       if (category === 'trophy' && item.category !== 'trophy') return false;
+      if (category === 'cosmetic' && item.category !== 'cosmetic') return false;
       if (
         q &&
         !item.name.toLowerCase().includes(q) &&
@@ -962,7 +966,7 @@ export default function TwinkleTradeWorkspace({
                                   }}
                                   aria-label={`${item.name}, quantity ${item.quantity}${
                                     item.lockedQuantity > 0
-                                      ? `, ${item.lockedQuantity} escrowed`
+                                      ? `, ${describeHeld(item)}`
                                       : ''
                                   }`}
                                 >
@@ -970,7 +974,7 @@ export default function TwinkleTradeWorkspace({
                                     {item.lockedQuantity > 0 ? (
                                       <span
                                         className="slot-escrow"
-                                        title={`${item.lockedQuantity} escrowed in open trade`}
+                                        title={describeHeld(item)}
                                       >
                                         <Icon icon="lock" />{' '}
                                         {item.lockedQuantity}
@@ -1063,7 +1067,7 @@ export default function TwinkleTradeWorkspace({
                                       </span>
                                       {selectedItem.lockedQuantity > 0 && (
                                         <span className="insp-badge escrow">
-                                          {selectedItem.lockedQuantity} Escrowed
+                                          {describeHeld(selectedItem)}
                                         </span>
                                       )}
                                     </div>

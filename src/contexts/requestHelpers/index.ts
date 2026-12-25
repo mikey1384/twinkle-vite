@@ -5,6 +5,7 @@ import URL from '~/constants/URL';
 import { setFeatureHealthTransport } from '~/helpers/featureHealthBeacon';
 
 type RequestHelperModuleName =
+  | 'avatar'
   | 'build'
   | 'chat'
   | 'chess'
@@ -47,6 +48,7 @@ const helperModuleLoaders: Record<
   RequestHelperModuleName,
   () => Promise<RequestHelperModule>
 > = {
+  avatar: () => import('./avatar'),
   build: () => import('./build'),
   chat: () => import('./chat'),
   chess: () => import('./chess'),
@@ -73,6 +75,12 @@ function registerMethods(
     helperMethodModules[methodName] = moduleName;
   }
 }
+
+registerMethods('avatar', [
+  'loadMyAvatar',
+  'saveMyAvatar',
+  'saveAvatarFrame'
+]);
 
 registerMethods('inventory', [
   'loadEmojiKeyboard',

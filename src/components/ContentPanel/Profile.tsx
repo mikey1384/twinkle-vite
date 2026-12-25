@@ -1,5 +1,6 @@
 import React from 'react';
 import ProfilePic from '~/components/ProfilePic';
+import { useLook } from '~/components/Avatar/looks';
 import RankBar from '~/components/RankBar';
 import ScopedTheme from '~/theme/ScopedTheme';
 import UserDetails from '~/components/UserDetails';
@@ -32,13 +33,23 @@ const rankBarCSS = css`
 export default function Profile({ profile }: { profile: User }) {
   const chatStatus = useChatContext((v) => v.state.chatStatus);
   const userId = useKeyContext((v) => v.myState.userId);
+  const look = useLook(profile.id);
 
   return (
     <div className={profileContainerCSS}>
       <div className={profileHeaderCSS}>
         <div className={profilePicContainerCSS}>
           <ProfilePic
-            style={{ width: '15rem', cursor: 'pointer' }}
+            style={
+              look?.frame
+                ? {
+                    // Smaller, with room for the drawn XP frame around it
+                    width: '12rem',
+                    margin: '3rem 3.4rem 1.4rem 2rem',
+                    cursor: 'pointer'
+                  }
+                : { width: '15rem', cursor: 'pointer' }
+            }
             userId={profile.id}
             profilePicUrl={profile.profilePicUrl || ''}
             online={chatStatus[profile.id]?.isOnline}

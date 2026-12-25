@@ -56,7 +56,8 @@ export interface SatchelItem {
     | 'core'
     | 'catalyst'
     | 'consumable'
-    | 'trophy';
+    | 'trophy'
+    | 'cosmetic';
   rarity: SatchelRarity;
   tradable: boolean;
   stackCap: number | null;
@@ -70,6 +71,8 @@ export interface SatchelItem {
   visualMeta: Record<string, any> | null;
   quantity: number;
   lockedQuantity: number;
+  // One of the locked units is on the member's avatar.
+  worn?: boolean;
   availableQuantity: number;
   firstAcquiredAt: number;
   updatedAt: number;
@@ -395,4 +398,16 @@ export interface TradeMarketSummaryPayload {
   aiCards: AICardsMarketSummary;
   materials: MaterialsMarketSummary;
   recentTape: MarketTapeItem[];
+}
+
+// Why some of an item can't be used right now: it's on the member's avatar, in
+// an open trade, or both.
+export function describeHeld({
+  lockedQuantity,
+  worn
+}: Pick<SatchelItem, 'lockedQuantity' | 'worn'>, mine = true) {
+  const inTrade = lockedQuantity - (worn ? 1 : 0);
+  return [worn && (mine ? 'You’re wearing it' : 'They’re wearing it'), inTrade > 0 && `${inTrade} escrowed`]
+    .filter(Boolean)
+    .join(', ');
 }

@@ -168,6 +168,17 @@ export const profilePicClass = css`
   }
 `;
 
+// A drawn XP frame reaches past the picture: smaller, with room around it.
+export const framedProfilePicClass = css`
+  margin: 4rem auto 1.4rem;
+  display: block;
+  --profile-pic-size: min(13rem, 48vw);
+  @media (max-width: ${tabletMaxWidth}) {
+    margin: 3.4rem 3.4rem 1.4rem;
+    --profile-pic-size: min(11rem, 52vw);
+  }
+`;
+
 /* ---------- Quick links ---------- */
 
 export const quickLinksClass = css`

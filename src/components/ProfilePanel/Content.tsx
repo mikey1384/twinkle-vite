@@ -4,6 +4,7 @@ import Comments from '~/components/Comments';
 import Link from '~/components/Link';
 import Loading from '~/components/Loading';
 import ProfilePic from '~/components/ProfilePic';
+import { useLook } from '~/components/Avatar/looks';
 import RankBar from '~/components/RankBar';
 import UserDetails from '~/components/UserDetails';
 import AchievementBadges from '~/components/AchievementBadges';
@@ -25,6 +26,7 @@ import {
   panelContainerClass,
   pleaseSelectSmallerImageLabel,
   profileContentClass,
+  framedProfilePicClass,
   profilePicClass,
   profilePicWrapperClass,
   rankBarClass,
@@ -159,6 +161,7 @@ export default function Content({
   twinkleXP?: number;
   userId: number;
 }) {
+  const framed = !!useLook(profileId)?.frame;
   const platinum = platinumCoverOf(profile, themeName);
   return (
     <>
@@ -203,7 +206,9 @@ export default function Content({
                       >
                         <ProfilePic
                           style={{ cursor: 'pointer' }}
-                          className={profilePicClass}
+                          className={
+                            framed ? framedProfilePicClass : profilePicClass
+                          }
                           userId={profileId}
                           profilePicUrl={profilePicUrl}
                           online={isOnline}

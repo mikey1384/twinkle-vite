@@ -14,6 +14,7 @@ export default function CoverControls({
   busy,
   uploading,
   uploadProgress,
+  onOpenAvatar,
   onOpenThemes,
   onPickPhoto,
   onReposition,
@@ -27,6 +28,8 @@ export default function CoverControls({
   busy: boolean;
   uploading: boolean;
   uploadProgress: number;
+  // Missing while avatars are switched off for the site
+  onOpenAvatar?: () => void;
   onOpenThemes: () => void;
   onPickPhoto: (file: File) => void;
   onReposition: () => void;
@@ -105,6 +108,12 @@ export default function CoverControls({
           />
         </>
       )}
+      {onOpenAvatar && (
+        <button type="button" className={chipClass} onClick={onOpenAvatar}>
+          <Icon icon="user" />
+          <span className={labelClass}>My avatar</span>
+        </button>
+      )}
       <button
         type="button"
         className={cx(chipClass, primaryChipClass)}
@@ -123,8 +132,21 @@ const barClass = css`
   flex-wrap: wrap;
   justify-content: flex-end;
   gap: 0.6rem;
+  @media (max-width: ${mobileMaxWidth}) {
+    /* Six icons stay clear of the name on a Platinum cover. */
+    gap: 0.3rem;
+  }
 `;
 const chipClass = css`
+  position: relative;
+  @media (max-width: ${mobileMaxWidth}) {
+    /* A finger's room around the icon */
+    &::after {
+      content: '';
+      position: absolute;
+      inset: -9px -2px;
+    }
+  }
   display: inline-flex;
   align-items: center;
   gap: 0.55rem;
@@ -157,7 +179,7 @@ const chipClass = css`
   }
   @media (max-width: ${mobileMaxWidth}) {
     min-height: 3rem;
-    padding: 0 0.95rem;
+    padding: 0 0.75rem;
     font-size: 1.15rem;
   }
 `;
