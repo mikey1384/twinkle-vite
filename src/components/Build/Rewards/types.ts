@@ -267,6 +267,10 @@ export interface RewardReview {
     version: number;
     transition: string;
   } | null;
+  // The app's CEO sent it. Its rules are the approved ones, so the lines that
+  // differ from the version now paying are what to read.
+  sentByCeo?: { userId: number; username: string } | null;
+  changedSinceLive?: RewardProposalDiff['files'] | null;
   // Reviewer context returned by the single-review load.
   detectedRuleIds?: string[];
   // rules only a timer checks (the warning the creator saw before sending)
@@ -316,6 +320,8 @@ export interface RewardSettings {
   reviewId: number | null;
   // The last request closed itself because a newer version was saved.
   requestClosedBySave?: boolean;
+  // ...or because the CEO who sent it lost the role before an answer.
+  requestClosedByCeoEnd?: boolean;
   // The creator turned down the reviewer's proposed changes.
   declinedByCreator?: boolean;
   // The saved code has no rewards and the app never set any up.

@@ -71,6 +71,7 @@ export default function ProjectMessageRow({
   ownerUserId = 0,
   ownerUsername,
   isFounder,
+  isCeo = false,
   askQueue,
   activeRunState = 'idle',
   actionBusyId,
@@ -104,6 +105,7 @@ export default function ProjectMessageRow({
   ownerUserId?: number;
   ownerUsername: string;
   isFounder: boolean;
+  isCeo?: boolean;
   viewerUserId?: number;
   shareholderAsk?: ShareholderAskChannelState | null;
   askQueue?: AskQueue;
@@ -215,12 +217,16 @@ export default function ProjectMessageRow({
             buildIsPublic={buildIsPublic}
             publishedArtifactVersionId={publishedArtifactVersionId}
             ownerUsername={ownerUsername}
-            isFounder={isFounder}
+            isFounder={isFounder || isCeo}
             actionBusyId={actionBusyId}
             onApproveProposal={onApproveProposal}
             onDismissProposal={onDismissProposal}
-            onFallbackCliTask={askQueue && askQueue.count !== 1 ? undefined : onFallbackCliTask}
-            onCancelCliTask={onCancelCliTask}
+            onFallbackCliTask={
+              !isFounder || (askQueue && askQueue.count !== 1)
+                ? undefined
+                : onFallbackCliTask
+            }
+            onCancelCliTask={isFounder ? onCancelCliTask : undefined}
             onWatchLumineCode={onWatchLumineCode}
             onTryOptionB={onTryOptionB}
             onHandToCli={onHandToCli}
@@ -331,14 +337,14 @@ export default function ProjectMessageRow({
           />
         ) : (
           <>
-            {(isFounder &&
+            {((isFounder || isCeo) &&
               onAskLumine &&
               !message.isNotification &&
               Boolean(message.content?.trim())) ||
             meta?.kind === 'member_idea' ||
             message.votes.upvote_idea > 0 ? (
               <div className={voteRowClass}>
-                {isFounder &&
+                {(isFounder || isCeo) &&
                 onAskLumine &&
                 !message.isNotification &&
                 Boolean(message.content?.trim()) ? (

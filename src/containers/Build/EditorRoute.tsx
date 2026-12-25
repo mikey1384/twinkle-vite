@@ -149,6 +149,8 @@ export default function BuildEditorRoute() {
     usableCachedWorkspace?.copilotPolicy || null
   );
   const [error, setError] = useState('');
+  const [mainRoleChangeId, setMainRoleChangeId] = useState(0);
+  const loadedMainRoleChangeIdRef = useRef(0);
   const replayedPersistedRunStateKeysRef = useRef<Record<string, string>>({});
   const lastCanonicalProjectFilesEventTimeMsRef = useRef(0);
   const applyCanonicalCopilotPolicy = useCallback(
@@ -224,7 +226,12 @@ export default function BuildEditorRoute() {
 
     async function handleLoad() {
       const canonicalReadStartedAtMs = Date.now();
-      if (!usableCachedWorkspace?.build) {
+      // A changed role replaces the whole workspace, whatever the clocks say.
+      // The editor stays up meanwhile, so nothing unsaved in it is lost.
+      const roleChanged =
+        loadedMainRoleChangeIdRef.current !== mainRoleChangeId;
+      loadedMainRoleChangeIdRef.current = mainRoleChangeId;
+      if (!roleChanged && !usableCachedWorkspace?.build) {
         setLoading(true);
       }
       try {
@@ -293,6 +300,7 @@ export default function BuildEditorRoute() {
             !skipDefaultContributionBranchRedirect &&
             currentUserId > 0 &&
             Number(data.build.userId || 0) !== currentUserId &&
+            !data.build.viewerIsCeo &&
             loadedContributionRootBuildId === 0 &&
             Number(data.build.contributionBranchNumber || 0) === 0 &&
             Boolean(data.build.canOpenContributionWorkspace) &&
@@ -353,6 +361,7 @@ export default function BuildEditorRoute() {
             });
           setBuild((currentBuild: any) => {
             if (
+              roleChanged ||
               !currentBuild ||
               Number(currentBuild.id || 0) !== Number(nextBuild.id || 0) ||
               !canonicalProjectFilesUpdate
@@ -430,7 +439,7 @@ export default function BuildEditorRoute() {
       } catch (err: any) {
         if (cancelled) return;
         console.error('Failed to load build:', err);
-        if (!usableCachedWorkspace?.build) {
+        if (roleChanged || !usableCachedWorkspace?.build) {
           setBuild(null);
           setChatMessages([]);
           applyCanonicalCopilotPolicy(null);
@@ -451,8 +460,24 @@ export default function BuildEditorRoute() {
     numericBuildId,
     seedGreeting,
     skipDefaultContributionBranchRedirect,
-    userId
+    userId,
+    mainRoleChangeId
   ]);
+
+  // Gaining or losing the CEO role changes everything Main shows this member
+  // (its Lumine conversation, their Energy, their controls): load it afresh.
+  const mainOwnerId = numericBranchNumber ? 0 : Number(build?.userId || 0);
+  useEffect(() => {
+    if (!mainOwnerId || mainOwnerId === Number(userId || 0)) return;
+    function handleCeoUpdated(update: { buildId?: number }) {
+      if (Number(update?.buildId || 0) !== numericBuildId) return;
+      setMainRoleChangeId((id) => id + 1);
+    }
+    socket.on('build_ceo_updated', handleCeoUpdated);
+    return () => {
+      socket.off('build_ceo_updated', handleCeoUpdated);
+    };
+  }, [mainOwnerId, numericBuildId, userId]);
 
   useEffect(() => {
     let cancelled = false;
@@ -467,7 +492,8 @@ export default function BuildEditorRoute() {
       setBuild((currentBuild: any) => {
         if (
           !currentBuild ||
-          Number(currentBuild.userId || 0) !== Number(userId || 0) ||
+          (Number(currentBuild.userId || 0) !== Number(userId || 0) &&
+            !currentBuild.viewerIsCeo) ||
           Number(currentBuild.contributionRootBuildId || 0) > 0
         ) {
           return currentBuild;
@@ -489,7 +515,8 @@ export default function BuildEditorRoute() {
         if (
           cancelled ||
           !data?.build ||
-          Number(data.build.userId || 0) !== Number(userId || 0) ||
+          (Number(data.build.userId || 0) !== Number(userId || 0) &&
+            !data.build.viewerIsCeo) ||
           Number(data.build.contributionRootBuildId || 0) > 0
         ) {
           return;
@@ -739,7 +766,11 @@ export default function BuildEditorRoute() {
     );
   }
 
-  const isOwner = Number(userId) > 0 && Number(userId) === Number(build.userId);
+  // The app's CEO works in the main workspace as its owner does. The Editor
+  // keeps what stays the owner's alone (settings, secrets, delete) apart.
+  const isOwner =
+    Number(userId) > 0 &&
+    (Number(userId) === Number(build.userId) || Boolean(build.viewerIsCeo));
 
   return (
     <BuildEditor
@@ -753,6 +784,7 @@ export default function BuildEditorRoute() {
       initialDraft={initialDraft}
       initialNotice={initialNotice}
       seedGreeting={seedGreeting}
+      onMainRoleChanged={() => setMainRoleChangeId((id) => id + 1)}
       onUpdateBuild={setBuild}
       onUpdateChatMessages={setChatMessages}
       onUpdateCopilotPolicy={applyCanonicalCopilotPolicy}

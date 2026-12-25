@@ -17,6 +17,7 @@ import useRewardStatus from '../Rewards/useRewardStatus';
 export default function useRelease({
   buildId,
   enabled,
+  managesRewards = true,
   isPublic,
   hasUnpublishedChanges,
   hasUnsavedChanges = false,
@@ -31,6 +32,9 @@ export default function useRelease({
 }: {
   buildId: number;
   enabled: boolean;
+  // False for the app's CEO: they can send an update for the usual review, but
+  // a reviewer's suggestions and any change to rewards are the owner's.
+  managesRewards?: boolean;
   isPublic: boolean;
   hasUnpublishedChanges?: boolean;
   hasUnsavedChanges?: boolean;
@@ -98,7 +102,8 @@ export default function useRelease({
     isPublic,
     hasUnpublishedChanges,
     hasUnsavedChanges,
-    busy: publishing || busy
+    busy: publishing || busy,
+    managesRewards
   });
 
   return {
@@ -235,6 +240,7 @@ export default function useRelease({
         preparePublish,
         confirmUpdate: isPublic ? () => confirmUpdate(noteChoice) : undefined,
         loadRewards: rewardStatus.load,
+        managesRewards,
         requestReview: async (id) => {
           await requestReview(id);
           // The draft can change while the request or its chat notification is

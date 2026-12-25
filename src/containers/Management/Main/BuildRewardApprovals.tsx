@@ -8,6 +8,7 @@ import ErrorBoundary from '~/components/ErrorBoundary';
 import Icon from '~/components/Icon';
 import LoadMoreButton from '~/components/Buttons/LoadMoreButton';
 import SectionPanel from '~/components/SectionPanel';
+import RewardProposalDiffModal from '~/components/Build/Rewards/RewardProposalDiffModal';
 import RewardProposalTryButton from '~/components/Build/Rewards/RewardProposalTryButton';
 import Table from '../Table';
 import { useAppContext } from '~/contexts';
@@ -985,8 +986,66 @@ export default function BuildRewardApprovals() {
 // judge the request without leaving the page.
 function ReviewerContext({ review }: { review: RewardReview }) {
   const ids = review.detectedRuleIds || [];
+  const [changesOpen, setChangesOpen] = useState(false);
+  const changes = review.changedSinceLive;
   return (
     <div className={rewardPanelClass}>
+      {review.sentByCeo && (
+        <div role="note" className={ceoNoteClass}>
+          <p>
+            <strong>
+              Sent by {review.sentByCeo.username}, the app’s CEO, not its owner.
+            </strong>{' '}
+            The rewards are the same as the approved ones. Check the code for
+            changes to how people earn them.
+          </p>
+          {changes ? (
+            <>
+              <p style={{ overflowWrap: 'anywhere' }}>
+                {changes.length
+                  ? `Changed since the live version: ${changes
+                      .slice(0, 5)
+                      .map((file) => file.path)
+                      .join(', ')}${
+                      changes.length > 5 ? ` +${changes.length - 5} more` : ''
+                    }`
+                  : 'No files changed since the live version.'}
+              </p>
+              {changes.length > 0 && (
+                <Button
+                  variant="outline"
+                  color="logoBlue"
+                  onClick={() => setChangesOpen(true)}
+                >
+                  See what changed
+                </Button>
+              )}
+            </>
+          ) : isOpenRequest(review.status) && review.events ? (
+            <p role="alert">
+              A comparison with the live version isn’t available. Read the
+              whole saved source below.
+            </p>
+          ) : null}
+          {changes && changesOpen ? (
+            <RewardProposalDiffModal
+              title="Changed since the live version"
+              load={async () => ({
+                proposalRevision: 0,
+                reviewId: review.id,
+                buildId: review.buildId,
+                title: review.title || '',
+                status: review.status,
+                note: '',
+                offeredAt: null,
+                declinedAt: null,
+                files: changes
+              })}
+              onClose={() => setChangesOpen(false)}
+            />
+          ) : null}
+        </div>
+      )}
       <p>
         <strong>Rule IDs found in the code:</strong>{' '}
         {ids.length
@@ -1052,6 +1111,16 @@ function ReviewerContext({ review }: { review: RewardReview }) {
     </div>
   );
 }
+
+const ceoNoteClass = css`
+  display: grid;
+  gap: 0.8rem;
+  justify-items: start;
+  padding: 1rem 1.2rem;
+  border: 1px solid ${Color.logoBlue(0.18)};
+  border-radius: 10px;
+  background: ${Color.logoBlue(0.07)};
+`;
 
 const introClass = css`
   padding: 0 1.8rem 1.4rem;

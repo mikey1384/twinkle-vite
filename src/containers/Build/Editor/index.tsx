@@ -90,7 +90,9 @@ import type {
 } from '../PreviewPanel/types';
 import type { BuildLiveRunState } from '~/contexts/Build/reducer';
 import type { BuildRuntimeExplorationPlan } from '../types/runtimeObservationTypes';
+import { socket } from '~/constants/sockets/api';
 import {
+  useAppContext,
   useBuildContext,
   useKeyContext,
   useNotiContext,
@@ -113,7 +115,8 @@ import {
 import {
   applyRuntimeUploadUsageToCopilotPolicy,
   canEditBuildProject,
-  normalizeBuildWorkspaceCommunicationMode
+  normalizeBuildWorkspaceCommunicationMode,
+  runsRootApp
 } from './helpers/branches';
 import {
   canInspectBuildProjectSource,
@@ -175,12 +178,15 @@ export default function BuildEditor({
   initialDraft = '',
   initialNotice = '',
   seedGreeting = false,
+  onMainRoleChanged,
   onUpdateBuild,
   onUpdateChatMessages,
   onUpdateCopilotPolicy,
   onProjectFilesDirtyChange,
   savedVersionNotice = null
 }: BuildEditorProps) {
+  // isOwner: runs this workspace (its owner, or the app's CEO on Main).
+  // isAppOwner: owns it. Settings, secrets, unpublishing and deleting.
   const [secretsBuildId, setSecretsBuildId] = useState<number | null>(null);
   const [secretNoticeBuildId, setSecretNoticeBuildId] = useState<number | null>(null);
   const canEditCurrentBuildProject = isOwner && canEditBuildProject(build);
@@ -189,8 +195,10 @@ export default function BuildEditor({
     serverCanInspectSource: build.canInspectProjectSource
   });
   const currentBuildIsContributionFork = isBuildContributionFork(build);
+  const userId = useKeyContext((v) => v.myState.userId);
+  const isAppOwner = Number(userId || 0) > 0 && Number(build.userId) === Number(userId);
   const openAppSecrets =
-    isOwner && build.contributionStatus === 'none'
+    isAppOwner && build.contributionStatus === 'none'
       ? () => setSecretsBuildId(build.id)
       : undefined;
   const canEditCurrentBuildMetadata =
@@ -202,7 +210,6 @@ export default function BuildEditor({
     (v) => v.state.aiFeaturesDisabled
   );
   const onSetOpenBuildTab = useViewContext((v) => v.actions.onSetOpenBuildTab);
-  const userId = useKeyContext((v) => v.myState.userId);
   const buildWorkspacePath = useMemo(
     () =>
       getBuildWorkspacePath({
@@ -584,7 +591,7 @@ export default function BuildEditor({
   });
 
   useEffect(() => {
-    if (!isOwner || !routeOpenCollaborationSettings) return;
+    if (!isAppOwner || !routeOpenCollaborationSettings) return;
     setCollaborationSettingsModalShown(true);
     navigate(location.pathname, {
       replace: true,
@@ -595,7 +602,7 @@ export default function BuildEditor({
           : null
     });
   }, [
-    isOwner,
+    isAppOwner,
     location.pathname,
     navigate,
     routeOpenCollaborationSettings,
@@ -829,7 +836,7 @@ export default function BuildEditor({
     userId
   });
   const currentViewerIsProjectOwner = currentBuildIsContributionFork
-    ? Number(build.rootBuildUserId || 0) === Number(userId || 0)
+    ? runsRootApp(build, userId)
     : isOwner;
   const projectLumineFixScope = resolveBuildProjectLumineFixScope({
     currentBuildId: build.id,
@@ -973,6 +980,7 @@ export default function BuildEditor({
     applyBuildUpdate,
     build,
     canEditCurrentBuildMetadata,
+    managesRewards: isAppOwner,
     ensureBuildThumbnailBeforePublish,
     ensureProjectFilesPersistedBeforePublish,
     hasUnsavedChanges: rewardDraftDirty,
@@ -997,7 +1005,7 @@ export default function BuildEditor({
     build,
     currentBuildIsContributionFork,
     getLatestBuild,
-    isOwner,
+    isOwner: isAppOwner,
     loadBuildContributors,
     updateBuildLumineChatVisibility
   });
@@ -1279,6 +1287,72 @@ export default function BuildEditor({
     syncChatMessagesFromServer,
     userId
   });
+
+  // The CEO role changed. On Main, EditorRoute reloads the workspace of whoever
+  // gained or lost it; the owner's page only needs the new name.
+  const handleCeoUpdatedRef = useRef<(update: any) => void>(() => {});
+  handleCeoUpdatedRef.current = (update: any) => {
+    const updatedBuildId = Number(update?.buildId || 0);
+    if (!updatedBuildId) return;
+    if (
+      updatedBuildId !== Number(build.id) &&
+      updatedBuildId !== Number(build.contributionRootBuildId || 0)
+    ) {
+      return;
+    }
+    if (updatedBuildId === Number(build.id)) {
+      if (isAppOwner) void refreshCeo();
+      return;
+    }
+    void handleBuildReloadFromServer();
+  };
+  useEffect(() => {
+    function handleCeoUpdated(update: any) {
+      handleCeoUpdatedRef.current(update);
+    }
+    socket.on('build_ceo_updated', handleCeoUpdated);
+    return () => {
+      socket.off('build_ceo_updated', handleCeoUpdated);
+    };
+  }, []);
+
+  const ceoRefreshIdRef = useRef(0);
+  async function refreshCeo() {
+    const refreshId = ++ceoRefreshIdRef.current;
+    const buildId = Number(build.id);
+    let payload: any = null;
+    try {
+      payload = await loadBuild(buildId, { fromWriter: true });
+    } catch (error: any) {
+      // Offline or busy: nothing is known, so nothing changes.
+      if (![403, 404, 409].includes(Number(error?.status))) return;
+    }
+    if (refreshId !== ceoRefreshIdRef.current) return;
+    if (Number(getLatestBuild()?.id || 0) !== buildId) return;
+    // Given away, perhaps in another tab: this page isn't the owner's any more.
+    if (Number(payload?.build?.userId || 0) !== Number(userId)) {
+      onMainRoleChanged();
+      return;
+    }
+    handleBuildCollaborationPatch({ ceo: payload.build.ceo || null });
+  }
+
+  const endBuildCeo = useAppContext((v) => v.requestHelpers.endBuildCeo);
+  const [stepDownConfirmShown, setStepDownConfirmShown] = useState(false);
+  const [stepDownError, setStepDownError] = useState('');
+  async function handleStepDownAsCeo() {
+    setStepDownError('');
+    try {
+      await endBuildCeo({ buildId: Number(build.id), userId: Number(userId) });
+    } catch (error: any) {
+      setStepDownError(
+        error?.message || 'Couldn’t step down. Please try again.'
+      );
+      return;
+    }
+    setStepDownConfirmShown(false);
+    onMainRoleChanged();
+  }
 
   // Server owns Project Channel Lumine execution & terminal settlement; keep
   // Build Studio's preview & file editor synced whenever a new artifact lands.
@@ -2019,7 +2093,9 @@ export default function BuildEditor({
       versions={availableVersions}
       versionsLoading={availableVersionsLoading}
       deletingBranchId={deletingBranch?.id || null}
-      pendingCollaborationRequestCount={build.pendingCollaborationRequestCount}
+      pendingCollaborationRequestCount={
+        isAppOwner ? build.pendingCollaborationRequestCount : 0
+      }
       releaseStatus={build.releaseStatus || null}
       publishing={publishing}
       mainProjectConflictMarkerPaths={mainProjectConflictMarkerPaths}
@@ -2107,7 +2183,7 @@ export default function BuildEditor({
       <CollaborationPanel
         build={build}
         embedded
-        isOwner={isOwner}
+        isOwner={isAppOwner}
         onBuildPatch={handleBuildCollaborationPatch}
         onBuildReload={handleBuildReloadFromServer}
         onContributionBranchCreated={handleContributionBranchCreated}
@@ -2367,6 +2443,7 @@ export default function BuildEditor({
         canEditMetadata={canEditCurrentBuildMetadata}
         canEditThumbnail={canEditCurrentBuildThumbnail}
         isOwner={isOwner}
+        isAppOwner={isAppOwner}
         publishing={publishing}
         savingThumbnail={savingThumbnail}
         showContributionButton={showContributionButton}
@@ -2411,9 +2488,12 @@ export default function BuildEditor({
         onTogglePublish={handlePublish}
         onUnpublish={handleUnpublish}
         onDelete={
-          isOwner && !currentBuildIsContributionFork
+          isAppOwner && !currentBuildIsContributionFork
             ? handleOpenDeleteModal
             : undefined
+        }
+        onStepDownAsCeo={
+          build.viewerIsCeo ? () => setStepDownConfirmShown(true) : undefined
         }
         canLeaveTeam={teamLeave.canLeaveTeam}
         onLeaveTeam={teamLeave.openLeaveConfirm}
@@ -2434,6 +2514,23 @@ export default function BuildEditor({
           loading={deleteInProgress}
           onHide={handleCloseDeleteModal}
           onSubmit={handleConfirmDeleteBuild}
+        />
+      ) : null}
+      {stepDownConfirmShown ? (
+        <ConfirmModal
+          title="Step down as CEO?"
+          description={
+            stepDownError ||
+            'Only the owner can make you CEO again. You stay on the team.'
+          }
+          descriptionFontSize="1.6rem"
+          confirmButtonColor="red"
+          confirmButtonLabel="Step down"
+          onHide={() => {
+            setStepDownConfirmShown(false);
+            setStepDownError('');
+          }}
+          onConfirm={handleStepDownAsCeo}
         />
       ) : null}
       {teamLeave.leaveConfirmShown ? (
@@ -2542,7 +2639,7 @@ export default function BuildEditor({
               build={build}
               embedded
               hideProjectChannel
-              isOwner={isOwner}
+              isOwner={isAppOwner}
               onBuildPatch={handleBuildCollaborationPatch}
               onBuildReload={handleBuildReloadFromServer}
               onContributionBranchCreated={handleContributionBranchCreated}
@@ -2583,7 +2680,7 @@ export default function BuildEditor({
           onCloseArchivedForumModal={() =>
             setStudioArchivedForumModalOpen(false)
           }
-          isOwner={isOwner}
+          isOwner={isAppOwner}
           onBuildPatch={handleBuildCollaborationPatch}
           onBuildReload={handleBuildReloadFromServer}
           onCanonicalMerge={handleBuildContributionMerge}
@@ -2606,6 +2703,7 @@ export default function BuildEditor({
         collaborationSettingsModalShown={collaborationSettingsModalShown}
         descriptionModalShown={descriptionModalShown}
         isOwner={isOwner}
+        isAppOwner={isAppOwner}
         savingDescription={savingDescription}
         savingThumbnail={savingThumbnail}
         thumbnailInitialImageUrl={

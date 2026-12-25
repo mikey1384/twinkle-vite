@@ -4,7 +4,7 @@ import {
   createOwnerLumineReviewAction,
   getBuildVersionLoadRouteState,
   hasUnseenBuildBranchChanges,
-  isBuildContributionOwnerReview
+  runsRootApp
 } from '../src/containers/Build/Editor/helpers/branches';
 
 test('branch attention is driven by the exact revision the owner opened', () => {
@@ -73,20 +73,16 @@ test('a waiting Lumine repair takes the owner straight to that branch', () => {
 test('project-owner review identity survives terminal branch transitions', () => {
   for (const contributionStatus of ['draft', 'merging', 'merged']) {
     assert.equal(
-      isBuildContributionOwnerReview({
-        rootBuildUserId: 554,
-        userId: 554
-      }),
+      runsRootApp({ rootBuildUserId: 554 }, 554),
       true,
       contributionStatus
     );
   }
+  assert.equal(runsRootApp({ rootBuildUserId: 554 }, 263), false);
+  // The CEO the owner chose reviews branches as the owner does.
   assert.equal(
-    isBuildContributionOwnerReview({
-      rootBuildUserId: 554,
-      userId: 263
-    }),
-    false
+    runsRootApp({ rootBuildUserId: 554, viewerIsRootCeo: true }, 263),
+    true
   );
 });
 

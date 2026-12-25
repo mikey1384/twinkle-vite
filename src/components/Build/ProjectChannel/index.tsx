@@ -248,6 +248,19 @@ export default function ProjectChannel({
     setRequestNote('');
   }, [activeBuildIdForReset, activeChannelIdForReset]);
 
+  // Gaining or losing the CEO role changes who may ask Lumine here.
+  useEffect(() => {
+    const targetBuildId = Number(state?.build?.id || 0);
+    if (!targetBuildId) return;
+    function handleCeoUpdated(update: { buildId?: number }) {
+      if (Number(update?.buildId || 0) === targetBuildId) void refreshState();
+    }
+    socket.on('build_ceo_updated', handleCeoUpdated);
+    return () => {
+      socket.off('build_ceo_updated', handleCeoUpdated);
+    };
+  }, [refreshState, state?.build?.id]);
+
   // Keep an unlinked collaborator card synced when the founder turns on Team
   // Chat or decides the request from DM/Studio.
   useEffect(() => {
@@ -1489,6 +1502,7 @@ export default function ProjectChannel({
               ownerUserId={state.build.ownerId}
               ownerUsername={state.build.ownerUsername}
               isFounder={state.permissions.isFounder}
+              isCeo={state.permissions.isCeo}
               viewerUserId={myUserId}
               shareholderAsk={state.shareholderAsk}
               onCreateShareholderAsk={handleCreateShareholderAsk}
@@ -1502,7 +1516,8 @@ export default function ProjectChannel({
               }
               actionBusyId={actionBusyId}
               onAskLumine={
-                state.permissions.isFounder && !isMovie
+                (state.permissions.isFounder || state.permissions.isCeo) &&
+                !isMovie
                   ? handleAskLumine
                   : undefined
               }
@@ -1539,7 +1554,9 @@ export default function ProjectChannel({
           {replyTarget ? (
             <StudioReplyBar
               replyTarget={replyTarget}
-              isFounder={state.permissions.isFounder}
+              isFounder={Boolean(
+                state.permissions.isFounder || state.permissions.isCeo
+              )}
               cliDuty={state.permissions.isFounder ? state.cliDuty : null}
               onClear={() => setReplyTarget(null)}
             />

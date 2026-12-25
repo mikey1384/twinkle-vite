@@ -36,7 +36,7 @@ import {
   normalizeRuntimeAssetTransferProgressPayload,
   type RuntimeAssetTransferProgressPayload
 } from '../helpers/runtimeAssetTransferProgress';
-import { isBuildContributionOwnerReview } from '../helpers/branches';
+import { runsRootApp } from '../helpers/branches';
 import type {
   BuildCollaborationMode,
   BuildCollaborationRequest,
@@ -1188,10 +1188,7 @@ export default function CollaborationPanel({
         </div>
       );
     }
-    const ownerReview = isBuildContributionOwnerReview({
-      rootBuildUserId: build.rootBuildUserId,
-      userId
-    });
+    const ownerReview = runsRootApp(build, userId);
     return (
       <div className={embeddedBodyStackClass}>
         {renderContributionDetail(ownerReview)}

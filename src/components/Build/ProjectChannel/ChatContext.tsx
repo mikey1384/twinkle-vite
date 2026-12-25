@@ -235,6 +235,9 @@ export function ProjectChannelChatProvider({
   const loadBuildChannelShareholderAsks = useAppContext(
     (v) => v.requestHelpers.loadBuildChannelShareholderAsks
   );
+  const loadProjectChannelByChatId = useAppContext(
+    (v) => v.requestHelpers.loadProjectChannelByChatId
+  );
   const setBuildShareholderAskSetting = useAppContext(
     (v) => v.requestHelpers.setBuildShareholderAskSetting
   );
@@ -555,6 +558,40 @@ export function ProjectChannelChatProvider({
     normalizedSubchannelId,
     onUnlinked
   ]);
+
+  // Gaining or losing the CEO role changes who may ask Lumine here.
+  useEffect(() => {
+    if (!activeBuildId || !activeChannelId) return;
+    let cancelled = false;
+    async function handleCeoUpdated(update: { buildId?: number }) {
+      if (Number(update?.buildId || 0) !== Number(activeBuildId)) return;
+      const latest = await loadProjectChannelByChatId({
+        channelId: activeChannelId,
+        subchannelId: normalizedSubchannelId
+      }).catch(() => null);
+      if (cancelled || !latest?.permissions) return;
+      setState((prev) =>
+        prev
+          ? {
+              ...prev,
+              build: latest.build,
+              permissions: latest.permissions,
+              roomPermissions: latest.roomPermissions,
+              cliDuty: latest.cliDuty,
+              batteryOffers: latest.batteryOffers,
+              shareholderAsk: latest.shareholderAsk,
+              lumineCliActive: latest.lumineCliActive
+            }
+          : prev
+      );
+    }
+    socket.on('build_ceo_updated', handleCeoUpdated);
+    return () => {
+      cancelled = true;
+      socket.off('build_ceo_updated', handleCeoUpdated);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- stable helper
+  }, [activeBuildId, activeChannelId, normalizedSubchannelId]);
 
   const handleDutyModeChange = useCallback(
     async (nextMode: LumineDutyMode) => {

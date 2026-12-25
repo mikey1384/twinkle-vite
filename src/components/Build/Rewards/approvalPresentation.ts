@@ -63,7 +63,9 @@ export function rewardApprovalPresentation(
         // the creator wait for an answer that will never come.
         (settings.requestClosedBySave
           ? 'You saved a newer version after sending your last request, so that request was closed. That’s normal: the admin reviews one exact version, so send this one when it’s ready. '
-          : '') +
+          : settings.requestClosedByCeoEnd
+            ? 'Your CEO sent an update for review, but their role ended before it was approved, so that request was closed. You can send this version yourself. '
+            : '') +
         `Apps that give real XP and Coins are checked by a ${SITE_NAME} admin first. Press Publish or Update App to request approval. We’ll let you know in chat. You can keep building while you wait.`
     },
     in_review: {

@@ -4734,6 +4734,43 @@ export default function buildRequestHelpers({
       }
     },
 
+    async setBuildCeo({ buildId, userId }: { buildId: number; userId: number }) {
+      try {
+        const { data } = await request.put(
+          `${URL}/build/${buildId}/ceo`,
+          { userId },
+          auth()
+        );
+        return data;
+      } catch (error) {
+        return handleError(error);
+      }
+    },
+
+    async endBuildCeo({ buildId, userId }: { buildId: number; userId: number }) {
+      try {
+        const { data } = await request.delete(
+          `${URL}/build/${buildId}/ceo?userId=${userId}`,
+          auth()
+        );
+        return data;
+      } catch (error) {
+        return handleError(error);
+      }
+    },
+
+    async loadBuildGiftChoices(buildId: number) {
+      try {
+        const { data } = await request.get(
+          `${URL}/build/${buildId}/gift-choices`,
+          auth()
+        );
+        return data;
+      } catch (error) {
+        return handleError(error);
+      }
+    },
+
     async updateBuildCollaboration({
       buildId,
       collaborationMode,

@@ -142,6 +142,11 @@ export default function Exchange({
                     showOwnership={!showcase && !interest}
                     settled={settled}
                     cancelled={cancelled}
+                    gift={
+                      gift && !inReply
+                        ? { partnerName, viewerIsRecipient: side === 'receive' }
+                        : undefined
+                    }
                     batteryExpiresAt={batteryExpiresAt}
                     batteryState={
                       batteryState === 'received' && side === 'give'

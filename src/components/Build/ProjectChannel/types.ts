@@ -481,6 +481,8 @@ export interface ProjectChannelState {
   permissions: {
     role: ProjectChannelRole;
     isFounder: boolean;
+    // The app's CEO asks Lumine on Main as the founder does.
+    isCeo?: boolean;
     isCollaborator: boolean;
     isChannelMember: boolean;
     canWrite: boolean;

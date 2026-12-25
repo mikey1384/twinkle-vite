@@ -358,3 +358,48 @@ test('status reads isolate accounts and apps, and a failed current read can be r
   );
   assert.deepEqual(await read('42:7', 'draft', load), settings());
 });
+
+test('a CEO sends an update for its usual review, and the owner keeps the rest', async () => {
+  const plain = fixture(
+    settings({ approvalRequired: false, state: 'removed', canPublish: true })
+  );
+  assert.equal(
+    (await releaseBuild({ ...plain.options, managesRewards: false })).kind,
+    'published'
+  );
+  const f = fixture();
+  assert.equal(
+    (await releaseBuild({ ...f.options, managesRewards: false })).kind,
+    'approval'
+  );
+  assert.deepEqual(f.calls, ['save', 'status', 'review']);
+
+  // The server decides whether the rewards changed; its words are shown.
+  const refusal = { code: 'build_reward_owner_only', message: 'Ask the owner' };
+  const changed = fixture();
+  changed.options.requestReview = async () => {
+    throw refusal;
+  };
+  await assert.rejects(
+    releaseBuild({ ...changed.options, managesRewards: false }),
+    (error) => error === refusal
+  );
+  assert.equal(changed.calls.includes('publish'), false);
+
+  // A reviewer's answer is for the owner to open.
+  for (const state of ['changes_offered', 'changes_requested', 'paused'] as const) {
+    const answered = fixture(settings({ state }));
+    await assert.rejects(
+      releaseBuild({ ...answered.options, managesRewards: false }),
+      /owner/
+    );
+    assert.deepEqual(answered.calls, ['save', 'status']);
+    const action = getBuildReleaseAction({
+      settings: settings({ state }),
+      isPublic: true,
+      hasUnpublishedChanges: true,
+      managesRewards: false
+    });
+    assert.equal(action.label, 'Update App');
+  }
+});

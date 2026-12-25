@@ -1,3 +1,4 @@
+import type { BuildGiftOptions } from '~/helpers/buildCeo';
 import type { DutyChoice, SuggestionDuty } from '~/helpers/websiteSuggestionDuty';
 import type { PrivateAnswer } from '~/helpers/websiteSuggestionThread';
 import { setFullBatteryUnits } from '~/helpers/battery';
@@ -4033,7 +4034,8 @@ export default function chatRequestHelpers({
       wanted,
       offered,
       targetId,
-      clientRequestId
+      clientRequestId,
+      giftOptions
     }: {
       type: string;
       wanted: {
@@ -4050,11 +4052,12 @@ export default function chatRequestHelpers({
       };
       targetId: number;
       clientRequestId: string;
+      giftOptions?: BuildGiftOptions[];
     }) {
       try {
         const { data } = await request.post(
           `${URL}/chat/trade`,
-          { type, wanted, offered, targetId, clientRequestId },
+          { type, wanted, offered, targetId, clientRequestId, giftOptions },
           auth()
         );
         return data;

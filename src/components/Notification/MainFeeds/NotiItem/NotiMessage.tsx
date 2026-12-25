@@ -994,6 +994,25 @@ function NotiMessage({
           </Link>
         </>
       );
+    case 'buildCeoStarted':
+    case 'buildCeoEnded':
+      return (
+        <>
+          <span style={{ color: recommendationColorValue, fontWeight: 'bold' }}>
+            {actionObj.contentType === 'buildCeoStarted'
+              ? 'made you CEO'
+              : 'turned off the CEO role'}
+          </span>{' '}
+          for{' '}
+          <Link
+            to={`/build/${targetObj.id}`}
+            style={{ color: targetLinkColor, fontWeight: 'bold' }}
+          >
+            Build
+            {targetObj.content ? ` (${truncatedTargetObjectText})` : ''}
+          </Link>
+        </>
+      );
     case 'buildContributionSubmissionReminder':
       return (
         <>
