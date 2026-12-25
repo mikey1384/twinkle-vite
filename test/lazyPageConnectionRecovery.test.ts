@@ -158,6 +158,39 @@ test('a cached export mismatch never gets a second reload as a dropped connectio
   assert.deepEqual(page.replaced, []);
 });
 
+test('a file that fails while the others download is repaired before the reload', async () => {
+  const page = installPage();
+  const download = globalThis.fetch;
+  const late = `${PAGE}/assets/late.js`;
+  (globalThis as any).fetch = async (url: string, init: RequestInit) => {
+    if (init?.cache === 'reload' && url === SHARED) failPreload(late);
+    return download(url, init);
+  };
+  await assert.rejects(loadPage(alwaysFails));
+  assert.ok(page.downloads.includes(late));
+  assert.equal(page.replaced.length, 1);
+});
+
+test('a report names the file that is still broken first', async () => {
+  const page = installPage();
+  const download = globalThis.fetch;
+  (globalThis as any).fetch = async (url: string, init: RequestInit) =>
+    init?.cache === 'reload' && url === SHARED
+      ? new Response('', { status: 503 })
+      : download(url, init);
+  await assert.rejects(
+    loadPage(async () => {
+      failPreload(`${PAGE}/assets/one.js`);
+      failPreload(SHARED);
+      failPreload(`${PAGE}/assets/two.js`);
+      throw SAFARI_ERROR();
+    }),
+    (error: any) => error.chunkUrl === SHARED
+  );
+  assert.deepEqual(page.replaced, []);
+  assert.match(helpers.describeFailedPreloads(), /^\/assets\/base-DTzaVxil\.js, /);
+});
+
 test('a file already downloaded again is not downloaded twice', async () => {
   const page = installPage({ touched: true });
   failPreload(`${PAGE}/assets/one.js`);

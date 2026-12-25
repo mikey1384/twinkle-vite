@@ -208,21 +208,23 @@ export async function importWithRecovery<T>(
       await waitForUsablePage();
     }
   }
-  const failedPreload = Array.from(failedPreloadUrls.keys()).find(
-    (url) => !preloadFailuresBefore.has(url)
-  );
+  const getBlamedUrl = () => {
+    const isNew = (url: string) => !preloadFailuresBefore.has(url);
+    return (
+      getUnrepairedPreloads().find(isNew) ||
+      Array.from(failedPreloadUrls.keys()).find(isNew) ||
+      failedChunkUrl
+    );
+  };
   if (
     isPage &&
     !isTruncatedScriptError(lastError) &&
     !isChunkExportError(lastError) &&
     (await recoverJustOpenedPage(lastError))
   ) {
-    return await waitForReloadOrGiveUp<T>(
-      lastError,
-      failedPreload || failedChunkUrl
-    );
+    return await waitForReloadOrGiveUp<T>(lastError, getBlamedUrl());
   }
-  throw new LazyLoadConnectionError(lastError, failedPreload || failedChunkUrl);
+  throw new LazyLoadConnectionError(lastError, getBlamedUrl());
 }
 
 async function recoverJustOpenedPage(error: unknown) {
@@ -289,10 +291,19 @@ export function noteFailedPreload(event: { target?: unknown }) {
   }
 }
 
-// The `/assets/` paths of the files that failed, newest first, for reports.
+function getUnrepairedPreloads() {
+  return Array.from(failedPreloadUrls)
+    .filter(([, repaired]) => !repaired)
+    .map(([url]) => url);
+}
+
+// The `/assets/` paths of the files that failed, for reports: the ones still
+// broken first, since those are what kept the page from recovering.
 export function describeFailedPreloads() {
-  const paths = Array.from(failedPreloadUrls.keys())
-    .reverse()
+  const broken = getUnrepairedPreloads().reverse();
+  const paths = Array.from(
+    new Set([...broken, ...Array.from(failedPreloadUrls.keys()).reverse()])
+  )
     .map(extractLazyAssetPathname)
     .filter((path): path is string => !!path);
   const more = paths.length - MAX_REPORTED_FAILED_PRELOADS;
@@ -481,12 +492,10 @@ async function revalidateFailedLazyAssets(
       ...extraUrls.map(toOwnLazyAssetUrl),
       ...Array.from(failedLazyAssetUrls).reverse()
     ].filter((url): url is string => !!url);
-    const failedPreloads = Array.from(failedPreloadUrls)
-      .filter(([, repaired]) => !repaired)
-      .map(([url]) => url);
+    const failedPreloads = getUnrepairedPreloads();
     let urls = Array.from(
       new Set([
-        ...known.slice(0, MAX_TRACKED_FAILED_LAZY_ASSETS),
+        ...Array.from(new Set(known)).slice(0, MAX_TRACKED_FAILED_LAZY_ASSETS),
         ...failedPreloads
       ])
     );
@@ -759,10 +768,16 @@ async function reloadAfterLazyImportFailure(
     if (manualTookOver()) return false;
     // still not downloading: a reload would not help. (A tap meanwhile landed on
     // the overlay, so it does not count as using the page.)
+    if (reason === 'connection' && getUnrepairedPreloads().length > 0) {
+      // another part of the page may have failed while these downloaded
+      await revalidateFailedLazyAssets();
+      if (manualTookOver()) return false;
+    }
     if (
       reason === 'connection' &&
       (!revalidation?.attempted ||
-        revalidation.refreshed < revalidation.attempted)
+        revalidation.refreshed < revalidation.attempted ||
+        getUnrepairedPreloads().length > 0)
     ) {
       removeLazyImportReloadOverlay();
       return false;
