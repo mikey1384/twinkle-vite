@@ -29,6 +29,8 @@ import {
   getForgeGrantedItem,
   isCatalystRefinementRecipe
 } from './forgeRefinement';
+import DirectorStampPicker from './DirectorStampPicker';
+import { addStampCost, getStampState, parseStamp } from './directorStamps';
 import type { ForgeRecipe, ForgeStatePayload } from './types';
 
 const QUALITY_BADGE_MAP: Record<
@@ -75,7 +77,8 @@ export default function ForgeBench({
   onInspectCard,
   onSelectMaterial,
   onBuyMaterialOnAH,
-  onOpenMyCards
+  onOpenMyCards,
+  onOpenExam
 }: {
   forgeState: ForgeStatePayload;
   initialRecipeSlug?: string | null;
@@ -84,6 +87,7 @@ export default function ForgeBench({
   onSelectMaterial?: (itemSlug: string) => void;
   onBuyMaterialOnAH?: (itemSlug: string, missingQty: number) => void;
   onOpenMyCards?: () => void;
+  onOpenExam: (path: string) => void;
 }) {
   const forgeRecipe = useAppContext((v) => v.requestHelpers.forgeRecipe);
   const userId = useKeyContext((v) => v.myState.userId);
@@ -100,6 +104,7 @@ export default function ForgeBench({
       ''
   );
   const [chosenWord, setChosenWord] = useState<string>('');
+  const [chosenStamp, setChosenStamp] = useState<string>('');
   useSyncExternalStore(
     subscribePendingGrants,
     getPendingGrantsVersion,
@@ -202,6 +207,26 @@ export default function ForgeBench({
 
   const isBlackCardRecipe =
     selectedRecipe?.outputType === 'word_battle_black_card';
+  const { directorStamps } = forgeState;
+  const pickedStamp = isBlackCardRecipe
+    ? parseStamp(chosenStamp, directorStamps)
+    : null;
+  // A stamp used since it was chosen (here or in another tab) drops out.
+  const activeStamp =
+    pickedStamp &&
+    getStampState(pickedStamp.director, pickedStamp.level) === 'ready'
+      ? pickedStamp
+      : null;
+  const ingredients =
+    selectedRecipe && activeStamp && directorStamps
+      ? addStampCost(selectedRecipe, directorStamps.cost)
+      : selectedRecipe?.ingredientsDetailed || [];
+  const stampCostMissing =
+    (activeStamp &&
+      ingredients.find((ing) => ing.itemSlug === directorStamps?.cost.itemSlug)
+        ?.missing) ||
+    0;
+  const craftable = Boolean(selectedRecipe?.craftable) && !stampCostMissing;
   // An unresolved craft for this recipe (outcome unknown): only a same-ID
   // replay is offered until the server answers.
   const unresolvedCraft = Boolean(
@@ -237,7 +262,7 @@ export default function ForgeBench({
       userId,
       recipeSlug: selectedRecipe.slug
     });
-    if (!selectedRecipe.craftable && !unresolved) return;
+    if (!craftable && !unresolved) return;
     const recipe = selectedRecipe;
     setForging(true);
     setError('');
@@ -246,12 +271,14 @@ export default function ForgeBench({
       const pending = claimForgeRequest({
         userId,
         recipeSlug: recipe.slug,
-        chosenWord: isBlackCardRecipe ? chosenWord : undefined
+        chosenWord: isBlackCardRecipe ? chosenWord : undefined,
+        stamp: activeStamp ? chosenStamp : undefined
       });
       const result = await forgeRecipe({
         recipeSlug: recipe.slug,
         clientRequestId: pending.clientRequestId,
-        chosenWord: pending.chosenWord
+        chosenWord: pending.chosenWord,
+        stamp: pending.stamp
       });
       resolveForgeRequest({ userId, recipeSlug: recipe.slug });
       const grantedItem = getForgeGrantedItem(result);
@@ -323,7 +350,11 @@ export default function ForgeBench({
                 <h4>{revealResult.recipeName}</h4>
                 <p className="reveal-word">
                   Word: <strong>{revealResult.card.word}</strong> · Style:{' '}
-                  <strong>Word Battle</strong>
+                  <strong>
+                    {revealResult.card.style === 'exam director'
+                      ? 'Exam Director'
+                      : 'Word Battle'}
+                  </strong>
                 </p>
                 {revealResult.card.prompt && (
                   <p className="reveal-prompt">“{revealResult.card.prompt}”</p>
@@ -584,7 +615,9 @@ export default function ForgeBench({
                 </span>
               )}
               {isBlackCardRecipe && (
-                <span className="style-pill">Style: Word Battle</span>
+                <span className="style-pill">
+                  Style: {activeStamp?.level === 'gold' ? 'Exam Director' : 'Word Battle'}
+                </span>
               )}
             </div>
 
@@ -607,7 +640,7 @@ export default function ForgeBench({
 
             <div className="slots-label">Required Materials</div>
             <div className="slots-list">
-              {selectedRecipe.ingredientsDetailed.map((ing) => {
+              {ingredients.map((ing) => {
                 const meta = getSatchelRarityLightMeta(ing.rarity);
                 const met = ing.missing === 0;
                 const craftableRecipeSlug =
@@ -762,6 +795,16 @@ export default function ForgeBench({
               </div>
             )}
 
+            {isBlackCardRecipe && Boolean(directorStamps?.directors.length) && (
+              <DirectorStampPicker
+                stamps={directorStamps!}
+                value={activeStamp ? chosenStamp : ''}
+                disabled={forging}
+                onChange={setChosenStamp}
+                onOpenExam={onOpenExam}
+              />
+            )}
+
             {error && (
               <div className="anvil-error" role="alert">
                 {error}
@@ -782,11 +825,20 @@ export default function ForgeBench({
                 <div className="anvil-hint">{selectedRecipe.blockedReason}</div>
               )}
 
+            {selectedRecipe.craftable &&
+              stampCostMissing > 0 &&
+              !unresolvedCraft && (
+                <div className="anvil-hint">
+                  The stamp needs {stampCostMissing} more{' '}
+                  {directorStamps?.cost.name}.
+                </div>
+              )}
+
             <div className="anvil-cta">
               <button
                 type="button"
                 disabled={
-                  (!selectedRecipe.craftable && !unresolvedCraft) || forging
+                  (!craftable && !unresolvedCraft) || forging
                 }
                 onClick={handleForge}
                 className={cx(
@@ -803,7 +855,7 @@ export default function ForgeBench({
                     : unresolvedCraft
                       ? 'Retry last craft'
                       : isBlackCardRecipe
-                        ? `Forge ${qualityKey.charAt(0).toUpperCase() + qualityKey.slice(1)} Black Card`
+                        ? `Forge ${qualityKey.charAt(0).toUpperCase() + qualityKey.slice(1)} Black Card${activeStamp ? ` with ${activeStamp.label} Stamp` : ''}`
                         : `Craft ${selectedRecipe.name}`}
                 </span>
               </button>

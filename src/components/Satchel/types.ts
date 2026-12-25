@@ -138,6 +138,18 @@ export interface ForgeStatePayload {
     updatedAt: number;
   };
   conqueredWords: Array<{ word: string; wordLevel: number }>;
+  // Absent until the API that knows stamps is live.
+  directorStamps?: {
+    cost: ForgeIngredientDetail;
+    directors: Array<{
+      examKey: string;
+      name: string;
+      looks: Record<string, string>;
+      // Mastered: every stamp works and none runs out.
+      gold: boolean;
+      stamps: Array<{ level: string; state: 'locked' | 'ready' | 'used' }>;
+    }>;
+  };
 }
 
 export interface AuctionHousePriceLevel {

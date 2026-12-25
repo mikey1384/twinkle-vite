@@ -67,6 +67,7 @@ export interface PendingForgeRequest {
   recipeSlug: string;
   clientRequestId: string;
   chosenWord?: string;
+  stamp?: string;
   status: PendingGrantStatus;
 }
 
@@ -98,15 +99,17 @@ export function getUnresolvedForgeRecipeSlugs(userId: unknown) {
   return slugs;
 }
 
-// The existing request for this recipe (same ID, same word) or a new one.
+// The existing request for this recipe (same ID, word and stamp) or a new one.
 export function claimForgeRequest({
   userId,
   recipeSlug,
-  chosenWord
+  chosenWord,
+  stamp
 }: {
   userId: unknown;
   recipeSlug: string;
   chosenWord?: string;
+  stamp?: string;
 }): PendingForgeRequest {
   const key = forgeKey(userId, recipeSlug);
   const existing = forgeRequests.get(key);
@@ -116,6 +119,7 @@ export function claimForgeRequest({
         recipeSlug,
         clientRequestId: makeGrantRequestId(`forge-${recipeSlug}`),
         chosenWord,
+        stamp,
         status: 'sending'
       };
   forgeRequests.set(key, entry);

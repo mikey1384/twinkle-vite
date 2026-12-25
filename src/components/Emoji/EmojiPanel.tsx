@@ -307,6 +307,7 @@ function CraftView({ materials, onBack, onCrafted }: {
   const [cards, setCards] = useState<any[] | null>(null);
   const [cursor, setCursor] = useState<number | null>(0);
   const [batteryLeft, setBatteryLeft] = useState<number | null>(null);
+  const [note, setNote] = useState('');
   const [card, setCard] = useState<any>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -364,6 +365,7 @@ function CraftView({ materials, onBack, onCrafted }: {
             {cursor ? <button type="button" className={linkClass} disabled={busy} onClick={() => loadCards(cursor)}>{busy ? 'Loading…' : 'Show more'}</button> : null}
           </>
         ) : <p className={messageClass}>You have no cards left to craft from. A card needs its picture first, and each card makes one emoji.</p>}
+        {!card && note && <p className={messageClass}>{note}</p>}
         {error && <p role="alert" className={errorClass}>{error}</p>}
       </div>
     </>
@@ -376,6 +378,7 @@ function CraftView({ materials, onBack, onCrafted }: {
       const result = await loadEmojiCraftCards(from);
       setCards((old) => [...(from ? old || [] : []), ...result.cards]);
       setCursor(result.nextCursor);
+      if (!from) setNote(result.note || '');
       if (typeof result.energyRemainingPercent === 'number') setBatteryLeft(result.energyRemainingPercent);
     } catch {
       setError('Your cards could not load. Go back and try again.');

@@ -9,6 +9,7 @@ import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import * as distillation from '../src/helpers/aiCardDistillation';
 import * as itemArt from '../src/components/Satchel/itemArt';
+import * as directorStamps from '../src/components/Satchel/directorStamps';
 import {
   buildDistillRitual,
   isDistillGrantRitual,
@@ -869,6 +870,8 @@ test('G2 P1/P2: a lost Forge craft replays its original ID after a remount, even
       },
       '~/helpers/aiCardDistillation': distillation,
       './itemArt': itemArt,
+      './DirectorStampPicker': esm(Stub('stamps')),
+      './directorStamps': directorStamps,
       '~/helpers/satchelSnapshot': { publishSatchelSnapshot: () => true },
       '~/helpers/pendingGrantRequests': pending,
       './forgeRefinement': { getForgeGrantedItem, isCatalystRefinementRecipe }

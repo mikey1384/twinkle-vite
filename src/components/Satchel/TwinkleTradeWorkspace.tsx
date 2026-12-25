@@ -856,6 +856,7 @@ export default function TwinkleTradeWorkspace({
                   onSelectMaterial={jumpToMaterial}
                   onBuyMaterialOnAH={jumpToBuyOnAH}
                   onOpenMyCards={() => handleNavigateExternal(myCardsPath)}
+                  onOpenExam={handleNavigateExternal}
                 />
               ) : (
                 <>
