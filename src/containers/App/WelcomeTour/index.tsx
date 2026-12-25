@@ -2,8 +2,9 @@ import { trackEvent } from '~/helpers/analytics';
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import ErrorBoundary from '~/components/ErrorBoundary';
+import GuideSpotlightRing from '~/components/GuideSpotlightRing';
 import { useAppContext, useKeyContext } from '~/contexts';
-import { LOADED_BUILD_RUNTIME_SESSION_SELECTOR } from '~/constants/appShell';
+import { APP_SHELL_HEADER_SELECTOR, LOADED_BUILD_RUNTIME_SESSION_SELECTOR } from '~/constants/appShell';
 import {
   getAssistantDock,
   openAssistantDock,
@@ -45,7 +46,7 @@ import {
   reportWelcomeMedia,
   startWelcomeTour
 } from './store';
-import { GUIDE_COLOR, GUIDE_NAME, spotlightClass } from './styles';
+import { GUIDE_NAME, spotlightLayerClass } from './styles';
 
 type Mode = 'idle' | 'banner' | 'picker' | 'tour';
 type StepEvent = 'start' | 'stop' | 'skip' | 'finish' | 'decline';
@@ -340,7 +341,7 @@ export default function WelcomeTourHost() {
       ) : null}
       {mode === 'tour' && !blocked && stop ? (
         <>
-          <Spotlight target={stop.target} guide={guide} active={!finishing} follow={!!topic} pathname={location.pathname} onPoint={stop.panel ? setPointedAt : undefined} />
+          <Spotlight target={stop.target} guide={guide} active={!finishing} follow={!!topic} panel={stop.panel} pathname={location.pathname} onPoint={setPointedAt} />
           <TourPanel
             guide={guide}
             stops={stops}
@@ -350,7 +351,6 @@ export default function WelcomeTourHost() {
             replay={replay}
             data={topic ? topicTourData(data, topic, topicDone) : data}
             finishing={finishing}
-            isTopic={!!topic}
             pointedAt={finishing ? null : pointedAt}
             making={making}
             makeError={makeError}
@@ -679,6 +679,7 @@ function Spotlight({
   guide,
   active,
   follow,
+  panel,
   pathname,
   onPoint
 }: {
@@ -687,19 +688,27 @@ function Spotlight({
   active: boolean;
   // the target can go and come back (a word's monster): keep looking
   follow: boolean;
+  // the stop's own place for the panel; unset is the bottom corner
+  panel?: string;
   pathname: string;
   // where it points now, for the panel to stay clear of
-  onPoint?: (at: PointedAt | null) => void;
+  onPoint: (at: PointedAt | null) => void;
 }) {
   const [rect, setRect] = useState<DOMRect | null>(null);
   const [isQuestion, setIsQuestion] = useState(false);
+  // a page or a section of one, not a thing to press: the panel stays put
+  const [isPage, setIsPage] = useState(false);
   // before painting, so the panel never shows in its old place first
   useLayoutEffect(() => {
-    onPoint?.(rect && { box: rect, isQuestion });
+    const at = rect && !isPage ? { box: rect, isQuestion } : null;
+    if (panel || !at) return onPoint(at);
+    // the page scrolls to it first: the panel moves once, when that is over
+    const timer = window.setTimeout(() => onPoint(at), 300);
+    return () => window.clearTimeout(timer);
     // the numbers, not the object: it is measured four times a second
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [onPoint, rect?.left, rect?.top, rect?.width, rect?.height, isQuestion]);
-  useLayoutEffect(() => () => onPoint?.(null), [onPoint]);
+  }, [onPoint, rect?.left, rect?.top, rect?.width, rect?.height, isQuestion, isPage, panel]);
+  useLayoutEffect(() => () => onPoint(null), [onPoint]);
   useLayoutEffect(() => {
     setRect(null);
     if (!active) return;
@@ -726,15 +735,27 @@ function Spotlight({
       if (scrolledTo !== el) {
         scrolledTo = el;
         const box = el.getBoundingClientRect();
-        if (box.top < 0 || box.top > window.innerHeight * 0.55) {
-          el.scrollIntoView({ block: 'center', behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
+        // a phone on its side has room for it only above the panel
+        const isTight = !panel && window.innerHeight <= 520 && window.innerWidth <= 767;
+        if (box.top < 0 || box.top > window.innerHeight * (isTight ? 0.2 : 0.55)) {
+          const ownMargin = el.style.scrollMarginTop;
+          if (isTight) el.style.scrollMarginTop = '2.4rem';
+          el.scrollIntoView({ block: isTight ? 'start' : 'center', behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
+          el.style.scrollMarginTop = ownMargin;
         }
       }
       const box = el.getBoundingClientRect();
+      setIsPage(!pressed?.dataset.welcomeTourAlso && box.height > window.innerHeight * (panel ? 0.7 : 0.15));
       // a page-sized target is pointed at by its visible part only
-      const top = Math.max(box.top, 8);
-      const bottom = Math.min(box.bottom, window.innerHeight - 8);
-      if (bottom - top < 24) {
+      // the site's bar stays dark: on top, or at the bottom of a phone
+      // (a stop with its own panel place may be over it, full screen)
+      const bar = panel ? null : document.querySelector(APP_SHELL_HEADER_SELECTOR)?.getBoundingClientRect();
+      const isBarOnTop = !!bar && bar.top < window.innerHeight / 2;
+      const top = Math.max(box.top, 8, bar && isBarOnTop ? bar.bottom + 6 : 8);
+      const bottom = Math.min(box.bottom, window.innerHeight - 8, bar && !isBarOnTop ? bar.top - 6 : Infinity);
+      const across = Math.min(box.right, window.innerWidth) - Math.max(box.left, 0);
+      // off screen, like a phone's closed chat menu: nothing to light
+      if (bottom - top < 24 || across < 24) {
         setRect(null);
         return;
       }
@@ -763,22 +784,14 @@ function Spotlight({
       window.removeEventListener('resize', onMove);
       window.removeEventListener('scroll', onMove, true);
     };
-  }, [target, active, follow, pathname]);
+  }, [target, active, follow, panel, pathname]);
   if (!rect) return null;
   return (
-    <div
-      className={spotlightClass}
+    <GuideSpotlightRing
+      box={rect}
+      guide={guide}
+      className={spotlightLayerClass}
       data-welcome-spotlight=""
-      data-topic={follow ? 'true' : undefined}
-      style={
-        {
-          '--guide': GUIDE_COLOR[guide],
-          top: rect.top,
-          left: rect.left,
-          width: rect.width,
-          height: rect.height
-        } as React.CSSProperties
-      }
     />
   );
 }

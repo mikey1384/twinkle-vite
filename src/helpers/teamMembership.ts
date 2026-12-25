@@ -1,7 +1,8 @@
 export type TeamAction = 'join' | 'leave';
 
 export interface TeamConfirmation {
-  action: TeamAction;
+  // 'ask': a teammate's card, so the owner decides
+  action: TeamAction | 'ask';
   channelId: number;
   viewerId: number;
   ownerId: number;
@@ -21,6 +22,12 @@ interface TeamFields {
 export const joinTeamChatCopy =
   'You’ll join Team Chat, see earlier messages and project code, and get your own branch. The owner reviews your changes.';
 
+export const askTeamCopy =
+  'A teammate invited you, so the project owner decides. If they accept, you’ll join the team and its chat.';
+
+export const askTeamSentCopy =
+  'Request sent. You’ll join when the project owner accepts.';
+
 export const leaveTeamChatCopy =
   'You’ll leave Team Chat and lose access to the team’s code and activity. Your branches will transfer to the project owner.';
 
@@ -32,6 +39,7 @@ export async function changeChatMembership<T>({
   viewerId,
   teamBuildId,
   send,
+  ask,
   confirm,
   assertStillBound
 }: {
@@ -40,9 +48,11 @@ export async function changeChatMembership<T>({
   viewerId?: number;
   teamBuildId?: number;
   send: (fields?: TeamFields) => Promise<T>;
+  // Sends the owner a join request.
+  ask?: (team: TeamConfirmation) => Promise<unknown>;
   confirm?: ConfirmTeam;
   assertStillBound: () => void;
-}): Promise<T | null> {
+}): Promise<T | { teamRequested: true } | null> {
   try {
     const result = await send();
     assertStillBound();
@@ -50,7 +60,12 @@ export async function changeChatMembership<T>({
   } catch (error: any) {
     assertStillBound();
     const { status, data } = error?.response || {};
-    if (status !== 409 || data?.code !== 'team_confirmation_required')
+    const asking =
+      action === 'join' && !!ask && data?.code === 'team_approval_required';
+    if (
+      status !== 409 ||
+      (data?.code !== 'team_confirmation_required' && !asking)
+    )
       throw error;
     if (!confirm) return null;
     const team = data.team;
@@ -68,6 +83,13 @@ export async function changeChatMembership<T>({
       !team.title.trim()
     )
       throw new Error('Team settings changed. Please refresh.');
+    if (asking) {
+      if (!(await confirm({ ...team, action: 'ask' }))) return null;
+      assertStillBound();
+      await ask(team);
+      assertStillBound();
+      return { teamRequested: true };
+    }
     const fields = {
       teamAction: action,
       teamBuildId: team.buildId,

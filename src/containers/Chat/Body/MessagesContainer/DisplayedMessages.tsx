@@ -545,6 +545,7 @@ export default function DisplayedMessages({
         });
       }
       const response = await acceptInvitation(invitationChannelId, true);
+      if (response?.teamRequested) return 'requested';
       if (response?.channel?.id === invitationChannelId) {
         emitAcceptedChatGroupMembership({
           response,

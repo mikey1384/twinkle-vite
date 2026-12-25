@@ -174,9 +174,9 @@ function ReplyTargetCardContent({
       onClick={environment.onChessBoardClick} />;
   }
   if (kind === 'groupInvitation') {
-    return <Invitation channelId={channelId} invitationChannelId={Number(message.invitationChannelId || 0)}
+    return <Invitation key={`${myId}:${message.id}`} channelId={channelId} invitationChannelId={Number(message.invitationChannelId || 0)}
       invitePath={String(message.invitePath)} messageId={Number(message.id)}
-      sender={{ id: senderId, username: senderName }} onAcceptGroupInvitation={acceptInvitation} />;
+      sender={{ id: senderId, username: senderName, profileTheme: message.profileTheme }} onAcceptGroupInvitation={acceptInvitation} />;
   }
   if (kind === 'approvalRequest') {
     return <ApprovalRequest channelId={channelId} cardSettings={parseMessageSettings(message.settings)}
@@ -199,6 +199,7 @@ function ReplyTargetCardContent({
       actions.onUpdateChannelPathIdHash({ channelId: id, pathId: path });
     }
     const response = await requests.acceptInvitation(id, true);
+    if (response?.teamRequested) return 'requested';
     if (response && Number(response.channel.id) === Number(id)) {
       emitAcceptedChatGroupMembership({
         response,

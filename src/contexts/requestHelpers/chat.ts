@@ -66,6 +66,17 @@ export default function chatRequestHelpers({
         teamBuildId,
         assertStillBound,
         confirm,
+        async ask(team) {
+          await request.post(
+            `${URL}/build/${team.buildId}/collaboration-requests`,
+            {
+              joinMode: 'invite_only',
+              expectedOwnerUserId: team.ownerId,
+              message: ''
+            },
+            { ...config, meta: { maxRetries: 0 } }
+          );
+        },
         async send(fields) {
           const options = fields ? { ...config, meta: { maxRetries: 0 } } : config;
           const response = action === 'join'
@@ -3705,7 +3716,7 @@ export default function chatRequestHelpers({
     // battle; the server enforces it). engine 2: this website plays the
     // turn-based battle (word battles v2); the server decides per member
     // (staged rollout) and says which engine in its reply.
-    async startWordBattle(wordId: number, seenForm?: string, practice?: boolean) {
+    async startWordBattle(wordId: number, seenForm?: string, practice?: boolean, acceptHalfPay?: boolean) {
       try {
         const { data } = await request.post(
           `${URL}/chat/vocabulary/battle/start`,
@@ -3713,7 +3724,9 @@ export default function chatRequestHelpers({
             wordId,
             engine: 2,
             ...(seenForm ? { seenForm } : {}),
-            ...(practice ? { practice: true } : {})
+            ...(practice ? { practice: true } : {}),
+            // the member saw that today's full-pay battles are used up
+            ...(acceptHalfPay ? { acceptHalfPay: true } : {})
           },
           auth()
         );
@@ -3805,27 +3818,14 @@ export default function chatRequestHelpers({
         return handleError(error);
       }
     },
-    // Monster Den: "Just read it" once today's battles are used up.
-    async readWordBattle(wordId: number) {
-      try {
-        const { data } = await request.post(
-          `${URL}/chat/vocabulary/battle/read`,
-          { wordId },
-          auth()
-        );
-        return data;
-      } catch (error) {
-        return handleError(error);
-      }
-    },
     // Re-hunt: battle an escaped word again, a day after it ran away (a
     // daily battle; full loot on a catch, once per word; the server enforces
     // all of it).
-    async startWordRehunt(wordId: number) {
+    async startWordRehunt(wordId: number, acceptHalfPay?: boolean) {
       try {
         const { data } = await request.post(
           `${URL}/chat/vocabulary/battle/start`,
-          { wordId, rehunt: true, engine: 2, allowPreparing: true },
+          { wordId, rehunt: true, engine: 2, allowPreparing: true, ...(acceptHalfPay ? { acceptHalfPay: true } : {}) },
           auth()
         );
         return data;

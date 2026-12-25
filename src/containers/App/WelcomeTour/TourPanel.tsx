@@ -54,7 +54,6 @@ export default function TourPanel({
   replay,
   data,
   finishing,
-  isTopic,
   pointedAt,
   making,
   makeError,
@@ -79,7 +78,6 @@ export default function TourPanel({
   replay: boolean;
   data: WelcomeTourData;
   finishing: boolean;
-  isTopic: boolean;
   // the spotlight's box: the panel stays clear of it
   pointedAt: { box: DOMRect; isQuestion: boolean } | null;
   making: boolean;
@@ -114,8 +112,11 @@ export default function TourPanel({
   const [place, setPlace] = useState<ReturnType<typeof tourPanelPlace>>('usual');
   const [windowSize, setWindowSize] = useState('');
   const lineDone = typed >= line.length;
-  const usualPlace = stop?.panel;
-  const otherPlace = usualPlace === 'top-left' ? 'bottom-left' : usualPlace ? 'bottom' : undefined;
+  // unset is the bottom corner
+  const usualPlace = stop?.panel || 'bottom';
+  // on a wide, short screen it fills the height: only the other side is clear
+  const isShort = window.innerHeight <= 520 && window.innerWidth > 767;
+  const otherPlace = { bottom: isShort ? 'bottom-left' : 'top', top: 'bottom', 'top-left': 'bottom-left' }[usualPlace];
   const headingRef = useRef<HTMLHeadingElement | null>(null);
   const reduceMotion =
     typeof window !== 'undefined' &&
@@ -142,16 +143,15 @@ export default function TourPanel({
   }, [line, reduceMotion]);
 
   useEffect(() => {
-    if (!usualPlace) return;
     const onResize = () => setWindowSize(`${window.innerWidth}x${window.innerHeight}`);
     window.addEventListener('resize', onResize);
     return () => window.removeEventListener('resize', onResize);
-  }, [usualPlace]);
+  }, []);
 
   // Try both places before anything is painted: the styles own where they are.
   useLayoutEffect(() => {
     const dock = dockRef.current;
-    if (!dock || !usualPlace || !otherPlace || !pointedAt) return setPlace('usual');
+    if (!dock || !pointedAt) return setPlace('usual');
     const shown = dock.getAttribute('data-panel') || '';
     const slim = dock.hasAttribute('data-slim');
     dock.removeAttribute('data-slim');
@@ -190,7 +190,6 @@ export default function TourPanel({
       ref={dockRef}
       className={tourDockClass}
       data-welcome-tour-panel=""
-      data-topic={isTopic ? 'true' : undefined}
       data-beside-dock={besideDock ? 'true' : undefined}
       data-panel={place === 'other' ? otherPlace : usualPlace}
       data-slim={place === 'slim' ? 'true' : undefined}
