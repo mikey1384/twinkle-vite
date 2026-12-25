@@ -2110,6 +2110,7 @@ export function useHostBridge({
       }
       const cardId = await selectCard({
         mode: isLive ? 'live' : 'preview',
+        buildId: Number(activeBuild.id),
         appTitle: String(activeBuild.title || 'This app'),
         cardId: requestedCardId,
         ...(cost ? { energyCostPercent: cost } : {}),

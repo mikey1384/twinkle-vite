@@ -14,7 +14,8 @@ function load(file, deps = {}, globals = {}) {
   }, mod, mod.exports, ...Object.values(globals));
   return mod.exports;
 }
-const registry = load('src/constants/chatReactions.ts');
+const twinkleEmoji = load('src/helpers/twinkleEmoji.ts', { './redSquareCast': load('src/helpers/redSquareCast.ts') });
+const registry = load('src/constants/chatReactions.ts', { '~/helpers/twinkleEmoji': twinkleEmoji });
 const defaults = ['thumb', 'heart', 'laughing', 'surprised', 'wave', 'crying', 'angry', 'fire'];
 function environment(storage = new Map()) {
   const listeners = new Map(), writes = [];
@@ -105,7 +106,8 @@ function panel(app = environment()) {
   const Picker = load('src/containers/Chat/Message/MessageBody/ReactionPicker.tsx', {
     react: hooks, '@emotion/css': require('@emotion/css'),
     '~/components/ChatReactionEmoji': () => null, '~/constants/chatReactions': registry,
-    '~/helpers/quickChatReactions': app.store, './reactionPickerLayout': {}
+    '~/helpers/quickChatReactions': app.store, './reactionPickerLayout': {},
+    '~/components/Loading': () => null, '~/helpers/lazyImportHelpers': { importWithRecovery: load => load() }
   });
   const all = node => React.isValidElement(node) ? [node, ...React.Children.toArray(node.props.children).flatMap(all)] : [];
   const render = () => {
@@ -121,6 +123,7 @@ function panel(app = environment()) {
   return {
     ...app, reactions, render, button,
     get choices() { return all(tree).filter(node => node.type === 'button' && node.props.title); },
+    get earned() { return all(tree).find(node => node.props.onPick); },
     get notice() { return all(tree).find(node => node.props.role === 'status').props.children; },
     get heading() { return all(tree).find(node => node.type === 'h3').props.children; },
     click(label) { const target = button(label); assert.ok(!target.props.disabled, label); target.props.onClick({ stopPropagation() {} }); render(); },
@@ -174,6 +177,13 @@ test('Restore defaults remains a draft until Save, and empty selection cannot be
   assert.equal(app.button('Save quick reactions').props.disabled, true);
   app.click('Restore defaults'); assert.equal(app.choices.filter(node => node.props['aria-pressed']).length, 8);
   assert.equal(app.writes.length, 0); app.click('Save quick reactions'); assert.equal(app.writes.length, 1);
+});
+test('My emoji opens the earned set, reacts with its pick, and Escape steps back', () => {
+  const app = panel(); app.render(); app.click('My emoji');
+  assert.equal(app.heading, 'My emoji'); assert.equal(app.choices.length, 0);
+  app.earned.props.onPick(':monster-fossil-2:');
+  assert.deepEqual(app.reactions, [':monster-fossil-2:']); assert.equal(app.earned.props.mode, 'earned');
+  assert.deepEqual(app.escape(), { prevented: true, stopped: true }); assert.equal(app.heading, 'Quick reactions');
 });
 test('blocked preference persistence gives honest session-only feedback after Save', () => {
   const app = panel(); app.render(); customize(app); app.block(); app.click('Save quick reactions');

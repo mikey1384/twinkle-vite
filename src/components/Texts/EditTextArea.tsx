@@ -1,3 +1,4 @@
+import { supportsTwinkleEmoji } from '~/helpers/twinkleEmoji';
 import React, { useEffect, useMemo, useState, useRef } from 'react';
 import EditActions from './EditActions';
 import useEditPolish from '~/helpers/hooks/useEditPolish';
@@ -65,7 +66,7 @@ export default function EditTextArea({
     ? css`
         font-size: 1.1rem !important;
         line-height: 1.35 !important;
-        padding: 0.58rem 0.7rem !important;
+        padding: 0.58rem ${supportsTwinkleEmoji(contentType) ? '44px' : '0.7rem'} 0.58rem 0.7rem !important;
       `
     : '';
 
@@ -92,6 +93,7 @@ export default function EditTextArea({
   return (
     <div style={{ lineHeight: 1, ...style }}>
       <Textarea
+        emojiPicker={supportsTwinkleEmoji(contentType)}
         className={textAreaClassName}
         placeholder={placeholder}
         autoFocus={autoFocus}

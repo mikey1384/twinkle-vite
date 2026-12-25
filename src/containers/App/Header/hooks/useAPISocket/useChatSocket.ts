@@ -1,3 +1,4 @@
+import { emojiTokensToText } from '~/helpers/twinkleEmoji';
 import React, { useEffect, useRef } from 'react';
 import { socket } from '~/constants/sockets/api';
 import { useNavigate } from 'react-router-dom';
@@ -1603,7 +1604,9 @@ export default function useChatSocket({
           ? `${senderName} in ${channelObj.channelName}`
           : senderName;
       const content =
-        typeof message.content === 'string' ? message.content.trim() : '';
+        typeof message.content === 'string'
+          ? emojiTokensToText(message.content.trim())
+          : '';
       const body = content
         ? content.length > 150
           ? `${content.slice(0, 150)}…`

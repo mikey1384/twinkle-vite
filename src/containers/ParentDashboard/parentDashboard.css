@@ -3043,7 +3043,16 @@
   border-top: 1px solid var(--pd-line);
 }
 
+.pd-make-wrap {
+  grid-column: 1 / -1;
+  min-width: 0;
+  scroll-margin-top: 90px;
+}
+
 .pd-make-head,
+.pd-make-agree,
+.pd-make-card,
+.pd-make-who,
 .pd-make-consent,
 .pd-make-actions,
 .pd-make > .pd-status-err {
@@ -3061,6 +3070,102 @@
 .pd-make-head p {
   margin-top: 6px;
   color: var(--pd-body);
+}
+
+.pd-make-head .pd-make-step {
+  margin: 0 0 4px;
+  color: var(--pd-muted);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.pd-make h4 {
+  color: var(--pd-ink);
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.pd-make-agree {
+  display: grid;
+  gap: 12px;
+  color: var(--pd-body);
+}
+
+.pd-make-agree dl {
+  display: grid;
+  gap: 12px;
+  padding: 18px 20px;
+  border-radius: var(--pd-r-md);
+  background-color: var(--pd-well);
+}
+
+.pd-make-agree dl > div {
+  display: grid;
+  grid-template-columns: 128px minmax(0, 1fr);
+  gap: 4px 16px;
+}
+
+.pd-make-agree dt {
+  color: var(--pd-ink);
+  font-weight: 700;
+}
+
+.pd-make-agree a {
+  justify-self: start;
+  color: var(--pd-blue-ink);
+  font-weight: 700;
+}
+
+.pd-make-consent {
+  display: grid;
+  gap: 14px;
+}
+
+.pd-make-card,
+.pd-make-who {
+  display: grid;
+  gap: 10px;
+  padding: 18px 20px;
+  border: 1px solid var(--pd-line);
+  border-radius: var(--pd-r-md);
+  color: var(--pd-body);
+}
+
+.pd-make-who {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+}
+
+.pd-make-who span {
+  display: block;
+  color: var(--pd-green-ink);
+  font-weight: 700;
+}
+
+.pd-make-who b {
+  color: var(--pd-ink);
+  overflow-wrap: anywhere;
+}
+
+.pd-make-change {
+  min-height: 40px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--pd-blue-ink);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.pd-make-actions .pd-card-note {
+  align-self: center;
+}
+
+@media (max-width: 600px) {
+  .pd-make-agree dl > div {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 .pd-make-field {

@@ -1,12 +1,8 @@
 import React, { useRef, useState } from 'react';
 import { useAppContext } from '~/contexts';
-import type { ParentCopy } from './copy';
+import type { ParentCopy, ParentLang } from './copy';
 import ChildTools, { type KeptForChild } from './ChildTools';
 import MakeChild from './MakeChild';
-
-// Making a child's account from here waits for a stronger check that the parent
-// agreed (Korean privacy law, under 14): a ticked box alone is not enough.
-const CAN_MAKE_CHILD = false;
 
 export interface ParentLink {
   id: number;
@@ -38,10 +34,14 @@ export function MadeNotice({ t, made }: { t: ParentCopy; made: MadeChild }) {
 
 export default function AddChild({
   t,
+  lang,
+  parentId,
   links,
   grown,
   email,
   making,
+  returned,
+  onReturnSeen,
   made,
   kept,
   onKeep,
@@ -50,6 +50,8 @@ export default function AddChild({
   onLinks
 }: {
   t: ParentCopy;
+  lang: ParentLang;
+  parentId: number;
   links: ParentLink[];
   // children whose connection just ended because they are adults
   grown: string[];
@@ -57,6 +59,9 @@ export default function AddChild({
   // making an account, and the one just made: kept by the page, which redraws
   // this section when the first child is connected
   making: boolean;
+  // back from the card check of an account being made
+  returned: 'finished' | 'left' | null;
+  onReturnSeen: () => void;
   made: MadeChild | null;
   kept: Record<number, KeptForChild>;
   onKeep: (linkId: number, kept: KeptForChild) => void;
@@ -185,28 +190,31 @@ export default function AddChild({
           </p>
         ))}
         {made ? <MadeNotice t={t} made={made} /> : null}
-        {!making && (CAN_MAKE_CHILD || email) ? (
+        {!making ? (
           <div className="pd-make-offer">
             <b>{t.makeOffer}</b>
-            {CAN_MAKE_CHILD ? (
-              <button
-                type="button"
-                className="pd-btn pd-btn-soft"
-                ref={openRef}
-                onClick={() => onMaking(true)}
-              >
-                {t.makeOpen}
-              </button>
-            ) : null}
+            <button
+              type="button"
+              className="pd-btn pd-btn-soft"
+              ref={openRef}
+              onClick={() => onMaking(true)}
+            >
+              {t.makeOpen}
+            </button>
             {email ? (
               <p className="pd-card-note">{t.addNoAccount(email)}</p>
             ) : null}
           </div>
         ) : null}
       </div>
-      {CAN_MAKE_CHILD && making ? (
+      {making ? (
         <MakeChild
           t={t}
+          lang={lang}
+          parentId={parentId}
+          email={email}
+          returned={returned}
+          onReturnSeen={onReturnSeen}
           onCancel={() => {
             onMaking(false);
             // back to the button that opened it

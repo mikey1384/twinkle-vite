@@ -325,6 +325,10 @@ export default function ParentDashboard({
   const [madeFirst, setMadeFirst] = useState(false);
   const [kept, setKept] = useState<Record<number, KeptForChild>>({});
   const [joinSkipped, setJoinSkipped] = useState(false);
+  // Stripe's page comes back to /parent?checked=1 (or 0)
+  const checked = new URLSearchParams(location.search).get('checked');
+  const returnedFromCard =
+    checked === '1' ? 'finished' : checked === '0' ? 'left' : null;
   const makingRef = useRef(false);
   makingRef.current = makingChild;
   const dashboardRef = useRef<DashboardPayload | null>(null);
@@ -336,6 +340,8 @@ export default function ParentDashboard({
 
   const [exchanging, setExchanging] = useState(false);
   const [loadingView, setLoadingView] = useState(false);
+  // their dashboard has been asked for and answered, whatever the answer
+  const [viewSettled, setViewSettled] = useState(false);
   const [dashboard, setDashboard] = useState<DashboardPayload | null>(null);
   const [authenticated, setAuthenticated] = useState<boolean>(false);
   const [error, setError] = useState('');
@@ -545,6 +551,7 @@ export default function ParentDashboard({
         setMadeChild(null);
         setKept({});
         setLinksLoaded(false);
+        setViewSettled(false);
         saveStoredSession(null);
         setSession(null);
         setSelectedChildId(null);
@@ -602,6 +609,7 @@ export default function ParentDashboard({
     } finally {
       if (mountedRef.current && seq === fetchSeqRef.current) {
         setLoadingView(false);
+        setViewSettled(true);
       }
     }
   }, [
@@ -627,17 +635,45 @@ export default function ParentDashboard({
   useEffect(() => {
     if (!isParentAccount && !seesAsParent) return;
     let current = true;
-    const check = () =>
+    let retry = 0;
+    let tries = 0;
+    let loaded = false;
+    let asking = false;
+    let refused = false;
+    const check = () => {
+      if (asking) return;
+      asking = true;
+      window.clearTimeout(retry);
       loadParentLinks()
         .then((res: any) => {
           if (!current || !Array.isArray(res?.links)) return;
           setLinks(res.links);
           setGrown(Array.isArray(res.grown) ? res.grown : []);
+          loaded = true;
           setLinksLoaded(true);
         })
-        .catch(() => {
-          // the page works without the list
+        .catch((err: any) => {
+          // the page works without the list, but someone back from the card page
+          // waits for it: asked again, less and less often
+          if (!current || waitingForChild || loaded) return;
+          // signed out or not theirs: asking again changes nothing
+          if ([401, 403, 404].includes(err?.status)) {
+            refused = true;
+            return;
+          }
+          tries += 1;
+          retry = window.setTimeout(checkIfSeen, Math.min(2000 * tries, 30_000));
+        })
+        .finally(() => {
+          asking = false;
         });
+    };
+    // a hidden page asks once it is looked at again
+    const checkIfSeen = () => {
+      if (!loaded && !refused && !document.hidden) check();
+    };
+    document.addEventListener('visibilitychange', checkIfSeen);
+    window.addEventListener('online', checkIfSeen);
     check();
     const timer = waitingForChild
       ? window.setInterval(() => {
@@ -647,8 +683,15 @@ export default function ParentDashboard({
     return () => {
       current = false;
       window.clearInterval(timer);
+      window.clearTimeout(retry);
+      document.removeEventListener('visibilitychange', checkIfSeen);
+      window.removeEventListener('online', checkIfSeen);
     };
   }, [gate.userId, isParentAccount, seesAsParent, waitingForChild]);
+  useEffect(() => {
+    // their dashboard first, so the form isn't redrawn under them
+    if (returnedFromCard && linksLoaded && viewSettled) setMakingChild(true);
+  }, [returnedFromCard, linksLoaded, viewSettled]);
   const connectedCount = links.filter((link) => link.state === 'active').length;
   const seenConnectedCount = useRef<number | null>(null);
   useEffect(() => {
@@ -959,10 +1002,14 @@ export default function ParentDashboard({
   const addChild = (
     <AddChild
       t={t}
+      lang={lang}
+      parentId={Number(gate.userId || 0)}
       links={links}
       key={gate.userId}
       grown={grown}
       making={makingChild}
+      returned={returnedFromCard}
+      onReturnSeen={() => navigate('/parent', { replace: true })}
       made={madeFirst && dashboard ? null : madeChild}
       kept={kept}
       onKeep={(linkId, next) =>

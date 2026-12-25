@@ -4094,14 +4094,38 @@ export default function userRequestHelpers({
     async makeOtherParentCode(linkId: number) {
       return parentLinkRequest('post', 'links/invite', { linkId });
     },
-    async createChildAccount(child: {
-      username: string;
+    // under 14: Stripe's page for confirming the parent's card (no charge)
+    async startChildCheck(child: {
       firstname: string;
-      password: string;
       birthYear: number;
       birthMonth: number;
-      consent: boolean;
+      agreed: string;
+      language: 'ko' | 'en';
     }) {
+      return parentLinkRequest('post', '/user/signup/child/check/start', child);
+    },
+    // the approval that is ready to use, or null
+    async finishChildCheck(asked: {
+      returned: 'finished' | 'left' | null;
+    }) {
+      return parentLinkRequest(
+        'post',
+        '/user/signup/child/check/finish',
+        asked
+      );
+    },
+    // under 14 the approval says who the child is
+    async createChildAccount(
+      child: { username: string; password: string } & (
+        | { approvalId: number }
+        | {
+            firstname: string;
+            birthYear: number;
+            birthMonth: number;
+            agreed: string;
+          }
+      )
+    ) {
       return parentLinkRequest('post', '/user/signup/child', child);
     },
     // the parent's side, and the child's

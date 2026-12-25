@@ -1133,6 +1133,7 @@ function Composer({
               <Textarea
                 data-input-composer-textarea="true"
                 disableFocusGlow
+                emojiPicker={!quickReply}
                 disabled={!!disableReason}
                 readOnly={submitting}
                 draggedFile={draggedFile}

@@ -75,6 +75,10 @@ function registerMethods(
 }
 
 registerMethods('inventory', [
+  'loadEmojiKeyboard',
+  'loadEmojiMonsters',
+  'loadEmojiCraftCards',
+  'craftCardEmoji',
   'loadSatchel',
   'disenchantMaterial',
   'loadForgeState',
@@ -1019,6 +1023,7 @@ registerMethods('chat', [
   'generateAICardImage',
   'loadAICardImageStatus',
   'getOffersForCard',
+  'loadAICardHistory',
   'getOffersForCardByPrice',
   'getIncomingCardOffers',
   'getMyAICardOffers',
@@ -1416,6 +1421,8 @@ registerMethods('user', [
   'makeParentCode',
   'setChildPassword',
   'makeOtherParentCode',
+  'startChildCheck',
+  'finishChildCheck',
   'createChildAccount',
   'answerParentLink',
   'stopParentLink',

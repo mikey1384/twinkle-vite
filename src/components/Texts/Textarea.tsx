@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
+import EmojiButton from '~/components/Emoji/EmojiButton';
 import FileUploadStatusIndicator from '~/components/FileUploadStatusIndicator';
 import { Color, mobileMaxWidth, borderRadius } from '~/constants/css';
 import { css } from '@emotion/css';
@@ -12,6 +13,7 @@ const isIOS =
 export default function Textarea({
   className,
   draggedFile,
+  emojiPicker,
   hasError,
   innerRef,
   minRows = 1,
@@ -26,6 +28,8 @@ export default function Textarea({
   ...rest
 }: Omit<React.TextareaHTMLAttributes<HTMLTextAreaElement>, 'onDrop' | 'ref'> & {
   draggedFile?: File;
+  // Shows the emoji keyboard's smiley in the corner of the box.
+  emojiPicker?: boolean;
   hasError?: boolean;
   innerRef?: React.Ref<HTMLTextAreaElement> | ((instance: any) => void);
   minRows?: number;
@@ -355,7 +359,8 @@ export default function Textarea({
               : style?.border,
           pointerEvents: uploading ? 'none' : style?.pointerEvents,
           minHeight: style?.minHeight,
-          height: style?.height
+          height: style?.height,
+          paddingRight: emojiPicker ? 44 : undefined
         }}
         className={`${className} ${css`
           opacity: ${uploading ? 0.2 : 1};
@@ -397,6 +402,12 @@ export default function Textarea({
           }
         `}`}
       />
+      {emojiPicker && (
+        <EmojiButton
+          fieldRef={textareaRef}
+          disabled={rest.disabled || rest.readOnly || uploading}
+        />
+      )}
       {uploading && (
         <div
           className={css`

@@ -203,6 +203,7 @@ import { faSpellCheck } from '@fortawesome/pro-solid-svg-icons/faSpellCheck';
 import { faSpinner } from '@fortawesome/pro-solid-svg-icons/faSpinner';
 import { faStar } from '@fortawesome/pro-solid-svg-icons/faStar';
 import { faStarHalfAlt } from '@fortawesome/pro-solid-svg-icons/faStarHalfAlt';
+import { faSmile as farSmile } from '@fortawesome/pro-regular-svg-icons/faSmile';
 import { faStar as farStar } from '@fortawesome/pro-regular-svg-icons/faStar';
 import { faStarHalfAlt as farStarHalfAlt } from '@fortawesome/pro-regular-svg-icons/faStarHalfAlt';
 import { faStop } from '@fortawesome/pro-solid-svg-icons/faStop';
@@ -471,6 +472,7 @@ library.add(
   faStar,
   faStarHalfAlt,
   faStop,
+  farSmile,
   farStar,
   farStarHalfAlt,
   faSurprise,

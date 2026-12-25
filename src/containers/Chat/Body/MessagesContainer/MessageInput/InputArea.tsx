@@ -181,6 +181,7 @@ export default function InputArea({
     >
       <Textarea
         aria-label="Message"
+        emojiPicker={!noticeShown}
         className={chatComposerInputClass}
         disabled={inputDisabled}
         innerRef={innerRef}
