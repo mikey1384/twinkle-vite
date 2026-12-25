@@ -297,12 +297,12 @@ function getUnrepairedPreloads() {
     .map(([url]) => url);
 }
 
-// The `/assets/` paths of the files that failed, for reports: the ones still
-// broken first, since those are what kept the page from recovering.
+// The `/assets/` paths of the files that failed, newest first, for reports:
+// only the ones still broken, if any, since they kept the page from recovering.
 export function describeFailedPreloads() {
   const broken = getUnrepairedPreloads().reverse();
-  const paths = Array.from(
-    new Set([...broken, ...Array.from(failedPreloadUrls.keys()).reverse()])
+  const paths = (
+    broken.length ? broken : Array.from(failedPreloadUrls.keys()).reverse()
   )
     .map(extractLazyAssetPathname)
     .filter((path): path is string => !!path);
@@ -768,19 +768,19 @@ async function reloadAfterLazyImportFailure(
     if (manualTookOver()) return false;
     // still not downloading: a reload would not help. (A tap meanwhile landed on
     // the overlay, so it does not count as using the page.)
-    if (reason === 'connection' && getUnrepairedPreloads().length > 0) {
-      // another part of the page may have failed while these downloaded
-      await revalidateFailedLazyAssets();
-      if (manualTookOver()) return false;
-    }
-    if (
-      reason === 'connection' &&
-      (!revalidation?.attempted ||
-        revalidation.refreshed < revalidation.attempted ||
-        getUnrepairedPreloads().length > 0)
-    ) {
-      removeLazyImportReloadOverlay();
-      return false;
+    if (reason === 'connection') {
+      const allRefreshed =
+        !!revalidation?.attempted &&
+        revalidation.refreshed === revalidation.attempted;
+      if (allRefreshed && getUnrepairedPreloads().length > 0) {
+        // another part of the page failed while these downloaded
+        await revalidateFailedLazyAssets();
+        if (manualTookOver()) return false;
+      }
+      if (!allRefreshed || getUnrepairedPreloads().length > 0) {
+        removeLazyImportReloadOverlay();
+        return false;
+      }
     }
     // a game can also start while the files download; the budget is spent only
     // once nothing else can stop the reload

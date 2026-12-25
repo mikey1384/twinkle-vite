@@ -171,7 +171,7 @@ test('a file that fails while the others download is repaired before the reload'
   assert.equal(page.replaced.length, 1);
 });
 
-test('a report names the file that is still broken first', async () => {
+test('a report names only the file that is still broken', async () => {
   const page = installPage();
   const download = globalThis.fetch;
   (globalThis as any).fetch = async (url: string, init: RequestInit) =>
@@ -188,7 +188,12 @@ test('a report names the file that is still broken first', async () => {
     (error: any) => error.chunkUrl === SHARED
   );
   assert.deepEqual(page.replaced, []);
-  assert.match(helpers.describeFailedPreloads(), /^\/assets\/base-DTzaVxil\.js, /);
+  assert.equal(helpers.describeFailedPreloads(), '/assets/base-DTzaVxil.js');
+  assert.equal(
+    page.downloads.length,
+    2,
+    'files are not all tried a second time when one stays broken'
+  );
 });
 
 test('a file already downloaded again is not downloaded twice', async () => {
