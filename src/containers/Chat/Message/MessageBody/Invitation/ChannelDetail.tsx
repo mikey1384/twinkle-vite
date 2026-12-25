@@ -40,7 +40,10 @@ export default function ChannelDetail({
   const [userListModalShown, setUserListModalShown] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const more = Math.max(0, (allMemberIds?.length || 0) - 3);
-  const shownMembers = (members || []).slice(0, 3);
+  const shownNames = (members || [])
+    .slice(0, 3)
+    .map((member) => member?.username)
+    .filter(Boolean);
   const loadMoreButtonShown = nextMemberCursor === undefined
     ? (members?.length || 0) < (allMemberIds?.length || 0)
     : nextMemberCursor !== null;
@@ -52,6 +55,8 @@ export default function ChannelDetail({
     return `and ${more} more`;
   }, [more]);
 
+  if (!shownNames.length && !more) return null;
+
   return (
     <div
       className={css`
@@ -62,13 +67,14 @@ export default function ChannelDetail({
         overflow-wrap: anywhere;
       `}
     >
-      {membersLabel}: {shownMembers.map(({ username }) => username).join(', ')}
+      {membersLabel}: {shownNames.join(', ')}
       {more > 0 && (
         <>
           {' '}
           <button
             type="button"
             data-quote-own-click
+            aria-label={`${andMoreLabel} members`}
             className={css`
               padding: 0;
               border: 0;

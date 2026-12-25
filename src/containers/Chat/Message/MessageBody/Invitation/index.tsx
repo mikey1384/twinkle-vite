@@ -88,8 +88,9 @@ export default function Invitation({
   }, [invitationChannelId, invitePath, currentChannelId, messageId, userId]);
 
   const resolvedChannelId = invitationChannelId || loadedChannelId;
-  const invitationChannel = useChatContext(
-    (v) => v.state.channelsObj[resolvedChannelId]
+  // Id 0 holds the draft of a new DM, never the invited group.
+  const invitationChannel = useChatContext((v) =>
+    resolvedChannelId > 0 ? v.state.channelsObj[resolvedChannelId] : undefined
   );
 
   const alreadyJoined = useMemo(() => {
@@ -116,7 +117,8 @@ export default function Invitation({
     }
   }, [invitePath, onAcceptGroupInvitation]);
 
-  const sentByMe = userId === sender.id;
+  const sentByMe = Number(userId) === Number(sender.id);
+  const groupName = invitationChannel?.channelName || 'Chat group';
   const requestShown = requested && !alreadyJoined;
   const isStudio = Number(invitationChannel?.projectChannel?.buildId || 0) > 0;
   const kindLabel = isStudio ? 'Studio invitation' : 'Chat invitation';
@@ -133,7 +135,7 @@ export default function Invitation({
             overflow-wrap: anywhere;
           `}
         >
-          {invitationChannel?.channelName || 'Chat group'}
+          {groupName}
         </span>
       }
       chips={
@@ -156,6 +158,7 @@ export default function Invitation({
             variant="logoBlue"
             size={actionSize}
             icon="comments"
+            aria-label={`Open chat: ${groupName}`}
             onClick={() => navigate(`/chat/${invitePath}`)}
           >
             Open chat
@@ -168,6 +171,7 @@ export default function Invitation({
             shiny
             loading={accepting}
             disabled={accepting}
+            aria-label={`Accept invitation to ${groupName}`}
             onClick={handleAcceptGroupInvitation}
           >
             Accept
@@ -180,7 +184,11 @@ export default function Invitation({
           {askTeamSentCopy}
         </div>
       ) : sentByMe || alreadyJoined ? null : (
-        <div className={bodyClass}>{sender.username} invited you to join.</div>
+        <div className={bodyClass}>
+          {sender.username
+            ? `${sender.username} invited you to join.`
+            : 'You were invited to join.'}
+        </div>
       )}
       {invitationChannel?.channelName ? (
         <ChannelDetail
@@ -199,6 +207,7 @@ export default function Invitation({
             color: ${Color.rose()};
             font-size: 1.3rem;
             font-weight: 700;
+            overflow-wrap: anywhere;
           `}
         >
           {acceptError}
@@ -213,4 +222,5 @@ const bodyClass = css`
   font-size: 1.3rem;
   font-weight: 700;
   line-height: 1.45;
+  overflow-wrap: anywhere;
 `;
