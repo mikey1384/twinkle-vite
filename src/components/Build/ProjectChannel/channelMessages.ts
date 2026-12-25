@@ -1,5 +1,4 @@
 import { parseMessageSettings } from '~/containers/Chat/Message/MessageBody/messageSettings';
-import type { AskQueue } from './askQueue';
 import type { AskLumineTargetOptions, ProjectChannelMessage } from './types';
 
 type Suggestion = NonNullable<ProjectChannelMessage['branchSuggestion']>;
@@ -21,22 +20,6 @@ export function readTeamSuggestion(msg: Pick<NativeMessage, 'rootType' | 'settin
   if (msg.rootType !== 'buildTeamBranchSuggestion') return null;
   return parseMessageSettings(msg.settings).buildTeamBranchSuggestion as
     Suggestion | undefined;
-}
-
-// What the whole team sees on a suggestion. A reply seen in this chat is newer
-// than the card, and a failed one can be asked again.
-export function suggestionReplyState(
-  suggestion: Suggestion,
-  messageId: number,
-  askQueue?: Pick<AskQueue, 'replyStatus'>
-): Suggestion['lumineReply'] {
-  const live = askQueue?.replyStatus.get(messageId);
-  if (!live) return suggestion.lumineReply;
-  return live === 'building'
-    ? 'working'
-    : live === 'preview_ready'
-      ? 'answered'
-      : undefined;
 }
 
 // Native Chat and Studio can put the channel ID in different parts of

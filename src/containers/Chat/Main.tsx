@@ -435,23 +435,29 @@ export default function Main({
     if (!canHaveProjectChannel || !loadProjectChannelByChatId) {
       return;
     }
-    loadProjectChannelByChatId({
-      channelId: currentChannelIdForProject,
-      subchannelId: currentSubchannelIdForProject
-    })
-      .then((data: any) => {
-        if (cancelled) return;
-        if (data && data.link && data.build) {
-          setLinkedProjectChannel(data as ProjectChannelState);
-        } else {
-          setLinkedProjectChannel(null);
-        }
+    const load = (reconnecting: boolean) =>
+      loadProjectChannelByChatId({
+        channelId: currentChannelIdForProject,
+        subchannelId: currentSubchannelIdForProject
       })
-      .catch(() => {
-        if (!cancelled) setLinkedProjectChannel(null);
-      });
+        .then((data: any) => {
+          if (cancelled) return;
+          if (data && data.link && data.build) {
+            setLinkedProjectChannel(data as ProjectChannelState);
+          } else {
+            setLinkedProjectChannel(null);
+          }
+        })
+        .catch(() => {
+          if (!cancelled && !reconnecting) setLinkedProjectChannel(null);
+        });
+    void load(false);
+    // Replies that finished while this tab was offline sent no update here.
+    const reconnect = () => void load(true);
+    socket.on('connect', reconnect);
     return () => {
       cancelled = true;
+      socket.off('connect', reconnect);
     };
   }, [
     canHaveProjectChannel,

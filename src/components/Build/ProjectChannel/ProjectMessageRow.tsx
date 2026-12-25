@@ -334,7 +334,6 @@ export default function ProjectMessageRow({
             messageId={message.id}
             isFounder={isFounder}
             viewerUserId={viewerUserId}
-            askQueue={askQueue}
             batteryOffers={batteryOffers}
             asking={actionBusyId === `ask-${message.id}`}
             running={activeRunState === 'running'}

@@ -315,6 +315,7 @@ export function ProjectChannelChatProvider({
   const [dutySaving, setDutySaving] = useState(false);
   const [cliDutyBusy, setCliDutyBusy] = useState(false);
   const [actionBusyId, setActionBusyId] = useState('');
+  const askingRef = useRef(new Set<number>());
   const [actionError, setActionError] = useState('');
   const [cliGuideState, setCliGuideState] = useState<{
     open: boolean;
@@ -1139,6 +1140,9 @@ export function ProjectChannelChatProvider({
         messageId: number,
         target?: AskLumineTargetOptions
       ) => {
+        // A second tap can land before the button turns off.
+        if (askingRef.current.has(messageId)) return;
+        askingRef.current.add(messageId);
         setActionBusyId(`ask-${messageId}`);
         setActionError('');
         try {
@@ -1165,6 +1169,7 @@ export function ProjectChannelChatProvider({
               'Could not ask Lumine right now. Please try again.'
           );
         } finally {
+          askingRef.current.delete(messageId);
           setActionBusyId('');
         }
       },

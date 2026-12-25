@@ -323,7 +323,7 @@ export default function AskLumineSplitButton({
                   type="button"
                   role="menuitem"
                   className={menuItemClass}
-                  disabled={choice.disabled}
+                  disabled={busy || disabled || choice.disabled}
                   onClick={() => {
                     setMenuOpen(false);
                     onAskLumine(messageId, {
@@ -371,6 +371,7 @@ export default function AskLumineSplitButton({
               type="button"
               role="menuitem"
               className={menuItemClass}
+              disabled={busy || disabled}
               onClick={() => {
                 setMenuOpen(false);
                 onAskLumine(messageId, { targetRunner: 'builtin' });

@@ -2,8 +2,6 @@ import React from 'react';
 import { css } from '@emotion/css';
 import { useNavigate } from 'react-router-dom';
 import AskLumineSplitButton from './AskLumineSplitButton';
-import type { AskQueue } from './askQueue';
-import { suggestionReplyState } from './channelMessages';
 import { projectActionTouchTarget } from './styles';
 import type {
   AskLumineTargetOptions,
@@ -20,7 +18,6 @@ export default function TeamBranchSuggestion({
   messageId,
   isFounder,
   viewerUserId = 0,
-  askQueue,
   batteryOffers,
   asking = false,
   running = false,
@@ -31,7 +28,6 @@ export default function TeamBranchSuggestion({
   messageId: number;
   isFounder: boolean;
   viewerUserId?: number;
-  askQueue?: AskQueue;
   batteryOffers?: TeamBatteryOffersViewerPayload | null;
   asking?: boolean;
   running?: boolean;
@@ -43,9 +39,7 @@ export default function TeamBranchSuggestion({
   const isOpen = status === 'open';
   const canReview =
     isFounder && Number(viewerUserId) === Number(ownerUserId) && isOpen;
-  const reply = isOpen
-    ? suggestionReplyState(suggestion, messageId, askQueue)
-    : undefined;
+  const reply = isOpen ? suggestion.lumineReply : undefined;
   const note =
     reply === 'working'
       ? 'Lumine is replying in this chat.'
@@ -68,7 +62,8 @@ export default function TeamBranchSuggestion({
       {canReview && (
         <div className={actionsClass}>
           {onAskLumine && (
-            // Only built-in Lumine takes suggestions, so no helper list here.
+            // Only built-in Lumine takes suggestions, whatever the channel's
+            // default helper is, so there is no helper list here either.
             <AskLumineSplitButton
               messageId={messageId}
               batteryOffers={batteryOffers}
@@ -78,7 +73,9 @@ export default function TeamBranchSuggestion({
               requested={Boolean(reply)}
               disabled={running}
               testIdPrefix={testIdPrefix}
-              onAskLumine={onAskLumine}
+              onAskLumine={(id, target) =>
+                onAskLumine(id, { ...target, targetRunner: 'builtin' })
+              }
             />
           )}
           <button

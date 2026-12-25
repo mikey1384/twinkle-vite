@@ -205,11 +205,14 @@ export default function ProjectChannel({
   }>({ open: false, agentLabel: null });
   const studioBridgeRef = useRef(studioBridge);
   studioBridgeRef.current = studioBridge;
+  const askingRef = useRef(new Set<number>());
 
-  const refreshState = useCallback(async () => {
+  const refreshState = useCallback(async (quiet = false) => {
     if (!buildId && !channelId) return;
-    setLoading(true);
-    setError('');
+    if (!quiet) {
+      setLoading(true);
+      setError('');
+    }
     try {
       const data =
         surface === 'chat' && channelId
@@ -230,6 +233,7 @@ export default function ProjectChannel({
         setState(null);
       }
     } catch (err: any) {
+      if (quiet) return;
       setError(
         err?.response?.data?.error ||
           err?.message ||
@@ -240,6 +244,16 @@ export default function ProjectChannel({
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps -- stable context helpers
   }, [buildId, channelId, surface]);
+
+  // Replies that finished while this tab was offline sent no update here.
+  useEffect(() => {
+    if (!state?.link || !socket) return;
+    const reconnect = () => void refreshState(true);
+    socket.on('connect', reconnect);
+    return () => {
+      socket.off('connect', reconnect);
+    };
+  }, [refreshState, state?.link]);
 
   const activeBuildIdForReset = state?.build?.id || buildId || 0;
   const activeChannelIdForReset = state?.link?.channelId || channelId || 0;
@@ -741,7 +755,9 @@ export default function ProjectChannel({
     messageId: number,
     target?: AskLumineTargetOptions
   ) {
-    if (!state?.build.id) return;
+    // A second tap can land before the button turns off.
+    if (!state?.build.id || askingRef.current.has(messageId)) return;
+    askingRef.current.add(messageId);
     setActionBusyId(`ask-${messageId}`);
     setError('');
     try {
@@ -763,6 +779,7 @@ export default function ProjectChannel({
           'Could not ask Lumine on this message'
       );
     } finally {
+      askingRef.current.delete(messageId);
       setActionBusyId('');
     }
   }

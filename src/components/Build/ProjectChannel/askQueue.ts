@@ -47,18 +47,11 @@ export function resolveAskQueue(
   const active = messages.filter((message) => message.meta?.proposalStatus === 'building');
   const ids = new Set(active.map((message) => message.id));
   const agentId = active[0]?.meta?.cliMeta?.agentId;
-  // Newest reply per asked message, so everyone in the chat sees the same state.
-  const replyStatus = new Map<number, string>();
-  for (const { meta } of [...messages].sort((a, b) => a.id - b.id)) {
-    if (meta?.kind === 'lumine_reply' && meta.sourceMessageId)
-      replyStatus.set(meta.sourceMessageId, meta.proposalStatus);
-  }
   const sameAgent = agentId && active.every(({ meta }) =>
     meta?.origin === 'lumine_cli' && meta.cliMeta?.agentId === agentId
   ) && Array.from(live.keys()).every((id) => ids.has(id));
   return {
     agent: sameAgent ? duty?.agents.find((a) => a.isEnabled && a.id === agentId) : undefined,
-    replyStatus,
     sourceIds: new Set(active.map((m) => m.meta?.sourceMessageId)),
     count: new Set([...ids, ...live.keys()]).size
   };

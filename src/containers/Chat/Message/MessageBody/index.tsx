@@ -1358,7 +1358,6 @@ function MessageBody({
                 messageId={Number(messageId)}
                 isFounder={canManageMainSuggestion}
                 viewerUserId={myId}
-                askQueue={projectChannelChat?.askQueue}
                 batteryOffers={projectChannelChat?.state.batteryOffers}
                 asking={projectChannelChat?.actionBusyId === `ask-${messageId}`}
                 running={!!projectChannelChat?.hasActiveLumineRun}
