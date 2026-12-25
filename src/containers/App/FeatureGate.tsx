@@ -59,10 +59,13 @@ export default function FeatureGate({ children }: { children: React.ReactNode })
   const { pathname, state } = useLocation();
   const navigate = useNavigate();
   const lockedChapters = useKeyContext((v) => v.myState.lockedChapters);
-  const [refused, setRefused] = useState<{ title: string } | null>(null);
+  const [refused, setRefused] = useState<{ title: string; feature: string } | null>(null);
 
   useEffect(() => {
-    const onLocked = (event: Event) => setRefused({ title: String((event as CustomEvent).detail?.title || '') });
+    const onLocked = (event: Event) => {
+      const { title, feature } = (event as CustomEvent).detail || {};
+      setRefused({ title: String(title || ''), feature: String(feature || '') });
+    };
     window.addEventListener(FEATURE_LOCKED_EVENT, onLocked);
     return () => window.removeEventListener(FEATURE_LOCKED_EVENT, onLocked);
   }, []);
@@ -173,7 +176,7 @@ export default function FeatureGate({ children }: { children: React.ReactNode })
             </Button>
           }
         >
-          <p style={{ margin: 0, padding: '1rem 0', fontSize: '1.6rem', lineHeight: 1.6 }}>{why(refused.title)}</p>
+          <p style={{ margin: 0, padding: '1rem 0', fontSize: '1.6rem', lineHeight: 1.6 }}>{why(refused.title || lockedChapters?.[refused.feature])}</p>
         </Modal>
       )}
     </>
