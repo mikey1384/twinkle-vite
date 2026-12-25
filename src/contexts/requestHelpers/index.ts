@@ -119,6 +119,8 @@ registerMethods('build', [
   'movieRequest',
   'loadProjectChannel',
   'loadProjectChannelScreenshot',
+  'loadBuildReplyShow',
+  'loadLatestBuildReplyShow',
   'loadProjectChannelByChatId',
   'activateStudioProjectChannel',
   'requestBuildTeamChat',

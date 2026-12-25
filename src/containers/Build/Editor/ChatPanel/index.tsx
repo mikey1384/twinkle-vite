@@ -1,3 +1,4 @@
+import LatestReplyShow from './LatestReplyShow';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { css } from '@emotion/css';
 import SegmentedToggle from '~/components/Buttons/SegmentedToggle';
@@ -618,6 +619,17 @@ export default function ChatPanel({
     !draftMessage.trim() &&
     Boolean(normalizedFollowUpQuestion) &&
     Boolean(normalizedFollowUpSuggestedMessage);
+  const replyShow =
+    isOwner && buildId && runMode === 'user' && !generating ? (
+      <LatestReplyShow
+        buildId={buildId}
+        latestUserMessageId={messages.reduce(
+          (latest, { id, role }) => (role === 'user' && id > latest ? id : latest),
+          0
+        )}
+        onSend={onSendMessage}
+      />
+    ) : null;
   const [manualSecretBuild, setManualSecretBuild] = useState<number | null>(null);
   const [dismissedSecretRequest, setDismissedSecretRequest] = useState('');
   const secretRequest = useMemo(
@@ -1250,10 +1262,11 @@ export default function ChatPanel({
                 }
                 onThumbnailNudgeSelect={onThumbnailNudgeSelect}
                 roadmapCard={
-                  updateNoteCard ? (
+                  updateNoteCard || replyShow ? (
                     <>
                       {roadmap.transcriptNode}
                       {updateNoteCard}
+                      {replyShow}
                     </>
                   ) : (
                     roadmap.transcriptNode

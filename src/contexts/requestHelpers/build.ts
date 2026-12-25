@@ -1,3 +1,4 @@
+import { readReplyShow } from '~/helpers/replyShow';
 import type { PlayerFrameTarget, PlayerWorld } from '~/contexts/Chat/worldFrame';
 import type { TeamJoinPolicy } from '~/helpers/buildProjectHelpers';
 import { assertNoBuildSecret } from '~/helpers/buildSecretScan';
@@ -9622,6 +9623,29 @@ export default function buildRequestHelpers({
       } catch (error) {
         return handleError(error);
       }
+    },
+
+    async loadLatestBuildReplyShow(
+      buildId: number
+    ): Promise<{ showId: number; messageId: number } | null> {
+      const { data } = await request.get(
+        `${URL}/build/${buildId}/reply-show/latest`,
+        auth()
+      );
+      return data?.latest || null;
+    },
+    async loadBuildReplyShow({
+      buildId,
+      showId
+    }: {
+      buildId: number;
+      showId: number;
+    }) {
+      const { data } = await request.get(
+        `${URL}/build/${buildId}/reply-show/${showId}`,
+        auth()
+      );
+      return readReplyShow(data?.show);
     },
 
     async loadProjectChannelScreenshot({

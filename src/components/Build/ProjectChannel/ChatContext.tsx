@@ -154,6 +154,7 @@ export interface ProjectChannelChatContextValue {
   onInspectPreview: (artifactVersionId: number) => void;
   onInspectDiff: (messageId: number, paths: string[]) => void;
   onToggleVote: (messageId: number, voteKind: ProjectChannelVoteKind) => void;
+  onReply: (text: string, targetMessageId: number) => Promise<void>;
 }
 
 const ProjectChannelChatContext =
@@ -1132,6 +1133,7 @@ export function ProjectChannelChatProvider({
       onOpenStudio: () => navigate(`/build/${activeTargetBuildId}`),
       onWatchLumineCode: handleWatchLumineCode,
       onOpenInPlacePreview: handleOpenInPlacePreview,
+      onReply: handleSendInPlaceMessage,
       onUnlink:
         normalizedSubchannelId === 0 && state.permissions.canManageLink
           ? handleUnlink
@@ -1342,6 +1344,7 @@ export function ProjectChannelChatProvider({
     handleVoteShareholderAsk,
     handleDecideShareholderAsk,
     handleOpenInPlacePreview,
+    handleSendInPlaceMessage,
     handleRemoveCliAgent,
     handleSetDefaultRunner,
     handleUnlink,

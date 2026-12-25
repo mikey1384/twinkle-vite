@@ -1245,6 +1245,7 @@ function MessageBody({
                   actionBusyId={projectChannelChat?.actionBusyId || ''}
                   onApproveProposal={projectChannelChat?.onApproveProposal}
                   onDismissProposal={projectChannelChat?.onDismissProposal}
+                  onReply={projectChannelChat?.onReply}
                   onFallbackCliTask={
                     projectChannelChat?.state?.permissions?.isFounder &&
                     projectChannelChat.askQueue.count === 1

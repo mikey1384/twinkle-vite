@@ -36,6 +36,7 @@ export type ProjectChannelVoteKind =
 
 export interface ProjectChannelDiffSummary {
   hasScreenshot?: boolean;
+  showId?: number;
   filesChanged: number;
   addedLines: number;
   removedLines: number;

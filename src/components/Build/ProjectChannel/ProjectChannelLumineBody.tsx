@@ -1,6 +1,7 @@
 import React from 'react';
 import { css } from '@emotion/css';
 import { getTactileActionClass } from '~/components/ContentActions';
+import ReplyShow from '../ReplyShow';
 import ProjectChannelScreenshot from './ProjectChannelScreenshot';
 import Icon from '~/components/Icon';
 import RichText from '~/components/Texts/RichText';
@@ -72,7 +73,8 @@ export default function ProjectChannelLumineBody({
   onHandToCli,
   onInspectPreview,
   onInspectDiff,
-  onToggleVote
+  onToggleVote,
+  onReply
 }: {
   surface?: 'chat' | 'studio';
   messageId: number;
@@ -95,6 +97,7 @@ export default function ProjectChannelLumineBody({
   onInspectPreview?: (artifactVersionId: number) => void;
   onInspectDiff?: (messageId: number, paths: string[]) => void;
   onToggleVote?: (messageId: number, voteKind: ProjectChannelVoteKind) => void;
+  onReply?: (text: string, targetMessageId: number) => Promise<void>;
 }) {
   const meta = projectMessage?.meta || null;
   const isViaLumineCli = meta?.origin === 'lumine_cli';
@@ -315,6 +318,15 @@ export default function ProjectChannelLumineBody({
           buildId={buildId}
           messageId={messageId}
           artifactVersionId={meta.artifactVersionId}
+        />
+      ) : null}
+      {!isBuilding && buildId && diff?.showId ? (
+        <ReplyShow
+          key={diff.showId}
+          buildId={buildId}
+          showId={diff.showId}
+          canChoose={isFounder}
+          onSend={onReply ? (text) => onReply(text, messageId) : undefined}
         />
       ) : null}
       {hasPreview || (diff && diff.filesChanged > 0) ? (
