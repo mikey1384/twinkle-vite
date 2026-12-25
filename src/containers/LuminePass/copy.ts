@@ -9,8 +9,8 @@
 // - Korean parent copy uses 트윈클닷컴 for the community and the official academy
 //   name 트윈클 어학원 (no other academy name, ever).
 // - The trial collects no card and never auto-charges.
-// - The plan is "Twinkle Family Membership" on every screen. The legal footer,
-//   the Arena exclusion and the seller's emails still say Lumine: legal text.
+// - The plan is "Twinkle Family Membership" everywhere, legal text and
+//   emails included (Mikey, 2026-12-25). The seller, Stage5 Tools LLC, stays named.
 // - The consent / withdrawal checkbox texts are legal records sent to the server
 //   verbatim (Korean Civil Act Art. 5, PIPA cross-border notice, E-Commerce Act
 //   Art. 17). Change them only with a deliberate legal review.
@@ -263,7 +263,7 @@ export const PASS_COPY = {
     foundingFull: '첫 50가정 마감',
     arenaExclusionTitle: '아레나 시험 대비는 포함되지 않습니다',
     arenaExclusionBody:
-      'Lumine 가족 멤버십은 창작 스튜디오, 부모님 홈, 주간 소식, 앱 호스팅을 제공하는 소프트웨어 구독입니다. 입시·공인시험 대비(아레나: IELTS/SAT/SSAT 등)와 어학원 정규 수업은 유료 멤버십에 포함되지 않으며, 아레나는 판매하지 않습니다.',
+      '트윈클닷컴 가족 멤버십은 창작 스튜디오, 부모님 홈, 주간 소식, 앱 호스팅을 제공하는 소프트웨어 구독입니다. 입시·공인시험 대비(아레나: IELTS/SAT/SSAT 등)와 어학원 정규 수업은 유료 멤버십에 포함되지 않으며, 아레나는 판매하지 않습니다.',
     trialEyebrow: '시작하기',
     trialBoxTitle: '카드 없이 14일 무료 체험 시작하기',
     trialBoxUnavailableTitle: '무료 체험 안내',
@@ -373,7 +373,7 @@ export const PASS_COPY = {
     footerSeller:
       '판매자: Stage5 Tools LLC · 대표 Jong Uk Lee · 30 N Gould St, Sheridan, WY 82801, USA · 문의 support@twinkle.network',
     footerLegal:
-      'Lumine 가족 멤버십(Lumine Builder Pass)은 Stage5 Tools LLC가 독립적으로 제공하는 AI 창작 소프트웨어 구독이며, 트윈클 어학원 및 아레나 시험 대비와는 법적·상업적으로 분리되어 있습니다. 만 19세 미만은 법정대리인 동의가 필요하며(민법 제5조), 유료 결제 후 7일 이내 청약철회가 가능합니다(미사용 시, 도메인 등록 실비 제외 · 전자상거래법 제17조). Lumine의 결과물은 AI 보조 소프트웨어로 생성됩니다(AI 기본법 안내).'
+      '트윈클닷컴 가족 멤버십은 Stage5 Tools LLC가 판매하고 운영하는 AI 창작 소프트웨어입니다. 트윈클 어학원 및 아레나 시험 대비와는 법적·상업적으로 분리되어 있습니다. 만 19세 미만은 법정대리인 동의가 필요하며(민법 제5조), 유료 결제 후 7일 이내 청약철회가 가능합니다(미사용 시, 도메인 등록 실비 제외 · 전자상거래법 제17조). Lumine의 결과물은 AI 보조 소프트웨어로 생성됩니다(AI 기본법 안내).'
   },
   en: {
     brand: 'Twinkle Family Membership',
@@ -594,7 +594,7 @@ export const PASS_COPY = {
     foundingFull: 'First 50 families: full',
     arenaExclusionTitle: 'Arena exam prep is not included',
     arenaExclusionBody:
-      'The Lumine Family Membership is a software subscription: creation studio, Parent Home, Weekly Notes, and app hosting. Exam prep (Arena: IELTS/SAT/SSAT) and academy classes are not part of it, and Arena is never sold.',
+      'The Twinkle Family Membership is a software subscription: creation studio, Parent Home, Weekly Notes, and app hosting. Exam prep (Arena: IELTS/SAT/SSAT) and academy classes are not part of it, and Arena is never sold.',
     trialEyebrow: 'Get started',
     trialBoxTitle: 'Start your 14-day free trial — no card',
     trialBoxUnavailableTitle: 'Free trial',
@@ -706,6 +706,6 @@ export const PASS_COPY = {
     footerSeller:
       'Seller: Stage5 Tools LLC · Rep: Jong Uk Lee · 30 N Gould St, Sheridan, WY 82801, USA · support@twinkle.network',
     footerLegal:
-      'The Lumine Family Membership (Lumine Builder Pass) is independent AI creator software operated by Stage5 Tools LLC and is legally & commercially separate from Twinkle English Academy and Arena exam prep. Users under 19 require guardian consent (Korean Civil Act Art. 5). Full 7-day withdrawal refunds apply for unused subscriptions (excluding registered domain fees, per Korean E-Commerce Act Art. 17). Lumine outputs are AI-assisted software (MSIT AI disclosure).'
+      'The Twinkle Family Membership is AI creator software sold and run by Stage5 Tools LLC. It is legally & commercially separate from Twinkle English Academy and Arena exam prep. Users under 19 require guardian consent (Korean Civil Act Art. 5). Full 7-day withdrawal refunds apply for unused subscriptions (excluding registered domain fees, per Korean E-Commerce Act Art. 17). Lumine outputs are AI-assisted software (MSIT AI disclosure).'
   }
 } as const;
