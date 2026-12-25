@@ -75,7 +75,7 @@ export default function Body({
           }
           @media (max-width: ${mobileMaxWidth}) {
             width: 100vw;
-            touch-action: pan-y;
+            touch-action: pan-x pan-y;
           }
         `)}
       >
