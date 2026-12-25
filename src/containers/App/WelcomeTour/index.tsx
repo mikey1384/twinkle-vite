@@ -736,8 +736,9 @@ function Spotlight({
         scrolledTo = el;
         const box = el.getBoundingClientRect();
         // a phone on its side has room for it only above the panel
-        const isTight = !panel && window.innerHeight <= 520;
+        const isTight = !panel && window.innerHeight <= 520 && window.innerWidth <= 768;
         if (box.top < 0 || box.top > window.innerHeight * (isTight ? 0.2 : 0.55)) {
+          if (isTight) el.style.scrollMarginTop = '2.4rem';
           el.scrollIntoView({ block: isTight ? 'start' : 'center', behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
         }
       }
