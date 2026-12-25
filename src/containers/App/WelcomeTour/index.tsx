@@ -1,5 +1,5 @@
 import { trackEvent } from '~/helpers/analytics';
-import React, { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import ErrorBoundary from '~/components/ErrorBoundary';
 import { useAppContext, useKeyContext } from '~/contexts';
@@ -81,6 +81,7 @@ export default function WelcomeTourHost() {
   const passedStop = useRef(0);
   // they did what the topic tour shows (not just Next and Finish)
   const [topicDone, setTopicDone] = useState(false);
+  const [pointedAt, setPointedAt] = useState<PointedAt | null>(null);
   const [stops, setStops] = useState<WelcomeTourStop[]>([]);
   const [index, setIndex] = useState(0);
   // stops this run has shown (only these get a tick, also at the end)
@@ -339,7 +340,7 @@ export default function WelcomeTourHost() {
       ) : null}
       {mode === 'tour' && !blocked && stop ? (
         <>
-          <Spotlight target={stop.target} guide={guide} active={!finishing} follow={!!topic} pathname={location.pathname} />
+          <Spotlight target={stop.target} guide={guide} active={!finishing} follow={!!topic} pathname={location.pathname} onPoint={stop.panel ? setPointedAt : undefined} />
           <TourPanel
             guide={guide}
             stops={stops}
@@ -349,6 +350,8 @@ export default function WelcomeTourHost() {
             replay={replay}
             data={topic ? topicTourData(data, topic, topicDone) : data}
             finishing={finishing}
+            isTopic={!!topic}
+            pointedAt={finishing ? null : pointedAt}
             making={making}
             makeError={makeError}
             lumine={lumineStopFor(data, projectHint)}
@@ -665,12 +668,19 @@ function prefersReducedMotion() {
 // A ring around the stop's feature, with the rest of the page dimmed. Waits a
 // moment for the page to draw the element; no ring if it never appears. With
 // reduced motion the page jumps to it instead of scrolling (review 11-26 #9).
+interface PointedAt {
+  box: DOMRect;
+  // a question the page asks on the way to the stop
+  isQuestion: boolean;
+}
+
 function Spotlight({
   target,
   guide,
   active,
   follow,
-  pathname
+  pathname,
+  onPoint
 }: {
   target: string;
   guide: WelcomeTourGuide;
@@ -678,9 +688,19 @@ function Spotlight({
   // the target can go and come back (a word's monster): keep looking
   follow: boolean;
   pathname: string;
+  // where it points now, for the panel to stay clear of
+  onPoint?: (at: PointedAt | null) => void;
 }) {
   const [rect, setRect] = useState<DOMRect | null>(null);
-  useEffect(() => {
+  const [isQuestion, setIsQuestion] = useState(false);
+  // before painting, so the panel never shows in its old place first
+  useLayoutEffect(() => {
+    onPoint?.(rect && { box: rect, isQuestion });
+    // the numbers, not the object: it is measured four times a second
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [onPoint, rect?.left, rect?.top, rect?.width, rect?.height, isQuestion]);
+  useLayoutEffect(() => () => onPoint?.(null), [onPoint]);
+  useLayoutEffect(() => {
     setRect(null);
     if (!active) return;
     // scroll once to each element: a new word brings a new button
@@ -688,8 +708,14 @@ function Spotlight({
     let frames = 0;
     let found = false;
     const measure = () => {
-      const el = document.querySelector<HTMLElement>(`[data-welcome-tour="${target}"]`);
-      if (!el || el.offsetParent === null) {
+      // or a question the page asks on the way there (-also)
+      const pressed = [
+        ...document.querySelectorAll<HTMLElement>(`[data-welcome-tour="${target}"], [data-welcome-tour-also="${target}"]`)
+      ].find((item) => item.offsetParent !== null && getComputedStyle(item).visibility !== 'hidden');
+      setIsQuestion(!!pressed?.dataset.welcomeTourAlso);
+      // lit together with what it belongs to (a monster and its button)
+      const el = pressed?.closest<HTMLElement>('[data-welcome-tour-frame]') || pressed;
+      if (!el) {
         setRect(null);
         return;
       }
@@ -714,17 +740,26 @@ function Spotlight({
       }
       setRect(new DOMRect(box.left - 6, top - 6, box.width + 12, bottom - top + 12));
     };
+    measure();
     const timer = window.setInterval(() => {
       frames += 1;
       measure();
       // the page may still be loading: stop only once it has been pointed at
       if (found && !follow && frames > 40) window.clearInterval(timer);
     }, 250);
-    const onMove = () => measure();
+    // once a frame, however many scroll events come
+    let frame = 0;
+    const onMove = () => {
+      frame ||= window.requestAnimationFrame(() => {
+        frame = 0;
+        measure();
+      });
+    };
     window.addEventListener('resize', onMove);
     window.addEventListener('scroll', onMove, true);
     return () => {
       window.clearInterval(timer);
+      window.cancelAnimationFrame(frame);
       window.removeEventListener('resize', onMove);
       window.removeEventListener('scroll', onMove, true);
     };
@@ -734,6 +769,7 @@ function Spotlight({
     <div
       className={spotlightClass}
       data-welcome-spotlight=""
+      data-topic={follow ? 'true' : undefined}
       style={
         {
           '--guide': GUIDE_COLOR[guide],

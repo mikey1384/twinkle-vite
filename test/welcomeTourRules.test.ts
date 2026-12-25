@@ -10,6 +10,7 @@ import {
   stopMarks,
   topicTourData,
   topicTourIndex,
+  tourPanelPlace,
   welcomeBannerReady,
   welcomeGreetingLine,
   isBuildEditorPath,
@@ -299,4 +300,16 @@ test('a topic tour moves on with what the member does, and its questions are not
   assert.equal(shown.tour.greeting.finishTitle, 'Done!');
   assert.equal(topicTourData(data, topic, false).tour.greeting.finishTitle, 'That’s the tour!');
   assert.equal(data.free.talk, 'free');
+});
+
+test('the tour panel leaves what it points at, and slims over a question when moving would not uncover it', () => {
+  const box = (left: number, top: number, right: number, bottom: number) => ({ left, top, right, bottom });
+  const usual = box(24, 60, 464, 321);
+  const other = box(24, 516, 464, 776);
+  assert.equal(tourPanelPlace(box(190, 145, 710, 433), usual, other, true), 'other');
+  assert.equal(tourPanelPlace(box(600, 189, 868, 253), usual, other, false), 'usual');
+  // a phone on its side: neither place is clear
+  const sideways = [box(162, 60, 578, 317), box(8, 8, 732, 194), box(8, 172, 732, 367)] as const;
+  assert.equal(tourPanelPlace(...sideways, false), 'usual');
+  assert.equal(tourPanelPlace(...sideways, true), 'slim');
 });

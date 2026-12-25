@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import Icon from '~/components/Icon';
 import { GUIDE_PICTURE } from './Greeter';
 import MakeChoice from './MakeChoice';
@@ -6,6 +6,7 @@ import { TourApps, TourArenaExams } from './StopExtras';
 import {
   clampWelcomeStopIndex,
   lumineStopFor,
+  tourPanelPlace,
   type StopMark,
   type WelcomeTourData,
   type WelcomeTourGuide,
@@ -53,6 +54,8 @@ export default function TourPanel({
   replay,
   data,
   finishing,
+  isTopic,
+  pointedAt,
   making,
   makeError,
   onJump,
@@ -76,6 +79,9 @@ export default function TourPanel({
   replay: boolean;
   data: WelcomeTourData;
   finishing: boolean;
+  isTopic: boolean;
+  // the spotlight's box: the panel stays clear of it
+  pointedAt: { box: DOMRect; isQuestion: boolean } | null;
   making: boolean;
   makeError: string;
   // stops this run has shown (only these are ticked at the end)
@@ -104,6 +110,12 @@ export default function TourPanel({
   const [typed, setTyped] = useState(0);
   const [makeOpen, setMakeOpen] = useState(false);
   const stripRef = useRef<HTMLDivElement | null>(null);
+  const dockRef = useRef<HTMLDivElement | null>(null);
+  const [place, setPlace] = useState<ReturnType<typeof tourPanelPlace>>('usual');
+  const [windowSize, setWindowSize] = useState('');
+  const lineDone = typed >= line.length;
+  const usualPlace = stop?.panel;
+  const otherPlace = usualPlace === 'top-left' ? 'bottom-left' : usualPlace ? 'bottom' : undefined;
   const headingRef = useRef<HTMLHeadingElement | null>(null);
   const reduceMotion =
     typeof window !== 'undefined' &&
@@ -129,6 +141,31 @@ export default function TourPanel({
     return () => window.clearInterval(timer);
   }, [line, reduceMotion]);
 
+  useEffect(() => {
+    if (!usualPlace) return;
+    const onResize = () => setWindowSize(`${window.innerWidth}x${window.innerHeight}`);
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, [usualPlace]);
+
+  // Try both places before anything is painted: the styles own where they are.
+  useLayoutEffect(() => {
+    const dock = dockRef.current;
+    if (!dock || !usualPlace || !otherPlace || !pointedAt) return setPlace('usual');
+    const shown = dock.getAttribute('data-panel') || '';
+    const slim = dock.hasAttribute('data-slim');
+    dock.removeAttribute('data-slim');
+    const boxAt = (panel: string) => {
+      dock.setAttribute('data-panel', panel);
+      return dock.getBoundingClientRect();
+    };
+    const next = tourPanelPlace(pointedAt.box, boxAt(usualPlace), boxAt(otherPlace), pointedAt.isQuestion);
+    dock.setAttribute('data-panel', shown);
+    if (slim) dock.setAttribute('data-slim', 'true');
+    setPlace(next);
+    // again whenever the panel itself may have grown or moved
+  }, [pointedAt, usualPlace, otherPlace, besideDock, makeOpen, lineDone, windowSize]);
+
   // keep the current stop in view in the strip
   useEffect(() => {
     const chip = stripRef.current?.querySelector<HTMLElement>('[data-mark="current"]');
@@ -149,7 +186,15 @@ export default function TourPanel({
   const typing = typed < line.length;
   const isLast = safeIndex === stops.length - 1;
   return (
-    <div className={tourDockClass} data-welcome-tour-panel="" data-beside-dock={besideDock ? 'true' : undefined} data-panel={stop.panel}>
+    <div
+      ref={dockRef}
+      className={tourDockClass}
+      data-welcome-tour-panel=""
+      data-topic={isTopic ? 'true' : undefined}
+      data-beside-dock={besideDock ? 'true' : undefined}
+      data-panel={place === 'other' ? otherPlace : usualPlace}
+      data-slim={place === 'slim' ? 'true' : undefined}
+    >
       <div
         className={tourPanelClass}
         role="dialog"

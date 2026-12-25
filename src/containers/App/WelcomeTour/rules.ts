@@ -219,6 +219,27 @@ export function topicTourIndex(stops: WelcomeTourStop[], index: number, showing:
   return index;
 }
 
+export interface TourBox {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+}
+
+const coveredArea = (a: TourBox, b: TourBox) =>
+  Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)) *
+  Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
+
+// The panel never sits on what it points at: it goes to its other place when
+// that uncovers it. Where neither place is clear (a phone on its side) it
+// stays, but over a question the page asks it is only a slim bar.
+export function tourPanelPlace(target: TourBox, usual: TourBox, other: TourBox, isQuestion: boolean) {
+  const covered = coveredArea(target, usual);
+  if (!covered) return 'usual';
+  if (coveredArea(target, other) < covered / 4) return 'other';
+  return isQuestion ? 'slim' : 'usual';
+}
+
 // The tour data as the panel reads it during a topic tour: its own ending,
 // (its title only once they did the thing), and questions to the guide on the member's Energy (only the welcome tour's
 // are free).

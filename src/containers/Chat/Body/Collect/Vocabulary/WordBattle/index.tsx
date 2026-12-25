@@ -318,6 +318,8 @@ export default function WordBattleGate({
       <div
         // the tour moves on only to a monster that can be battled
         data-welcome-tour={!state || failed || unavailable || pastLimit ? undefined : 'word-monster'}
+        // and lights the monster with its button
+        data-welcome-tour-frame=""
         className={cx(gateCls, skippable && gateSkippableCls)}
         // Hidden (space kept) until the first state says asleep or awake, so
         // an awake monster never flashes its sleeping frame first.
