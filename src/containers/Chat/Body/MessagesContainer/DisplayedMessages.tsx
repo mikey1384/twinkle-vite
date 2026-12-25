@@ -410,7 +410,15 @@ export default function DisplayedMessages({
   }, [MessagesRef]);
   useLayoutEffect(() => {
     followerRef.current?.reset();
-  }, [appliedTopicId, isSearchActive, isSearching, pageLoading, selectedTab]);
+  }, [
+    appliedTopicId,
+    isSearchActive,
+    isSearching,
+    pageLoading,
+    selectedChannelId,
+    selectedTab,
+    subchannel?.id
+  ]);
   const newestLoaded = !pins?.history && !loadMoreShownAtBottom;
   useLayoutEffect(() => {
     followerRef.current?.setLive(newestLoaded);

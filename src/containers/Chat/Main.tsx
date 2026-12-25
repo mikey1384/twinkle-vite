@@ -451,7 +451,7 @@ export default function Main({
     let shownTurn = 0;
     const live = new Map<number, number>();
     const noteLive = (payload: any) => noteLiveUpdate(live, payload, lastTurn);
-    const load = async (reconnecting: boolean) => {
+    const load = async (reconnecting: boolean, retriesLeft = 2) => {
       const turn = ++lastTurn;
       const target = {
         channelId: currentChannelIdForProject,
@@ -462,6 +462,19 @@ export default function Main({
       try {
         const data = await loadProjectChannelByChatId(target);
         if (data?.link && data.build) next = data;
+        if (cancelled || turn < shownTurn) return;
+        // This replaces what the socket already showed, so an answer that was
+        // overtaken on its way is asked for again.
+        if (
+          reconnecting &&
+          retriesLeft > 0 &&
+          next?.messages.some((message) => isNewerLive(live, message.id, turn))
+        ) {
+          void load(true, retriesLeft - 1);
+          return;
+        }
+        shownTurn = turn;
+        setLinkedProjectChannel(next);
         cards.push(...(next?.messages || []));
         // Suggested changes are only in Main.
         const beforeMessageId =
@@ -480,16 +493,14 @@ export default function Main({
           cards.push(...(older?.messages || []));
         }
       } catch {
-        if (reconnecting) return;
+        return;
       }
       // An older answer that comes back late must not undo a newer one.
       if (cancelled || turn < shownTurn) return;
-      shownTurn = turn;
       suggestionCardUpdates(
         target.channelId,
         cards.filter((card) => !isNewerLive(live, card.id, turn))
       ).forEach(onUpdateMessageSettings);
-      setLinkedProjectChannel(next);
     };
     socket.on('project_channel_message_updated', noteLive);
     void load(false);
