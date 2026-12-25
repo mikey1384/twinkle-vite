@@ -193,7 +193,7 @@ export default function KarmaStep({
   if (chapter.key === 'lift') {
     return (
       <>
-        <GuideLine>Real members made these. Find one that deserves more readers, recommend it and say why.</GuideLine>
+        <GuideLine>Real members made these. Find one that deserves more readers, press its heart to recommend it, and say why.</GuideLine>
         <Tasks
           tasks={tasks}
           onGo={() => picksRef.current?.scrollIntoView({ block: 'start', behavior: 'smooth' })}
