@@ -388,6 +388,7 @@ export interface ProjectChannelMessage {
       ownerUserId?: number | null;
       ownerUsername?: string | null;
       taskStatus?: string | null;
+      addedToTaskId?: number | null;
       draftOnly?: boolean;
       permittedOutput?: 'reply_only' | 'branch_draft' | 'main_draft' | 'main_publish';
       shareholderAskRequestId?: number | null;

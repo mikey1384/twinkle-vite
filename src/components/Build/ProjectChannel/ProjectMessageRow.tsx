@@ -146,6 +146,9 @@ export default function ProjectMessageRow({
   const upvoteActive = message.votes.viewerVotes.includes('upvote_idea');
   const isChatSurface = surface === 'chat';
 
+  // The sender's own message carries the "Added" mark instead.
+  if (meta?.cliMeta?.addedToTaskId) return null;
+
   if (isLumineCard) {
     const canShowStudioReply = Boolean(!isBuilding && onReply);
     return (

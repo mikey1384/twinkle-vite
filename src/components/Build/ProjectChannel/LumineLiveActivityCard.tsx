@@ -175,6 +175,12 @@ const phaseArrowClass = css`
   }
 `;
 
+const cardNoteClass = css`
+  font-size: 1.16rem;
+  line-height: 1.4;
+  color: var(--chat-muted-text, #64748b);
+`;
+
 const stepListClass = css`
   display: flex;
   flex-direction: column;
@@ -262,11 +268,13 @@ const liveReplyChatOverrideClass = css`
 export default function LumineLiveActivityCard({
   liveRun,
   surface = 'studio',
-  messageId
+  messageId,
+  note = ''
 }: {
   liveRun?: ProjectChannelLiveRunState | null;
   surface?: 'chat' | 'studio';
   messageId: number;
+  note?: string;
 }) {
   const thoughtScrollRef = useRef<HTMLDivElement | null>(null);
   const thoughtContent = String(liveRun?.thoughtContent || '');
@@ -326,6 +334,11 @@ export default function LumineLiveActivityCard({
             </span>
           ) : null}
         </div>
+        {note ? (
+          <span className={cardNoteClass} data-testid={`pc-lumine-note-${messageId}`}>
+            {note}
+          </span>
+        ) : null}
         {hasThought ? (
           <button
             type="button"

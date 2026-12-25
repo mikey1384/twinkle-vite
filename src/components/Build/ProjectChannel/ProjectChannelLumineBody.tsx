@@ -167,8 +167,10 @@ export default function ProjectChannelLumineBody({
             liveRun={liveRun || projectMessage?.liveRun}
             surface={surface}
             messageId={messageId}
+            note={
+              meta?.cliMeta?.draftOnly ? 'Replies and draft changes only' : ''
+            }
           />
-          {meta?.cliMeta?.draftOnly && <div>Replies and draft changes only</div>}
           {showBuildingActions ? (
             <div className={voteRowClass}>
               {showWatchLumineCode && onWatchLumineCode ? (

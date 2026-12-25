@@ -283,6 +283,9 @@ function Message({
 
   if (loadFailed) {
     renderedContent = null;
+  } else if (projectChannelMsg?.meta?.cliMeta?.addedToTaskId) {
+    // The sender's own message carries the "Added" mark instead.
+    renderedContent = <div ref={ComponentRef} />;
   } else if (rootType === 'landTrade' && rootId && (message.isNotification || isNotification) && currentChannel?.twoPeople) {
     renderedContent = (
       <div ref={ComponentRef}>

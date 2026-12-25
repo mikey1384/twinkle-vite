@@ -123,6 +123,15 @@ const defaultTagClass = css`
   flex-shrink: 0;
 `;
 
+const addedToRequestClass = css`
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 1.3rem;
+  font-weight: 700;
+  color: #15803d;
+`;
+
 export default function AskLumineSplitButton({
   messageId,
   cliDuty,
@@ -251,6 +260,18 @@ export default function AskLumineSplitButton({
   const showsSplit = hasSplit && !queueAgent && !requested;
   // Nothing in the menu can be picked now, and it would come back by itself.
   if (menuOpen && (!showsSplit || busy || disabled)) setMenuOpen(false);
+
+  if (askQueue?.addedIds?.has(messageId)) {
+    return (
+      <span
+        className={addedToRequestClass}
+        data-testid={`${testIdPrefix}-added-${messageId}`}
+      >
+        <Icon icon="check" />
+        Added to the current request
+      </span>
+    );
+  }
 
   if (!showsSplit) {
     return (

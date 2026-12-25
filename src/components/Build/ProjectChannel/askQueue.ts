@@ -46,6 +46,7 @@ export function resolveAskQueue(
 ) {
   const active = messages.filter((message) => message.meta?.proposalStatus === 'building');
   const ids = new Set(active.map((message) => message.id));
+  const added = messages.filter(({ meta }) => meta?.cliMeta?.addedToTaskId);
   const agentId = active[0]?.meta?.cliMeta?.agentId;
   const sameAgent = agentId && active.every(({ meta }) =>
     meta?.origin === 'lumine_cli' && meta.cliMeta?.agentId === agentId
@@ -53,6 +54,8 @@ export function resolveAskQueue(
   return {
     agent: sameAgent ? duty?.agents.find((a) => a.isEnabled && a.id === agentId) : undefined,
     sourceIds: new Set(active.map((m) => m.meta?.sourceMessageId)),
+    // Messages the working agent took in; their own replies are not shown.
+    addedIds: new Set(added.map((m) => m.meta?.sourceMessageId)),
     count: new Set([...ids, ...live.keys()]).size
   };
 }
