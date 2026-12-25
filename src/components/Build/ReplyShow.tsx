@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { css } from '@emotion/css';
 import ConceptLabFrame from '~/components/ConceptLab/ConceptLabFrame';
 import { mobileMaxWidth } from '~/constants/css';
@@ -24,6 +24,11 @@ export default function ReplyShow({
   onSend?: (message: string) => Promise<unknown> | void;
 }) {
   const load = useAppContext((v) => v.requestHelpers.loadBuildReplyShow);
+  const record = useAppContext(
+    (v) => v.requestHelpers.recordBuildReplyShowEvent
+  );
+  const sectionRef = useRef<HTMLElement | null>(null);
+  const reportedRef = useRef(new Set<string>());
   const [show, setShow] = useState<ReplyShowData | null>(null);
   const [chosen, setChosen] = useState<number | null>(null);
   const [sending, setSending] = useState(false);
@@ -35,9 +40,12 @@ export default function ReplyShow({
     setShow(null);
     setChosen(null);
     setLive('');
+    reportedRef.current.clear();
     load({ buildId, showId })
       .then((result: ReplyShowData | null) => {
-        if (current) setShow(result);
+        if (!current) return;
+        setShow(result);
+        setChosen(result?.chosenCard ?? null);
       })
       // The reply above stands on its own without it.
       .catch(() => {});
@@ -48,6 +56,22 @@ export default function ReplyShow({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [buildId, showId]);
 
+  useEffect(() => {
+    const section = sectionRef.current;
+    if (!show || !canChoose || !section) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (!entries.some((entry) => entry.isIntersecting)) return;
+        observer.disconnect();
+        reportOnce('seen');
+      },
+      { threshold: 0.3 }
+    );
+    observer.observe(section);
+    return () => observer.disconnect();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [show, canChoose]);
+
   if (!show) return null;
   const mayChoose = canChoose && Boolean(onSend);
   const touch = show.kind === 'touch';
@@ -56,7 +80,7 @@ export default function ReplyShow({
   const touchMessage = touch ? buildTouchMessage(show.cards[0], live) : '';
 
   return (
-    <section className={showClass} aria-label={show.question}>
+    <section ref={sectionRef} className={showClass} aria-label={show.question}>
       <strong className="question">{show.question}</strong>
       {show.cards.map((card, index) => (card.html ? null : renderCard(card, index)))}
       <div className={touch ? 'cards touch' : 'cards'}>
@@ -84,6 +108,7 @@ export default function ReplyShow({
             onStateChange={(next) => {
               if (touch && next.summary) setLive(next.summary);
             }}
+            onTouched={() => reportOnce('touched')}
           />
         ) : null}
         <div className="text">
@@ -112,12 +137,20 @@ export default function ReplyShow({
     );
   }
 
+  // Only the creator can choose, so only the creator is counted.
+  function reportOnce(event: 'seen' | 'touched') {
+    if (!canChoose || reportedRef.current.has(event)) return;
+    reportedRef.current.add(event);
+    void record({ buildId, showId, event });
+  }
+
   async function choose(index: number) {
     const card = show?.cards[index];
     if (!card || sending || sent) return;
     setError('');
     if (card.keep) {
       setChosen(index);
+      void record({ buildId, showId, event: 'chosen', card: index });
       return;
     }
     const message = touch ? touchMessage : card.message;
@@ -126,6 +159,7 @@ export default function ReplyShow({
     try {
       await onSend(message);
       setChosen(index);
+      void record({ buildId, showId, event: 'chosen', card: index });
     } catch (err: any) {
       setError(
         err?.response?.data?.error || 'That didn’t send. Please try again.'

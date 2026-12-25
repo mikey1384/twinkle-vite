@@ -121,6 +121,7 @@ registerMethods('build', [
   'loadProjectChannelScreenshot',
   'loadBuildReplyShow',
   'loadLatestBuildReplyShow',
+  'recordBuildReplyShowEvent',
   'loadProjectChannelByChatId',
   'activateStudioProjectChannel',
   'requestBuildTeamChat',

@@ -9634,6 +9634,29 @@ export default function buildRequestHelpers({
       );
       return data?.latest || null;
     },
+    // Counted for the daily report; a card works the same if this is lost.
+    recordBuildReplyShowEvent({
+      buildId,
+      showId,
+      event,
+      card
+    }: {
+      buildId: number;
+      showId: number;
+      event: 'seen' | 'touched' | 'chosen';
+      card?: number;
+    }) {
+      return request
+        .post(
+          `${URL}/build/${buildId}/reply-show/${showId}/event`,
+          { event, card },
+          auth()
+        )
+        .then(
+          () => {},
+          () => {}
+        );
+    },
     async loadBuildReplyShow({
       buildId,
       showId

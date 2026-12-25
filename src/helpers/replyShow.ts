@@ -11,6 +11,8 @@ export interface ReplyShowData {
   kind: 'directions' | 'touch';
   question: string;
   cards: ReplyShowCardData[];
+  // What the creator already chose, so a reload never offers to send it twice.
+  chosenCard: number | null;
 }
 
 const text = (value: unknown, max: number) =>
@@ -33,7 +35,14 @@ export function readReplyShow(raw: any): ReplyShowData | null {
     }))
     .filter((card: ReplyShowCardData) => card.title && (card.html || card.keep));
   if (!cards.some((card: ReplyShowCardData) => card.html)) return null;
-  return { id, kind: raw.kind, question: text(raw.question, 160), cards };
+  const chosen = raw.chosenCard;
+  return {
+    id,
+    kind: raw.kind,
+    question: text(raw.question, 160),
+    cards,
+    chosenCard: Number.isInteger(chosen) && cards[chosen] ? chosen : null
+  };
 }
 
 // A page reports what it is set to ("Speed: 7"). That goes with the message,
