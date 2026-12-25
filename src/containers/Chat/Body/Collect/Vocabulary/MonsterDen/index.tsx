@@ -12,6 +12,7 @@ import WordModal from '../WordModal';
 import WordBattleRankings from '~/components/WordBattleRankings';
 import useUserPlace from '~/helpers/hooks/useUserPlace';
 
+const FULL_PAY_OVER = "Today's full-pay battles are used up. Tap again to battle for half XP and Coins.";
 const PIXEL_FONT = "'Press Start 2P', monospace";
 
 type Section = 'escaped' | 'waiting' | 'beaten';
@@ -152,18 +153,25 @@ export default function MonsterDen({
     });
   }, [initialSection, initialSectionLoaded]);
 
+  // Past the day's full-pay battles the Den says so, and a tap battles for
+  // half XP and Coins.
+  const outOfBattles = header?.battlesLeft === 0;
+  const outOfBattlesRef = useRef(outOfBattles);
+  outOfBattlesRef.current = outOfBattles;
+  const halfPayHint = `Half XP and Coins now, full pay after ${resetTimeLabel(header?.resetAt)}.`;
+
   const realApi: BattleApi = useMemo(
     () => ({
       start: async (id) => {
         try {
-          return await startWordBattle(id);
+          return await startWordBattle(id, undefined, false, outOfBattlesRef.current);
         } catch (error: any) {
-          // Today's battles ran out since the Den loaded (handleError
+          // The full-pay battles ran out since the Den loaded (handleError
           // rejects with the server's code as `message`).
           if (error?.message === 'daily_limit') {
             setBattle(null);
             setHeader((prev) => (prev ? { ...prev, battlesLeft: 0 } : prev));
-            setNotice("Today's battles are used up. Your monsters are back tomorrow.");
+            setNotice(FULL_PAY_OVER);
           }
           throw error;
         }
@@ -178,12 +186,12 @@ export default function MonsterDen({
     () => ({
       start: async (id) => {
         try {
-          return await startWordRehunt(id);
+          return await startWordRehunt(id, outOfBattlesRef.current);
         } catch (error: any) {
           if (error?.message === 'daily_limit') {
             setBattle(null);
             setHeader((prev) => (prev ? { ...prev, battlesLeft: 0 } : prev));
-            setNotice("Today's battles are used up. The hunt goes on tomorrow.");
+            setNotice(FULL_PAY_OVER);
           }
           throw error;
         }
@@ -204,15 +212,8 @@ export default function MonsterDen({
     [answerWordBattle, continueWordBattle, loadWordBattleAudio, startWordBattle]
   );
 
-  const outOfBattles = header?.battlesLeft === 0;
 
   async function handleWaitingTap(item: DenItem) {
-    if (outOfBattles && !item.active) {
-      setNotice(
-        `${item.word.toUpperCase()} is resting. Back tomorrow: battles reset at ${resetTimeLabel(header?.resetAt)}.`
-      );
-      return;
-    }
     setNotice('');
     try {
       const state: BattleState = await loadWordBattle(item.wordId);
@@ -223,11 +224,10 @@ export default function MonsterDen({
         refresh();
         return;
       }
-      if (state?.status === 'ready' && state.battlesLeft === 0) {
+      if (state?.status === 'ready' && state.battlesLeft === 0 && !outOfBattlesRef.current) {
+        // Used up elsewhere since the Den loaded: say so before a half-pay one.
         setHeader((prev) => (prev ? { ...prev, battlesLeft: 0 } : prev));
-        setNotice(
-          `${item.word.toUpperCase()} is resting. Back tomorrow: battles reset at ${resetTimeLabel(state.resetAt)}.`
-        );
+        setNotice(FULL_PAY_OVER);
         return;
       }
       if (state?.status === 'ready' || state?.status === 'active') {
@@ -240,21 +240,16 @@ export default function MonsterDen({
   }
 
   // An escaped monster: re-hunt it once it is back (a daily battle); before
-  // then, or past today's battles, its meaning opens to study.
+  // then its meaning opens to study.
   async function handleEscapedTap(item: DenItem) {
     setNotice('');
     const open = item.active || item.ready;
-    if (open && (item.active || !outOfBattles)) {
+    if (open) {
       setBattle({
         mode: 'rehunt',
         state: { status: 'ready', wordId: item.wordId, word: item.word, wordLevel: item.wordLevel }
       });
       return;
-    }
-    if (open) {
-      setNotice(
-        `Today's battles are used up! ${item.word.toUpperCase()} can be re-hunted after ${resetTimeLabel(header?.resetAt)}.`
-      );
     }
     try {
       // Its meaning (already shown when it ran away), with the RAN AWAY card.
@@ -324,7 +319,7 @@ export default function MonsterDen({
                       <b>
                         {header.battlesLeft}/{header.battleLimit}
                       </b>{' '}
-                      battles left today
+                      full-pay battles left today
                     </span>
                   </>
                 )}
@@ -350,13 +345,12 @@ export default function MonsterDen({
               header?.rehuntAvailable === false
                 ? 'They ran away. Tap one to study its meaning.'
                 : header?.escapedReady
-                  ? `${header.escapedReady.toLocaleString()} back for a re-hunt: catch one for full loot.`
+                  ? `${header.escapedReady.toLocaleString()} back for a re-hunt. ${outOfBattles ? halfPayHint : 'Catch one for full loot.'}`
                   : 'They ran away. A day later each one is back for a re-hunt with full loot.'
             }
             state={sections.escaped}
             empty="No escapes. A monster that beats you hides here until you re-hunt it."
             escaped
-            resting={outOfBattles}
             onTap={handleEscapedTap}
             onOpenLog={(item) => setLogItem(item)}
             onMore={() => loadSection('escaped', sections.escaped.nextCursor)}
@@ -367,7 +361,7 @@ export default function MonsterDen({
             title="WAITING"
             hint={
               outOfBattles
-                ? `Back tomorrow: battles reset at ${resetTimeLabel(header?.resetAt)}.`
+                ? halfPayHint
                 : 'Tap one to battle it for full loot.'
             }
             state={sections.waiting}
@@ -376,7 +370,6 @@ export default function MonsterDen({
                 ? 'The Den opens soon.'
                 : 'No monsters waiting. Tap Capture on any locked word to keep it here for later.'
             }
-            resting={outOfBattles}
             onTap={handleWaitingTap}
             onMore={() => loadSection('waiting', sections.waiting.nextCursor)}
           />
@@ -457,7 +450,6 @@ function DenSection({
   empty,
   beaten,
   escaped,
-  resting,
   onTap,
   onOpenLog,
   onMore
@@ -468,7 +460,6 @@ function DenSection({
   empty: string;
   beaten?: boolean;
   escaped?: boolean;
-  resting?: boolean;
   onTap: (item: DenItem) => void;
   onOpenLog?: (item: DenItem) => void;
   onMore: () => void;
@@ -492,9 +483,7 @@ function DenSection({
               : item.active
                 ? 'BACK TO IT ▶'
                 : item.ready
-                  ? resting
-                    ? 'TOMORROW'
-                    : 'RE-HUNT ▶'
+                  ? 'RE-HUNT ▶'
                   : item.readyAt
                     ? `Back in ${backInLabel(item.readyAt)}`
                     : 'ESCAPED';
@@ -506,8 +495,7 @@ function DenSection({
                   tileCardCls,
                   beaten && tileBeatenCls,
                   escaped && tileEscapedCls,
-                  huntOpen && !(resting && !item.active) && tileHuntCls,
-                  !escaped && resting && !item.active && tileRestingCls
+                  huntOpen && tileHuntCls
                 )}
               >
                 <button
@@ -528,9 +516,7 @@ function DenSection({
                           ? huntOpen
                             ? 'idle'
                             : 'peek'
-                          : resting && !item.active
-                            ? 'sleep'
-                            : 'idle'
+                          : 'idle'
                       }
                       still={beaten || escaped}
                     />
@@ -799,10 +785,6 @@ const tileHuntLineCls = css`
 
 const tileHuntLineOpenCls = css`
   color: #ffd34d;
-`;
-
-const tileRestingCls = css`
-  opacity: 0.7;
 `;
 
 const tileSpriteCls = css`

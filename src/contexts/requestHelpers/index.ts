@@ -1126,7 +1126,6 @@ registerMethods('chat', [
   'continueWordBattle',
   'loadWordBattleAudio',
   'captureWordBattle',
-  'readWordBattle',
   'loadWordBattleDen',
   'loadWordBattleLog',
   'loadWordBattleRankings',

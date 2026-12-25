@@ -115,8 +115,8 @@ export default function WordBattleGate({
   compact?: boolean;
   // Set by the word modal's "Next · Battle <word>" after its Bonus Chance
   // spin (Option A, Mikey 12-08): the battle opens as soon as it is ready,
-  // with no extra click. Past today's battles it never starts one; the gate
-  // shows Capture / Just read it as usual.
+  // with no extra click. Past today's full-pay battles it never starts one by
+  // itself; the gate offers half pay or Capture.
   autoStartBattle?: boolean;
 }) {
   const loadWordBattle = useAppContext((v) => v.requestHelpers.loadWordBattle);
@@ -125,7 +125,6 @@ export default function WordBattleGate({
   const continueWordBattle = useAppContext((v) => v.requestHelpers.continueWordBattle);
   const loadWordBattleAudio = useAppContext((v) => v.requestHelpers.loadWordBattleAudio);
   const captureWordBattle = useAppContext((v) => v.requestHelpers.captureWordBattle);
-  const readWordBattle = useAppContext((v) => v.requestHelpers.readWordBattle);
   const onUnlockWordDefinitions = useChatContext((v) => v.actions.onUnlockWordDefinitions);
   const wordId = wordIdOf(wordObj);
   // A form-of word (running) battles its lemma (run), as it collects.
@@ -135,8 +134,13 @@ export default function WordBattleGate({
   const [state, setState] = useState<BattleState | null>(null);
   const [open, setOpen] = useState(false);
   const [failed, setFailed] = useState(false);
-  const [denBusy, setDenBusy] = useState<'capture' | 'read' | null>(null);
+  const [denBusy, setDenBusy] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
+  // Today's full-pay battles are used up and the gate says so: Battle! then
+  // accepts half pay (a ref: the api below reads it when the battle starts).
+  const pastLimit = state?.status === 'ready' && state.battlesLeft === 0;
+  const pastLimitRef = useRef(pastLimit);
+  pastLimitRef.current = pastLimit;
   const onUnlockedRef = useRef(onUnlocked);
   onUnlockedRef.current = onUnlocked;
 
@@ -144,10 +148,10 @@ export default function WordBattleGate({
     () => ({
       start: async (id) => {
         try {
-          return await startWordBattle(id, seenForm);
+          return await startWordBattle(id, seenForm, false, pastLimitRef.current);
         } catch (error: any) {
-          // Today's battles ran out since the gate loaded: back to the gate,
-          // which now offers Capture or Just read it. (handleError rejects
+          // The full-pay battles ran out since the gate loaded: back to the
+          // gate, which now offers half pay or Capture. (handleError rejects
           // with the server's error code as `message`.)
           if (error?.message === 'daily_limit') {
             setOpen(false);
@@ -231,10 +235,8 @@ export default function WordBattleGate({
   });
   const awake = stage === 'wake' || stage === 'awake';
   const asleep = stage === 'sleep' || stage === 'stir';
-  // Monster Den (Mikey 11-23): past the day's battles the gate never starts
-  // one; it offers Capture (locked, battle later with full loot) or Just read
-  // it (the meaning now, no loot ever). Capture is offered on every gate.
-  const pastLimit = state?.status === 'ready' && state.battlesLeft === 0;
+  // Monster Den (Mikey 11-23): Capture is offered on every gate. Past the
+  // day's full-pay battles it is how a word keeps its full pay for tomorrow.
   const captured = state?.captured === true;
   const canCapture = state?.status === 'ready' && state.captured === false;
   const skippable = canSkipWakeGate({
@@ -242,8 +244,7 @@ export default function WordBattleGate({
     ready,
     stage,
     failed,
-    unavailable,
-    pastLimit
+    unavailable
   });
   const gateRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
@@ -258,28 +259,14 @@ export default function WordBattleGate({
 
   async function handleCapture() {
     if (denBusy) return;
-    setDenBusy('capture');
+    setDenBusy(true);
     try {
       const next: BattleState = await captureWordBattle(wordId);
       if (next?.status) setState(next);
     } catch (error) {
       console.error(error);
     } finally {
-      setDenBusy(null);
-    }
-  }
-
-  async function handleRead() {
-    if (denBusy) return;
-    setDenBusy('read');
-    try {
-      const next: BattleState = await readWordBattle(wordId);
-      if (next?.unlocked) return handleUnlocked(next.unlocked);
-      if (next?.status) setState(next);
-    } catch (error) {
-      console.error(error);
-    } finally {
-      setDenBusy(null);
+      setDenBusy(false);
     }
   }
 
@@ -317,7 +304,7 @@ export default function WordBattleGate({
       ) : (
       <div
         // the tour moves on only to a monster that can be battled
-        data-welcome-tour={!state || failed || unavailable || pastLimit ? undefined : 'word-monster'}
+        data-welcome-tour={!state || failed || unavailable ? undefined : 'word-monster'}
         // and lights the monster with its button
         data-welcome-tour-frame=""
         className={cx(gateCls, skippable && gateSkippableCls)}
@@ -377,19 +364,17 @@ export default function WordBattleGate({
                   ? wakeLine('sleep', word)
                   : active
                     ? `${word.toUpperCase()} is waiting!`
-                    : pastLimit
-                      ? "Today's battles are used up!"
-                      : wakeLine(stage, word)}
+                    : wakeLine(stage, word)}
           </div>
           <div className={gateSubCls}>
             {unavailable
               ? 'No battle available for this word right now.'
               : failed
                 ? 'It is fast asleep right now. Try again soon.'
-                : pastLimit
+                : pastLimit && awake
                   ? captured
-                    ? `${word.toUpperCase()} waits in your Den. Battles are back at ${resetTimeLabel(state?.resetAt)}.`
-                    : 'Capture it to battle later for loot, or read it now and skip battle loot. You keep any discovery or collection credit.'
+                    ? `It waits in your Den. Battle now for half XP and Coins, or for full pay after ${resetTimeLabel(state?.resetAt)}.`
+                    : `You've had today's ${state?.battleLimit || 30} full-pay battles. Battle now for half XP and Coins, or capture it for full pay tomorrow.`
                   : captured && awake
                     ? 'Captured! It waits in your Den, or beat it now to see what it means.'
                     : awake
@@ -411,33 +396,6 @@ export default function WordBattleGate({
                 Try again
               </button>
             </div>
-          ) : pastLimit ? (
-            <div className={gateActionsCls}>
-              {canCapture && (
-                <button
-                  type="button"
-                  className={gateButtonCls}
-                  disabled={!!denBusy}
-                  onClick={(event) => {
-                    event.stopPropagation();
-                    void handleCapture();
-                  }}
-                >
-                  Capture ▶
-                </button>
-              )}
-              <button
-                type="button"
-                className={gateSecondaryButtonCls}
-                disabled={!!denBusy}
-                onClick={(event) => {
-                  event.stopPropagation();
-                  void handleRead();
-                }}
-              >
-                Just read it
-              </button>
-            </div>
           ) : (
           <div className={gateActionsCls}>
             <button
@@ -457,7 +415,7 @@ export default function WordBattleGate({
               <button
                 type="button"
                 className={gateSecondaryButtonCls}
-                disabled={captured || !!denBusy}
+                disabled={captured || denBusy}
                 onClick={(event) => {
                   event.stopPropagation();
                   void handleCapture();

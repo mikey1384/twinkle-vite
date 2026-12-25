@@ -69,7 +69,6 @@ const stubs = {
       answerWordBattle: async () => won,
       loadWordBattleAudio: async () => new Blob(),
       captureWordBattle: async () => ready,
-      readWordBattle: async () => ready
     };
     const actions = {
       onUnlockWordDefinitions: (unlocked) => { window.calls.push('unlock'); window.setWordUnlocked?.(unlocked); },

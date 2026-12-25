@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { css } from '@emotion/css';
 import Modal from '~/components/Modal';
 import MonsterSprite from '~/components/WordMonster/MonsterSprite';
@@ -75,7 +75,9 @@ export default function RanAwayCard({
   }, [loadWordBattle, wordId]);
 
   const pastLimit = !!escape && !escape.active && escape.ready && escape.battlesLeft === 0;
-  const huntOpen = !caught && !!escape && (escape.active || (escape.ready && !pastLimit));
+  const huntOpen = !caught && !!escape && (escape.active || escape.ready);
+  const pastLimitRef = useRef(pastLimit);
+  pastLimitRef.current = pastLimit;
   const concealed = open || (huntOpen && !peeked);
   useEffect(() => {
     onHuntingChange?.(concealed);
@@ -90,9 +92,9 @@ export default function RanAwayCard({
     () => ({
       start: async (id) => {
         try {
-          return await startWordRehunt(id);
+          return await startWordRehunt(id, pastLimitRef.current);
         } catch (error: any) {
-          // Today's battles ran out since the card loaded: the card says so.
+          // The full-pay battles ran out since the card loaded: it says so.
           if (error?.message === 'daily_limit') {
             setOpen(false);
             setEscape((prev) => (prev ? { ...prev, battlesLeft: 0 } : prev));
@@ -144,12 +146,11 @@ export default function RanAwayCard({
               Peek at the meaning
             </button>
           )}
-        </span>
-      );
-    } else if (pastLimit) {
-      action = (
-        <span className={waitCls}>
-          Today&apos;s battles are used up! Back at {resetTimeLabel(escape.resetAt)}.
+          {pastLimit && (
+            <span className={waitCls}>
+              Half XP and Coins now, full pay after {resetTimeLabel(escape.resetAt)}.
+            </span>
+          )}
         </span>
       );
     } else {
