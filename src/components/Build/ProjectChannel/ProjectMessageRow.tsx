@@ -1,4 +1,4 @@
-import type { AskQueue } from './askQueue';
+import { isAddedReply, type AskQueue } from './askQueue';
 import TeamBranchSuggestion from './TeamBranchSuggestion';
 import React from 'react';
 import Icon from '~/components/Icon';
@@ -147,7 +147,7 @@ export default function ProjectMessageRow({
   const isChatSurface = surface === 'chat';
 
   // The sender's own message carries the "Added" mark instead.
-  if (meta?.cliMeta?.addedToTaskId) return null;
+  if (isAddedReply(meta)) return null;
 
   if (isLumineCard) {
     const canShowStudioReply = Boolean(!isBuilding && onReply);

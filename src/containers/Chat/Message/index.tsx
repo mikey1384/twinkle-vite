@@ -25,6 +25,7 @@ import { MessageHeights } from '~/constants/state';
 import { loadChatMessageInBatch } from './messageLoadBatch';
 import { CIEL_TWINKLE_ID, ZERO_TWINKLE_ID } from '~/constants/defaultValues';
 import { useProjectChannelChat } from '~/components/Build/ProjectChannel/ChatContext';
+import { isAddedReply } from '~/components/Build/ProjectChannel/askQueue';
 import { isLumineProjectChannelMeta } from '~/components/Build/ProjectChannel/lumineReplyHelpers';
 
 function Message({
@@ -283,7 +284,7 @@ function Message({
 
   if (loadFailed) {
     renderedContent = null;
-  } else if (projectChannelMsg?.meta?.cliMeta?.addedToTaskId) {
+  } else if (isAddedReply(projectChannelMsg?.meta)) {
     // The sender's own message carries the "Added" mark instead.
     renderedContent = <div ref={ComponentRef} />;
   } else if (rootType === 'landTrade' && rootId && (message.isNotification || isNotification) && currentChannel?.twoPeople) {
