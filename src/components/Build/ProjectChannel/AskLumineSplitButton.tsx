@@ -201,6 +201,9 @@ export default function AskLumineSplitButton({
     };
   }, [menuOpen]);
 
+  // Otherwise the menu would reopen by itself if that answer fails.
+  if (menuOpen && requested) setMenuOpen(false);
+
   useEffect(() => {
     if (!menuOpen) return;
     function handleOutside(event: PointerEvent) {

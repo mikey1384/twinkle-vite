@@ -13,6 +13,7 @@ import {
   LUMINE_AVATAR_URL
 } from '~/components/ZeroPic/lumineAvatar';
 import { socket } from '~/constants/sockets/api';
+import { onSocketAuthReady } from '~/helpers/socketAuthReady';
 import { useAppContext, useChatContext, useKeyContext } from '~/contexts';
 import CliGuideModal from './CliGuideModal';
 import ProjectMessageRow from './ProjectMessageRow';
@@ -206,9 +207,16 @@ export default function ProjectChannel({
   const studioBridgeRef = useRef(studioBridge);
   studioBridgeRef.current = studioBridge;
   const askingRef = useRef(new Set<number>());
+  const refreshRef = useRef({ target: '', last: 0, shown: 0 });
 
   const refreshState = useCallback(async (quiet = false) => {
     if (!buildId && !channelId) return;
+    const refresh = refreshRef.current;
+    const target = [surface, buildId, channelId].join();
+    const turn = ++refresh.last;
+    refresh.target = target;
+    // Late answers must not undo a newer one or land on another project.
+    const isLate = () => refresh.target !== target || turn < refresh.shown;
     if (!quiet) {
       setLoading(true);
       setError('');
@@ -220,6 +228,8 @@ export default function ProjectChannel({
           : buildId
             ? await loadProjectChannel({ buildId })
             : null;
+      if (isLate()) return;
+      refresh.shown = turn;
       if (data && data.build) {
         setState(data);
         if (
@@ -233,27 +243,24 @@ export default function ProjectChannel({
         setState(null);
       }
     } catch (err: any) {
-      if (quiet) return;
+      if (quiet || isLate()) return;
       setError(
         err?.response?.data?.error ||
           err?.message ||
           'Failed to load Project Channel'
       );
     } finally {
-      setLoading(false);
+      if (!quiet && refresh.target === target) setLoading(false);
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps -- stable context helpers
   }, [buildId, channelId, surface]);
 
   // Replies that finished while this tab was offline sent no update here.
+  const isLinked = Boolean(state?.link);
   useEffect(() => {
-    if (!state?.link || !socket) return;
-    const reconnect = () => void refreshState(true);
-    socket.on('connect', reconnect);
-    return () => {
-      socket.off('connect', reconnect);
-    };
-  }, [refreshState, state?.link]);
+    if (!isLinked) return;
+    return onSocketAuthReady(() => void refreshState(true));
+  }, [refreshState, isLinked]);
 
   const activeBuildIdForReset = state?.build?.id || buildId || 0;
   const activeChannelIdForReset = state?.link?.channelId || channelId || 0;

@@ -11,6 +11,46 @@ export function queueMessages(page?: Page | null) {
   return Array.from(rows.values());
 }
 
+// Suggested changes stay in the chat for days, so a card can sit above the
+// newest page. These keep such cards right when that page is loaded again.
+export function olderSuggestionCursor(
+  page: ProjectChannelMessage[],
+  loaded: Record<string, any> = {}
+) {
+  const first = Math.min(...page.map((message) => message.id));
+  const older = Object.values(loaded)
+    .filter((message) => message?.settings?.buildTeamBranchSuggestion)
+    .map((message) => Number(message.id))
+    .filter((id) => id < first);
+  return older.length ? Math.max(...older) + 1 : 0;
+}
+
+export function withOlderSuggestions<T extends Page>(
+  page: T,
+  older: ProjectChannelMessage[] = []
+): T {
+  return {
+    ...page,
+    activeReplies: [
+      ...older.filter((message) => message.branchSuggestion),
+      ...(page.activeReplies || [])
+    ]
+  };
+}
+
+export function reloadMessages(
+  previous: Map<number, ProjectChannelMessage>,
+  page?: Page | null
+) {
+  const first = Math.min(...(page?.messages || []).map((message) => message.id));
+  const cards = [...previous.values()].filter(
+    (message) => message.branchSuggestion && message.id < first
+  );
+  return new Map(
+    [...cards, ...queueMessages(page)].map((message) => [message.id, message])
+  );
+}
+
 export type AskQueue = ReturnType<typeof resolveAskQueue>;
 
 // HTTP responses can arrive after a terminal socket update for the same reply.

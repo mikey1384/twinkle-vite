@@ -18,9 +18,14 @@ import LocalContext from './Context';
 import LoadingBackground from './LoadingBackground';
 import AICardModal from '~/components/Modals/AICardModal';
 import queryString from 'query-string';
+import {
+  olderSuggestionCursor,
+  withOlderSuggestions
+} from '~/components/Build/ProjectChannel/askQueue';
 import { isMobile, isTablet, parseChannelPath } from '~/helpers';
 import {
   SOCKET_BIND_ACK_TIMEOUT_MS,
+  onSocketAuthReady,
   waitForSocketAuthReady
 } from '~/helpers/socketAuthReady';
 import { recordChatBootstrapEvent } from '~/helpers/chatBootstrapDebug';
@@ -205,6 +210,8 @@ export default function Main({
   const omokModalShown = useChatContext((v) => v.state.omokModalShown);
   const aiCallChannelId = useChatContext((v) => v.state.aiCallChannelId);
   const channelsObj = useChatContext((v) => v.state.channelsObj);
+  const channelsObjRef = useRef(channelsObj);
+  channelsObjRef.current = channelsObj;
   const channelPathIdHash = useChatContext((v) => v.state.channelPathIdHash);
   const lastSubchannelPaths = useChatContext(
     (v) => v.state.lastSubchannelPaths
@@ -435,29 +442,47 @@ export default function Main({
     if (!canHaveProjectChannel || !loadProjectChannelByChatId) {
       return;
     }
-    const load = (reconnecting: boolean) =>
-      loadProjectChannelByChatId({
+    let lastTurn = 0;
+    let shownTurn = 0;
+    const load = async (reconnecting: boolean) => {
+      const turn = ++lastTurn;
+      const target = {
         channelId: currentChannelIdForProject,
         subchannelId: currentSubchannelIdForProject
-      })
-        .then((data: any) => {
-          if (cancelled) return;
-          if (data && data.link && data.build) {
-            setLinkedProjectChannel(data as ProjectChannelState);
-          } else {
-            setLinkedProjectChannel(null);
-          }
-        })
-        .catch(() => {
-          if (!cancelled && !reconnecting) setLinkedProjectChannel(null);
-        });
+      };
+      let next: ProjectChannelState | null = null;
+      try {
+        const data = await loadProjectChannelByChatId(target);
+        if (data?.link && data.build) next = data;
+        const beforeMessageId =
+          reconnecting && next
+            ? olderSuggestionCursor(
+                next.messages,
+                channelsObjRef.current[target.channelId]?.messagesObj
+              )
+            : 0;
+        if (next && beforeMessageId) {
+          const older = await loadProjectChannelByChatId({
+            ...target,
+            beforeMessageId,
+            limit: 80
+          }).catch(() => null);
+          next = withOlderSuggestions(next, older?.messages);
+        }
+      } catch {
+        if (reconnecting) return;
+      }
+      // An older answer that comes back late must not undo a newer one.
+      if (cancelled || turn < shownTurn) return;
+      shownTurn = turn;
+      setLinkedProjectChannel(next);
+    };
     void load(false);
     // Replies that finished while this tab was offline sent no update here.
-    const reconnect = () => void load(true);
-    socket.on('connect', reconnect);
+    const stopListening = onSocketAuthReady(() => void load(true));
     return () => {
       cancelled = true;
-      socket.off('connect', reconnect);
+      stopListening();
     };
   }, [
     canHaveProjectChannel,
