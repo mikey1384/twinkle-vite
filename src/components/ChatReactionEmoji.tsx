@@ -1,5 +1,7 @@
 import React, { useState } from 'react';
+import TwinkleEmojiImage from '~/components/Emoji/TwinkleEmojiImage';
 import { getChatReaction } from '~/constants/chatReactions';
+import { hasTwinkleEmoji } from '~/helpers/twinkleEmoji';
 
 export default function ChatReactionEmoji({
   reaction,
@@ -20,6 +22,9 @@ export default function ChatReactionEmoji({
     verticalAlign: 'middle'
   };
 
+  if (definition && hasTwinkleEmoji(reaction)) {
+    return <TwinkleEmojiImage token={reaction} size={size} />;
+  }
   // Unknown future keys must not crash an older message or its channel row.
   // The enclosing control supplies the accessible reaction name.
   if (!source || failedSource === source) {

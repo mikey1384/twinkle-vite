@@ -92,6 +92,7 @@ export default function AddLinkModal({ onHide }: { onHide: () => void }) {
             placeholder="Paste the Link's Internet Address (URL) here"
           />
           <Input
+            emojiPicker
             style={{
               marginTop: '1rem',
               ...(titleExceedsCharLimit?.style || {})
@@ -116,6 +117,7 @@ export default function AddLinkModal({ onHide }: { onHide: () => void }) {
             </small>
           )}
           <Textarea
+            emojiPicker
             style={{
               marginTop: '1rem'
             }}

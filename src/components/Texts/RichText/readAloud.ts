@@ -1,3 +1,5 @@
+import { emojiTokensToText } from '~/helpers/twinkleEmoji';
+
 // Read-aloud is a capability of every long text on the site, not a Zero/Ciel
 // perk. A surface opts in with RichText's `readAloud` prop (or renders
 // ReadAloudButton directly); short texts never earn a speaker because a
@@ -9,7 +11,7 @@ export const READ_ALOUD_DEFAULT_VOICE = '';
 // What gets spoken: links become their label or vanish (nobody wants a URL
 // read letter by letter), and markdown markers are dropped.
 export function readAloudText(text: unknown): string {
-  return String(text || '')
+  return emojiTokensToText(String(text || ''))
     .replace(/<br\s*\/?>/gi, '\n')
     .replace(/<[^>]+>/g, '')
     .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')

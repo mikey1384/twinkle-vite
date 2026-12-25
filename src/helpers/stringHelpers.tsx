@@ -1,3 +1,4 @@
+import { emojiTokensToText, TWINKLE_EMOJI_PATTERN } from './twinkleEmoji';
 import React from 'react';
 import parse from 'html-react-parser';
 import Link from '~/components/Link';
@@ -48,7 +49,7 @@ export function abbreviateNumber(number: number) {
   return `${number}`;
 }
 
-const emoticons: { [key: string]: string } = {
+export const emoticons: { [key: string]: string } = {
   ':alien:': '👽',
   ':america:': '🇺🇸',
   ':agony:': '😩',
@@ -412,6 +413,8 @@ const emoticonBuckets = (() => {
     .filter(Boolean) as RegExp[];
 })();
 
+const TWINKLE_EMOJI_SPLIT = new RegExp(`(${TWINKLE_EMOJI_PATTERN.source})`);
+
 export function addEmoji(string: string): string {
   if (typeof string !== 'string') return '';
 
@@ -420,13 +423,21 @@ export function addEmoji(string: string): string {
   }
 
   try {
-    let result = string;
-    for (const regex of emoticonBuckets) {
-      if (regex) {
-        result = result.replace(regex, (match) => emoticons[match] || match);
-      }
-    }
-    return result;
+    // An earned emoji's code (":monster-fossil-2:") is left alone, so text
+    // typed right after it can't pair with its last colon into another emoji.
+    return string
+      .split(TWINKLE_EMOJI_SPLIT)
+      .map((part, index) => {
+        if (index % 2) return part;
+        let result = part;
+        for (const regex of emoticonBuckets) {
+          if (regex) {
+            result = result.replace(regex, (match) => emoticons[match] || match);
+          }
+        }
+        return result;
+      })
+      .join('');
   } catch (error) {
     console.warn('Error processing emojis:', error);
     return string;
@@ -864,7 +875,7 @@ export function getPlainPreviewText(
           .replace(/!?\[[^\]]*$/, '')
           .replace(/<[^>]*$/, '')
       : value;
-  return stripTwinkleTextMarkers(source)
+  return stripTwinkleTextMarkers(emojiTokensToText(source))
     .replace(/!\[[^\]]*]\([^)]*\)/g, '')
     .replace(/\[([^\]]+)]\([^)]*\)/g, '$1')
     .replace(/<[^>]+>/g, ' ')
@@ -1115,6 +1126,8 @@ export function truncateText({
   text: string;
   limit: number;
 }): string {
+  // Previews are words: an emoji's code would be cut in half or read as noise.
+  text = emojiTokensToText(text);
   if (text?.length > limit) {
     return text.substring(0, limit) + '...';
   }

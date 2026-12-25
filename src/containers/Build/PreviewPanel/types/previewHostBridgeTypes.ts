@@ -58,6 +58,7 @@ export interface BuildMediaActionConfirmationRequest {
 // Resolves with the confirmed card id, or null when the player cancels.
 export interface BuildCardCraftSelectionRequest {
   mode: 'live' | 'preview';
+  buildId: number;
   appTitle: string;
   cardId: number | null;
   acceptedLevels: number[];

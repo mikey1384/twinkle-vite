@@ -1683,6 +1683,16 @@ export default function chatRequestHelpers({
         fallbackError: 'Unable to check card image generation status'
       });
     },
+    async loadAICardHistory(cardId: number) {
+      try {
+        const { data } = await request.get(
+          `${URL}/chat/aiCard/history?cardId=${cardId}`
+        );
+        return data;
+      } catch (error) {
+        return handleError(error);
+      }
+    },
     async getOffersForCard({
       cardId,
       lastPrice,

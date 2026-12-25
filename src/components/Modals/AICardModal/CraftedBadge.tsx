@@ -18,27 +18,25 @@ export interface CardCraftBadge {
   craftedAt: number;
 }
 
-export function useCardCraftBadge(cardId: number) {
+export function useCardCraftBadges(cardId: number) {
   const loadCardCraftBadges = useAppContext(
     (v) => v.requestHelpers.loadCardCraftBadges
   );
-  const [badge, setBadge] = useState<CardCraftBadge | null>(null);
+  const [badges, setBadges] = useState<CardCraftBadge[]>([]);
 
   useEffect(() => {
     let cancelled = false;
-    setBadge(null);
+    setBadges([]);
     if (!cardId) return;
     load();
     async function load() {
       try {
-        const badges: CardCraftBadge[] = await loadCardCraftBadges([cardId]);
+        const loaded: CardCraftBadge[] = await loadCardCraftBadges([cardId]);
         if (!cancelled) {
-          setBadge(
-            badges.find((entry) => Number(entry.cardId) === cardId) || null
-          );
+          setBadges(loaded.filter((entry) => Number(entry.cardId) === cardId));
         }
       } catch {
-        // Optional decoration; the server still enforces once per card.
+        // Optional decoration; the server still enforces once per card in each app.
       }
     }
     return () => {
@@ -47,10 +45,11 @@ export function useCardCraftBadge(cardId: number) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cardId]);
 
-  return badge;
+  return badges;
 }
 
 export function craftedAssetPlace(badge: CardCraftBadge) {
+  if (badge.kind === 'emoji') return 'your emoji keyboard';
   return badge.appTitle ? badge.appTitle : 'the app it was crafted in';
 }
 

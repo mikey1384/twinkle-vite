@@ -13,7 +13,7 @@ import type { BuildCardCraftSelectionRequest } from './types/previewHostBridgeTy
 
 // Twinkle's own confirmation for Twinkle.cardCraft.craft: the app can never
 // craft a card by itself. The player picks one of their own cards (or checks
-// the one the app suggested) and confirms that it can only be crafted once.
+// the one the app suggested) and confirms that it can only be crafted once in this app.
 
 const PAGE_SIZE = 30;
 const PAGES_PER_FILL = 4;
@@ -169,7 +169,7 @@ export default function CardCraftModal({
                   ? "This card can't be crafted here"
                   : isPreview
                     ? 'Try crafting this card?'
-                    : 'Craft this card? It can only ever be crafted once.'}
+                    : 'Craft this card? It can only be crafted once in this app.'}
               </h3>
               {selectedProblem ? (
                 <p className="problem">{selectedProblem}</p>
@@ -200,7 +200,7 @@ export default function CardCraftModal({
           <>
             <p className={messageClass}>
               Pick one of your cards for <b>{request.appTitle}</b>. Each card
-              can only ever be crafted once.
+              can be crafted once in this app.
               {acceptsEveryColour ? (
                 ' Cards of every colour work here.'
               ) : acceptedColours ? (
@@ -266,7 +266,10 @@ export default function CardCraftModal({
       if (!badges.length) return;
       setCrafted((current) => {
         const next = { ...current };
-        for (const badge of badges) next[Number(badge.cardId)] = badge;
+        // Crafts in other apps, or into an emoji, don't use up this app's one.
+        for (const badge of badges)
+          if (Number(badge.buildId) === Number(request.buildId))
+            next[Number(badge.cardId)] = badge;
         return next;
       });
     } catch {

@@ -37,7 +37,9 @@ import Offers from './Offers';
 import { getVisibleOfferGroups } from './Offers/helpers';
 import UnlistedMenu from './UnlistedMenu';
 import { DistilledCardPanel } from './DistilledYieldReveal';
-import CraftedBadge, { useCardCraftBadge } from './CraftedBadge';
+import CardHistory, { AcquisitionLine } from './CardHistory';
+import { useCardHistory } from './useCardHistory';
+import CraftedBadge, { useCardCraftBadges } from './CraftedBadge';
 import ListedMenu from './ListedMenu';
 import AICardDetails from '~/components/AICardDetails';
 import SaveCardControl from './SaveCardControl';
@@ -238,7 +240,7 @@ export default function AICardModal({
   const cardRef = useRef(card);
   cardRef.current = card;
   const badge = qualityBadges[card?.quality ?? 'common'] ?? qualityBadges.common;
-  const craftBadge = useCardCraftBadge(cardId);
+  const craftBadges = useCardCraftBadges(cardId);
   const [readVersion, setReadVersion] = useState(0);
   const detailKey = `${userId || 0}:${cardId}:${readVersion}`;
   const [detail, setDetail] = useState<{
@@ -342,6 +344,17 @@ export default function AICardModal({
   const showMenuTabs = useMemo(() => {
     return !!card?.id && !card?.isBurned && cardIsLive && !generatingImage;
   }, [card?.id, card?.isBurned, cardIsLive, generatingImage]);
+  const cardHistory = useCardHistory({
+    cardId,
+    marketKey: `${cardOwnerId}:${card?.isListed ? card.askPrice : ''}`,
+    enabled:
+      showMenuTabs &&
+      status === 'ready' &&
+      (userIsOwner || activeTab === 'history')
+  });
+  const acquisition = userIsOwner
+    ? cardHistory.data?.acquisition || null
+    : null;
   const progressStage: CardImageGenStatus['stage'] = useMemo(() => {
     if (card?.isImageGenerating) {
       return 'generating';
@@ -781,14 +794,24 @@ export default function AICardModal({
                 }}
                 card={card}
               />
-              {craftBadge ? (
+              {acquisition && showMenuTabs ? (
+                <AcquisitionLine
+                  acquisition={acquisition}
+                  onClick={() => {
+                    userSwitchedTab.current = true;
+                    setActiveTab('history');
+                  }}
+                />
+              ) : null}
+              {craftBadges.map((badge) => (
                 <CraftedBadge
-                  badge={craftBadge}
+                  key={`${badge.kind}-${badge.buildId}-${badge.craftedAt}`}
+                  badge={badge}
                   isBurned={!!card.isBurned}
                   replace={!!onNavigate}
                   onNavigate={onNavigate ? undefined : onHide}
                 />
-              ) : null}
+              ))}
             </div>
             <div
               className={css`
@@ -835,6 +858,15 @@ export default function AICardModal({
                   >
                     Offers
                   </nav>
+                  <nav
+                    className={activeTab === 'history' ? 'active' : ''}
+                    onClick={() => {
+                      userSwitchedTab.current = true;
+                      setActiveTab('history');
+                    }}
+                  >
+                    History
+                  </nav>
                 </FilterBar>
               ) : null}
               {detailError || (loading ? (
@@ -855,6 +887,14 @@ export default function AICardModal({
                   loadMoreShown={offersLoadMoreShown}
                   onUserMenuShownChange={setUsermenuShown}
                   usermenuShown={usermenuShown}
+                />
+              ) : activeTab === 'history' && showMenuTabs ? (
+                <CardHistory
+                  data={cardHistory.data}
+                  failed={cardHistory.failed}
+                  myId={userId}
+                  onRetry={cardHistory.onRetry}
+                  onUserMenuShownChange={setUsermenuShown}
                 />
               ) : (
                 <div
@@ -943,7 +983,7 @@ export default function AICardModal({
                             cardIsBurning={!!card.isBurning}
                             cardLevel={card.level}
                             cardQuality={card.quality}
-                            craftBadge={craftBadge}
+                            craftBadges={craftBadges}
                             distillationYield={card.distillationYield}
                             userIsOwner={userIsOwner}
                             myId={userId}
@@ -1003,9 +1043,9 @@ export default function AICardModal({
                       loading={
                         classPriceHistory.loading && !classPriceHistory.data
                       }
-                      title={`${
+                      title={`Similar cards: ${
                         classPriceHistory.data?.subject?.label || 'AI Card'
-                      } price history`}
+                      }`}
                       subtitle={
                         classPriceHistory.data?.scope === 'quality_fallback'
                           ? 'Showing all colors in this quality'
@@ -1040,6 +1080,7 @@ export default function AICardModal({
       )}
       {status === 'ready' && sellModalShown && (
         <SellModal
+          acquisition={acquisition}
           card={card}
           burnXP={burnXP}
           priceGuideData={classPriceHistory.data}

@@ -54,6 +54,7 @@ export default function EditTitleForm({
     <div style={style} ref={FormRef}>
       <div style={{ width: '100%', display: 'flex', alignItems: 'center' }}>
         <Input
+          emojiPicker
           style={{
             width: '100%',
             minWidth: 0,
