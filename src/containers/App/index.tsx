@@ -203,7 +203,7 @@ const LuminePassSuccess = lazyWithRetry(
 const BillingManage = lazyWithRetry(
   () => import('~/containers/LuminePass/BillingManage')
 );
-const TermPass = lazyWithRetry(() => import('~/containers/LuminePass/TermPass'));
+const HagwonBranchPage = lazyWithRetry(() => import('~/containers/LuminePass/HagwonBranchPage'));
 const ParentDashboard = lazyWithRetry(
   () => import('~/containers/ParentDashboard')
 );
@@ -2030,7 +2030,7 @@ export default function App() {
                 />
                 <Route
                   path="/term-pass"
-                  element={<TermPass onAuthorizedChange={setLuminePassAuthorized} />}
+                  element={<HagwonBranchPage onAuthorizedChange={setLuminePassAuthorized} />}
                 />
                 <Route
                   path="/chat/*"

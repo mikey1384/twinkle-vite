@@ -5,6 +5,7 @@ import InvalidPage from '~/components/InvalidPage';
 import Loading from '~/components/Loading';
 import { isLumineHost, isTwinkleNetworkHost } from '~/constants/siteBrand';
 import { useAppContext } from '~/contexts';
+import { planPrice, type OfferPlan } from './planPrice';
 import { detectPassLang, PASS_COPY, type PassLang, type PassTierKey } from './copy';
 import PassBetaBar from './PassBetaBar';
 import PassHeader from './PassHeader';
@@ -86,6 +87,7 @@ export default function BillingManage({
   const [error, setError] = useState('');
   const [portalBusyId, setPortalBusyId] = useState(0);
   const [upgradeSubId, setUpgradeSubId] = useState<number | null>(null);
+  const [plans, setPlans] = useState<OfferPlan[]>([]);
   const [upgradeTier, setUpgradeTier] = useState<PassTierKey>('founding_50');
   const [upgradeConsent, setUpgradeConsent] = useState(false);
   const [upgradeWithdrawal, setUpgradeWithdrawal] = useState(false);
@@ -190,6 +192,7 @@ export default function BillingManage({
           if (typeof res?.foundingRemaining === 'number') {
             setFoundingRemaining(res.foundingRemaining);
           }
+          if (Array.isArray(res?.plans)) setPlans(res.plans);
           if (typeof res?.stripeCheckoutReady === 'boolean') {
             setStripeCheckoutReady(res.stripeCheckoutReady);
           }
@@ -296,8 +299,10 @@ export default function BillingManage({
         setSubs(null);
       }
       setError(
-        err?.code === 'academy_visits' && lang === 'ko'
-          ? '자녀가 트윈클 어학원에 다니는 것으로 보입니다. 재원생에게는 멤버십이 무료로 제공되므로 결제하지 않았습니다. 지점에 학기 코드를 문의해 주세요. 이미 퇴원하셨다면 마지막 수업 약 두 달 뒤부터 가입하실 수 있습니다.'
+        err?.code === 'academy_waiting'
+          ? `${t.branchWaitingTitle}. ${t.branchWaitingBody}`
+          : err?.code === 'academy_visits' && lang === 'ko'
+          ? '자녀가 트윈클 어학원에 다니는 것으로 보입니다. 재원생에게는 멤버십이 무료로 제공되므로 결제하지 않았습니다. 다니는 지점을 알려 주시면 확인해 드리겠습니다. 이미 퇴원하셨다면 마지막 수업 약 두 달 뒤부터 가입하실 수 있습니다.'
           : err?.message || 'Could not start USD Stripe Checkout.'
       );
     } finally {
@@ -306,7 +311,7 @@ export default function BillingManage({
   }
 
   const offerRendered = gate.allowed && !gate.checking && !isAcademyOrigin && session && stripeCheckoutReady && upgradeSubId && subs?.some(s => s.id === upgradeSubId) && (upgradeTier !== 'founding_50' || foundingRemaining !== 0);
-  usePassOffer(upgradeTier, offerRendered ? Number(t.plans[upgradeTier].price.slice(1)) : null, gate.audience);
+  usePassOffer(upgradeTier, offerRendered ? planPrice(plans, upgradeTier, lang).dollars : null, gate.audience);
 
   if (gate.checking) return null;
 
@@ -372,7 +377,7 @@ export default function BillingManage({
                       <article key={sub.id} className="lp-sub-card">
                         <div className="lp-sub-top">
                           <div>
-                            <strong>Lumine Builder Pass · {sub.childUsername}</strong>
+                            <strong>{t.brand} · {sub.childUsername}</strong>
                             <div style={{ fontSize: '1rem', color: 'var(--lp-muted)' }}>
                               {t.tierLabels[sub.priceTier] || sub.priceTier} · $
                               {(sub.amountCents / 100).toFixed(2)} USD /{' '}
@@ -481,6 +486,7 @@ export default function BillingManage({
                                     {(['founding_50', 'standard', 'annual'] as PassTierKey[]).map(
                                       (tierKey) => {
                                         const p = t.plans[tierKey];
+                                        const cost = planPrice(plans, tierKey, lang);
                                         const soldOut =
                                           tierKey === 'founding_50' &&
                                           foundingRemaining !== null &&
@@ -498,10 +504,10 @@ export default function BillingManage({
                                           >
                                             <span className="lp-plan-name">{p.name}</span>
                                             <span className="lp-plan-price-row">
-                                              <span className="lp-plan-price">{p.price}</span>
+                                              <span className="lp-plan-price">{cost.price}</span>
                                               <span className="lp-plan-period">{p.period}</span>
                                             </span>
-                                            <span className="lp-plan-krw">{p.krw}</span>
+                                            <span className="lp-plan-krw">{cost.fine}</span>
                                             <span className="lp-plan-note">{p.domainNote}</span>
                                             {tierKey === 'founding_50' &&
                                             foundingRemaining !== null ? (

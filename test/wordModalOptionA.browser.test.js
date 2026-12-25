@@ -10,7 +10,7 @@ import { build } from 'esbuild';
 // work/word-modal-refresh-preview): a discoverer's battle-locked new word
 // shows its Bonus Chance card above the wild monster; the spin lands, then
 // "Next · Battle <word>" starts the battle at once (or falls through to
-// Capture / Just read it past today's battles). An unlocked word shows the
+// half pay or Capture past today's full-pay battles). An unlocked word shows the
 // modern dictionary with its "In the wild" card. RoulettePass, the shared
 // Roulette's other caller, still spins and continues.
 //
@@ -126,7 +126,6 @@ const contextsStub = `
     continueWordBattle: async () => ({}),
     loadWordBattleAudio: async () => new Blob(),
     captureWordBattle: async () => ({ ...window.battleState, captured: true }),
-    readWordBattle: async () => ({}),
     getVocabRouletteResult: async ({ word }) => {
       window.spunWord = word;
       if (window.spinResult?.code) throw window.spinResult;
@@ -349,7 +348,7 @@ test('a repaired dictionary that becomes locked on spin hands off to the returne
   }
 });
 
-test('past today\'s battles, Next falls through to Capture / Just read it instead of a battle', { timeout: 120000 }, async () => {
+test('past today\'s full-pay battles, Next stops at the half-pay choice, and Battle! accepts it', { timeout: 120000 }, async () => {
   const browser = await launch();
   try {
     const { page, errors } = await openPage(browser, {
@@ -360,9 +359,12 @@ test('past today\'s battles, Next falls through to Capture / Just read it instea
     await page.getByRole('button', { name: /Bonus Chance · 500/ }).click();
     await page.getByRole('button', { name: 'Spin the Wheel' }).click();
     await page.locator('[data-next-battle]').click({ timeout: 15000 });
-    await page.getByRole('button', { name: 'Just read it' }).waitFor();
+    await page.getByText(/30 full-pay battles\. Battle now for half XP and Coins, or capture it for full pay after /).waitFor({ timeout: 30000 });
     assert.equal(await page.getByRole('button', { name: /Capture/ }).count(), 1);
+    assert.equal(await page.getByRole('button', { name: 'Just read it' }).count(), 0);
     assert.equal(await page.evaluate(() => window.battleOpened || 0), 0);
+    await page.getByRole('button', { name: /Battle!/ }).click();
+    await page.waitForSelector('[data-battle-screen]');
     assert.deepEqual(errors, []);
   } finally {
     await browser.close();
@@ -548,7 +550,7 @@ test('Word Master distinguishes new phrases, unavailable entries and prior disco
         } else if (name === 'missing') {
           await page.getByText(/No definition is available/).waitFor();
         } else {
-          await page.getByRole('button', { name: 'Just read it' }).waitFor();
+          await page.getByRole('button', { name: 'Capture' }).waitFor();
         }
         const body = await page.locator('body').innerText();
         if (name === 'phrase') {
@@ -558,8 +560,7 @@ test('Word Master distinguishes new phrases, unavailable entries and prior disco
           assert.doesNotMatch(body, /Bonus Chance|Spin the Wheel|EPIC/i);
           assert.equal(await page.locator('[data-bonus-chance]').count(), 0);
         } else {
-          assert.match(body, /skip battle loot/);
-          assert.match(body, /keep any discovery or collection credit/);
+          assert.match(body, /Battle now for half XP and Coins/);
           assert.equal(await page.getByRole('button', { name: /Capture/ }).count(), 1);
           if (name === 'collected') {
             assert.match(body, /Discovered by AdorableBunny\s+Jan 1, 2024/);

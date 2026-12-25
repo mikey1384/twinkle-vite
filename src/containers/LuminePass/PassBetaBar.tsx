@@ -69,7 +69,7 @@ export default function PassBetaBar({
         { label: 'Offer', to: `/lumine-pass?lang=${lang}` },
         { label: 'Parent', to: `/lumine-pass/parent?lang=${lang}` },
         { label: 'Manage', to: `/billing/manage?lang=${lang}` },
-        { label: 'Term Pass', to: `/term-pass?lang=${lang}` },
+        { label: 'Branch', to: `/term-pass?lang=${lang}` },
         { label: 'Showcase', to: `/showcase?lang=${lang}` }
       ]}
       onSelectLang={onSelectLang}
