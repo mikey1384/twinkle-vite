@@ -1058,6 +1058,8 @@ function Composer({
       if (!isExpanded && target?.closest('[data-input-inline-tools]')) {
         return;
       }
+      // The emoji keyboard sits outside this box: using it must not open the box.
+      if (!isExpanded && target && !event.currentTarget.contains(target)) return;
       if (!disableReason) {
         setIsFocused(true);
       }

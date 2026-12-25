@@ -30,6 +30,9 @@ export default function EmojiPopover({
     fit();
     const observer = new ResizeObserver(fit);
     observer.observe(panel);
+    // The box holding the button can grow or shrink while this is open.
+    const field = anchorRef.current?.parentElement;
+    if (field) observer.observe(field);
     window.addEventListener('resize', fit);
     window.visualViewport?.addEventListener('resize', fit);
     document.addEventListener('scroll', handleScroll, true);

@@ -78,8 +78,10 @@ export default function EmojiButton({
   function toggle() {
     const field = fieldRef.current;
     if (!field) return;
-    // On a phone the keyboard would cover the picker.
+    // On a phone the keyboard would cover the picker. On a computer, enter the
+    // box now, so a one-line box grows before the picker is placed beside it.
     if (!open && deviceIsMobile) field.blur();
+    if (!open && !deviceIsMobile) field.focus({ preventScroll: true });
     setOpen(!open);
   }
 
