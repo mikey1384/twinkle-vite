@@ -223,16 +223,6 @@ const boxCls = css`
       cursor: not-allowed;
     }
   }
-  /* Phones, and the narrower Trade window on them: labels stay inside. */
-  @media (max-width: 400px) {
-    .ds-directors,
-    .ds-levels {
-      gap: 4px;
-    }
-    span {
-      font-size: 11px;
-    }
-  }
   .ds-link {
     display: inline;
     min-height: 0;
@@ -255,6 +245,20 @@ const boxCls = css`
     font-weight: 700;
     color: #15803d;
     white-space: nowrap;
+  }
+  /* Phones, and the narrower Trade window on them: labels stay inside. Kept
+     after the rules it changes, or they would win. */
+  @media (max-width: 400px) {
+    .ds-directors,
+    .ds-levels {
+      gap: 4px;
+    }
+    .ds-directors button {
+      padding: 5px 0;
+    }
+    span {
+      font-size: 11px;
+    }
   }
   .empty img {
     filter: grayscale(1);
