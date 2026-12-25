@@ -1,5 +1,5 @@
 import { canHover, hoverQuery, noHoverQuery } from '~/styles/hover';
-import React, { memo, useRef, useState } from 'react';
+import React, { memo, useEffect, useRef, useState } from 'react';
 import { css, cx } from '@emotion/css';
 import Icon from '~/components/Icon';
 import { Color } from '~/constants/css';
@@ -38,6 +38,24 @@ const controlButtonClass = css`
   }
 `;
 
+// && outranks the bar's own padding.
+const timeAboveBar = `
+  && {
+    padding-top: 2rem;
+  }
+  .video-controls__row {
+    justify-content: space-between;
+  }
+  .video-controls__time {
+    position: absolute;
+    top: 0.3rem;
+    left: 0.8rem;
+  }
+  .video-controls__space {
+    display: none;
+  }
+`;
+
 const touchSizedClass = css`
   a:focus-visible,
   button:focus-visible,
@@ -48,7 +66,9 @@ const touchSizedClass = css`
   }
   /* In px: a rem is only 8px on a phone, and a finger is not smaller there. */
   @media ${noHoverQuery} {
-    padding: 2px 5px;
+    && {
+      padding: 2px 5px;
+    }
     button,
     a {
       flex: 0 1 44px;
@@ -68,22 +88,26 @@ const touchSizedClass = css`
       display: none;
     }
   }
-  /* A narrow frame (a reply on a small phone) keeps every button: the time
-     moves above the bar. */
-  @container (max-width: 310px) {
-    @media ${noHoverQuery} {
-      padding-top: 1.6rem;
+  /* A narrow frame (a reply on a small phone, a small window) keeps every
+     button: they move closer, then the time moves above the bar. */
+  @container (max-width: 500px) {
+    @media ${hoverQuery} {
       .video-controls__row {
-        justify-content: space-between;
+        gap: 0.2rem;
       }
-      .video-controls__time {
-        position: absolute;
-        top: 0.3rem;
-        left: 0.8rem;
-      }
-      .video-controls__space {
+      .video-controls__volume-slider {
         display: none;
       }
+    }
+  }
+  @container (max-width: 360px) {
+    @media ${hoverQuery} {
+      ${timeAboveBar}
+    }
+  }
+  @container (max-width: 310px) {
+    @media ${noHoverQuery} {
+      ${timeAboveBar}
     }
   }
 `;
@@ -153,6 +177,7 @@ function VideoControls({
   onSetCinemaLevel,
   showFullscreen,
   onToggleFullscreen,
+  onActivity,
   accentColor = Color.logoBlue(),
   downloadUrl,
   touchSized = false
@@ -172,6 +197,8 @@ function VideoControls({
   onSetCinemaLevel?: (level: CinemaLevel) => void;
   showFullscreen?: boolean;
   onToggleFullscreen?: () => void;
+  // any press or drag here, so the controls don't hide under a finger
+  onActivity?: () => void;
   accentColor?: string;
   // a way to keep the file itself, where nothing else links to it
   downloadUrl?: string;
@@ -179,6 +206,8 @@ function VideoControls({
   // ignore it: the side buttons set the volume)
   touchSized?: boolean;
 }) {
+  const controlsRef = useRef<HTMLDivElement>(null);
+  const speedRef = useRef<HTMLDivElement>(null);
   const trackRef = useRef<HTMLDivElement>(null);
   const [scrubbing, setScrubbing] = useState(false);
   const [scrubFraction, setScrubFraction] = useState(0);
@@ -193,6 +222,30 @@ function VideoControls({
       : 0;
   const bufferedFraction = duration ? clamp(buffered / duration, 0, 1) : 0;
   const effectiveVolume = muted ? 0 : volume;
+  const shown = visible || speedOpen || scrubbing;
+
+  // A press anywhere else closes the speeds. On the video itself that is all it
+  // does: it must not pause as well.
+  useEffect(() => {
+    if (!speedOpen) return;
+    function handlePress(event: Event) {
+      const target = event.target as Node;
+      if (speedRef.current?.contains(target)) return;
+      const onVideo =
+        !controlsRef.current?.contains(target) &&
+        controlsRef.current?.parentElement?.contains(target);
+      if (event.type === 'click' && onVideo) event.stopPropagation();
+      // Its click is still to come; closing now would let it through.
+      if (event.type === 'pointerdown' && onVideo) return;
+      setSpeedOpen(false);
+    }
+    document.addEventListener('pointerdown', handlePress, true);
+    document.addEventListener('click', handlePress, true);
+    return () => {
+      document.removeEventListener('pointerdown', handlePress, true);
+      document.removeEventListener('click', handlePress, true);
+    };
+  }, [speedOpen]);
 
   return (
     <div
@@ -205,10 +258,10 @@ function VideoControls({
         padding: 0.4rem 1rem 0.6rem;
         background: rgba(0, 0, 0, 0.55);
         color: #fff;
-        opacity: ${visible || speedOpen ? 1 : 0};
-        transform: translateY(${visible || speedOpen ? '0' : '0.4rem'});
+        opacity: ${shown ? 1 : 0};
+        transform: translateY(${shown ? '0' : '0.4rem'});
         transition: opacity 0.18s ease, transform 0.18s ease;
-        pointer-events: ${visible || speedOpen ? 'auto' : 'none'};
+        pointer-events: ${shown ? 'auto' : 'none'};
         user-select: none;
         &:has(:focus-visible) {
           opacity: 1;
@@ -219,8 +272,12 @@ function VideoControls({
           transition: none;
         }
       `} ${touchSized ? touchSizedClass : ''}`}
+      ref={controlsRef}
       onClick={(e) => e.stopPropagation()}
       onDoubleClick={(e) => e.stopPropagation()}
+      onPointerDown={onActivity}
+      onPointerMove={onActivity}
+      onPointerUp={onActivity}
     >
       <div
         ref={trackRef}
@@ -235,6 +292,7 @@ function VideoControls({
         onPointerDown={handleScrubPointerDown}
         onPointerMove={handleScrubPointerMove}
         onPointerUp={handleScrubPointerUp}
+        onPointerCancel={() => setScrubbing(false)}
         onPointerLeave={() => setHoverFraction(null)}
         role="slider"
         tabIndex={0}
@@ -432,6 +490,7 @@ function VideoControls({
         />
 
         <div
+          ref={speedRef}
           className={
             touchSized
               ? css`

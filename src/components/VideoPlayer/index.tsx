@@ -91,12 +91,26 @@ function getFullscreenElement() {
   );
 }
 
-function requestFullscreen(element: Element) {
-  if (element.requestFullscreen) {
-    void element.requestFullscreen();
-    return;
+// A browser may refuse full screen (an embedded page, a lost tap). The video
+// just stays where it is.
+async function requestFullscreen(element: Element) {
+  try {
+    if (element.requestFullscreen) await element.requestFullscreen();
+    else await (element as WebKitFullscreenElement).webkitRequestFullscreen?.();
+  } catch {
+    // refused
   }
-  void (element as WebKitFullscreenElement).webkitRequestFullscreen?.();
+}
+
+// iPhones can only open the video itself full screen, and throw before its
+// details have loaded or when it has no picture.
+function openVideoFullscreen(video: WebKitFullscreenVideo) {
+  if (video.readyState < HTMLMediaElement.HAVE_METADATA) return;
+  try {
+    video.webkitEnterFullscreen?.();
+  } catch {
+    // refused
+  }
 }
 
 function exitFullscreen() {
@@ -644,6 +658,7 @@ const VideoPlayer = memo(
               onSetCinemaLevel={props?.onSetCinemaLevel}
               showFullscreen
               onToggleFullscreen={toggleFullscreen}
+              onActivity={revealControls}
               accentColor={props?.accentColor}
               downloadUrl={props?.downloadUrl}
               touchSized={props?.framed}
@@ -903,12 +918,11 @@ const VideoPlayer = memo(
         const canFullscreenElement =
           !!el.requestFullscreen ||
           !!(el as WebKitFullscreenElement).webkitRequestFullscreen;
-        // iPhones can only open the video itself full screen.
         if (!canFullscreenElement && video?.webkitEnterFullscreen) {
-          video.webkitEnterFullscreen();
+          openVideoFullscreen(video);
           return;
         }
-        requestFullscreen(el);
+        void requestFullscreen(el);
       }
     }
 

@@ -204,9 +204,9 @@ function VideoFrame({
           <Icon icon="film" />
         </span>
       )}
-      {isNear && failure !== 'unplayable' && (
-        // Out of reach until it plays, so the frame has one play button. After
-        // a lost connection it stays, for "Try again" to play within the tap.
+      {isNear && (
+        // Out of reach until it plays, so the frame has one play button. After a
+        // failure it stays, for "Try again" to play within the tap.
         <div
           className="video-frame__layer"
           inert={!hasStarted || Boolean(failure)}
@@ -286,14 +286,12 @@ function VideoFrame({
           <span>
             {failure === 'connection'
               ? 'Check your connection and try again.'
-              : 'You can download it and open it in another app.'}
+              : 'Try again, or download it and open it in another app.'}
           </span>
           <div>
-            {failure === 'connection' && (
-              <button type="button" onClick={handleRetry}>
-                Try again
-              </button>
-            )}
+            <button type="button" onClick={handleRetry}>
+              Try again
+            </button>
             <a href={src} download target="_blank" rel="noopener noreferrer">
               <Icon icon="download" /> Download
             </a>
@@ -395,7 +393,8 @@ function VideoFrame({
     const outcome = getPlaybackOutcome(code);
     setPlaying(false);
     releasePlayback(event.currentTarget as HTMLVideoElement);
-    // A missing connection also arrives as "not supported".
+    // A missing connection or a busy server can also arrive as "not
+    // supported", so both messages offer to try again.
     setFailure(
       outcome === 'network_error' || !navigator.onLine
         ? 'connection'
