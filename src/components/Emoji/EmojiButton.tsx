@@ -4,9 +4,8 @@ import Icon from '~/components/Icon';
 import Loading from '~/components/Loading';
 import { isMobile } from '~/helpers';
 import { importWithRecovery } from '~/helpers/lazyImportHelpers';
-import { insertAtCaret, TWINKLE_EMOJI_PATTERN } from '~/helpers/twinkleEmoji';
+import { caretOf, insertAtCaret } from '~/helpers/emojiField';
 import EmojiPopover from './EmojiPopover';
-import TwinkleEmojiImage from './TwinkleEmojiImage';
 
 const EmojiPanel = lazy(() => importWithRecovery(() => import('./EmojiPanel')));
 const deviceIsMobile = isMobile(navigator);
@@ -25,10 +24,6 @@ export default function EmojiButton({
   const buttonRef = useRef<HTMLButtonElement>(null);
   const caretRef = useRef<{ start: number; end: number } | null>(null);
   const [open, setOpen] = useState(false);
-  const used = open && !standardOnly
-    ? [...new Set(fieldRef.current?.value.match(TWINKLE_EMOJI_PATTERN) || [])].slice(-8)
-    : [];
-  const [, redraw] = useState(0);
 
   // Where the caret was when they left the box. Null until they have been in it,
   // and then the emoji goes at the end.
@@ -65,11 +60,6 @@ export default function EmojiButton({
           <Suspense fallback={<Loading style={{ height: 264 }} />}>
             <EmojiPanel mode={standardOnly ? 'standard' : 'all'} onPick={handlePick} />
           </Suspense>
-          {used.length > 0 && (
-            <div className={draftClass}>
-              In your message {used.map((token) => <TwinkleEmojiImage key={token} token={token} size={26} named />)}
-            </div>
-          )}
         </EmojiPopover>
       )}
     </>
@@ -89,16 +79,11 @@ export default function EmojiButton({
     const field = fieldRef.current;
     if (!field) return;
     const caret = document.activeElement === field ? caretOf(field) : caretRef.current;
-    caretRef.current = insertAtCaret(field, text, caret);
+    // Undo only works for text put in while the box has the focus.
     if (!deviceIsMobile) field.focus({ preventScroll: true });
-    redraw((count) => count + 1);
+    caretRef.current = insertAtCaret(field, text, caret);
   }
 }
-
-const caretOf = (field: HTMLInputElement | HTMLTextAreaElement) => ({
-  start: field.selectionStart ?? field.value.length,
-  end: field.selectionEnd ?? field.value.length
-});
 
 const buttonClass = css`
   position: absolute;
@@ -119,11 +104,4 @@ const buttonClass = css`
   touch-action: manipulation;
   &:hover, &[aria-expanded='true'] { color: #334155; }
   &:focus-visible { outline: 2px solid #334155; outline-offset: -4px; }
-`;
-const draftClass = css`
-  flex: none;
-  padding: 6px 12px;
-  border-top: 1px solid #e2e8f0;
-  font-size: calc(12 * var(--px));
-  color: #526176;
 `;

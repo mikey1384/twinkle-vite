@@ -6,7 +6,7 @@ import rehypeTwinkleEmoji from '../src/components/Texts/RichText/Markdown/helper
 import {
   emojiToken, emojiTokensToText, parseEmojiToken, supportsTwinkleEmoji, type TwinkleEmoji
 } from '../src/helpers/twinkleEmoji';
-import { findStandardEmoji, standardEmojiSource } from '../src/helpers/standardEmojiArt';
+import { findStandardEmoji, markEmoji, standardEmojiSource } from '../src/helpers/standardEmojiArt';
 import { AI_CARD_GROUP_ATTR } from '../src/helpers/aiCardEmbedHelpers';
 import { readAloudText } from '../src/components/Texts/RichText/readAloud';
 import { STANDARD_EMOJI_DRAWN } from '../src/helpers/standardEmojiList';
@@ -65,7 +65,7 @@ test('up to three emoji alone are big; text, code and links are left alone', () 
   rehypeTwinkleEmoji({ earned: true })(inline);
   assert.equal(emojiIn(inline)[0].properties['data-big'], undefined);
   const group: any = { type: 'element', tagName: 'div', properties: { [AI_CARD_GROUP_ATTR]: '1,2' }, children: [] };
-  const beside: any = { type: 'root', children: [group, p(text('🔥')).children[0]] }; // two AI cards, then an emoji
+  const beside: any = { type: 'root', children: [group, p(text(markEmoji('🔥'))).children[0]] }; // two AI cards, then an emoji
   rehypeTwinkleEmoji()(beside);
   const [fire] = beside.children[1].children;
   assert.equal(fire.properties['data-standard-emoji'], '🔥');
@@ -96,22 +96,26 @@ test('every Red Square emoji has its own code, a spoken name and a picture', () 
   assert.deepEqual(pictures.sort(), [...names, ...stills].sort());
 });
 
-test('ordinary emoji are found, and joined, toned or plain-sign ones are left alone', () => {
+test('only emoji from our keyboard are found', () => {
   const found = (value: string) => findStandardEmoji(value).map(({ emoji }) => emoji);
-  assert.deepEqual(found('hi 😂😎 ok ❤️!'), ['😂', '😎', '❤️']);
-  assert.deepEqual(found('👋🏽 👩‍🚀 ❤️‍🔥 ❤ ✂ 2 × 3 ÷ π #️⃣ plain'), []);
-  assert.deepEqual(found('👮‍♂️ 🧑‍🎓 🇰🇷'), ['👮‍♂️', '🧑‍🎓', '🇰🇷']);
-  assert.deepEqual(found('🇪🇺🇸🇪 🇦🇺🇸🇬 🇭🇰🇷🇺'), []);
-  assert.deepEqual(found('🇰🇷🇺🇸🇫🇷🇯🇵'), ['🇰🇷', '🇺🇸', '🇯🇵']);
-  const long = '한국어 텍스트 '.repeat(20000), start = performance.now();
-  assert.deepEqual(found(long), []);
+  assert.deepEqual(found('hi 😂😎 ok ❤️! 👋🏽 🇰🇷 plain'), []);
+  const ours = ['😂', '❤️', '👮‍♂️', '🧑‍🎓', '🇰🇷'];
+  assert.deepEqual(found('😂 🇪🇺' + ours.map(markEmoji).join('') + ' 😎'), ours);
+  assert.equal(markEmoji('👋🏽'), '👋🏽', 'one we have not drawn stays the device\'s');
+  const long = '한국어 텍스트 😂'.repeat(20000), start = performance.now();
+  assert.deepEqual(found(long + markEmoji('😂')), ['😂']);
   assert.ok(performance.now() - start < 200);
 });
 
+test('a preview never ends in half an emoji', () => {
+  assert.equal(truncateText({ text: 'ab😂cd', limit: 3 }), 'ab...');
+});
+
 test('earned emoji stay text where the server does not check them, ordinary ones never do', () => {
-  const tree: any = p(text('😂 :monster-fossil-2:'));
+  const tree: any = p(text(`😂${markEmoji('😂')} :monster-fossil-2:`));
   rehypeTwinkleEmoji()(tree);
-  const [first, rest] = tree.children[0].children;
+  const [device, first, rest] = tree.children[0].children;
+  assert.equal(device.value, '😂', "a device's own emoji stays as typed");
   assert.equal(first.properties['data-standard-emoji'], '😂');
   assert.equal(rest.value, ' :monster-fossil-2:');
 });
@@ -122,6 +126,6 @@ test('every emoji in the keyboard has a picture', () => {
     const source = standardEmojiSource(emoji);
     assert.ok(source, emoji);
     assert.ok(existsSync(new URL(`../public${source}`, import.meta.url)), `${emoji} ${source}`);
-    assert.equal(findStandardEmoji(emoji)[0]?.emoji, emoji);
+    assert.equal(findStandardEmoji(markEmoji(emoji))[0]?.emoji, emoji);
   }
 });

@@ -98,27 +98,3 @@ export function emojiTokensToText(text: string): string {
     return emoji ? `(${emojiName(emoji)})` : token;
   });
 }
-
-// Put text in at the caret of a controlled input, so its own onChange runs and
-// drafts, limits and undo keep working.
-export function insertAtCaret(
-  field: HTMLInputElement | HTMLTextAreaElement,
-  text: string,
-  caret: { start: number; end: number } | null
-) {
-  const start = Math.min(caret?.start ?? field.value.length, field.value.length);
-  const end = Math.max(start, Math.min(caret?.end ?? start, field.value.length));
-  const next = field.value.slice(0, start) + text + field.value.slice(end);
-  const proto =
-    field instanceof HTMLTextAreaElement
-      ? HTMLTextAreaElement.prototype
-      : HTMLInputElement.prototype;
-  Object.getOwnPropertyDescriptor(proto, 'value')!.set!.call(field, next);
-  field.dispatchEvent(new Event('input', { bubbles: true }));
-  const at = start + text.length;
-  // Only in a box being typed in: on an iPhone this would open the keyboard.
-  requestAnimationFrame(() => {
-    if (document.activeElement === field) field.setSelectionRange?.(at, at);
-  });
-  return { start: at, end: at };
-}

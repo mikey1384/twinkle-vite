@@ -1,7 +1,5 @@
 import { STANDARD_EMOJI_DRAWN } from './standardEmojiList';
 
-// Standard emoji are saved as ordinary emoji characters and drawn with
-// Twinkle's own art. Anything without art stays the device's own emoji.
 // These share the chat reactions' pictures.
 const REACTION_ART: Record<string, string> = {
   '👍': 'thumb', '❤️': 'heart', '😮': 'surprised', '👋': 'wave', '😢': 'crying', '😠': 'angry',
@@ -18,18 +16,18 @@ const SOURCES = new Map<string, string>([
 
 export const standardEmojiSource = (emoji: string) => SOURCES.get(bare(emoji));
 
-// A sign such as "✂" is plain text unless it asks to be an emoji (U+FE0F). A
-// skin tone or a joined emoji ("👩‍🚀") is a different emoji, so its parts never match.
-const PATTERN = new RegExp(
-  // Any flag is taken whole first, so two side by side never read as a third.
-  `(?:\\p{RI}\\p{RI}|${[...SOURCES.keys()].sort((a, b) => b.length - a.length)
-    .map((emoji) => [...emoji].join('\\ufe0f?') + (emoji.length === 1 && !/\p{Emoji_Presentation}/u.test(emoji) ? '\\ufe0f' : '\\ufe0f?'))
-    .join('|')})(?![\\u200d\\ufe0e\\ufe0f\\u{1f3fb}-\\u{1f3ff}])`, 'gu');
-const MAYBE = /[\u2190-\u2bff\ud83c-\ud83e]/;
+// An emoji picked from Twinkle's keyboard is saved with this invisible mark after
+// it and drawn with our art. One typed on a member's own device has no mark and
+// keeps the device's look, as does ours anywhere the mark means nothing.
+export const TWINKLE_MARK = '\u{e0100}';
+export const markEmoji = (emoji: string) => (standardEmojiSource(emoji) ? emoji + TWINKLE_MARK : emoji);
 
-export function findStandardEmoji(text: string): { index: number; emoji: string }[] {
-  if (!MAYBE.test(text)) return [];
-  return [...text.matchAll(PATTERN)]
-    .filter((match) => text[match.index - 1] !== '\u200d' && standardEmojiSource(match[0]))
-    .map((match) => ({ index: match.index, emoji: match[0] }));
+export const MARKED_EMOJI_PATTERN = new RegExp(
+  `(?:${[...SOURCES.keys()].sort((a, b) => b.length - a.length)
+    .map((emoji) => [...emoji].join('\\ufe0f?')).join('|')})\\ufe0f?${TWINKLE_MARK}`, 'gu');
+
+export function findStandardEmoji(text: string): { index: number; text: string; emoji: string }[] {
+  if (!text.includes(TWINKLE_MARK)) return [];
+  return [...text.matchAll(MARKED_EMOJI_PATTERN)]
+    .map((match) => ({ index: match.index, text: match[0], emoji: match[0].slice(0, -TWINKLE_MARK.length) }));
 }

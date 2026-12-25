@@ -1129,7 +1129,7 @@ export function truncateText({
   // Previews are words: an emoji's code would be cut in half or read as noise.
   text = emojiTokensToText(text);
   if (text?.length > limit) {
-    return text.substring(0, limit) + '...';
+    return text.substring(0, limit).replace(/[\ud800-\udbff]$/, '') + '...'; // Never half an emoji.
   }
   return text;
 }

@@ -639,6 +639,7 @@ function GeneratedAssetUploadPanel({
       >
         Base64 or data URL
         <textarea
+          data-plain-text
           value={assetData}
           onChange={(event) => setAssetData(event.target.value)}
           placeholder="UklGRiQAAABXQVZF... or data:audio/wav;base64,..."

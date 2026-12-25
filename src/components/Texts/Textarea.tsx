@@ -1,9 +1,10 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useLayoutEffect } from 'react';
 import EmojiButton from '~/components/Emoji/EmojiButton';
 import FileUploadStatusIndicator from '~/components/FileUploadStatusIndicator';
 import { Color, mobileMaxWidth, borderRadius } from '~/constants/css';
 import { css } from '@emotion/css';
 import { getImageAttachmentIdFromDataTransfer } from '~/helpers/imageAttachmentEmbedHelpers';
+import { attachEmojiField } from '~/helpers/emojiField';
 import useEmbedFileUpload from '~/helpers/hooks/useEmbedFileUpload';
 
 const isIOS =
@@ -173,6 +174,10 @@ export default function Textarea({
 
   // Keep ref in sync so ResizeObserver always uses latest resize logic
   scheduleResizeRef.current = scheduleResize;
+
+  useLayoutEffect(() => {
+    if (textareaRef.current) attachEmojiField(textareaRef.current, !!emojiPicker);
+  }, [emojiPicker]);
 
   useEffect(() => {
     cachedStylesRef.current = null;

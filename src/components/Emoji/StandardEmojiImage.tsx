@@ -1,8 +1,8 @@
 import React, { useState } from 'react';
 import { css } from '@emotion/css';
-import { standardEmojiSource } from '~/helpers/standardEmojiArt';
+import { markEmoji, standardEmojiSource } from '~/helpers/standardEmojiArt';
 
-// An ordinary emoji in Twinkle's own art, or the device's emoji without it.
+// A standard emoji in Twinkle's own art, or the device's emoji without it.
 export default function StandardEmojiImage({ emoji, size = '1.35em', lazy }: {
   emoji: string;
   size?: number | string;
@@ -14,7 +14,7 @@ export default function StandardEmojiImage({ emoji, size = '1.35em', lazy }: {
   return (
     <img
       src={source}
-      alt={emoji}
+      alt={markEmoji(emoji)} // So a copied emoji pastes as ours.
       data-emoji=""
       draggable={false}
       loading={lazy ? 'lazy' : undefined}

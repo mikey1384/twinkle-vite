@@ -39,7 +39,7 @@ export default function rehypeTwinkleEmoji({ earned = false }: { earned?: boolea
   };
 
   function findEmoji(value: string) {
-    const found = findStandardEmoji(value).map(({ index, emoji }) => ({ index, text: emoji, attr: STANDARD_EMOJI_ATTR, value: emoji }));
+    const found = findStandardEmoji(value).map(({ index, text, emoji }) => ({ index, text, attr: STANDARD_EMOJI_ATTR, value: emoji }));
     if (!earned || !hasTwinkleEmoji(value)) return found;
     for (const match of value.matchAll(TWINKLE_EMOJI_PATTERN)) {
       if (parseEmojiToken(match[0])) found.push({ index: match.index, text: match[0], attr: TWINKLE_EMOJI_ATTR, value: match[0].slice(1, -1) });

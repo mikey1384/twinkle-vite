@@ -9,6 +9,7 @@ import EmojiButton from '~/components/Emoji/EmojiButton';
 import ErrorBoundary from '~/components/ErrorBoundary';
 import { css } from '@emotion/css';
 import { Color, mobileMaxWidth, borderRadius } from '~/constants/css';
+import { attachEmojiField } from '~/helpers/emojiField';
 import { renderText } from '~/helpers/stringHelpers';
 
 const iosKeyboardAttributes = {
@@ -98,6 +99,10 @@ export default function Input({
       }
     `}`;
   }, [className, isHighlighted, hasError]);
+
+  useEffect(() => {
+    if (actualInputRef.current && type === 'text') attachEmojiField(actualInputRef.current);
+  }, [type, actualInputRef]);
 
   const errorMessageStyle = useMemo(
     () => css`

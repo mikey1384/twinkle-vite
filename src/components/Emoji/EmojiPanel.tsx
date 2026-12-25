@@ -8,6 +8,7 @@ import { BOSSES } from '~/containers/Arena/bosses';
 import { useAppContext, useKeyContext } from '~/contexts';
 import { emoticons } from '~/helpers/stringHelpers';
 import { BOSS_EXPRESSIONS, emojiToken, parseEmojiToken, type TwinkleEmoji } from '~/helpers/twinkleEmoji';
+import { markEmoji } from '~/helpers/standardEmojiArt';
 import { RED_SQUARE_EMOJI } from '~/helpers/redSquareCast';
 import { describeEmoji, RED_SQUARE_APP_PATH } from './details';
 import { STANDARD_EMOJI } from './standardEmoji';
@@ -163,7 +164,7 @@ export default function EmojiPanel({ mode = 'all', onPick }: { mode?: EmojiPanel
     } catch {
       // Recents are a convenience; blocked storage only loses them on reload.
     }
-    onPick(text);
+    onPick(parseEmojiToken(text) ? text : markEmoji(text));
   }
 
   function choice(text: string, { locked, label }: { locked?: string; label?: string } = {}) {

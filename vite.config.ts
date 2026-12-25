@@ -114,7 +114,7 @@ export default defineConfig(({ command, mode }) => {
         }
       : undefined,
     plugins: [
-      react(),
+      react({ jsxImportSource: '~/jsx' }), // Draws Twinkle's emoji in any text.
       { name: 'inline-analytics-routes', transformIndexHtml: { order: 'pre', handler: injectAnalyticsRoutes } },
       hostPages(),
       magazineArticles(),
