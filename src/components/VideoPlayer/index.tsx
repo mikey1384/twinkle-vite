@@ -1,4 +1,4 @@
-import { hoverQuery } from '~/styles/hover';
+import { canHover, hoverQuery } from '~/styles/hover';
 import React, {
   useEffect,
   useMemo,
@@ -78,6 +78,10 @@ type WebKitFullscreenElement = Element & {
   webkitRequestFullscreen?: () => Promise<void> | void;
 };
 
+type WebKitFullscreenVideo = HTMLVideoElement & {
+  webkitEnterFullscreen?: () => void;
+};
+
 function getFullscreenElement() {
   const fullscreenDocument = document as WebKitFullscreenDocument;
   return (
@@ -129,6 +133,16 @@ const VideoPlayer = memo(
       showCinema?: boolean;
       cinemaLevel?: CinemaLevel;
       onSetCinemaLevel?: (level: CinemaLevel) => void;
+      accentColor?: string;
+      downloadUrl?: string;
+      // Playing inside a VideoFrame, which draws the picture behind the video,
+      // the first play button and its own "can't play" message.
+      framed?: boolean;
+      onMetadata?: (details: {
+        duration: number;
+        width: number;
+        height: number;
+      }) => void;
     }
   >((props, ref) => {
     const internalRef = useRef<
@@ -529,7 +543,7 @@ const VideoPlayer = memo(
     // pointer sits over the cross-origin iframe, which controls its own cursor.
     const hideCursor = useIdleChrome && !controlsVisible;
 
-    if (unsupportedSource && props?.fileType === 'video') {
+    if (unsupportedSource && props?.fileType === 'video' && !props?.framed) {
       return <UnsupportedVideoNotice src={props?.src} style={commonProps.style} />;
     }
 
@@ -537,13 +551,20 @@ const VideoPlayer = memo(
       return (
         <div
           ref={rootRef}
-          className={cx(rootClass, hideCursor && hideCursorClass)}
+          className={cx(
+            rootClass,
+            hideCursor && hideCursorClass,
+            props?.framed && framedRootClass
+          )}
           style={{
             ...props?.style,
             width: props?.width,
             height: props?.height
           }}
           tabIndex={0}
+          {...(props?.framed
+            ? { role: 'group', 'aria-label': 'Video player' }
+            : {})}
           onMouseMove={revealControls}
           onMouseLeave={handleRootLeave}
         >
@@ -556,6 +577,7 @@ const VideoPlayer = memo(
               onError={handleNativeMediaError}
               playsInline={props?.playsInline !== false}
               preload={props?.preload}
+              onLoadedMetadata={handleMetadata}
               ref={playerRef as React.RefObject<HTMLVideoElement>}
             />
           )}
@@ -583,7 +605,10 @@ const VideoPlayer = memo(
             onDoubleClick={handleLayerDoubleClick}
           />
           <div
-            className={pauseOverlayClass}
+            className={cx(
+              pauseOverlayClass,
+              props?.framed && framedPauseOverlayClass
+            )}
             style={{
               opacity: !playerError && !isPlaying && !buffering ? 1 : 0,
               pointerEvents:
@@ -619,6 +644,9 @@ const VideoPlayer = memo(
               onSetCinemaLevel={props?.onSetCinemaLevel}
               showFullscreen
               onToggleFullscreen={toggleFullscreen}
+              accentColor={props?.accentColor}
+              downloadUrl={props?.downloadUrl}
+              touchSized={props?.framed}
             />
           )}
         </div>
@@ -847,6 +875,12 @@ const VideoPlayer = memo(
       }
       clickTimerRef.current = setTimeout(() => {
         clickTimerRef.current = null;
+        // A finger has no hover, so the first tap brings the controls back and
+        // the next one pauses.
+        if (props?.framed && !canHover() && isPlaying && !controlsVisible) {
+          revealControls();
+          return;
+        }
         handleTogglePlay();
       }, 250);
     }
@@ -865,8 +899,26 @@ const VideoPlayer = memo(
       if (getFullscreenElement()) {
         exitFullscreen();
       } else {
+        const video = playerRef.current as WebKitFullscreenVideo | null;
+        const canFullscreenElement =
+          !!el.requestFullscreen ||
+          !!(el as WebKitFullscreenElement).webkitRequestFullscreen;
+        // iPhones can only open the video itself full screen.
+        if (!canFullscreenElement && video?.webkitEnterFullscreen) {
+          video.webkitEnterFullscreen();
+          return;
+        }
         requestFullscreen(el);
       }
+    }
+
+    function handleMetadata(event: React.SyntheticEvent<HTMLVideoElement>) {
+      const { duration, videoWidth, videoHeight } = event.currentTarget;
+      props?.onMetadata?.({
+        duration,
+        width: videoWidth,
+        height: videoHeight
+      });
     }
 
     function handleMediaPlay() {
@@ -1044,6 +1096,28 @@ const rootClass = css`
     height: 100% !important;
     border: 0;
   }
+`;
+
+// The frame's own blurred picture shows beside a tall video.
+const framedRootClass = css`
+  background: transparent;
+  &:fullscreen {
+    background: #000;
+  }
+  &:focus-visible {
+    outline: 3px solid rgba(255, 255, 255, 0.9);
+    outline-offset: -3px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before {
+      transition: none !important;
+    }
+  }
+`;
+
+const framedPauseOverlayClass = css`
+  background: rgba(0, 0, 0, 0.18);
 `;
 
 // In theater / fullscreen, hide the cursor together with the idle controls.

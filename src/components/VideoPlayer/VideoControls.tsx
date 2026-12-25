@@ -38,11 +38,40 @@ const controlButtonClass = css`
   }
 `;
 
+const touchSizedClass = css`
+  a:focus-visible,
+  button:focus-visible,
+  [role='slider']:focus-visible {
+    outline: 2px solid #fff;
+    outline-offset: -2px;
+    border-radius: 0.5rem;
+  }
+  @media ${noHoverQuery} {
+    padding: 0.2rem 0.6rem 0.2rem;
+    button,
+    a {
+      min-width: 4.4rem;
+      height: 4.4rem;
+    }
+    > [role='slider'] {
+      height: 2.8rem;
+    }
+    .video-controls__row {
+      flex-wrap: nowrap;
+      gap: 0;
+      margin-top: 0;
+    }
+    .video-controls__volume-slider {
+      display: none;
+    }
+  }
+`;
+
 function clamp(value: number, min: number, max: number) {
   return Math.min(max, Math.max(min, value));
 }
 
-function formatTime(totalSeconds: number) {
+export function formatTime(totalSeconds: number) {
   if (!isFinite(totalSeconds) || totalSeconds < 0) totalSeconds = 0;
   const seconds = Math.floor(totalSeconds % 60);
   const minutes = Math.floor((totalSeconds / 60) % 60);
@@ -68,7 +97,9 @@ function VideoControls({
   onSetCinemaLevel,
   showFullscreen,
   onToggleFullscreen,
-  accentColor = Color.logoBlue()
+  accentColor = Color.logoBlue(),
+  downloadUrl,
+  touchSized = false
 }: {
   controller: PlayerController;
   playing: boolean;
@@ -86,6 +117,11 @@ function VideoControls({
   showFullscreen?: boolean;
   onToggleFullscreen?: () => void;
   accentColor?: string;
+  // a way to keep the file itself, where nothing else links to it
+  downloadUrl?: string;
+  // finger-sized buttons on a touch screen, and no volume slider there (phones
+  // ignore it: the side buttons set the volume)
+  touchSized?: boolean;
 }) {
   const trackRef = useRef<HTMLDivElement>(null);
   const [scrubbing, setScrubbing] = useState(false);
@@ -118,7 +154,15 @@ function VideoControls({
         transition: opacity 0.18s ease, transform 0.18s ease;
         pointer-events: ${visible || speedOpen ? 'auto' : 'none'};
         user-select: none;
-      `}`}
+        &:has(:focus-visible) {
+          opacity: 1;
+          transform: none;
+          pointer-events: auto;
+        }
+        @media (prefers-reduced-motion: reduce) {
+          transition: none;
+        }
+      `} ${touchSized ? touchSizedClass : ''}`}
       onClick={(e) => e.stopPropagation()}
       onDoubleClick={(e) => e.stopPropagation()}
     >
@@ -136,6 +180,15 @@ function VideoControls({
         onPointerMove={handleScrubPointerMove}
         onPointerUp={handleScrubPointerUp}
         onPointerLeave={() => setHoverFraction(null)}
+        role="slider"
+        tabIndex={0}
+        aria-label="Video position"
+        aria-valuemin={0}
+        aria-valuemax={Math.round(duration) || 0}
+        aria-valuenow={Math.round(playedFraction * duration) || 0}
+        aria-valuetext={`${formatTime(
+          playedFraction * duration
+        )} of ${formatTime(duration)}`}
       >
         <div
           className={css`
@@ -148,7 +201,11 @@ function VideoControls({
           `}
         >
           <div
-            style={{ width: `${bufferedFraction * 100}%` }}
+            style={{
+              width: `${bufferedFraction * 100}%`,
+              // A pale theme colour (platinum, black) has to stand out from it.
+              ...(touchSized ? { background: 'rgba(255, 255, 255, 0.18)' } : {})
+            }}
             className={css`
               position: absolute;
               top: 0;
@@ -201,7 +258,7 @@ function VideoControls({
       </div>
 
       <div
-        className={css`
+        className={`video-controls__row ${css`
           display: flex;
           align-items: center;
           gap: 1.2rem;
@@ -210,7 +267,7 @@ function VideoControls({
             flex-wrap: wrap;
             gap: 0.5rem;
           }
-        `}
+        `}`}
       >
         <button
           type="button"
@@ -401,6 +458,20 @@ function VideoControls({
               <Icon icon={toggle.icon} />
             </button>
           ))}
+
+        {downloadUrl && (
+          <a
+            href={downloadUrl}
+            download
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label="Download the video"
+            title="Download"
+            className={controlButtonClass}
+          >
+            <Icon icon="download" />
+          </a>
+        )}
 
         {showFullscreen && (
           <button
