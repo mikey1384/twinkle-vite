@@ -693,12 +693,15 @@ function Spotlight({
 }) {
   const [rect, setRect] = useState<DOMRect | null>(null);
   const [isQuestion, setIsQuestion] = useState(false);
+  // most of the page: there is no clear place to move the panel to, and it
+  // would only jump while the page scrolls there
+  const [isPage, setIsPage] = useState(false);
   // before painting, so the panel never shows in its old place first
   useLayoutEffect(() => {
-    onPoint(rect && { box: rect, isQuestion });
+    onPoint(rect && !isPage ? { box: rect, isQuestion } : null);
     // the numbers, not the object: it is measured four times a second
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [onPoint, rect?.left, rect?.top, rect?.width, rect?.height, isQuestion]);
+  }, [onPoint, rect?.left, rect?.top, rect?.width, rect?.height, isQuestion, isPage]);
   useLayoutEffect(() => () => onPoint(null), [onPoint]);
   useLayoutEffect(() => {
     setRect(null);
@@ -731,6 +734,7 @@ function Spotlight({
         }
       }
       const box = el.getBoundingClientRect();
+      setIsPage(!pressed?.dataset.welcomeTourAlso && box.height > window.innerHeight * 0.7);
       // a page-sized target is pointed at by its visible part only
       const top = Math.max(box.top, 8);
       const bottom = Math.min(box.bottom, window.innerHeight - 8);

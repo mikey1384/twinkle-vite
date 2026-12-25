@@ -30,10 +30,10 @@ export default function GuideSpotlightRing({
   return (
     <div
       {...marks}
-      className={cx(ringClass, className)}
+      className={cx(ringClass, moving && movingClass, className)}
       style={
         {
-          '--ring': moving ? 'transparent' : GUIDE_COLOR[guide],
+          '--ring': GUIDE_COLOR[guide],
           left: box.left,
           top: box.top,
           width: box.width,
@@ -44,6 +44,8 @@ export default function GuideSpotlightRing({
   );
 }
 
+const DARK = 'rgba(4, 6, 18, 0.76)';
+
 const ringClass = css`
   position: fixed;
   pointer-events: none;
@@ -51,7 +53,7 @@ const ringClass = css`
   box-shadow:
     0 0 0 4px var(--ring),
     0 0 2.4rem 0.8rem var(--ring),
-    0 0 0 9999px rgba(4, 6, 18, 0.76);
+    0 0 0 9999px ${DARK};
   transition:
     top 0.25s ease,
     left 0.25s ease,
@@ -60,4 +62,11 @@ const ringClass = css`
   @media (prefers-reduced-motion: reduce) {
     transition: none;
   }
+`;
+
+// no hole where the last thing was
+const movingClass = css`
+  border-radius: 0;
+  background: ${DARK};
+  box-shadow: 0 0 0 9999px ${DARK};
 `;
