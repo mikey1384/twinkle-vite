@@ -55,81 +55,12 @@ const circleClass = css`
   left: 0;
   border-radius: 50%;
   overflow: hidden;
-  /* Change Picture stays inside the photo, under the frame and buttons. */
+  /* Change Picture stays inside the photo, under the frame and badges. */
   isolation: isolate;
-`;
-
-// The member's avatar behind their photo: it fades in over the picture on
-// hover, or on the button shown on profile cards and pages.
-const alterEgoClass = css`
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  opacity: 0;
-  transform: scale(0.94);
-  transition:
-    opacity 0.18s ease,
-    transform 0.18s ease;
-  &[data-shown='true'] {
-    opacity: 1;
-    transform: none;
-  }
-  @media (prefers-reduced-motion: reduce) {
-    transform: none;
-    transition: none;
-  }
-`;
-
-const swapButtonClass = css`
-  position: absolute;
-  /* Bottom center: clear of the status tag, the activity badge and the
-     frames' wings and dragons. */
-  left: 50%;
-  top: 100%;
-  transform: translate(-50%, -50%);
-  /* Under the activity badge, which keeps its own taps. */
-  z-index: 1;
-  width: clamp(2.6rem, 26%, 4.4rem);
-  aspect-ratio: 1;
-  padding: 0;
-  border: 2px solid #fff;
-  border-radius: 50%;
-  background: #dff0fd;
-  box-shadow: 0 1px 4px #17243d40;
-  cursor: pointer;
-  img {
-    display: block;
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-    border-radius: 50%;
-  }
-  &::after {
-    content: '';
-    position: absolute;
-    inset: -7px;
-    border-radius: 50%;
-  }
-  /* On a small picture it hangs lower, clear of the status dot and badge. */
-  @container (max-width: 6.39rem) {
-    left: 60%;
-    top: calc(100% + 1rem);
-    z-index: 3;
-    &::after {
-      inset: -2px -10px -10px -2px;
-    }
-  }
-  &:focus-visible {
-    outline: 3px solid #3876d3;
-    outline-offset: 2px;
-  }
 `;
 
 export default function ProfilePic({
   activityBadgeShown = true,
-  avatarSwapShown,
   className,
   isAway,
   isBusy,
@@ -147,9 +78,6 @@ export default function ProfilePic({
 }: {
   // Off where the surrounding UI already names the activity (Live now row).
   activityBadgeShown?: boolean;
-  // A button to see the member's avatar without a mouse: profile cards and
-  // profile pages.
-  avatarSwapShown?: boolean;
   className?: string;
   isAway?: boolean;
   isBusy?: boolean;
@@ -179,10 +107,6 @@ export default function ProfilePic({
   const [hasError, setHasError] = useState(false);
   const [avatarFailed, setAvatarFailed] = useState(false);
   const [changePictureShown, setChangePictureShown] = useState(false);
-  const [hovered, setHovered] = useState(false);
-  // The avatar is only downloaded once someone looks for it.
-  const [avatarWanted, setAvatarWanted] = useState(false);
-  const [swapped, setSwapped] = useState(false);
   const look = useLook(userId);
   const displayedProfilePicUrl = useMemo(() => {
     if (preferProvidedProfilePicUrl && profilePicUrl) {
@@ -216,6 +140,7 @@ export default function ProfilePic({
     return isAway ? 'away' : isBusy ? 'busy' : 'online';
   }, [isAway, isBusy, myId, userId]);
 
+  // A photo is the picture. The avatar stands in only when there is none.
   const avatarUrl = look?.picture && !avatarFailed
     ? `${cloudFrontURL}${look.picture}`
     : DEFAULT_AVATAR_URL;
@@ -223,8 +148,6 @@ export default function ProfilePic({
     displayedProfilePicUrl && !hasError
       ? `${cloudFrontURL}${displayedProfilePicUrl}`
       : null;
-  // Hovering a swapped picture shows the photo again.
-  const avatarOnTop = swapped !== hovered;
 
   useEffect(() => {
     setHasError(false);
@@ -233,13 +156,6 @@ export default function ProfilePic({
   useEffect(() => {
     setAvatarFailed(false);
   }, [look?.picture]);
-
-  // Another member in the same place starts from their photo again.
-  useEffect(() => {
-    setHovered(false);
-    setAvatarWanted(false);
-    setSwapped(false);
-  }, [userId]);
 
   const {
     width: styleWidth,
@@ -278,12 +194,6 @@ export default function ProfilePic({
       onClick={handleClick}
       onMouseEnter={() => setChangePictureShown(true)}
       onMouseLeave={() => setChangePictureShown(false)}
-      onPointerEnter={(event) => {
-        if (event.pointerType !== 'mouse') return;
-        setAvatarWanted(true);
-        setHovered(true);
-      }}
-      onPointerLeave={() => setHovered(false)}
     >
       <div className={squareFrameClass}>
         <div className={circleClass}>
@@ -301,15 +211,6 @@ export default function ProfilePic({
               photoUrl ? setHasError(true) : setAvatarFailed(true)
             }
           />
-          {look && photoUrl && avatarWanted && (
-            <img
-              alt=""
-              className={alterEgoClass}
-              data-shown={avatarOnTop}
-              src={avatarUrl}
-              onError={() => setAvatarFailed(true)}
-            />
-          )}
           {!deviceIsMobile && (
             <ChangePicture
               shown={
@@ -332,30 +233,6 @@ export default function ProfilePic({
         {activity && activityShown && activityBadgeShown ? (
           <ActivityBadge activity={activity} />
         ) : null}
-        {look && avatarSwapShown && photoUrl && (
-          <button
-            type="button"
-            className={swapButtonClass}
-            aria-pressed={swapped}
-            aria-label={swapped ? 'Show photo' : 'Show avatar'}
-            title={swapped ? 'Show photo' : 'Show avatar'}
-            onClick={(event) => {
-              event.preventDefault();
-              event.stopPropagation();
-              setAvatarWanted(true);
-              // The tap decides what shows now, even with the mouse on it.
-              setHovered(false);
-              setSwapped(!swapped);
-            }}
-            onKeyDown={(event) => event.stopPropagation()}
-          >
-            <img
-              alt=""
-              src={swapped ? photoUrl : avatarUrl}
-              onError={() => !swapped && setAvatarFailed(true)}
-            />
-          </button>
-        )}
       </div>
     </div>
   );

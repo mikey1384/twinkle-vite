@@ -645,7 +645,6 @@ export default function Cover({
         >
           <ProfilePic
             isProfilePage
-            avatarSwapShown
             className={css`
               --profile-pic-size: ${framed ? '18rem' : '22rem'};
               font-size: 2rem;

@@ -263,7 +263,6 @@ export default function MyAvatarModal({
             <div className={asSeenClass}>
               <div style={{ width: '8rem', flexShrink: 0 }}>
                 <ProfilePic
-                  avatarSwapShown
                   userId={userId}
                   profilePicUrl={profilePicUrl}
                   size="8rem"
@@ -271,7 +270,7 @@ export default function MyAvatarModal({
               </div>
               <p>
                 {profilePicUrl
-                  ? 'What everyone sees. Your avatar shows on hover, or with the small round button.'
+                  ? 'What everyone sees. Your avatar is your picture only when you have no photo.'
                   : 'What everyone sees. With no photo, your saved avatar is your picture.'}
               </p>
             </div>

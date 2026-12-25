@@ -9,7 +9,7 @@ export default function ChangePicture({ shown }: { shown: boolean }) {
       style={{
         display: 'flex',
         justifyContent: 'center',
-        // At the top of the half: clear of the status tag and the avatar button
+        // At the top of the half: clear of the status tag
         alignItems: 'flex-start',
         paddingTop: '0.8rem',
         width: '100%',
