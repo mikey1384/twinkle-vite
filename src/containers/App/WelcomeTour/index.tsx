@@ -734,7 +734,9 @@ function Spotlight({
       // a page-sized target is pointed at by its visible part only
       const top = Math.max(box.top, 8);
       const bottom = Math.min(box.bottom, window.innerHeight - 8);
-      if (bottom - top < 24) {
+      const across = Math.min(box.right, window.innerWidth) - Math.max(box.left, 0);
+      // off screen, like a phone's closed chat menu: nothing to light
+      if (bottom - top < 24 || across < 24) {
         setRect(null);
         return;
       }
