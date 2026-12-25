@@ -657,7 +657,7 @@ export default function Cover({
             onClick={
               canEditCover
                 ? () => setProfilePicModalShown(true)
-                : profilePicUrl
+                : profilePicUrl && look?.shows !== 'avatar'
                 ? () => setImageModalShown(true)
                 : undefined
             }

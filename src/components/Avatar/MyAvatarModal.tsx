@@ -12,13 +12,16 @@ import Button from '~/components/Button';
 import Icon from '~/components/Icon';
 import Loading from '~/components/Loading';
 import ProfilePic from '~/components/ProfilePic';
+import { cloudFrontURL } from '~/constants/defaultValues';
 import { useAppContext } from '~/contexts';
 import { isAccountChangedError } from '~/helpers/authTokenIdentity';
 import { importWithRecovery } from '~/helpers/lazyImportHelpers';
 import { mobileMaxWidth } from '~/constants/css';
 import { profileThemeLabel } from '~/constants/profileThemes';
 import AvatarCanvas from './AvatarCanvas';
-import { setLook } from './looks';
+import { getLook, setLook, useLook } from './looks';
+import PictureChoice from './PictureChoice';
+import { switchClass } from './switchClass';
 import {
   AVATAR_FRAMES,
   BACKGROUNDS,
@@ -59,6 +62,9 @@ export interface MyAvatarState {
   frame: FrameKey | null;
   // false: XP frames are switched off for the whole site
   framesShown: boolean;
+  // Missing from an API without these settings
+  shows?: 'photo' | 'avatar';
+  hover?: boolean;
   twinkleXP: number;
   wardrobe: Array<{ itemSlug: string; owned: number; available: number }>;
 }
@@ -113,7 +119,15 @@ export default function MyAvatarModal({
         const loaded = readState(await loadMyAvatar(userId));
         if (!active || sentBefore !== changesSent.current) return;
         loadWaiting.current = false;
-        setLook(userId, { picture: loaded.picture, frame: loaded.frame });
+        setLook(userId, {
+          // Only when nothing newer is known: PictureChoice saves these itself.
+          ...(!getLook(userId)?.shows && {
+            shows: loaded.shows,
+            hover: loaded.hover
+          }),
+          picture: loaded.picture,
+          frame: loaded.frame
+        });
         // Coming back from the Forge Bench keeps the look being tried on.
         setSaved((before) => {
           if (!before) setDesign(loaded.design);
@@ -186,6 +200,7 @@ export default function MyAvatarModal({
 
   const frameOn = saved?.frameChoice !== 'off';
   const tabs = TABS.filter(({ id }) => id !== 'frame' || saved?.framesShown);
+  const shows = useLook(userId)?.shows;
   const nextFrame = AVATAR_FRAMES.find((frame) => xp < frame.xp);
 
   return (
@@ -216,7 +231,7 @@ export default function MyAvatarModal({
               </>
             ) : justSaved && !changed ? (
               <span>
-                {profilePicUrl
+                {profilePicUrl && shows !== 'avatar'
                   ? 'Saved. Your photo is still your picture.'
                   : 'Saved. Your avatar is your picture.'}
               </span>
@@ -270,10 +285,18 @@ export default function MyAvatarModal({
               </div>
               <p>
                 {profilePicUrl
-                  ? 'What everyone sees. Your avatar is your picture only when you have no photo.'
+                  ? shows
+                    ? 'What everyone sees.'
+                    : 'What everyone sees. Your avatar is your picture only when you have no photo.'
                   : 'What everyone sees. With no photo, your saved avatar is your picture.'}
               </p>
             </div>
+            <PictureChoice
+              userId={userId}
+              photoUrl={
+                profilePicUrl ? `${cloudFrontURL}${profilePicUrl}` : undefined
+              }
+            />
             {saved.framesShown && (
               <button
                 type="button"
@@ -677,7 +700,8 @@ const previewClass = css`
     position: static;
     grid-template-columns: 11rem minmax(0, 1fr);
     align-items: center;
-    > button {
+    > button,
+    > :nth-child(n + 3) {
       grid-column: 1 / -1;
     }
   }
@@ -708,70 +732,6 @@ const asSeenClass = css`
   }
   @media (max-width: ${mobileMaxWidth}) {
     p {
-      font-size: 1.4rem;
-    }
-  }
-`;
-const switchClass = css`
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-  padding: 1.1rem 1.3rem;
-  border: 1px solid #cbd5e1;
-  border-radius: 12px;
-  background: #f8fafc;
-  color: #1e293b;
-  text-align: left;
-  cursor: pointer;
-  strong,
-  small {
-    display: block;
-  }
-  strong {
-    font-size: 1.35rem;
-  }
-  small {
-    margin-top: 0.3rem;
-    font-size: 1.15rem;
-    color: #475569;
-  }
-  i {
-    position: relative;
-    flex-shrink: 0;
-    width: 4.2rem;
-    height: 2.4rem;
-    border-radius: 999px;
-    background: #94a3b8;
-  }
-  i::after {
-    content: '';
-    position: absolute;
-    top: 0.3rem;
-    left: 0.3rem;
-    width: 1.8rem;
-    height: 1.8rem;
-    border-radius: 50%;
-    background: #fff;
-    transition: transform 160ms ease;
-  }
-  i[data-on='true'] {
-    background: #2563eb;
-  }
-  i[data-on='true']::after {
-    transform: translateX(1.8rem);
-  }
-  &:focus-visible {
-    outline: 3px solid #3876d3;
-    outline-offset: 2px;
-  }
-  @media (prefers-reduced-motion: reduce) {
-    i::after {
-      transition: none;
-    }
-  }
-  @media (max-width: ${mobileMaxWidth}) {
-    small {
       font-size: 1.4rem;
     }
   }

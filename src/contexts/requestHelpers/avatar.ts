@@ -51,6 +51,30 @@ export default function avatarRequestHelpers({
         return handleError(error);
       }
     },
+    // Photo or avatar as the profile picture, and the hover effect
+    async saveAvatarShown({
+      userId,
+      shows,
+      hover
+    }: {
+      userId: number;
+      shows?: 'photo' | 'avatar';
+      hover?: boolean;
+    }) {
+      try {
+        const binding = bindRequestToRequiredAccount(auth, userId);
+        const { data } = await request.put(
+          `${URL}/user/avatar/shown`,
+          { shows, hover },
+          binding.config
+        );
+        binding.assertStillBound();
+        return data;
+      } catch (error) {
+        if (isAccountChangedError(error)) throw error;
+        return handleError(error);
+      }
+    },
     async saveAvatarFrame({
       userId,
       choice

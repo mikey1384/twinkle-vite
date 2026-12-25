@@ -10,6 +10,7 @@ import CaptionEditor from '~/components/Texts/CaptionEditor';
 import { v1 as uuidv1 } from 'uuid';
 import { returnImageFileFromUrl } from '~/helpers';
 import { useAppContext, useKeyContext } from '~/contexts';
+import { getLook, setLook } from '~/components/Avatar/looks';
 import { exceedsCharLimit, finalizeEmoji } from '~/helpers/stringHelpers';
 import { Color } from '~/constants/css';
 import { useRoleColor } from '~/theme/hooks/useRoleColor';
@@ -340,6 +341,9 @@ export default function ImageEditModal({
         caption,
         uploadToken: profileUploadToken
       });
+      // The server goes back to the photo when a new one is picked.
+      if (isProfilePic && getLook(userId)?.shows)
+        setLook(userId, { shows: 'photo' });
       await onEditDone(data);
       setUploading(false);
       isUploadingRef.current = false;

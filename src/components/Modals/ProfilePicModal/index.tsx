@@ -6,6 +6,8 @@ import FileUploadOption from '../UploadModal/FileUploadOption';
 import ImageEditModal from '../ImageModal/ImageEditModal';
 import { MAX_PROFILE_PIC_SIZE } from '~/constants/defaultValues';
 import AlertModal from '~/components/Modals/AlertModal';
+import PictureChoice from '~/components/Avatar/PictureChoice';
+import { useKeyContext } from '~/contexts';
 
 type ScreenType = 'select' | 'upload' | 'edit';
 
@@ -18,6 +20,7 @@ export default function ProfilePicModal({
   onHide: () => void;
   onSelectImage: (imageUri: string) => void;
 }) {
+  const userId = useKeyContext((v) => v.myState.userId);
   const [screen, setScreen] = useState<ScreenType>('select');
   const [alertModalShown, setAlertModalShown] = useState(false);
   const [canUseEditedImage, setCanUseEditedImage] = useState(false);
@@ -114,11 +117,18 @@ export default function ProfilePicModal({
         footer={footerContent}
       >
         {screen === 'select' && (
-          <SelectionScreen
-            hasCurrentPic={!!currentPicUrl}
-            onUploadSelect={() => setScreen('upload')}
-            onEditSelect={() => setScreen('edit')}
-          />
+          <>
+            <SelectionScreen
+              hasCurrentPic={!!currentPicUrl}
+              onUploadSelect={() => setScreen('upload')}
+              onEditSelect={() => setScreen('edit')}
+            />
+            <div
+              style={{ width: '100%', maxWidth: '600px', margin: '2.4rem auto 0' }}
+            >
+              <PictureChoice userId={userId} photoUrl={currentPicUrl} />
+            </div>
+          </>
         )}
         {screen === 'upload' && (
           <FileUploadOption onFileSelect={handleFileSelect} accept="image/*" />

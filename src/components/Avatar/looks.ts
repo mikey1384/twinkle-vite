@@ -11,6 +11,10 @@ export interface Look {
   picture: string | null;
   // null: no frame earned, or the member turned theirs off
   frame: FrameKey | null;
+  // The owner's choice of picture. Missing (an older API): the photo.
+  shows?: 'photo' | 'avatar';
+  // The owner lets a mouse on their photo show the avatar. Missing: no.
+  hover?: boolean;
 }
 
 const GATHER_MS = 30;
@@ -42,7 +46,9 @@ export function useLook(userId?: number): Look | undefined {
 }
 
 // The member's own save, as the server confirmed it. Their other tabs hear it.
-export function setLook(userId: number, look: Look) {
+// Only what that save changed is passed, so two saves never undo each other.
+export function setLook(userId: number, change: Partial<Look>) {
+  const look = { picture: null, frame: null, ...looks.get(userId), ...change };
   keepLook(userId, look);
   otherTabs?.postMessage({ userId, look });
 }
@@ -129,9 +135,19 @@ async function load(ids: number[]) {
         if (looks.delete(id)) listeners.get(id)?.forEach((listener) => listener());
         continue;
       }
-      if (known?.picture === next.picture && known?.frame === next.frame)
+      if (
+        known?.picture === next.picture &&
+        known?.frame === next.frame &&
+        known?.shows === next.shows &&
+        known?.hover === next.hover
+      )
         continue;
-      looks.set(id, { picture: next.picture, frame: next.frame });
+      looks.set(id, {
+        picture: next.picture,
+        frame: next.frame,
+        shows: next.shows,
+        hover: next.hover
+      });
       listeners.get(id)?.forEach((listener) => listener());
     }
   } catch {
