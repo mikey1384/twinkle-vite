@@ -286,7 +286,11 @@ function Message({
     renderedContent = null;
   } else if (isAddedReply(projectChannelMsg?.meta)) {
     // The sender's own message carries the "Added" mark instead.
-    renderedContent = <div ref={ComponentRef} />;
+    renderedContent = (
+      <div ref={ComponentRef}>
+        <div ref={PanelRef} />
+      </div>
+    );
   } else if (rootType === 'landTrade' && rootId && (message.isNotification || isNotification) && currentChannel?.twoPeople) {
     renderedContent = (
       <div ref={ComponentRef}>
