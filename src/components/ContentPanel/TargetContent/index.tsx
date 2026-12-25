@@ -61,6 +61,7 @@ import {
 import { useNavigate } from 'react-router-dom';
 import { CIEL_TWINKLE_ID, ZERO_TWINKLE_ID } from '~/constants/defaultValues';
 import { v1 as uuidv1 } from 'uuid';
+import { uploadPostThumbnail } from '~/helpers/videoHelpers';
 import {
   Comment as CommentType,
   Subject,
@@ -174,6 +175,7 @@ export default function TargetContent({
   const navigate = useNavigate();
   const uploadComment = useAppContext((v) => v.requestHelpers.uploadComment);
   const uploadFile = useAppContext((v) => v.requestHelpers.uploadFile);
+  const uploadThumb = useAppContext((v) => v.requestHelpers.uploadThumb);
   const saveFileData = useAppContext((v) => v.requestHelpers.saveFileData);
   const checkUserChange = useKeyContext((v) => v.helpers.checkUserChange);
   const level = useKeyContext((v) => v.myState.level);
@@ -699,6 +701,11 @@ export default function TargetContent({
           uploadId,
           uploadToken
         });
+        const thumbUrl = await uploadPostThumbnail({
+          thumbnail: attachment.thumbnail,
+          file: attachment.file,
+          uploadThumb
+        });
         const userChanged = checkUserChange(userId);
         if (userChanged) {
           onClearCommentFileUploadProgress({
@@ -725,7 +732,8 @@ export default function TargetContent({
           attachment,
           filePath,
           fileName: appliedFileName,
-          fileSize: attachment.file.size
+          fileSize: attachment.file.size,
+          thumbUrl
         });
         onSetUploadingFile({
           contentId: comment.id,

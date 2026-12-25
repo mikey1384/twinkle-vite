@@ -15,7 +15,7 @@ import SecretMessageInput from '~/components/Forms/SecretMessageInput';
 import FileUploadStatusIndicator from '~/components/FileUploadStatusIndicator';
 import { useAppContext, useContentContext, useInputContext } from '~/contexts';
 import { useContentState } from '~/helpers/hooks';
-import { returnImageFileFromUrl } from '~/helpers';
+import { uploadPostThumbnail } from '~/helpers/videoHelpers';
 import { v1 as uuidv1 } from 'uuid';
 import ThumbnailPicker from '~/components/ThumbnailPicker';
 import { useRoleColor } from '~/theme/hooks/useRoleColor';
@@ -336,15 +336,11 @@ export default function SubjectInputForm({
           uploadId,
           uploadToken
         });
-        if (secretAttachment.thumbnail) {
-          const file = returnImageFileFromUrl({
-            imageUrl: secretAttachment.thumbnail
-          });
-          secretThumbUrl = await uploadThumb({
-            file,
-            path: uuidv1()
-          });
-        }
+        secretThumbUrl = await uploadPostThumbnail({
+          thumbnail: secretAttachment.thumbnail,
+          file: secretAttachment.file,
+          uploadThumb
+        });
         onSetUploadingFile({
           contentId,
           contentType,

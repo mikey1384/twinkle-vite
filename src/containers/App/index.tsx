@@ -116,8 +116,7 @@ import {
   buildTodayStatsFromResponse,
   buildTodayStatsForNextDay,
   getSectionFromPathname,
-  toValidNextDayTimeStamp,
-  returnImageFileFromUrl
+  toValidNextDayTimeStamp
 } from '~/helpers';
 import {
   chatPushAutoEnrollEligible,
@@ -143,7 +142,7 @@ import {
 import { useToast } from '~/contexts/Toast';
 import { restoreFailedPost } from '~/containers/Home/TopMenu/InputPanel/restoreFailedPost';
 import { startNewPostDraft } from '~/containers/Home/TopMenu/InputPanel/InputModal/SubjectInput/usePostDrafts';
-import { extractVideoThumbnail } from '~/helpers/videoHelpers';
+import { uploadPostThumbnail } from '~/helpers/videoHelpers';
 import { useRootTheme } from '~/theme/RootThemeProvider';
 import useOrientationReflow from './hooks/useOrientationReflow';
 import useAppShellHeaderOffset from './hooks/useAppShellHeaderOffset';
@@ -3005,37 +3004,7 @@ export default function App() {
     thumbnail: string;
     file?: File;
   }) {
-    if (!thumbnail) {
-      if (file?.type?.startsWith('video/')) {
-        try {
-          const videoUrl = URL.createObjectURL(file);
-          const extractedThumbnail = await extractVideoThumbnail(videoUrl);
-          if (extractedThumbnail) {
-            const thumbnailFile = returnImageFileFromUrl({
-              imageUrl: extractedThumbnail
-            });
-            return await uploadThumb({
-              file: thumbnailFile,
-              path: uuidv1()
-            });
-          }
-        } catch (error) {
-          console.error('Video thumbnail extraction failed:', error);
-        }
-      }
-      return '';
-    }
-
-    try {
-      const file = returnImageFileFromUrl({ imageUrl: thumbnail });
-      return await uploadThumb({
-        file,
-        path: uuidv1()
-      });
-    } catch (error) {
-      console.error('Thumbnail upload failed:', error);
-      return '';
-    }
+    return uploadPostThumbnail({ thumbnail, file, uploadThumb });
   }
 
   async function handleFileUpload({
