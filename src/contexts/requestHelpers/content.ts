@@ -4298,11 +4298,14 @@ export default function contentRequestHelpers({
       questionId,
       response,
       typingMetadata,
-      clientRequestId
+      clientRequestId,
+      freeKind
     }: {
       questionId: number;
       response: string;
       clientRequestId?: string;
+      // Free Page: the kind this answer was made on
+      freeKind?: string;
       typingMetadata?: {
         startTime: number;
         endTime: number;
@@ -4329,7 +4332,7 @@ export default function contentRequestHelpers({
       try {
         const { data } = await request.post(
           `${URL}/content/daily-question/response`,
-          { questionId, response, typingMetadata, clientRequestId },
+          { questionId, response, typingMetadata, clientRequestId, freeKind },
           { ...auth(), timeout: 180000, meta: { enforceTimeout: false } }
         );
         if (data && !data.error) {
@@ -4666,17 +4669,19 @@ export default function contentRequestHelpers({
       questionId,
       response,
       picturePath,
-      clientRequestId
+      clientRequestId,
+      freeKind
     }: {
       questionId: number;
       response: string;
       picturePath: string;
       clientRequestId: string;
+      freeKind?: string;
     }) {
       try {
         const { data } = await request.post(
           `${URL}/content/daily-question/response`,
-          { questionId, response, picturePath, clientRequestId },
+          { questionId, response, picturePath, clientRequestId, freeKind },
           { ...auth(), timeout: 180000, meta: { enforceTimeout: false } }
         );
         if (data && !data.error) trackEvent('daily_reflection_submit', { grade: 'Picture' });

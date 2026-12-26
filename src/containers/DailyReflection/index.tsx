@@ -1,6 +1,6 @@
 import PagePin from '~/components/PagePin';
 import React, { useEffect, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { css, cx } from '@emotion/css';
 import LoggedOutPrompt from '~/components/LoggedOutPrompt';
 import ErrorBoundary from '~/components/ErrorBoundary';
@@ -60,9 +60,16 @@ const MODE_LABELS = {
   free: 'Free Page'
 };
 
+// A new member on the same tab starts clean: nothing picked by the last one
+// may reach their page.
 export default function DailyReflectionPage() {
   const userId = useKeyContext((v) => v.myState.userId);
+  return <DailyReflection key={userId || 'guest'} userId={userId} />;
+}
+
+function DailyReflection({ userId }: { userId?: number | null }) {
   const navigate = useNavigate();
+  const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
   const loadDailyReflectionModes = useAppContext(
     (v) => v.requestHelpers.loadDailyReflectionModes
@@ -84,6 +91,14 @@ export default function DailyReflectionPage() {
   // over a page already started
   const [pickedKind, setPickedKind] = useState<FreePageKind | null>(null);
   const [switchingKind, setSwitchingKind] = useState(false);
+  // A pick belongs to one visit: "View picture" and the browser's Back open
+  // the page as it is.
+  const [pickedAt, setPickedAt] = useState(location.key);
+  if (pickedAt !== location.key) {
+    setPickedAt(location.key);
+    setPickedKind(null);
+    setSwitchingKind(false);
+  }
   const [compactView, setCompactView] = useState<View | null>(null);
   const isCompactPanel = compactView === view;
 
@@ -127,7 +142,9 @@ export default function DailyReflectionPage() {
   const showFreePanel =
     view === 'free' &&
     !switchingKind &&
-    (!!pickedKind || !!modes?.free.started);
+    (!!pickedKind ||
+      !!modes?.free.started ||
+      !!searchParams.get('picture'));
 
   return (
     <ErrorBoundary componentPath="DailyReflection/Page">

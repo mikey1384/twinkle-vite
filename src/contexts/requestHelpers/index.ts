@@ -758,6 +758,7 @@ registerMethods('content', [
   'setDailyQuestionNextCategory',
   'setDailyQuestionCurrentFocus',
   'getDailyTrainingQuestion',
+  'getDailyFreePage',
   'loadDailyReflectionModes',
   'generateDailyPicture',
   'loadDailyPicture',

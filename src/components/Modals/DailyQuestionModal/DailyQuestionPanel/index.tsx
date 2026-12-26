@@ -260,9 +260,18 @@ export default function DailyQuestionPanel({
   const getDailyFreePage = useAppContext(
     (v) => v.requestHelpers.getDailyFreePage
   );
+  // The pick is sent until its page opens. Loading again after that reads the
+  // page as it is now, so it never undoes a switch made in another tab.
+  const pickAppliedRef = useRef(false);
+  const pageKindRef = useRef<FreePageKind | undefined>(undefined);
+  // words waiting for a written page while a picture page is open
+  const draftWaitingRef = useRef(false);
   const getDailyQuestion = (options?: { signal?: AbortSignal }) => {
     if (mode === 'free') {
-      return getDailyFreePage({ kind: freeKind, signal: options?.signal });
+      return getDailyFreePage({
+        kind: pickAppliedRef.current ? null : freeKind,
+        signal: options?.signal
+      });
     }
     if (mode === 'training') {
       return getDailyTrainingQuestion({
@@ -448,6 +457,10 @@ export default function DailyQuestionPanel({
     null
   );
   const userIdRef = useRef(userId);
+  const freeKindRef = useRef(freeKind);
+  freeKindRef.current = freeKind;
+  const onChangeFreeKindRef = useRef(onChangeFreeKind);
+  onChangeFreeKindRef.current = onChangeFreeKind;
   const modeRef = useRef(mode);
   const initialLoadingProgressRef = useRef(initialLoadingProgress);
   const initialLoadingDayIndexRef = useRef(initialLoadingDayIndex);
@@ -575,15 +588,18 @@ export default function DailyQuestionPanel({
     function handleQuestionProgress({
       step,
       progress,
-      mode: eventMode
+      mode: eventMode,
+      freeKind: eventKind
     }: {
       step: string;
       progress: number;
       mode?: DailyReflectionMode;
+      freeKind?: FreePageKind;
     }) {
       if (
         screenRef.current !== 'loading' ||
-        (eventMode && eventMode !== modeRef.current)
+        (eventMode && eventMode !== modeRef.current) ||
+        (eventKind && eventKind !== freeKindRef.current)
       ) {
         return;
       }
@@ -962,6 +978,8 @@ export default function DailyQuestionPanel({
     const todayDayIndex = getCurrentDailyQuestionDayIndex();
     if (loadAttempt === 0) {
       loadingStartedAtRef.current = Date.now();
+      // progress left by a kind the member backed out of
+      if (mode === 'free') clearDailyQuestionLoadingProgress(userId, mode);
     }
 
     const storedProgress = readDailyQuestionLoadingProgress(
@@ -1039,6 +1057,15 @@ export default function DailyQuestionPanel({
         }
 
         clearDailyQuestionLoadingProgress(userId, mode);
+        if (mode === 'free') {
+          // nothing started today (a new day began): pick first
+          if (data.needsKind) {
+            onChangeFreeKindRef.current?.();
+            return;
+          }
+          pickAppliedRef.current = true;
+          pageKindRef.current = data.freeKind || undefined;
+        }
         autoRecoveredReadyRef.current = false;
         setShowSlowLoadAction(false);
         loadingProgressRef.current = 100;
@@ -1094,6 +1121,7 @@ export default function DailyQuestionPanel({
           !!data.isPictureDay &&
           pendingSubmission?.recoveryState === 'draft' &&
           pendingSubmission.questionId === data.questionId;
+        draftWaitingRef.current = keptForLater;
         if (
           keptForLater &&
           normalizedPicture &&
@@ -1101,6 +1129,7 @@ export default function DailyQuestionPanel({
           pendingSubmission.response.length <= PICTURE_DAY_PROMPT_MAX
         ) {
           normalizedPicture.prompt = pendingSubmission.response;
+          draftWaitingRef.current = false;
         }
         if (
           pendingSubmission &&
@@ -1414,7 +1443,15 @@ export default function DailyQuestionPanel({
   // Back to the Free Page picker. What was typed comes along.
   function handleChangeFreeKind(words = response) {
     if (isSubmittingRef.current) return;
-    if (questionId && words.trim()) {
+    if (draftWaitingRef.current) {
+      // a longer piece is waiting already: a picture's description never
+      // replaces it
+    } else if (!words.trim()) {
+      // erased on purpose, so it must not come back
+      if (userId && !isPictureDay) {
+        clearPendingDailyQuestionSubmission(userId, mode);
+      }
+    } else if (questionId) {
       saveDraftOnlyPendingSubmission({
         questionId,
         clientRequestId: createDailyQuestionClientRequestId(),
@@ -1754,7 +1791,8 @@ export default function DailyQuestionPanel({
         questionId,
         response: prompt,
         picturePath,
-        clientRequestId: createDailyQuestionClientRequestId()
+        clientRequestId: createDailyQuestionClientRequestId(),
+        freeKind: pageKindRef.current
       });
       if (result?.error) throw new Error(result.error);
       // the server's answer, which wins over this tab's pick if an earlier
@@ -1838,6 +1876,7 @@ export default function DailyQuestionPanel({
         questionId,
         response: trimmedResponse,
         clientRequestId,
+        freeKind: pageKindRef.current,
         typingMetadata: {
           startTime: metadata.startTime,
           endTime,
