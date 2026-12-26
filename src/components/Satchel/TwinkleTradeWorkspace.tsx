@@ -24,6 +24,7 @@ import AuctionHousePanel, {
   type AuctionCategory
 } from './AuctionHousePanel';
 import ForgeBench from './ForgeBench';
+import { reportForgeOpened } from './forgeTelemetry';
 import MaterialRecipeInspector, {
   MaterialFacts
 } from './MaterialRecipeInspector';
@@ -259,6 +260,15 @@ export default function TwinkleTradeWorkspace({
       }
     }
   }, [loadForgeState, readSequence, userId]);
+
+  const forgeOpen =
+    isActive &&
+    section === 'satchel' &&
+    satchelSub === 'forge' &&
+    Boolean(userId && data);
+  useEffect(() => {
+    if (forgeOpen) reportForgeOpened();
+  }, [forgeOpen]);
 
   const applySatchelSnapshot = useCallback(
     (satchel: unknown) => {

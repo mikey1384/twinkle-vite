@@ -31,6 +31,11 @@ import {
 } from './forgeRefinement';
 import DirectorStampPicker from './DirectorStampPicker';
 import { addStampCost, getStampState, parseStamp } from './directorStamps';
+import {
+  reportForgeNoAnswer,
+  reportNothingToForge,
+  reportStampSet
+} from './forgeTelemetry';
 import type { ForgeRecipe, ForgeStatePayload } from './types';
 
 const QUALITY_BADGE_MAP: Record<
@@ -249,6 +254,21 @@ export default function ForgeBench({
     if (chosenStamp && !pickedStampReady) setChosenStamp('');
   }, [chosenStamp, pickedStampReady]);
 
+  const noRecipe = !blackCardRecipes.length;
+  const stampsHidden = !directorStamps?.directors.length;
+  useEffect(() => {
+    if (noRecipe) reportNothingToForge('no_recipe');
+    if (stampsHidden) reportNothingToForge('stamps_hidden');
+  }, [noRecipe, stampsHidden]);
+
+  // What stands between a chosen stamp and the Forge button.
+  useEffect(() => {
+    if (chosenStamp && pickedStampReady && selectedRecipe && !pendingCraft) {
+      reportStampSet(craftable, selectedRecipe.slug, ingredients);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [chosenStamp, pickedStampReady, selectedRecipe?.slug, craftable]);
+
   const qualityKey = String(
     selectedRecipe?.outputConfig?.quality || 'common'
   ).toLowerCase();
@@ -318,6 +338,10 @@ export default function ForgeBench({
     } catch (err: any) {
       // a definite server answer ends this attempt; a lost one keeps its ID
       resolveForgeRequest({ userId, recipeSlug: recipe.slug, error: err ?? null });
+      reportForgeNoAnswer(
+        err,
+        activeStampKey ? 'stamp' : isBlackCardRecipe ? 'card' : 'craft'
+      );
       setError(
         err?.response?.data?.error ||
           err?.message ||

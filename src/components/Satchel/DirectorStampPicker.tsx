@@ -9,6 +9,7 @@ import {
   type DirectorStamps,
   type StampLevel
 } from './directorStamps';
+import { reportStampLook } from './forgeTelemetry';
 
 export default function DirectorStampPicker({
   stamps,
@@ -35,6 +36,7 @@ export default function DirectorStampPicker({
 
   function show(director: DirectorStampOption, level: StampLevel) {
     const stamp = `${director.examKey}:${level}`;
+    reportStampLook(getStampState(director, level), level);
     setViewed(stamp);
     onChange(
       stamp !== value && getStampState(director, level) === 'ready' ? stamp : ''

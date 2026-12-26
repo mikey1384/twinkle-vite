@@ -52,7 +52,9 @@ export const FEATURE_HEALTH_CLIENT_EVENTS = {
   ],
   // detail: device:format. Says whether tags were found, never what they held
   video_location: ['removed', 'clean', 'failed', 'not_covered'],
-  video_poster: ['failed']
+  video_poster: ['failed'],
+  // kept by member, not in the shared counters (Satchel/forgeTelemetry.ts)
+  forge: ['opened', 'looked', 'stamp_set', 'blocked', 'no_answer']
 } as const;
 
 export type FeatureHealthFeature = keyof typeof FEATURE_HEALTH_CLIENT_EVENTS;

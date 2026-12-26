@@ -8,6 +8,7 @@ import * as itemArt from '../src/components/Satchel/itemArt';
 import { arenaExamPath } from '../src/helpers/arenaActivity';
 import * as distillation from '../src/helpers/aiCardDistillation';
 import * as pending from '../src/helpers/pendingGrantRequests';
+import * as beacon from '../src/helpers/featureHealthBeacon';
 // @ts-ignore shared CommonJS test harness
 import harness from './helpers/chatDialogHarness.cjs';
 
@@ -16,6 +17,13 @@ const { addStampCost, getStampState, parseStamp } = directorStamps;
 const { claimForgeRequest, getPendingForgeRequest, resetPendingGrantRequestsForTest, resolveForgeRequest } = pending;
 
 afterEach(resetPendingGrantRequestsForTest);
+
+// The real forgeTelemetry with its beacon captured.
+const reported: any[] = [];
+const forgeTelemetry = compile('src/components/Satchel/forgeTelemetry.ts', {
+  '~/helpers/featureHealthBeacon': { reportFeatureHealth: (event: any) => { reported.push(event); } }
+});
+const reports = () => reported.splice(0).map(({ outcome, detail, meta }) => [outcome, detail, meta].filter(Boolean));
 
 const core = (required: number, available: number) =>
   ({ itemSlug: 'boss_lexicon_core', required, available, missing: Math.max(0, required - available) }) as any;
@@ -72,7 +80,7 @@ function mountForge(first: any) {
   const view = driver();
   const Picker = () => null;
   const sent: any[] = [];
-  const at = { state: first, lose: false };
+  const at: { state: any; lose: any } = { state: first, lose: false };
   const react = { ...React, ...view.hooks, useSyncExternalStore: (_: any, get: any) => get() };
   const Forge = compile('src/components/Satchel/ForgeBench.tsx', {
     '~/helpers/analytics': { trackEvent: () => {} },
@@ -83,7 +91,7 @@ function mountForge(first: any) {
     '~/contexts': {
       useAppContext: (fn: any) => fn({ requestHelpers: { forgeRecipe: async (args: any) => {
         sent.push(args);
-        if (at.lose) throw { status: 502 };
+        if (at.lose) throw at.lose;
         return { card: { id: 1, word: 'owl' } };
       } } }),
       useKeyContext: (fn: any) => fn({ myState: { userId: 1 } })
@@ -94,6 +102,7 @@ function mountForge(first: any) {
     './itemArt': itemArt,
     './forgeRefinement': forgeRefinement,
     './directorStamps': directorStamps,
+    './forgeTelemetry': forgeTelemetry,
     './DirectorStampPicker': esm(Picker)
   }).default;
   const render = () => view.render(() => Forge({ forgeState: at.state, onForged: async () => {}, onOpenExam: () => {} }));
@@ -112,7 +121,7 @@ test('a lost craft shows and locks its own stamp until it is settled, also after
   const forge = mountForge(forgeState('ready'));
   forge.picker().onChange('sat-math:easy');
   assert.ok(forge.showsCore());
-  forge.at.lose = true;
+  forge.at.lose = { status: 502 };
   await forge.press(/with Easy Stamp/);
   // The server had committed it, so the stamp now reads as used.
   forge.at.state = forgeState('used');
@@ -133,7 +142,7 @@ test('a lost craft shows and locks its own stamp until it is settled, also after
 
 test('a lost craft without a stamp can’t show one', async () => {
   const forge = mountForge(forgeState('ready'));
-  forge.at.lose = true;
+  forge.at.lose = { status: 502 };
   await forge.press(/Forge Rare Black Card/);
   forge.picker().onChange('sat-math:easy');
   assert.equal(forge.picker().value, '');
@@ -174,7 +183,8 @@ test('a stamp that is only being looked at never looks chosen', () => {
     react: { ...React, ...view.hooks, default: React },
     '@emotion/css': emotion,
     '~/helpers/arenaActivity': { arenaExamPath },
-    './directorStamps': directorStamps
+    './directorStamps': directorStamps,
+    './forgeTelemetry': forgeTelemetry
   }).default;
   const props: any = { value: '', disabled: false, replaying: false, onOpenExam: () => {}, onChange: (stamp: string) => { props.value = stamp; } };
   let easy = 'locked';
@@ -195,4 +205,43 @@ test('a stamp that is only being looked at never looks chosen', () => {
   assert.match(text(render()), /This adds 1 Boss Lexicon Core/);
   button(/Easy/).props.onClick();
   assert.equal(props.value, '', 'pressing it again takes it out');
+});
+
+test('the Forge reports a chosen stamp, what it lacks, and a press nobody answered', async () => {
+  reports();
+  const forge = mountForge(forgeState('ready'));
+  forge.render();
+  assert.deepEqual(reports(), [], 'nothing without a choice');
+  forge.picker().onChange('sat-math:easy');
+  forge.render();
+  assert.deepEqual(reports(), [['stamp_set']]);
+  forge.at.lose = { status: 409 };
+  await forge.press(/with Easy Stamp/);
+  assert.equal(reports().some(([step]) => step === 'no_answer'), false, 'the server counted this one');
+  forge.at.lose = { isTransportError: true };
+  await forge.press(/with Easy Stamp/);
+  assert.ok(reports().some(([step, kind]) => step === 'no_answer' && kind === 'stamp'));
+  resetPendingGrantRequestsForTest();
+
+  const short = mountForge(forgeState('ready', { cores: 0 }));
+  short.picker().onChange('sat-math:easy');
+  short.render();
+  assert.deepEqual(reports(), [['blocked', 'materials', { boss_lexicon_core: 1 }]]);
+  mountForge({ ...forgeState('ready'), recipes: [], directorStamps: undefined }).render();
+  assert.deepEqual(reports(), [['blocked', 'no_recipe'], ['blocked', 'stamps_hidden']]);
+});
+
+test('looks are closed codes, sent once; a broken beacon never reaches the member', () => {
+  reports();
+  forgeTelemetry.reportStampLook('locked', 'gold');
+  forgeTelemetry.reportStampLook('used', 'easy');
+  assert.deepEqual(reports(), [['looked', 'gold_locked'], ['looked', 'used']]);
+  const sent: any[] = [];
+  const real = beacon.createFeatureHealthBeacon({ getSender: () => (payload) => { sent.push(payload); throw new Error('down'); } });
+  forgeTelemetry.reportStampLook('used', 'easy');
+  const [look] = reported.splice(0);
+  for (let i = 0; i < 5; i++) assert.doesNotThrow(() => real.report(look));
+  assert.deepEqual(sent, [{ feature: 'forge', outcome: 'looked', detail: 'used' }]);
+  assert.deepEqual(beacon.buildFeatureHealthPayload({ feature: 'forge', outcome: 'blocked', detail: 'materials', meta: { ink_dust: 12 } }),
+    { feature: 'forge', outcome: 'blocked', detail: 'materials', meta: { ink_dust: 12 } });
 });
