@@ -11,7 +11,6 @@ const cardWrapClass = css`
   flex-direction: column;
   border-radius: 12px;
   border: 1px solid #e2e8f0;
-  overflow: hidden;
   background: #ffffff;
   min-width: 0;
 `;
@@ -20,9 +19,11 @@ const avatarZoneClass = css`
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding: 1.4rem;
+  /* The top has room for the XP frame, which may lean over the card's sides. */
+  padding: 22% 1.4rem 1.6rem;
+  border-radius: 11px 11px 0 0;
   @media (max-width: ${mobileMaxWidth}) {
-    padding: 0.85rem;
+    padding: 24% 0.85rem 1.4rem;
   }
 `;
 
@@ -30,6 +31,7 @@ const footerZoneClass = css`
   padding: 0.85rem 0.75rem;
   text-align: center;
   background: #0f172a;
+  border-radius: 0 0 11px 11px;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -75,6 +77,7 @@ export default function TopRanker({
           className={css`
             width: 100%;
           `}
+          simpleFrame
           userId={userId}
           onClick={() => navigate(`/users/${username}`)}
           profilePicUrl={profilePicUrl}

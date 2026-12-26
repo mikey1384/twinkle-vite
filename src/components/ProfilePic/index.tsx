@@ -80,6 +80,7 @@ const frameClass = css`
 export default function ProfilePic({
   activityBadgeShown = true,
   className,
+  simpleFrame = false,
   isAway,
   isBusy,
   isProfilePage,
@@ -97,6 +98,8 @@ export default function ProfilePic({
   // Off where the surrounding UI already names the activity (Live now row).
   activityBadgeShown?: boolean;
   className?: string;
+  // The XP frame's small drawing at any size, where the full one has no room
+  simpleFrame?: boolean;
   isAway?: boolean;
   isBusy?: boolean;
   isProfilePage?: boolean;
@@ -273,6 +276,7 @@ export default function ProfilePic({
                 key={`${userId}-${look.frame}`}
                 frame={look.frame}
                 art={frameArt}
+                simple={simpleFrame}
               />
             </span>
             {hoverAvatar.asked && frameArt !== hoverFrameArt && (
@@ -281,7 +285,11 @@ export default function ProfilePic({
                 data-on={hoverFrameOn}
                 onLoadCapture={() => setLoadedFrame(hoverFrame)}
               >
-                <AvatarFrame frame={look.frame} art={hoverFrameArt} />
+                <AvatarFrame
+                  frame={look.frame}
+                  art={hoverFrameArt}
+                  simple={simpleFrame}
+                />
               </span>
             )}
           </>

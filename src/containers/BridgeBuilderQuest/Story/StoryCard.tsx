@@ -200,6 +200,7 @@ function Avatars({ story }: { story: StoryCardData }) {
       aria-label={story.people.map((person) => person.username).join(', ')}
       className={css`
         display: inline-flex;
+        flex-shrink: 0;
         align-items: center;
       `}
     >
@@ -207,7 +208,7 @@ function Avatars({ story }: { story: StoryCardData }) {
         <span
           key={`${person.userId}-${person.username}`}
           className={css`
-            margin-left: ${index === 0 ? 0 : '-0.9rem'};
+            margin-left: ${index === 0 ? 0 : '0.4rem'};
             border: 2px solid #fff;
             border-radius: 50%;
             display: inline-flex;

@@ -31,14 +31,10 @@ const scrollingFaces = `
     grid-auto-columns: var(--circle);
     gap: 0 var(--circle-gap);
     max-width: none;
-    /* The scroller would cut the XP frames, which reach past the circles. The
-       room it takes from its neighbors stays theirs to press. */
-    margin: calc(var(--circle) * -0.2) calc(var(--circle) * -0.11)
-      calc(var(--circle) * -0.06);
-    padding: calc(var(--circle) * 0.2) calc(var(--circle) * 0.11)
-      calc(var(--circle) * 0.06);
-    pointer-events: none;
-    > button { pointer-events: auto; }
+    /* The scroller would cut the XP frames, which reach past the circles. This
+       room is smaller than the gap to New Group, so it covers nothing. */
+    margin: calc(var(--circle) * -0.1) calc(var(--circle) * -0.11) 0;
+    padding: calc(var(--circle) * 0.1) calc(var(--circle) * 0.11) 0;
     overflow-x: auto;
     overflow-y: hidden;
     scroll-snap-type: x mandatory;
@@ -146,8 +142,9 @@ export const quickAccessClass = css`
     .quick-access-gear {
       width: 100%;
       min-width: 0;
-      /* on wide screens the circles outgrow 44px */
-      height: max(44px, calc(var(--circle) + 6px));
+      /* on wide screens the circles outgrow 44px; the extra keeps an XP
+         frame's top off the face above */
+      height: max(44px, calc(var(--circle) * 1.32));
     }
     .quick-access-gear {
       grid-column: -2;

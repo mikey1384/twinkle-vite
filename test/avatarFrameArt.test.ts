@@ -25,12 +25,13 @@ test('every XP frame has its three paintings, light and in proportion', () => {
     for (const [name, place, limit] of [
       [`${key}-640`, full, 110_000],
       [`${key}-320`, full, 40_000],
-      [`${key}-small`, small, 15_000]
+      [`${key}-small`, small, 15_000],
+      [`${key}-small-400`, small, 45_000]
     ] as const) {
       const picture = readPicture(name);
       assert.ok(picture.bytes < limit, `${name} is ${picture.bytes} bytes`);
       // The page tells the browser these widths, so it can pick a file.
-      const width = Number(name.split('-')[1]);
+      const width = Number(name.match(/\d+$/)?.[0]);
       if (width) assert.equal(picture.width, width, name);
       assert.ok(
         Math.abs(picture.ratio - place.width / place.height) < 0.02,

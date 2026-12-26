@@ -45,7 +45,7 @@ export default function Profile({ profile }: { profile: User }) {
                 ? {
                     // Smaller, with room for the drawn XP frame around it
                     width: '12rem',
-                    margin: '3rem 3.4rem 1.4rem 2rem',
+                    margin: '3.8rem 3.4rem 3rem 2rem',
                     cursor: 'pointer'
                   }
                 : { width: '15rem', cursor: 'pointer' }

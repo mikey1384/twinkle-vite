@@ -121,16 +121,17 @@ export const FRAME_ART: Record<
   }
 };
 
-// Painted files come 320 and 640 wide; the pixel one is a single tiny file.
+// Painted files come 320 and 640 wide, and the small drawing 176 and 400; a pixel
+// one is a single tiny file.
 export function frameUrl(
   frame: FrameKey,
   art: FrameArt,
-  size: 'small' | '320' | '640'
+  size: 'small' | 'small-400' | '320' | '640'
 ) {
   const file =
     art === 'painted'
       ? `${frame}-${size}.webp`
-      : size === 'small'
+      : size.startsWith('small')
         ? `${frame}-small.png`
         : `${frame}.png`;
   return `/img/xp-frames/${file}`;

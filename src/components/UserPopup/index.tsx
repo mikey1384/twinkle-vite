@@ -376,12 +376,12 @@ export default function UserPopup({
                 className={css`
                   /* Big enough for the drawn XP frame, with room around it. */
                   width: ${look?.frame ? '7rem' : '6.4rem'};
-                  margin: ${look?.frame ? '1.6rem 1.8rem 1.2rem 1.2rem' : '0.3rem'};
+                  margin: ${look?.frame ? '2rem 1.8rem 1.2rem 1.2rem' : '0.3rem'};
                   flex-shrink: 0;
                   @media (max-width: ${mobileMaxWidth}) {
                     /* Half a phone wide: the thin ring, and room for the name. */
                     width: 5rem;
-                    margin: 0.4rem 0.8rem 0.6rem 0.3rem;
+                    margin: 0.7rem 0.8rem 0.6rem 0.3rem;
                   }
                 `}
               >

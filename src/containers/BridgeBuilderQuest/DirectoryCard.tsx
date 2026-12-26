@@ -109,9 +109,8 @@ function MemberAvatar({
         height: ${size};
         border-radius: 50%;
         border: 2px solid #fff;
-        margin-left: ${overlap ? '-0.8rem' : '0'};
+        margin-left: ${overlap ? '0.4rem' : '0'};
         background: #fff;
-        overflow: hidden;
         display: inline-flex;
         cursor: pointer;
       `}

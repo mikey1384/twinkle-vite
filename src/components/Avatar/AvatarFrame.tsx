@@ -12,10 +12,14 @@ import { FRAME_ART, frameUrl, type FrameArt, type Placement } from './frameArt';
 // the one on show is downloaded.
 export default function AvatarFrame({
   frame,
-  art = 'pixel'
+  art = 'pixel',
+  simple = false
 }: {
   frame: FrameKey;
   art?: FrameArt;
+  // Keeps the bolder small drawing at every size, where there is no room for
+  // the full one's wings and dragons.
+  simple?: boolean;
 }) {
   // What is on screen. When only the style changes, a drawing that has loaded
   // stays until the new one is ready, so the frame never blinks away. Another
@@ -38,12 +42,13 @@ export default function AvatarFrame({
         }}
       />
       {!settled && (
-        <Drawing key={`${frame}-${shown.art}`} frame={frame} art={shown.art} />
+        <Drawing key={`${frame}-${shown.art}`} frame={frame} art={shown.art} simple={simple} />
       )}
       <Drawing
         key={`${frame}-${art}`}
         frame={frame}
         art={art}
+        simple={simple}
         waiting={!settled}
         onReady={() => setShown({ frame, art, loaded: true })}
       />
@@ -54,11 +59,13 @@ export default function AvatarFrame({
 function Drawing({
   frame,
   art,
+  simple,
   waiting,
   onReady
 }: {
   frame: FrameKey;
   art: FrameArt;
+  simple: boolean;
   waiting?: boolean;
   onReady?: () => void;
 }) {
@@ -87,19 +94,28 @@ function Drawing({
         src={frameUrl(frame, art, 'small')}
         style={place(small)}
       />
-      <img
-        {...shared}
-        className={fullClass}
-        // "auto" lets the browser measure the picture; others assume 260px.
-        sizes={art === 'painted' ? 'auto, 260px' : undefined}
-        srcSet={
-          art === 'painted'
-            ? `${frameUrl(frame, art, '320')} 320w, ${frameUrl(frame, art, '640')} 640w`
-            : undefined
-        }
-        src={frameUrl(frame, art, '640')}
-        style={place(full)}
-      />
+      {simple ? (
+        <img
+          {...shared}
+          className={fullClass}
+          src={frameUrl(frame, art, 'small-400')}
+          style={place(small)}
+        />
+      ) : (
+        <img
+          {...shared}
+          className={fullClass}
+          // "auto" lets the browser measure the picture; others assume 260px.
+          sizes={art === 'painted' ? 'auto, 260px' : undefined}
+          srcSet={
+            art === 'painted'
+              ? `${frameUrl(frame, art, '320')} 320w, ${frameUrl(frame, art, '640')} 640w`
+              : undefined
+          }
+          src={frameUrl(frame, art, '640')}
+          style={place(full)}
+        />
+      )}
     </>
   );
 }

@@ -8,6 +8,7 @@ import Icon from '~/components/Icon';
 import { addCommasToNumber } from '~/helpers/stringHelpers';
 import { borderRadius, Color } from '~/constants/css';
 import { css } from '@emotion/css';
+import { useLook } from '~/components/Avatar/looks';
 
 // Shared, container-responsive profile embed card. Renders the full 3-column
 // polished layout wherever there is room (feed-card target, standalone comment
@@ -46,6 +47,7 @@ export default function ProfileEmbedCard({
   const rank = Number(profile?.rank || 0);
   const isTopRank = rank > 0 && rank <= 3;
   const interactive = typeof onActivate === 'function';
+  const framed = !!useLook(profile?.id)?.frame;
 
   return (
     <div
@@ -54,7 +56,8 @@ export default function ProfileEmbedCard({
         isChat ? chatProfileEmbedClass : '',
         'profile-embed-card',
         selfBordered ? 'profile-embed-card--bordered' : '',
-        fillHeight ? 'profile-embed-card--fill' : ''
+        fillHeight ? 'profile-embed-card--fill' : '',
+        framed ? 'profile-embed-card--framed' : ''
       ]
         .filter(Boolean)
         .join(' ')}
@@ -75,6 +78,7 @@ export default function ProfileEmbedCard({
             profilePicUrl={profile?.profilePicUrl || ''}
             online={online ?? profile?.online}
             statusShown
+            simpleFrame
           />
         </div>
         <div className="profile-embed-card__details">
@@ -231,6 +235,10 @@ const profileEmbedCardClass = css`
     justify-content: center;
     width: 4.8rem;
     min-width: 0;
+  }
+  /* Room for the XP frame around the picture, which the card would cut. */
+  &.profile-embed-card--framed .profile-embed-card__avatar-wrap {
+    margin-top: 0.8rem;
   }
   .profile-embed-card__avatar {
     width: 100%;
@@ -469,6 +477,9 @@ const profileEmbedCardClass = css`
     }
     .profile-embed-card__avatar-wrap {
       width: 10rem;
+    }
+    &.profile-embed-card--framed .profile-embed-card__avatar-wrap {
+      margin: 1.8rem 0 0.8rem;
     }
     .profile-embed-card__username {
       font-size: 2.2rem;

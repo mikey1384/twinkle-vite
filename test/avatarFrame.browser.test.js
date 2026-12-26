@@ -111,6 +111,20 @@ test('only the drawing on show is downloaded, at every size and in both styles',
   }
 });
 
+test('the simple frame stays the small drawing, sharp, at a large size', async () => {
+  for (const [size, art, expected] of [
+    [120, 'painted', ['gold-small-400.webp']],
+    [120, 'pixel', ['gold-small.png']],
+    [52, 'painted', ['gold-small.webp']]
+  ]) {
+    const page = await open();
+    await page.draw(size, { frame: 'gold', art, simple: true });
+    assert.deepEqual(page.files, expected, `${art} at ${size}`);
+    assert.deepEqual(await page.seen(), expected, `${art} at ${size}`);
+    await page.close();
+  }
+});
+
 test('changing the style keeps the old frame until the new one is ready', async () => {
   const page = await open();
   await page.draw(180, { frame: 'gold', art: 'painted' });
