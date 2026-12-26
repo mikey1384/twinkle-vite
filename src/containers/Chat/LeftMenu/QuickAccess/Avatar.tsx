@@ -1,4 +1,5 @@
 import React from 'react';
+import AiFrame from '~/components/Avatar/AiFrame';
 import ciel from '~/assets/ciel-small.png';
 import cielBuilder from '~/assets/ciel-builder.png';
 import zero from '~/assets/zero-small.png';
@@ -43,17 +44,25 @@ export default function QuickAccessAvatar({
       `}
     >
       {partner.isAi && aiImage ? (
-        <img
-          src={aiImage}
-          alt=""
-          className={`${css`
-            display: block;
+        <AiFrame
+          ai={partner.id === CIEL_TWINKLE_ID ? 'Ciel' : 'Zero'}
+          className={css`
             width: 100%;
             height: 100%;
-            border-radius: 50%;
-            object-fit: cover;
-          `}${engineerMode ? ` ${workshopEngineerGlowClass}` : ''}`}
-        />
+          `}
+        >
+          <img
+            src={aiImage}
+            alt=""
+            className={`${css`
+              display: block;
+              width: 100%;
+              height: 100%;
+              border-radius: 50%;
+              object-fit: cover;
+            `}${engineerMode ? ` ${workshopEngineerGlowClass}` : ''}`}
+          />
+        </AiFrame>
       ) : (
         <ProfilePic
           userId={partner.id}

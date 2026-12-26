@@ -1,7 +1,8 @@
 import { useCallback, useSyncExternalStore } from 'react';
 import axios from 'axios';
 import URL from '~/constants/URL';
-import { readFrame, type FrameKey } from './frames';
+import { CIEL_TWINKLE_ID, ZERO_TWINKLE_ID } from '~/constants/defaultValues';
+import { readFrame, type AiFrameKey, type FrameKey } from './frames';
 
 // Every member's avatar picture and XP frame, for the profile pictures on
 // screen. Pictures that appear together ask together: one request for up to 100
@@ -16,7 +17,7 @@ export interface Look {
   // null: no avatar made yet, so the default one stands in
   picture: string | null;
   // null: no frame earned, or the member turned theirs off
-  frame: FrameKey | null;
+  frame: FrameKey | AiFrameKey | null;
   // The owner's choice of picture. Missing (an older API): the photo.
   shows?: 'photo' | 'avatar';
   // What a mouse resting on the photo does. Missing or unknown: nothing.
@@ -26,6 +27,16 @@ export interface Look {
   // How the owner wants the frame drawn. Missing or unknown: to match.
   frameStyle?: 'match' | 'painted' | 'pixel';
 }
+
+// The AI members with an account. Lumine has none: see useLumineFrame.
+const AI_FRAMES = new Map<number, AiFrameKey>(
+  (
+    [
+      [ZERO_TWINKLE_ID, 'zero'],
+      [CIEL_TWINKLE_ID, 'ciel']
+    ] as const
+  ).filter(([id]) => id > 0)
+);
 
 // A frame matches the picture on show, unless its owner chose one style.
 export function frameArtFor(style: Look['frameStyle'], avatarShown: boolean) {
@@ -61,6 +72,11 @@ export function useLook(userId?: number): Look | undefined {
   );
 }
 
+// Lumine wears hers whenever Zero wears his.
+export function useLumineFrame(): AiFrameKey | null {
+  return useLook(ZERO_TWINKLE_ID)?.frame ? 'lumine' : null;
+}
+
 // The member's own save, as the server confirmed it. Their other tabs hear it.
 // Only what that save changed is passed, so two saves never undo each other.
 export function setLook(userId: number, change: Partial<Look>) {
@@ -70,7 +86,10 @@ export function setLook(userId: number, change: Partial<Look>) {
 }
 
 function keepLook(userId: number, sent: Look) {
-  const look = { ...sent, frame: readFrame(sent.frame) };
+  const ai = AI_FRAMES.get(userId);
+  const look: Look = ai
+    ? { ...sent, frame: sent.frame ? ai : null, frameStyle: 'painted' }
+    : { ...sent, frame: readFrame(sent.frame) };
   looks.set(userId, look);
   savedSince.add(userId);
   waiting.delete(userId);
@@ -119,7 +138,13 @@ export function subscribeToLook(id: number, listener: () => void) {
 
 function ask() {
   timer = undefined;
-  const ids = [...waiting];
+  // The site's switch for frames (avatar_frames) shows only in the answers: with
+  // it off, nobody has one. Zero has more than the first frame’s XP, so his
+  // answer tells for all the AI members, and he is asked about along with them.
+  // First in line, they always share one request.
+  const ids = [...AI_FRAMES.keys()].some((id) => waiting.has(id))
+    ? [...new Set([...AI_FRAMES.keys(), ...waiting])]
+    : [...waiting];
   waiting.clear();
   for (let at = 0; at < ids.length; at += MAX_IDS)
     void load(ids.slice(at, at + MAX_IDS));
@@ -149,7 +174,11 @@ async function load(ids: number[]) {
       if (savedSince.has(id)) continue;
       const next = loaded[id];
       const known = looks.get(id);
-      const frame = readFrame(next?.frame);
+      const ai = AI_FRAMES.get(id);
+      const aiFramesOn = !!loaded[ZERO_TWINKLE_ID]?.frame;
+      const frame = ai ? (aiFramesOn ? ai : null) : readFrame(next?.frame);
+      // The AI members' frame is only painted.
+      const frameStyle = ai ? 'painted' : next?.frameStyle;
       // Left out of the answer: nothing to show, and nothing kept from before
       // (a closed account, or avatars switched off for the site).
       if (!next) {
@@ -162,7 +191,7 @@ async function load(ids: number[]) {
         known?.shows === next.shows &&
         known?.hover === next.hover &&
         known?.hoverTransition === next.hoverTransition &&
-        known?.frameStyle === next.frameStyle
+        known?.frameStyle === frameStyle
       )
         continue;
       looks.set(id, {
@@ -171,7 +200,7 @@ async function load(ids: number[]) {
         shows: next.shows,
         hover: next.hover,
         hoverTransition: next.hoverTransition,
-        frameStyle: next.frameStyle
+        frameStyle
       });
       listeners.get(id)?.forEach((listener) => listener());
     }

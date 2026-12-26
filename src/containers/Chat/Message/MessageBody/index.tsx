@@ -1,3 +1,4 @@
+import AiFrame from '~/components/Avatar/AiFrame';
 import { useCanAskTeamLumine } from '~/components/Build/ProjectChannel/teamChatLumineAccess';
 import TeamBranchSuggestion, {readTeamSuggestion} from '~/components/Build/ProjectChannel/TeamBranchSuggestion';
 import React, {
@@ -1093,16 +1094,18 @@ function MessageBody({
         >
           <div className={MessageStyle.profilePic}>
             {isProjectChannelLumine ? (
-              <div className={lumineChatAvatarClass}>
-                <img
-                  src={LUMINE_AVATAR_URL}
-                  alt="Lumine"
-                  loading="eager"
-                  decoding="async"
-                  onError={handleLumineAvatarError}
-                  className={lumineAvatarImgClass}
-                />
-              </div>
+              <AiFrame ai="Lumine">
+                <div className={lumineChatAvatarClass}>
+                  <img
+                    src={LUMINE_AVATAR_URL}
+                    alt="Lumine"
+                    loading="eager"
+                    decoding="async"
+                    onError={handleLumineAvatarError}
+                    className={lumineAvatarImgClass}
+                  />
+                </div>
+              </AiFrame>
             ) : isGrouped ? (
               <span
                 title={displayedTimeStamp}

@@ -62,7 +62,7 @@ async function compileFixture() {
       export const useChatContext=fn=>fn({state:{chatStatus:{}}});`,
     '~/helpers': 'export const isMobile=()=>false;',
     '~/helpers/hiddenPresence': 'export const isActivityShown=()=>false;export const isPresenceHidden=()=>false;',
-    '~/constants/defaultValues': 'export const cloudFrontURL="";',
+    '~/constants/defaultValues': 'export const cloudFrontURL="", ZERO_TWINKLE_ID=148, CIEL_TWINKLE_ID=154;',
     '~/components/Icon': 'export default ()=>null;',
     './StatusTag': 'export default ()=>null;',
     './ActivityBadge': 'export default ()=>null;'

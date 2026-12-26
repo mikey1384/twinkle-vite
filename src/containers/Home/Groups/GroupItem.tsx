@@ -1,4 +1,5 @@
 import React, { useState, useMemo } from 'react';
+import AiFrame from '~/components/Avatar/AiFrame';
 import { css } from '@emotion/css';
 import ErrorBoundary from '~/components/ErrorBoundary';
 import PublicGroupAvatar from '~/components/PublicGroupAvatar';
@@ -216,19 +217,24 @@ export default function GroupItem({
                 className={css`
                   color: #6d28d9;
                   white-space: nowrap;
-                  img {
+                  img:not([data-art]) {
                     width: 1.7rem;
                     height: 1.7rem;
                     border-radius: 50%;
-                    vertical-align: text-bottom;
                   }
                 `}
               >
-                <img
-                  alt=""
-                  src={LUMINE_AVATAR_URL}
-                  onError={handleLumineAvatarError}
-                />{' '}
+                <AiFrame ai="Lumine" className={css`
+                    display: inline-flex;
+                    margin: 0 3px;
+                    vertical-align: text-bottom;
+                  `}>
+                  <img
+                    alt=""
+                    src={LUMINE_AVATAR_URL}
+                    onError={handleLumineAvatarError}
+                  />
+                </AiFrame>{' '}
                 <strong>{numRobots}</strong> robot
               </span>
             </>

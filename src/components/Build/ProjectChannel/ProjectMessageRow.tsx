@@ -1,3 +1,4 @@
+import AiFrame from '~/components/Avatar/AiFrame';
 import { isAddedReply, type AskQueue } from './askQueue';
 import TeamBranchSuggestion from './TeamBranchSuggestion';
 import React from 'react';
@@ -37,6 +38,7 @@ import {
   messageHeaderWithReplyClass,
   messageRowClass,
   quotedReplyAvatarClass,
+  quotedReplyFrameClass,
   quotedReplyBodyClass,
   quotedReplyBoxClass,
   quotedReplyHeaderClass,
@@ -158,18 +160,20 @@ export default function ProjectMessageRow({
         }
         data-testid={`pc-lumine-msg-${message.id}`}
       >
-        <div
-          className={isChatSurface ? lumineChatAvatarClass : lumineAvatarClass}
-        >
-          <img
-            src={LUMINE_AVATAR_URL}
-            alt="Lumine"
-            loading="eager"
-            decoding="async"
-            onError={handleLumineAvatarError}
-            className={lumineAvatarImgClass}
-          />
-        </div>
+        <AiFrame ai="Lumine">
+          <div
+            className={isChatSurface ? lumineChatAvatarClass : lumineAvatarClass}
+          >
+            <img
+              src={LUMINE_AVATAR_URL}
+              alt="Lumine"
+              loading="eager"
+              decoding="async"
+              onError={handleLumineAvatarError}
+              className={lumineAvatarImgClass}
+            />
+          </div>
+        </AiFrame>
         <div className={messageContentColClass}>
           <div
             className={`${messageHeaderClass}${canShowStudioReply ? ` ${messageHeaderWithReplyClass}` : ''}`}
@@ -298,16 +302,18 @@ export default function ProjectMessageRow({
           >
             <div className={quotedReplyHeaderClass}>
               {message.targetMessage.isLumineSender ? (
-                <span className={quotedReplyAvatarClass}>
-                  <img
-                    src={LUMINE_AVATAR_URL}
-                    alt="Lumine"
-                    loading="eager"
-                    decoding="async"
-                    onError={handleLumineAvatarError}
-                    className={lumineAvatarImgClass}
-                  />
-                </span>
+                <AiFrame ai="Lumine" className={quotedReplyFrameClass}>
+                  <span className={quotedReplyAvatarClass}>
+                    <img
+                      src={LUMINE_AVATAR_URL}
+                      alt="Lumine"
+                      loading="eager"
+                      decoding="async"
+                      onError={handleLumineAvatarError}
+                      className={lumineAvatarImgClass}
+                    />
+                  </span>
+                </AiFrame>
               ) : (
                 <Icon
                   icon="reply"

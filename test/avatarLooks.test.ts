@@ -20,7 +20,12 @@ const code = buildSync({
   format: 'cjs',
   platform: 'node',
   alias: { '~': path.resolve('src') },
-  define: { 'import.meta.env': '{}' }
+  define: {
+    'import.meta.env': JSON.stringify({
+      VITE_ZERO_TWINKLE_ID: '148',
+      VITE_CIEL_TWINKLE_ID: '154'
+    })
+  }
 }).outputFiles[0].text;
 const bundled = { exports: {} as any };
 new Function('module', 'exports', 'require', code)(
@@ -206,4 +211,76 @@ test('a save in an older tab keeps the picture settings this tab knows', () => {
   page.exports.setLook(88, { picture: 'a', frame: 'rose', shows: 'avatar', hover: 'peek', frameStyle: 'pixel' });
   tab.onmessage({ data: { userId: 88, look: { picture: 'b', frame: 'bronze', shows: undefined } } });
   assert.deepEqual(page.exports.getLook(88), { picture: 'b', frame: 'purple', shows: 'avatar', hover: 'peek', frameStyle: 'pixel' });
+});
+
+// Zero, Ciel and Lumine: a frame for who they are, not for XP.
+const [ZERO, CIEL] = [148, 154];
+
+test('Zero and Ciel wear their own painted frame at any XP', async () => {
+  // Ciel has too little XP for any frame, so the API sends none.
+  answer = async (ids) =>
+    Object.fromEntries(
+      ids.map((id) => [id, { picture: null, frame: id === CIEL ? null : 'platinum' }])
+    );
+  subscribeToLook(CIEL, () => {});
+  subscribeToLook(9, () => {});
+  await wait();
+  assert.deepEqual(asked, [[ZERO, CIEL, 9]], 'Zero’s answer is always at hand');
+  assert.equal(getLook(CIEL)?.frame, 'ciel');
+  assert.equal(getLook(ZERO)?.frame, 'zero');
+  assert.equal(getLook(ZERO)?.frameStyle, 'painted');
+  assert.equal(getLook(9)?.frame, 'platinum', 'a member keeps the earned frame');
+});
+
+test('no member can have an AI member’s frame', async () => {
+  answer = async (ids) =>
+    Object.fromEntries(ids.map((id) => [id, { picture: null, frame: 'zero' }]));
+  subscribeToLook(9, () => {});
+  await wait();
+  assert.equal(getLook(9)?.frame, null, 'not from an answer');
+  setLook(9, { frame: 'ciel' });
+  assert.equal(getLook(9)?.frame, null, 'not from a save or another tab');
+  for (const name of ['zero', 'ciel', 'lumine']) {
+    assert.equal(readFrame(name), null);
+    assert.ok(!XP_FRAMES.some(({ key }) => key === name), 'not on the ladder');
+  }
+});
+
+test('the site’s switch turns the AI frames off as well', async () => {
+  // Frames switched off: the API sends none, even for Zero’s XP.
+  answer = async (ids) =>
+    Object.fromEntries(ids.map((id) => [id, { picture: null, frame: null }]));
+  subscribeToLook(CIEL, () => {});
+  await wait();
+  assert.equal(getLook(ZERO)?.frame, null);
+  assert.equal(getLook(CIEL)?.frame, null);
+});
+
+test('switching avatars off takes the AI frames off an open page', async () => {
+  let told = 0;
+  subscribeToLook(ZERO, () => {});
+  subscribeToLook(CIEL, () => told++);
+  await wait();
+  assert.equal(getLook(CIEL)?.frame, 'ciel');
+  const { now } = Date;
+  Date.now = () => now() + 6 * 60 * 1000;
+  try {
+    // Nobody is in the answer at all.
+    answer = async () => ({});
+    askAgainForShown();
+    await wait();
+  } finally {
+    Date.now = now;
+  }
+  assert.equal(getLook(ZERO), undefined);
+  assert.equal(getLook(CIEL), undefined);
+  assert.equal(told, 2);
+});
+
+test('a page full of members still asks for Zero in the same request as Ciel', async () => {
+  for (let id = 1000; id < 1120; id++) subscribeToLook(id, () => {});
+  subscribeToLook(CIEL, () => {});
+  await wait();
+  assert.deepEqual(asked.map((ids) => ids.length), [100, 22]);
+  assert.deepEqual(asked[0].slice(0, 2), [ZERO, CIEL]);
 });

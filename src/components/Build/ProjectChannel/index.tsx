@@ -1,3 +1,4 @@
+import AiFrame from '~/components/Avatar/AiFrame';
 import { mergeReply, queueMessages, resolveAskQueue } from './askQueue';
 import { useAgentPresence } from './useAgentPresence';
 import {
@@ -1350,16 +1351,18 @@ export default function ProjectChannel({
           data-testid="project-channel-opt-in-card"
         >
           <div className={activationHeaderClass}>
-            <div className={activationAvatarClass}>
-              <img
-                src={LUMINE_AVATAR_URL}
-                alt="Lumine"
-                loading="eager"
-                decoding="async"
-                onError={handleLumineAvatarError}
-                className={lumineAvatarImgClass}
-              />
-            </div>
+            <AiFrame ai="Lumine">
+              <div className={activationAvatarClass}>
+                <img
+                  src={LUMINE_AVATAR_URL}
+                  alt="Lumine"
+                  loading="eager"
+                  decoding="async"
+                  onError={handleLumineAvatarError}
+                  className={lumineAvatarImgClass}
+                />
+              </div>
+            </AiFrame>
             <div style={{ minWidth: 0 }}>
               <div className={activationTitleClass}>Team Channel</div>
               <div className={activationSubLabelClass}>

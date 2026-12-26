@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import AiFrame from '~/components/Avatar/AiFrame';
 import { css } from '@emotion/css';
 import { Link } from 'react-router-dom';
 import Icon from '~/components/Icon';
@@ -216,11 +217,13 @@ export default function BuildWorkshopPanel({
       </header>
 
       <div className={personaRowClass}>
-        <img
-          src={theme.avatar}
-          alt={`${personaName} wearing a builder cap`}
-          className={avatarClass(theme.accent)}
-        />
+        <AiFrame ai={personaName}>
+          <img
+            src={theme.avatar}
+            alt={`${personaName} wearing a builder cap`}
+            className={avatarClass(theme.accent)}
+          />
+        </AiFrame>
         <div className={bubbleClass(theme.bubbleBg, theme.bubbleBorder)}>
           {bubbleText}
         </div>

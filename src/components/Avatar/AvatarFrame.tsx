@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { css } from '@emotion/css';
 import { enlargedWindowShorterThan } from '~/constants/css';
-import type { FrameKey } from './frames';
+import type { AiFrameKey, FrameKey } from './frames';
 import { FRAME_ART, frameUrl, type FrameArt, type Placement } from './frameArt';
 
 // The XP frame around a profile picture, painted or pixel: whichever the
@@ -13,15 +13,17 @@ import { FRAME_ART, frameUrl, type FrameArt, type Placement } from './frameArt';
 // the one on show is downloaded.
 export default function AvatarFrame({
   frame,
-  art = 'pixel',
+  art: wantedArt = 'pixel',
   simple = false
 }: {
-  frame: FrameKey;
+  frame: FrameKey | AiFrameKey;
   art?: FrameArt;
   // Keeps the bolder small drawing at every size, where there is no room for
   // the full one's wings and dragons.
   simple?: boolean;
 }) {
+  // The AI members' frame has no pixel drawing.
+  const art = FRAME_ART[frame]?.pixel ? wantedArt : 'painted';
   // What is on screen. When only the style changes, a drawing that has loaded
   // stays until the new one is ready, so the frame never blinks away. Another
   // tier, or a drawing that never loaded, is replaced at once.
@@ -64,7 +66,7 @@ function Drawing({
   waiting,
   onReady
 }: {
-  frame: FrameKey;
+  frame: FrameKey | AiFrameKey;
   art: FrameArt;
   simple: boolean;
   waiting?: boolean;
@@ -76,7 +78,7 @@ function Drawing({
     if (waiting) await image.decode().catch(() => {});
     if (image.isConnected) onReady?.();
   }
-  const { full, small } = FRAME_ART[frame][art];
+  const { full, small } = (art === 'pixel' && FRAME_ART[frame].pixel) || FRAME_ART[frame].painted;
   const shared = {
     alt: '',
     loading: 'lazy',

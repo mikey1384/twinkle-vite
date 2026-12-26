@@ -72,7 +72,7 @@ export default function CrewAskButtons({
             className={css`
               display: inline-flex;
               align-items: center;
-              gap: 0.5rem;
+              gap: 0.8rem;
               font-weight: 700;
               font-size: 1.2rem;
             `}

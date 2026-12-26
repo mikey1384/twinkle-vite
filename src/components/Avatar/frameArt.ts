@@ -1,4 +1,4 @@
-import type { FrameKey } from './frames';
+import type { AiFrameKey, FrameKey } from './frames';
 
 // Painted frames go around photos, pixel ones around pixel avatars, unless the
 // member asks for another mix.
@@ -15,14 +15,21 @@ export interface Placement {
 // percent of the picture's own size: measured from the drawing's opening. The
 // painted and small ones cover the picture's very edge, so no gap can show.
 // "small" is the bolder drawing for small pictures; ring and edge color the
-// thin ring used on tiny ones.
+// thin ring used on tiny ones. The AI members' frame has no pixel drawing: they
+// always show a photo.
+interface Drawings {
+  full: Placement;
+  small: Placement;
+}
+interface Colors {
+  ring: string;
+  edge: string;
+}
 export const FRAME_ART: Record<
   FrameKey,
-  { ring: string; edge: string } & Record<
-    FrameArt,
-    { full: Placement; small: Placement }
-  >
-> = {
+  Colors & Record<FrameArt, Drawings>
+> &
+  Record<AiFrameKey, Colors & { painted: Drawings; pixel?: undefined }> = {
   black: {
     ring: '#333333',
     edge: '#9aa0a8',
@@ -118,13 +125,37 @@ export const FRAME_ART: Record<
       full: { width: 144.6, height: 155.9, left: -16.0, top: -29.8 },
       small: { width: 117.6, height: 122.6, left: -4.7, top: -15.8 }
     }
+  },
+  zero: {
+    ring: '#ff8c00',
+    edge: '#3b3e44',
+    painted: {
+      full: { width: 120.2, height: 130.9, left: -9.8, top: -18.5 },
+      small: { width: 110.3, height: 121.0, left: -5.1, top: -14.3 }
+    }
+  },
+  ciel: {
+    ring: '#ff69b4',
+    edge: '#3b3e44',
+    painted: {
+      full: { width: 120.2, height: 130.9, left: -9.8, top: -18.5 },
+      small: { width: 110.3, height: 121.0, left: -5.1, top: -14.3 }
+    }
+  },
+  lumine: {
+    ring: '#00c8e2',
+    edge: '#3b3e44',
+    painted: {
+      full: { width: 120.2, height: 130.9, left: -9.8, top: -18.5 },
+      small: { width: 110.3, height: 121.0, left: -5.1, top: -14.3 }
+    }
   }
 };
 
 // Painted files come 320 and 640 wide, and the small drawing 176 and 400; a pixel
 // one is a single tiny file.
 export function frameUrl(
-  frame: FrameKey,
+  frame: FrameKey | AiFrameKey,
   art: FrameArt,
   size: 'small' | 'small-400' | '320' | '640'
 ) {

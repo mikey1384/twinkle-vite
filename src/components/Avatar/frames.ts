@@ -13,6 +13,12 @@ export type FrameKey =
   | 'gold'
   | 'platinum';
 
+// Zero, Ciel and Lumine wear a frame of their own, for who they are. It isn't
+// a rung of the ladder: XP never gives it, and no member can have or choose it
+// (Mikey 2026-12-26). readFrame below refuses these names, so none can arrive
+// from the API or another tab either.
+export type AiFrameKey = 'zero' | 'ciel' | 'lumine';
+
 // Highest last
 export const XP_FRAMES = PROFILE_THEME_LADDER.filter(({ xp }) => xp > 0).map(
   ({ theme, label, xp }) => ({ key: theme as FrameKey, label, xp })

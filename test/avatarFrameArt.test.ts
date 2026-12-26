@@ -15,12 +15,12 @@ function readPicture(name: string) {
   };
 }
 
-test('every XP frame has its four paintings, light and in proportion', () => {
-  assert.deepEqual(
-    Object.keys(FRAME_ART),
-    XP_FRAMES.map((frame) => frame.key)
-  );
-  for (const { key } of XP_FRAMES) {
+const XP_KEYS = XP_FRAMES.map((frame) => frame.key);
+const AI_KEYS = ['zero', 'ciel', 'lumine'] as const;
+
+test('every frame has its four paintings, light and in proportion', () => {
+  assert.deepEqual(Object.keys(FRAME_ART), [...XP_KEYS, ...AI_KEYS]);
+  for (const key of [...XP_KEYS, ...AI_KEYS]) {
     const { full, small } = FRAME_ART[key].painted;
     for (const [name, place, limit] of [
       [`${key}-640`, full, 110_000],
@@ -55,6 +55,14 @@ test('every XP frame has its two pixel drawings, in proportion', () => {
         `${name} would be stretched`
       );
     }
+  }
+});
+
+test('an AI member’s frame stays clear of the name beside the picture', () => {
+  for (const key of AI_KEYS) {
+    const { full, small } = FRAME_ART[key].painted;
+    assert.ok(full.left + full.width <= 130, `${key} is too wide`);
+    assert.ok(small.left + small.width <= 115, `${key} is too wide when small`);
   }
 });
 

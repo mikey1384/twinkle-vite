@@ -1,4 +1,5 @@
 import React, { useContext, useMemo } from 'react';
+import AiFrame from '~/components/Avatar/AiFrame';
 import UsernameText from '~/components/Texts/UsernameText';
 import RichText from '~/components/Texts/RichText';
 import {
@@ -10,7 +11,8 @@ import { isLumineReplyTarget } from '~/components/Build/ProjectChannel/lumineRep
 import {
   builderAiTagClass,
   lumineAvatarImgClass,
-  quotedReplyAvatarClass
+  quotedReplyAvatarClass,
+  quotedReplyFrameClass
 } from '~/components/Build/ProjectChannel/styles';
 import VideoThumb from './VideoThumb';
 import FileThumb from './FileThumb';
@@ -119,16 +121,18 @@ export default function TextMessage({
         >
           {isLumineTarget ? (
             <>
-              <span className={quotedReplyAvatarClass}>
-                <img
-                  src={LUMINE_AVATAR_URL}
-                  alt="Lumine"
-                  loading="eager"
-                  decoding="async"
-                  onError={handleLumineAvatarError}
-                  className={lumineAvatarImgClass}
-                />
-              </span>
+              <AiFrame ai="Lumine" className={quotedReplyFrameClass}>
+                <span className={quotedReplyAvatarClass}>
+                  <img
+                    src={LUMINE_AVATAR_URL}
+                    alt="Lumine"
+                    loading="eager"
+                    decoding="async"
+                    onError={handleLumineAvatarError}
+                    className={lumineAvatarImgClass}
+                  />
+                </span>
+              </AiFrame>
               <span
                 style={{ color: Color.black() }}
                 data-testid={`quoted-lumine-sender-${message.id}`}

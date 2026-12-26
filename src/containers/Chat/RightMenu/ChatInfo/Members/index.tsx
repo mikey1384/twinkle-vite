@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import AiFrame from '~/components/Avatar/AiFrame';
 import MemberListItem from './MemberListItem';
 import {
   useAppContext,
@@ -47,6 +48,11 @@ const lumineMemberAvatarWrapClass = css`
     width: 3rem;
     height: 3rem;
   }
+`;
+
+const lumineMemberFrameClass = css`
+  width: 100%;
+  height: 100%;
 `;
 
 const lumineMemberAvatarCircleClass = css`
@@ -318,16 +324,18 @@ export function LuminePinnedMemberRow({
       data-testid="chat-members-lumine-row"
     >
       <div className={lumineMemberAvatarWrapClass}>
-        <div className={lumineMemberAvatarCircleClass}>
-          <img
-            src={LUMINE_AVATAR_URL}
-            alt="Lumine"
-            loading="eager"
-            decoding="async"
-            onError={handleLumineAvatarError}
-            className={lumineMemberAvatarImgClass}
-          />
-        </div>
+        <AiFrame ai="Lumine" className={lumineMemberFrameClass}>
+          <div className={lumineMemberAvatarCircleClass}>
+            <img
+              src={LUMINE_AVATAR_URL}
+              alt="Lumine"
+              loading="eager"
+              decoding="async"
+              onError={handleLumineAvatarError}
+              className={lumineMemberAvatarImgClass}
+            />
+          </div>
+        </AiFrame>
         <span
           className={lumineOnlineDotClass}
           data-online={badgeState.isOnline}

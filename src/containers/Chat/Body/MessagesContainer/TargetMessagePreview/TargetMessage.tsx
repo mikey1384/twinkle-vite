@@ -1,4 +1,5 @@
 import React, { useContext, useMemo } from 'react';
+import AiFrame from '~/components/Avatar/AiFrame';
 import Icon from '~/components/Icon';
 import {
   handleLumineAvatarError,
@@ -12,7 +13,8 @@ import {
 } from '~/components/Build/ProjectChannel/lumineReplyHelpers';
 import {
   lumineAvatarImgClass,
-  quotedReplyAvatarClass
+  quotedReplyAvatarClass,
+  quotedReplyFrameClass
 } from '~/components/Build/ProjectChannel/styles';
 import FileInfo from './FileInfo';
 import ReplyTargetSummaryView from '~/containers/Chat/Message/MessageBody/ReplyTargetSummaryView';
@@ -125,16 +127,18 @@ export default function TargetMessage({
                   min-width: 0;
                 `}
               >
-                <span className={quotedReplyAvatarClass}>
-                  <img
-                    src={LUMINE_AVATAR_URL}
-                    alt="Lumine"
-                    loading="eager"
-                    decoding="async"
-                    onError={handleLumineAvatarError}
-                    className={lumineAvatarImgClass}
-                  />
-                </span>
+                <AiFrame ai="Lumine" className={quotedReplyFrameClass}>
+                  <span className={quotedReplyAvatarClass}>
+                    <img
+                      src={LUMINE_AVATAR_URL}
+                      alt="Lumine"
+                      loading="eager"
+                      decoding="async"
+                      onError={handleLumineAvatarError}
+                      className={lumineAvatarImgClass}
+                    />
+                  </span>
+                </AiFrame>
                 <span
                   data-testid="chat-lumine-reply-cue"
                   className={css`

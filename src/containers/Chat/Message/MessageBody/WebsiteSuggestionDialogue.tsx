@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { css } from '@emotion/css';
+import AiFrame from '~/components/Avatar/AiFrame';
 import { MessageStyle } from '~/containers/Chat/Styles';
 import { chatAuthorClass, chatTextClass } from '~/containers/Chat/typography';
 import { useAppContext, useKeyContext } from '~/contexts';
@@ -150,9 +151,7 @@ export default function WebsiteSuggestionDialogue({
             const previous = thread.entries[index - 1];
             const mine = entry.kind === 'answer';
             const name = username || 'You';
-            const avatar = mine
-              ? profilePicUrl && cloudFrontURL + profilePicUrl
-              : LUMINE_AVATAR_URL;
+            const avatar = profilePicUrl && cloudFrontURL + profilePicUrl;
             const date = new Date(entry.createdAt * 1000);
             const quote = !previous
               ? author
@@ -162,12 +161,16 @@ export default function WebsiteSuggestionDialogue({
             return (
               <article key={entry.sequence} className={MessageStyle.container}>
                 <div className={MessageStyle.profilePic}>
-                  {avatar ? (
-                    <img
-                      alt=""
-                      src={avatar}
-                      onError={mine ? undefined : handleLumineAvatarError}
-                    />
+                  {!mine ? (
+                    <AiFrame ai="Lumine">
+                      <img
+                        alt=""
+                        src={LUMINE_AVATAR_URL}
+                        onError={handleLumineAvatarError}
+                      />
+                    </AiFrame>
+                  ) : avatar ? (
+                    <img alt="" src={avatar} />
                   ) : (
                     name.slice(0, 1)
                   )}
@@ -375,9 +378,10 @@ const dialogue = css`
       overflow: visible;
     }
     article {
-      padding-inline: 0;
+      /* Room for the edge of Lumine's frame, which scrolling would cut. */
+      padding-inline: 0.4rem 0;
     }
-    img {
+    img:not([data-art]) {
       width: 100%;
       aspect-ratio: 1;
       object-fit: cover;

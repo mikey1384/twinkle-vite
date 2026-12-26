@@ -784,6 +784,11 @@ export const quotedReplyHeaderClass = css`
   min-width: 0;
 `;
 
+// Lumine's thin ring reaches 3px past her picture: this keeps it off her name.
+export const quotedReplyFrameClass = css`
+  margin: 0 3px;
+`;
+
 export const quotedReplyAvatarClass = css`
   width: 16px;
   height: 16px;

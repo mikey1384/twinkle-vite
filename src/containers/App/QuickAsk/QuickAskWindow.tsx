@@ -422,7 +422,7 @@ export default function QuickAskWindow({
         className={`${isNarrow ? '' : 'draggable-area'} ${css`
           display: flex;
           align-items: stretch;
-          height: calc(${isNarrow ? 60 : 72} * var(--px));
+          height: calc(${phone && isNarrow ? 60 : 72} * var(--px));
           flex-shrink: 0;
           touch-action: ${isNarrow ? 'auto' : 'none'};
           cursor: ${isNarrow ? 'default' : 'move'};
