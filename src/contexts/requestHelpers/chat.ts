@@ -46,9 +46,18 @@ import type {
 } from '~/helpers/topicBrain';
 
 export default function chatRequestHelpers({
-  auth,
+  auth: baseAuth,
   handleError
 }: RequestHelpers) {
+  // This website marks a Lumine reply as read when the project owner watches it
+  // finish, so the server may count her replies as unread for them.
+  const auth: typeof baseAuth = () => {
+    const config = baseAuth();
+    return {
+      ...config,
+      headers: { ...config.headers, 'x-twinkle-lumine-reply-alerts': '1' }
+    };
+  };
   let chatReadRequestSequence = 0;
 
   async function changeMembership(
@@ -4547,12 +4556,15 @@ export default function chatRequestHelpers({
       channelId,
       lastReadMessageId,
       readSource,
-      visibleMessageCount = 0
+      visibleMessageCount = 0,
+      lumineReplyOnly = false
     }: {
       channelId: number;
       lastReadMessageId: number;
       readSource: string;
       visibleMessageCount?: number;
+      // Lumine's finished reply was seen; every message keeps its state.
+      lumineReplyOnly?: boolean;
     }) {
       if (channelId <= 0) return { success: false };
       const readTelemetry = nextChatReadRequestTelemetry();
@@ -4572,6 +4584,7 @@ export default function chatRequestHelpers({
             lastReadMessageId,
             readSource,
             visibleMessageCount,
+            ...(lumineReplyOnly ? { lumineReplyOnly } : {}),
             ...readTelemetry
           },
           {
@@ -4609,13 +4622,16 @@ export default function chatRequestHelpers({
       subchannelId,
       lastReadMessageId,
       readSource,
-      visibleMessageCount = 0
+      visibleMessageCount = 0,
+      lumineReplyOnly = false
     }: {
       channelId: number;
       subchannelId: number;
       lastReadMessageId: number;
       readSource: string;
       visibleMessageCount?: number;
+      // Lumine's finished reply was seen; every message keeps its state.
+      lumineReplyOnly?: boolean;
     }) {
       const readTelemetry = nextChatReadRequestTelemetry();
       recordChatBootstrapEvent('chat-last-read-request-start', {
@@ -4635,6 +4651,7 @@ export default function chatRequestHelpers({
             lastReadMessageId,
             readSource,
             visibleMessageCount,
+            ...(lumineReplyOnly ? { lumineReplyOnly } : {}),
             ...readTelemetry
           },
           {

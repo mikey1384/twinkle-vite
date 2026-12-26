@@ -16,9 +16,17 @@ import {
 } from '~/components/ZeroPic/lumineAvatar';
 import { socket } from '~/constants/sockets/api';
 import { onSocketAuthReady } from '~/helpers/socketAuthReady';
-import { useAppContext, useChatContext, useKeyContext } from '~/contexts';
+import {
+  useAppContext,
+  useChatContext,
+  useKeyContext,
+  useViewContext
+} from '~/contexts';
+import { trackTeamChatPanel } from '~/helpers/watchedTeamChats';
+import useChatLastReadReconciler from '~/helpers/hooks/useChatLastReadReconciler';
 import ChoiceMenu from '../ChoiceMenu';
 import CliGuideModal from './CliGuideModal';
+import { finishedLumineRepliesKey } from './lumineReplyHelpers';
 import ProjectMessageRow from './ProjectMessageRow';
 import ProjectMessageList from './ProjectMessageList';
 import ProjectStrip from './ProjectStrip';
@@ -195,6 +203,8 @@ export default function ProjectChannel({
   );
   const [sending, setSending] = useState(false);
   const composerInputRef = useRef<HTMLInputElement | null>(null);
+  const panelRef = useRef<HTMLDivElement | null>(null);
+  const [panelShown, setPanelShown] = useState(false);
   const [dutySaving, setDutySaving] = useState(false);
   const [cliDutyBusy, setCliDutyBusy] = useState(false);
   const [actionBusyId, setActionBusyId] = useState('');
@@ -287,6 +297,58 @@ export default function ProjectChannel({
     setReplyTarget(null);
     setRequestNote('');
   }, [activeBuildIdForReset, activeChannelIdForReset]);
+
+  const linkedChannelId = Number(state?.link?.channelId || 0);
+  useEffect(() => {
+    if (surface !== 'studio' || loading || !linkedChannelId) return;
+    const panel = panelRef.current;
+    if (!panel) return;
+    let untrack: (() => void) | null = null;
+    const observer = new IntersectionObserver((entries) => {
+      const shown = entries[entries.length - 1].isIntersecting;
+      untrack?.();
+      untrack = shown ? trackTeamChatPanel(linkedChannelId, panel) : null;
+      setPanelShown(shown);
+    });
+    observer.observe(panel);
+    return () => {
+      untrack?.();
+      observer.disconnect();
+      setPanelShown(false);
+    };
+  }, [linkedChannelId, loading, surface]);
+
+  // A reply that finished while the owner was away is read once they see it in
+  // this panel. The chat's own unread state can't say so alone: the chat may not
+  // be loaded, or a teammate's message may keep it unread.
+  const pageVisible = useViewContext((v) => v.state.pageVisible);
+  const linkedChatIsUnread = useChatContext(
+    (v) => Number(v.state.channelsObj?.[linkedChannelId]?.numUnreads || 0) > 0
+  );
+  const { reconcileSeenLumineReply } = useChatLastReadReconciler();
+  const isOwner = Boolean(state?.permissions?.isFounder);
+  const finishedReplies = finishedLumineRepliesKey(state?.messages || []);
+  const seenRepliesRef = useRef('');
+  useEffect(() => {
+    if (!isOwner || !panelShown || !pageVisible || !finishedReplies) return;
+    const seenReplies = `${linkedChannelId}:${finishedReplies}`;
+    if (!linkedChatIsUnread && seenRepliesRef.current === seenReplies) return;
+    seenRepliesRef.current = seenReplies;
+    void reconcileSeenLumineReply(linkedChannelId).then((cleared) => {
+      // Try again the next time the panel comes into view.
+      if (!cleared && seenRepliesRef.current === seenReplies) {
+        seenRepliesRef.current = '';
+      }
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- unstable helper
+  }, [
+    finishedReplies,
+    isOwner,
+    linkedChannelId,
+    linkedChatIsUnread,
+    pageVisible,
+    panelShown
+  ]);
 
   // Gaining or losing the CEO role changes who may ask Lumine here. The owner
   // made the change, perhaps in a window opened from here: keep it on screen.
@@ -1472,6 +1534,7 @@ export default function ProjectChannel({
 
   return (
     <div
+      ref={panelRef}
       className={`${projectChannelRootClass}${className ? ` ${className}` : ''}`}
       data-project-channel-surface={surface}
     >

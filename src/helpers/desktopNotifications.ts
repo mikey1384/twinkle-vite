@@ -49,12 +49,14 @@ export function showDesktopNotification({
   title,
   body,
   tag,
-  onClick
+  onClick,
+  onShown
 }: {
   title: string;
   body?: string;
   tag?: string;
   onClick?: () => void;
+  onShown?: () => void;
 }) {
   if (getDesktopNotificationStatus() !== 'enabled') return;
   try {
@@ -68,21 +70,24 @@ export function showDesktopNotification({
       onClick?.();
       notification.close();
     };
+    onShown?.();
   } catch {
     // new Notification() throws on platforms that require a service worker
     // (e.g. Android Chrome); fall back to the chat push worker when present.
     // SW notifications can't carry an onClick callback, so taps land on /chat.
     navigator.serviceWorker
       ?.getRegistration(CHAT_PUSH_SW_URL)
-      .then((registration) =>
-        registration?.showNotification(title, {
+      .then(async (registration) => {
+        if (!registration) return;
+        await registration.showNotification(title, {
           body,
           tag,
           icon: '/icon-192.png',
           badge: '/badge.png',
           data: { url: '/chat' }
-        })
-      )
+        });
+        onShown?.();
+      })
       .catch(() => {});
   }
 }

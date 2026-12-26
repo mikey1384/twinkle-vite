@@ -6,8 +6,11 @@ import { socket } from '~/constants/sockets/api';
 import {
   describeLumineRunFinished,
   isLumineBuildPage,
+  LUMINE_NOTICE_SHOWN_PREFIX,
   LUMINE_RUN_FINISHED_EVENT,
   LUMINE_RUN_TITLE_PREFIX,
+  lumineRunNoticeWasShown,
+  markLumineRunNoticeShown,
   normalizeLumineRunFinishedNotice,
   type LumineRunFinishedNotice
 } from '~/helpers/lumineRunFinished';
@@ -25,25 +28,7 @@ import {
 // the build page that is in front of the member is skipped (the page shows
 // the result); a hidden tab waits until it is visible, marks its title, and
 // skips the toast if another tab or the build page already showed it.
-const SHOWN_KEY_PREFIX = 'lumine-run-notice:';
-
 const SHOWN_KEEP_MS = 24 * 60 * 60 * 1000;
-
-function wasShown(key: string) {
-  try {
-    return Boolean(window.localStorage.getItem(key));
-  } catch {
-    return false;
-  }
-}
-
-function markShown(key: string) {
-  try {
-    window.localStorage.setItem(key, String(Date.now()));
-  } catch {
-    // Private mode: the notice may show in more than one tab; harmless.
-  }
-}
 
 // Old "already shown" marks are only needed for a moment; drop day-old ones.
 function pruneShown() {
@@ -51,7 +36,7 @@ function pruneShown() {
     const now = Date.now();
     for (let i = window.localStorage.length - 1; i >= 0; i--) {
       const key = window.localStorage.key(i);
-      if (!key || !key.startsWith(SHOWN_KEY_PREFIX)) continue;
+      if (!key || !key.startsWith(LUMINE_NOTICE_SHOWN_PREFIX)) continue;
       const at = Number(window.localStorage.getItem(key)) || 0;
       if (now - at > SHOWN_KEEP_MS) window.localStorage.removeItem(key);
     }
@@ -75,14 +60,14 @@ export default function LumineRunNotifications() {
     const ownerUserId = Number(userId);
 
     function keyFor(notice: LumineRunFinishedNotice) {
-      return `${SHOWN_KEY_PREFIX}${notice.requestId || `${notice.buildId}:${notice.finishedAt}`}`;
+      return notice.requestId || `${notice.buildId}:${notice.finishedAt}`;
     }
 
     function present(notice: LumineRunFinishedNotice) {
       const key = keyFor(notice);
-      if (wasShown(key)) return;
+      if (lumineRunNoticeWasShown(key)) return;
       if (isLumineBuildPage(pathnameRef.current, notice.buildId)) {
-        markShown(key);
+        markLumineRunNoticeShown(key);
         return;
       }
       const text = describeLumineRunFinished(notice);
@@ -94,15 +79,15 @@ export default function LumineRunNotifications() {
         success: text.success,
         actionLabel: 'Open project',
         linkTo: `/build/${notice.buildId}`,
-        onShown: () => markShown(key)
+        onShown: () => markLumineRunNoticeShown(key)
       });
     }
 
     function presentTake(notice: MovieTakeNotice) {
-      const key = `${SHOWN_KEY_PREFIX}take:${notice.takeId}`;
-      if (wasShown(key)) return;
+      const key = `take:${notice.takeId}`;
+      if (lumineRunNoticeWasShown(key)) return;
       if (isMovieTakePage(pathnameRef.current, notice)) {
-        markShown(key);
+        markLumineRunNoticeShown(key);
         return;
       }
       showToast({
@@ -111,7 +96,7 @@ export default function LumineRunNotifications() {
         ...describeMovieTake(notice),
         actionLabel: notice.ready ? 'Watch it' : 'Open movie',
         linkTo: movieTakeLink(notice),
-        onShown: () => markShown(key)
+        onShown: () => markLumineRunNoticeShown(key)
       });
     }
 

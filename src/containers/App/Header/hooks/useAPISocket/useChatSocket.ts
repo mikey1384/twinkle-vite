@@ -16,6 +16,11 @@ import {
   useHomeContext
 } from '~/contexts';
 import { showDesktopNotification } from '~/helpers/desktopNotifications';
+import {
+  lumineRunNoticeWasShown,
+  markLumineRunNoticeShown
+} from '~/helpers/lumineRunFinished';
+import { teamChatPanelIsShown } from '~/helpers/watchedTeamChats';
 import useBlockedUsers, {
   isBlockedByMe
 } from '~/helpers/hooks/useBlockedUsers';
@@ -541,6 +546,7 @@ export default function useChatSocket({
     socket.on('chat_sidebar_state_updated', handleChatSidebarStateUpdate);
     socket.on('chat_subject_purchased', onEnableChatSubject);
     socket.on('left_chat_from_another_tab', handleLeftChatFromAnotherTab);
+    socket.on('lumine_reply_finished', handleLumineReplyFinished);
     socket.on('member_joined', handleMemberJoined);
     socket.on('member_left', handleMemberLeftUnreadState);
     socket.on('message_attachment_hid', onHideAttachment);
@@ -616,6 +622,7 @@ export default function useChatSocket({
       socket.off('chat_sidebar_state_updated', handleChatSidebarStateUpdate);
       socket.off('chat_subject_purchased', onEnableChatSubject);
       socket.off('left_chat_from_another_tab', handleLeftChatFromAnotherTab);
+      socket.off('lumine_reply_finished', handleLumineReplyFinished);
       socket.off('member_joined', handleMemberJoined);
       socket.off('member_left', handleMemberLeftUnreadState);
       socket.off('message_attachment_hid', onHideAttachment);
@@ -1576,6 +1583,70 @@ export default function useChatSocket({
       rememberHandledRealtimeMessage(message);
     }
 
+    // Lumine's team chat replies are saved under the project owner's id, so to
+    // the owner they look self-sent. The server tells only the owner's tabs
+    // when one is finished, and counts it as unread until the room is read.
+    function handleLumineReplyFinished({
+      channelId,
+      subchannelId = 0,
+      content,
+      channel,
+      runRequestId
+    }: {
+      channelId: number;
+      subchannelId?: number;
+      messageId: number;
+      content: string;
+      // Set when this run also sends the "Lumine finished" notice.
+      runRequestId?: string;
+      channel: { id: number; pathId: number; channelName: string };
+    }) {
+      const isOpenInChat =
+        usingChatRef.current &&
+        Number(channelId) === activeChatChannelIdRef.current &&
+        Number(subchannelId) === Number(subchannelIdRef.current || 0);
+      const isOpenInStudio =
+        !Number(subchannelId) && teamChatPanelIsShown(channelId);
+      const scopeIsActivelyVisible =
+        pageVisibleRef.current && (isOpenInChat || isOpenInStudio);
+      if (scopeIsActivelyVisible) {
+        markUnreadActivity();
+        // Only her reply: a teammate's message the owner hasn't opened stays
+        // unread.
+        const seen = {
+          channelId,
+          lastReadMessageId: 0,
+          lumineReplyOnly: true,
+          readSource: 'socket_message'
+        };
+        void reconcileCanonicalLastRead({
+          request: Number(subchannelId)
+            ? updateSubchannelLastRead({ ...seen, subchannelId })
+            : updateChatLastRead(seen),
+          channelId,
+          subchannelId: Number(subchannelId)
+        });
+        return;
+      }
+      markUnreadActivity();
+      queueChannelUnreadStateResync({
+        channelId,
+        subchannelId,
+        includeChannelSummary: canonicalUnreadSummaryIsNeeded(channelId)
+      });
+      // One reply, one alert: whichever of this and the "Lumine finished"
+      // notice shows first, in any tab, stands for both.
+      if (document.hidden && !lumineRunNoticeWasShown(runRequestId)) {
+        notifyMessageReceivedWhileAway({
+          message: { channelId, subchannelId, content, username: 'Lumine' },
+          channel,
+          onShown: () => {
+            if (runRequestId) markLumineRunNoticeShown(runRequestId);
+          }
+        });
+      }
+    }
+
     function shouldSkipRealtimeMessage(message: any) {
       const messageKey = getRealtimeChatMessageKey(message);
       return Boolean(
@@ -1594,10 +1665,12 @@ export default function useChatSocket({
 
     function notifyMessageReceivedWhileAway({
       message,
-      channel
+      channel,
+      onShown
     }: {
       message: any;
       channel: any;
+      onShown?: () => void;
     }) {
       const channelObj =
         channelsObjRef.current?.[message.channelId] || channel || {};
@@ -1637,6 +1710,7 @@ export default function useChatSocket({
       showDesktopNotification({
         title,
         body,
+        onShown,
         tag: `chat-${message.channelId}`,
         onClick: pathId
           ? () =>
