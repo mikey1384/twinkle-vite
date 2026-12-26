@@ -8,6 +8,12 @@ import { useHoverAvatar } from './HoverAvatar';
 import { setLook, useLook, type HoverEffect, type HoverTransition, type Look } from './looks';
 
 const DEFAULT_AVATAR_URL = '/img/default-avatar-4.png';
+const HOVER_NOTES: Record<HoverEffect, string> = {
+  off: 'Your photo always stays.',
+  stay: 'Your avatar shows while the mouse stays on your photo. Phones and tablets always show the photo.',
+  peek: 'Your avatar shows for a moment, then your photo comes back. Phones and tablets always show the photo.'
+};
+
 const HOVER_CHOICES: Array<{ id: HoverEffect; label: string }> = [
   { id: 'off', label: 'Off' },
   { id: 'stay', label: 'Stay' },
@@ -78,8 +84,7 @@ export default function PictureChoice({
             ))}
           </fieldset>
           <small>
-            Your avatar takes the photo’s place while the mouse stays, or for a
-            quick peek. Phones and tablets always show the photo.
+            {HOVER_NOTES[hover]}
           </small>
           {hover !== 'off' && (
             <fieldset>

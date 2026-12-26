@@ -207,6 +207,7 @@ for (const device of Object.keys(DEVICES)) {
       await effect('Quick peek').tap();
     } else await press(page, effect('Quick peek'), 'Quick peek');
     assert.equal(await effect('Quick peek').getAttribute('aria-pressed'), 'true');
+    await page.getByText('Your avatar shows for a moment, then your photo comes back.').waitFor();
     // It plays on their own picture, by tap too, and ends by itself.
     const changes = page.getByRole('group', { name: 'How it changes' });
     assert.equal(await changes.getByRole('button', { name: 'Fade' }).getAttribute('aria-pressed'), 'true');
