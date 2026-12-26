@@ -61,9 +61,11 @@ export default function CallScreen({
         <div
           className={css`
             /* A window this short has no room above the pictures: a drawing's
-               top would leave the call panel. Computers draw them bigger. */
+               top would leave the call panel. Computers draw them bigger, and
+               past 1512px wide the whole site grows with the width. */
             @media (max-height: 800px),
-              (min-width: 768px) and (max-height: 860px) {
+              (min-width: 768px) and (max-height: 860px),
+              (min-width: 1513px) and (min-aspect-ratio: 1512/860) and (max-height: 1290px) {
               ${ringFrameOnly}
             }
           `}
