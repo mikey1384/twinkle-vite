@@ -847,7 +847,8 @@ function CrewRow({ people, isSample }: { people: StoryPerson[]; isSample: boolea
                 <ProfilePic
                   userId={person.userId}
                   profilePicUrl={person.profilePicUrl || undefined}
-                  style={{ width: '7.6rem' }}
+                  simpleFrame
+                  style={{ width: '7.6rem', marginBottom: '0.7rem' }}
                 />
               )}
             </div>

@@ -1,5 +1,6 @@
 import type { CSSProperties } from 'react';
 import { css } from '@emotion/css';
+import { ringFrameOnly } from '~/components/Avatar/AvatarFrame';
 import { Color } from '~/constants/css';
 import { COMPACT_CONTROLS_MEDIA_QUERY } from '../../constants/layout';
 import { NARROW_CONTROLS_INSET, narrowChannelsPanel } from '../styles';
@@ -10,6 +11,9 @@ import { NARROW_CONTROLS_INSET, narrowChannelsPanel } from '../styles';
 export const MAX_GRID_FACES = 7;
 export const MAX_TINY_GRID_FACES = 5;
 const TINY_PANEL = '@container chat-channels (max-width: 127.9px)';
+// Below this the circles stand 2 to 6px apart: an XP frame's wings would lie on
+// the next face, so the frame is a ring inside the face's own circle.
+const RING_PANEL = '@container chat-channels (max-width: 149.9px)';
 
 export function getQuickAccessGridVars(faceCount: number) {
   const total = faceCount + 1;
@@ -156,6 +160,9 @@ export const quickAccessClass = css`
     }
     &[data-scrolls='true'] { ${scrollingFaces} }
   `)}
+  ${RING_PANEL} {
+    ${ringFrameOnly}
+  }
   ${TINY_PANEL} {
     --columns: var(--tiny-columns);
     &[data-scrolls-tiny='true'] {

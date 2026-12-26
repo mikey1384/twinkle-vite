@@ -290,7 +290,7 @@ const faceClass = css`
   box-shadow: 0 0 0 2px #fff;
   background: #fff;
   & + & {
-    margin-left: 0.9rem;
+    margin-left: 1.2rem;
   }
 `;
 

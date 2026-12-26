@@ -130,13 +130,21 @@ function place({ width, height, left, top }: Placement): React.CSSProperties {
   };
 }
 
+// For a place too tight for any drawing, such as overlapping faces or a face
+// inside a countdown ring: a plain ring at every size, within the circle.
+export const ringFrameOnly = `
+  --frame-drawing: none;
+  --frame-ring: block;
+  --frame-ring-inset: calc(max(2px, 5cqw) + 1px);
+`;
+
 const ringClass = css`
   position: absolute;
-  inset: 0;
+  inset: var(--frame-ring-inset, 0);
   border-radius: 50%;
   pointer-events: none;
   @container (min-width: 3rem) {
-    display: none;
+    display: var(--frame-ring, none);
   }
 `;
 
@@ -156,7 +164,7 @@ const smallClass = css`
   ${drawing}
   @container (min-width: 3rem) {
     && {
-      display: block;
+      display: var(--frame-drawing, block);
     }
   }
   @container (min-width: 6.4rem) {
@@ -175,7 +183,7 @@ const fullClass = css`
   }
   @container (min-width: 6.4rem) {
     && {
-      display: block;
+      display: var(--frame-drawing, block);
     }
   }
 `;

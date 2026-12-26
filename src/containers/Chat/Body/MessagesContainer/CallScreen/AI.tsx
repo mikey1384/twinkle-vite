@@ -67,6 +67,7 @@ export default function CallScreen({
         >
           <div style={{ marginRight: '1.5rem' }}>
             <ProfilePic
+              simpleFrame
               className={css`
                 width: 10rem;
               `}
@@ -75,6 +76,7 @@ export default function CallScreen({
           </div>
           <div style={{ marginLeft: '1.5rem' }}>
             <ProfilePic
+              simpleFrame
               className={css`
                 width: 10rem;
               `}

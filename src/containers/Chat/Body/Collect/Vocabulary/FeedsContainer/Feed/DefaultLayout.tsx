@@ -189,15 +189,21 @@ export default function DefaultLayout({
             className={css`
               width: 50%;
               max-width: 50%;
+              /* Room for the XP frame's bottom, over the name. */
+              margin-bottom: 0.8rem;
 
               @media (max-width: ${mobileMaxWidth}) {
                 width: 60px;
                 max-width: 60px;
-                margin-bottom: 0.3rem;
+                margin: 0.8rem 0 0.5rem;
               }
             `}
           >
-            <ProfilePic userId={userId} profilePicUrl={profilePicUrl} />
+            <ProfilePic
+              simpleFrame
+              userId={userId}
+              profilePicUrl={profilePicUrl}
+            />
           </div>
           <div
             className={css`

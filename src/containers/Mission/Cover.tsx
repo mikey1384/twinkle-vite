@@ -155,6 +155,7 @@ export default function Cover({
       >
         <div>
           <ProfilePic
+            simpleFrame
             className={css`
               --profile-pic-size: 9rem;
               font-size: 2rem;

@@ -7,6 +7,7 @@ import React, {
 } from 'react';
 import { css, keyframes } from '@emotion/css';
 import { useLocation, useNavigate } from 'react-router-dom';
+import { ringFrameOnly } from '~/components/Avatar/AvatarFrame';
 import ProfilePic from '~/components/ProfilePic';
 import {
   useAppContext,
@@ -166,6 +167,7 @@ const cornerChipClass = css`
     stroke: #229859;
   }
   .chip-face {
+    ${ringFrameOnly}
     width: 30px;
     height: 30px;
     border-radius: 50%;

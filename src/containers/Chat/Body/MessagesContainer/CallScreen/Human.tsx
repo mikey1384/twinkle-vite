@@ -51,9 +51,10 @@ export default function CallScreen({ style }: { style?: React.CSSProperties }) {
             return (
               <div
                 key={peerId}
-                style={{ marginLeft: index === 0 ? 0 : '1.5rem' }}
+                style={{ marginLeft: index === 0 ? 0 : '2.6rem' }}
               >
                 <ProfilePic
+                  simpleFrame
                   className={css`
                     width: 10rem;
                   `}

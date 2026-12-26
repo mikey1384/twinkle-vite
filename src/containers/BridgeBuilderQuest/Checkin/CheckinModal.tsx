@@ -573,6 +573,8 @@ function ResultView({
       <div
         className={css`
           position: relative;
+          /* Room for the XP frame's top and bottom. */
+          margin: 1.6rem 0 0.6rem;
           padding: 0.4rem;
           border-radius: 50%;
           background: ${Color.green()};
@@ -583,6 +585,7 @@ function ResultView({
           userId={partner.userId}
           profilePicUrl={partner.profilePicUrl || ''}
           size="9rem"
+          simpleFrame
         />
         <span
           className={css`

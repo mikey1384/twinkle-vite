@@ -98,7 +98,7 @@ export default function DonorListItem({
         >
           <div>
             <ProfilePic
-              style={{ width: profileSize }}
+              style={{ width: profileSize, marginBottom: '0.4rem' }}
               profilePicUrl={donor.profilePicUrl}
               userId={donor.id}
             />
