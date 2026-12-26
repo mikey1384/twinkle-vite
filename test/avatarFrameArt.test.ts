@@ -1,15 +1,16 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { AVATAR_FRAMES } from '../src/components/Avatar/catalog';
+import { XP_FRAMES } from '../src/components/Avatar/frames';
 import { FRAME_ART } from '../src/components/Avatar/frameArt';
 
 // Width and height from a WebP that carries transparency (its VP8X header).
 function readPicture(name: string) {
-  const file = readFileSync(`public/img/avatar-frames/${name}.webp`);
+  const file = readFileSync(`public/img/xp-frames/${name}.webp`);
   assert.equal(file.toString('latin1', 12, 16), 'VP8X', `${name} has no alpha`);
   return {
     bytes: file.length,
+    width: file.readUIntLE(24, 3) + 1,
     ratio: (file.readUIntLE(24, 3) + 1) / (file.readUIntLE(27, 3) + 1)
   };
 }
@@ -17,9 +18,9 @@ function readPicture(name: string) {
 test('every XP frame has its three paintings, light and in proportion', () => {
   assert.deepEqual(
     Object.keys(FRAME_ART),
-    AVATAR_FRAMES.map((frame) => frame.key)
+    XP_FRAMES.map((frame) => frame.key)
   );
-  for (const { key } of AVATAR_FRAMES) {
+  for (const { key } of XP_FRAMES) {
     const { full, small } = FRAME_ART[key].painted;
     for (const [name, place, limit] of [
       [`${key}-640`, full, 110_000],
@@ -28,6 +29,9 @@ test('every XP frame has its three paintings, light and in proportion', () => {
     ] as const) {
       const picture = readPicture(name);
       assert.ok(picture.bytes < limit, `${name} is ${picture.bytes} bytes`);
+      // The page tells the browser these widths, so it can pick a file.
+      const width = Number(name.split('-')[1]);
+      if (width) assert.equal(picture.width, width, name);
       assert.ok(
         Math.abs(picture.ratio - place.width / place.height) < 0.02,
         `${name} would be stretched`
@@ -37,13 +41,13 @@ test('every XP frame has its three paintings, light and in proportion', () => {
 });
 
 test('every XP frame has its two pixel drawings, in proportion', () => {
-  for (const { key } of AVATAR_FRAMES) {
+  for (const { key } of XP_FRAMES) {
     const { full, small } = FRAME_ART[key].pixel;
     for (const [name, place] of [
       [key, full],
       [`${key}-small`, small]
     ] as const) {
-      const file = readFileSync(`public/img/avatar-frames/${name}.png`);
+      const file = readFileSync(`public/img/xp-frames/${name}.png`);
       const ratio = file.readUInt32BE(16) / file.readUInt32BE(20);
       assert.ok(
         Math.abs(ratio - place.width / place.height) < 0.02,
@@ -54,7 +58,7 @@ test('every XP frame has its two pixel drawings, in proportion', () => {
 });
 
 test('a frame stays clear of the name beside the picture', () => {
-  for (const { key } of AVATAR_FRAMES) {
+  for (const { key } of XP_FRAMES) {
     const { full, small } = FRAME_ART[key].painted;
     const pixelSmall = FRAME_ART[key].pixel.small;
     // The room the profile page and the chat member list leave on the right.

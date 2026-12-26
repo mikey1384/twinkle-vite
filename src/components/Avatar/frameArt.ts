@@ -1,4 +1,4 @@
-import type { FrameKey } from './catalog';
+import type { FrameKey } from './frames';
 
 // Painted frames go around photos, pixel ones around pixel avatars, unless the
 // member asks for another mix.
@@ -11,7 +11,7 @@ export interface Placement {
   top: number;
 }
 
-// Where each drawing (public/img/avatar-frames) sits around the picture, in
+// Where each drawing (public/img/xp-frames) sits around the picture, in
 // percent of the picture's own size: measured from the drawing's opening. The
 // painted and small ones cover the picture's very edge, so no gap can show.
 // "small" is the bolder drawing for small pictures; ring and edge color the
@@ -23,52 +23,76 @@ export const FRAME_ART: Record<
     { full: Placement; small: Placement }
   >
 > = {
-  iron: {
-    ring: '#6f7783',
-    edge: '#2f1711',
+  black: {
+    ring: '#333333',
+    edge: '#9aa0a8',
     painted: {
-      full: { width: 125.0, height: 126.3, left: -12.2, top: -13.4 },
-      small: { width: 120.0, height: 120.7, left: -9.3, top: -10.1 }
+      full: { width: 129.7, height: 131.3, left: -14.1, top: -15.8 },
+      small: { width: 121.0, height: 121.5, left: -10.0, top: -9.8 }
     },
     pixel: {
-      full: { width: 122.3, height: 123.7, left: -11.2, top: -10.5 },
-      small: { width: 120.0, height: 120.0, left: -9.3, top: -10.1 }
+      full: { width: 129.7, height: 130.9, left: -14.1, top: -15.8 },
+      small: { width: 121.0, height: 121.0, left: -10.0, top: -9.8 }
     }
   },
-  bronze: {
-    ring: '#c98a4b',
-    edge: '#5a3418',
+  rose: {
+    ring: '#df0066',
+    edge: '#7d0039',
     painted: {
-      full: { width: 127.2, height: 129.1, left: -13.1, top: -15.0 },
-      small: { width: 117.9, height: 118.6, left: -8.3, top: -9.5 }
+      full: { width: 121.4, height: 152.4, left: -9.4, top: -37.4 },
+      small: { width: 105.7, height: 127.9, left: -2.6, top: -22.8 }
     },
     pixel: {
-      full: { width: 128.8, height: 128.8, left: -14.4, top: -14.4 },
-      small: { width: 117.9, height: 117.9, left: -8.3, top: -9.5 }
+      full: { width: 121.4, height: 152.0, left: -9.4, top: -37.4 },
+      small: { width: 105.7, height: 127.7, left: -2.6, top: -22.8 }
     }
   },
-  silver: {
-    ring: '#d5dbe5',
-    edge: '#6d7788',
+  purple: {
+    ring: '#981ceb',
+    edge: '#4f0d7c',
     painted: {
-      full: { width: 146.9, height: 144.6, left: -22.5, top: -32.1 },
-      small: { width: 123.6, height: 124.5, left: -10.2, top: -17.9 }
+      full: { width: 132.0, height: 161.0, left: -15.8, top: -30.6 },
+      small: { width: 116.4, height: 125.9, left: -7.8, top: -14.7 }
     },
     pixel: {
-      full: { width: 132.9, height: 121.6, left: -16.5, top: -10.8 },
-      small: { width: 123.6, height: 123.6, left: -10.2, top: -17.9 }
+      full: { width: 132.0, height: 161.5, left: -15.8, top: -30.6 },
+      small: { width: 116.4, height: 126.1, left: -7.8, top: -14.7 }
     }
   },
-  sapphire: {
-    ring: '#4d8fe0',
-    edge: '#24457f',
+  darkBlue: {
+    ring: '#0046c3',
+    edge: '#00245f',
     painted: {
-      full: { width: 126.2, height: 148.2, left: -13.1, top: -29.8 },
-      small: { width: 111.3, height: 130.1, left: -5.2, top: -24.7 }
+      full: { width: 149.7, height: 146.6, left: -23.4, top: -33.3 },
+      small: { width: 120.1, height: 120.4, left: -9.1, top: -14.9 }
     },
     pixel: {
-      full: { width: 128.1, height: 138.7, left: -13.4, top: -25.9 },
-      small: { width: 111.3, height: 129.8, left: -5.2, top: -24.7 }
+      full: { width: 149.7, height: 147.1, left: -23.4, top: -33.3 },
+      small: { width: 120.1, height: 120.1, left: -9.1, top: -14.9 }
+    }
+  },
+  vantaBlack: {
+    ring: '#000000',
+    edge: '#e4e8ee',
+    painted: {
+      full: { width: 127.3, height: 153.1, left: -13.5, top: -33.0 },
+      small: { width: 108.0, height: 129.4, left: -3.8, top: -25.7 }
+    },
+    pixel: {
+      full: { width: 127.3, height: 153.1, left: -13.5, top: -33.0 },
+      small: { width: 108.0, height: 128.2, left: -3.8, top: -25.7 }
+    }
+  },
+  red: {
+    ring: '#ff4136',
+    edge: '#8f1a12',
+    painted: {
+      full: { width: 152.7, height: 158.1, left: -25.2, top: -37.4 },
+      small: { width: 109.0, height: 122.9, left: -3.8, top: -19.5 }
+    },
+    pixel: {
+      full: { width: 152.7, height: 157.8, left: -25.2, top: -37.4 },
+      small: { width: 109.0, height: 122.6, left: -3.8, top: -19.5 }
     }
   },
   gold: {
@@ -76,11 +100,11 @@ export const FRAME_ART: Record<
     edge: '#7a5210',
     painted: {
       full: { width: 140.0, height: 146.7, left: -11.3, top: -25.9 },
-      small: { width: 112.7, height: 117.5, left: -4.7, top: -15.2 }
+      small: { width: 112.7, height: 117.5, left: -1.7, top: -15.2 }
     },
     pixel: {
       full: { width: 139.5, height: 144.4, left: -17.9, top: -21.6 },
-      small: { width: 112.7, height: 117.3, left: -4.7, top: -15.2 }
+      small: { width: 112.7, height: 117.3, left: -1.7, top: -15.2 }
     }
   },
   platinum: {
@@ -88,11 +112,11 @@ export const FRAME_ART: Record<
     edge: '#6b56a8',
     painted: {
       full: { width: 144.9, height: 150.7, left: -16.6, top: -29.4 },
-      small: { width: 117.6, height: 122.0, left: -6.7, top: -15.8 }
+      small: { width: 117.6, height: 122.0, left: -4.7, top: -15.8 }
     },
     pixel: {
       full: { width: 144.6, height: 155.9, left: -16.0, top: -29.8 },
-      small: { width: 117.6, height: 122.6, left: -6.7, top: -15.8 }
+      small: { width: 117.6, height: 122.6, left: -4.7, top: -15.8 }
     }
   }
 };
@@ -109,5 +133,5 @@ export function frameUrl(
       : size === 'small'
         ? `${frame}-small.png`
         : `${frame}.png`;
-  return `/img/avatar-frames/${file}`;
+  return `/img/xp-frames/${file}`;
 }

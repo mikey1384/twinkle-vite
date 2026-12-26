@@ -696,7 +696,6 @@ const achieverFaceClass = css`
   width: 4rem;
   height: 4rem;
   border-radius: 50%;
-  overflow: hidden;
   transition: all 0.2s ease-in-out;
   &:hover {
     transform: scale(1.1);

@@ -125,9 +125,9 @@ test('changing the style keeps the old frame until the new one is ready', async 
 test('a picture reused for another member shows only their tier', async () => {
   const page = await open();
   await page.draw(52, { frame: 'gold', art: 'painted' });
-  await page.draw(52, { frame: 'iron', art: 'pixel' });
-  assert.deepEqual(await page.seen(), ['iron-small.png']);
-  assert.deepEqual(page.files, ['gold-small.webp', 'iron-small.png']);
+  await page.draw(52, { frame: 'black', art: 'pixel' });
+  assert.deepEqual(await page.seen(), ['black-small.png']);
+  assert.deepEqual(page.files, ['gold-small.webp', 'black-small.png']);
   await page.close();
 });
 

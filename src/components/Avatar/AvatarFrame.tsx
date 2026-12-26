@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { css } from '@emotion/css';
-import type { FrameKey } from './catalog';
+import type { FrameKey } from './frames';
 import { FRAME_ART, frameUrl, type FrameArt, type Placement } from './frameArt';
 
 // The XP frame around a profile picture, painted or pixel: whichever the
@@ -76,8 +76,8 @@ function Drawing({
     draggable: false,
     'data-art': art,
     'data-waiting': waiting || undefined,
-    onLoad: handleLoad,
-    onError: onReady
+    // If a replacement fails to load, the old drawing simply stays.
+    onLoad: handleLoad
   } as const;
   return (
     <>

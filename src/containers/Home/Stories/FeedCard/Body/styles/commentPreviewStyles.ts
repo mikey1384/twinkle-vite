@@ -31,7 +31,6 @@ export const commentPreviewStyles = `
     width: 4.35rem;
     min-width: 4.35rem;
     height: 4.35rem;
-    overflow: hidden;
     border: 2px solid #fff;
     border-radius: 999px;
     box-shadow: 0 0 0 1px color-mix(in srgb, var(--home-feed-comment-accent, ${Color.logoBlue()}) 55%, #ffffff);

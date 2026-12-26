@@ -1172,7 +1172,6 @@ const compactCommentEmbedPreviewClass = css`
     grid-column: 1;
     width: 6rem;
     height: 6rem;
-    overflow: hidden;
     border: 2px solid #fff;
     border-radius: 999px;
     box-shadow: 0 0 0 1px

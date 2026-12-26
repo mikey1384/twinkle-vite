@@ -169,7 +169,6 @@ const cornerChipClass = css`
     width: 30px;
     height: 30px;
     border-radius: 50%;
-    overflow: hidden;
   }
   .chip-copy {
     flex: 1 1 auto;
@@ -316,7 +315,6 @@ const handoffCardClass = css`
     width: 42px;
     height: 42px;
     border-radius: 50%;
-    overflow: hidden;
     box-shadow: 0 0 0 2px #e6f6ee;
   }
   .handoff-badge {
