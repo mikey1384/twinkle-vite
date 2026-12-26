@@ -141,7 +141,7 @@ export const ringFrameOnly = `
 `;
 
 // The plain ring on windows too short for a drawing's top, by window height.
-// Phones and computers have their own limit.
+// Phones and computers have their own limit: phones end at 767px (styles.css).
 export function ringFrameOnShortWindow({
   phone,
   computer
@@ -151,7 +151,7 @@ export function ringFrameOnShortWindow({
 }) {
   return `
     @media (max-height: ${phone}px),
-      (min-width: 768px) and (max-height: ${computer}px),
+      (min-width: 767.02px) and (max-height: ${computer}px),
       ${enlargedWindowShorterThan(computer)} {
       ${ringFrameOnly}
     }

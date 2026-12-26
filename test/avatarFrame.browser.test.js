@@ -218,13 +218,15 @@ test('a window too short for a drawing gets the ring, also where the site is enl
   await page.evaluate(() => window.draw(100, { frame: 'gold', art: 'painted', simple: true, shortWindow: { phone: 620, computer: 740 } }));
   for (const [width, height, ring] of [
     [375, 620, true], [375, 621, false], [767, 740, false], [768, 740, true],
-    [1512, 740, true], [1512, 741, false], [1920, 939, true], [1920, 941, false],
+    [1512, 740, true], [1512, 741, false], [1513, 740, true], [1920, 939, true], [1920, 940, false],
     [2560, 1110, true], [2560, 1111, false]
   ]) {
     await page.setViewportSize({ width, height });
     await page.waitForTimeout(50);
     const drawn = await page.locator('#app img:visible').count();
     assert.equal(drawn, ring ? 0 : 1, `${width}x${height}`);
+    const rings = await page.locator('#app span').evaluateAll((spans) => spans.filter((span) => span.style.boxShadow && getComputedStyle(span).display !== 'none').length);
+    assert.equal(rings, ring ? 1 : 0, `ring at ${width}x${height}`);
   }
   await page.close();
 });
