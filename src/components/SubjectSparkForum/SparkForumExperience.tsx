@@ -1415,7 +1415,7 @@ const chronicleCss = css`
     padding: 0;
     display: flex;
     flex-direction: column;
-    gap: 0.8rem;
+    gap: 1.2rem;
   }
   .spark-chronicle__regulars li {
     display: flex;

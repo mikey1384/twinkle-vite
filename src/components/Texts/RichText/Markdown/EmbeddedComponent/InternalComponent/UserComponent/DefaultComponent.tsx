@@ -137,7 +137,7 @@ export default function DefaultComponent({
           className={`profile-attachment__avatar ${css`
             width: 30%;
             /* Room for the XP frame, which reaches past the picture. */
-            margin: ${framed ? '5% 0 1% 2%' : 0};
+            margin: ${framed ? '8% 0 4% 2%' : 0};
           `}`}
         >
           <ProfilePic

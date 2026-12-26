@@ -351,7 +351,7 @@ const medalCls = {
 const userCls = css`
   display: flex;
   flex-direction: column;
-  gap: 0.15rem;
+  gap: 0.4rem;
   flex: 1 1 auto;
   min-width: 0;
   .user-name {

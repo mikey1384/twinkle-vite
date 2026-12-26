@@ -12,8 +12,14 @@ export const MAX_GRID_FACES = 7;
 export const MAX_TINY_GRID_FACES = 5;
 const TINY_PANEL = '@container chat-channels (max-width: 127.9px)';
 // Below this the circles stand 2 to 6px apart: an XP frame's wings would lie on
-// the next face, so the frame is a ring inside the face's own circle.
-const RING_PANEL = '@container chat-channels (max-width: 149.9px)';
+// the next face, so the frame is a ring inside the face's own circle. Past
+// 1512px the page scales with rem, so the same width is also asked in rem.
+const ringPanel = `
+  @container chat-channels (max-width: 149.9px) { ${ringFrameOnly} }
+  @media (width > 1512px) {
+    @container chat-channels (max-width: 14.99rem) { ${ringFrameOnly} }
+  }
+`;
 
 export function getQuickAccessGridVars(faceCount: number) {
   const total = faceCount + 1;
@@ -148,7 +154,7 @@ export const quickAccessClass = css`
       min-width: 0;
       /* on wide screens the circles outgrow 44px; the extra keeps an XP
          frame's top off the face above */
-      height: max(44px, calc(var(--circle) * 1.32));
+      height: max(44px, calc(var(--circle) * 1.4));
     }
     .quick-access-gear {
       grid-column: -2;
@@ -160,9 +166,7 @@ export const quickAccessClass = css`
     }
     &[data-scrolls='true'] { ${scrollingFaces} }
   `)}
-  ${RING_PANEL} {
-    ${ringFrameOnly}
-  }
+  ${ringPanel}
   ${TINY_PANEL} {
     --columns: var(--tiny-columns);
     &[data-scrolls-tiny='true'] {

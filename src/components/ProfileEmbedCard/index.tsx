@@ -517,6 +517,7 @@ const chatProfileEmbedClass = css`
       text-align: left;
     }
     .profile-embed-card__avatar-wrap { grid-area: avatar; width: 56px; }
+    &.profile-embed-card--framed .profile-embed-card__avatar-wrap { margin: 0.8rem 0 0; }
     .profile-embed-card__details { grid-area: details; align-items: flex-start; gap: 6px; text-align: left; }
     .profile-embed-card__username { font-size: calc(17 * var(--px)); line-height: 1.4; white-space: normal; overflow-wrap: anywhere; }
     .profile-embed-card__title-row { justify-content: flex-start; line-height: 1.5; }

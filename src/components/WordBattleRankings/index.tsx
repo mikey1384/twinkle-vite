@@ -141,4 +141,8 @@ const avatarCls = css`
   flex: 0 0 auto;
   width: 3rem;
   min-width: 3rem;
+  /* The name row hides overflow in its spans, which would cut the XP frame. */
+  &&& {
+    overflow: visible;
+  }
 `;

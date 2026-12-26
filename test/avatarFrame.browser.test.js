@@ -16,10 +16,11 @@ before(async () => {
     stdin: {
       contents: `import React from 'react';
         import { createRoot } from 'react-dom/client';
-        import AvatarFrame from '~/components/Avatar/AvatarFrame';
+        import { css } from '@emotion/css';
+        import AvatarFrame, { ringFrameOnly } from '~/components/Avatar/AvatarFrame';
         const root = createRoot(document.getElementById('app'));
-        window.draw = (size, props) => root.render(
-          <div style={{ position: 'relative', margin: 100, width: size, height: size, containerType: 'inline-size' }}>
+        window.draw = (size, { ringOnly, ...props }) => root.render(
+          <div className={ringOnly ? css(ringFrameOnly) : ''} style={{ position: 'relative', margin: 100, width: size, height: size, containerType: 'inline-size' }}>
             <AvatarFrame {...props} />
           </div>
         );`,
@@ -121,6 +122,16 @@ test('the simple frame stays the small drawing, sharp, at a large size', async (
     await page.draw(size, { frame: 'gold', art, simple: true });
     assert.deepEqual(page.files, expected, `${art} at ${size}`);
     assert.deepEqual(await page.seen(), expected, `${art} at ${size}`);
+    await page.close();
+  }
+});
+
+test('a place too tight for a drawing wears the ring and downloads nothing', async () => {
+  for (const size of [40, 120]) {
+    const page = await open();
+    await page.draw(size, { frame: 'gold', art: 'painted', ringOnly: true });
+    assert.deepEqual(page.files, [], `at ${size}`);
+    assert.equal(await page.ringShown(), true, `at ${size}`);
     await page.close();
   }
 });

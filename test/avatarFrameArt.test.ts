@@ -15,7 +15,7 @@ function readPicture(name: string) {
   };
 }
 
-test('every XP frame has its three paintings, light and in proportion', () => {
+test('every XP frame has its four paintings, light and in proportion', () => {
   assert.deepEqual(
     Object.keys(FRAME_ART),
     XP_FRAMES.map((frame) => frame.key)

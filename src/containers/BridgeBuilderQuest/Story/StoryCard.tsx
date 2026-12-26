@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { css } from '@emotion/css';
 import Icon from '~/components/Icon';
 import ProfilePic from '~/components/ProfilePic';
+import { ringFrameOnly } from '~/components/Avatar/AvatarFrame';
 import { Color, mobileMaxWidth } from '~/constants/css';
 import CrewCover from '../CrewCover';
 import {
@@ -166,6 +167,7 @@ export default function StoryCard({
         )}
         <div
           className={css`
+            container-type: inline-size;
             margin-top: auto;
             padding-top: 0.8rem;
             display: flex;
@@ -202,6 +204,11 @@ function Avatars({ story }: { story: StoryCardData }) {
         display: inline-flex;
         flex-shrink: 0;
         align-items: center;
+        /* A narrow card has no room for five frames side by side: the faces
+           overlap there and wear a plain ring. */
+        @container (max-width: 30rem) {
+          ${ringFrameOnly}
+        }
       `}
     >
       {shown.map((person, index) => (
@@ -209,6 +216,9 @@ function Avatars({ story }: { story: StoryCardData }) {
           key={`${person.userId}-${person.username}`}
           className={css`
             margin-left: ${index === 0 ? 0 : '0.4rem'};
+            @container (max-width: 30rem) {
+              margin-left: ${index === 0 ? 0 : '-0.9rem'};
+            }
             border: 2px solid #fff;
             border-radius: 50%;
             display: inline-flex;

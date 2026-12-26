@@ -4,6 +4,7 @@ import Modal from '~/components/Modal';
 import Button from '~/components/Button';
 import Icon from '~/components/Icon';
 import ProfilePic from '~/components/ProfilePic';
+import { useLook } from '~/components/Avatar/looks';
 import { useAppContext } from '~/contexts';
 import { Color } from '~/constants/css';
 import {
@@ -533,6 +534,9 @@ function ResultView({
   onShowTogether: () => void;
   onScanAgain: () => void;
 }) {
+  const framed = !!useLook(
+    result.kind === 'done' ? result.partner.userId : undefined
+  )?.frame;
   if (result.kind === 'refused') {
     return <p className={leadClass}>{result.line}</p>;
   }
@@ -577,7 +581,8 @@ function ResultView({
           margin: 1.6rem 0 0.6rem;
           padding: 0.4rem;
           border-radius: 50%;
-          background: ${Color.green()};
+          /* The green ring would show unevenly behind an XP frame. */
+          background: ${framed ? 'transparent' : Color.green()};
           animation: ${stamp} 0.5s ease-out both;
         `}
       >
