@@ -21,7 +21,9 @@ import {
   projectOpenPrompt,
   welcomeTourButton,
   welcomeTourResumeKey,
-  type WelcomeTourStop
+  type WelcomeTourStop,
+  letterCount,
+  letterHint
 } from '../src/containers/App/WelcomeTour/rules';
 import { resolveWandActions } from '../src/components/SponsoredHelp/wandActions';
 import { confirmOpenState, projectOpenNavState } from '../src/helpers/sponsoredHelp';
@@ -323,4 +325,13 @@ test('a mission guide starts at the pressed task, and only the server ends a tas
   assert.equal(nextMissionStop(mine.stops, ['comment']), 2);
   assert.equal(nextMissionStop(mine.stops, ['subject']), 0);
   assert.equal(nextMissionStop(mine.stops, ['comment', 'subject']), -1);
+});
+
+test('the letter bar counts like the server, and says what is left', () => {
+  assert.equal(letterCount('  hi there \n'), 8);
+  assert.equal(letterCount('👍👍'), 2);
+  assert.equal(letterHint(0, 20), '20 letters or more');
+  assert.equal(letterHint(12, 20), '8 more letters');
+  assert.equal(letterHint(19, 20), '1 more letter');
+  assert.equal(letterHint(20, 20), 'Ready to post!');
 });

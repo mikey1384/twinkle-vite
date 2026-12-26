@@ -339,11 +339,14 @@ export default function TourPanel({
 export function TourPill({
   guide,
   stop,
+  hint,
   besideDock,
   onOpen
 }: {
   guide: WelcomeTourGuide;
   stop: WelcomeTourStop;
+  // what the task still needs, once they have begun
+  hint?: string;
   besideDock: boolean;
   onOpen: () => void;
 }) {
@@ -363,7 +366,7 @@ export function TourPill({
         onClick={onOpen}
       >
         <img src={GUIDE_PICTURE[guide]} alt="" />
-        {stop.title}
+        {hint || stop.title}
       </button>
     </div>
   );

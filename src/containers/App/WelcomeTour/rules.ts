@@ -27,6 +27,8 @@ export interface WelcomeTourStop {
   stay?: boolean;
   // the member opens the page with this button, after reading the line
   go?: string;
+  // the server counts what they write in `target` only from this many letters
+  letters?: number;
   // the panel sits at the top (or top left) when the bottom would cover the
   // target; phones have one top
   panel?: 'top' | 'top-left';
@@ -289,6 +291,15 @@ export function topicTourData(data: WelcomeTourData, topic: TopicTour, done: boo
       }
     }
   };
+}
+
+// The way the server counts it: spaces around the words don't, and an emoji is one.
+export const letterCount = (text: string) => [...text.trim()].length;
+
+export function letterHint(count: number, need: number) {
+  if (count >= need) return 'Ready to post!';
+  const left = need - count;
+  return count ? `${left} more letter${left > 1 ? 's' : ''}` : `${need} letters or more`;
 }
 
 export type StopMark = 'done' | 'skipped' | 'current' | 'upcoming';

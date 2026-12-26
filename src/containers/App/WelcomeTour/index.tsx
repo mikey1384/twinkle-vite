@@ -16,6 +16,7 @@ import { cancelScrollAnchorRestores } from '~/helpers/scrollAnchorRestorationCoo
 import Greeter from './Greeter';
 import { countPromoStep } from '~/helpers/promoFunnel';
 import TourPanel, { TourPill } from './TourPanel';
+import LetterBar, { useLetters } from './LetterBar';
 import {
   clampWelcomeStopIndex,
   isBuildEditorPath,
@@ -41,7 +42,8 @@ import {
   type WelcomeTourProject,
   type WelcomeTourServerState,
   type WelcomeTourSource,
-  type WelcomeTourStop
+  type WelcomeTourStop,
+  letterHint
 } from './rules';
 import {
   welcomeFocusSurfaces,
@@ -475,6 +477,9 @@ export default function WelcomeTourHost() {
     if (greetedTopic) countPromoStep('greeted', greetedTopic);
   }, [greetedTopic]);
 
+  const writing = !!mission && panelShown && !finishing && cheerNext < 0;
+  const letters = useLetters(stop?.target || '', (writing && stop?.letters) || 0);
+
   if (!userId || !data) return null;
   const greetingLine =
     mode === 'picker' && topic
@@ -499,8 +504,15 @@ export default function WelcomeTourHost() {
           onDecline={handleDecline}
         />
       ) : null}
+      {letters && <LetterBar letters={letters} guide={guide} />}
       {mode === 'tour' && panelShown && stop && mission && folded && !finishing && cheerNext < 0 ? (
-        <TourPill guide={guide} stop={stop} besideDock={dockOpen} onOpen={handleUnfold} />
+        <TourPill
+          guide={guide}
+          stop={stop}
+          hint={letters?.count ? letterHint(letters.count, letters.need) : undefined}
+          besideDock={dockOpen}
+          onOpen={handleUnfold}
+        />
       ) : mode === 'tour' && panelShown && stop ? (
         <>
           <Spotlight target={stop.target} guide={guide} active={!finishing && cheerNext < 0} follow={!!topic} pathname={location.pathname} />
