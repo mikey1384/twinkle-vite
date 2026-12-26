@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { css } from '@emotion/css';
 import Button from '~/components/Button';
+import GameCTAButton from '~/components/Buttons/GameCTAButton';
 import Modal from '~/components/Modal';
 import ProfilePic from '~/components/ProfilePic';
 import { mobileMaxWidth } from '~/constants/css';
@@ -107,20 +108,19 @@ function PeopleRow({ build, flush = false, onBuildPatch }: AppPeopleRowProps) {
         statusShown={false}
       />
       <div className={textClass}>
-        <div className={nameClass}>{ceoLine()}</div>
+        <strong>{ceoLine()}</strong>
         <div className={peopleClass}>{people.join(' · ')}</div>
       </div>
       {viewerIsOwner ? (
-        <Button
+        <GameCTAButton
+          variant="logoBlue"
           size="sm"
-          variant="soft"
-          color="logoBlue"
+          icon="user-check"
           aria-haspopup="dialog"
-          aria-label={ceo ? 'Change the CEO' : undefined}
           onClick={handleOpenChooser}
         >
-          {ceo ? 'Change' : 'Choose a CEO'}
-        </Button>
+          {ceo ? 'Change CEO' : 'Choose CEO'}
+        </GameCTAButton>
       ) : null}
       {chooserShown ? renderChooser() : null}
     </div>
@@ -131,7 +131,7 @@ function PeopleRow({ build, flush = false, onBuildPatch }: AppPeopleRowProps) {
       return (
         <>
           {onBranch ? 'Main app CEO: ' : 'CEO: '}
-          <b>{Number(ceo.userId) === Number(userId) ? 'you' : ceo.username}</b>
+          {Number(ceo.userId) === Number(userId) ? 'you' : ceo.username}
         </>
       );
     }
@@ -243,13 +243,19 @@ export function LoadTeamError({ onRetry }: { onRetry: () => void }) {
   return (
     <div role="alert" className={loadErrorClass}>
       <span>Couldn’t load your team.</span>
-      <Button size="sm" variant="soft" color="logoBlue" onClick={onRetry}>
+      <GameCTAButton
+        variant="neutral"
+        size="sm"
+        icon="redo"
+        onClick={onRetry}
+      >
         Try again
-      </Button>
+      </GameCTAButton>
     </div>
   );
 }
 
+// Drawn like the Team tab's other cards.
 const rowClass = css`
   flex: 0 0 auto;
   display: flex;
@@ -257,30 +263,20 @@ const rowClass = css`
   gap: 0.9rem;
   min-width: 0;
   box-sizing: border-box;
-  padding: 0.6rem 0.9rem;
+  padding: 0.9rem;
   border: 1px solid var(--ui-border);
-  border-radius: 10px;
+  border-radius: 8px;
   background: #fff;
   > button {
     flex: 0 0 auto;
     white-space: nowrap;
-    @media (max-width: ${mobileMaxWidth}) {
-      font-size: 1.3rem;
-    }
-  }
-  @media (pointer: coarse) {
-    > button {
-      min-height: 44px;
-    }
   }
 `;
 
 const flushRowClass = css`
   border-width: 0 0 1px;
   border-radius: 0;
-  @media (max-width: ${mobileMaxWidth}) {
-    padding-block: 0.2rem;
-  }
+  padding-block: 0.6rem;
 `;
 
 const picClass = css`
@@ -293,28 +289,20 @@ const textClass = css`
   flex: 1 1 auto;
   min-width: 0;
   line-height: 1.35;
+  > strong,
   > div {
+    display: block;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
 `;
 
-const nameClass = css`
-  color: #0f172a;
-  font-size: 1.35rem;
-  font-weight: 700;
-  @media (max-width: ${mobileMaxWidth}) {
-    font-size: 1.5rem;
-  }
-`;
-
 const peopleClass = css`
-  color: #536178;
-  font-size: 1.15rem;
-  @media (max-width: ${mobileMaxWidth}) {
-    font-size: 1.2rem;
-  }
+  color: var(--chat-text);
+  opacity: 0.68;
+  font-size: 1.1rem;
+  font-weight: 700;
 `;
 
 const chooserClass = css`

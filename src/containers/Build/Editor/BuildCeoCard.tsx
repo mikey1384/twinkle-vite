@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { css } from '@emotion/css';
 import { mobileMaxWidth } from '~/constants/css';
-import Button from '~/components/Button';
+import GameCTAButton from '~/components/Buttons/GameCTAButton';
 import ChoiceMenu from '~/components/Build/ChoiceMenu';
 import { useAppContext } from '~/contexts';
 import {
@@ -96,8 +96,10 @@ export default function BuildCeoCard({
               onChange={setSelectedId}
             />
           </div>
-          <Button
-            color="logoBlue"
+          <GameCTAButton
+            variant="logoBlue"
+            size="sm"
+            icon="user-check"
             loading={saving === 'set'}
             disabled={busy || !selected}
             onClick={() =>
@@ -105,22 +107,23 @@ export default function BuildCeoCard({
             }
           >
             {ceo ? 'Change CEO' : 'Make CEO'}
-          </Button>
+          </GameCTAButton>
         </div>
       ) : null}
       {ceo ? (
         <div className="actions">
-          <Button
-            variant="soft"
-            color="rose"
+          <GameCTAButton
+            variant="orange"
+            size="sm"
+            icon="ban"
             loading={saving === 'end'}
             disabled={busy}
             onClick={() =>
               save('end', () => endBuildCeo({ buildId, userId: ceo.userId }))
             }
           >
-            Turn off CEO role
-          </Button>
+            Turn Off CEO Role
+          </GameCTAButton>
         </div>
       ) : null}
       {notice && (
@@ -180,12 +183,6 @@ const cardClass = css`
   &:focus-visible {
     border-color: #2563eb;
   }
-  > strong {
-    font-size: 1.2rem;
-    @media (max-width: ${mobileMaxWidth}) {
-      font-size: 1.6rem;
-    }
-  }
   p {
     margin: 0.5rem 0 0;
     font-size: 1.15rem;
@@ -208,11 +205,9 @@ const cardClass = css`
   .actions {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.8rem;
+    align-items: center;
+    gap: 0.7rem;
     margin-top: 0.9rem;
-  }
-  .actions button {
-    min-height: 44px;
   }
   .choice {
     display: flex;

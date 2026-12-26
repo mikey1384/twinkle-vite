@@ -46,8 +46,8 @@ export default function GameCTAButton({
   // every other button renders exactly as before.
   arcade?: boolean;
   'aria-label'?: string;
-  // a trigger for a menu (the Build header's Settings)
-  'aria-haspopup'?: 'menu';
+  // a trigger for a menu (the Build header's Settings) or a window
+  'aria-haspopup'?: 'menu' | 'dialog';
   'aria-expanded'?: boolean;
   'aria-controls'?: string;
   'data-twinkle-guide'?: string;

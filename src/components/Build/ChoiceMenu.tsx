@@ -1,7 +1,6 @@
 import React from 'react';
 import { css } from '@emotion/css';
 import Icon from '~/components/Icon';
-import { mobileMaxWidth } from '~/constants/css';
 import { HeaderMenu } from './HeaderChip';
 
 export interface Choice {
@@ -93,15 +92,16 @@ const detailClass = css`
   color: #536178;
 `;
 
+// Sized and drawn like the Team Channel card's own fields.
 const triggerClass = css`
   display: flex;
   align-items: center;
   gap: 0.8rem;
   width: 100%;
   min-width: 0;
-  min-height: 44px;
+  min-height: 38px;
   box-sizing: border-box;
-  padding: 0.6rem 1.1rem;
+  padding: 0.65rem 1rem;
   border: 1px solid #cbd5e1;
   border-radius: 10px;
   background: #fff;
@@ -111,8 +111,8 @@ const triggerClass = css`
   font-weight: 600;
   text-align: left;
   cursor: pointer;
-  @media (max-width: ${mobileMaxWidth}) {
-    font-size: 1.5rem;
+  @media (pointer: coarse) {
+    min-height: 44px;
   }
   > span {
     flex: 1 1 auto;
@@ -138,8 +138,9 @@ const triggerClass = css`
     border-color: #94a3b8;
   }
   &:focus-visible {
-    outline: 2px solid #2563eb;
-    outline-offset: 1px;
+    outline: none;
+    border-color: #2563eb;
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.25);
   }
   &:disabled {
     cursor: default;
