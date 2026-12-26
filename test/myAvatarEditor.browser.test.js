@@ -292,6 +292,21 @@ test('an API without the new pieces is never offered them', async () => {
   await page.close();
 });
 
+test('every frame fits inside the box that shows how others see me', async () => {
+  for (const device of ['desktop', 'phone'])
+    for (const xp of [35e3, 70e3, 100e3, 500e3, 1e6, 15e5, 1e7, 1e8]) {
+      const page = await open(device, { xp });
+      await page.getByRole('tab', { name: 'How others see me' }).click();
+      const words = page.getByText('What everyone sees.');
+      const frame = page.locator('span[data-on="true"] img:visible').first();
+      await frame.evaluate((img) => img.decode());
+      const [box, text, drawn] = await Promise.all([words.locator('..').boundingBox(), words.boundingBox(), frame.boundingBox()]);
+      const over = [box.x - drawn.x, box.y - drawn.y, drawn.x + drawn.width - text.x, drawn.y + drawn.height - box.y - box.height].map((gap) => Math.round(gap));
+      assert.ok(over.every((gap) => gap <= 0), `${device} ${xp} reaches over by ${over}`);
+      await page.close();
+    }
+});
+
 test('the frame colors are a ladder to look at: yours and the next are marked, and only the switch can be pressed', async () => {
   for (const device of ['desktop', 'phone'])
     for (const [xp, yours, next, key] of [
