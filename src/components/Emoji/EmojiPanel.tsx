@@ -453,14 +453,17 @@ const headingClass = css`
 `;
 const gridClass = css`
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(44px, 1fr));
-  justify-items: center;
+  grid-template-columns: repeat(auto-fill, 44px);
+  justify-content: space-between;
+  /* A key is wider than its picture; this lines the pictures up with the heading. */
+  margin: 0 -7px;
 `;
 const choiceClass = css`
   display: grid;
   place-items: center;
   width: 44px;
-  height: 44px;
+  /* The phone panel lowers this when held sideways. */
+  height: var(--emoji-row, 44px);
   padding: 0;
   border: 0;
   border-radius: 8px;

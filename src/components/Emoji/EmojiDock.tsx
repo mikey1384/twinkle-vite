@@ -13,6 +13,8 @@ import { modalStack } from '~/helpers/modalStack';
 // Room left under the text box for its own buttons, such as Post.
 const ROOM_BELOW = 68;
 const ROOM_ABOVE = 12;
+// Our search box and one whole row of results.
+const SEARCH_MIN = 112;
 let phoneKeyboardHeight = 0;
 // Going straight from one box's smiley to another's opens the new dock before the
 // old one closes, so only the newest may give the room back.
@@ -74,6 +76,10 @@ export default function EmojiDock({
     let width = root.clientWidth;
     let fullHeight = root.clientHeight;
     let changedAt = 0;
+    // Height given up while searching, so the end of a long message can be seen.
+    let squeeze = 0;
+    let fullSize = 0;
+    let below = 0;
     roomOwner = panel;
     place();
     const observer = new ResizeObserver(() => reveal());
@@ -126,18 +132,16 @@ export default function EmojiDock({
       const view = window.visualViewport;
       const seen = view && Math.abs((view.scale || 1) - 1) <= 0.01 ? view.height : screen;
       const isSearching = typing && fullHeight - seen > 120;
-      const below = isSearching ? readKeyboardHeight() : 0;
+      below = isSearching ? readKeyboardHeight() : 0;
+      if (!isSearching) squeeze = 0;
       const wanted = phoneKeyboardHeight || Math.min(360, Math.max(290, screen * 0.42));
-      const height = Math.round(Math.min(wanted, isSearching ? Math.max(172, seen * 0.5) : screen * 0.5));
+      fullSize = Math.round(Math.min(wanted, isSearching ? Math.max(172, seen * 0.5) : screen * 0.5));
       panel.toggleAttribute('data-searching', isSearching);
-      panel.style.height = `${height}px`;
       panel.style.bottom = `${below}px`;
-      if (shownHeight !== height + below) {
-        shownHeight = height + below;
-        root.style.setProperty(APP_SHELL_EMOJI_DOCK_VAR, `${shownHeight}px`);
-      }
-      const at = `${shownHeight},${isSearching ? view?.offsetTop || 0 : 0}`;
+      resize();
+      const at = `${fullSize + below},${isSearching ? view?.offsetTop || 0 : 0}`;
       const moved = shownAt !== at;
+      const resized = shownAt.split(',')[0] !== at.split(',')[0];
       shownAt = at;
       if (searching !== isSearching) {
         searching = isSearching;
@@ -146,11 +150,42 @@ export default function EmojiDock({
       } else if (moved && Date.now() - changedAt < 1000) {
         // The phone's keyboard is still sliding in or out.
         reveal();
+      } else if (resized && isSearching) {
+        // The phone's keyboard changed size, such as for another language.
+        makeRoom();
       }
+    }
+
+    function resize() {
+      const height = Math.max(Math.min(SEARCH_MIN, fullSize), fullSize - squeeze);
+      panel.style.height = `${height}px`;
+      if (shownHeight === height + below) return;
+      shownHeight = height + below;
+      root.style.setProperty(APP_SHELL_EMOJI_DOCK_VAR, `${shownHeight}px`);
+    }
+
+    // Chat has nothing to scroll, so while searching there the panel gives way.
+    // Measured at full size each time, so a shorter message gives the room back.
+    function makeRoom() {
+      squeeze = 0;
+      resize();
+      const hidden = () => Math.ceil(field!.getBoundingClientRect().bottom - (root.clientHeight - shownHeight));
+      // Not for a box that someone has scrolled out of sight.
+      const inSight = field!.getBoundingClientRect().top < root.clientHeight - shownHeight;
+      const covered = searching && inSight ? hidden() : 0;
+      if (covered <= 0) return;
+      squeeze = covered;
+      resize();
+      // Where the box moves down along with the panel, shrinking gains nothing.
+      if (hidden() < covered) return;
+      squeeze = 0;
+      resize();
     }
 
     function reveal() {
       if (roomOwner !== panel || !field?.isConnected) return;
+      squeeze = 0;
+      resize();
       const page = document.scrollingElement || root;
       const parents: HTMLElement[] = [];
       let fixed = false;
@@ -172,6 +207,7 @@ export default function EmojiDock({
       const ceiling = searching ? window.visualViewport?.offsetTop || 0 : 0;
       for (const parent of parents) bring(parent, parent.getBoundingClientRect());
       if (pageScrolls) bring(page, { top: 0, bottom: floor });
+      makeRoom();
 
       function bring(scroller: Element, frame: { top: number; bottom: number }) {
         const top = Math.max(ceiling, frame.top) + ROOM_ABOVE;
@@ -315,14 +351,20 @@ const dockClass = css`
   /* Over the phone's keyboard there is only room to search. */
   &[data-searching] { padding-bottom: 0; }
   &[data-searching] [role='tablist'], &[data-searching] [data-keys] { display: none; }
+  /* Held sideways, height is scarce and width is not: the keys go to the side. */
+  @media (max-height: 480px) and (orientation: landscape) { flex-direction: row; }
 `;
 const contentClass = css`
   display: flex;
   flex: 1 1 auto;
   flex-direction: column;
+  min-width: 0;
   min-height: 0;
   /* A phone held sideways has room for emoji or a search box, not both. */
   @media (max-height: 480px) and (orientation: landscape) {
+    --emoji-row: 40px;
+    && h4 { margin: 0; }
+    [role='tabpanel'] { padding-top: 2px; }
     input[type='search']:not(:focus) { display: none; }
   }
 `;
@@ -349,4 +391,9 @@ const barClass = css`
     &:focus-visible { outline: 2px solid #334155; outline-offset: -2px; }
   }
   button:last-child { color: #334155; font-size: 21px; }
+  @media (max-height: 480px) and (orientation: landscape) {
+    flex-direction: column;
+    border-top: 0;
+    border-left: 1px solid #e2e8f0;
+  }
 `;

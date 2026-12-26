@@ -39,8 +39,10 @@ export default function EmojiButton({
   useEffect(() => { if (disabled) setOpen(false); }, [disabled]);
 
   if (disabled) return null;
+  // On a computer, as tall as the panel it stands in for, so it opens in place.
+  const loadingHeight = deviceIsMobile ? 264 : standardOnly ? 314 : 359;
   const panel = (
-    <Suspense fallback={<Loading style={{ height: 264 }} />}>
+    <Suspense fallback={<Loading style={{ height: loadingHeight }} />}>
       <EmojiPanel mode={standardOnly ? 'standard' : 'all'} onPick={handlePick} />
     </Suspense>
   );
@@ -63,9 +65,13 @@ export default function EmojiButton({
         <Icon icon={['far', typeInstead ? 'keyboard' : 'smile']} />
       </button>
       {open && (deviceIsMobile ? (
-        <EmojiDock anchorRef={buttonRef} fieldRef={fieldRef} label="Emoji keyboard" onDelete={handleDelete} onDismiss={() => setOpen(false)}>
-          {panel}
-        </EmojiDock>
+        <>
+          {/* Safari scrolls by whole pixels, which can cut off the bottom border of a box at the end of a pop-up. */}
+          {!standardOnly && <div aria-hidden style={{ flex: 'none', height: 1 }} />}
+          <EmojiDock anchorRef={buttonRef} fieldRef={fieldRef} label="Emoji keyboard" onDelete={handleDelete} onDismiss={() => setOpen(false)}>
+            {panel}
+          </EmojiDock>
+        </>
       ) : (
         <EmojiPopover anchorRef={buttonRef} besideRef={fieldRef} label="Emoji keyboard" width={372} onDismiss={() => setOpen(false)}>
           {panel}
