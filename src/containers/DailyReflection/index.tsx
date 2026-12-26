@@ -127,8 +127,9 @@ function DailyReflection({ userId }: { userId?: number | null }) {
         setModesFailed(true);
       }
     }
+    // location.key: Back to a page started on this visit must know it started
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [userId, view, modesRetry]);
+  }, [userId, view, modesRetry, location.key]);
 
   if (!userId) {
     return <LoggedOutPrompt title="Log in to write your Daily Reflection" />;

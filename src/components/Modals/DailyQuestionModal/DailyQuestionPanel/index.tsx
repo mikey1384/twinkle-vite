@@ -1448,7 +1448,8 @@ export default function DailyQuestionPanel({
       // replaces it
     } else if (!words.trim()) {
       // erased on purpose, so it must not come back
-      if (userId && !isPictureDay) {
+      // (a picture's start screen has no text box to erase)
+      if (userId && (!isPictureDay || screen === 'writing')) {
         clearPendingDailyQuestionSubmission(userId, mode);
       }
     } else if (questionId) {
