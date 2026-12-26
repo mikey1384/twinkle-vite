@@ -39,7 +39,7 @@ before(async () => {
           window.testRequests = {
             loadMyAvatar: async () => state,
             saveMyAvatar: async ({ design }) => { window.sent.push(design); return { ...state, design }; },
-            saveAvatarFrame: async ({ choice }) => { window.sent.push(choice); return { ...state, frameChoice: choice, frame: choice === 'off' ? null : earned }; },
+            saveAvatarFrame: async ({ choice }) => { window.sent.push(choice); await new Promise((done) => setTimeout(done, 80)); return { ...state, frameChoice: choice, frame: choice === 'off' ? null : earned }; },
             saveAvatarShown: async (change) => { window.sent.push(change); return { shows: 'photo', hover: 'off', frameStyle: 'match', ...change }; }
           };
           setLook(7, { picture: null, frame: null });
@@ -224,7 +224,7 @@ for (const device of Object.keys(DEVICES)) {
     await page.waitForTimeout(200);
     assert.equal(await choice(page, 'Pixel').getAttribute('aria-pressed'), 'true');
     await keep(page, `${device}-frame-style`);
-    assert.deepEqual((await page.evaluate(() => window.sent)).map(({ hover, frameStyle }) => [hover, frameStyle]), [['peek', undefined], [undefined, undefined], [undefined, 'pixel']]);
+    assert.deepEqual((await page.evaluate(() => window.sent)).map(({ hover, hoverTransition, frameStyle }) => [hover, hoverTransition, frameStyle]), [['peek', undefined, undefined], [undefined, 'pixels', undefined], [undefined, undefined, 'pixel']]);
     await page.close();
   });
 }
@@ -318,8 +318,9 @@ test('the frame colors are a ladder to look at: yours and the next are marked, a
       const frame = page.getByRole('switch', { name: /XP frame/ });
       await frame.click();
       await frame.and(page.locator('[aria-checked="false"]')).waitFor();
-      await frame.click();
+      await frame.press('Space');
       await frame.and(page.locator('[aria-checked="true"]')).waitFor();
+      assert.ok(await frame.evaluate((el) => el === document.activeElement), 'the keyboard stays on the switch');
       assert.deepEqual(await page.evaluate(() => window.sent), ['off', 'auto']);
       await page.close();
     }

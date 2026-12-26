@@ -625,7 +625,8 @@ export default function MyAvatarModal({
                 type="button"
                 role="switch"
                 aria-checked={frameOn}
-                disabled={busy}
+                // Not disabled: that would drop the keyboard's place. handleFrame waits.
+                aria-disabled={busy}
                 className={switchClass}
                 onClick={() => handleFrame(frameOn ? 'off' : 'auto')}
               >
@@ -980,7 +981,9 @@ function lockedName(option: AvatarOption, locked: boolean) {
 }
 
 // How far down the parts stick, below the two pages' own buttons
-const PARTS_TOP = 'calc(48px + 1.2rem)';
+// Grows with the page's letters on very wide screens
+const VIEWS_HEIGHT = 'max(48px, 4.8rem)';
+const PARTS_TOP = `calc(${VIEWS_HEIGHT} + 1.2rem)`;
 
 const viewClass = css`
   /* 18px: the window's own padding */
@@ -993,7 +996,7 @@ const viewsClass = css`
   display: flex;
   gap: 0.4rem;
   width: 100%;
-  height: 48px;
+  height: ${VIEWS_HEIGHT};
   margin-bottom: 1.2rem;
   background: #fff;
   box-shadow: 0 -1.8rem 0 #fff;

@@ -84,9 +84,10 @@ const otherTabs =
     : null;
 if (otherTabs)
   otherTabs.onmessage = ({ data }) => {
-    // A tab from before the picture settings doesn't send them: keep what we know.
+    // A tab from before the picture settings doesn't send them, or sends them
+    // empty (JSON drops those): keep what we know.
     if (data?.userId > 0 && data.look)
-      keepLook(data.userId, { ...looks.get(data.userId), ...data.look });
+      keepLook(data.userId, { ...looks.get(data.userId), ...JSON.parse(JSON.stringify(data.look)) });
   };
 // Coming back to a page left open: ask again for the members still on it.
 if (typeof document !== 'undefined')

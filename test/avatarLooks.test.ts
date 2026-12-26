@@ -204,6 +204,6 @@ test('a save in an older tab keeps the picture settings this tab knows', () => {
     page, page.exports, createRequire(import.meta.url), { BroadcastChannel: Channel }, Channel
   );
   page.exports.setLook(88, { picture: 'a', frame: 'rose', shows: 'avatar', hover: 'peek', frameStyle: 'pixel' });
-  tab.onmessage({ data: { userId: 88, look: { picture: 'b', frame: 'bronze' } } });
+  tab.onmessage({ data: { userId: 88, look: { picture: 'b', frame: 'bronze', shows: undefined } } });
   assert.deepEqual(page.exports.getLook(88), { picture: 'b', frame: 'purple', shows: 'avatar', hover: 'peek', frameStyle: 'pixel' });
 });
