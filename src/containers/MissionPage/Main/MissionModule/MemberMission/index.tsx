@@ -311,7 +311,7 @@ export default function MemberMission({ mission }: { mission: any }) {
     if (!result.data) {
       // the server's count is newer than this page's
       if (type !== 'basics') loadMemberMission(type).then(apply).catch(() => undefined);
-      return { error: result.error, wrong: result.wrong };
+      return { error: result.error, wrong: result.wrong, hints: result.hints };
     }
     const { mission: next, newXpAndRank, newCoins } = result.data;
     if (newXpAndRank?.xp) {
@@ -331,7 +331,7 @@ export default function MemberMission({ mission }: { mission: any }) {
     try {
       return { data: await request(), error: '' };
     } catch (e: any) {
-      return { data: null, error: missionError(e, 'That didn’t work. Please try again.'), wrong: e?.wrong };
+      return { data: null, error: missionError(e, 'That didn’t work. Please try again.'), wrong: e?.wrong, hints: e?.hints };
     } finally {
       busyRef.current = false;
       setBusy('');

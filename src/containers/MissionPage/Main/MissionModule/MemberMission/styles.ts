@@ -167,6 +167,23 @@ export const choice = css`
   }
 `;
 
+export const tickBox = css`
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 2.4rem;
+  height: 2.4rem;
+  border: 2px solid #9aa5b8;
+  border-radius: 6px;
+  font-size: 1.3rem;
+  color: #fff;
+  [aria-checked='true'] > & {
+    border-color: ${Color.logoBlue()};
+    background: ${Color.logoBlue()};
+  }
+`;
+
 export const message = css`
   min-height: 2.6rem;
   margin: 1.2rem 0 0 !important;

@@ -9,6 +9,8 @@ export interface QuizQuestion {
   id: string;
   ask: string;
   choices: string[];
+  // more than one good answer: they pick them all
+  many?: boolean;
 }
 export interface Chapter {
   key: string;

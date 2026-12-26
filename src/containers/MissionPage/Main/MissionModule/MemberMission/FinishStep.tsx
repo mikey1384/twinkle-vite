@@ -67,12 +67,15 @@ export default function FinishStep({
   label,
   busy,
   disabled,
+  answered,
   onFinish
 }: {
   chapter: Chapter;
   label: string;
   busy: boolean;
   disabled?: boolean;
+  // a chapter of questions only: every one has an answer
+  answered?: boolean;
   onFinish: () => void;
 }) {
   const tasks = chapter.tasks || [];
@@ -83,7 +86,7 @@ export default function FinishStep({
     questAudio();
     onFinish();
   };
-  if (!ready || !tasks.length || disabled) {
+  if (!ready || !(tasks.length || answered) || disabled) {
     return (
       <div style={{ display: 'flex', justifyContent: 'center' }}>
         <Button
