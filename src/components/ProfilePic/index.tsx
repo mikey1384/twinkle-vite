@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import ChangePicture from './ChangePicture';
 import { cloudFrontURL } from '~/constants/defaultValues';
 import { useAppContext, useChatContext, useKeyContext } from '~/contexts';
@@ -158,6 +158,15 @@ export default function ProfilePic({
     return isAway ? 'away' : isBusy ? 'busy' : 'online';
   }, [isAway, isBusy, myId, userId]);
 
+  // A new picture, or another member, gets a fresh try before anything is drawn.
+  const pictures = [userId, displayedProfilePicUrl, look?.picture].join();
+  const [triedPictures, setTriedPictures] = useState(pictures);
+  if (triedPictures !== pictures) {
+    setTriedPictures(pictures);
+    setHasError(false);
+    setAvatarFailed(false);
+  }
+
   const avatarUrl = look?.picture && !avatarFailed
     ? `${cloudFrontURL}${look.picture}`
     : DEFAULT_AVATAR_URL;
@@ -184,14 +193,6 @@ export default function ProfilePic({
     hoverAvatar.shown &&
     frameArt !== hoverFrameArt &&
     loadedFrame === hoverFrame;
-
-  useEffect(() => {
-    setHasError(false);
-  }, [displayedProfilePicUrl, userId]);
-
-  useEffect(() => {
-    setAvatarFailed(false);
-  }, [look?.picture, userId]);
 
   const {
     width: styleWidth,

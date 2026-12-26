@@ -17,13 +17,17 @@ export default function AvatarFrame({
   frame: FrameKey;
   art?: FrameArt;
 }) {
-  // The style on screen. When it changes, the old one stays until the new one
-  // has loaded, so the frame never blinks away.
-  const [shownArt, setShownArt] = useState(art);
+  // What is on screen. When only the style changes, a drawing that has loaded
+  // stays until the new one is ready, so the frame never blinks away. Another
+  // tier, or a drawing that never loaded, is replaced at once.
+  const [shown, setShown] = useState({ frame, art, loaded: false });
+  if (shown.frame !== frame || (shown.art !== art && !shown.loaded)) {
+    setShown({ frame, art, loaded: false });
+  }
   const colors = FRAME_ART[frame];
   // A frame newer than this page: the picture simply has none until a reload.
   if (!colors) return null;
-  const settled = shownArt === art;
+  const settled = shown.art === art;
   return (
     <>
       <span
@@ -34,14 +38,14 @@ export default function AvatarFrame({
         }}
       />
       {!settled && (
-        <Drawing key={`${frame}-${shownArt}`} frame={frame} art={shownArt} />
+        <Drawing key={`${frame}-${shown.art}`} frame={frame} art={shown.art} />
       )}
       <Drawing
         key={`${frame}-${art}`}
         frame={frame}
         art={art}
         waiting={!settled}
-        onReady={settled ? undefined : () => setShownArt(art)}
+        onReady={() => setShown({ frame, art, loaded: true })}
       />
     </>
   );
@@ -58,6 +62,12 @@ function Drawing({
   waiting?: boolean;
   onReady?: () => void;
 }) {
+  async function handleLoad(event: React.SyntheticEvent<HTMLImageElement>) {
+    const image = event.currentTarget;
+    // A replacement is shown only once it can be painted without a gap.
+    if (waiting) await image.decode().catch(() => {});
+    if (image.isConnected) onReady?.();
+  }
   const { full, small } = FRAME_ART[frame][art];
   const shared = {
     alt: '',
@@ -66,7 +76,7 @@ function Drawing({
     draggable: false,
     'data-art': art,
     'data-waiting': waiting || undefined,
-    onLoad: onReady,
+    onLoad: handleLoad,
     onError: onReady
   } as const;
   return (

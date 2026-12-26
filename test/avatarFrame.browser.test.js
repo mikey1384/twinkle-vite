@@ -61,11 +61,16 @@ async function open(deviceScaleFactor = 2) {
   return {
     files,
     hold: () => (hold = true),
-    release: () => held.splice(0).forEach((go) => go()),
+    release: () => {
+      hold = false;
+      held.splice(0).forEach((go) => go());
+    },
     draw: async (size, props) => {
       await page.evaluate(([s, p]) => window.draw(s, p), [size, props]);
       await page.waitForTimeout(250);
     },
+    settle: () => page.waitForTimeout(400),
+    count: (selector) => page.locator(selector).count(),
     // The drawings that can be seen, by file name.
     seen: () =>
       page.evaluate(() =>
@@ -110,7 +115,7 @@ test('changing the style keeps the old frame until the new one is ready', async 
   await page.draw(180, { frame: 'gold', art: 'pixel' });
   assert.deepEqual(await page.seen(), ['gold-640.webp']);
   page.release();
-  await page.draw(180, { frame: 'gold', art: 'pixel' });
+  await page.settle();
   assert.deepEqual(await page.seen(), ['gold.png']);
   await page.draw(180, { frame: 'gold', art: 'painted' });
   assert.deepEqual(await page.seen(), ['gold-640.webp']);
@@ -122,6 +127,17 @@ test('a picture reused for another member shows only their tier', async () => {
   await page.draw(52, { frame: 'gold', art: 'painted' });
   await page.draw(52, { frame: 'iron', art: 'pixel' });
   assert.deepEqual(await page.seen(), ['iron-small.png']);
+  assert.deepEqual(page.files, ['gold-small.webp', 'iron-small.png']);
+  await page.close();
+});
+
+test('a style changed before any drawing loaded leaves only the new one', async () => {
+  const page = await open();
+  await page.draw(28, { frame: 'gold', art: 'painted' });
+  await page.draw(28, { frame: 'gold', art: 'pixel' });
+  await page.draw(52, { frame: 'gold', art: 'pixel' });
+  assert.deepEqual(page.files, ['gold-small.png']);
+  assert.deepEqual(await page.seen(), ['gold-small.png']);
   await page.close();
 });
 
@@ -129,5 +145,8 @@ test('a tier this page does not know shows no frame', async () => {
   const page = await open();
   await page.draw(180, { frame: 'mythril', art: 'painted' });
   assert.deepEqual(page.files, []);
+  assert.equal(await page.count('#app img, #app span'), 0);
+  await page.draw(180, { frame: 'gold', art: 'pixel' });
+  assert.deepEqual(page.files, ['gold.png']);
   await page.close();
 });

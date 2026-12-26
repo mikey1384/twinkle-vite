@@ -36,6 +36,23 @@ test('every XP frame has its three paintings, light and in proportion', () => {
   }
 });
 
+test('every XP frame has its two pixel drawings, in proportion', () => {
+  for (const { key } of AVATAR_FRAMES) {
+    const { full, small } = FRAME_ART[key].pixel;
+    for (const [name, place] of [
+      [key, full],
+      [`${key}-small`, small]
+    ] as const) {
+      const file = readFileSync(`public/img/avatar-frames/${name}.png`);
+      const ratio = file.readUInt32BE(16) / file.readUInt32BE(20);
+      assert.ok(
+        Math.abs(ratio - place.width / place.height) < 0.02,
+        `${name} would be stretched`
+      );
+    }
+  }
+});
+
 test('a frame stays clear of the name beside the picture', () => {
   for (const { key } of AVATAR_FRAMES) {
     const { full, small } = FRAME_ART[key].painted;
