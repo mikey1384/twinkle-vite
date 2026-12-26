@@ -26,6 +26,7 @@ export default function StartScreen({
   dayKeyword,
   hasEnoughCoins,
   isAdviceDay,
+  isFreePage = false,
   isKeywordDay,
   isPictureDay,
   isSimplified,
@@ -40,6 +41,7 @@ export default function StartScreen({
   todayVibeLabel,
   trainingLabel,
   twinkleCoins,
+  onChangeKind,
   onClose,
   onPurchaseRepair,
   onRescueRepaired,
@@ -54,6 +56,8 @@ export default function StartScreen({
   hasEnoughCoins: boolean;
   // Advice Day keeps Word Day's start with an advice prompt instead of a word
   isAdviceDay?: boolean;
+  // Free Page: the special days' starts, picked by the member
+  isFreePage?: boolean;
   isKeywordDay?: boolean;
   // Picture Day keeps Word Day's start (streak, repair) with its own lead
   isPictureDay?: boolean;
@@ -71,6 +75,7 @@ export default function StartScreen({
   // Training mode: the stat today's question trains
   trainingLabel?: string | null;
   twinkleCoins?: number;
+  onChangeKind?: () => void;
   onClose: () => void;
   onPurchaseRepair: () => void;
   onRescueRepaired?: (result: any) => void;
@@ -201,7 +206,9 @@ export default function StartScreen({
 
         {isPictureDay ? (
           <div className={keywordCls}>
-            <span className={metaLabelCls}>Picture Day</span>
+            <span className={metaLabelCls}>
+              {isFreePage ? 'Picture' : 'Picture Day'}
+            </span>
             <h1 className={adviceLineCls}>Paint a picture with words</h1>
             <p className={keywordHintCls}>
               Describe what you see in your mind and Twinkle paints it — or
@@ -210,7 +217,9 @@ export default function StartScreen({
           </div>
         ) : isCompactDay && isAdviceDay ? (
           <div className={keywordCls}>
-            <span className={metaLabelCls}>Advice Day</span>
+            <span className={metaLabelCls}>
+              {isFreePage ? 'Advice' : 'Advice Day'}
+            </span>
             <h1 className={adviceLineCls}>
               {dayAdvicePrompt || 'Give someone a piece of advice'}
             </h1>
@@ -221,6 +230,14 @@ export default function StartScreen({
             <span className={metaLabelCls}>Today’s word</span>
             <h1 className={keywordWordCls}>{dayKeyword}</h1>
             <p className={keywordHintCls}>or write about anything else</p>
+          </div>
+        ) : isFreePage ? (
+          <div className={keywordCls}>
+            <span className={metaLabelCls}>Blank page</span>
+            <h1 className={adviceLineCls}>Write anything at all</h1>
+            <p className={keywordHintCls}>
+              a little or a lot, with no prompt and no timer
+            </p>
           </div>
         ) : (
           <h1 className={questionTextCls}>{question}</h1>
@@ -290,9 +307,9 @@ export default function StartScreen({
           <button
             type="button"
             className={paperTextButtonCls}
-            onClick={onClose}
+            onClick={onChangeKind || onClose}
           >
-            Not now
+            {onChangeKind ? 'Pick another page' : 'Not now'}
           </button>
           <button
             type="button"

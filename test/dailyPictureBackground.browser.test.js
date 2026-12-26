@@ -49,7 +49,7 @@ window.loadPicture=async id=>{window.reads.push(id);if(window.readFailure)throw 
 window.finish=({socket=true,http=true,isToday=true,other=false}={})=>{
  const args=JSON.parse(localStorage.getItem('fixtureRequest'));
  const candidate={path:'daily-reflection/'+(other?'other':'finished')+'.png',prompt:args.prompt,style:args.style,quality:args.quality,paidBy:'site',requestId:other?'another-request':args.requestId};
- window.server={userId:args.userId,questionId:args.questionId,requestId:candidate.requestId,isToday,path:candidate.path,picture:{...empty,prompt:args.prompt,style:args.style,freeAvailable:false,candidates:[candidate]}};
+ window.server={userId:args.userId,questionId:args.questionId,requestId:candidate.requestId,isToday,openIn:'free',path:candidate.path,picture:{...empty,prompt:args.prompt,style:args.style,freeAvailable:false,candidates:[candidate]}};
  localStorage.setItem('fixtureServer',JSON.stringify(window.server));
  if(socket)window.socketFire('daily_picture_ready',structuredClone(window.server));
  if(http)window.resolve?.(structuredClone(window.server));
@@ -88,6 +88,7 @@ async function compile() {
     format: 'iife',
     platform: 'browser',
     alias: { '~': path.join(repo, 'src') },
+    loader: { '.png': 'dataurl', '.webp': 'dataurl', '.gif': 'dataurl', '.svg': 'dataurl' },
     define: {
       'import.meta.env': '{}',
       'process.env.NODE_ENV': '"development"'
@@ -321,7 +322,7 @@ for (const [name, engine] of Object.entries({ chromium, webkit })) {
               .waitFor();
             assert.match(
               await page.evaluate(() => window.where),
-              /mode=classic&picture=/
+              /mode=free&picture=/
             );
             await page
               .getByRole('button', { name: 'Done', exact: true })

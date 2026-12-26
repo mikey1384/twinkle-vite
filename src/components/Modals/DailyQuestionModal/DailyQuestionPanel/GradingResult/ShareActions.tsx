@@ -106,7 +106,7 @@ export default function ShareActions({
               <Icon icon="spinner" pulse style={{ marginLeft: '0.7rem' }} />
             )}
           </button>
-          {canShareToFeedNow && refinedResponse && (
+          {canShareToFeedNow && refinedResponse && shareCoinsReward > 0 && (
             <span
               className={css`
                 margin-top: 0.4rem;
@@ -273,16 +273,18 @@ export default function ShareActions({
                 <Icon icon="spinner" pulse style={{ marginLeft: '0.7rem' }} />
               )}
             </button>
-            <span
-              className={css`
-                margin-top: 0.4rem;
-                font-size: 1.1rem;
-                color: ${PAPER.accent};
-                font-weight: 600;
-              `}
-            >
-              +{shareCoinsReward.toLocaleString()} coins
-            </span>
+            {shareCoinsReward > 0 && (
+              <span
+                className={css`
+                  margin-top: 0.4rem;
+                  font-size: 1.1rem;
+                  color: ${PAPER.accent};
+                  font-weight: 600;
+                `}
+              >
+                +{shareCoinsReward.toLocaleString()} coins
+              </span>
+            )}
           </div>
         </>
       )}

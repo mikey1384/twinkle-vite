@@ -57,3 +57,6 @@ export interface DailyQuestionGradingResultState {
   streakMultiplier?: number;
   usedRepair?: boolean;
 }
+
+// Free Page (12-26): the kinds of page a member can pick
+export type FreePageKind = 'blank' | 'word' | 'advice' | 'picture';

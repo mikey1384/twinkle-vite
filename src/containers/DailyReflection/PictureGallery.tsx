@@ -85,8 +85,8 @@ export default function PictureGallery() {
       <header className={headerCls}>
         <h1>My pictures</h1>
         <p>
-          <Icon icon="lock" /> Every picture you made on Picture Day. Only you
-          can see this page.
+          <Icon icon="lock" /> Every picture you made on a Free Page or a
+          Picture Day. Only you can see this page.
         </p>
       </header>
 
@@ -222,7 +222,7 @@ export default function PictureGallery() {
         </div>
       ) : days.length === 0 ? (
         <p className={noteCls}>
-          No pictures yet. On your next Picture Day, describe a picture and it
+          No pictures yet. Pick Picture on a Free Page, describe one, and it
           will be kept here.
         </p>
       ) : null}
@@ -381,7 +381,7 @@ export default function PictureGallery() {
 // the day the pictures were made, in the member's own calendar
 function formatDay(day: GalleryDay) {
   const madeAt = Math.max(...day.pictures.map((p) => p.createdAt || 0));
-  if (!madeAt) return 'Picture Day';
+  if (!madeAt) return 'My pictures';
   return new Date(madeAt * 1000).toLocaleDateString(undefined, {
     year: 'numeric',
     month: 'long',

@@ -3,7 +3,11 @@ import ErrorBoundary from '~/components/ErrorBoundary';
 import Icon from '~/components/Icon';
 import { css } from '@emotion/css';
 import PaperProgress from '../PaperProgress';
-import { PAPER, paperPrimaryButtonCls } from '../paperTheme';
+import {
+  PAPER,
+  paperPrimaryButtonCls,
+  paperTextButtonCls
+} from '../paperTheme';
 import {
   containerCls,
   pulseAnimation,
@@ -33,6 +37,7 @@ export default function WritingScreen({
   timeWarning,
   wordCount,
   onBeforeInput,
+  onChangeKind,
   onCompositionEnd,
   onCompositionStart,
   onCut,
@@ -62,6 +67,8 @@ export default function WritingScreen({
   timeWarning: boolean;
   wordCount: number;
   onBeforeInput: (e: React.FormEvent<HTMLTextAreaElement>) => void;
+  // Free Page: back to the picker
+  onChangeKind?: () => void;
   onCompositionEnd: (e: React.CompositionEvent<HTMLTextAreaElement>) => void;
   onCompositionStart: () => void;
   onCut: (e: React.ClipboardEvent<HTMLTextAreaElement>) => void;
@@ -197,10 +204,23 @@ export default function WritingScreen({
             className={css`
               width: 100%;
               display: flex;
+              flex-wrap: wrap;
+              align-items: center;
               justify-content: center;
+              gap: 0.8rem 1.4rem;
               margin-top: 1rem;
             `}
           >
+            {onChangeKind && (
+              <button
+                type="button"
+                className={paperTextButtonCls}
+                onClick={onChangeKind}
+              >
+                <Icon icon="arrow-left" />
+                Pick another page
+              </button>
+            )}
             <button
               type="button"
               className={paperPrimaryButtonCls}

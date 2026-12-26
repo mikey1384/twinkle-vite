@@ -4276,7 +4276,7 @@ export default function contentRequestHelpers({
     async getDailyQuestionGenerationStatus({
       mode = 'classic',
       signal
-    }: { mode?: 'classic' | 'training'; signal?: AbortSignal } = {}) {
+    }: { mode?: 'classic' | 'training' | 'free'; signal?: AbortSignal } = {}) {
       try {
         const { data } = await request.get(
           `${URL}/content/daily-question/generation-status?mode=${encodeURIComponent(
@@ -4567,6 +4567,37 @@ export default function contentRequestHelpers({
             }
           }
         );
+        return data;
+      } catch (error) {
+        return handleError(error);
+      }
+    },
+    // Free Page (12-26): today's page; `kind` starts it, or switches it
+    async getDailyFreePage({
+      kind,
+      signal
+    }: {
+      kind?: string | null;
+      signal?: AbortSignal;
+    } = {}) {
+      const options = {
+        ...auth(),
+        timeout: 195000,
+        ...(signal ? { signal } : {}),
+        meta: {
+          allowExtendedTimeout: true,
+          enforceTimeout: false,
+          collapseKey: null
+        }
+      };
+      try {
+        const { data } = kind
+          ? await request.post(
+              `${URL}/content/daily-question/free/kind`,
+              { kind },
+              options
+            )
+          : await request.get(`${URL}/content/daily-question/free`, options);
         return data;
       } catch (error) {
         return handleError(error);

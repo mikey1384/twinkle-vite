@@ -99,8 +99,8 @@ export default function StatPicker({
         </div>
       </div>
       <p className={footerCls}>
-        One Training reflection a day, alongside Classic. Either one keeps your
-        streak going.
+        One Training reflection a day. Classic, Training or a Free Page keeps
+        your streak going.
       </p>
     </div>
   );

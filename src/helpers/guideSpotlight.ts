@@ -91,7 +91,7 @@ const SAFE_ROUTE_PATH_PATTERNS: RegExp[] = [
 
 const ALLOWED_ARENA_MODES = new Set(['train', 'battles', 'arena', 'today']);
 const ALLOWED_ARENA_TRAIN_TOOLS = new Set(['ai-story', 'deck', 'skills', 'paper']);
-const ALLOWED_REFLECTION_MODES = new Set(['classic', 'training', 'pictures']);
+const ALLOWED_REFLECTION_MODES = new Set(['classic', 'training', 'free', 'pictures']);
 export const ALLOWED_AI_CARD_PANELS = new Set(['forge', 'satchel', 'auction-house']);
 const ALLOWED_APP_ADDRESS_SCREENS = new Set(['find', 'buy', 'connect', 'status']);
 const SAFE_DOMAIN_PATTERN =
@@ -263,6 +263,7 @@ export function friendlyTwinklePageName(rawPath: string): string {
   if (path === '/daily-reflection') return 'Daily Reflection';
   if (path === '/daily-reflection?mode=classic') return 'Daily Reflection · Classic';
   if (path === '/daily-reflection?mode=training') return 'Daily Reflection · Training';
+  if (path === '/daily-reflection?mode=free') return 'Daily Reflection · Free Page';
   if (path === '/daily-reflection?mode=pictures') return 'Daily Reflection · My pictures';
   if (path === '/build') return 'Lumine Build';
   if (path === '/ai-cards?panel=forge') return 'The Forge';

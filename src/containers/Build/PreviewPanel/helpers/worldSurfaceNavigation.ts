@@ -54,6 +54,7 @@ const ALLOWED_MARKET_CATEGORIES: ReadonlySet<string> = new Set([
 const ALLOWED_REFLECTION_MODES: ReadonlySet<string> = new Set([
   'classic',
   'training',
+  'free',
   'pictures'
 ]);
 
