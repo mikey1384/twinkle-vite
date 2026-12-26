@@ -699,7 +699,8 @@ export default function MyAvatarModal({
     return (
       <fieldset key={title} className={groupClass} disabled={!inUse}>
         <legend>
-          {title}: <b>{findOption(options, design[part])?.label}</b>
+          {title}:{' '}
+          <b>{inUse ? findOption(options, design[part])?.label : 'not in use'}</b>
         </legend>
         <div className={swatchesClass}>
           {freeFirst(options).map((option) => {
@@ -1035,6 +1036,7 @@ const previewClass = css`
     display: flex;
     align-items: center;
     padding-right: 1rem;
+    border-bottom: 1px solid #dbe2ec;
     box-shadow: 0 -1.4rem 0 #fff;
   }
   @media (max-height: 520px) {
@@ -1045,15 +1047,23 @@ const othersClass = css`
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 2.4rem;
-  align-items: start;
   text-align: left;
   > div {
     display: grid;
     gap: 1.4rem;
+    align-content: start;
     min-width: 0;
+  }
+  button {
+    scroll-margin-top: calc(16rem + ${PARTS_TOP});
   }
   @media (max-width: ${mobileMaxWidth}) {
     grid-template-columns: minmax(0, 1fr);
+    gap: 1.4rem;
+    /* One column, so the picture on top stays in view through all of it */
+    > div {
+      display: contents;
+    }
   }
 `;
 const bigAvatarClass = css`
@@ -1064,6 +1074,11 @@ const bigAvatarClass = css`
   image-rendering: pixelated;
 `;
 const asSeenClass = css`
+  position: sticky;
+  top: ${PARTS_TOP};
+  z-index: 3;
+  background: #fff;
+  box-shadow: 0 -1.4rem 0 4px #fff;
   display: flex;
   align-items: center;
   gap: 3.4rem;
@@ -1085,6 +1100,9 @@ const asSeenClass = css`
       font-size: 1.4rem;
     }
   }
+  @media (max-height: 520px) {
+    position: static;
+  }
 `;
 const choicesClass = css`
   flex: 1;
@@ -1104,7 +1122,8 @@ const partsClass = css`
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 0.6rem;
-  padding-bottom: 1.2rem;
+  padding-bottom: 0.8rem;
+  border-bottom: 1px solid #dbe2ec;
   background: #fff;
   /* 4px: nothing shows beside it while scrolling under */
   box-shadow: 0 -1.4rem 0 4px #fff;
@@ -1181,6 +1200,7 @@ const panelClass = css`
   scroll-margin-top: calc(var(--parts-height, 180px) + 18px + ${PARTS_TOP});
   /* The window keeps its size from part to part. */
   min-height: min(38rem, 44vh);
+  padding-top: 1.2rem;
   button {
     scroll-margin-top: calc(var(--parts-height, 180px) + 30px + ${PARTS_TOP});
   }

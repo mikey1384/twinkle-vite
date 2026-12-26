@@ -77,6 +77,11 @@ export default function PictureChoice({
               />
             ))}
           </fieldset>
+          <small>
+            With Stay, your avatar takes the photo’s place while the mouse is
+            there. Quick peek shows it for a second. Pick one to see how it
+            looks. On phones and tablets, others always see your photo.
+          </small>
           {hover !== 'off' && (
             <fieldset>
               <legend>How it changes</legend>
@@ -97,11 +102,6 @@ export default function PictureChoice({
               ))}
             </fieldset>
           )}
-          <small>
-            With Stay, your avatar takes the photo’s place while the mouse is
-            there. Quick peek shows it for a second. Pick one to see how it
-            looks. On phones and tablets, others always see your photo.
-          </small>
         </>
       )}
       <p role="status">{error}</p>
