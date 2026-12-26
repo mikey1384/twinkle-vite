@@ -31,9 +31,14 @@ const scrollingFaces = `
     grid-auto-columns: var(--circle);
     gap: 0 var(--circle-gap);
     max-width: none;
-    /* The scroller would cut the XP frames, which reach past the circles. */
-    margin: calc(var(--circle) * -0.25) calc(var(--circle) * -0.11) 0;
-    padding: calc(var(--circle) * 0.25) calc(var(--circle) * 0.11) 0;
+    /* The scroller would cut the XP frames, which reach past the circles. The
+       room it takes from its neighbors stays theirs to press. */
+    margin: calc(var(--circle) * -0.2) calc(var(--circle) * -0.11)
+      calc(var(--circle) * -0.06);
+    padding: calc(var(--circle) * 0.2) calc(var(--circle) * 0.11)
+      calc(var(--circle) * 0.06);
+    pointer-events: none;
+    > button { pointer-events: auto; }
     overflow-x: auto;
     overflow-y: hidden;
     scroll-snap-type: x mandatory;
@@ -66,7 +71,7 @@ export const quickAccessClass = css`
     flex: 1;
     /* Room for whole faces only, so none is cut in half. */
     max-width: calc(
-      round(down, 100cqi - 2.2rem - var(--gear), var(--face) + 0.7rem) + 0.2rem
+      round(down, 100cqi - 2.75rem - var(--gear), var(--face) + 0.7rem) + 0.2rem
     );
     /* The top padding is room for the XP frames, which this row would cut. */
     margin: -0.6rem auto 0;

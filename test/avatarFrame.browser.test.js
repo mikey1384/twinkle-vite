@@ -44,6 +44,7 @@ async function open(deviceScaleFactor = 2) {
   const files = [];
   const held = [];
   let hold = false;
+  let failing = false;
   await page.route('http://site.test/**', async (route) => {
     const { pathname } = new URL(route.request().url());
     if (pathname === '/') {
@@ -53,6 +54,7 @@ async function open(deviceScaleFactor = 2) {
       });
     }
     files.push(path.basename(pathname));
+    if (failing) return route.abort();
     if (hold) await new Promise((release) => held.push(release));
     return route.fulfill({ path: path.join(root, 'public', pathname) });
   });
@@ -61,6 +63,7 @@ async function open(deviceScaleFactor = 2) {
   return {
     files,
     hold: () => (hold = true),
+    fail: () => (failing = true),
     release: () => {
       hold = false;
       held.splice(0).forEach((go) => go());
@@ -118,6 +121,16 @@ test('changing the style keeps the old frame until the new one is ready', async 
   await page.settle();
   assert.deepEqual(await page.seen(), ['gold.png']);
   await page.draw(180, { frame: 'gold', art: 'painted' });
+  assert.deepEqual(await page.seen(), ['gold-640.webp']);
+  await page.close();
+});
+
+test('a new style that fails to load leaves the old frame in place', async () => {
+  const page = await open();
+  await page.draw(180, { frame: 'gold', art: 'painted' });
+  page.fail();
+  await page.draw(180, { frame: 'gold', art: 'pixel' });
+  await page.settle();
   assert.deepEqual(await page.seen(), ['gold-640.webp']);
   await page.close();
 });
