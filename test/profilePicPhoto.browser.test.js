@@ -169,6 +169,27 @@ test('the photo’s frame stays until the avatar’s frame has loaded', async ()
   await page.close();
 });
 
+test('the first hover already moves', async () => {
+  for (const hoverTransition of ['fade', 'flip']) {
+    const page = await open(
+      { picture: AVATAR, frame: null, shows: 'photo', hover: 'stay', hoverTransition },
+      { profilePicUrl: PHOTO }
+    );
+    await page.evaluate(async () => {
+      window.moved = 0;
+      document.addEventListener('transitionrun', () => window.moved++);
+      const kept = new Image();
+      kept.src = 'http://pictures.test/thumbs/avatars/abc.png';
+      await kept.decode().catch(() => {});
+    });
+    await page.locator('img[alt="Thumbnail"]').hover();
+    await page.locator('[data-shown="true"]').waitFor();
+    await page.waitForTimeout(100);
+    assert.ok(await page.evaluate(() => window.moved > 0), hoverTransition);
+    await page.close();
+  }
+});
+
 test('every transition ends clean, also when turned back halfway or with less motion', async () => {
   for (const reducedMotion of ['no-preference', 'reduce'])
     for (const hoverTransition of ['fade', 'flip', 'pixels', 'melt', undefined]) {

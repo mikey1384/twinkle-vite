@@ -52,7 +52,7 @@ export function useHoverAvatar({
     active && asked && avatarLoaded && (transition === 'fade' || photoLoaded);
   const shown = ready && playing;
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     return () => clearTimeout(startTimer.current);
   }, [about]);
 
@@ -89,13 +89,19 @@ export function useHoverAvatar({
       const avatar = {
         alt: '',
         src: avatarUrl,
-        onLoad: () => setAvatarLoaded(true),
+        onLoad: (event: React.SyntheticEvent<HTMLImageElement>) => {
+          drawFirst(event.currentTarget);
+          setAvatarLoaded(true);
+        },
         onError
       };
       const photo = {
         alt: '',
         src: photoUrl!,
-        onLoad: () => setPhotoLoaded(true)
+        onLoad: (event: React.SyntheticEvent<HTMLImageElement>) => {
+          drawFirst(event.currentTarget);
+          setPhotoLoaded(true);
+        }
       };
       if (transition === 'fade')
         return <img {...avatar} className={fadeClass} data-shown={shown} />;
@@ -111,6 +117,12 @@ export function useHoverAvatar({
       return <Pixels avatar={avatar} photo={photo} shown={shown} />;
     }
   };
+}
+
+// A picture the browser already has can load before it was ever drawn. Without a
+// starting point the change would jump, so the browser works one out here.
+function drawFirst(image: HTMLImageElement) {
+  void image.offsetWidth;
 }
 
 type Picture = React.ImgHTMLAttributes<HTMLImageElement>;

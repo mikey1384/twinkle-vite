@@ -269,7 +269,12 @@ export default function ProfilePic({
               className={frameClass}
               data-on={!hoverFrameOn}
             >
-              <AvatarFrame frame={look.frame} art={frameArt} />
+              {/* Another member's frame starts over, not from this one's. */}
+              <AvatarFrame
+                key={`${userId}-${look.frame}`}
+                frame={look.frame}
+                art={frameArt}
+              />
             </span>
             {hoverAvatar.asked && frameArt !== hoverFrameArt && (
               <span
