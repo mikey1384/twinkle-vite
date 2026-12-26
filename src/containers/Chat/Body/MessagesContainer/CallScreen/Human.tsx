@@ -3,6 +3,7 @@ import Icon from '~/components/Icon';
 import Button from '~/components/Button';
 import ProfilePic from '~/components/ProfilePic';
 import { socket } from '~/constants/sockets/api';
+import { ringFrameOnShortWindow } from '~/components/Avatar/AvatarFrame';
 import { css } from '@emotion/css';
 import LocalContext from '../../../Context';
 const callingLabel = 'Calling';
@@ -40,6 +41,11 @@ export default function CallScreen({ style }: { style?: React.CSSProperties }) {
     >
       {peers.length > 0 && (
         <div
+          className={css`
+            /* Without room above the pictures a drawing's top would leave the
+               call panel. */
+            ${ringFrameOnShortWindow({ phone: 620, computer: 740 })}
+          `}
           style={{
             display: 'flex',
             height: 'CALC(70% - 1rem)',

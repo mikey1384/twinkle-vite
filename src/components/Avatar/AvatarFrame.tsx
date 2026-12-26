@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { css } from '@emotion/css';
+import { enlargedWindowShorterThan } from '~/constants/css';
 import type { FrameKey } from './frames';
 import { FRAME_ART, frameUrl, type FrameArt, type Placement } from './frameArt';
 
@@ -138,6 +139,24 @@ export const ringFrameOnly = `
   --frame-ring: block;
   --frame-ring-inset: calc(max(2px, 5cqw) + 1px);
 `;
+
+// The plain ring on windows too short for a drawing's top, by window height.
+// Phones and computers have their own limit.
+export function ringFrameOnShortWindow({
+  phone,
+  computer
+}: {
+  phone: number;
+  computer: number;
+}) {
+  return `
+    @media (max-height: ${phone}px),
+      (min-width: 768px) and (max-height: ${computer}px),
+      ${enlargedWindowShorterThan(computer)} {
+      ${ringFrameOnly}
+    }
+  `;
+}
 
 const ringClass = css`
   position: absolute;

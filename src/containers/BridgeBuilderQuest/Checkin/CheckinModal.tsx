@@ -585,6 +585,9 @@ function ResultView({
           background: ${framed ? 'transparent' : Color.green()};
           /* When the frame arrives late, the ring fades instead of vanishing. */
           transition: background 0.3s ease;
+          @media (prefers-reduced-motion: reduce) {
+            transition: none;
+          }
           animation: ${stamp} 0.5s ease-out both;
         `}
       >

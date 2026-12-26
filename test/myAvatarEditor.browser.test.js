@@ -11,7 +11,7 @@ const { chromium } = createRequire(import.meta.url)('playwright');
 // SHOTS=<folder> also keeps pictures of what each check saw.
 const SHOTS = process.env.SHOTS;
 const styles = fs.readFileSync(path.join(root, 'src/styles.css'), 'utf8');
-const DEVICES = { desktop: [1280, 800], phone: [375, 812], smallPhone: [320, 568] };
+const DEVICES = { desktop: [1280, 800], phone: [375, 812], smallPhone: [320, 568], shortWide: [2560, 700] };
 let browser;
 let code;
 
@@ -94,8 +94,8 @@ async function open(device, { old = false, xp = 2e8 } = {}) {
   const [width, height] = DEVICES[device];
   const page = await browser.newPage({
     viewport: { width, height },
-    hasTouch: device !== 'desktop',
-    isMobile: device !== 'desktop',
+    hasTouch: /phone/i.test(device),
+    isMobile: /phone/i.test(device),
     deviceScaleFactor: SHOTS ? 2 : 1
   });
   await page.route('http://**/*', (route) => {
@@ -297,6 +297,18 @@ test('the part names fit their buttons on the narrowest phone', async () => {
   for (const name of ['Glasses', 'On head', 'Outfit', 'Backdrop'])
     assert.ok(await page.getByRole('tab', { name, exact: true }).evaluate((button) => button.scrollWidth <= button.clientWidth + 1), `${name} fits`);
   await keep(page, 'small-phone-open');
+  await page.close();
+});
+
+test('on a wide but short window the last choices can be scrolled into view', async () => {
+  const page = await open('shortWide');
+  for (const name of ['Outfit', 'Hair']) {
+    await page.getByRole('tab', { name, exact: true }).click();
+    const last = page.getByRole('tabpanel').last().getByRole('button').last();
+    await last.evaluate((button) => button.scrollIntoView({ block: 'end' }));
+    assert.ok(await inView(last), `${name}: the last choice is in view`);
+  }
+  await keep(page, 'short-wide-end');
   await page.close();
 });
 

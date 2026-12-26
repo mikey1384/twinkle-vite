@@ -17,10 +17,10 @@ before(async () => {
       contents: `import React from 'react';
         import { createRoot } from 'react-dom/client';
         import { css } from '@emotion/css';
-        import AvatarFrame, { ringFrameOnly } from '~/components/Avatar/AvatarFrame';
+        import AvatarFrame, { ringFrameOnly, ringFrameOnShortWindow } from '~/components/Avatar/AvatarFrame';
         const root = createRoot(document.getElementById('app'));
-        window.draw = (size, { ringOnly, ...props }) => root.render(
-          <div className={ringOnly ? css(ringFrameOnly) : ''} style={{ position: 'relative', margin: 100, width: size, height: size, containerType: 'inline-size' }}>
+        window.draw = (size, { ringOnly, shortWindow, ...props }) => root.render(
+          <div className={shortWindow ? css(ringFrameOnShortWindow(shortWindow)) : ringOnly ? css(ringFrameOnly) : ''} style={{ position: 'relative', margin: 100, width: size, height: size, containerType: 'inline-size' }}>
             <AvatarFrame {...props} />
           </div>
         );`,
@@ -202,5 +202,29 @@ test('a tier this page does not know shows no frame', async () => {
   assert.equal(await page.count('#app img, #app span'), 0);
   await page.draw(180, { frame: 'gold', art: 'pixel' });
   assert.deepEqual(page.files, ['gold.png']);
+  await page.close();
+});
+
+test('a window too short for a drawing gets the ring, also where the site is enlarged', async () => {
+  const page = await browser.newPage();
+  await page.route('http://site.test/**', (route) => {
+    const { pathname } = new URL(route.request().url());
+    return pathname === '/'
+      ? route.fulfill({ contentType: 'text/html', body: '<!doctype html><style>html{font-size:10px}</style><div id="app"></div>' })
+      : route.fulfill({ path: path.join(root, 'public', pathname) });
+  });
+  await page.goto('http://site.test/');
+  await page.addScriptTag({ content: code });
+  await page.evaluate(() => window.draw(100, { frame: 'gold', art: 'painted', simple: true, shortWindow: { phone: 620, computer: 740 } }));
+  for (const [width, height, ring] of [
+    [375, 620, true], [375, 621, false], [767, 740, false], [768, 740, true],
+    [1512, 740, true], [1512, 741, false], [1920, 939, true], [1920, 941, false],
+    [2560, 1110, true], [2560, 1111, false]
+  ]) {
+    await page.setViewportSize({ width, height });
+    await page.waitForTimeout(50);
+    const drawn = await page.locator('#app img:visible').count();
+    assert.equal(drawn, ring ? 0 : 1, `${width}x${height}`);
+  }
   await page.close();
 });

@@ -16,7 +16,7 @@ import { cloudFrontURL } from '~/constants/defaultValues';
 import { useAppContext } from '~/contexts';
 import { isAccountChangedError } from '~/helpers/authTokenIdentity';
 import { importWithRecovery } from '~/helpers/lazyImportHelpers';
-import { mobileMaxWidth } from '~/constants/css';
+import { enlargedWindowShorterThan, mobileMaxWidth } from '~/constants/css';
 import AvatarCanvas from './AvatarCanvas';
 import { frameUrl } from './frameArt';
 import { readFrame, XP_FRAMES, type FrameKey } from './frames';
@@ -985,6 +985,9 @@ function lockedName(option: AvatarOption, locked: boolean) {
 const VIEWS_HEIGHT = 'max(48px, 4.8rem)';
 const PARTS_TOP = `calc(${VIEWS_HEIGHT} + 1.2rem)`;
 
+// Too short to keep anything on top while the choices scroll
+const SHORT_WINDOW = `(max-height: 520px), ${enlargedWindowShorterThan(520)}`;
+
 const viewClass = css`
   /* 18px: the window's own padding */
   scroll-margin-top: calc(18px + ${PARTS_TOP});
@@ -1020,7 +1023,7 @@ const viewsClass = css`
     outline: 3px solid #3876d3;
     outline-offset: -3px;
   }
-  @media (max-height: 520px) {
+  @media ${SHORT_WINDOW} {
     position: static;
   }
 `;
@@ -1052,7 +1055,7 @@ const previewClass = css`
     border-bottom: 1px solid #dbe2ec;
     box-shadow: 0 -1.4rem 0 #fff;
   }
-  @media (max-height: 520px) {
+  @media ${SHORT_WINDOW} {
     position: static;
   }
 `;
@@ -1095,7 +1098,7 @@ const onTopClass = css`
   border-bottom: 1px solid #dbe2ec;
   background: #fff;
   box-shadow: 0 -1.4rem 0 4px #fff;
-  @media (max-height: 520px) {
+  @media ${SHORT_WINDOW} {
     position: static;
   }
 `;
@@ -1214,7 +1217,7 @@ const partsClass = css`
       font-size: 1.25rem;
     }
   }
-  @media (max-height: 520px) {
+  @media ${SHORT_WINDOW} {
     position: static;
   }
 `;

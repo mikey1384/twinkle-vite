@@ -175,6 +175,12 @@ export function lineClamp(lines: number | string) {
 export const mobileMaxWidth = '767px';
 export const tabletMaxWidth = '820px';
 export const desktopMinWidth = '768px';
+// Past 1512px wide the whole site grows with the width, up to 1.5 times
+// (styles.css), so a window-height limit has to grow with it. The media query
+// for that part: add it, after a comma, to the plain max-height one.
+export function enlargedWindowShorterThan(height: number) {
+  return `(min-width: 1513px) and (min-aspect-ratio: 1512/${height}) and (max-height: ${height * 1.5}px)`;
+}
 // A phone held sideways. Build apps go full screen here (no global nav, no app
 // toolbar) because the bars leave a game only a sliver of the ~390px height.
 // - pointer: coarse keeps desktop browsers out, even when resized short.
