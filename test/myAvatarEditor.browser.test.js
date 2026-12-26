@@ -27,16 +27,19 @@ before(async () => {
         import MyAvatarModal from '~/components/Avatar/MyAvatarModal';
         import { DEFAULT_AVATAR } from '~/components/Avatar/catalog';
         import { setLook } from '~/components/Avatar/looks';
+        import { XP_FRAMES } from '~/components/Avatar/frames';
         library.add(faCheck, faHammer, faLock, faTimes);
         window.start = (old, xp) => {
           const design = { ...DEFAULT_AVATAR };
           if (old) for (const key of ['headwear', 'headwearColor', 'earrings', 'scarf', 'scarfColor']) delete design[key];
-          const state = { design, picture: null, frameChoice: 'auto', frame: 'platinum', framesShown: true, twinkleXP: xp, wardrobe: [], ...(old ? {} : { shows: 'photo', hover: 'off', frameStyle: 'match' }) };
+          // Like the API: the highest frame this XP has earned
+          const earned = XP_FRAMES.filter((frame) => xp >= frame.xp).pop()?.key ?? null;
+          const state = { design, picture: null, frameChoice: 'auto', frame: earned, framesShown: true, twinkleXP: xp, wardrobe: [], ...(old ? {} : { shows: 'photo', hover: 'off', frameStyle: 'match' }) };
           window.sent = [];
           window.testRequests = {
             loadMyAvatar: async () => state,
             saveMyAvatar: async ({ design }) => { window.sent.push(design); return { ...state, design }; },
-            saveAvatarFrame: async ({ choice }) => { window.sent.push(choice); return { ...state, frameChoice: choice, frame: choice === 'off' ? null : 'platinum' }; },
+            saveAvatarFrame: async ({ choice }) => { window.sent.push(choice); return { ...state, frameChoice: choice, frame: choice === 'off' ? null : earned }; },
             saveAvatarShown: async (change) => { window.sent.push(change); return { shows: 'photo', hover: 'off', frameStyle: 'match', ...change }; }
           };
           setLook(7, { picture: null, frame: null });
@@ -290,11 +293,11 @@ test('an API without the new pieces is never offered them', async () => {
 
 test('the frame colors are a ladder to look at: yours and the next are marked, and only the switch can be pressed', async () => {
   for (const device of ['desktop', 'phone'])
-    for (const [xp, yours, next] of [
-      [0, null, 'Black'],
-      [70_000, 'Rose', 'Purple'],
-      [1_499_999, 'Vanta Black', 'Red'],
-      [2e8, 'Platinum', null]
+    for (const [xp, yours, next, key] of [
+      [0, null, 'Black', null],
+      [70_000, 'Rose', 'Purple', 'rose'],
+      [1_499_999, 'Vanta Black', 'Red', 'vantaBlack'],
+      [2e8, 'Platinum', null, 'platinum']
     ]) {
       const page = await open(device, { xp });
       await page.getByRole('tab', { name: 'How others see me' }).click();
@@ -305,6 +308,10 @@ test('the frame colors are a ladder to look at: yours and the next are marked, a
       for (const [mark, name] of [['Yours', yours], ['Next', next]])
         assert.deepEqual(await rungs.filter({ hasText: mark }).locator('strong').allInnerTexts(), name ? [name] : [], `${xp} ${mark}`);
       assert.equal(await page.getByText('Always my best frame').count(), 0);
+      // The picture above wears the very frame the words name.
+      await page.getByText(yours ? `Your frame color: ${yours}` : 'No frame color yet').waitFor();
+      const worn = await page.locator('span[data-on="true"] img:visible').evaluateAll((all) => [...new Set(all.map((img) => img.getAttribute('src').match(/xp-frames\/([a-zA-Z]+)/)[1]))]);
+      assert.deepEqual(worn, key ? [key] : [], `${xp} on the picture`);
       await ladder.scrollIntoViewIfNeeded();
       await keep(page, `${device}-ladder-${xp}`);
       const frame = page.getByRole('switch', { name: /XP frame/ });
