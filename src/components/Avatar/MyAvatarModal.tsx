@@ -98,7 +98,7 @@ type Part =
   | 'background';
 // Hairstyles are shown without a hat over them.
 const BARE_HEAD = { extra: 'none', headwear: 'none' };
-type Zoom = 'face' | 'close' | 'neck';
+type Zoom = 'face' | 'close' | 'mouth' | 'neck';
 // The button shows the member's own avatar, wearing an example when that part
 // is empty.
 const PARTS: Array<{
@@ -112,7 +112,7 @@ const PARTS: Array<{
 }> = [
   { id: 'skin', label: 'Skin', zoom: 'face' },
   { id: 'eyes', label: 'Eyes', zoom: 'close' },
-  { id: 'mouth', label: 'Mouth', zoom: 'close' },
+  { id: 'mouth', label: 'Mouth', zoom: 'mouth' },
   { id: 'hair', label: 'Hair', example: () => BARE_HEAD },
   {
     id: 'beard',
@@ -344,15 +344,18 @@ export default function MyAvatarModal({
           <Button variant="ghost" onClick={onHide}>
             Close
           </Button>
-          <Button
-            color="blue"
-            variant="solid"
-            disabled={!changed || !!blocker || busy}
-            loading={saving}
-            onClick={handleSave}
-          >
-            Save avatar
-          </Button>
+          {/* The other page saves by itself. */}
+          {(view === 'look' || changed) && (
+            <Button
+              color="blue"
+              variant="solid"
+              disabled={!changed || !!blocker || busy}
+              loading={saving}
+              onClick={handleSave}
+            >
+              Save avatar
+            </Button>
+          )}
         </div>
       }
     >
@@ -753,7 +756,7 @@ export default function MyAvatarModal({
                 aria-pressed={chosen}
                 disabled={!fits && !chosen}
                 aria-label={
-                  !fits ? `${option.label}, not with this look` : unowned ? `${option.label}, craft it` : lockedName(option, locked)
+                  !fits ? `${option.label}, ${(chosen ? HIDDEN : NO_FIT).toLowerCase()}` : unowned ? `${option.label}, craft it` : lockedName(option, locked)
                 }
                 onClick={() => choose(part, option.id)}
               >
@@ -764,7 +767,7 @@ export default function MyAvatarModal({
                   />
                 </span>
                 <span>{option.label}</span>
-                {!fits && <small>{NO_FIT}</small>}
+                {!fits && <small>{chosen ? HIDDEN : NO_FIT}</small>}
                 {(locked || unowned) && (
                   <small>
                     <Icon icon={locked ? 'lock' : 'hammer'} />{' '}
@@ -944,6 +947,8 @@ function freeFirst(options: AvatarOption[]) {
 }
 
 const NO_FIT = 'Not with this look';
+// Picked earlier, and out of sight under a covering picked later
+const HIDDEN = 'Hidden by this look';
 
 function pieceFits(part: keyof AvatarDesign, id: string, design: AvatarDesign) {
   if (id === 'none') return true;
@@ -967,11 +972,20 @@ function lockedName(option: AvatarOption, locked: boolean) {
     : option.label;
 }
 
+// How far down the parts stick, below the two pages' own buttons
+const PARTS_TOP = 'calc(48px + 1.2rem)';
+
 const viewsClass = css`
+  position: sticky;
+  top: 0;
+  z-index: 4;
   display: flex;
   gap: 0.4rem;
   width: 100%;
-  margin-bottom: 1.6rem;
+  height: 48px;
+  margin-bottom: 1.2rem;
+  background: #fff;
+  box-shadow: 0 -1.8rem 0 #fff;
   border-bottom: 1px solid #dbe2ec;
   button {
     min-height: 44px;
@@ -992,6 +1006,9 @@ const viewsClass = css`
     outline: 3px solid #3876d3;
     outline-offset: -3px;
   }
+  @media (max-height: 520px) {
+    position: static;
+  }
 `;
 /* The avatar and the parts stay on top while the choices scroll under them. On
    a phone they share one row, so both are items of this flex box. */
@@ -1009,7 +1026,7 @@ const layoutClass = css`
 `;
 const previewClass = css`
   position: sticky;
-  top: 0;
+  top: ${PARTS_TOP};
   z-index: 3;
   flex: 0 0 24rem;
   background: #fff;
@@ -1050,7 +1067,7 @@ const asSeenClass = css`
   display: flex;
   align-items: center;
   gap: 3.4rem;
-  padding: 2.8rem 1.4rem 2.2rem 2.4rem;
+  padding: 3.1rem 1.4rem 1.9rem 2.4rem;
   border: 1px solid #dbe2ec;
   border-radius: 12px;
   p {
@@ -1061,7 +1078,7 @@ const asSeenClass = css`
   }
   @media (max-width: ${mobileMaxWidth}) {
     gap: 3.4rem;
-    padding: 2.6rem 1.4rem 2.2rem 2.2rem;
+    padding: 3rem 1.4rem 1.8rem 2.2rem;
   }
   @media (max-width: ${mobileMaxWidth}) {
     p {
@@ -1082,14 +1099,15 @@ const choicesClass = css`
 `;
 const partsClass = css`
   position: sticky;
-  top: 0;
+  top: ${PARTS_TOP};
   z-index: 3;
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 0.6rem;
   padding-bottom: 1.2rem;
   background: #fff;
-  box-shadow: 0 -1.4rem 0 #fff;
+  /* 4px: nothing shows beside it while scrolling under */
+  box-shadow: 0 -1.4rem 0 4px #fff;
   button {
     min-width: 0;
     min-height: 44px;
@@ -1127,8 +1145,12 @@ const partsClass = css`
     transform-origin: 50% 57%;
   }
   .close canvas {
-    transform: scale(2.7);
-    transform-origin: 50% 60%;
+    transform: scale(3.6);
+    transform-origin: 50% 53%;
+  }
+  .mouth canvas {
+    transform: scale(4.4);
+    transform-origin: 50% 65%;
   }
   .neck canvas {
     transform: scale(1.5);
@@ -1141,10 +1163,11 @@ const partsClass = css`
     gap: 0.4rem;
     button {
       padding: 0.3rem 0 0.4rem;
-      font-size: 1.2rem;
+      font-size: 1.5rem;
+      letter-spacing: -0.02em;
     }
     .picture {
-      width: 2.8rem;
+      width: 3.4rem;
       margin-bottom: 0.2rem;
     }
   }
@@ -1155,15 +1178,16 @@ const partsClass = css`
 const panelClass = css`
   /* A choice reached by keyboard stops below the parts that stay on top. */
   /* 18px: the window's own padding above them */
-  scroll-margin-top: calc(var(--parts-height, 180px) + 18px);
+  scroll-margin-top: calc(var(--parts-height, 180px) + 18px + ${PARTS_TOP});
   /* The window keeps its size from part to part. */
   min-height: min(38rem, 44vh);
   button {
-    scroll-margin-top: calc(var(--parts-height, 180px) + 30px);
+    scroll-margin-top: calc(var(--parts-height, 180px) + 30px + ${PARTS_TOP});
   }
   @media (max-width: ${mobileMaxWidth}) {
     flex: 0 0 100%;
     min-width: 0;
+    min-height: 50vh;
   }
 `;
 const groupClass = css`
@@ -1210,8 +1234,8 @@ const swatchesClass = css`
   }
   button[aria-pressed='true'] {
     box-shadow:
-      0 0 0 3px #fff,
-      0 0 0 6px #2563eb;
+      0 0 0 2px #fff,
+      0 0 0 4.5px #2563eb;
   }
   @media (max-width: ${mobileMaxWidth}) {
     button {

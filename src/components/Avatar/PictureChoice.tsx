@@ -98,8 +98,9 @@ export default function PictureChoice({
             </fieldset>
           )}
           <small>
-            Try each one here. Others see it only with a mouse: phones and
-            tablets always show your photo.
+            With Stay, your avatar takes the photo’s place while the mouse is
+            there. Quick peek shows it for a second. Pick one to see how it
+            looks. On phones and tablets, others always see your photo.
           </small>
         </>
       )}
