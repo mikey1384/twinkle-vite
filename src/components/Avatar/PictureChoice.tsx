@@ -78,9 +78,8 @@ export default function PictureChoice({
             ))}
           </fieldset>
           <small>
-            With Stay, your avatar takes the photo’s place while the mouse is
-            there. Quick peek shows it for a second. Pick one to see how it
-            looks. On phones and tablets, others always see your photo.
+            Your avatar takes the photo’s place while the mouse stays, or for a
+            quick peek. Phones and tablets always show the photo.
           </small>
           {hover !== 'off' && (
             <fieldset>

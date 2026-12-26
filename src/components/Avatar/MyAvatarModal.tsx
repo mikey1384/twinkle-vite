@@ -593,6 +593,7 @@ export default function MyAvatarModal({
     return (
       <div className={othersClass}>
         <div>
+          <div className={onTopClass}>
             <div className={asSeenClass}>
               <div style={{ width: '8rem', flexShrink: 0 }}>
                 <ProfilePic
@@ -609,6 +610,7 @@ export default function MyAvatarModal({
                   : 'What everyone sees. With no photo, your saved avatar is your picture.'}
               </p>
             </div>
+          </div>
             <PictureChoice
               userId={userId}
               photoUrl={photoUrl}
@@ -1086,12 +1088,20 @@ const bigAvatarClass = css`
   border-radius: 14px;
   image-rendering: pixelated;
 `;
-const asSeenClass = css`
+// Stays in view, with a line where the choices slide under it
+const onTopClass = css`
   position: sticky;
   top: ${PARTS_TOP};
   z-index: 3;
+  padding-bottom: 0.8rem;
+  border-bottom: 1px solid #dbe2ec;
   background: #fff;
   box-shadow: 0 -1.4rem 0 4px #fff;
+  @media (max-height: 520px) {
+    position: static;
+  }
+`;
+const asSeenClass = css`
   display: flex;
   align-items: center;
   gap: 3.4rem;
@@ -1112,9 +1122,6 @@ const asSeenClass = css`
     p {
       font-size: 1.4rem;
     }
-  }
-  @media (max-height: 520px) {
-    position: static;
   }
 `;
 const choicesClass = css`
