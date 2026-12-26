@@ -1754,6 +1754,7 @@ export default function App() {
     <>
       <Route path="/app-secrets/parent" element={<AppSecretsParent />} />
       <Route path="/domain/parent" element={<DomainParentConsent />} />
+      <Route path="/domains/manage" element={<DomainManage />} />
       <Route
         path="/lumine-pass/parent"
         element={
@@ -1997,7 +1998,6 @@ export default function App() {
                 />
                 <Route path="/auth/handoff" element={<OriginHandoff />} />
                 {emailedPages}
-                <Route path="/domains/manage" element={<DomainManage />} />
                 <Route
                   path="/showcase"
                   element={<Showcase onAuthorizedChange={setShowcaseAuthorized} />}
