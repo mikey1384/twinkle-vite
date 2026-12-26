@@ -17,6 +17,7 @@ import {
 import { socket } from '~/constants/sockets/api';
 import { onSocketAuthReady } from '~/helpers/socketAuthReady';
 import { useAppContext, useChatContext, useKeyContext } from '~/contexts';
+import ChoiceMenu from '../ChoiceMenu';
 import CliGuideModal from './CliGuideModal';
 import ProjectMessageRow from './ProjectMessageRow';
 import ProjectMessageList from './ProjectMessageList';
@@ -39,7 +40,6 @@ import {
   activationRequestNoteInputClass,
   activationRequestWrapClass,
   activationSecondaryBtnClass,
-  activationSelectClass,
   activationSubLabelClass,
   activationTitleClass,
   composerInputClass,
@@ -256,7 +256,7 @@ export default function ProjectChannel({
           Array.isArray(data.eligibleGroups) &&
           data.eligibleGroups.length > 0
         ) {
-          setSelectedGroupId(data.eligibleGroups[0].channelId);
+          setSelectedGroupId(keepChosenGroup(data.eligibleGroups));
         }
       } else {
         setState(null);
@@ -288,18 +288,22 @@ export default function ProjectChannel({
     setRequestNote('');
   }, [activeBuildIdForReset, activeChannelIdForReset]);
 
-  // Gaining or losing the CEO role changes who may ask Lumine here.
+  // Gaining or losing the CEO role changes who may ask Lumine here. The owner
+  // made the change, perhaps in a window opened from here: keep it on screen.
+  const viewerIsFounder = Boolean(state?.permissions?.isFounder);
   useEffect(() => {
     const targetBuildId = Number(state?.build?.id || 0);
     if (!targetBuildId) return;
     function handleCeoUpdated(update: { buildId?: number }) {
-      if (Number(update?.buildId || 0) === targetBuildId) void refreshState();
+      if (Number(update?.buildId || 0) === targetBuildId) {
+        void refreshState(viewerIsFounder);
+      }
     }
     socket.on('build_ceo_updated', handleCeoUpdated);
     return () => {
       socket.off('build_ceo_updated', handleCeoUpdated);
     };
-  }, [refreshState, state?.build?.id]);
+  }, [refreshState, state?.build?.id, viewerIsFounder]);
 
   // Keep an unlinked collaborator card synced when the founder turns on Team
   // Chat or decides the request from DM/Studio.
@@ -367,7 +371,7 @@ export default function ProjectChannel({
         Array.isArray(initialState.eligibleGroups) &&
         initialState.eligibleGroups.length > 0
       ) {
-        setSelectedGroupId(initialState.eligibleGroups[0].channelId);
+        setSelectedGroupId(keepChosenGroup(initialState.eligibleGroups));
       }
       return;
     }
@@ -1335,20 +1339,21 @@ export default function ProjectChannel({
                   >
                     Or link an existing Twinkle Chat group
                   </label>
-                  <select
+                  <ChoiceMenu
                     id={`pc-link-group-${state.build.id}`}
-                    aria-label="Choose a Twinkle Chat Group to link"
-                    className={activationSelectClass}
+                    label="Choose a Twinkle Chat group to link"
+                    placeholder="Choose a group"
                     value={selectedGroupId}
-                    onChange={(e) => setSelectedGroupId(Number(e.target.value))}
-                  >
-                    {state.eligibleGroups.map((g) => (
-                      <option key={g.channelId} value={g.channelId}>
-                        {g.channelName} ({g.memberCount}{' '}
-                        {g.memberCount === 1 ? 'member' : 'members'})
-                      </option>
-                    ))}
-                  </select>
+                    disabled={actionBusyId === 'link-group'}
+                    choices={state.eligibleGroups.map((g) => ({
+                      value: g.channelId,
+                      label: g.channelName,
+                      detail: `${g.memberCount} ${
+                        g.memberCount === 1 ? 'member' : 'members'
+                      }`
+                    }))}
+                    onChange={setSelectedGroupId}
+                  />
                   <button
                     type="button"
                     className={activationSecondaryBtnClass}
@@ -1638,4 +1643,12 @@ export default function ProjectChannel({
       />
     </div>
   );
+}
+
+// A refresh in the background leaves the group somebody picked alone.
+function keepChosenGroup(groups: { channelId: number }[]) {
+  return (chosenId: number) =>
+    groups.some(({ channelId }) => channelId === chosenId)
+      ? chosenId
+      : groups[0].channelId;
 }

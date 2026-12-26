@@ -6,6 +6,7 @@ import Icon from '~/components/Icon';
 import { useAppContext } from '~/contexts';
 import { Color } from '~/constants/css';
 import { useRoleColor } from '~/theme/hooks/useRoleColor';
+import { LoadTeamError } from './AppPeopleRow';
 import BuildCeoCard from './BuildCeoCard';
 import ContributorInvitePicker from './ContributorInvitePicker';
 import type { BuildCeo } from '~/helpers/buildCeo';
@@ -309,6 +310,7 @@ export default function CollaborationSettingsModal({
   const [savingSettings, setSavingSettings] = useState(false);
   const [settingsError, setSettingsError] = useState('');
   const [loadingContributors, setLoadingContributors] = useState(false);
+  const [contributorsFailed, setContributorsFailed] = useState(false);
   const modalMountedRef = useRef(false);
   const activeBuildIdRef = useRef(Number(build.id || 0));
   const contributorLoadSequenceRef = useRef(0);
@@ -486,6 +488,9 @@ export default function CollaborationSettingsModal({
                 <span className={mutedTextClass}>Loading...</span>
               ) : null}
             </div>
+            {contributorsFailed ? (
+              <LoadTeamError onRetry={reloadContributors} />
+            ) : null}
             {contributorsReady ? (
               <ContributorInvitePicker
                 buildId={build.id}
@@ -505,6 +510,11 @@ export default function CollaborationSettingsModal({
             teammates={contributors.filter(
               (contributor) => Number(contributor.acceptedAt || 0) > 0
             )}
+            invitedCount={
+              contributors.filter(
+                (contributor) => Number(contributor.acceptedAt || 0) <= 0
+              ).length
+            }
             disabled={savingSettings}
             onChange={(ceo) => onBuildPatch({ ceo })}
           />
@@ -579,6 +589,7 @@ export default function CollaborationSettingsModal({
     if (!buildId) return;
     const loadSequence = ++contributorLoadSequenceRef.current;
     setLoadingContributors(true);
+    setContributorsFailed(false);
     try {
       const result = await loadBuildContributors(buildId);
       if (
@@ -594,6 +605,9 @@ export default function CollaborationSettingsModal({
       setContributorsBuildId(buildId);
     } catch (error) {
       console.error('Failed to load build contributors:', error);
+      if (loadSequence === contributorLoadSequenceRef.current) {
+        setContributorsFailed(true);
+      }
     } finally {
       if (
         modalMountedRef.current &&

@@ -1310,27 +1310,6 @@ export const activationLinkLabelClass = css`
   color: #475569;
 `;
 
-export const activationSelectClass = css`
-  width: 100%;
-  min-width: 0;
-  max-width: 100%;
-  box-sizing: border-box;
-  min-height: 38px;
-  padding: 0.65rem 1rem;
-  border-radius: 10px;
-  border: 1px solid #cbd5e1;
-  background-color: #ffffff;
-  color: #0f172a;
-  font-size: 1.35rem;
-  font-weight: 600;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  outline: none;
-  &:focus {
-    border-color: #2563eb;
-  }
-`;
-
 export const activationSecondaryBtnClass = css`
   display: inline-flex;
   align-items: center;

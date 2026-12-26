@@ -1,4 +1,5 @@
 import type { BuildContributionAccess } from '~/helpers/buildProjectHelpers';
+import type { BuildCeo } from '~/helpers/buildCeo';
 import type { BranchMainUpdateNoticeControl } from '../BranchMainUpdateNotice';
 import type {
   BuildContributionLumineFix,
@@ -40,6 +41,9 @@ export interface BuildLike {
   rootBuildUserId?: number | null;
   rootBuildUsername?: string | null;
   rootBuildProfilePicUrl?: string | null;
+  rootBuildTitle?: string | null;
+  // on Main: the teammate the owner lets run it
+  ceo?: BuildCeo | null;
   // The identity of the contributor's work: the delta between the branch and
   // the base it was branched from. Empty means a freshly branched or fully
   // merged branch — nothing to hand to the owner.

@@ -286,6 +286,7 @@ export function HeaderMenu({
   label,
   heading,
   overTyping = false,
+  stretch = false,
   onOpenChange
 }: {
   items: HeaderMenuItem[];
@@ -304,6 +305,8 @@ export function HeaderMenu({
   // keys from the message box, and gives focus back to where it was. Opened
   // by touch it leaves focus alone, so the phone keyboard stays up.
   overTyping?: boolean;
+  // the trigger fills the width it is given, like a form field
+  stretch?: boolean;
   onOpenChange?: (open: boolean) => void;
 }) {
   const triggerRef = useRef<HTMLDivElement>(null);
@@ -336,15 +339,53 @@ export function HeaderMenu({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
-  // Escape also closes a menu opened by pointer while focus is elsewhere.
+  // Escape also closes the menu while focus is elsewhere, and closes only the
+  // menu: heard first, so a modal it sits in stays open.
   useEffect(() => {
     if (!open) return;
     function onKeyDown(event: KeyboardEvent) {
-      if (event.key === 'Escape') setMenuContext(null);
+      if (event.key !== 'Escape') return;
+      if (event.isComposing || event.keyCode === 229) return;
+      event.preventDefault();
+      event.stopPropagation();
+      closeAndReturnFocus();
     }
-    document.addEventListener('keydown', onKeyDown);
-    return () => document.removeEventListener('keydown', onKeyDown);
+    document.addEventListener('keydown', onKeyDown, true);
+    return () => document.removeEventListener('keydown', onKeyDown, true);
+    // closeAndReturnFocus reads refs
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
+
+  // Like a browser's own dropdown, a field's menu takes the click that closes
+  // it, so pressing a modal's backdrop doesn't also close the modal.
+  useEffect(() => {
+    if (!open || !stretch) return;
+    function onPointerDown(event: PointerEvent) {
+      const target = event.target as Node;
+      if (triggerRef.current?.contains(target)) return;
+      if (menuElement()?.contains(target)) return;
+      const stopWaiting = () => {
+        window.clearTimeout(timer);
+        document.removeEventListener('click', takeClick, true);
+        document.removeEventListener('pointerdown', stopWaiting, true);
+      };
+      const takeClick = (click: MouseEvent) => {
+        // a key press on another button is its own click
+        if (!click.detail) return;
+        stopWaiting();
+        click.preventDefault();
+        click.stopPropagation();
+      };
+      document.addEventListener('click', takeClick, true);
+      const timer = window.setTimeout(() =>
+        document.addEventListener('pointerdown', stopWaiting, true)
+      );
+    }
+    document.addEventListener('pointerdown', onPointerDown, true);
+    return () => document.removeEventListener('pointerdown', onPointerDown, true);
+    // menuElement reads the rendered menu by id
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, stretch]);
 
   // While the menu is open its keys must not reach the message box: Enter
   // there would send the draft.
@@ -382,7 +423,7 @@ export function HeaderMenu({
   return (
     <div
       ref={triggerRef}
-      className={menuTriggerClass}
+      className={stretch ? stretchTriggerClass : menuTriggerClass}
       onKeyDown={handleKeyDown}
       onPointerDown={(event) => {
         touchedRef.current = event.pointerType === 'touch';
@@ -416,7 +457,15 @@ export function HeaderMenu({
               ? (event) => event.preventDefault()
               : undefined
           }}
-          style={{ minWidth: '15rem', width: 'max-content', ...menuStyle }}
+          style={{
+            minWidth: stretch ? dropdownContext.width : '15rem',
+            // a field's menu stays about as wide as the field
+            ...(stretch
+              ? { maxWidth: Math.max(300, dropdownContext.width) }
+              : {}),
+            width: 'max-content',
+            ...menuStyle
+          }}
         >
           {heading ? (
             <li role="none" id={`${menuId}-heading`} className={headingRowClass}>
@@ -460,6 +509,7 @@ export function HeaderMenu({
                 tabIndex={inert ? undefined : -1}
                 aria-disabled={inert || undefined}
                 data-current={item.current || undefined}
+                aria-current={item.current || undefined}
                 style={item.style}
                 className={rowClass}
                 onClick={inert ? undefined : () => handleActivate(item)}
@@ -670,6 +720,14 @@ const menuListClass = css`
     outline: 2px solid #418ceb;
     outline-offset: -2px;
   }
+`;
+
+const stretchTriggerClass = css`
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  width: 100%;
+  min-width: 0;
 `;
 
 const menuTriggerClass = css`

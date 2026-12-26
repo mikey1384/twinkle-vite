@@ -26,6 +26,7 @@ import Icon from '~/components/Icon';
 import Modal from '~/components/Modal';
 import Button from '~/components/Button';
 import { scanBuildSecret } from '~/helpers/buildSecretScan';
+import AppPeopleRow from './AppPeopleRow';
 import AppSecretsSheet from './AppSecretsSheet';
 import { BUILT_IN_AI_PROMPT, DraftSecretNotice } from './ChatPanel/SecretNotice';
 import { pageClass } from './studioFrame';
@@ -2268,6 +2269,13 @@ export default function BuildEditor({
             Number((build as any)?.archivedForumThreadCount || 0) > 0
               ? () => setStudioArchivedForumModalOpen(true)
               : undefined,
+          studioTopNoticeSlot: (
+            <AppPeopleRow
+              flush
+              build={build}
+              onBuildPatch={handleBuildCollaborationPatch}
+            />
+          ),
           studioTeamMenuItems: [
             {
               key: 'team-invites',
