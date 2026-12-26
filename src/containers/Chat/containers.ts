@@ -111,10 +111,9 @@ export const chatComposerInputClass = css`
     }
     /* In a short window a long draft scrolls inside its box, leaving room for
        the header, a reply and some messages. Phones stop at four rows. */
-    @media (min-width: 767.02px) and (max-height: 740px),
-      ${enlargedWindowShorterThan(740)} {
+    @media (min-width: 767.02px) and (max-height: 800px),
+      ${enlargedWindowShorterThan(800)} {
       max-height: max(6.5rem, calc(100vh - 38rem));
-      overflow-y: auto !important;
     }
   }
 `;

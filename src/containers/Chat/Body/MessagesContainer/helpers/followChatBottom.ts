@@ -35,6 +35,10 @@ export function followChatBottom(list: HTMLElement) {
   followers.get(list)?.follow();
 }
 
+function topOf(element: Element) {
+  return element.getBoundingClientRect().top;
+}
+
 export function createChatFollower(
   list: HTMLElement,
   onFollow: () => void
@@ -42,7 +46,7 @@ export function createChatFollower(
   let following = true;
   let live = true;
   let last = measure();
-  // Where the list was at its last known height.
+  // Where the reader was at the list's last known height.
   let held = place();
   let shrankAt = -Infinity;
   let gestureAt = -Infinity;
@@ -61,6 +65,7 @@ export function createChatFollower(
       });
       addedNodes.forEach(observeRow);
     }
+    if (list.clientHeight === held.height) held = place();
   });
   resizeObserver.observe(list);
   Array.from(list.children).forEach(observeRow);
@@ -238,27 +243,28 @@ export function createChatFollower(
     if (settlePending) settle();
   }
 
+  // The row across the list's top edge, and where it is.
   function place() {
-    return {
-      top: list.scrollTop,
-      height: list.clientHeight,
-      edge: list.getBoundingClientRect().top
-    };
+    const edge = topOf(list);
+    const row =
+      Array.from(list.children).find(
+        (child) => child.clientHeight && topOf(child) <= edge
+      ) || list.lastElementChild;
+    return { row, top: row ? topOf(row) : 0, edge, height: list.clientHeight };
   }
 
   // When the message bar changes height, Safari's anchoring sometimes leaves a
   // reader's rows to move with it. Put them back. Phones keep what they had.
   function holdRows() {
-    const { top, height, edge } = held;
+    const { row, top, edge, height } = held;
     held = place();
-    const shrunkBy = height - held.height;
-    if (following || !shrunkBy || Math.abs(held.edge - edge) >= 1) return;
-    if (!height || !held.height) return;
-    if (window.innerWidth <= 900) return;
-    // A bigger move is the anchoring, already done, or a jump to a message. A
-    // smaller one is the reader's own scrolling.
-    if (Math.abs(held.top - top) >= Math.abs(shrunkBy) / 2) return;
-    list.scrollTop -= shrunkBy;
+    const moved = row?.isConnected ? topOf(row) - top : 0;
+    if (following || !height || !held.height) return;
+    if (window.innerWidth <= 900 || Math.abs(held.edge - edge) >= 1) return;
+    // Further than the bar can move it is a jump to a message.
+    const reach = Math.abs(held.height - height) * 1.5;
+    if (Math.abs(moved) < 1 || Math.abs(moved) >= reach) return;
+    list.scrollTop += moved;
     held = place();
   }
 

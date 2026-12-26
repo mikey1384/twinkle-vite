@@ -46,6 +46,9 @@ const sizes = [
     cases: ['dm', 'team', 'team chess', 'longDraft', 'team reply longDraft']
   },
   { width: 932, height: 430, cases: ['longDraft', 'team reply longDraft'] },
+  { width: 901, height: 745, cases: ['longDraft', 'team reply longDraft'] },
+  // Just above the height where the box stops being capped.
+  { width: 901, height: 801, cases: ['team longDraft', 'team reply longDraft'] },
   { width: 1512, height: 900, cases: ['channel', 'team', 'topic', 'draft'] },
   { width: 1920, height: 1080, cases: ['channel', 'team', 'chess', 'draft'] },
   { width: 390, height: 700, cases: ['channel', 'dm', 'team reply'] }
@@ -85,6 +88,17 @@ for (const [name, engine] of Object.entries({ chromium, webkit })) {
                   `${box.areaToComposer}px between messages and composer`
                 );
                 assert.ok(box.list > 20, `message list ${box.list}px`);
+                const scrollBars = await page
+                  .locator('textarea')
+                  .evaluateAll((areas) =>
+                    areas.map((area) => [
+                      getComputedStyle(area).overflowY === 'auto',
+                      area.scrollHeight > area.offsetHeight
+                    ])
+                  );
+                for (const [shown, needed] of scrollBars) {
+                  assert.equal(shown, needed, 'a scroll bar only when needed');
+                }
               } finally {
                 await page.close();
               }
@@ -174,7 +188,7 @@ for (const [name, engine] of Object.entries({ chromium, webkit })) {
           }
           await context.close();
         });
-        await suite.test('a reader scrolling while the composer changes height moves only by their scroll', async () => {
+        await suite.test('a reader scrolling while the composer changes height keeps their place', async () => {
           const context = await browser.newContext();
           const page = await openChat(context, bundle, {
             chatCase: 'channel',
@@ -202,10 +216,40 @@ for (const [name, engine] of Object.entries({ chromium, webkit })) {
             }
             return result;
           });
+          // The scroll of that one frame may be lost, 4px each time.
           assert.ok(
-            Math.abs(moved[0] - 4) <= 1.5 && Math.abs(moved[1] - 8) <= 1.5,
+            moved.every((px) => px > -1.5 && px < 9.5),
             `moved ${moved}`
           );
+          await context.close();
+        });
+
+        await suite.test('a chess board that closes near the top of the chat keeps the reader in place', async () => {
+          const context = await browser.newContext();
+          const page = await openChat(context, bundle, {
+            chatCase: 'chess',
+            width: 1180,
+            height: 760,
+            errors
+          });
+          for (const fromTop of [160, 90]) {
+            const moved = await page.evaluate(async (away) => {
+              const list = window.chat.list();
+              const wait = () => new Promise((done) => setTimeout(done, 300));
+              window.chat.target('chess');
+              await wait();
+              list.scrollTop = list.clientHeight - list.scrollHeight + away;
+              await wait();
+              const { top } = list.getBoundingClientRect();
+              const row = [...list.querySelectorAll('[data-chat-message-id]')]
+                .find((item) => item.getBoundingClientRect().top > top);
+              const start = row.getBoundingClientRect().top;
+              window.chat.target('');
+              await wait();
+              return row.getBoundingClientRect().top - start;
+            }, fromTop);
+            assert.ok(Math.abs(moved) <= 1.5, `${fromTop}px: moved ${moved}`);
+          }
           await context.close();
         });
         assert.deepEqual(errors, []);

@@ -96,11 +96,11 @@ export async function openChat(
   page.on('console', (message) => {
     if (message.type() === 'error') errors.push(`${chatCase}: ${message.text()}`);
   });
-  // Nothing leaves the page.
+  // Nothing leaves the page. The site's header takes 4.5rem on computers.
   await page.route('**/*', (route) =>
     route.fulfill({
       contentType: 'text/html',
-      body: '<!doctype html><meta name="viewport" content="width=device-width"><body><div id="App" style="height:100%"></div></body>'
+      body: '<!doctype html><meta name="viewport" content="width=device-width"><style>#shell{height:100%}@media (width > 767px){#shell{padding-top:4.5rem}}</style><body><div id="shell"><div id="App"></div></div></body>'
     })
   );
   await page.goto('http://chat.test/');

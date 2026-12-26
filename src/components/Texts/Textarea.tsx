@@ -11,6 +11,12 @@ const isIOS =
   typeof navigator !== 'undefined' &&
   /iPad|iPhone|iPod/.test(navigator.userAgent);
 
+// More text than the box can show, whether rows or a CSS max-height cap it.
+// The box is as tall as its text, so its borders alone do not count.
+function needsScroll(el: HTMLTextAreaElement) {
+  return el.scrollHeight > el.offsetHeight + 1;
+}
+
 export default function Textarea({
   className,
   draggedFile,
@@ -116,7 +122,7 @@ export default function Textarea({
         const maxHeight = maxRows ? lineHeight * maxRows + padding : Infinity;
         const nextHeight = Math.min(el.scrollHeight, maxHeight);
         el.style.height = `${nextHeight}px`;
-        el.style.overflowY = el.scrollHeight > maxHeight ? 'auto' : 'hidden';
+        el.style.overflowY = needsScroll(el) ? 'auto' : 'hidden';
       }
       return;
     }
@@ -136,15 +142,12 @@ export default function Textarea({
 
     let nextHeight = Math.max(contentHeight, baseMinHeight);
     if (maxRows) {
-      const maxHeight = lineHeight * maxRows + padding;
-      nextHeight = Math.min(nextHeight, maxHeight);
-      el.style.overflowY = contentHeight > maxHeight ? 'auto' : 'hidden';
-    } else {
-      el.style.overflowY = 'hidden';
+      nextHeight = Math.min(nextHeight, lineHeight * maxRows + padding);
     }
 
     el.style.height = `${nextHeight}px`;
     el.style.minHeight = '';
+    el.style.overflowY = needsScroll(el) ? 'auto' : 'hidden';
     if (wrapper) wrapper.style.minHeight = wrapperMinHeight;
   };
 
@@ -226,6 +229,10 @@ export default function Textarea({
       ro = new ResizeObserver((entries) => {
         const entry = entries[entries.length - 1];
         const nextWidth = Math.round(entry.contentRect.width);
+        // A window that got shorter can cap the box without a key press.
+        if (el.style.height) {
+          el.style.overflowY = needsScroll(el) ? 'auto' : 'hidden';
+        }
         if (nextWidth !== Math.round(lastWidth)) {
           lastWidth = nextWidth;
           cachedStylesRef.current = null;
