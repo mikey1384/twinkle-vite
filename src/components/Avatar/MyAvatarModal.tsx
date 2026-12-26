@@ -73,6 +73,7 @@ export interface MyAvatarState {
   // Missing from an API without these settings
   shows?: 'photo' | 'avatar';
   hover?: Look['hover'];
+  hoverTransition?: Look['hoverTransition'];
   frameStyle?: Look['frameStyle'];
   // false: an API without the free accessories, which would drop them on saving
   freeAccessories?: boolean;
@@ -210,6 +211,7 @@ export default function MyAvatarModal({
           ...(getLook(userId) === lookBefore && {
             shows: loaded.shows,
             hover: loaded.hover,
+            hoverTransition: loaded.hoverTransition,
             frameStyle: loaded.frameStyle
           }),
           picture: loaded.picture,
@@ -727,9 +729,10 @@ export default function MyAvatarModal({
           {freeFirst(options).map((option) => {
             const locked = !!option.xp && xp < option.xp;
             const change = pick(part, option.id);
-            const chosen = Object.entries(change).every(
-              ([key, value]) => design[key as keyof AvatarDesign] === value
-            );
+            const chosen =
+              part === 'extra' && design.extra === 'none'
+                ? design.headwear === option.id
+                : design[part] === option.id;
             const fits = pieceFits(part, option.id, design);
             const unowned =
               !!option.item &&

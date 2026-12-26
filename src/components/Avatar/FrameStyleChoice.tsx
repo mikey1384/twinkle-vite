@@ -24,7 +24,9 @@ export default function FrameStyleChoice({
   const { saving, error, save } = useSavePictureSettings(userId);
   // No frame on them (off, or none earned), or an API without the setting
   if (!look?.frame || !look.frameStyle) return null;
-  const { frame, frameStyle } = look;
+  const { frame } = look;
+  const chosen =
+    STYLES.find(({ id }) => id === look.frameStyle)?.id || 'match';
   const avatarShown = !photoUrl || look.shows === 'avatar';
   const avatarUrl = look.picture
     ? `${cloudFrontURL}${look.picture}`
@@ -38,9 +40,10 @@ export default function FrameStyleChoice({
           <button
             key={id}
             type="button"
-            aria-pressed={frameStyle === id}
-            disabled={saving}
-            onClick={() => frameStyle !== id && save({ frameStyle: id })}
+            aria-pressed={chosen === id}
+            // Not really disabled: that would drop the keyboard focus.
+            aria-disabled={saving}
+            onClick={() => !saving && chosen !== id && save({ frameStyle: id })}
           >
             <span className={sampleClass}>
               <img alt="" src={avatarShown ? avatarUrl : photoUrl} />
@@ -65,7 +68,10 @@ const sampleClass = css`
   height: 6.4rem;
   margin: 2rem 0 1.4rem;
   > img:first-child {
+    display: block;
     width: 100%;
     height: 100%;
+    border-radius: 50%;
+    object-fit: cover;
   }
 `;

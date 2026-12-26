@@ -173,8 +173,9 @@ for (const device of Object.keys(DEVICES)) {
     await page.waitForTimeout(200);
     assert.ok(await inView(page.getByRole('img', { name: 'Your avatar' })), 'the avatar stays in view');
     await keep(page, `${device}-hair-scrolled`);
-    await press(page, part(page, 'Ears'), 'Ears, from down the list');
-    assert.ok(await inView(page.locator('#my-avatar-choices legend').first()), 'a part opens at its top');
+    await press(page, part(page, 'Outfit'), 'Outfit, from down the list');
+    assert.ok(await inView(page.locator('#my-avatar-choices legend').first()), 'a long part opens at its top');
+    await press(page, part(page, 'Ears'), 'Ears');
     await press(page, choice(page, 'Studs'), 'Studs');
     await press(page, choice(page, 'Hearing aid'), 'Hearing aid');
     await keep(page, `${device}-ears`);
@@ -201,14 +202,22 @@ for (const device of Object.keys(DEVICES)) {
     } else await press(page, effect('Quick peek'), 'Quick peek');
     assert.equal(await effect('Quick peek').getAttribute('aria-pressed'), 'true');
     // It plays on their own picture, by tap too, and ends by itself.
+    const changes = page.getByRole('group', { name: 'How it changes' });
+    assert.equal(await changes.getByRole('button', { name: 'Fade' }).getAttribute('aria-pressed'), 'true');
     await effect('Quick peek').locator('img[data-shown="true"]').waitFor();
     await effect('Quick peek').locator('img[data-shown="false"]').waitFor({ state: 'attached', timeout: 3000 });
+    const pixels = changes.getByRole('button', { name: 'Pixels', exact: true });
+    if (device === 'phone') await pixels.tap();
+    else await pixels.click();
+    assert.equal(await pixels.getAttribute('aria-pressed'), 'true');
+    await pixels.locator('img[data-settled="true"]').waitFor();
+    await keep(page, `${device}-transitions`);
     await choice(page, 'Pixel').scrollIntoViewIfNeeded();
     await choice(page, 'Pixel').click();
     await page.waitForTimeout(200);
     assert.equal(await choice(page, 'Pixel').getAttribute('aria-pressed'), 'true');
     await keep(page, `${device}-frame-style`);
-    assert.deepEqual((await page.evaluate(() => window.sent)).map(({ hover, frameStyle }) => [hover, frameStyle]), [['peek', undefined], [undefined, 'pixel']]);
+    assert.deepEqual((await page.evaluate(() => window.sent)).map(({ hover, frameStyle }) => [hover, frameStyle]), [['peek', undefined], [undefined, undefined], [undefined, 'pixel']]);
     await page.close();
   });
 }

@@ -9,6 +9,9 @@ import type { FrameKey } from './catalog';
 // 'stay': the avatar until the mouse leaves. 'peek': the avatar for a moment.
 export type HoverEffect = 'off' | 'stay' | 'peek';
 
+// How the picture changes into the avatar, and back
+export type HoverTransition = 'fade' | 'flip' | 'pixels';
+
 export interface Look {
   // null: no avatar made yet, so the default one stands in
   picture: string | null;
@@ -18,6 +21,8 @@ export interface Look {
   shows?: 'photo' | 'avatar';
   // What a mouse resting on the photo does. Missing or unknown: nothing.
   hover?: HoverEffect;
+  // Missing or unknown: a fade
+  hoverTransition?: HoverTransition;
   // How the owner wants the frame drawn. Missing or unknown: to match.
   frameStyle?: 'match' | 'painted' | 'pixel';
 }
@@ -151,6 +156,7 @@ async function load(ids: number[]) {
         known?.frame === next.frame &&
         known?.shows === next.shows &&
         known?.hover === next.hover &&
+        known?.hoverTransition === next.hoverTransition &&
         known?.frameStyle === next.frameStyle
       )
         continue;
@@ -159,6 +165,7 @@ async function load(ids: number[]) {
         frame: next.frame,
         shows: next.shows,
         hover: next.hover,
+        hoverTransition: next.hoverTransition,
         frameStyle: next.frameStyle
       });
       listeners.get(id)?.forEach((listener) => listener());

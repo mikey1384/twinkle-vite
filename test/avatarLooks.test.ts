@@ -146,12 +146,12 @@ test('a held item says whether it is worn, in a trade, or both', () => {
 
 test('a save passes only what it changed, so two saves never undo each other', async () => {
   answer = async (ids) =>
-    Object.fromEntries(ids.map((id) => [id, { picture: 'a', frame: 'iron', shows: 'photo', hover: 'off', frameStyle: 'match' }]));
+    Object.fromEntries(ids.map((id) => [id, { picture: 'a', frame: 'iron', shows: 'photo', hover: 'off', hoverTransition: 'fade', frameStyle: 'match' }]));
   subscribeToLook(9, () => {});
   await wait();
   setLook(9, { shows: 'avatar' });
   setLook(9, { picture: 'b', frame: null });
-  assert.deepEqual(getLook(9), { picture: 'b', frame: null, shows: 'avatar', hover: 'off', frameStyle: 'match' });
+  assert.deepEqual(getLook(9), { picture: 'b', frame: null, shows: 'avatar', hover: 'off', hoverTransition: 'fade', frameStyle: 'match' });
 });
 
 test('an API without the picture settings leaves them missing, which means the photo', async () => {

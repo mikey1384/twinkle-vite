@@ -60,6 +60,23 @@ const circleClass = css`
   isolation: isolate;
 `;
 
+// The frame only ever fades, whatever the picture inside it does. The old one
+// waits a little, so the two together never let the background through.
+const frameClass = css`
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.18s ease 0.14s;
+  &[data-on='true'] {
+    opacity: 1;
+    transition-delay: 0s;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
+`;
+
 export default function ProfilePic({
   activityBadgeShown = true,
   className,
@@ -151,11 +168,15 @@ export default function ProfilePic({
     displayedProfilePicUrl && !hasError && !avatarChosen
       ? `${cloudFrontURL}${displayedProfilePicUrl}`
       : null;
-  const hoverAvatar = useHoverAvatar(
-    photoUrl && !avatarFailed ? look?.hover : 'off',
+  const hoverAvatar = useHoverAvatar({
+    effect: avatarFailed ? 'off' : look?.hover,
+    transition: look?.hoverTransition,
+    photoUrl,
     avatarUrl,
     userId
-  );
+  });
+  const frameArt = frameArtFor(look?.frameStyle, !photoUrl);
+  const hoverFrameArt = frameArtFor(look?.frameStyle, true);
 
   useEffect(() => {
     setHasError(false);
@@ -163,7 +184,7 @@ export default function ProfilePic({
 
   useEffect(() => {
     setAvatarFailed(false);
-  }, [look?.picture]);
+  }, [look?.picture, userId]);
 
   const {
     width: styleWidth,
@@ -215,7 +236,8 @@ export default function ProfilePic({
               display: 'block',
               width: '100%',
               height: '100%',
-              objectFit: 'cover'
+              objectFit: 'cover',
+              ...(hoverAvatar.photoHidden && { opacity: 0 })
             }}
             loading="lazy"
             src={photoUrl || avatarUrl}
@@ -235,13 +257,19 @@ export default function ProfilePic({
           )}
         </div>
         {look?.frame && (
-          <AvatarFrame
-            frame={look.frame}
-            art={frameArtFor(
-              look.frameStyle,
-              !photoUrl || hoverAvatar.shown
+          <>
+            <span
+              className={frameClass}
+              data-on={!hoverAvatar.shown || frameArt === hoverFrameArt}
+            >
+              <AvatarFrame frame={look.frame} art={frameArt} />
+            </span>
+            {hoverAvatar.asked && frameArt !== hoverFrameArt && (
+              <span className={frameClass} data-on={hoverAvatar.shown}>
+                <AvatarFrame frame={look.frame} art={hoverFrameArt} />
+              </span>
             )}
-          />
+          </>
         )}
         {statusTagShown && (
           <StatusTag

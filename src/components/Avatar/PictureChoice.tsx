@@ -5,13 +5,18 @@ import { cloudFrontURL } from '~/constants/defaultValues';
 import { mobileMaxWidth } from '~/constants/css';
 import { isAccountChangedError } from '~/helpers/authTokenIdentity';
 import { useHoverAvatar } from './HoverAvatar';
-import { setLook, useLook, type HoverEffect, type Look } from './looks';
+import { setLook, useLook, type HoverEffect, type HoverTransition, type Look } from './looks';
 
 const DEFAULT_AVATAR_URL = '/img/default-avatar-4.png';
 const HOVER_CHOICES: Array<{ id: HoverEffect; label: string }> = [
   { id: 'off', label: 'Off' },
   { id: 'stay', label: 'Stay' },
   { id: 'peek', label: 'Quick peek' }
+];
+const TRANSITIONS: Array<{ id: HoverTransition; label: string }> = [
+  { id: 'fade', label: 'Fade' },
+  { id: 'flip', label: 'Flip' },
+  { id: 'pixels', label: 'Pixels' }
 ];
 
 // What a member's own profile picture shows everyone: their photo or their
@@ -28,7 +33,10 @@ export default function PictureChoice({
   const { saving, error, save } = useSavePictureSettings(userId);
   // An API without the setting doesn't send it.
   if (!photoUrl || !look?.shows) return null;
-  const { shows, hover } = look;
+  const { shows } = look;
+  const hover = HOVER_CHOICES.find(({ id }) => id === look.hover)?.id || 'off';
+  const hoverTransition =
+    TRANSITIONS.find(({ id }) => id === look.hoverTransition)?.id || 'fade';
   const avatarUrl = look.picture
     ? `${cloudFrontURL}${look.picture}`
     : DEFAULT_AVATAR_URL;
@@ -42,8 +50,9 @@ export default function PictureChoice({
             key={option}
             type="button"
             aria-pressed={shows === option}
-            disabled={saving}
-            onClick={() => shows !== option && save({ shows: option })}
+            // Not really disabled: that would drop the keyboard focus.
+            aria-disabled={saving}
+            onClick={() => !saving && shows !== option && save({ shows: option })}
           >
             <img alt="" src={option === 'photo' ? photoUrl : avatarUrl} />
             {option === 'photo' ? 'My photo' : 'My avatar'}
@@ -58,8 +67,9 @@ export default function PictureChoice({
               <HoverButton
                 key={id}
                 effect={id}
+                transition={hoverTransition}
                 label={label}
-                chosen={(hover || 'off') === id}
+                chosen={hover === id}
                 photoUrl={photoUrl}
                 avatarUrl={avatarUrl}
                 onChoose={() => hover !== id && save({ hover: id })}
@@ -67,6 +77,26 @@ export default function PictureChoice({
               />
             ))}
           </fieldset>
+          {hover !== 'off' && (
+            <fieldset>
+              <legend>How it changes</legend>
+              {TRANSITIONS.map(({ id, label }) => (
+                <HoverButton
+                  key={id}
+                  effect={hover}
+                  transition={id}
+                  label={label}
+                  chosen={hoverTransition === id}
+                  photoUrl={photoUrl}
+                  avatarUrl={avatarUrl}
+                  onChoose={() =>
+                    hoverTransition !== id && save({ hoverTransition: id })
+                  }
+                  disabled={saving}
+                />
+              ))}
+            </fieldset>
+          )}
           <small>
             Try each one here. Others see it only with a mouse: phones and
             tablets always show your photo.
@@ -82,6 +112,7 @@ export default function PictureChoice({
 // where there is none.
 function HoverButton({
   effect,
+  transition,
   label,
   chosen,
   photoUrl,
@@ -90,6 +121,7 @@ function HoverButton({
   onChoose
 }: {
   effect: HoverEffect;
+  transition?: HoverTransition;
   label: string;
   chosen: boolean;
   photoUrl: string;
@@ -97,14 +129,19 @@ function HoverButton({
   disabled: boolean;
   onChoose: () => void;
 }) {
-  const hoverAvatar = useHoverAvatar(effect, avatarUrl);
+  const hoverAvatar = useHoverAvatar({
+    effect,
+    transition,
+    photoUrl,
+    avatarUrl
+  });
   const usedMouse = useRef(false);
   // On a phone nothing else says the member moved on to another choice.
   const { stop } = hoverAvatar;
   useEffect(() => {
-    if (!chosen) stop();
+    if (!chosen && !disabled && !usedMouse.current) stop();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [chosen]);
+  }, [chosen, disabled]);
   return (
     <button
       type="button"
@@ -131,7 +168,11 @@ function HoverButton({
       onBlur={hoverAvatar.stop}
     >
       <span className="sample">
-        <img alt="" src={photoUrl} />
+        <img
+          alt=""
+          src={photoUrl}
+          style={hoverAvatar.photoHidden ? { opacity: 0 } : undefined}
+        />
         {hoverAvatar.picture()}
       </span>
       {label}
@@ -147,7 +188,9 @@ export function useSavePictureSettings(userId: number) {
   const [error, setError] = useState('');
   return { saving, error, save };
 
-  async function save(change: Pick<Look, 'shows' | 'hover' | 'frameStyle'>) {
+  async function save(
+    change: Pick<Look, 'shows' | 'hover' | 'hoverTransition' | 'frameStyle'>
+  ) {
     setSaving(true);
     setError('');
     try {
@@ -232,7 +275,7 @@ export const choiceClass = css`
     color: #475569;
   }
   fieldset button > img,
-  .sample img {
+  .sample > img:first-child {
     width: 5.6rem;
     height: 5.6rem;
     border-radius: 50%;

@@ -56,18 +56,20 @@ export default function avatarRequestHelpers({
       userId,
       shows,
       hover,
+      hoverTransition,
       frameStyle
     }: {
       userId: number;
       shows?: 'photo' | 'avatar';
       hover?: 'off' | 'stay' | 'peek';
+      hoverTransition?: 'fade' | 'flip' | 'pixels';
       frameStyle?: 'match' | 'painted' | 'pixel';
     }) {
       try {
         const binding = bindRequestToRequiredAccount(auth, userId);
         const { data } = await request.put(
           `${URL}/user/avatar/shown`,
-          { shows, hover, frameStyle },
+          { shows, hover, hoverTransition, frameStyle },
           binding.config
         );
         binding.assertStillBound();

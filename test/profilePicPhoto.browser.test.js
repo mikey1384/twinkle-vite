@@ -146,6 +146,41 @@ test('a quick peek ends by itself, plays again on the next visit, and a passing 
   await page.close();
 });
 
+test('every transition ends clean, also when turned back halfway or with less motion', async () => {
+  for (const reducedMotion of ['no-preference', 'reduce'])
+    for (const hoverTransition of ['fade', 'flip', 'pixels', 'melt', undefined]) {
+      const name = `${hoverTransition} ${reducedMotion}`;
+      const page = await open(
+        { picture: AVATAR, frame: 'platinum', shows: 'photo', hover: 'stay', hoverTransition, frameStyle: 'match' },
+        { profilePicUrl: PHOTO }
+      );
+      await page.emulateMedia({ reducedMotion });
+      const photo = page.locator('img[alt="Thumbnail"]');
+      const { x, y, width } = await photo.boundingBox();
+      const on = () => page.mouse.move(x + width / 2, y + width / 2);
+      const off = () => page.mouse.move(700, 500);
+      const frames = () =>
+        page.locator('span[data-on]').evaluateAll((all) => all.map((frame) => getComputedStyle(frame).opacity));
+      for (let turn = 0; turn < 4; turn++) {
+        await on();
+        await page.waitForTimeout(270);
+        await off();
+        await page.waitForTimeout(60);
+      }
+      await page.waitForTimeout(700);
+      assert.equal(await page.locator('[data-shown="true"], canvas').count(), 0, `${name}: back to the photo`);
+      assert.deepEqual(await frames(), ['1', '0'], `${name}: the photo's frame`);
+      await on();
+      await page.locator('[data-shown="true"]').waitFor();
+      if (hoverTransition === 'pixels')
+        assert.equal(await page.locator('canvas').count(), reducedMotion === 'reduce' ? 0 : 1, name);
+      await page.waitForTimeout(700);
+      assert.equal(await page.locator('canvas').count(), 0, `${name}: nothing left running`);
+      assert.deepEqual(await frames(), ['0', '1'], `${name}: the avatar's frame`);
+      await page.close();
+    }
+});
+
 test('an effect this page doesn’t know, or a missing one, does nothing', async () => {
   for (const hover of [undefined, 'off', 'spin', true]) {
     const page = await open(
