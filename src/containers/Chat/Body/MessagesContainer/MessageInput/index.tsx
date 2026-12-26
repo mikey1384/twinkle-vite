@@ -170,13 +170,10 @@ export default function MessageInput({
   onChessButtonClick,
   onOmokButtonClick,
   onWordleButtonClick,
-  onHeightChange,
-  onReplyTargetHeightChange,
   onMessageSubmit,
   onScrollToBottom,
   onSelectVideoButtonClick,
   onSetTransactionModalShown,
-  onSetTextAreaHeight,
   chessTarget,
   replyTarget,
   recipientId,
@@ -187,8 +184,7 @@ export default function MessageInput({
   legacyTopicObj,
   onRegisterSetText = () => null,
   onRegisterAiUsagePolicyUpdate = () => null,
-  onRegisterAiMessageSaveError = () => null,
-  onAiUsagePolicyHeightChange = () => null
+  onRegisterAiMessageSaveError = () => null
 }: {
   currentTransactionId: number;
   selectedChannelId: number;
@@ -215,12 +211,9 @@ export default function MessageInput({
   onChessButtonClick: () => any;
   onOmokButtonClick: () => any;
   onWordleButtonClick: () => any;
-  onHeightChange: (v: number) => any;
-  onReplyTargetHeightChange: (height: number) => void;
   onMessageSubmit: (v: any) => any;
   onScrollToBottom: () => any;
   onSelectVideoButtonClick: () => any;
-  onSetTextAreaHeight: (v: number) => any;
   onSetTransactionModalShown: (v: boolean) => any;
   chessTarget: any;
   replyTarget: any;
@@ -247,7 +240,6 @@ export default function MessageInput({
         }) => void)
       | null
   ) => void;
-  onAiUsagePolicyHeightChange?: (height: number) => void;
 }) {
   const AI_FEATURES_DISABLED = useViewContext(
     (v) => v.state.aiFeaturesDisabled
@@ -501,11 +493,6 @@ export default function MessageInput({
   const [aiUsagePolicyLoadFailed, setAiUsagePolicyLoadFailed] = useState(false);
   const [aiUsageResetLoading, setAiUsageResetLoading] = useState(false);
   const aiUsagePolicyRef = useRef<AiUsagePolicy | null>(null);
-  // The suggestion row sits with the AI Energy card and is measured with it,
-  // so the message list leaves room for both.
-  const agentSuggestionsRowRef = useRef<HTMLDivElement>(null);
-  const aiUsagePolicyCardRef = useRef<HTMLDivElement | null>(null);
-  const aiUsagePolicyHeightRef = useRef(0);
   const isAIChannelRef = useRef(false);
   const showEnergyRef = useRef(showEnergy);
   const isMountedRef = useRef(true);
@@ -578,14 +565,6 @@ export default function MessageInput({
   }, [textForThisChannel]);
 
   useEffect(() => {
-    const inputHeight = innerRef.current?.clientHeight;
-    if (!loading) {
-      onHeightChange(inputHeight);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [innerRef, loading]);
-
-  useEffect(() => {
     if (!deviceIsMobileOS) {
       innerRef.current?.focus();
     }
@@ -611,56 +590,6 @@ export default function MessageInput({
     applyConfirmedAiUsagePolicy(globalAiUsagePolicy);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [globalAiUsagePolicy, showEnergy]);
-
-  useEffect(() => {
-    let animationFrame: number | null = null;
-    const reportHeight = () => {
-      animationFrame = null;
-      reportAiUsagePolicyHeight();
-    };
-    const scheduleHeightReport = () => {
-      if (typeof requestAnimationFrame === 'function') {
-        if (animationFrame !== null) {
-          cancelAnimationFrame(animationFrame);
-        }
-        animationFrame = requestAnimationFrame(reportHeight);
-        return;
-      }
-      reportHeight();
-    };
-
-    scheduleHeightReport();
-
-    const policyCard = aiUsagePolicyCardRef.current;
-    let observer: ResizeObserver | null = null;
-    const suggestionsRow = agentSuggestionsRowRef.current;
-    if (
-      (policyCard || suggestionsRow) &&
-      typeof ResizeObserver !== 'undefined'
-    ) {
-      observer = new ResizeObserver(scheduleHeightReport);
-      if (policyCard) observer.observe(policyCard);
-      if (suggestionsRow) observer.observe(suggestionsRow);
-    }
-
-    return () => {
-      if (
-        animationFrame !== null &&
-        typeof cancelAnimationFrame === 'function'
-      ) {
-        cancelAnimationFrame(animationFrame);
-      }
-      observer?.disconnect();
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [
-    aiUsagePolicy,
-    aiUsagePolicyLoadFailed,
-    aiUsagePolicyLoading,
-    aiUsageResetLoading,
-    showEnergy,
-    isAIChannel
-  ]);
 
   const messageLengthError = useMemo(
     () => getChatMessageLengthError(inputText),
@@ -758,7 +687,6 @@ export default function MessageInput({
           ) {
             if (textRef.current === messageText) {
               handleSetText('');
-              onSetTextAreaHeight(0);
             }
           } else {
             const draftKey =
@@ -877,7 +805,6 @@ export default function MessageInput({
         ) {
           handleSetText('');
           clearTimeout(timerRef2.current);
-          onSetTextAreaHeight(0);
         }
         onEnterComment({
           contentType: 'chat',
@@ -964,7 +891,6 @@ export default function MessageInput({
       loading,
       onEnterComment,
       onMessageSubmit,
-      onSetTextAreaHeight,
       socketConnected,
       inputText,
       // Enter right after picking who answers must send with that pick
@@ -1205,7 +1131,6 @@ export default function MessageInput({
         });
         if (textRef.current.trim() === pending.text) {
           handleSetText('');
-          onSetTextAreaHeight(0);
         }
       } else {
         setAskSendState((prev) => ({
@@ -1240,7 +1165,6 @@ export default function MessageInput({
       ) : replyTarget ? (
         <TargetMessagePreview
           replyTarget={replyTarget}
-          onHeightChange={onReplyTargetHeightChange}
           onClose={() =>
             onSetReplyTarget({
               channelId: selectedChannelId,
@@ -1398,31 +1322,29 @@ export default function MessageInput({
           </span>
         </div>
       )}
-      <div ref={agentSuggestionsRowRef}>
-        {suggestionsShown ? (
-          <div
-            style={textIsEmpty ? undefined : { visibility: 'hidden' }}
-            aria-hidden={textIsEmpty ? undefined : true}
-          >
-            <AgentSuggestions
-              ideas={
-                replyIdeas?.length
-                  ? replyIdeas
-                  : chatIsQuiet && !isCrewChannel
-                    ? starterIdeas
-                    : []
-              }
-              onPick={(idea) =>
-                handleSendMsg(
-                  isCrewChannel && latestReplyAssistant
-                    ? `@${latestReplyAssistant} ${idea}`
-                    : idea
-                )
-              }
-            />
-          </div>
-        ) : null}
-      </div>
+      {suggestionsShown ? (
+        <div
+          style={textIsEmpty ? undefined : { visibility: 'hidden' }}
+          aria-hidden={textIsEmpty ? undefined : true}
+        >
+          <AgentSuggestions
+            ideas={
+              replyIdeas?.length
+                ? replyIdeas
+                : chatIsQuiet && !isCrewChannel
+                  ? starterIdeas
+                  : []
+            }
+            onPick={(idea) =>
+              handleSendMsg(
+                isCrewChannel && latestReplyAssistant
+                  ? `@${latestReplyAssistant} ${idea}`
+                  : idea
+              )
+            }
+          />
+        </div>
+      ) : null}
       <div className={composerRowContainerClass}>
         <div
           className={composerRowClass}
@@ -1485,7 +1407,6 @@ export default function MessageInput({
           loading={loading}
           maxRows={isNarrowViewport ? 4 : 20}
           onSendMsg={handleSendMsg}
-          onHeightChange={onHeightChange}
           onSetText={handleSetText}
           lengthError={messageLengthError}
           lengthNotice={messageLengthError || overrideLengthError}
@@ -1627,12 +1548,6 @@ export default function MessageInput({
           onEmbed={(text: string) => {
             setUploadModalShown(false);
             handleSetText(text);
-            setTimeout(() => {
-              onHeightChange(innerRef.current?.clientHeight);
-            }, 0);
-            setTimeout(() => {
-              onHeightChange(innerRef.current?.clientHeight);
-            }, 10);
           }}
           onScrollToBottom={onScrollToBottom}
           onAiUsagePolicyUpdate={applyConfirmedAiUsagePolicy}
@@ -1640,7 +1555,6 @@ export default function MessageInput({
           onTextMessageSubmit={handleUploadModalTextMessageSubmit}
           onUpload={() => {
             handleSetText('');
-            onSetTextAreaHeight(0);
             setUploadModalShown(false);
           }}
           replyTarget={replyTarget}
@@ -1741,7 +1655,7 @@ export default function MessageInput({
     if (!aiUsagePolicy) {
       if (!aiUsagePolicyLoadFailed) return null;
       return (
-        <div ref={aiUsagePolicyCardRef} className={aiUsagePolicyRetryCls}>
+        <div className={aiUsagePolicyRetryCls}>
           <div className={aiUsagePolicyRetryTextCls}>
             <b>AI Energy did not load.</b>
             {isAIChannel && <span>Try again before sending a message.</span>}
@@ -1783,7 +1697,6 @@ export default function MessageInput({
     return (
       <AiEnergyCard
         variant="inline"
-        cardRef={aiUsagePolicyCardRef}
         className={css`
           margin: 0 0 0.7rem;
           @media (max-width: ${mobileMaxWidth}) {
@@ -1976,9 +1889,6 @@ export default function MessageInput({
           targetKey: originSubchannelId,
           text: draftText
         });
-        setTimeout(() => {
-          onHeightChange(innerRef.current?.clientHeight);
-        }, 0);
       },
       onFallbackAlert: ({ title, content }) => {
         setAlertModalTitle(title);
@@ -2005,33 +1915,6 @@ export default function MessageInput({
 
   async function handleUploadModalTextMessageSubmit(params: any) {
     return onMessageSubmit(params);
-  }
-
-  function reportAiUsagePolicyHeight() {
-    const policyCard = aiUsagePolicyCardRef.current;
-    let height = 0;
-    if (showEnergy && policyCard) {
-      const { marginBottom, marginTop } = window.getComputedStyle(policyCard);
-      height = Math.ceil(
-        policyCard.getBoundingClientRect().height +
-          getPixelValue(marginTop) +
-          getPixelValue(marginBottom)
-      );
-    }
-    if (isAIChannel && agentSuggestionsRowRef.current) {
-      height += Math.ceil(
-        agentSuggestionsRowRef.current.getBoundingClientRect().height
-      );
-    }
-    if (height !== aiUsagePolicyHeightRef.current) {
-      aiUsagePolicyHeightRef.current = height;
-      onAiUsagePolicyHeightChange(height);
-    }
-  }
-
-  function getPixelValue(value: string) {
-    const parsedValue = parseFloat(value);
-    return Number.isFinite(parsedValue) ? parsedValue : 0;
   }
 
   function handleSetText(newText: string) {

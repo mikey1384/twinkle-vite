@@ -34,7 +34,7 @@ function createInput({ mobile = false, overLimit = false, runEffects = false, ..
     isBanned: false, isRestrictedChannel: false, topicPostingNotice: '',
     isOwnerPostingOnly: false, isOwner: false,
     isMain: true, loading: false,
-    onSendMsg: () => { calls.sends++; }, onHeightChange: () => {},
+    onSendMsg: () => { calls.sends++; },
     onSetText: text => calls.text.push(text),
     // the parent owns the length rule and passes its message down
     lengthError: overLimit ? 'Keep it shorter' : null, ...overrides

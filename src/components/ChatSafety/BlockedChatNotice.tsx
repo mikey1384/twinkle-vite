@@ -1,4 +1,4 @@
-import React, { useLayoutEffect, useRef, useState } from 'react';
+import React, { useState } from 'react';
 import { css } from '@emotion/css';
 import Icon from '~/components/Icon';
 import BlockUserModal from './BlockUserModal';
@@ -6,40 +6,14 @@ import BlockUserModal from './BlockUserModal';
 // Replaces the message box in a direct chat with someone you blocked. The
 // server refuses messages both ways, so an input here could only fail.
 export default function BlockedChatNotice({
-  user,
-  onHeightChange
+  user
 }: {
   user: { id: number; username: string };
-  // The chat sizes its message list around the composer's reported height.
-  onHeightChange?: (height: number) => void;
 }) {
   const [unblockModalShown, setUnblockModalShown] = useState(false);
-  const rootRef = useRef<HTMLDivElement>(null);
-  const onHeightChangeRef = useRef(onHeightChange);
-  onHeightChangeRef.current = onHeightChange;
-
-  useLayoutEffect(() => {
-    const root = rootRef.current;
-    if (!root || !onHeightChangeRef.current) return;
-    function report() {
-      if (!root) return;
-      const composer = root.parentElement;
-      const style = composer ? getComputedStyle(composer) : null;
-      const chrome = style
-        ? parseFloat(style.paddingTop) +
-          parseFloat(style.paddingBottom) +
-          parseFloat(style.borderTopWidth)
-        : 0;
-      onHeightChangeRef.current?.(Math.ceil(root.offsetHeight + chrome));
-    }
-    report();
-    const observer = new ResizeObserver(report);
-    observer.observe(root);
-    return () => observer.disconnect();
-  }, []);
 
   return (
-    <div ref={rootRef} role="status" className={noticeClass}>
+    <div role="status" className={noticeClass}>
       <div className={textClass}>
         <Icon icon="ban" />
         <span>

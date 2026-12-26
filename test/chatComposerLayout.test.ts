@@ -200,15 +200,3 @@ test('stacked composer CSS is mobile-only, gradient-free, preserves reduced-moti
   assert.match(messageInput, /window\.matchMedia\(`\(max-width: \$\{mobileMaxWidth\}\)`\)/);
   assert.match(messageInput, /maxRows=\{isNarrowViewport \? 4 : 20\}/);
 });
-
-test('mobile conversation panel coordinates composer height via flex column', () => {
-  const body = readSource('src/containers/Chat/Body/index.tsx');
-  const content = readSource(
-    'src/containers/Chat/Body/MessagesContainer/Content.tsx'
-  );
-  const containers = readSource('src/containers/Chat/containers.ts');
-
-  assert.match(body, /display: flex; flex-direction: column;/);
-  assert.match(content, /flex: 1 1 0;\s*min-height: 0;\s*height: auto !important;/);
-  assert.match(containers, /flex: 0 0 auto;/);
-});

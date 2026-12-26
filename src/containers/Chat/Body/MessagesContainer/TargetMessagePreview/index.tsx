@@ -1,13 +1,11 @@
-import React, { useLayoutEffect, useRef } from 'react';
+import React from 'react';
 import TargetMessage from './TargetMessage';
 
 export default function TargetMessagePreview({
   onClose,
-  onHeightChange,
   replyTarget
 }: {
   onClose: () => void;
-  onHeightChange?: (height: number) => void;
   replyTarget: {
     [key: string]: any;
     userId: number;
@@ -23,26 +21,8 @@ export default function TargetMessagePreview({
     };
   };
 }) {
-  const previewRef = useRef<HTMLDivElement>(null);
-
-  useLayoutEffect(() => {
-    const preview = previewRef.current;
-    if (!preview || !onHeightChange) return;
-    const reportHeight = () => onHeightChange(preview.getBoundingClientRect().height);
-    reportHeight();
-    const observer = typeof ResizeObserver === 'undefined'
-      ? null
-      : new ResizeObserver(reportHeight);
-    observer?.observe(preview);
-    return () => {
-      observer?.disconnect();
-      onHeightChange(0);
-    };
-  }, [onHeightChange]);
-
   return (
     <div
-      ref={previewRef}
       style={{
         width: '100%',
         position: 'relative',

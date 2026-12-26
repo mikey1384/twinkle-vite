@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef } from 'react';
+import React, { useEffect, useMemo } from 'react';
 import Textarea from '~/components/Texts/Textarea';
 import { addEmoji, stringIsEmpty } from '~/helpers/stringHelpers';
 import { isMobile } from '~/helpers';
@@ -58,7 +58,6 @@ export default function InputArea({
   isMain,
   maxRows = 20,
   onSendMsg,
-  onHeightChange,
   onSetText,
   lengthError = null,
   lengthNotice = lengthError
@@ -81,60 +80,12 @@ export default function InputArea({
   loading: boolean;
   maxRows?: number;
   onSendMsg: () => any;
-  onHeightChange: (v: number) => any;
   onSetText: (v: string) => any;
   lengthError?: string | null;
   // What the inline error shows; may also cover text sent from outside the box.
   lengthNotice?: string | null;
 }) {
-  const lastHeightRef = useRef(0);
-  const onHeightChangeRef = useRef(onHeightChange);
-  const noticeRef = useRef<HTMLParagraphElement>(null);
   const noticeShown = !!topicPostingNotice && !isMain;
-
-  // Keep callback ref up to date without triggering effect re-runs
-  useEffect(() => {
-    onHeightChangeRef.current = onHeightChange;
-  }, [onHeightChange]);
-
-  useEffect(() => {
-    const el = innerRef.current;
-    if (!el) return;
-
-    let ro: ResizeObserver | null = null;
-
-    if (typeof ResizeObserver !== 'undefined') {
-      ro = new ResizeObserver((entries) => {
-        const entry = entries[entries.length - 1];
-        const newHeight = Math.round(entry.contentRect.height);
-        if (newHeight !== lastHeightRef.current) {
-          lastHeightRef.current = newHeight;
-          // hidden behind the topic notice: the notice reports its own height
-          if (newHeight) onHeightChangeRef.current(el.clientHeight);
-        }
-      });
-      ro.observe(el);
-    }
-
-    onHeightChangeRef.current(el.clientHeight);
-
-    return () => {
-      ro?.disconnect();
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  // While the topic notice replaces the box, the composer is sized by it.
-  useEffect(() => {
-    const el = noticeRef.current;
-    if (!noticeShown || !el) return;
-    const report = () => onHeightChangeRef.current(el.clientHeight);
-    report();
-    const ro =
-      typeof ResizeObserver !== 'undefined' ? new ResizeObserver(report) : null;
-    ro?.observe(el);
-    return () => ro?.disconnect();
-  }, [noticeShown]);
 
   // The parent owns the length rule (characters and UTF-8 bytes) so the
   // send button, Enter and the inline message agree.
@@ -209,13 +160,13 @@ export default function InputArea({
         }}
       />
       {noticeShown && (
-        <p ref={noticeRef} role="status" className={topicNoticeClass}>
+        <p role="status" className={topicNoticeClass}>
           {topicPostingNotice}
         </p>
       )}
       {lengthNotice && (
-        // Above the box, over the message list: the composer's height is a
-        // fixed budget in MessagesContainer, so a row below would be clipped.
+        // Above the box, over the message list, so typing past the limit does
+        // not resize the conversation.
         <div id="chat-message-length-error" role="alert" className={lengthErrorClass}>
           {lengthNotice}
         </div>

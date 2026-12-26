@@ -247,7 +247,7 @@ test('Chat MessageInput removes WandDraftPreview while Subjects/Comments keep it
   );
   assert.match(messageInput, /onWandButtonClick=\{handleOpenWandModal\}/);
   // Canonical send handler keeps fresh reply/topic/tab closures even when inputText is unchanged.
-  assert.match(messageInput, /onMessageSubmit,\s*onSetTextAreaHeight/);
+  assert.match(messageInput, /onMessageSubmit,\s*socketConnected/);
   assert.match(messageInput, /selectedTab,\s*subchannelId,\s*topicId/);
   // Unmount, tab/topic, immutable origin snapshot, subchannel switch, and debounce-timer safety.
   assert.match(messageInput, /if \(!isMountedRef\.current \|\| isAIChannelRef\.current\) return false;/);

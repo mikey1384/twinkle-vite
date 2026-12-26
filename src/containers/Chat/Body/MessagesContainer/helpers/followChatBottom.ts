@@ -42,6 +42,7 @@ export function createChatFollower(
   let following = true;
   let live = true;
   let last = measure();
+  let listTop = list.getBoundingClientRect().top;
   let shrankAt = -Infinity;
   let gestureAt = -Infinity;
   // The reader's own scrolling towards the newest line.
@@ -233,7 +234,23 @@ export function createChatFollower(
     if (settlePending) settle();
   }
 
+  // When the message bar changes height, Safari's anchoring sometimes leaves a
+  // reader's rows to move with it. Put them back. Phones keep what they had.
+  function holdRows() {
+    const { top } = list.getBoundingClientRect();
+    const onlyBottomMoved = Math.abs(top - listTop) < 1;
+    listTop = top;
+    const shrunkBy = last.clientHeight - list.clientHeight;
+    if (following || !shrunkBy || !onlyBottomMoved) return;
+    if (!last.clientHeight || !list.clientHeight) return;
+    // Already anchored, or the reader is scrolling.
+    if (list.scrollTop !== last.top) return;
+    if (window.innerWidth <= 900) return;
+    list.scrollTop -= shrunkBy;
+  }
+
   function handleResize() {
+    holdRows();
     track();
     settle();
   }

@@ -11,7 +11,6 @@ import useBlockedUsers from '~/helpers/hooks/useBlockedUsers';
 export default function Content({
   catchUpStatusShown,
   catchUpTerminalError,
-  containerHeight,
   subchannel,
   channelHeaderProps,
   displayedMessagesProps,
@@ -21,7 +20,6 @@ export default function Content({
 }: {
   catchUpStatusShown: boolean;
   catchUpTerminalError: boolean;
-  containerHeight: string;
   subchannel: any;
   channelHeaderProps: ComponentProps<typeof ChannelHeader>;
   displayedMessagesProps: ComponentProps<typeof DisplayedMessages>;
@@ -57,15 +55,11 @@ export default function Content({
           display: flex;
           flex-direction: column;
           width: 100%;
-          height: 100%;
+          /* What the composer and a call screen leave of the panel. */
+          flex: 1 1 0;
+          min-height: 0;
           position: relative;
-          @media (max-width: 900px) {
-            flex: 1 1 0;
-            min-height: 0;
-            height: auto !important;
-          }
         `}
-        style={{ height: containerHeight }}
       >
         {headerAndMessages}
       </div>
@@ -141,10 +135,7 @@ export default function Content({
           </div>
         )}
         {blockedPartner ? (
-          <BlockedChatNotice
-            user={blockedPartner}
-            onHeightChange={messageInputProps.onHeightChange}
-          />
+          <BlockedChatNotice user={blockedPartner} />
         ) : (
           <PinAwareMessageInput key={messageInputKey} {...messageInputProps} />
         )}

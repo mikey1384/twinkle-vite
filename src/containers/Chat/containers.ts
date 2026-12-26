@@ -76,13 +76,13 @@ export const chatHeaderClass = css`
 `;
 
 export const chatComposerClass = css`
+  flex: 0 0 auto;
   padding: 1rem;
   background: var(--chat-side-bg, #f8fafc);
   border-top: 1px solid var(--chat-panel-border, #e2e8f0);
   border-radius: 0 0 var(--chat-panel-radius, 14px)
     var(--chat-panel-radius, 14px);
   @media (max-width: 900px) {
-    flex: 0 0 auto;
     padding: 0.8rem 1rem;
   }
   @media (max-width: ${mobileMaxWidth}) and (max-height: 500px) {

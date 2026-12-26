@@ -63,15 +63,13 @@ export default function Body({
           width: ${isTradeSection ? '82vw' : isUsingCollectSection ? '62vw' : '66vw'};
           padding: 0;
           position: relative;
+          ${!isUsingCollectSection
+            ? 'display: flex; flex-direction: column;'
+            : ''}
           @media (min-width: 768px) {
             flex: 1 1 0;
             min-width: 0;
             width: auto;
-          }
-          @media (max-width: 900px) {
-            ${!isUsingCollectSection
-              ? 'display: flex; flex-direction: column;'
-              : ''}
           }
           @media (max-width: ${mobileMaxWidth}) {
             width: 100vw;
