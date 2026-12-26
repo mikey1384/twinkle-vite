@@ -211,24 +211,32 @@ test('the Forge reports a chosen stamp, what it lacks, and a press nobody answer
   reports();
   const forge = mountForge(forgeState('ready'));
   forge.render();
-  assert.deepEqual(reports(), [], 'nothing without a choice');
+  assert.deepEqual(reports(), [['opened']], 'nothing more without a choice');
   forge.picker().onChange('sat-math:easy');
   forge.render();
   assert.deepEqual(reports(), [['stamp_set']]);
-  forge.at.lose = { status: 409 };
+  for (const answered of [{ status: 409, code: 'INSUFFICIENT_MATERIALS' }, { status: 500 }]) {
+    forge.at.lose = answered;
   await forge.press(/with Easy Stamp/);
-  assert.equal(reports().some(([step]) => step === 'no_answer'), false, 'the server counted this one');
-  forge.at.lose = { isTransportError: true };
-  await forge.press(/with Easy Stamp/);
-  assert.ok(reports().some(([step, kind]) => step === 'no_answer' && kind === 'stamp'));
-  resetPendingGrantRequestsForTest();
+    assert.equal(reports().some(([step]) => step === 'no_answer'), false, 'the server counted this one');
+    resetPendingGrantRequestsForTest();
+    forge.picker().onChange('sat-math:easy');
+  }
+  // As AppContext's handleError sends a lost connection, and a gateway's answer.
+  for (const lost of [{ status: 500, isTransportError: true }, { status: 503 }]) {
+    forge.at.lose = lost;
+    await forge.press(/with Easy Stamp/);
+    assert.ok(reports().some(([step, kind]) => step === 'no_answer' && kind === 'stamp'));
+    resetPendingGrantRequestsForTest();
+    forge.picker().onChange('sat-math:easy');
+  }
 
   const short = mountForge(forgeState('ready', { cores: 0 }));
   short.picker().onChange('sat-math:easy');
   short.render();
-  assert.deepEqual(reports(), [['blocked', 'materials', { boss_lexicon_core: 1 }]]);
+  assert.deepEqual(reports(), [['opened'], ['blocked', 'materials', { boss_lexicon_core: 1 }]]);
   mountForge({ ...forgeState('ready'), recipes: [], directorStamps: undefined }).render();
-  assert.deepEqual(reports(), [['blocked', 'no_recipe'], ['blocked', 'stamps_hidden']]);
+  assert.deepEqual(reports(), [['opened'], ['blocked', 'no_recipe'], ['blocked', 'stamps_hidden']]);
 });
 
 test('looks are closed codes, sent once; a broken beacon never reaches the member', () => {

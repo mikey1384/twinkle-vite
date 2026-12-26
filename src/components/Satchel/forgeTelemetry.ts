@@ -42,8 +42,11 @@ export function reportNothingToForge(reason: 'no_recipe' | 'stamps_hidden') {
   reportFeatureHealth({ feature: 'forge', outcome: 'blocked', detail: reason, attemptKey: today() });
 }
 
-// Only a press the server never answered. It counts the rest itself.
+// Only a press the server never answered. It counts the rest itself. A lost
+// connection reads as status 500 here, and a gateway's own 502-504 has no code.
 export function reportForgeNoAnswer(error: any, kind: 'stamp' | 'card' | 'craft') {
-  if (Number(error?.status ?? error?.response?.status) > 0) return;
+  const status = Number(error?.status);
+  const gateway = status >= 502 && status <= 504 && !error?.code;
+  if (status > 0 && !error?.isTransportError && !gateway) return;
   reportFeatureHealth({ feature: 'forge', outcome: 'no_answer', detail: kind });
 }

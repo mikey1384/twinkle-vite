@@ -33,6 +33,7 @@ import DirectorStampPicker from './DirectorStampPicker';
 import { addStampCost, getStampState, parseStamp } from './directorStamps';
 import {
   reportForgeNoAnswer,
+  reportForgeOpened,
   reportNothingToForge,
   reportStampSet
 } from './forgeTelemetry';
@@ -254,8 +255,11 @@ export default function ForgeBench({
     if (chosenStamp && !pickedStampReady) setChosenStamp('');
   }, [chosenStamp, pickedStampReady]);
 
+  // The bench is on screen only while it is mounted.
+  useEffect(() => reportForgeOpened(), []);
+
   const noRecipe = !blackCardRecipes.length;
-  const stampsHidden = !directorStamps?.directors.length;
+  const stampsHidden = !directorStamps?.directors?.length;
   useEffect(() => {
     if (noRecipe) reportNothingToForge('no_recipe');
     if (stampsHidden) reportNothingToForge('stamps_hidden');
@@ -267,7 +271,7 @@ export default function ForgeBench({
       reportStampSet(craftable, selectedRecipe.slug, ingredients);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [chosenStamp, pickedStampReady, selectedRecipe?.slug, craftable]);
+  }, [chosenStamp, pickedStampReady, selectedRecipe?.slug, craftable, Boolean(pendingCraft)]);
 
   const qualityKey = String(
     selectedRecipe?.outputConfig?.quality || 'common'
