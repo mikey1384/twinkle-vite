@@ -468,7 +468,9 @@ const choiceClass = css`
   cursor: pointer;
   touch-action: manipulation;
   > span { font-size: 25px; line-height: 1; }
-  &:hover, &:focus-visible { background: #eef2f7; }
+  /* A phone keeps the hover on the last thing tapped, as if it were chosen. */
+  &:active, &:focus-visible { background: #eef2f7; }
+  @media (hover: hover) and (pointer: fine) { &:hover { background: #eef2f7; } }
   &:focus-visible { outline: 2px solid #334155; outline-offset: -2px; }
 `;
 const lockedClass = css`img { filter: grayscale(1); opacity: 0.45; }`;
@@ -488,6 +490,7 @@ const noticeClass = css`
 `;
 const emptyNoticeClass = css`&& { padding: 0; border: 0; }`;
 const linkClass = css`
+  min-height: 44px;
   border: 0;
   padding: 10px 4px;
   background: none;
@@ -510,7 +513,7 @@ const primaryClass = css`
   font-size: calc(14 * var(--px));
   font-weight: 600;
   cursor: pointer;
-  &:hover { background: #1e293b; }
+  @media (hover: hover) and (pointer: fine) { &:hover { background: #1e293b; } }
   &:disabled { opacity: 0.45; cursor: default; }
 `;
 const craftHeaderClass = css`

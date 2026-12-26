@@ -4,7 +4,8 @@ import Icon from '~/components/Icon';
 import Loading from '~/components/Loading';
 import { isMobile } from '~/helpers';
 import { importWithRecovery } from '~/helpers/lazyImportHelpers';
-import { caretOf, insertAtCaret, loadEmojiFont } from '~/helpers/emojiField';
+import { caretOf, deleteAtCaret, insertAtCaret, loadEmojiFont } from '~/helpers/emojiField';
+import EmojiDock, { rememberKeyboardHeight } from './EmojiDock';
 import EmojiPopover from './EmojiPopover';
 
 const EmojiPanel = lazy(() => importWithRecovery(() => import('./EmojiPanel')));
@@ -38,6 +39,12 @@ export default function EmojiButton({
   useEffect(() => { if (disabled) setOpen(false); }, [disabled]);
 
   if (disabled) return null;
+  const panel = (
+    <Suspense fallback={<Loading style={{ height: 264 }} />}>
+      <EmojiPanel mode={standardOnly ? 'standard' : 'all'} onPick={handlePick} />
+    </Suspense>
+  );
+  const typeInstead = open && deviceIsMobile;
   return (
     <>
       <button
@@ -45,23 +52,25 @@ export default function EmojiButton({
         type="button"
         className={buttonClass}
         style={standardOnly ? { top: 0, bottom: 0, margin: 'auto 0' } : undefined}
-        aria-label="Add an emoji"
-        title="Add an emoji"
+        aria-label={typeInstead ? 'Back to typing' : 'Add an emoji'}
+        title={typeInstead ? 'Back to typing' : 'Add an emoji'}
         aria-haspopup="dialog"
         aria-expanded={open}
         // Keep the caret and, on a computer, the focus in the text box.
         onMouseDown={(event) => event.preventDefault()}
         onClick={toggle}
       >
-        <Icon icon={['far', 'smile']} />
+        <Icon icon={['far', typeInstead ? 'keyboard' : 'smile']} />
       </button>
-      {open && (
-        <EmojiPopover anchorRef={buttonRef} label="Emoji keyboard" width={372} onDismiss={() => setOpen(false)}>
-          <Suspense fallback={<Loading style={{ height: 264 }} />}>
-            <EmojiPanel mode={standardOnly ? 'standard' : 'all'} onPick={handlePick} />
-          </Suspense>
+      {open && (deviceIsMobile ? (
+        <EmojiDock anchorRef={buttonRef} fieldRef={fieldRef} label="Emoji keyboard" onDelete={handleDelete} onDismiss={() => setOpen(false)}>
+          {panel}
+        </EmojiDock>
+      ) : (
+        <EmojiPopover anchorRef={buttonRef} besideRef={fieldRef} label="Emoji keyboard" width={372} onDismiss={() => setOpen(false)}>
+          {panel}
         </EmojiPopover>
-      )}
+      ))}
     </>
   );
 
@@ -69,10 +78,22 @@ export default function EmojiButton({
     const field = fieldRef.current;
     if (!field) return;
     void loadEmojiFont();
-    // On a phone the keyboard would cover the picker. On a computer, enter the
-    // box now, so a one-line box grows before the picker is placed beside it.
-    if (!open && deviceIsMobile) field.blur();
-    if (!open && !deviceIsMobile) field.focus({ preventScroll: true });
+    if (deviceIsMobile) {
+      // The two keyboards trade places. Focus has to happen inside the tap, or
+      // an iPhone will not bring its keyboard back.
+      if (open) {
+        const caret = caretRef.current;
+        field.focus({ preventScroll: true });
+        if (caret) field.setSelectionRange(caret.start, caret.end);
+      } else {
+        rememberKeyboardHeight();
+        // Often another box, such as the title, is the one holding the keyboard up.
+        (document.activeElement as HTMLElement | null)?.blur();
+      }
+    } else if (!open) {
+      // Enter the box now, so a one-line box grows before the picker is placed.
+      field.focus({ preventScroll: true });
+    }
     setOpen(!open);
   }
 
@@ -84,6 +105,13 @@ export default function EmojiButton({
     // Undo only works for text put in while the box has the focus.
     if (!deviceIsMobile) field.focus({ preventScroll: true });
     caretRef.current = insertAtCaret(field, text, caret);
+  }
+
+  function handleDelete() {
+    const field = fieldRef.current;
+    if (!field) return false;
+    caretRef.current = deleteAtCaret(field, caretRef.current);
+    return caretRef.current.end > 0;
   }
 }
 

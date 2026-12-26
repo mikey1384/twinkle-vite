@@ -12,7 +12,11 @@ export const APP_SHELL_HEADER_OFFSET_STYLE = `var(${APP_SHELL_TOP_OFFSET_VAR}, $
 // without this the shell keeps laying itself out behind the keyboard.
 // Maintained by useMobileKeyboardInset; 0 whenever no keyboard is up.
 export const APP_SHELL_KEYBOARD_INSET_VAR = '--app-keyboard-inset';
-export const APP_SHELL_KEYBOARD_INSET_STYLE = `var(${APP_SHELL_KEYBOARD_INSET_VAR}, 0px)`;
+// Height of Twinkle's own emoji keyboard while it is docked on a phone
+// (EmojiDock.tsx), counting any phone keyboard under it. Kept apart from the
+// inset above, which Chat turns off and the phone keyboard keeps rewriting.
+export const APP_SHELL_EMOJI_DOCK_VAR = '--app-emoji-dock';
+export const APP_SHELL_KEYBOARD_INSET_STYLE = `max(var(${APP_SHELL_KEYBOARD_INSET_VAR}, 0px), var(${APP_SHELL_EMOJI_DOCK_VAR}, 0px))`;
 // Raw footprint of the fixed mobile bottom nav, before any keyboard netting.
 export const MOBILE_NAV_FOOTPRINT_STYLE = 'var(--mobile-nav-footprint)';
 // The Build runtime keep-alive host marks each mounted app-session layer with

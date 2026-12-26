@@ -95,7 +95,8 @@ body {
      nav, so net it out here or the two reserves stack. */
   --mobile-nav-total-height: max(
     0px,
-    var(--mobile-nav-footprint) - var(--app-keyboard-inset, 0px)
+    var(--mobile-nav-footprint) -
+      max(var(--app-keyboard-inset, 0px), var(--app-emoji-dock, 0px))
   );
 
   --chat-bg: rgba(229, 239, 255, 0.1);

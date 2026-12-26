@@ -285,16 +285,42 @@ export function insertAtCaret(field: Field, text: string, caret: { start: number
   const adding = fontReady && boxes.has(field) ? codesToSlots(text, boxes.get(field)!.earned) : text;
   const start = Math.min(caret?.start ?? before.length, before.length);
   const end = Math.max(start, Math.min(caret?.end ?? start, before.length));
+  return replaceText(field, before, start, end, adding);
+}
+
+// The emoji keyboard's delete key: the selection, or the one letter or emoji
+// before the caret.
+export function deleteAtCaret(field: Field, caret: { start: number; end: number } | null) {
+  const before = shown(field);
+  const end = Math.min(caret?.end ?? before.length, before.length);
+  let start = Math.min(caret?.start ?? end, end);
+  if (start === end) start -= lastLetter(before.slice(0, end)).length;
+  return start === end ? { start, end } : replaceText(field, before, start, end, '');
+}
+
+export function lastLetter(text: string) {
+  // Long enough for any joined emoji, short enough to stay quick in long text.
+  const tail = text.slice(-64);
+  if (typeof Intl === 'undefined' || !('Segmenter' in Intl)) return Array.from(tail).pop() || '';
+  return Array.from(new Intl.Segmenter().segment(tail)).pop()?.segment || '';
+}
+
+function replaceText(field: Field, before: string, start: number, end: number, adding: string) {
   // Typing it keeps undo, but only works in a box being typed in: focusing one
   // here would open an iPhone's keyboard.
   if (document.activeElement === field) {
     field.setSelectionRange(start, end);
-    if (document.execCommand('insertText', false, adding)) return caretOf(field);
+    if (adding ? document.execCommand('insertText', false, adding) : document.execCommand('delete')) return caretOf(field);
   }
   native(field).set!.call(field, before.slice(0, start) + adding + before.slice(end));
   field.dispatchEvent(new Event('input', { bubbles: true }));
   const at = start + adding.length;
   requestAnimationFrame(() => {
+    // Nothing scrolls a box that isn't being typed in, so show the end of it.
+    if (end === before.length && document.activeElement !== field) {
+      field.scrollTop = field.scrollHeight;
+      field.scrollLeft = field.scrollWidth;
+    }
     if (document.activeElement === field) field.setSelectionRange(at, at);
   });
   return { start: at, end: at };

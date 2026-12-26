@@ -98,7 +98,7 @@ assert.match(
 );
 assert.match(
   globalStylesSource,
-  /--mobile-nav-total-height: max\(\s*0px,\s*var\(--mobile-nav-footprint\) - var\(--app-keyboard-inset, 0px\)\s*\);/
+  /--mobile-nav-total-height: max\(\s*0px,\s*var\(--mobile-nav-footprint\) -\s*max\(var\(--app-keyboard-inset, 0px\), var\(--app-emoji-dock, 0px\)\)\s*\);/
 );
 
 console.log('AI card mobile controls layout verifier passed.');

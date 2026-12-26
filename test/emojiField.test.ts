@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { codesToSlots, slotsToCodes, SLOT_FIRST, SLOTS } from '../src/helpers/emojiField';
+import { codesToSlots, lastLetter, slotsToCodes, SLOT_FIRST, SLOTS } from '../src/helpers/emojiField';
 import { markEmoji } from '../src/helpers/standardEmojiArt';
 
 test('an emoji of ours is one character in the box and its saved text everywhere else', () => {
@@ -28,4 +28,10 @@ test('the gap font covers every slot (else run scripts/build-emoji-font.py)', ()
     for (let char = font.readUInt32BE(at + 16 + i * 12); char <= font.readUInt32BE(at + 20 + i * 12); char += 1) has.add(char);
   }
   for (const char of [SLOT_FIRST, SLOT_FIRST + SLOTS - 1]) assert.ok(has.has(char));
+});
+
+test('the delete key takes a whole letter or emoji, never half of one', () => {
+  const slot = String.fromCharCode(SLOT_FIRST);
+  for (const last of ['d', '한', '😂', '👋🏽', '👨‍👩‍👧', '🇰🇷', slot]) assert.equal(lastLetter(`hi ${last}`), last);
+  assert.equal(lastLetter(''), '');
 });
