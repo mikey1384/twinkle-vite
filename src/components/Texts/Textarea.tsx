@@ -123,6 +123,12 @@ export default function Textarea({
     // Reset allowShrink after using it
     allowShrinkRef.current = false;
 
+    // Measuring collapses the box for a moment. Hold the wrapper at its height
+    // meanwhile, so a page that lays out around it (chat) does not jump.
+    const wrapper = el.parentElement;
+    const wrapperMinHeight = wrapper?.style.minHeight || '';
+    if (wrapper) wrapper.style.minHeight = getComputedStyle(wrapper).height;
+
     // Non-iOS or not focused: use standard measurement
     el.style.minHeight = `${baseMinHeight}px`;
     el.style.height = '0';
@@ -139,6 +145,7 @@ export default function Textarea({
 
     el.style.height = `${nextHeight}px`;
     el.style.minHeight = '';
+    if (wrapper) wrapper.style.minHeight = wrapperMinHeight;
   };
 
   // Debounced resize for iOS - prevents UI freeze during rapid updates

@@ -39,7 +39,13 @@ const sizes = [
   // Two side menus leave the conversation its narrowest here.
   { width: 1180, height: 760, cases: everyCase },
   { width: 901, height: 700, cases: ['channel', 'dm', 'team', 'team reply'] },
-  { width: 1280, height: 500, cases: ['dm', 'team', 'team chess', 'draft'] },
+  // A draft too long for a short window scrolls inside its box.
+  {
+    width: 1280,
+    height: 500,
+    cases: ['dm', 'team', 'team chess', 'longDraft', 'team reply longDraft']
+  },
+  { width: 932, height: 430, cases: ['longDraft', 'team reply longDraft'] },
   { width: 1512, height: 900, cases: ['channel', 'team', 'topic', 'draft'] },
   { width: 1920, height: 1080, cases: ['channel', 'team', 'chess', 'draft'] },
   { width: 390, height: 700, cases: ['channel', 'dm', 'team reply'] }
@@ -112,19 +118,20 @@ for (const [name, engine] of Object.entries({ chromium, webkit })) {
                     .querySelector('[data-chat-message-id="119"]')
                     .getBoundingClientRect().top
               );
-            const start = await readingAt();
+            let start = await readingAt();
+            const target = (kind) => () =>
+              page.evaluate((name) => window.chat.target(name), kind);
             const changes = {
               'a longer draft': () => page.fill('textarea', 'a\nb\nc\nd\ne'),
               'a shorter draft': () => page.fill('textarea', 'a'),
-              'a reply': () => page.evaluate(() => window.chat.target('reply')),
-              'no reply': () => page.evaluate(() => window.chat.target('')),
-              'a topic reply': () =>
-                page.evaluate(() => window.chat.target('topic')),
-              'a chess position': () =>
-                page.evaluate(() => window.chat.target('chess'))
+              'a reply': target('reply'),
+              'no reply': target(''),
+              'a topic reply': target('topic'),
+              'a chess position': target('chess'),
+              'no chess position': target('')
             };
-            for (const [change, act] of Object.entries(changes)) {
-              await act();
+            let height = (await page.evaluate(measureChat)).composer;
+            const check = async (change) => {
               await settle();
               const box = await page.evaluate(measureChat);
               if (up) {
@@ -134,9 +141,71 @@ for (const [name, engine] of Object.entries({ chromium, webkit })) {
                 assert.equal(box.fromBottom, 0, `${chatCase}, ${change}: newest line in view`);
               }
               assert.ok(Math.abs(box.past) <= 1, `${chatCase}, ${change}: ${box.past}px past`);
+              return box.composer;
+            };
+            for (const [change, act] of Object.entries(changes)) {
+              await act();
+              const next = await check(change);
+              assert.ok(
+                Math.abs(next - height) > 20,
+                `${chatCase}, ${change}: composer stayed ${next}px`
+              );
+              height = next;
+            }
+            // The box measures itself on every key, at the same height. Close
+            // to the newest line, a box that collapses meanwhile pulls the
+            // reader down to it.
+            await page.fill('textarea', 'a\nb\nc\nd\ne');
+            height = await check('five lines');
+            if (up) {
+              await page.evaluate(() => {
+                window.chat.list().scrollTop = -50;
+              });
+              await settle();
+              start = await readingAt();
+            }
+            await page.focus('textarea');
+            await page.keyboard.press('End');
+            for (const key of ['x', 'y', 'Backspace']) {
+              await page.keyboard.press(key);
+              assert.equal(await check(`typing ${key}`), height);
             }
             await page.close();
           }
+          await context.close();
+        });
+        await suite.test('a reader scrolling while the composer changes height moves only by their scroll', async () => {
+          const context = await browser.newContext();
+          const page = await openChat(context, bundle, {
+            chatCase: 'channel',
+            width: 1512,
+            height: 900,
+            errors
+          });
+          const moved = await page.evaluate(async () => {
+            const list = window.chat.list();
+            const wait = () => new Promise((done) => setTimeout(done, 300));
+            const row = () =>
+              document
+                .querySelector('[data-chat-message-id="110"]')
+                .getBoundingClientRect().top;
+            list.scrollTop = -300;
+            await wait();
+            const start = row();
+            const result = [];
+            for (const kind of ['reply', '']) {
+              list.dispatchEvent(new WheelEvent('wheel', { deltaY: -4 }));
+              list.scrollTop -= 4;
+              window.chat.target(kind);
+              await wait();
+              result.push(row() - start);
+            }
+            return result;
+          });
+          assert.ok(
+            Math.abs(moved[0] - 4) <= 1.5 && Math.abs(moved[1] - 8) <= 1.5,
+            `moved ${moved}`
+          );
           await context.close();
         });
         assert.deepEqual(errors, []);

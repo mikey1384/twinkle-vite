@@ -42,7 +42,8 @@ export function createChatFollower(
   let following = true;
   let live = true;
   let last = measure();
-  let listTop = list.getBoundingClientRect().top;
+  // Where the list was at its last known height.
+  let held = place();
   let shrankAt = -Infinity;
   let gestureAt = -Infinity;
   // The reader's own scrolling towards the newest line.
@@ -90,6 +91,7 @@ export function createChatFollower(
     },
     reset() {
       last = measure();
+      held = place();
       setFollowing(last.top > -BOTTOM_PX);
     },
     setLive(nextLive) {
@@ -178,6 +180,8 @@ export function createChatFollower(
     const now = performance.now();
     if (isRecent(gestureAt)) gestureAt = now;
     if (isRecent(pulledDownAt)) pulledDownAt = now;
+    // A new height is for handleResize, which comes after this.
+    if (list.clientHeight === held.height) held = place();
     track();
   }
 
@@ -234,19 +238,28 @@ export function createChatFollower(
     if (settlePending) settle();
   }
 
+  function place() {
+    return {
+      top: list.scrollTop,
+      height: list.clientHeight,
+      edge: list.getBoundingClientRect().top
+    };
+  }
+
   // When the message bar changes height, Safari's anchoring sometimes leaves a
   // reader's rows to move with it. Put them back. Phones keep what they had.
   function holdRows() {
-    const { top } = list.getBoundingClientRect();
-    const onlyBottomMoved = Math.abs(top - listTop) < 1;
-    listTop = top;
-    const shrunkBy = last.clientHeight - list.clientHeight;
-    if (following || !shrunkBy || !onlyBottomMoved) return;
-    if (!last.clientHeight || !list.clientHeight) return;
-    // Already anchored, or the reader is scrolling.
-    if (list.scrollTop !== last.top) return;
+    const { top, height, edge } = held;
+    held = place();
+    const shrunkBy = height - held.height;
+    if (following || !shrunkBy || Math.abs(held.edge - edge) >= 1) return;
+    if (!height || !held.height) return;
     if (window.innerWidth <= 900) return;
+    // A bigger move is the anchoring, already done, or a jump to a message. A
+    // smaller one is the reader's own scrolling.
+    if (Math.abs(held.top - top) >= Math.abs(shrunkBy) / 2) return;
     list.scrollTop -= shrunkBy;
+    held = place();
   }
 
   function handleResize() {

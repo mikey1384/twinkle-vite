@@ -1,5 +1,5 @@
 import { css } from '@emotion/css';
-import { mobileMaxWidth } from '~/constants/css';
+import { enlargedWindowShorterThan, mobileMaxWidth } from '~/constants/css';
 
 // Shared by the live chat and the isolated design preview. Keep these surfaces
 // independent of message state, scrolling, and each panel's width allocation.
@@ -108,6 +108,13 @@ export const chatComposerInputClass = css`
     &::placeholder,
     &:focus::placeholder {
       color: var(--tw-faint, #94a3b8);
+    }
+    /* In a short window a long draft scrolls inside its box, leaving room for
+       the header, a reply and some messages. Phones stop at four rows. */
+    @media (min-width: 767.02px) and (max-height: 740px),
+      ${enlargedWindowShorterThan(740)} {
+      max-height: max(6.5rem, calc(100vh - 38rem));
+      overflow-y: auto !important;
     }
   }
 `;

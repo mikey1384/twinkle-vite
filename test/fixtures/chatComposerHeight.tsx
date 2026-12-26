@@ -200,18 +200,18 @@ function Chat() {
     call: setCall,
     target: (kind: string) => {
       const channelId = CHANNEL;
-      if (kind === 'topic')
-        actions.onSetIsRespondingToSubject({ channelId, isResponding: true });
-      else if (kind === 'chess')
+      // The composer shows one target at a time, so clear the others first.
+      actions.onSetReplyTarget({ channelId, target: null });
+      actions.onSetChessTarget({ channelId, target: null });
+      actions.onSetIsRespondingToSubject({
+        channelId,
+        isResponding: kind === 'topic'
+      });
+      if (kind === 'chess')
         actions.onSetChessTarget({ channelId, messageId: 1, target: chessState });
-      else
-        actions.onSetReplyTarget({
-          channelId,
-          target: kind === 'reply' ? rows[1] : null
-        });
+      if (kind === 'reply')
+        actions.onSetReplyTarget({ channelId, target: rows[1] });
     },
-    clearChess: () =>
-      actions.onSetChessTarget({ channelId: CHANNEL, target: null }),
     receive: (content: string) => {
       const id = 1000 + state.channelsObj[CHANNEL].messageIds.length;
       actions.onReceiveMessage({
