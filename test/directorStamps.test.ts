@@ -7,6 +7,8 @@ import * as forgeRefinement from '../src/components/Satchel/forgeRefinement';
 import * as itemArt from '../src/components/Satchel/itemArt';
 import { arenaExamPath } from '../src/helpers/arenaActivity';
 import * as distillation from '../src/helpers/aiCardDistillation';
+import * as materialGuidance from '../src/components/Satchel/materialGuidance';
+import * as forgeRefundNotice from '../src/components/Satchel/forgeRefundNotice';
 import * as pending from '../src/helpers/pendingGrantRequests';
 import * as beacon from '../src/helpers/featureHealthBeacon';
 // @ts-ignore shared CommonJS test harness
@@ -103,6 +105,8 @@ function mountForge(first: any) {
     './forgeRefinement': forgeRefinement,
     './directorStamps': directorStamps,
     './forgeTelemetry': forgeTelemetry,
+    './materialGuidance': materialGuidance,
+    './forgeRefundNotice': forgeRefundNotice,
     './DirectorStampPicker': esm(Picker)
   }).default;
   const render = () => view.render(() => Forge({ forgeState: at.state, onForged: async () => {}, onOpenExam: () => {} }));

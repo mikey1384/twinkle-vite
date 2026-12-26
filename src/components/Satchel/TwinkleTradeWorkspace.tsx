@@ -28,6 +28,8 @@ import MaterialRecipeInspector, {
   MaterialFacts
 } from './MaterialRecipeInspector';
 import { buildOwnedBySlug, catalogRecipesFromForge } from './recipeProgress';
+import { buildUnownedItem, describeMarket } from './materialGuidance';
+import { findInterruptedForge } from './forgeRefundNotice';
 import MyTradesPanel from './MyTradesPanel';
 import {
   computeInstantSellQuote,
@@ -35,6 +37,7 @@ import {
 } from './auctionHouseMarket';
 import {
   describeHeld,
+  type AuctionHouseCommodity,
   type AuctionHouseCommoditiesPayload,
   type ForgeStatePayload,
   type SatchelItem
@@ -179,11 +182,26 @@ export default function TwinkleTradeWorkspace({
     initialRecipeSlug || null
   );
   const [data, setData] = useState<ForgeStatePayload | null>(null);
+  const [dataUserId, setDataUserId] = useState<number | null>(null);
+  // The job whose refund notice is up. Kept here so it stays while they look
+  // around, until Twinkle Trade closes or the member changes.
+  const [refundNoticeId, setRefundNoticeId] = useState<number | null>(null);
+  useEffect(() => () => setRefundNoticeId(null), [isActive, userId]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
   const [category, setCategory] = useState<CategoryFilter>('all');
   const [search, setSearch] = useState('');
-  const [selectedSlug, setSelectedSlug] = useState<string | null>(null);
+  // The item open in the bag. `sought` marks a material the Forge opened while
+  // the member owned none of it: it shows at 0 (see where it ends below).
+  const [selection, setSelection] = useState<{
+    slug: string;
+    sought: boolean;
+    userId: number;
+  } | null>(null);
+  // Whether the loaded stock counts can be stated as fact: read on this visit,
+  // by this member, with no change to their Satchel since.
+  const [marketKnown, setMarketKnown] = useState(false);
+  const satchelChangesRef = useRef(0);
   const [disenchantQty, setDisenchantQty] = useState(1);
   const [disenchanting, setDisenchanting] = useState(false);
   const [statusNotice, setStatusNotice] = useState('');
@@ -245,6 +263,7 @@ export default function TwinkleTradeWorkspace({
       const payload: ForgeStatePayload = await loadForgeState();
       if (!read.isCurrent()) return;
       setData(payload);
+      setDataUserId(userId);
     } catch (err: any) {
       if (!read.isCurrent()) return;
       setLoadError(
@@ -300,6 +319,9 @@ export default function TwinkleTradeWorkspace({
     if (!isActive || !userId) return;
     function handleSatchelUpdated(payload: { userId?: number }) {
       if (Number(payload?.userId) === Number(userId)) {
+        // Their own listings may have sold or been cancelled.
+        satchelChangesRef.current++;
+        setMarketKnown(false);
         void refresh();
       }
     }
@@ -322,27 +344,42 @@ export default function TwinkleTradeWorkspace({
   }, [isActive, userId, refresh]);
 
   const [topBidBySlug, setTopBidBySlug] = useState<Record<string, number>>({});
+  const [commodityBySlug, setCommodityBySlug] = useState<
+    Record<string, AuctionHouseCommodity>
+  >({});
   const bidsSeqRef = useRef(0);
   const refreshTopBids = useCallback(async () => {
     if (!userId) return;
     const seq = ++bidsSeqRef.current;
+    const changes = satchelChangesRef.current;
     try {
       const payload: AuctionHouseCommoditiesPayload =
         await loadAuctionHouseCommodities();
       if (seq !== bidsSeqRef.current) return;
       const next: Record<string, number> = {};
+      const bySlug: Record<string, AuctionHouseCommodity> = {};
       for (const c of payload?.commodities || []) {
         const top = computeInstantSellQuote(instantSellLevelsFor(c), 0)
           .topUnitPrice;
         if (top != null) next[c.itemSlug] = top;
+        bySlug[c.itemSlug] = c;
       }
       setTopBidBySlug(next);
+      setCommodityBySlug(bySlug);
+      setMarketKnown(changes === satchelChangesRef.current);
     } catch {
       // Market hints are optional; the plain "Sell on Market" still works.
     }
   }, [loadAuctionHouseCommodities, userId]);
   useEffect(() => {
-    if (isActive && userId && section === 'satchel') void refreshTopBids();
+    if (!isActive || !userId || section !== 'satchel') return;
+    void refreshTopBids();
+    return () => {
+      // A counter: the latest value is the one to bump.
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+      bidsSeqRef.current++;
+      setMarketKnown(false);
+    };
   }, [isActive, userId, section, refreshTopBids]);
 
   const handleSatchelSnapshot = applySatchelSnapshot;
@@ -386,14 +423,35 @@ export default function TwinkleTradeWorkspace({
     });
   }, [items, category, search]);
 
+  // The one place a selection ends by itself. Any selection goes with the member
+  // who made it. A sought material also ends once the bag is out of view, or the
+  // member owns some and it is an item like any other. So it can't come back.
+  if (selection && selection.userId !== userId) {
+    setSelection(null);
+  } else if (selection?.sought) {
+    if (!isActive || section !== 'satchel' || satchelSub !== 'bag') {
+      setSelection(null);
+    } else if (items.some((i) => i.itemSlug === selection.slug)) {
+      setSelection({ ...selection, sought: false });
+    }
+  }
+
   const selectedItem: SatchelItem | null = useMemo(() => {
+    if (selection?.sought) {
+      const unowned = buildUnownedItem({
+        itemSlug: selection.slug,
+        commodity: commodityBySlug[selection.slug],
+        forgeState: data
+      });
+      if (unowned) return unowned;
+    }
     if (!items.length) return null;
-    if (selectedSlug) {
-      const found = items.find((i) => i.itemSlug === selectedSlug);
+    if (selection) {
+      const found = items.find((i) => i.itemSlug === selection.slug);
       if (found) return found;
     }
     return filteredItems[0] || items[0] || null;
-  }, [items, filteredItems, selectedSlug]);
+  }, [items, filteredItems, selection, commodityBySlug, data]);
 
   useEffect(() => {
     if (selectedItem) {
@@ -463,7 +521,7 @@ export default function TwinkleTradeWorkspace({
     } else if (mode === 'modal' && shellRef.current?.parentElement) {
       shellRef.current.parentElement.scrollTop = 0;
     }
-  }, [mode, section, satchelSub, selectedSlug, items.length]);
+  }, [mode, section, satchelSub, selection?.slug, items.length]);
 
   function resetBodyScroll() {
     if (mode === 'modal' && shellRef.current?.parentElement) {
@@ -515,6 +573,8 @@ export default function TwinkleTradeWorkspace({
   }
 
   function handleChangeSatchelSub(nextSub: SatchelSubMode) {
+    // "My Bag" pressed while a sought material is open: back to the bag itself.
+    if (selection?.sought) setSelection(null);
     setSatchelSub(nextSub);
     emitRouteState({
       tab: nextSub === 'forge' ? 'forge' : 'satchel',
@@ -561,7 +621,11 @@ export default function TwinkleTradeWorkspace({
   }
 
   function jumpToMaterial(itemSlug: string) {
-    setSelectedSlug(itemSlug);
+    setSelection({
+      slug: itemSlug,
+      sought: !items.some((i) => i.itemSlug === itemSlug),
+      userId
+    });
     setCategory('all');
     setSearch('');
     pendingInspectorScrollRef.current = true;
@@ -855,6 +919,15 @@ export default function TwinkleTradeWorkspace({
                   onInspectCard={handleInspectCard}
                   onSelectMaterial={jumpToMaterial}
                   onBuyMaterialOnAH={jumpToBuyOnAH}
+                  commodityBySlug={commodityBySlug}
+                  marketKnown={marketKnown}
+                  interruptedForge={
+                    isActive && dataUserId === userId
+                      ? findInterruptedForge(data.recentJobs)
+                      : null
+                  }
+                  refundNoticeId={refundNoticeId}
+                  onRefundNotice={setRefundNoticeId}
                   onOpenMyCards={() => handleNavigateExternal(myCardsPath)}
                   onOpenExam={handleNavigateExternal}
                 />
@@ -898,7 +971,7 @@ export default function TwinkleTradeWorkspace({
                     </div>
                   )}
 
-                  {items.length === 0 ? (
+                  {items.length === 0 && !selectedItem ? (
                     <div className={emptySatchelCls}>
                       <img
                         src={getSatchelIconUri('chest')}
@@ -926,7 +999,9 @@ export default function TwinkleTradeWorkspace({
                       <div className={gridPanelCls}>
                         {filteredItems.length === 0 ? (
                           <div className={emptyFilterCls}>
-                            No materials match that filter.
+                            {items.length === 0
+                              ? 'Your Satchel is empty.'
+                              : 'No materials match that filter.'}
                           </div>
                         ) : (
                           <div className={itemGridCls}>
@@ -942,7 +1017,11 @@ export default function TwinkleTradeWorkspace({
                                   type="button"
                                   aria-pressed={active}
                                   onClick={() => {
-                                    setSelectedSlug(item.itemSlug);
+                                    setSelection({
+                                      slug: item.itemSlug,
+                                      sought: false,
+                                      userId
+                                    });
                                     setDisenchantQty(1);
                                     setActionError('');
                                     setStatusNotice('');
@@ -1022,6 +1101,11 @@ export default function TwinkleTradeWorkspace({
                               selectedItem.availableQuantity > 0;
                             const maxDisenchant =
                               selectedItem.availableQuantity;
+                            const market = describeMarket(
+                              marketKnown
+                                ? commodityBySlug[selectedItem.itemSlug]
+                                : undefined
+                            );
                             return (
                               <>
                                 <div className="insp-head">
@@ -1093,9 +1177,18 @@ export default function TwinkleTradeWorkspace({
                                   </span>
                                 </div>
 
-                                <p className="insp-flavor">
-                                  {selectedItem.flavorText}
-                                </p>
+                                {selectedItem.quantity === 0 && (
+                                  <MaterialFacts
+                                    dropSources={selectedItem.dropSources}
+                                    hideDisenchant
+                                  />
+                                )}
+
+                                {selectedItem.flavorText && (
+                                  <p className="insp-flavor">
+                                    {selectedItem.flavorText}
+                                  </p>
+                                )}
 
                                 {selectedItem.tradable && (
                                   <div className={ahQuickActionsCls}>
@@ -1143,7 +1236,14 @@ export default function TwinkleTradeWorkspace({
                                       }
                                     >
                                       <Icon icon="shopping-bag" />
-                                      <span>Buy in Trade</span>
+                                      {/* Beside a Sell button there is only
+                                          room for the action. */}
+                                      <span className="buy-label">
+                                        {market.shortage &&
+                                        selectedItem.availableQuantity === 0
+                                          ? `${market.shortage} · ${market.buyLabel}`
+                                          : market.buyLabel}
+                                      </span>
                                     </button>
                                   </div>
                                 )}
@@ -1213,26 +1313,30 @@ export default function TwinkleTradeWorkspace({
                                       headingNote="vs. your Satchel"
                                       onSelectRecipe={jumpToRecipe}
                                     />
-                                  ) : (
+                                  ) : selectedItem.quantity > 0 ? (
                                     <div className="insp-sec-title">
                                       Crafting &amp; Collection
                                     </div>
-                                  )}
-                                  {(selectedItem.dropSources?.length ?? 0) >
-                                    0 && (
+                                  ) : null}
+                                  {selectedItem.quantity > 0 &&
+                                    (selectedItem.dropSources?.length ?? 0) >
+                                      0 && (
                                     <MaterialFacts
                                       dropSources={selectedItem.dropSources}
                                       hideDisenchant
                                     />
                                   )}
-                                  <p className="insp-open-hint">
-                                    {selectedItem.tradable
-                                      ? 'Craft with this in the Forge, sell it on the Auction House, or trade with friends.'
-                                      : 'Soulbound — kept safely in your Twinkle Satchel.'}
-                                  </p>
+                                  {selectedItem.quantity > 0 && (
+                                    <p className="insp-open-hint">
+                                      {selectedItem.tradable
+                                        ? 'Craft with this in the Forge, sell it on the Auction House, or trade with friends.'
+                                        : 'Soulbound — kept safely in your Twinkle Satchel.'}
+                                    </p>
+                                  )}
                                 </div>
 
-                                {selectedItem.disenchantIntoSlug &&
+                                {selectedItem.quantity > 0 &&
+                                  selectedItem.disenchantIntoSlug &&
                                   selectedItem.disenchantQty > 0 && (
                                     <div className="disenchant-box">
                                       <div className="dis-top">
@@ -2138,6 +2242,9 @@ const ahActionSecondaryCls = css`
   font-size: 14px;
   font-weight: 700;
   cursor: pointer;
+  .buy-label::first-letter {
+    text-transform: uppercase;
+  }
   &:hover {
     background: #f8fafc;
     border-color: #94a3b8;

@@ -11,6 +11,7 @@ import AICard from '~/components/AICard';
 import Icon from '~/components/Icon';
 import { useAppContext, useKeyContext } from '~/contexts';
 import {
+  describeDistillExamples,
   DISTILLED_ESSENCE_GUIDES,
   isDistilledEssenceSlug,
   readSnapshotQuantities
@@ -37,7 +38,22 @@ import {
   reportNothingToForge,
   reportStampSet
 } from './forgeTelemetry';
-import type { ForgeRecipe, ForgeStatePayload } from './types';
+import {
+  findInterruptedForge,
+  isRefundNews,
+  markRefundSeen
+} from './forgeRefundNotice';
+import {
+  describeMarket,
+  describeSources,
+  describeWhereToGet
+} from './materialGuidance';
+import type {
+  AuctionHouseCommodity,
+  ForgeIngredientDetail,
+  ForgeRecipe,
+  ForgeStatePayload
+} from './types';
 
 const QUALITY_BADGE_MAP: Record<
   string,
@@ -83,6 +99,11 @@ export default function ForgeBench({
   onInspectCard,
   onSelectMaterial,
   onBuyMaterialOnAH,
+  commodityBySlug,
+  marketKnown = false,
+  interruptedForge = null,
+  refundNoticeId,
+  onRefundNotice,
   onOpenMyCards,
   onOpenExam
 }: {
@@ -92,12 +113,21 @@ export default function ForgeBench({
   onInspectCard?: (cardId: number) => void;
   onSelectMaterial?: (itemSlug: string) => void;
   onBuyMaterialOnAH?: (itemSlug: string, missingQty: number) => void;
+  // The materials catalog, empty until it arrives. Its stock counts are only
+  // current while `marketKnown`.
+  commodityBySlug?: Record<string, AuctionHouseCommodity>;
+  marketKnown?: boolean;
+  // The refunded forge they may be told about, and the one whose notice is up.
+  interruptedForge?: ReturnType<typeof findInterruptedForge>;
+  refundNoticeId?: number | null;
+  onRefundNotice?: (jobId: number | null) => void;
   onOpenMyCards?: () => void;
   onOpenExam: (path: string) => void;
 }) {
   const forgeRecipe = useAppContext((v) => v.requestHelpers.forgeRecipe);
   const userId = useKeyContext((v) => v.myState.userId);
   const anvilRef = useRef<HTMLDivElement>(null);
+  const refundNoticeRef = useRef<HTMLDivElement>(null);
   // A remount (Satchel reload, load-error Retry) lands on the recipe whose
   // craft is still unresolved, so its same-ID replay is one tap away.
   const [selectedSlug, setSelectedSlug] = useState<string>(
@@ -116,7 +146,10 @@ export default function ForgeBench({
     getPendingGrantsVersion,
     getPendingGrantsVersion
   );
-  const [forging, setForging] = useState(false);
+  // The output type of the craft in flight: they may select another recipe
+  // meanwhile.
+  const [forgingType, setForgingType] = useState('');
+  const forging = Boolean(forgingType);
   const [error, setError] = useState('');
   const [revealResult, setRevealResult] = useState<{
     card?: any;
@@ -136,8 +169,9 @@ export default function ForgeBench({
     if (initialRecipeSlug) {
       setSelectedSlug(initialRecipeSlug);
       if (typeof window !== 'undefined' && window.innerWidth <= 860) {
+        // Not past a refund notice, which is told only once.
         requestAnimationFrame(() =>
-          anvilRef.current?.scrollIntoView({
+          (refundNoticeRef.current || anvilRef.current)?.scrollIntoView({
             behavior: 'smooth',
             block: 'start'
           })
@@ -211,6 +245,27 @@ export default function ForgeBench({
     }
   }, [chosenWord, eligibleWords]);
 
+  // It waits while any Black Card craft is unconfirmed, because that note
+  // offers to send the same craft again.
+  const noticeWaits =
+    Boolean(revealResult?.card) ||
+    forgingType === 'word_battle_black_card' ||
+    blackCardRecipes.some((recipe) =>
+      getPendingForgeRequest({ userId, recipeSlug: recipe.slug })
+    );
+  const interruptedId = interruptedForge?.id;
+  const refundIsNews =
+    !noticeWaits &&
+    Boolean(interruptedForge && isRefundNews(userId, interruptedForge));
+  const showRefundNotice =
+    refundIsNews ||
+    (!noticeWaits && Boolean(interruptedId) && refundNoticeId === interruptedId);
+  useEffect(() => {
+    if (!refundIsNews || !interruptedId) return;
+    markRefundSeen(userId, interruptedId);
+    onRefundNotice?.(interruptedId);
+  }, [refundIsNews, interruptedId, userId, onRefundNotice]);
+
   const isBlackCardRecipe =
     selectedRecipe?.outputType === 'word_battle_black_card';
   const { directorStamps } = forgeState;
@@ -242,6 +297,7 @@ export default function ForgeBench({
     selectedRecipe && activeStamp && directorStamps
       ? addStampCost(selectedRecipe, directorStamps.cost)
       : selectedRecipe?.ingredientsDetailed || [];
+  const distillTip = getDistillTip(ingredients);
   const stampCostMissing =
     (activeStamp &&
       ingredients.find((ing) => ing.itemSlug === directorStamps?.cost.itemSlug)
@@ -303,7 +359,7 @@ export default function ForgeBench({
     });
     if (!craftable && !unresolved) return;
     const recipe = selectedRecipe;
-    setForging(true);
+    setForgingType(recipe.outputType);
     setError('');
     setRevealResult(null);
     try {
@@ -353,12 +409,27 @@ export default function ForgeBench({
       );
       await onForged().catch(() => {});
     } finally {
-      setForging(false);
+      setForgingType('');
     }
   }
 
   return (
     <div className={benchRootCls}>
+      {showRefundNotice && (
+        <div ref={refundNoticeRef} className={refundNoticeCls} role="status">
+          <span>
+            Your last Black Card forge was interrupted. Everything it used was
+            returned to you.
+          </span>
+          <button
+            type="button"
+            onClick={() => onRefundNotice?.(null)}
+            aria-label="Close refund notice"
+          >
+            ×
+          </button>
+        </div>
+      )}
       {revealResult && (
         <div className={revealBannerCls} role="status" aria-live="polite">
           <div className="reveal-header">
@@ -704,19 +775,43 @@ export default function ForgeBench({
                   !met &&
                   Boolean(onBuyMaterialOnAH) &&
                   ing.tradable !== false;
+                const commodity = commodityBySlug?.[ing.itemSlug];
+                const market = describeMarket(
+                  marketKnown ? commodity : undefined
+                );
                 const subHint = distillGuide
                   ? ing.tradable === false
                     ? 'Soulbound · Distill AI Cards or Arena Solo'
                     : craftableRecipeSlug
-                      ? 'Distill AI Cards, refine here, or Trade'
-                      : 'Distill AI Cards, Arena Solo, or Trade'
+                      ? describeSources(
+                          ['Distill AI Cards', 'refine here'],
+                          market
+                        )
+                      : describeSources(
+                          ['Distill AI Cards', 'Arena Solo'],
+                          market
+                        )
                   : craftableRecipeSlug
-                    ? 'Forged Catalyst · craft or buy in Trade'
+                    ? market.shortage
+                      ? `Forged Catalyst · craft it here · ${market.shortage}`
+                      : 'Forged Catalyst · craft or buy in Trade'
                     : ing.itemSlug === 'boss_lexicon_core'
-                      ? 'Word Battles (Lv 3–5), Arena Bosses, or Trade'
+                      ? describeSources(
+                          ['Word Battles (Lv 3–5)', 'Arena Bosses'],
+                          market
+                        )
                       : ing.itemSlug === 'prismatic_lexicon_heart'
-                        ? 'Lv 4–5 Word Battles, Arena Bosses, or Trade'
-                        : null;
+                        ? describeSources(
+                            ['Lv 4–5 Word Battles', 'Arena Bosses'],
+                            market
+                          )
+                        : met
+                          ? null
+                          : describeWhereToGet({
+                              dropSources: commodity?.dropSources,
+                              tradable: ing.tradable,
+                              market
+                            });
                 return (
                   <div
                     key={ing.itemSlug}
@@ -774,12 +869,15 @@ export default function ForgeBench({
                     {canBuyOnAH && (
                       <button
                         type="button"
-                        className="slot-ah-btn"
+                        className={cx(
+                          'slot-ah-btn',
+                          market.shortage && 'quiet'
+                        )}
                         onClick={() =>
                           onBuyMaterialOnAH?.(ing.itemSlug, ing.missing)
                         }
                       >
-                        Buy in Trade
+                        {market.buyLabel}
                       </button>
                     )}
                   </div>
@@ -787,33 +885,23 @@ export default function ForgeBench({
               })}
             </div>
 
-            {(() => {
-              const essenceIng = selectedRecipe.ingredientsDetailed.find(
-                (ing) =>
-                  ing.missing > 0 && isDistilledEssenceSlug(ing.itemSlug)
-              );
-              if (!essenceIng || !isDistilledEssenceSlug(essenceIng.itemSlug)) {
-                return null;
-              }
-              const guide = DISTILLED_ESSENCE_GUIDES[essenceIng.itemSlug];
-              return (
-                <div className="distill-callout">
-                  <div>
-                    <strong>Need {guide.itemName}?</strong> {guide.shortRule}{' '}
-                    (0 Coins, no Burn XP).
-                  </div>
-                  {onOpenMyCards && (
-                    <button
-                      type="button"
-                      className="distill-link-btn"
-                      onClick={onOpenMyCards}
-                    >
-                      My AI Cards →
-                    </button>
-                  )}
+            {distillTip && (
+              <div className="distill-callout">
+                <div>
+                  <strong>Need {distillTip.need}?</strong> {distillTip.rule}.
+                  Distilling uses up the card (0 Coins, no Burn XP).
                 </div>
-              );
-            })()}
+                {onOpenMyCards && (
+                  <button
+                    type="button"
+                    className="distill-link-btn"
+                    onClick={onOpenMyCards}
+                  >
+                    My AI Cards →
+                  </button>
+                )}
+              </div>
+            )}
 
             {isBlackCardRecipe && (
               <div className="word-picker-box">
@@ -922,10 +1010,67 @@ export default function ForgeBench({
   );
 }
 
+// One callout at a time: a top catalyst first, then the two common materials,
+// which the same cards give together.
+function getDistillTip(ingredients: ForgeIngredientDetail[]) {
+  const missing = ingredients.filter((ing) => ing.missing > 0);
+  const essence = missing.find((ing) => isDistilledEssenceSlug(ing.itemSlug));
+  if (essence && isDistilledEssenceSlug(essence.itemSlug)) {
+    const guide = DISTILLED_ESSENCE_GUIDES[essence.itemSlug];
+    return { need: guide.itemName, rule: guide.shortRule };
+  }
+  const parchment = missing.find((ing) => ing.itemSlug === 'parchment_essence');
+  const dust = missing.find((ing) => ing.itemSlug === 'ink_dust');
+  const rule = describeDistillExamples(
+    parchment ? 'parchment_essence' : 'ink_dust'
+  );
+  if ((!parchment && !dust) || !rule) return null;
+  return {
+    need: [parchment, dust].flatMap((ing) => ing?.name || []).join(' and '),
+    rule
+  };
+}
+
 const benchRootCls = css`
   display: flex;
   flex-direction: column;
   gap: 1.2rem;
+`;
+
+// The bench's own blue note, with a close button.
+const refundNoticeCls = css`
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 4px 4px 12px;
+  border: 1px solid #bfdbfe;
+  border-radius: 10px;
+  background: #eff6ff;
+  color: #1e40af;
+  font-size: 14px;
+  line-height: 1.4;
+  span {
+    padding: 6px 0;
+  }
+  button {
+    flex-shrink: 0;
+    width: 44px;
+    height: 44px;
+    border: none;
+    border-radius: 8px;
+    background: transparent;
+    color: #1e40af;
+    font-size: 22px;
+    line-height: 1;
+    cursor: pointer;
+    &:hover {
+      background: #dbeafe;
+    }
+    &:focus-visible {
+      outline: 2px solid #2563eb;
+    }
+  }
 `;
 
 const ctaBtnCls = css`
@@ -1356,6 +1501,13 @@ const anvilPanelCls = css`
       outline-offset: 2px;
     }
   }
+  .slot-ah-btn.quiet {
+    border-color: #cbd5e1;
+    color: #475569;
+    &:hover {
+      background: #f1f5f9;
+    }
+  }
   .slot-icon-box {
     width: 38px;
     height: 38px;
@@ -1386,6 +1538,9 @@ const anvilPanelCls = css`
     font-size: 12px;
     line-height: 1.35;
     color: #64748b;
+    &::first-letter {
+      text-transform: uppercase;
+    }
   }
   .slot-locked {
     font-size: 12px;

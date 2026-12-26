@@ -15,6 +15,7 @@ export interface RecipeUsageSummary {
 
 export interface MaterialDropSource {
   key:
+    | 'vocab_roulette'
     | 'word_battle'
     | 'arena_boss'
     | 'arena_solo'

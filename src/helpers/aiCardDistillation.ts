@@ -320,7 +320,8 @@ export function readSnapshotQuantities(
 
 // Exact API 2.7.66 table (twinkle-api/helpers/inventory/cardDistillation.ts),
 // in wire order. Used ONLY to present a distill another viewer saw over the
-// burn_ai_card socket, where no preview or grant reaches this tab. The owner's
+// burn_ai_card socket, where no preview or grant reaches this tab, and to name
+// example cards for a missing material (describeDistillExamples). The owner's
 // button, confirmation and reveal always use the server's own quantities.
 type Quantities = Partial<Record<DistillMaterialSlug, number>>;
 const QUANTITIES_BY_LEVEL: Record<number, Record<string, Quantities>> = {
@@ -367,6 +368,33 @@ const QUANTITIES_BY_LEVEL: Record<number, Record<string, Quantities>> = {
     legendary: { solar_relic: 2 }
   }
 };
+
+// The two ordinary cards that give most of a material, with everything each
+// one yields. Rare and better cards, and Black cards, are never suggested as
+// fuel: "Distill a Common Gold AI Card (3 Parchment Essence + 40 Ink Dust) or
+// a Superior Magenta one (…)".
+export function describeDistillExamples(
+  itemSlug: DistillMaterialSlug
+): string | null {
+  const total = (items: DistillMaterial[]) =>
+    items.reduce((sum, item) => sum + item.quantity, 0);
+  const examples = [1, 2, 3, 4, 5]
+    .flatMap((level) =>
+      ['common', 'superior'].flatMap((quality) => {
+        const card = getAICardDistillationYield({ level, quality });
+        const gives = card?.items.find((item) => item.itemSlug === itemSlug);
+        return card && gives ? [{ card, quantity: gives.quantity }] : [];
+      })
+    )
+    .sort(
+      (a, b) => b.quantity - a.quantity || total(b.card.items) - total(a.card.items)
+    )
+    .slice(0, 2)
+    .map(({ card }, index) =>
+      `a ${card.qualityLabel} ${card.colorLabel} ${index ? 'one' : 'AI Card'} (${formatDistillItems(card.items)})`
+    );
+  return examples.length ? `Distill ${examples.join(' or ')}` : null;
+}
 
 export function getAICardDistillationYield({
   level,
