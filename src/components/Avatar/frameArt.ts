@@ -108,8 +108,8 @@ export const FRAME_ART: Record<
     }
   },
   platinum: {
-    ring: '#c9b8f2',
-    edge: '#6b56a8',
+    ring: '#d5dce1',
+    edge: '#68747e',
     painted: {
       full: { width: 144.9, height: 150.7, left: -16.6, top: -29.4 },
       small: { width: 117.6, height: 122.0, left: -4.7, top: -15.8 }
