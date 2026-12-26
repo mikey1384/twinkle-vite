@@ -1,0 +1,48 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { test } from 'node:test';
+import { AVATAR_FRAMES } from '../src/components/Avatar/catalog';
+import { FRAME_ART } from '../src/components/Avatar/frameArt';
+
+// Width and height from a WebP that carries transparency (its VP8X header).
+function readPicture(name: string) {
+  const file = readFileSync(`public/img/avatar-frames/${name}.webp`);
+  assert.equal(file.toString('latin1', 12, 16), 'VP8X', `${name} has no alpha`);
+  return {
+    bytes: file.length,
+    ratio: (file.readUIntLE(24, 3) + 1) / (file.readUIntLE(27, 3) + 1)
+  };
+}
+
+test('every XP frame has its three paintings, light and in proportion', () => {
+  assert.deepEqual(
+    Object.keys(FRAME_ART),
+    AVATAR_FRAMES.map((frame) => frame.key)
+  );
+  for (const { key } of AVATAR_FRAMES) {
+    const { full, small } = FRAME_ART[key].painted;
+    for (const [name, place, limit] of [
+      [`${key}-640`, full, 110_000],
+      [`${key}-320`, full, 40_000],
+      [`${key}-small`, small, 15_000]
+    ] as const) {
+      const picture = readPicture(name);
+      assert.ok(picture.bytes < limit, `${name} is ${picture.bytes} bytes`);
+      assert.ok(
+        Math.abs(picture.ratio - place.width / place.height) < 0.02,
+        `${name} would be stretched`
+      );
+    }
+  }
+});
+
+test('a frame stays clear of the name beside the picture', () => {
+  for (const { key } of AVATAR_FRAMES) {
+    const { full, small } = FRAME_ART[key].painted;
+    const pixelSmall = FRAME_ART[key].pixel.small;
+    // The room the profile page and the chat member list leave on the right.
+    assert.ok(full.left + full.width <= 130, `${key} is too wide`);
+    assert.ok(small.left + small.width <= 115, `${key} is too wide when small`);
+    assert.ok(pixelSmall.left + pixelSmall.width <= 115, `${key} pixel small`);
+  }
+});

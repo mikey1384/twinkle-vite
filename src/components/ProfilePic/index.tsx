@@ -177,6 +177,13 @@ export default function ProfilePic({
   });
   const frameArt = frameArtFor(look?.frameStyle, !photoUrl);
   const hoverFrameArt = frameArtFor(look?.frameStyle, true);
+  // The photo's frame stays until the avatar's own frame has loaded.
+  const hoverFrame = `${look?.frame}-${hoverFrameArt}`;
+  const [loadedFrame, setLoadedFrame] = useState('');
+  const hoverFrameOn =
+    hoverAvatar.shown &&
+    frameArt !== hoverFrameArt &&
+    loadedFrame === hoverFrame;
 
   useEffect(() => {
     setHasError(false);
@@ -260,12 +267,16 @@ export default function ProfilePic({
           <>
             <span
               className={frameClass}
-              data-on={!hoverAvatar.shown || frameArt === hoverFrameArt}
+              data-on={!hoverFrameOn}
             >
               <AvatarFrame frame={look.frame} art={frameArt} />
             </span>
             {hoverAvatar.asked && frameArt !== hoverFrameArt && (
-              <span className={frameClass} data-on={hoverAvatar.shown}>
+              <span
+                className={frameClass}
+                data-on={hoverFrameOn}
+                onLoadCapture={() => setLoadedFrame(hoverFrame)}
+              >
                 <AvatarFrame frame={look.frame} art={hoverFrameArt} />
               </span>
             )}

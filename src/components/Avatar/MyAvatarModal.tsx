@@ -19,6 +19,7 @@ import { importWithRecovery } from '~/helpers/lazyImportHelpers';
 import { mobileMaxWidth } from '~/constants/css';
 import { profileThemeLabel } from '~/constants/profileThemes';
 import AvatarCanvas from './AvatarCanvas';
+import { frameUrl } from './frameArt';
 import FrameStyleChoice from './FrameStyleChoice';
 import { frameArtFor, getLook, setLook, useLook, type Look } from './looks';
 import PictureChoice from './PictureChoice';
@@ -658,7 +659,12 @@ export default function MyAvatarModal({
                       disabled={busy || xp < frame.xp}
                       onClick={() => handleFrame(frame.key)}
                     >
-                      <img src={`/img/avatar-frames/${frame.key}.png`} alt="" />
+                      <img
+                        data-art={frameArt}
+                        src={frameUrl(frame.key, frameArt, '320')}
+                        alt=""
+                        loading="lazy"
+                      />
                       <span className="rung">
                         <strong>{frame.label}</strong>
                         <small>
@@ -1346,7 +1352,9 @@ const ladderClass = css`
     width: 6.4rem;
     height: 6.4rem;
     object-fit: contain;
-    image-rendering: pixelated;
+    &[data-art='pixel'] {
+      image-rendering: pixelated;
+    }
   }
   .rung {
     flex: 1;

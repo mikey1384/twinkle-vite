@@ -1,0 +1,133 @@
+import assert from 'node:assert/strict';
+import { after, before, test } from 'node:test';
+import path from 'node:path';
+import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
+import { build } from 'esbuild';
+
+const root = fileURLToPath(new URL('..', import.meta.url));
+const { chromium } = createRequire(import.meta.url)('playwright');
+let browser;
+let code;
+
+// The real AvatarFrame and its real images, in a real browser.
+before(async () => {
+  const { outputFiles } = await build({
+    stdin: {
+      contents: `import React from 'react';
+        import { createRoot } from 'react-dom/client';
+        import AvatarFrame from '~/components/Avatar/AvatarFrame';
+        const root = createRoot(document.getElementById('app'));
+        window.draw = (size, props) => root.render(
+          <div style={{ position: 'relative', margin: 100, width: size, height: size, containerType: 'inline-size' }}>
+            <AvatarFrame {...props} />
+          </div>
+        );`,
+      resolveDir: root,
+      loader: 'tsx'
+    },
+    bundle: true,
+    write: false,
+    alias: { '~': path.join(root, 'src') },
+    define: { 'process.env.NODE_ENV': '"production"' }
+  });
+  code = outputFiles[0].text;
+  browser = await chromium.launch({
+    executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH
+  });
+});
+
+after(() => browser?.close());
+
+async function open(deviceScaleFactor = 2) {
+  const page = await browser.newPage({ deviceScaleFactor });
+  const files = [];
+  const held = [];
+  let hold = false;
+  await page.route('http://site.test/**', async (route) => {
+    const { pathname } = new URL(route.request().url());
+    if (pathname === '/') {
+      return route.fulfill({
+        contentType: 'text/html',
+        body: `<!doctype html><style>html{font-size:10px}</style><div id="app"></div>`
+      });
+    }
+    files.push(path.basename(pathname));
+    if (hold) await new Promise((release) => held.push(release));
+    return route.fulfill({ path: path.join(root, 'public', pathname) });
+  });
+  await page.goto('http://site.test/');
+  await page.addScriptTag({ content: code });
+  return {
+    files,
+    hold: () => (hold = true),
+    release: () => held.splice(0).forEach((go) => go()),
+    draw: async (size, props) => {
+      await page.evaluate(([s, p]) => window.draw(s, p), [size, props]);
+      await page.waitForTimeout(250);
+    },
+    // The drawings that can be seen, by file name.
+    seen: () =>
+      page.evaluate(() =>
+        [...document.querySelectorAll('img')]
+          .filter((img) => {
+            const { display, visibility } = getComputedStyle(img);
+            return display !== 'none' && visibility !== 'hidden' && img.naturalWidth;
+          })
+          .map((img) => img.currentSrc.split('/').pop())
+      ),
+    ringShown: () =>
+      page.evaluate(
+        () => getComputedStyle(document.querySelector('span')).display !== 'none'
+      ),
+    close: () => page.close()
+  };
+}
+
+test('only the drawing on show is downloaded, at every size and in both styles', async () => {
+  for (const [size, art, dpr, expected] of [
+    [180, 'painted', 2, ['gold-640.webp']],
+    [84, 'painted', 2, ['gold-320.webp']],
+    [180, 'pixel', 2, ['gold.png']],
+    [52, 'painted', 2, ['gold-small.webp']],
+    [40, 'pixel', 2, ['gold-small.png']],
+    [28, 'painted', 2, []],
+    [28, 'pixel', 2, []]
+  ]) {
+    const page = await open(dpr);
+    await page.draw(size, { frame: 'gold', art });
+    assert.deepEqual(page.files, expected, `${art} at ${size}`);
+    assert.deepEqual(await page.seen(), expected, `${art} at ${size}`);
+    assert.equal(await page.ringShown(), expected.length === 0);
+    await page.close();
+  }
+});
+
+test('changing the style keeps the old frame until the new one is ready', async () => {
+  const page = await open();
+  await page.draw(180, { frame: 'gold', art: 'painted' });
+  page.hold();
+  await page.draw(180, { frame: 'gold', art: 'pixel' });
+  assert.deepEqual(await page.seen(), ['gold-640.webp']);
+  page.release();
+  await page.draw(180, { frame: 'gold', art: 'pixel' });
+  assert.deepEqual(await page.seen(), ['gold.png']);
+  await page.draw(180, { frame: 'gold', art: 'painted' });
+  assert.deepEqual(await page.seen(), ['gold-640.webp']);
+  await page.close();
+});
+
+test('a picture reused for another member shows only their tier', async () => {
+  const page = await open();
+  await page.draw(52, { frame: 'gold', art: 'painted' });
+  await page.draw(52, { frame: 'iron', art: 'pixel' });
+  assert.deepEqual(await page.seen(), ['iron-small.png']);
+  await page.close();
+});
+
+test('a tier this page does not know shows no frame', async () => {
+  const page = await open();
+  await page.draw(180, { frame: 'mythril', art: 'painted' });
+  assert.deepEqual(page.files, []);
+  await page.close();
+});

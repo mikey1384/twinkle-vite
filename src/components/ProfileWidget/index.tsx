@@ -211,6 +211,8 @@ const container = css`
     .heading {
       flex-direction: row;
       align-items: center;
+      /* Room for the XP frame beside the name. */
+      gap: 1.2rem;
       .widget__profile-pic {
         --profile-pic-size: 5.8rem;
       }

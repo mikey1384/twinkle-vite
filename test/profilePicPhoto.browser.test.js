@@ -111,9 +111,9 @@ test('a photo shows only the photo, with a mouse on it too', async () => {
     assert.equal(await page.locator('img[src*="avatars/abc"]').count(), 0);
     assert.equal(await page.locator('button').count(), 0);
     assert.equal(
-      await page.locator('img[src*="avatar-frames/platinum"]').count(),
+      await page.locator('img[src*="avatar-frames/platinum-small.webp"]:visible').count(),
       1,
-      'the XP frame stays'
+      'the XP frame stays, painted around a photo'
     );
     await page.close();
   }
@@ -143,6 +143,29 @@ test('a quick peek ends by itself, plays again on the next visit, and a passing 
     assert.equal(await avatar.count(), 0, 'once per visit');
     await page.mouse.move(700, 500);
   }
+  await page.close();
+});
+
+test('the photo’s frame stays until the avatar’s frame has loaded', async () => {
+  const page = await open(
+    { picture: AVATAR, frame: 'gold', shows: 'photo', hover: 'stay', frameStyle: 'match' },
+    { profilePicUrl: PHOTO }
+  );
+  let deliver;
+  const held = new Promise((resolve) => (deliver = resolve));
+  await page.route('**/avatar-frames/gold*.png', async (route) => {
+    await held;
+    await route.fulfill({ contentType: 'image/png', body: PIXEL });
+  });
+  const frames = () =>
+    page.locator('span[data-on]').evaluateAll((all) => all.map((frame) => getComputedStyle(frame).opacity));
+  await page.locator('img[alt="Thumbnail"]').hover();
+  await page.locator('[data-shown="true"]').waitFor();
+  await page.waitForTimeout(500);
+  assert.deepEqual(await frames(), ['1', '0'], 'the old frame waits');
+  deliver();
+  await page.waitForTimeout(700);
+  assert.deepEqual(await frames(), ['0', '1'], 'then they change over');
   await page.close();
 });
 
@@ -237,6 +260,23 @@ test('with no photo the avatar is the picture, or the default one', async () => 
   ]) {
     const page = await open(look, {});
     await settled(page, expected);
+    await page.close();
+  }
+});
+
+test('the XP frame is painted around a photo and pixel around an avatar, unless its owner chose', async () => {
+  const look = { picture: AVATAR, frame: 'gold' };
+  const photo = { profilePicUrl: PHOTO };
+  for (const [change, props, broken, file] of [
+    [{}, photo, [], 'gold-small.webp'],
+    [{}, {}, [], 'gold-small.png'],
+    [{}, photo, ['photo.jpg'], 'gold-small.png'],
+    [{ shows: 'avatar' }, photo, [], 'gold-small.png'],
+    [{ frameStyle: 'pixel' }, photo, [], 'gold-small.png'],
+    [{ frameStyle: 'painted' }, {}, [], 'gold-small.webp']
+  ]) {
+    const page = await open({ ...look, ...change }, props, broken);
+    await page.locator(`img[src$="avatar-frames/${file}"]:visible`).waitFor({ timeout: 5000 });
     await page.close();
   }
 });
