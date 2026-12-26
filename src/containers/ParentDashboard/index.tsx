@@ -22,6 +22,7 @@ import { openSignupAs } from '~/helpers/signupPasses';
 import { chosenParentLang, saveParentLang } from './parentLang';
 import AppCover from './AppCover';
 import CheerDrawer from './CheerDrawer';
+import FeedbackDrawer from './FeedbackDrawer';
 import ExploreShowcase from './ExploreShowcase';
 import GrowthCard from './GrowthCard';
 import MagazineGuide from './MagazineGuide';
@@ -318,6 +319,10 @@ export default function ParentDashboard({
   // The plan's extras and its emails are for emailed-link parents. A parent
   // account sees only the membership card, once the server offers it.
   const familyPlanShown = !actsAsParent;
+  const [feedbackOpen, setFeedbackOpen] = useState(false);
+  const [newReplies, setNewReplies] = useState(0);
+  const openFeedback = useCallback(() => setFeedbackOpen(true), []);
+  const closeFeedback = useCallback(() => setFeedbackOpen(false), []);
   const [links, setLinks] = useState<ParentLink[]>([]);
   const [grown, setGrown] = useState<string[]>([]);
   const [makingChild, setMakingChild] = useState(false);
@@ -417,8 +422,19 @@ export default function ParentDashboard({
     setCheerNote('');
     setToast(null);
     setPrefSavedBanner(null);
+    setFeedbackOpen(false);
+    setNewReplies(0);
     if (message) setError(message);
   }, []);
+  const endFeedbackSession = useCallback(
+    () =>
+      retireParentSession(
+        lang === 'ko'
+          ? '로그인 링크가 만료되었습니다. 새 링크를 받아 주세요.'
+          : 'Your sign-in link expired. Please ask for a new one.'
+      ),
+    [lang, retireParentSession]
+  );
 
   const isStage5Origin =
     isTwinkleNetworkHost || isLumineHost || isLocalPreviewHost();
@@ -562,6 +578,8 @@ export default function ParentDashboard({
         saveStoredSession(null);
         setSession(null);
         setSelectedChildId(null);
+        setFeedbackOpen(false);
+        setNewReplies(0);
         setLinkExchangeError('');
       }
     }
@@ -1007,6 +1025,19 @@ export default function ParentDashboard({
     !error;
   const greeting = greetingFor(t, new Date().getHours());
 
+  // a parent account, or a parent here by the emailed link
+  const canGiveFeedback = actsAsParent || Boolean(session?.token && authenticated);
+  const feedbackCard = (
+    <div className="pd-card pd-feedback-card">
+      <div>
+        <h3>{t.feedbackCardTitle}</h3>
+        <p>{t.feedbackCardBody}</p>
+      </div>
+      <button type="button" className="pd-btn pd-btn-blue" onClick={openFeedback}>
+        {t.feedbackOpen}
+      </button>
+    </div>
+  );
   const addChild = (
     <AddChild
       t={t}
@@ -1768,6 +1799,7 @@ export default function ParentDashboard({
             </div>
 
             {actsAsParent ? addChild : null}
+            {canGiveFeedback ? feedbackCard : null}
 
             {/* Hard Privacy Wall footer */}
             <footer className="pd-priv">
@@ -1849,6 +1881,8 @@ export default function ParentDashboard({
             </nav>
           ) : null
         }
+        newReplies={newReplies}
+        onFeedback={canGiveFeedback ? openFeedback : undefined}
         onSignOut={
           session || onLogout
             ? onLogout || handleSignOutParentSession
@@ -1871,6 +1905,7 @@ export default function ParentDashboard({
           ) : null}
           {addChild}
           <MagazineGuide t={t} lang={lang} />
+          {feedbackCard}
         </main>
       ) : (!authenticated || !dashboard) && showsJoin ? (
         <JoinAsParent
@@ -1980,6 +2015,20 @@ export default function ParentDashboard({
       ) : (
         renderDashboard(dashboard)
       )}
+
+      {canGiveFeedback ? (
+        <FeedbackDrawer
+          // another parent on the same page starts empty
+          key={session?.token || gate.userId}
+          t={t}
+          lang={lang}
+          open={feedbackOpen}
+          sessionToken={session?.token}
+          onNewReplies={setNewReplies}
+          onSessionEnded={endFeedbackSession}
+          onClose={closeFeedback}
+        />
+      ) : null}
 
       <div className={`pd-toast${toast ? ' is-show' : ''}`} role="status" aria-live="polite">
         {toast ? (

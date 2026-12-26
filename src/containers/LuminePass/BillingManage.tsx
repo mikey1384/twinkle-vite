@@ -5,7 +5,7 @@ import InvalidPage from '~/components/InvalidPage';
 import Loading from '~/components/Loading';
 import { isLumineHost, isTwinkleNetworkHost } from '~/constants/siteBrand';
 import { useAppContext } from '~/contexts';
-import { planPrice, type OfferPlan } from './planPrice';
+import { planPrice, sellableTiers, type OfferPlan } from './planPrice';
 import { detectPassLang, PASS_COPY, type PassLang, type PassTierKey } from './copy';
 import PassBetaBar from './PassBetaBar';
 import PassHeader from './PassHeader';
@@ -434,8 +434,8 @@ export default function BillingManage({
                                   ? '.app 또는 .com 1개, 첫 1년 무료. 자녀가 앱의 주소 화면에서 고르면 이메일로 확인을 요청드립니다.'
                                   : 'One .app or .com, free for its first year. Your child picks it on their app’s address page, and we email you to approve.'
                                 : lang === 'ko'
-                                  ? '2개월차 갱신 시 제공 (연간은 첫날)'
-                                  : 'Unlocks Month 2 (Day 1 on Annual)'}
+                                  ? '2개월차 갱신 시 제공'
+                                  : 'Unlocks in month 2'}
                             </b>
                           </div>
                         </div>
@@ -483,7 +483,7 @@ export default function BillingManage({
                                     {t.pricingDccBanner}
                                   </div>
                                   <div className="lp-plans" style={{ gridTemplateColumns: '1fr' }}>
-                                    {(['founding_50', 'standard', 'annual'] as PassTierKey[]).map(
+                                    {sellableTiers(plans, foundingRemaining).map(
                                       (tierKey) => {
                                         const p = t.plans[tierKey];
                                         const cost = planPrice(plans, tierKey, lang);
@@ -508,6 +508,11 @@ export default function BillingManage({
                                               <span className="lp-plan-period">{p.period}</span>
                                             </span>
                                             <span className="lp-plan-krw">{cost.fine}</span>
+                                            {tierKey === 'founding_50' && cost.price ? (
+                                              <span className="lp-plan-note">
+                                                {t.foundingKeep(cost.price, planPrice(plans, 'standard', lang).price)}
+                                              </span>
+                                            ) : null}
                                             <span className="lp-plan-note">{p.domainNote}</span>
                                             {tierKey === 'founding_50' &&
                                             foundingRemaining !== null ? (
@@ -575,19 +580,16 @@ export default function BillingManage({
                                     type="button"
                                     className="lp-btn-primary"
                                     onClick={() => {
-                                      const foundingSoldOut =
-                                        foundingRemaining !== null && foundingRemaining <= 0;
                                       const preferred: PassTierKey =
                                         sub.priceTier === 'founding_50' ||
                                         sub.priceTier === 'standard' ||
                                         sub.priceTier === 'annual'
                                           ? sub.priceTier
                                           : 'founding_50';
+                                      const offered = sellableTiers(plans, foundingRemaining);
                                       setUpgradeSubId(sub.id);
                                       setUpgradeTier(
-                                        preferred === 'founding_50' && foundingSoldOut
-                                          ? 'standard'
-                                          : preferred
+                                        offered.includes(preferred) ? preferred : offered[0]
                                       );
                                       setUpgradeConsent(false);
                                       setUpgradeWithdrawal(false);

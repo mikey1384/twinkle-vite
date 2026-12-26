@@ -1196,6 +1196,17 @@ export default function managementRequestHelpers({
         return handleError(error);
       }
     },
+    // a parent's idea or feedback: write back, or mark it read
+    async answerParentFeedback(answer: { itemId: number; answer: 'reply' | 'read'; text?: string }) {
+      try {
+        const {
+          data: { status }
+        } = await request.put(`${URL}/management/approval/parentFeedback`, answer, auth());
+        return status;
+      } catch (error) {
+        return handleError(error);
+      }
+    },
     async loadApprovalItemById(approvalId: number) {
       try {
         const { data: approvalItem } = await request.get(

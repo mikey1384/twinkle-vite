@@ -212,7 +212,7 @@ export default function ParentReplyCard({
   }
 }
 
-function when(seconds: number) {
+export function when(seconds: number) {
   return new Date(seconds * 1000).toLocaleString('en-US', {
     month: 'short',
     day: 'numeric',
@@ -221,7 +221,7 @@ function when(seconds: number) {
   });
 }
 
-const bodyClass = css`
+export const bodyClass = css`
   display: flex;
   flex-direction: column;
   gap: calc(12 * var(--px));

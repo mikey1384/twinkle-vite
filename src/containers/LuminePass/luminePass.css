@@ -1128,6 +1128,12 @@ select.lp-input {
   margin-top: -8px !important;
 }
 
+.lp-price-keep {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--lp-ink);
+}
+
 .lp-billing {
   display: flex;
   align-items: center;

@@ -18,6 +18,20 @@ export function usd(cents: number) {
   return `$${cents % 100 ? (cents / 100).toFixed(2) : cents / 100}`;
 }
 
+/**
+ * The plans to put in front of a parent: the first-50 price while places are
+ * left, otherwise the regular one (never both), plus yearly if it's on sale.
+ */
+export function sellableTiers(plans: OfferPlan[] | undefined, foundingRemaining: number | null): PassTierKey[] {
+  const founding = plans?.find((p) => p.tier === 'founding_50');
+  const foundingOpen =
+    (foundingRemaining === null || foundingRemaining > 0) &&
+    (!founding || (founding.available && founding.stripePriceConfigured));
+  const tiers: PassTierKey[] = [foundingOpen ? 'founding_50' : 'standard'];
+  if (plans?.some((p) => p.tier === 'annual')) tiers.push('annual');
+  return tiers;
+}
+
 /** What a page shows for one plan; empty text until the list has loaded. */
 export function planPrice(plans: OfferPlan[] | undefined, tier: PassTierKey, lang: PassLang) {
   const plan = plans?.find((p) => p.tier === tier);

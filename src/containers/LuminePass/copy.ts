@@ -58,7 +58,7 @@ export const PASS_COPY = {
     navShowcase: '아이들의 작품',
     navManage: '멤버십 관리',
     tierLabels: {
-      founding_50: '첫 50가정 월간',
+      founding_50: '첫 50명 월간',
       standard: '월간',
       annual: '연간'
     } as Record<string, string>,
@@ -151,7 +151,9 @@ export const PASS_COPY = {
     billingMonthly: '월간',
     billingYearly: '연간',
     billingAria: '결제 주기',
-    foundingTag: (n: number) => `첫 50가정 특가 · ${n}자리 남음`,
+    foundingTag: (n: number) => `첫 50명 특가 · ${n}자리 남음`,
+    foundingKeep: (price: string, later: string) =>
+      `이용하시는 동안 월 ${price} 요금이 그대로 유지됩니다.${later ? ` 첫 50명 이후 가입하시면 월 ${later}입니다.` : ''}`,
     yearlySaveTag: (monthly: string, percent: number) => `${monthly} 월간 요금 대비 ${percent}% 절약`,
     memberPlanTrialLine: '체험이 끝나면 직접 결정하시면 됩니다. 자동으로 결제되지 않습니다.',
     memberPlanArenaFoot: '아레나 시험 대비는 이 멤버십에 포함되지 않습니다.',
@@ -210,7 +212,7 @@ export const PASS_COPY = {
       },
       {
         q: '결제는 어떻게 되나요? 언제든지 해지할 수 있나요?',
-        a: '멤버십은 미국 달러(USD)로 결제되며, 해외 원화결제 차단이 설정된 한국 카드도 정상적으로 결제됩니다. 해지는 멤버십 관리 화면에서 몇 번의 터치로 하실 수 있고, 아이가 만든 작품은 모두 보관됩니다. 첫 유료 결제 후 7일 이내에 이용하지 않으셨다면 전액 환불해 드립니다(이미 등록된 도메인의 등록 실비는 제외).'
+        a: '멤버십은 자녀 1명 기준이며 매월 미국 달러(USD)로 결제됩니다. 해외 원화결제 차단이 설정된 한국 카드도 정상적으로 결제됩니다. 해지는 멤버십 관리 화면에서 몇 번의 터치로 하실 수 있고, 아이가 만든 작품은 모두 보관됩니다. 첫 유료 결제 후 7일 이내에 이용하지 않으셨다면 전액 환불해 드립니다(이미 등록된 도메인의 등록 실비는 제외).'
       },
       {
         q: '아이는 트윈클닷컴에서 실제로 무엇을 하나요?',
@@ -232,29 +234,29 @@ export const PASS_COPY = {
       '멤버십은 미국 달러(USD)로 결제됩니다. 해외 원화결제 차단이 설정된 한국 카드도 정상적으로 결제되며, 카드사의 해외 이용 수수료가 별도로 붙을 수 있습니다.',
     plans: {
       founding_50: {
-        badge: '첫 50가정 한정',
-        name: '첫 50가정 월간',
-        period: '/ 월',
+        badge: '첫 50명 한정',
+        name: '첫 50명 월간',
+        period: '/ 월 · 자녀 1명',
         domainNote: '2개월차부터 맞춤 도메인 포함',
         cta: '14일 무료 체험 시작'
       },
       standard: {
         badge: '월간',
         name: '월간',
-        period: '/ 월',
+        period: '/ 월 · 자녀 1명',
         domainNote: '2개월차부터 맞춤 도메인 포함',
         cta: '14일 무료 체험 시작'
       },
       annual: {
         badge: '연간',
         name: '연간',
-        period: '/ 년',
+        period: '/ 년 · 자녀 1명',
         domainNote: '결제 첫날부터 .app / .com 도메인 포함',
         cta: '14일 무료 체험 시작'
       }
     },
-    foundingLeft: (n: number, cap: number) => `첫 50가정 남은 자리: ${n} / ${cap}`,
-    foundingFull: '첫 50가정 마감',
+    foundingLeft: (n: number, cap: number) => `첫 50명 남은 자리: ${n} / ${cap}`,
+    foundingFull: '첫 50명 마감',
     arenaExclusionTitle: '아레나 시험 대비는 포함되지 않습니다',
     arenaExclusionBody:
       '트윈클닷컴 가족 멤버십은 창작 스튜디오, 부모님 홈, 주간 소식, 앱 호스팅을 제공하는 소프트웨어 구독입니다. 입시·공인시험 대비(아레나: IELTS/SAT/SSAT 등)와 어학원 정규 수업은 유료 멤버십에 포함되지 않으며, 아레나는 판매하지 않습니다.',
@@ -380,7 +382,7 @@ export const PASS_COPY = {
     navShowcase: 'What kids made',
     navManage: 'Manage membership',
     tierLabels: {
-      founding_50: 'First 50 Families · Monthly',
+      founding_50: 'First 50 Children · Monthly',
       standard: 'Monthly',
       annual: 'Yearly'
     } as Record<string, string>,
@@ -473,7 +475,9 @@ export const PASS_COPY = {
     billingMonthly: 'Monthly',
     billingYearly: 'Yearly',
     billingAria: 'Billing period',
-    foundingTag: (n: number) => `First 50 families · ${n} left`,
+    foundingTag: (n: number) => `First 50 children · ${n} left`,
+    foundingKeep: (price: string, later: string) =>
+      `Your price stays ${price} a month for as long as you stay.${later ? ` After the first 50 children, it’s ${later} a month for new members.` : ''}`,
     yearlySaveTag: (monthly: string, percent: number) => `Save ${percent}% vs the ${monthly} monthly plan`,
     memberPlanTrialLine: 'When the trial ends, you decide. We never charge automatically.',
     memberPlanArenaFoot: 'Arena exam prep is not part of this membership.',
@@ -534,7 +538,7 @@ export const PASS_COPY = {
       },
       {
         q: 'How is it billed, and can I cancel anytime?',
-        a: 'The membership is billed in US dollars, and Korean cards with overseas KRW conversion blocked work normally. You can cancel in a couple of taps from Manage, and everything your child has made stays saved. If you haven’t used it within 7 days of your first payment, you get a full refund (excluding the cost of a domain that has already been registered).'
+        a: 'It’s billed monthly in US dollars, and each membership covers one child. Korean cards with overseas KRW conversion blocked work normally. You can cancel in a couple of taps from Manage, and everything your child has made stays saved. If you haven’t used it within 7 days of your first payment, you get a full refund (excluding the cost of a domain that has already been registered).'
       },
       {
         q: 'What does my child actually do on Twinkle?',
@@ -557,29 +561,29 @@ export const PASS_COPY = {
       'Billed in US dollars. Korean cards with overseas KRW conversion blocked approve normally; your card issuer’s usual overseas fee may apply.',
     plans: {
       founding_50: {
-        badge: 'First 50 Families',
-        name: 'First 50 Families · Monthly',
-        period: '/ mo',
+        badge: 'First 50 Children',
+        name: 'First 50 Children · Monthly',
+        period: '/ mo per child',
         domainNote: 'Custom domain included from month 2',
         cta: 'Start 14-Day Free Trial'
       },
       standard: {
         badge: 'Monthly',
         name: 'Monthly',
-        period: '/ mo',
+        period: '/ mo per child',
         domainNote: 'Custom domain included from month 2',
         cta: 'Start 14-Day Free Trial'
       },
       annual: {
         badge: 'Yearly',
         name: 'Yearly',
-        period: '/ yr',
+        period: '/ yr per child',
         domainNote: 'Custom .app / .com domain from day 1',
         cta: 'Start 14-Day Free Trial'
       }
     },
-    foundingLeft: (n: number, cap: number) => `First 50 families: ${n} / ${cap} left`,
-    foundingFull: 'First 50 families: full',
+    foundingLeft: (n: number, cap: number) => `First 50 children: ${n} / ${cap} left`,
+    foundingFull: 'First 50 children: full',
     arenaExclusionTitle: 'Arena exam prep is not included',
     arenaExclusionBody:
       'The Twinkle Family Membership is a software subscription: creation studio, Parent Home, Weekly Notes, and app hosting. Exam prep (Arena: IELTS/SAT/SSAT) and academy classes are not part of it, and Arena is never sold.',

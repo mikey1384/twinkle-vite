@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import Card from './Card';
 import ParentReplyCard, { type ParentReply } from './ParentReplyCard';
+import ParentFeedbackCard, { type ParentFeedback } from './ParentFeedbackCard';
 import Loading from '~/components/Loading';
 import { useAppContext, useChatContext, useKeyContext } from '~/contexts';
 import { socket } from '~/constants/sockets/api';
@@ -17,6 +18,7 @@ interface RequestItem {
   namedMembers?: NamedMember[];
   parentLink?: ParentLinkRequest | null;
   parentReply?: ParentReply | null;
+  parentFeedback?: ParentFeedback | null;
 }
 
 export default function ApprovalRequest({
@@ -112,6 +114,20 @@ export default function ApprovalRequest({
     return item.parentReply ? (
       <ParentReplyCard
         reply={item.parentReply}
+        requestId={requestId}
+        status={status}
+        onAnswered={(nextStatus) => {
+          handleConfirmedStatus(nextStatus);
+          setUpdates((count) => count + 1);
+        }}
+      />
+    ) : null;
+  }
+
+  if (item.type === 'parentFeedback') {
+    return item.parentFeedback ? (
+      <ParentFeedbackCard
+        feedback={item.parentFeedback}
         requestId={requestId}
         status={status}
         onAnswered={(nextStatus) => {

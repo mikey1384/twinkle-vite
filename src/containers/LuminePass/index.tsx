@@ -286,6 +286,8 @@ export default function LuminePass({
 
   const foundingSoldOut = foundingRemaining !== null && foundingRemaining <= 0;
   const billingPeriod: 'month' | 'year' = selectedTier === 'annual' ? 'year' : 'month';
+  const yearlyOnSale = Boolean(offer?.plans?.some((p) => p.tier === 'annual'));
+  const laterPrice = planPrice(offer?.plans, 'standard', lang).price;
   const displayPlan = t.plans[selectedTier];
   const displayPrice = planPrice(offer?.plans, selectedTier, lang);
 
@@ -641,7 +643,7 @@ export default function LuminePass({
                         </span>
                       ) : null}
                     </div>
-                    <div className="lp-seg" role="group" aria-label={t.billingAria}>
+                    {yearlyOnSale ? <div className="lp-seg" role="group" aria-label={t.billingAria}>
                       <button
                         type="button"
                         aria-pressed={billingPeriod === 'month'}
@@ -656,11 +658,14 @@ export default function LuminePass({
                       >
                         {t.billingYearly}
                       </button>
-                    </div>
+                    </div> : null}
                   </div>
                   <p className="lp-price-fine">
                     {[displayPrice.fine, displayPlan.domainNote].filter(Boolean).join(' · ')}
                   </p>
+                  {selectedTier === 'founding_50' && displayPrice.price ? (
+                    <p className="lp-price-keep">{t.foundingKeep(displayPrice.price, laterPrice)}</p>
+                  ) : null}
                   <p className="lp-path-desc">{t.memberPlanDesc}</p>
                   <ul className="lp-checks">
                     <li>

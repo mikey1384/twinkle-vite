@@ -4075,6 +4075,44 @@ export default function userRequestHelpers({
       }
     },
     // Parent accounts and their children (server: parentLinks.ts)
+    // ideas and feedback, from a parent account or an emailed-link parent
+    async loadParentFeedback({ sessionToken }: { sessionToken?: string }) {
+      const { data } = await request.get(
+        `${URL}/parent-dashboard/feedback`,
+        parentFeedbackAuth(sessionToken)
+      );
+      return data;
+    },
+    async sendParentFeedback({
+      kind,
+      text,
+      sessionToken
+    }: {
+      kind: string;
+      text: string;
+      sessionToken?: string;
+    }) {
+      try {
+        const { data } = await request.post(
+          `${URL}/parent-dashboard/feedback`,
+          { kind, text },
+          parentFeedbackAuth(sessionToken)
+        );
+        return data;
+      } catch (error: any) {
+        throw Object.assign(new Error('Something went wrong.'), {
+          code: error?.response?.data?.code
+        });
+      }
+    },
+    async markParentFeedbackSeen({ sessionToken }: { sessionToken?: string }) {
+      const { data } = await request.post(
+        `${URL}/parent-dashboard/feedback/seen`,
+        {},
+        parentFeedbackAuth(sessionToken)
+      );
+      return data;
+    },
     async loadParentLinks() {
       return parentLinkRequest('get', 'links');
     },
@@ -4162,6 +4200,17 @@ export default function userRequestHelpers({
       }
     }
   };
+
+  // here by the emailed link, or signed in to a parent account. Never both: a
+  // child may be signed in on the same device.
+  function parentFeedbackAuth(sessionToken?: string) {
+    return {
+      ...(sessionToken
+        ? { headers: { 'x-parent-session': sessionToken } }
+        : auth()),
+      withCredentials: true
+    };
+  }
 
   async function parentLinkRequest(
     method: 'get' | 'post',
