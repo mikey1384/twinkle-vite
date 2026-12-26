@@ -82,6 +82,7 @@ function Drawing({
     decoding: 'async',
     draggable: false,
     'data-art': art,
+    'data-simple': simple || undefined,
     'data-waiting': waiting || undefined,
     // If a replacement fails to load, the old drawing simply stays.
     onLoad: handleLoad
@@ -174,11 +175,11 @@ const smallClass = css`
   }
 `;
 
-// The small pixel drawing is scaled smoothly instead: its squares are barely
+// The small pixel drawing is scaled smoothly at every size: its squares are barely
 // bigger than a screen dot, and hard scaling would drop some of them.
 const fullClass = css`
   ${drawing}
-  &&[data-art='pixel'] {
+  &&[data-art='pixel']:not([data-simple]) {
     image-rendering: pixelated;
   }
   @container (min-width: 6.4rem) {

@@ -74,6 +74,13 @@ async function open(deviceScaleFactor = 2) {
       await page.waitForTimeout(250);
     },
     settle: () => page.waitForTimeout(400),
+    scaling: (file) =>
+      page.evaluate((name) => {
+        const image = [...document.querySelectorAll('#app img')].find(
+          (img) => img.src.endsWith('/' + name) && img.getClientRects().length
+        );
+        return image && getComputedStyle(image).imageRendering;
+      }, file),
     count: (selector) => page.locator(selector).count(),
     // The drawings that can be seen, by file name.
     seen: () =>
@@ -124,6 +131,15 @@ test('the simple frame stays the small drawing, sharp, at a large size', async (
     assert.deepEqual(await page.seen(), expected, `${art} at ${size}`);
     await page.close();
   }
+});
+
+test('only the big pixel drawing is scaled with hard edges', async () => {
+  const page = await open();
+  await page.draw(120, { frame: 'gold', art: 'pixel' });
+  assert.equal(await page.scaling('gold.png'), 'pixelated');
+  await page.draw(120, { frame: 'gold', art: 'pixel', simple: true });
+  assert.equal(await page.scaling('gold-small.png'), 'auto');
+  await page.close();
 });
 
 test('a place too tight for a drawing wears the ring and downloads nothing', async () => {

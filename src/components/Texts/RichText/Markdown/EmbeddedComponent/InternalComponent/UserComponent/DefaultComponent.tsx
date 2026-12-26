@@ -2,7 +2,6 @@ import React, { useMemo } from 'react';
 import UserDetails from '~/components/UserDetails';
 import ProfilePic from '~/components/ProfilePic';
 import ProfileEmbedCard from '~/components/ProfileEmbedCard';
-import { useLook } from '~/components/Avatar/looks';
 import { useNavigate } from 'react-router-dom';
 import { useChatContext } from '~/contexts';
 import { borderRadius, Color, mobileMaxWidth } from '~/constants/css';
@@ -26,7 +25,6 @@ export default function DefaultComponent({
 }) {
   const navigate = useNavigate();
   const chatStatus = useChatContext((v) => v.state.chatStatus);
-  const framed = !!useLook(profile?.id)?.frame;
   const heading = useMemo(() => {
     switch (pageType) {
       case 'watched':
@@ -136,8 +134,9 @@ export default function DefaultComponent({
         <div
           className={`profile-attachment__avatar ${css`
             width: 30%;
-            /* Room for the XP frame, which reaches past the picture. */
-            margin: ${framed ? '8% 0 4% 2%' : 0};
+            /* Room for the XP frame, which reaches past the picture. Kept for
+               everyone: the frame arrives after the page, and nothing may move. */
+            margin: 8% 0 4% 2%;
           `}`}
         >
           <ProfilePic
@@ -154,7 +153,7 @@ export default function DefaultComponent({
         <div
           className={`profile-attachment__details ${css`
             margin-left: 3rem;
-            width: CALC(${framed ? 73 : 75}% - 3rem);
+            width: CALC(73% - 3rem);
           `}`}
         >
           <UserDetails

@@ -583,6 +583,8 @@ function ResultView({
           border-radius: 50%;
           /* The green ring would show unevenly behind an XP frame. */
           background: ${framed ? 'transparent' : Color.green()};
+          /* A frame that arrives late waits for the stamp to land. */
+          transition: background 0.3s ease 0.5s;
           animation: ${stamp} 0.5s ease-out both;
         `}
       >
