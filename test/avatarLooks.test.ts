@@ -194,3 +194,16 @@ test('XP frames are the theme ladder’s colors, and old names become the color 
   setLook(77, { frame: 'iron' as any });
   assert.equal(getLook(77)?.frame, 'black', 'from another tab too');
 });
+
+test('a save in an older tab keeps the picture settings this tab knows', () => {
+  // The channel only opens in a page, so this copy is given one.
+  let tab: any;
+  class Channel { onmessage: any; postMessage() {} constructor() { tab = this; } }
+  const page = { exports: {} as any };
+  new Function('module', 'exports', 'require', 'window', 'BroadcastChannel', code)(
+    page, page.exports, createRequire(import.meta.url), { BroadcastChannel: Channel }, Channel
+  );
+  page.exports.setLook(88, { picture: 'a', frame: 'rose', shows: 'avatar', hover: 'peek', frameStyle: 'pixel' });
+  tab.onmessage({ data: { userId: 88, look: { picture: 'b', frame: 'bronze' } } });
+  assert.deepEqual(page.exports.getLook(88), { picture: 'b', frame: 'purple', shows: 'avatar', hover: 'peek', frameStyle: 'pixel' });
+});
