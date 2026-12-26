@@ -1208,6 +1208,12 @@ const partsClass = css`
       margin-bottom: 0.2rem;
     }
   }
+  /* The longest names fit their buttons on the narrowest phones too. */
+  @media (max-width: 359px) {
+    button {
+      font-size: 1.25rem;
+    }
+  }
   @media (max-height: 520px) {
     position: static;
   }

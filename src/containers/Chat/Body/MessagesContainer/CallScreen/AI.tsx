@@ -60,9 +60,10 @@ export default function CallScreen({
       >
         <div
           className={css`
-            /* A phone this short has no room above the pictures: a drawing's
-               top would be cut off by the edge of the page. */
-            @media (max-height: 720px) {
+            /* A window this short has no room above the pictures: a drawing's
+               top would leave the call panel. Computers draw them bigger. */
+            @media (max-height: 800px),
+              (min-width: 768px) and (max-height: 860px) {
               ${ringFrameOnly}
             }
           `}

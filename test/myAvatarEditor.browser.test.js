@@ -11,7 +11,7 @@ const { chromium } = createRequire(import.meta.url)('playwright');
 // SHOTS=<folder> also keeps pictures of what each check saw.
 const SHOTS = process.env.SHOTS;
 const styles = fs.readFileSync(path.join(root, 'src/styles.css'), 'utf8');
-const DEVICES = { desktop: [1280, 800], phone: [375, 812] };
+const DEVICES = { desktop: [1280, 800], phone: [375, 812], smallPhone: [320, 568] };
 let browser;
 let code;
 
@@ -94,8 +94,8 @@ async function open(device, { old = false, xp = 2e8 } = {}) {
   const [width, height] = DEVICES[device];
   const page = await browser.newPage({
     viewport: { width, height },
-    hasTouch: device === 'phone',
-    isMobile: device === 'phone',
+    hasTouch: device !== 'desktop',
+    isMobile: device !== 'desktop',
     deviceScaleFactor: SHOTS ? 2 : 1
   });
   await page.route('http://**/*', (route) => {
@@ -142,7 +142,7 @@ async function press(page, locator, name, least = page.viewportSize().width < 76
   await page.waitForTimeout(150);
 }
 
-for (const device of Object.keys(DEVICES)) {
+for (const device of ['desktop', 'phone']) {
   const part = (page, name) => page.getByRole('tab', { name, exact: true });
   const choice = (page, name) => page.getByRole('button', { name, exact: true });
 
@@ -289,6 +289,14 @@ test('an API without the new pieces is never offered them', async () => {
   await page.getByRole('switch', { name: /XP frame/ }).waitFor();
   for (const name of ['My picture shows', 'When someone hovers over my photo', 'Frame style'])
     assert.equal(await page.getByRole('group', { name }).count(), 0, name);
+  await page.close();
+});
+
+test('the part names fit their buttons on the narrowest phone', async () => {
+  const page = await open('smallPhone');
+  for (const name of ['Glasses', 'On head', 'Outfit', 'Backdrop'])
+    assert.ok(await page.getByRole('tab', { name, exact: true }).evaluate((button) => button.scrollWidth <= button.clientWidth + 1), `${name} fits`);
+  await keep(page, 'small-phone-open');
   await page.close();
 });
 
