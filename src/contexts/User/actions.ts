@@ -104,10 +104,11 @@ export default function UserActions(dispatch: Dispatch) {
         isAchievementsLoaded
       });
     },
-    onSearchUsers(users: any[]) {
+    onSearchUsers({ users, searchText }: { users: any[]; searchText: string }) {
       return dispatch({
         type: 'SEARCH_USERS',
-        users
+        users,
+        searchText
       });
     },
     onSignup(data: object) {

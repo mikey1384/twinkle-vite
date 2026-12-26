@@ -2611,7 +2611,7 @@ export default function userRequestHelpers({
     async searchUsers(query: string, { withCards = false } = {}) {
       try {
         const { data: users } = await axios.get(
-          `${URL}/user/users/search?queryString=${query}${
+          `${URL}/user/users/search?queryString=${encodeURIComponent(query)}${
             withCards ? '&withCards=1' : ''
           }`,
           withCards ? auth() : undefined
@@ -2624,7 +2624,9 @@ export default function userRequestHelpers({
     async searchUsersWithAchievements(query: string) {
       try {
         const { data: users } = await request.get(
-          `${URL}/user/users/search/achievements?queryString=${query}`
+          `${URL}/user/users/search/achievements?queryString=${encodeURIComponent(
+            query
+          )}`
         );
         return users;
       } catch (error) {

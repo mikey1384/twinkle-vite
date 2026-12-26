@@ -8,26 +8,24 @@ import { useAppContext } from '~/contexts';
 
 export default function UsernameSection({
   matchingAccount,
+  onSetSearchedProfiles,
   onSetSearchText,
   onNextClick,
   searchText
 }: {
   matchingAccount: any;
+  onSetSearchedProfiles: (users: any[]) => void;
   onSetSearchText: (text: string) => void;
   onNextClick: () => void;
   searchText: string;
 }) {
   const searchUsers = useAppContext((v) => v.requestHelpers.searchUsers);
-  const onClearUserSearch = useAppContext(
-    (v) => v.user.actions.onClearUserSearch
-  );
-  const onSearchUsers = useAppContext((v) => v.user.actions.onSearchUsers);
   const [isBanned, setIsBanned] = useState(false);
 
   const { handleSearch, searching } = useSearch({
     onSearch: handleSearchUsers,
     onSetSearchText: (text) => onSetSearchText(text.trim()),
-    onClear: onClearUserSearch
+    onClear: () => onSetSearchedProfiles([])
   });
 
   useEffect(() => {
@@ -71,6 +69,6 @@ export default function UsernameSection({
         return setIsBanned(true);
       }
     }
-    onSearchUsers(users);
+    onSetSearchedProfiles(users);
   }
 }

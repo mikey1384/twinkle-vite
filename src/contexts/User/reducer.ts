@@ -98,7 +98,8 @@ export default function UserReducer(
     case 'CLEAR_USER_SEARCH':
       return {
         ...state,
-        searchedProfiles: []
+        searchedProfiles: [],
+        searchedProfilesFor: ''
       };
     case 'CLOSE_SIGNIN_MODAL':
       return {
@@ -198,7 +199,8 @@ export default function UserReducer(
     case 'SEARCH_USERS':
       return {
         ...state,
-        searchedProfiles: action.users
+        searchedProfiles: action.users,
+        searchedProfilesFor: action.searchText
       };
     case 'SET_SESSION_LOADED':
       return {
@@ -497,5 +499,11 @@ function withoutViewerData(state: any, keepUserId?: number) {
     // reloaded for the next viewer (a profile page refetches only when not loaded)
     userObj[id] = { ...rest, loaded: false };
   }
-  return { userObj, profiles: [], profilesLoaded: false, searchedProfiles: [] };
+  return {
+    userObj,
+    profiles: [],
+    profilesLoaded: false,
+    searchedProfiles: [],
+    searchedProfilesFor: ''
+  };
 }
