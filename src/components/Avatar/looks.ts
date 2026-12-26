@@ -1,7 +1,7 @@
 import { useCallback, useSyncExternalStore } from 'react';
 import axios from 'axios';
 import URL from '~/constants/URL';
-import type { FrameKey } from './catalog';
+import { readFrame, type FrameKey } from './frames';
 
 // Every member's avatar picture and XP frame, for the profile pictures on
 // screen. Pictures that appear together ask together: one request for up to 100
@@ -69,7 +69,8 @@ export function setLook(userId: number, change: Partial<Look>) {
   otherTabs?.postMessage({ userId, look });
 }
 
-function keepLook(userId: number, look: Look) {
+function keepLook(userId: number, sent: Look) {
+  const look = { ...sent, frame: readFrame(sent.frame) };
   looks.set(userId, look);
   savedSince.add(userId);
   waiting.delete(userId);
@@ -145,6 +146,7 @@ async function load(ids: number[]) {
       if (savedSince.has(id)) continue;
       const next = loaded[id];
       const known = looks.get(id);
+      const frame = readFrame(next?.frame);
       // Left out of the answer: nothing to show, and nothing kept from before
       // (a closed account, or avatars switched off for the site).
       if (!next) {
@@ -153,7 +155,7 @@ async function load(ids: number[]) {
       }
       if (
         known?.picture === next.picture &&
-        known?.frame === next.frame &&
+        known?.frame === frame &&
         known?.shows === next.shows &&
         known?.hover === next.hover &&
         known?.hoverTransition === next.hoverTransition &&
@@ -162,7 +164,7 @@ async function load(ids: number[]) {
         continue;
       looks.set(id, {
         picture: next.picture,
-        frame: next.frame,
+        frame,
         shows: next.shows,
         hover: next.hover,
         hoverTransition: next.hoverTransition,

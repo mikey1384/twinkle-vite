@@ -3,107 +3,24 @@
 // website runs this same file (twinkle-vite src/components/Avatar/catalog.ts).
 // Keep the two copies byte-identical; test/avatar.test.ts checks them.
 
-export type FrameKey =
-  | 'iron'
-  | 'bronze'
-  | 'silver'
-  | 'sapphire'
-  | 'gold'
-  | 'platinum';
-
-// The same XP steps as the profile themes (Mikey 2026-12-25). Highest last.
-export const AVATAR_FRAMES: ReadonlyArray<{
-  key: FrameKey;
-  label: string;
-  xp: number;
+// What a profile theme's XP also unlocks for an avatar. Rose and red unlock
+// nothing more. test/avatar.test.ts holds these to the theme ladder's XP.
+export const AVATAR_UNLOCKS: ReadonlyArray<{
   theme: string;
+  xp: number;
   unlocks: string;
 }> = [
-  {
-    key: 'iron',
-    label: 'Iron',
-    xp: 35_000,
-    theme: 'black',
-    unlocks: 'Deep hair and clothes colors'
-  },
-  {
-    key: 'bronze',
-    label: 'Bronze',
-    xp: 100_000,
-    theme: 'purple',
-    unlocks: 'Bright hair colors'
-  },
-  {
-    key: 'silver',
-    label: 'Silver wings',
-    xp: 500_000,
-    theme: 'darkBlue',
-    unlocks: 'Blazer'
-  },
-  {
-    key: 'sapphire',
-    label: 'Sapphire',
-    xp: 1_000_000,
-    theme: 'vantaBlack',
-    unlocks: 'Picture backgrounds'
-  },
-  {
-    key: 'gold',
-    label: 'Gold dragon',
-    xp: 10_000_000,
-    theme: 'gold',
-    unlocks: 'Gold trim on any outfit'
-  },
-  {
-    key: 'platinum',
-    label: 'Platinum dragon',
-    xp: 100_000_000,
-    theme: 'platinum',
-    unlocks: 'Violet glow on your profile card'
-  }
+  { theme: 'black', xp: 35_000, unlocks: 'Deep hair and clothes colors' },
+  { theme: 'purple', xp: 100_000, unlocks: 'Bright hair colors' },
+  { theme: 'darkBlue', xp: 500_000, unlocks: 'Blazer' },
+  { theme: 'vantaBlack', xp: 1_000_000, unlocks: 'Picture backgrounds' },
+  { theme: 'gold', xp: 10_000_000, unlocks: 'Gold trim on any outfit' },
+  { theme: 'platinum', xp: 100_000_000, unlocks: 'Violet glow on your profile card' }
 ];
 
-const XP: Record<FrameKey, number> = Object.fromEntries(
-  AVATAR_FRAMES.map((frame) => [frame.key, frame.xp])
-) as Record<FrameKey, number>;
-
-// A frame is always the member's own choice (Mikey 2026-12-25). 'auto' wears
-// the best frame earned, which is how everyone starts. 'off' wears none, for
-// every viewer, and stays off however much XP is earned later. Any earned
-// frame can also be worn instead of a higher one.
-export type FrameChoice = 'auto' | 'off' | FrameKey;
-
-export function bestFrame(twinkleXP: unknown): FrameKey | null {
-  const xp = Number(twinkleXP) || 0;
-  let best: FrameKey | null = null;
-  for (const frame of AVATAR_FRAMES) if (xp >= frame.xp) best = frame.key;
-  return best;
-}
-
-export function isFrameChoice(value: unknown): value is FrameChoice {
-  return (
-    value === 'auto' ||
-    value === 'off' ||
-    AVATAR_FRAMES.some((frame) => frame.key === value)
-  );
-}
-
-export function canWearFrame(choice: FrameChoice, twinkleXP: unknown) {
-  return (
-    choice === 'auto' ||
-    choice === 'off' ||
-    (Number(twinkleXP) || 0) >= XP[choice]
-  );
-}
-
-// XP decides what can be shown: a frame above the member's XP never is.
-export function wornFrame(choice: unknown, twinkleXP: unknown): FrameKey | null {
-  if (choice === 'off') return null;
-  const best = bestFrame(twinkleXP);
-  if (!best || !isFrameChoice(choice)) return best;
-  if (choice === 'auto' || choice === 'off') return best;
-  return XP[choice] <= XP[best] ? choice : best;
-}
+const XP: Record<string, number> = Object.fromEntries(
+  AVATAR_UNLOCKS.map(({ theme, xp }) => [theme, xp])
+);
 
 export interface AvatarOption {
   id: string;
@@ -138,8 +55,8 @@ export const SKINS: AvatarOption[] = [
   { id: 'ebony', label: 'Ebony', colors: ['#553126', '#3a1e17'] }
 ];
 
-const DEEP = XP.iron;
-const BRIGHT = XP.bronze;
+const DEEP = XP.black;
+const BRIGHT = XP.purple;
 
 export const HAIR_COLORS: AvatarOption[] = [
   { id: 'charcoal', label: 'Charcoal', colors: ['#463e3d', '#7c6456'] },
@@ -322,7 +239,7 @@ export const OUTFITS: AvatarOption[] = [
   { id: 'shirt', label: 'Shirt' },
   { id: 'overalls', label: 'Overalls' },
   { id: 'cardigan', label: 'Cardigan' },
-  { id: 'blazer', label: 'Blazer', xp: XP.silver },
+  { id: 'blazer', label: 'Blazer', xp: XP.darkBlue },
   { id: 'hanbok', label: 'Hanbok', item: 'avatar_hanbok' },
   { id: 'ink-robe', label: 'Ink-mage robe', item: 'avatar_ink_robe' },
   { id: 'guardian', label: 'Guardian armor', item: 'avatar_guardian_armor' }
@@ -392,13 +309,13 @@ export function canWearEarrings(design: AvatarDesign) {
 
 export const BACKGROUNDS: AvatarOption[] = [
   { id: 'sky', label: 'Sky', colors: ['#dff0fd'] },
-  { id: 'peach', label: 'Peach', colors: ['#fde0cc'], xp: XP.sapphire },
-  { id: 'butter', label: 'Butter', colors: ['#fbeebb'], xp: XP.sapphire },
-  { id: 'mint', label: 'Mint', colors: ['#cfeedd'], xp: XP.sapphire },
-  { id: 'lilac', label: 'Lilac', colors: ['#e4dbf8'], xp: XP.sapphire },
-  { id: 'rose', label: 'Rose', colors: ['#fbd9e2'], xp: XP.sapphire },
-  { id: 'dusk', label: 'Dusk', colors: ['#6c78a8'], xp: XP.sapphire },
-  { id: 'night', label: 'Night', colors: ['#2b3354'], xp: XP.sapphire }
+  { id: 'peach', label: 'Peach', colors: ['#fde0cc'], xp: XP.vantaBlack },
+  { id: 'butter', label: 'Butter', colors: ['#fbeebb'], xp: XP.vantaBlack },
+  { id: 'mint', label: 'Mint', colors: ['#cfeedd'], xp: XP.vantaBlack },
+  { id: 'lilac', label: 'Lilac', colors: ['#e4dbf8'], xp: XP.vantaBlack },
+  { id: 'rose', label: 'Rose', colors: ['#fbd9e2'], xp: XP.vantaBlack },
+  { id: 'dusk', label: 'Dusk', colors: ['#6c78a8'], xp: XP.vantaBlack },
+  { id: 'night', label: 'Night', colors: ['#2b3354'], xp: XP.vantaBlack }
 ];
 
 export const GOLD_TRIM_XP = XP.gold;

@@ -17,15 +17,15 @@ import { useAppContext } from '~/contexts';
 import { isAccountChangedError } from '~/helpers/authTokenIdentity';
 import { importWithRecovery } from '~/helpers/lazyImportHelpers';
 import { mobileMaxWidth } from '~/constants/css';
-import { profileThemeLabel } from '~/constants/profileThemes';
 import AvatarCanvas from './AvatarCanvas';
 import { frameUrl } from './frameArt';
+import { readFrame, XP_FRAMES, type FrameKey } from './frames';
 import FrameStyleChoice from './FrameStyleChoice';
 import { frameArtFor, getLook, setLook, useLook, type Look } from './looks';
 import PictureChoice from './PictureChoice';
 import { switchClass } from './switchClass';
 import {
-  AVATAR_FRAMES,
+  AVATAR_UNLOCKS,
   BACKGROUNDS,
   BEARDS,
   canWearEarrings,
@@ -56,8 +56,6 @@ import {
   wornHeadwear,
   type AvatarDesign,
   type AvatarOption,
-  type FrameChoice,
-  type FrameKey
 } from './catalog';
 
 const SatchelModal = lazy(() =>
@@ -67,7 +65,8 @@ const SatchelModal = lazy(() =>
 export interface MyAvatarState {
   design: AvatarDesign;
   picture: string | null;
-  frameChoice: FrameChoice;
+  // Anything but 'off' is on
+  frameChoice: string;
   frame: FrameKey | null;
   // false: XP frames are switched off for the whole site
   framesShown: boolean;
@@ -306,7 +305,11 @@ export default function MyAvatarModal({
     look?.frameStyle,
     !profilePicUrl || shows === 'avatar'
   );
-  const nextFrame = AVATAR_FRAMES.find((frame) => xp < frame.xp);
+  const nextFrame = XP_FRAMES.find((frame) => xp < frame.xp);
+  const myFrame = XP_FRAMES.filter((frame) => xp >= frame.xp).pop();
+  const nextUnlock = AVATAR_UNLOCKS.find(
+    ({ theme }) => theme === nextFrame?.key
+  )?.unlocks;
 
   return (
     <Modal
@@ -632,60 +635,51 @@ export default function MyAvatarModal({
                     {frameOn
                       ? saved.frame
                         ? 'On. Everyone sees it.'
-                        : `On. Your first frame comes at ${formatXP(AVATAR_FRAMES[0].xp)} XP.`
+                        : `On. Your first frame comes at ${formatXP(XP_FRAMES[0].xp)} XP.`
                       : 'Off. Nobody sees a frame on you.'}
                   </small>
                 </span>
                 <i aria-hidden="true" data-on={frameOn} />
               </button>
                 <FrameStyleChoice userId={userId} photoUrl={photoUrl} />
-                <p className={hintClass}>
-                  Frames unlock on their own as you earn XP. You always keep the
-                  ones you’ve earned, whether the frame is on or off.
-                </p>
-                <div className={ladderClass}>
-                  <button
-                    type="button"
-                    aria-pressed={saved.frameChoice === 'auto'}
-                    disabled={busy}
-                    onClick={() => handleFrame('auto')}
-                  >
-                    <span className="rung">
-                      <strong>Always my best frame</strong>
-                      <small>
-                        {nextFrame
-                          ? `Next: ${nextFrame.label} at ${formatXP(nextFrame.xp)} XP`
-                          : 'You have every frame'}
-                      </small>
-                    </span>
-                  </button>
-                  {AVATAR_FRAMES.map((frame) => (
-                    <button
-                      key={frame.key}
-                      type="button"
-                      aria-pressed={saved.frameChoice === frame.key}
-                      disabled={busy || xp < frame.xp}
-                      onClick={() => handleFrame(frame.key)}
-                    >
-                      <img
-                        data-art={frameArt}
-                        src={frameUrl(frame.key, frameArt, '320')}
-                        alt=""
-                        loading="lazy"
-                      />
-                      <span className="rung">
+                <div>
+                  <p className={beltTitleClass}>
+                    {myFrame
+                      ? `Your frame color: ${myFrame.label}`
+                      : 'No frame color yet'}
+                  </p>
+                  <p className={hintClass}>
+                    {nextFrame
+                      ? `Next: ${nextFrame.label} at ${formatXP(nextFrame.xp)} XP${
+                          nextUnlock
+                            ? `, with ${nextUnlock[0].toLowerCase()}${nextUnlock.slice(1)}`
+                            : ''
+                        }. `
+                      : 'That’s the highest one. '}
+                    Your frame always has the highest theme color you’ve
+                    earned.
+                  </p>
+                  <ol className={beltsClass} aria-label="Frame colors">
+                    {XP_FRAMES.map((frame) => (
+                      <li
+                        key={frame.key}
+                        data-earned={xp >= frame.xp}
+                        aria-current={frame === myFrame ? 'step' : undefined}
+                      >
+                        <img
+                          data-art={frameArt}
+                          src={frameUrl(frame.key, frameArt, '320')}
+                          alt=""
+                          loading="lazy"
+                        />
                         <strong>{frame.label}</strong>
-                        <small>
-                          {formatXP(frame.xp)} XP, with the{' '}
-                          {profileThemeLabel(frame.theme)} theme
-                        </small>
-                        <small>Also unlocks: {frame.unlocks}</small>
-                      </span>
-                      {xp < frame.xp && (
-                        <Icon icon="lock" aria-label="Not earned yet" />
-                      )}
-                    </button>
-                  ))}
+                        <small>{formatXP(frame.xp)} XP</small>
+                        {(frame === myFrame || frame === nextFrame) && (
+                          <em>{frame === myFrame ? 'Yours' : 'Next'}</em>
+                        )}
+                      </li>
+                    ))}
+                  </ol>
                 </div>
           </div>
         )}
@@ -886,8 +880,8 @@ export default function MyAvatarModal({
     }
   }
 
-  async function handleFrame(choice: FrameChoice) {
-    if (busy || choice === saved?.frameChoice) return;
+  async function handleFrame(choice: 'auto' | 'off') {
+    if (busy) return;
     changesSent.current++;
     setFrameSaving(true);
     setError('');
@@ -908,6 +902,7 @@ export default function MyAvatarModal({
 function readState(state: MyAvatarState): MyAvatarState {
   return {
     ...state,
+    frame: readFrame(state.frame),
     freeAccessories: 'headwear' in state.design,
     design: readDesign(state.design)
   };
@@ -1388,56 +1383,69 @@ const hintClass = css`
   line-height: 1.5;
   color: #475569;
 `;
-const ladderClass = css`
+const beltTitleClass = css`
+  margin: 0 0 0.4rem;
+  font-size: 1.3rem;
+  font-weight: 700;
+  color: #1e293b;
+`;
+const beltsClass = css`
   display: grid;
-  gap: 0.8rem;
-  button {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.8rem 0.6rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  li {
     display: flex;
+    flex-direction: column;
     align-items: center;
-    gap: 1.2rem;
-    width: 100%;
-    padding: 0.9rem 1.3rem;
-    border: 1px solid #dbe2ec;
+    padding: 0.8rem 0.2rem;
+    border: 1px solid transparent;
     border-radius: 12px;
-    background: #fff;
     color: #1e293b;
-    text-align: left;
-    cursor: pointer;
+    text-align: center;
   }
-  button:disabled {
-    cursor: default;
-    background: #f8fafc;
-  }
-  button[aria-pressed='true'] {
+  li[aria-current] {
     border-color: #2563eb;
-    box-shadow: inset 0 0 0 2px #2563eb;
+    background: #e8f0fe;
   }
   img {
-    width: 6.4rem;
-    height: 6.4rem;
+    width: 5.6rem;
+    height: 5.6rem;
     object-fit: contain;
     &[data-art='pixel'] {
       image-rendering: pixelated;
     }
   }
-  .rung {
-    flex: 1;
-    min-width: 0;
-  }
-  strong,
-  small {
-    display: block;
+  li[data-earned='false'] img {
+    opacity: 0.4;
   }
   strong {
-    font-size: 1.35rem;
+    margin-top: 0.4rem;
+    font-size: 1.2rem;
+    line-height: 1.25;
   }
   small {
-    margin-top: 0.3rem;
-    font-size: 1.15rem;
+    margin-top: 0.2rem;
+    font-size: 1.05rem;
     color: #475569;
   }
+  em {
+    margin-top: 0.3rem;
+    font-size: 1.1rem;
+    font-style: normal;
+    font-weight: 700;
+    color: #1d4ed8;
+  }
   @media (max-width: ${mobileMaxWidth}) {
+    strong {
+      font-size: 1.5rem;
+    }
     small {
+      font-size: 1.3rem;
+    }
+    em {
       font-size: 1.4rem;
     }
   }

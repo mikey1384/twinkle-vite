@@ -1,3 +1,5 @@
+import { readFrame, XP_FRAMES } from '../src/components/Avatar/frames';
+import { PROFILE_THEME_LADDER } from '../src/constants/profileThemes';
 import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { beforeEach, test } from 'node:test';
@@ -122,7 +124,7 @@ test('a member left out of the answer shows nothing: avatars switched off for th
   let told = 0;
   const stop = subscribeToLook(4, () => told++);
   await wait();
-  assert.equal(getLook(4)?.frame, 'iron');
+  assert.equal(getLook(4)?.frame, 'black');
   stop();
   answer = async () => ({});
   const { now } = Date;
@@ -146,7 +148,7 @@ test('a held item says whether it is worn, in a trade, or both', () => {
 
 test('a save passes only what it changed, so two saves never undo each other', async () => {
   answer = async (ids) =>
-    Object.fromEntries(ids.map((id) => [id, { picture: 'a', frame: 'iron', shows: 'photo', hover: 'off', hoverTransition: 'fade', frameStyle: 'match' }]));
+    Object.fromEntries(ids.map((id) => [id, { picture: 'a', frame: 'black', shows: 'photo', hover: 'off', hoverTransition: 'fade', frameStyle: 'match' }]));
   subscribeToLook(9, () => {});
   await wait();
   setLook(9, { shows: 'avatar' });
@@ -176,4 +178,19 @@ test('every avatar request the website can make is on its list of requests', asy
   const listed = read('index.ts').match(/registerMethods\('avatar', \[([^\]]*)\]/)![1];
   assert.ok(made.length >= 4);
   for (const name of made) assert.ok(listed.includes(`'${name}'`), name);
+});
+
+test('XP frames are the theme ladder’s colors, and old names become the color at their XP', () => {
+  assert.deepEqual(
+    XP_FRAMES,
+    PROFILE_THEME_LADDER.filter(({ xp }) => xp > 0).map(({ theme, label, xp }) => ({ key: theme, label, xp }))
+  );
+  assert.deepEqual(XP_FRAMES.map(({ key }) => key), ['black', 'rose', 'purple', 'darkBlue', 'vantaBlack', 'red', 'gold', 'platinum']);
+  const old = { iron: 35_000, bronze: 100_000, silver: 500_000, sapphire: 1_000_000, gold: 10_000_000, platinum: 100_000_000 };
+  for (const [name, xp] of Object.entries(old))
+    assert.equal(XP_FRAMES.find(({ key }) => key === readFrame(name))?.xp, xp, name);
+  for (const unknown of ['ruby', '__proto__', 'constructor', 'logoBlue', null, undefined])
+    assert.equal(readFrame(unknown), null, String(unknown));
+  setLook(77, { frame: 'iron' as any });
+  assert.equal(getLook(77)?.frame, 'black', 'from another tab too');
 });

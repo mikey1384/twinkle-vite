@@ -111,7 +111,7 @@ test('a photo shows only the photo, with a mouse on it too', async () => {
     assert.equal(await page.locator('img[src*="avatars/abc"]').count(), 0);
     assert.equal(await page.locator('button').count(), 0);
     assert.equal(
-      await page.locator('img[src*="avatar-frames/platinum-small.webp"]:visible').count(),
+      await page.locator('img[src*="xp-frames/platinum-small.webp"]:visible').count(),
       1,
       'the XP frame stays, painted around a photo'
     );
@@ -153,7 +153,7 @@ test('the photo’s frame stays until the avatar’s frame has loaded', async ()
   );
   let deliver;
   const held = new Promise((resolve) => (deliver = resolve));
-  await page.route('**/avatar-frames/gold*.png', async (route) => {
+  await page.route('**/xp-frames/gold*.png', async (route) => {
     await held;
     await route.fulfill({ contentType: 'image/png', body: PIXEL });
   });
@@ -297,7 +297,7 @@ test('the XP frame is painted around a photo and pixel around an avatar, unless 
     [{ frameStyle: 'painted' }, {}, [], 'gold-small.webp']
   ]) {
     const page = await open({ ...look, ...change }, props, broken);
-    await page.locator(`img[src$="avatar-frames/${file}"]:visible`).waitFor({ timeout: 5000 });
+    await page.locator(`img[src$="xp-frames/${file}"]:visible`).waitFor({ timeout: 5000 });
     await page.close();
   }
 });

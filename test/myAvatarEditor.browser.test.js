@@ -36,7 +36,7 @@ before(async () => {
           window.testRequests = {
             loadMyAvatar: async () => state,
             saveMyAvatar: async ({ design }) => { window.sent.push(design); return { ...state, design }; },
-            saveAvatarFrame: async () => state,
+            saveAvatarFrame: async ({ choice }) => { window.sent.push(choice); return { ...state, frameChoice: choice, frame: choice === 'off' ? null : 'platinum' }; },
             saveAvatarShown: async (change) => { window.sent.push(change); return { shows: 'photo', hover: 'off', frameStyle: 'match', ...change }; }
           };
           setLook(7, { picture: null, frame: null });
@@ -286,4 +286,33 @@ test('an API without the new pieces is never offered them', async () => {
   for (const name of ['My picture shows', 'When someone hovers over my photo', 'Frame style'])
     assert.equal(await page.getByRole('group', { name }).count(), 0, name);
   await page.close();
+});
+
+test('the frame colors are a ladder to look at: yours and the next are marked, and only the switch can be pressed', async () => {
+  for (const device of ['desktop', 'phone'])
+    for (const [xp, yours, next] of [
+      [0, null, 'Black'],
+      [70_000, 'Rose', 'Purple'],
+      [1_499_999, 'Vanta Black', 'Red'],
+      [2e8, 'Platinum', null]
+    ]) {
+      const page = await open(device, { xp });
+      await page.getByRole('tab', { name: 'How others see me' }).click();
+      const ladder = page.getByRole('list', { name: 'Frame colors' });
+      const rungs = ladder.getByRole('listitem');
+      assert.deepEqual(await rungs.locator('strong').allInnerTexts(), ['Black', 'Rose', 'Purple', 'Navy', 'Vanta Black', 'Red', 'Gold', 'Platinum']);
+      assert.equal(await ladder.locator('button').count(), 0);
+      for (const [mark, name] of [['Yours', yours], ['Next', next]])
+        assert.deepEqual(await rungs.filter({ hasText: mark }).locator('strong').allInnerTexts(), name ? [name] : [], `${xp} ${mark}`);
+      assert.equal(await page.getByText('Always my best frame').count(), 0);
+      await ladder.scrollIntoViewIfNeeded();
+      await keep(page, `${device}-ladder-${xp}`);
+      const frame = page.getByRole('switch', { name: /XP frame/ });
+      await frame.click();
+      await frame.and(page.locator('[aria-checked="false"]')).waitFor();
+      await frame.click();
+      await frame.and(page.locator('[aria-checked="true"]')).waitFor();
+      assert.deepEqual(await page.evaluate(() => window.sent), ['off', 'auto']);
+      await page.close();
+    }
 });

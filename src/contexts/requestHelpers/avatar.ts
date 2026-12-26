@@ -4,7 +4,7 @@ import {
   bindRequestToRequiredAccount,
   isAccountChangedError
 } from '~/helpers/authTokenIdentity';
-import type { AvatarDesign, FrameChoice } from '~/components/Avatar/catalog';
+import type { AvatarDesign } from '~/components/Avatar/catalog';
 
 // Every request is bound to the member whose editor is open: another tab
 // signing in as someone else never loads or changes that person's avatar here.
@@ -84,7 +84,7 @@ export default function avatarRequestHelpers({
       choice
     }: {
       userId: number;
-      choice: FrameChoice;
+      choice: 'auto' | 'off';
     }) {
       try {
         const binding = bindRequestToRequiredAccount(auth, userId);
