@@ -1,5 +1,6 @@
 import React, { useMemo } from 'react';
 import ProfilePic from '~/components/ProfilePic';
+import { ringFrameOnly } from '~/components/Avatar/AvatarFrame';
 import { useNotiContext, useKeyContext } from '~/contexts';
 import { css } from '@emotion/css';
 import {
@@ -58,6 +59,13 @@ export default function CallScreen({
         }}
       >
         <div
+          className={css`
+            /* A phone this short has no room above the pictures: a drawing's
+               top would be cut off by the edge of the page. */
+            @media (max-height: 720px) {
+              ${ringFrameOnly}
+            }
+          `}
           style={{
             display: 'flex',
             justifyContent: 'center',
