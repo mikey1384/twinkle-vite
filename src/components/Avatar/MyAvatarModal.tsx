@@ -180,6 +180,7 @@ export default function MyAvatarModal({
   const [saved, setSaved] = useState<MyAvatarState | null>(null);
   const [design, setDesign] = useState<AvatarDesign>({ ...DEFAULT_AVATAR });
   const [view, setView] = useState<View>('look');
+  const viewRef = useRef<HTMLDivElement>(null);
   const [part, setPart] = useState<Part>('skin');
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
@@ -386,9 +387,9 @@ export default function MyAvatarModal({
                 aria-selected={view === id}
                 aria-controls="my-avatar-view"
                 tabIndex={view === id ? 0 : -1}
-                onClick={() => setView(id)}
+                onClick={() => openView(id)}
                 onKeyDown={(event) =>
-                  moveTab(event, VIEWS, view, setView, 'view')
+                  moveTab(event, VIEWS, view, openView, 'view')
                 }
               >
                 {label}
@@ -396,7 +397,9 @@ export default function MyAvatarModal({
             ))}
           </div>
           <div
+            ref={viewRef}
             id="my-avatar-view"
+            className={viewClass}
             role="tabpanel"
             aria-labelledby={`my-avatar-view-${view}`}
           >
@@ -822,6 +825,12 @@ export default function MyAvatarModal({
     if (loadWaiting.current) setReloadKey((key) => key + 1);
   }
 
+  // A page opens at its top, even from far down the other one.
+  function openView(id: View) {
+    setView(id);
+    if (id !== view) viewRef.current?.scrollIntoView({ block: 'start' });
+  }
+
   // A part opens at its top, even from halfway down a long one.
   function openPart(id: Part) {
     setPart(id);
@@ -976,6 +985,10 @@ function lockedName(option: AvatarOption, locked: boolean) {
 // How far down the parts stick, below the two pages' own buttons
 const PARTS_TOP = 'calc(48px + 1.2rem)';
 
+const viewClass = css`
+  /* 18px: the window's own padding */
+  scroll-margin-top: calc(18px + ${PARTS_TOP});
+`;
 const viewsClass = css`
   position: sticky;
   top: 0;

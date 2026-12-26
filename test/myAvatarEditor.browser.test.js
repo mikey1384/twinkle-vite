@@ -191,7 +191,10 @@ for (const device of Object.keys(DEVICES)) {
     await page.close();
 
     page = await open(device);
+    await part(page, 'Hair').click();
+    await choice(page, 'Hijab').scrollIntoViewIfNeeded();
     await press(page, part(page, 'How others see me'), 'How others see me');
+    assert.ok(await inView(page.getByText('My picture shows')), 'the other page opens at its top');
     const hover = page.getByRole('group', { name: 'When someone hovers over my photo' });
     const effect = (name) => hover.getByRole('button', { name, exact: true });
     await keep(page, `${device}-others`);

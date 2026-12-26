@@ -153,7 +153,9 @@ function HoverButton({
         usedMouse.current = event.pointerType === 'mouse';
       }}
       onPointerEnter={(event) => {
-        if (event.pointerType === 'mouse') hoverAvatar.start();
+        if (event.pointerType !== 'mouse') return;
+        usedMouse.current = true;
+        hoverAvatar.start();
       }}
       onPointerLeave={(event) => {
         if (event.pointerType === 'mouse') hoverAvatar.stop();
