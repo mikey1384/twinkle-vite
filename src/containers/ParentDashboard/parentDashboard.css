@@ -2836,11 +2836,22 @@
   border: 1px solid var(--pd-line);
   border-radius: 13px;
   padding: 0 14px;
-  font-size: 15px;
+  /* under 16px, an iPhone zooms in when the box is tapped */
+  font-size: 16px;
   background-color: var(--pd-well);
   color: var(--pd-ink);
   outline: none;
   transition: border-color 0.2s, box-shadow 0.2s, background-color 0.2s;
+}
+
+/* Safari ignores min-height on its own select, so we draw the arrow */
+select.pd-signin-input {
+  -webkit-appearance: none;
+  appearance: none;
+  padding-right: 38px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='%2364748b' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m1 1.5 5 5 5-5'/%3E%3C/svg%3E");
+  background-position: right 14px center;
+  background-repeat: no-repeat;
 }
 
 .pd-signin-input:focus {
