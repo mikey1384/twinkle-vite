@@ -1148,11 +1148,12 @@ const partsClass = css`
 `;
 const panelClass = css`
   /* A choice reached by keyboard stops below the parts that stay on top. */
-  scroll-margin-top: var(--parts-height, 180px);
+  /* 18px: the window's own padding above them */
+  scroll-margin-top: calc(var(--parts-height, 180px) + 18px);
   /* The window keeps its size from part to part. */
   min-height: min(38rem, 44vh);
   button {
-    scroll-margin-top: calc(var(--parts-height, 180px) + 12px);
+    scroll-margin-top: calc(var(--parts-height, 180px) + 30px);
   }
   @media (max-width: ${mobileMaxWidth}) {
     flex: 0 0 100%;
