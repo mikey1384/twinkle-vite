@@ -446,7 +446,8 @@ export function HeaderMenu({
           className={menuListClass}
           fitToViewport
           aboveTrigger={overTyping}
-          closeOnScroll={overTyping ? false : undefined}
+          // a field scrolls away from its menu
+          closeOnScroll={overTyping ? false : stretch || undefined}
           listProps={{
             id: menuId,
             role: 'menu',

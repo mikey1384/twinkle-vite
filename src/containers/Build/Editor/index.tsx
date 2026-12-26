@@ -1321,9 +1321,13 @@ export default function BuildEditor({
   async function refreshCeo() {
     const refreshId = ++ceoRefreshIdRef.current;
     const buildId = Number(build.id);
+    const shownCeoId = Number(getLatestBuild()?.ceo?.userId || 0);
     let payload: any = null;
     try {
-      payload = await loadBuild(buildId, { fromWriter: true });
+      payload = await loadBuild(buildId, {
+        fromWriter: true,
+        collapseKey: null
+      });
     } catch (error: any) {
       // Offline or busy: nothing is known, so nothing changes.
       if (![403, 404, 409].includes(Number(error?.status))) return;
@@ -1335,6 +1339,8 @@ export default function BuildEditor({
       onMainRoleChanged();
       return;
     }
+    // Saved here since: that is newer, and brings its own update.
+    if (Number(getLatestBuild()?.ceo?.userId || 0) !== shownCeoId) return;
     handleBuildCollaborationPatch({ ceo: payload.build.ceo || null });
   }
 
