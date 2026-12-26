@@ -214,5 +214,10 @@ const cardClass = css`
     flex: 1 1 16rem;
     min-width: 0;
     max-width: 100%;
+    @media (max-width: ${mobileMaxWidth}) {
+      button {
+        font-size: 1.5rem;
+      }
+    }
   }
 `;

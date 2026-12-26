@@ -42,7 +42,7 @@ interface BuildContributorInvite {
 interface CollaborationSettingsModalProps {
   build: BuildLike;
   canShowLumineChatVisibilitySetting: boolean;
-  onBuildPatch: (patch: Record<string, any>) => void;
+  onBuildPatch: (patch: Record<string, any>, onlyForBuildId?: number) => void;
   onHide: () => void;
 }
 
@@ -505,6 +505,7 @@ export default function CollaborationSettingsModal({
         ) : null}
         {contributorsReady ? (
           <BuildCeoCard
+            key={build.id}
             buildId={Number(build.id)}
             ceo={build.ceo || null}
             teammates={contributors.filter(
@@ -516,7 +517,7 @@ export default function CollaborationSettingsModal({
               ).length
             }
             disabled={savingSettings}
-            onChange={(ceo) => onBuildPatch({ ceo })}
+            onChange={(ceo) => onBuildPatch({ ceo }, Number(build.id))}
           />
         ) : null}
         {settingsError ? (
@@ -591,7 +592,9 @@ export default function CollaborationSettingsModal({
     setLoadingContributors(true);
     setContributorsFailed(false);
     try {
-      const result = await loadBuildContributors(buildId);
+      const result = await loadBuildContributors(buildId, {
+        collapseKey: null
+      });
       if (
         !modalMountedRef.current ||
         activeBuildIdRef.current !== buildId ||

@@ -87,8 +87,14 @@ export default function useWorkspaceCommunicationActions({
     }
   }
 
-  function handleBuildCollaborationPatch(patch: Record<string, any>) {
+  // onlyForBuildId: a save that finishes after the viewer moved to another
+  // build must not land on that one.
+  function handleBuildCollaborationPatch(
+    patch: Record<string, any>,
+    onlyForBuildId?: number
+  ) {
     const latestBuild = getLatestBuild();
+    if (onlyForBuildId && Number(latestBuild.id) !== onlyForBuildId) return;
     applyBuildUpdate({
       ...latestBuild,
       ...patch

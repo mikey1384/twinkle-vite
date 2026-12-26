@@ -50,7 +50,10 @@ interface ModalsProps {
   onHideCollaborationSettingsModal: () => void;
   onHideDescriptionModal: () => void;
   onHideThumbnailModal: () => void;
-  onBuildCollaborationPatch: (patch: Record<string, any>) => void;
+  onBuildCollaborationPatch: (
+    patch: Record<string, any>,
+    onlyForBuildId?: number
+  ) => void;
   onSaveThumbnail: (croppedImageUrl: string | null) => Promise<void> | void;
   onSaveThumbnailAndSendToOwner: (
     croppedImageUrl: string | null

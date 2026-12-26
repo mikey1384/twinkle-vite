@@ -19,7 +19,7 @@ interface AppPeopleRowProps {
   };
   // edge to edge under the Team Channel's header, instead of its own card
   flush?: boolean;
-  onBuildPatch: (patch: Record<string, any>) => void;
+  onBuildPatch: (patch: Record<string, any>, onlyForBuildId?: number) => void;
 }
 
 interface Teammate {
@@ -122,7 +122,7 @@ function PeopleRow({ build, flush = false, onBuildPatch }: AppPeopleRowProps) {
           {ceo ? 'Change CEO' : 'Choose CEO'}
         </GameCTAButton>
       ) : null}
-      {chooserShown ? renderChooser() : null}
+      {viewerIsOwner && chooserShown ? renderChooser() : null}
     </div>
   );
 
@@ -209,7 +209,7 @@ function PeopleRow({ build, flush = false, onBuildPatch }: AppPeopleRowProps) {
       ceoLoadRef.current += 1;
       setMainCeo(next);
     } else {
-      onBuildPatch({ ceo: next });
+      onBuildPatch({ ceo: next }, rootBuildId);
     }
   }
 
@@ -217,7 +217,10 @@ function PeopleRow({ build, flush = false, onBuildPatch }: AppPeopleRowProps) {
     const loadId = ++ceoLoadRef.current;
     setCeoFailed(false);
     try {
-      const payload = await loadBuild(rootBuildId, { fromWriter: true });
+      const payload = await loadBuild(rootBuildId, {
+        fromWriter: true,
+        collapseKey: null
+      });
       if (loadId !== ceoLoadRef.current) return;
       if (payload?.build) setMainCeo(payload.build.ceo || null);
       else setCeoFailed(true);
@@ -230,7 +233,9 @@ function PeopleRow({ build, flush = false, onBuildPatch }: AppPeopleRowProps) {
     const loadId = ++teamLoadRef.current;
     setTeamFailed(false);
     try {
-      const result = await loadBuildContributors(rootBuildId);
+      const result = await loadBuildContributors(rootBuildId, {
+        collapseKey: null
+      });
       if (loadId !== teamLoadRef.current) return;
       setTeam(Array.isArray(result?.contributors) ? result.contributors : []);
     } catch {
@@ -313,7 +318,7 @@ const chooserClass = css`
   > p {
     margin: 0;
     padding: 0 0.9rem;
-    font-size: 1.3rem;
+    font-size: 1.15rem;
     line-height: 1.5;
     color: #536178;
     overflow-wrap: anywhere;

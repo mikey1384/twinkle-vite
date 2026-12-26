@@ -4853,11 +4853,16 @@ export default function buildRequestHelpers({
       }
     },
 
-    async loadBuildContributors(buildId: number) {
+    async loadBuildContributors(
+      buildId: number,
+      // collapseKey null: a reload after a change never shares the reply of a
+      // request sent before it
+      options?: { collapseKey?: string | null }
+    ) {
       try {
         const { data } = await request.get(
           `${URL}/build/${buildId}/contributors`,
-          auth()
+          getBuildRequestConfig(options)
         );
         return data;
       } catch (error) {

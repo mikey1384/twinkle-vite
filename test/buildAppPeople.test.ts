@@ -6,6 +6,7 @@ import {
   teamSizeText,
   type BuildCeo
 } from '../src/helpers/buildCeo';
+import useWorkspaceCommunicationActions from '../src/containers/Build/Editor/hooks/useWorkspaceCommunicationActions';
 
 const ceo: BuildCeo = {
   userId: 7,
@@ -79,4 +80,17 @@ test('a CEO change that fails says what to do next', () => {
     ceoSaveErrorText({ status: 409, message: 'The CEO changed. Refresh and try again.' }),
     'The CEO changed. Refresh and try again.'
   );
+});
+
+test('a CEO saved on one app never lands on the app opened since', () => {
+  const applied: any[] = [];
+  let latest: any = { id: 1, title: 'A', ceo: null };
+  const { handleBuildCollaborationPatch } = useWorkspaceCommunicationActions({
+    getLatestBuild: () => latest,
+    applyBuildUpdate: (build: any) => applied.push(build)
+  } as any);
+  handleBuildCollaborationPatch({ ceo: { userId: 7 } }, 1);
+  latest = { id: 2, title: 'B', ceo: null };
+  handleBuildCollaborationPatch({ ceo: { userId: 7 } }, 1);
+  assert.deepEqual(applied, [{ id: 1, title: 'A', ceo: { userId: 7 } }]);
 });

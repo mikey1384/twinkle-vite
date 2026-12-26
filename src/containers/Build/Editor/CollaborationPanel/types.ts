@@ -163,7 +163,7 @@ export interface CollaborationPanelProps {
   build: BuildLike;
   embedded?: boolean;
   isOwner: boolean;
-  onBuildPatch: (patch: Record<string, any>) => void;
+  onBuildPatch: (patch: Record<string, any>, onlyForBuildId?: number) => void;
   onBuildReload?: () => Promise<void> | void;
   onContributionBranchCreated?: (branch: BuildLike) => void;
   onCanonicalMerge: (payload: {
