@@ -60,6 +60,8 @@ export interface DashboardPayload {
     branchKey: string | null;
     billingManageUrl: string;
     upgradeUrl: string;
+    // a parent account's membership card (missing before the server has it)
+    card?: 'start' | 'manage' | null;
     arenaExcludedFromPaidOffer: true;
   };
   portfolio: Array<{

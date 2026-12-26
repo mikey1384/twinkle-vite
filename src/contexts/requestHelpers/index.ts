@@ -522,6 +522,8 @@ registerMethods('build', [
   'loadOffenseBetaOgPreview',
   'loadLuminePassOffer',
   'requestLuminePassParentApproval',
+  'loadFamilyPlanWayIn',
+  'openLuminePassParentPage',
   'loadLuminePassParentPreview',
   'startLuminePassZeroCardTrial',
   'declineLuminePassParentRequest',

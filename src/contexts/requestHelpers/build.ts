@@ -9269,11 +9269,14 @@ export default function buildRequestHelpers({
 
     async requestLuminePassParentApproval({
       payerEmail,
+      useSavedEmail,
       payerName,
       lang = 'ko',
       priceTier = 'founding_50'
     }: {
-      payerEmail: string;
+      payerEmail?: string;
+      // the address from the child's sign-up, which only the server knows
+      useSavedEmail?: boolean;
       payerName?: string;
       lang?: 'ko' | 'en';
       priceTier?: 'founding_50' | 'standard' | 'annual';
@@ -9281,11 +9284,37 @@ export default function buildRequestHelpers({
       try {
         const { data } = await request.post(
           `${URL}/lumine-pass/parent-request`,
-          { payerEmail, payerName, lang, priceTier, campaign: currentCampaign() },
+          { payerEmail, useSavedEmail, payerName, lang, priceTier, campaign: currentCampaign() },
           {
             ...auth(),
             withCredentials: true
           }
+        );
+        return data;
+      } catch (error) {
+        return quietPurchaseError(error);
+      }
+    },
+
+    async loadFamilyPlanWayIn() {
+      try {
+        const { data } = await request.get(`${URL}/user/family-plan`, auth());
+        return data;
+      } catch (error) {
+        return quietPurchaseError(error);
+      }
+    },
+
+    // A parent account's membership card: the address of their own page
+    async openLuminePassParentPage(asked: {
+      childUserId: number;
+      lang: 'ko' | 'en';
+    }) {
+      try {
+        const { data } = await request.post(
+          `${URL}/lumine-pass/parent/open`,
+          asked,
+          { ...auth(), withCredentials: true }
         );
         return data;
       } catch (error) {

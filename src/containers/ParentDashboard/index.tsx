@@ -8,6 +8,7 @@ import { isLumineHost, isTwinkleNetworkHost } from '~/constants/siteBrand';
 import { isMikeyOperator } from '~/constants/defaultValues';
 import { useAppContext } from '~/contexts';
 import { useMyState } from '~/helpers/hooks';
+import { handoffToTwinkleOrigin } from '~/helpers/originHandoff';
 import TwinkleLogo from '~/containers/App/Header/TwinkleLogo';
 import AdminChildSwitcher, { type AdminCandidate } from './AdminChildSwitcher';
 import AddChild, {
@@ -314,7 +315,8 @@ export default function ParentDashboard({
     isMikeyOperator(gate.userId) && !gate.simulateLoggedOut && !session;
   const [linksLoaded, setLinksLoaded] = useState(false);
   const actsAsParent = isParentAccount || (seesAsParent && linksLoaded);
-  // The family plan isn't open yet, and the emails go to emailed-link parents
+  // The plan's extras and its emails are for emailed-link parents. A parent
+  // account sees only the membership card, once the server offers it.
   const familyPlanShown = !actsAsParent;
   const [links, setLinks] = useState<ParentLink[]>([]);
   const [grown, setGrown] = useState<string[]>([]);
@@ -380,6 +382,11 @@ export default function ParentDashboard({
   } | null>(null);
   const [readBusyKey, setReadBusyKey] = useState<string | null>(null);
   const [linkExchangeError, setLinkExchangeError] = useState('');
+  const openMembershipPage = useAppContext(
+    (v) => v.requestHelpers.openLuminePassParentPage
+  );
+  const [openingPlan, setOpeningPlan] = useState(false);
+  const [planNote, setPlanNote] = useState('');
 
   const mountedRef = useRef(true);
   const fetchSeqRef = useRef(0);
@@ -1044,7 +1051,40 @@ export default function ParentDashboard({
       : appendLangParam(d.plan.billingManageUrl, lang);
   }
 
+  async function handleOpenMembership(childUserId: number) {
+    if (openingPlan) return;
+    setOpeningPlan(true);
+    setPlanNote('');
+    try {
+      if (!isStage5Origin) {
+        // the membership opens on twinkle.network only
+        const nextPath = `/parent?lang=${lang}&childUserId=${childUserId}#pd-membership`;
+        const targetOrigin = 'https://www.twinkle.network';
+        if (!(await handoffToTwinkleOrigin({ targetOrigin, nextPath }))) {
+          window.location.assign(`${targetOrigin}${nextPath}`);
+        }
+        return;
+      }
+      const result = await openMembershipPage({ childUserId, lang });
+      if (result?.path) {
+        navigate(result.path);
+        return;
+      }
+      if (activeChildIdRef.current !== childUserId) return;
+      setPlanNote(
+        result?.billingLinkSent ? t.planStartEmailed : t.planStartChecking
+      );
+    } catch {
+      if (activeChildIdRef.current === childUserId) {
+        setPlanNote(t.planStartError);
+      }
+    } finally {
+      if (mountedRef.current) setOpeningPlan(false);
+    }
+  }
+
   function renderDashboard(d: DashboardPayload) {
+    const startsPlan = actsAsParent && d.plan.card === 'start';
     const childName = d.child.username;
     const pill = planPill(d.plan, t);
     const lastDay = d.weeklyRhythm.calendar7d[d.weeklyRhythm.calendar7d.length - 1];
@@ -1442,7 +1482,7 @@ export default function ParentDashboard({
               )}
             </article>
 
-            {familyPlanShown ? (
+            {familyPlanShown || d.plan.card ? (
             <article
               id="pd-membership"
               className="pd-card pd-member"
@@ -1459,15 +1499,19 @@ export default function ParentDashboard({
                   </svg>
                 </span>
                 <div>
-                  <h3 id="pd-member-title">{d.plan.statusLabel[lang]}</h3>
+                  <h3 id="pd-member-title">
+                    {startsPlan ? t.planStartTitle : d.plan.statusLabel[lang]}
+                  </h3>
                   <span className={`pd-plan-pill is-${pill.tone}`}>
                     <i aria-hidden="true" />
                     {pill.label}
                   </span>
                 </div>
               </div>
-              <p className="pd-member-intro">{d.plan.summary[lang]}</p>
-              {Array.isArray(d.plan.includedHighlights) &&
+              <p className="pd-member-intro">
+                {startsPlan ? t.planStartSummary : d.plan.summary[lang]}
+              </p>
+              {!startsPlan && Array.isArray(d.plan.includedHighlights) &&
               d.plan.includedHighlights.length > 0 ? (
                 <ul className="pd-pillars">
                   {d.plan.includedHighlights.map((item, idx) => (
@@ -1501,7 +1545,19 @@ export default function ParentDashboard({
                     : `${t.planNextBilling} · ${d.plan.nextBillingDate}`}
                 </p>
               ) : null}
-              {d.plan.kind !== 'academy_enrolled' ? (
+              {startsPlan ? (
+                <div className="pd-member-action">
+                  <button
+                    type="button"
+                    className="pd-btn pd-btn-blue"
+                    disabled={openingPlan}
+                    onClick={() => handleOpenMembership(d.child.userId)}
+                  >
+                    {t.planStartBtn}
+                  </button>
+                  {planNote ? <p role="status">{planNote}</p> : null}
+                </div>
+              ) : d.plan.kind !== 'academy_enrolled' ? (
                 <div className="pd-member-action">
                   <a className="pd-btn pd-btn-blue" href={billingHref(d)}>{t.planManageBtn}</a>
                 </div>
@@ -1518,7 +1574,7 @@ export default function ParentDashboard({
                 </svg>
                 <span>
                   {!isStage5Origin ? `${t.planAcademyOriginNote} ` : ''}
-                  {t.planArenaExclusion}
+                  {startsPlan ? t.planStartArena : t.planArenaExclusion}
                 </span>
               </p>
             </article>

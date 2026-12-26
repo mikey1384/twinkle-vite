@@ -1,3 +1,4 @@
+import { noticePlanNeeded } from '~/helpers/familyPlanWayIn';
 import { WebsiteAgentDelivery } from '~/helpers/websiteAgentDelivery';
 import { previewArtifact } from '~/helpers/artifactPreview';
 import {
@@ -1218,13 +1219,18 @@ export default function useAISocket({
     function handleAIVoiceError({
       aiUsagePolicy,
       error,
-      callId
+      callId,
+      ...denial
     }: {
       aiUsagePolicy?: any;
       error?: string;
       callId?: string;
+      code?: string;
+      feature?: string;
+      wayIn?: boolean;
     } = {}) {
       if (!aiVoiceSession.matches(callId)) return;
+      noticePlanNeeded(denial);
       if (aiUsagePolicy) {
         handleAiUsagePolicyUpdate({ aiUsagePolicy });
       }

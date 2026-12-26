@@ -266,6 +266,9 @@ const BridgeStoryReveal = lazyWithRetry(
 );
 const Explore = lazyWithRetry(() => import('~/containers/Explore'));
 const Home = lazyWithRetry(() => import('~/containers/Home'));
+const FamilyPlanWayIn = lazyWithRetry(
+  () => import('~/containers/App/FamilyPlanWayIn')
+);
 const WelcomeTourHost = lazyWithRetry(
   () => import('~/containers/App/WelcomeTour')
 );
@@ -2281,6 +2284,11 @@ export default function App() {
         )}
         {!!userId && !sessionAccessBlocked && !suppressShowcaseChrome && (
           <QuickAskHost key={userId} />
+        )}
+        {!!userId && !sessionAccessBlocked && (
+          <Suspense fallback={null}>
+            <FamilyPlanWayIn key={userId} />
+          </Suspense>
         )}
         {!!userId && !sessionAccessBlocked && !suppressShowcaseChrome && (
           // the welcome greeter and guided tour (Mikey 11-25)
