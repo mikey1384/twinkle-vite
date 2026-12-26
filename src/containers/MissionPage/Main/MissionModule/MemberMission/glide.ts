@@ -1,0 +1,31 @@
+import { cancelScrollAnchorRestores } from '~/helpers/scrollAnchorRestorationCoordinator';
+
+// keeps a card where it was on the screen when the page above it changes size
+export function holdCard(el: HTMLElement, top: number) {
+  const moved = el.getBoundingClientRect().top - top;
+  if (Math.abs(moved) < 1) return;
+  cancelScrollAnchorRestores();
+  // desktop scrolls inside #App, phones scroll the window
+  const app = document.getElementById('App');
+  const inApp = !!app && app.scrollHeight > app.clientHeight && getComputedStyle(app).overflowY !== 'visible';
+  (inApp ? app : window).scrollBy({ top: moved, behavior: 'auto' });
+}
+
+export function glideToCard(el: HTMLElement, always: boolean) {
+  // everything is done: bring them to the button that pays
+  const finish = el.querySelector<HTMLElement>('[data-ready-to-finish]');
+  if (finish) return inView(finish) ? undefined : glide(finish, 'center');
+  if (always || !inView(el)) glide(el, 'start');
+}
+
+function inView(el: HTMLElement) {
+  const box = el.getBoundingClientRect();
+  return box.top >= 60 && box.bottom <= window.innerHeight;
+}
+
+export function glide(el: HTMLElement, block: ScrollLogicalPosition) {
+  // the page must not go back to where they left it
+  cancelScrollAnchorRestores();
+  const still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  requestAnimationFrame(() => el.scrollIntoView({ block, behavior: still ? 'auto' : 'smooth' }));
+}

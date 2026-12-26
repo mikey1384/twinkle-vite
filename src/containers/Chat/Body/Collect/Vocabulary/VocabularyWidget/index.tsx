@@ -8,6 +8,7 @@ interface VocabularyWidgetProps {
   wordRegisterStatus: any;
   inputTextIsEmpty: boolean;
   isNewWord: boolean;
+  undiscovered?: boolean;
   missionWord?: boolean;
   searchedWord: any;
   socketConnected: boolean;
@@ -32,6 +33,7 @@ export default function VocabularyWidget({
   wordRegisterStatus,
   inputTextIsEmpty,
   isNewWord,
+  undiscovered,
   missionWord,
   searchedWord,
   socketConnected,
@@ -75,6 +77,7 @@ export default function VocabularyWidget({
           vocabErrorMessage={vocabErrorMessage}
           isSubmitting={isSubmitting}
           isNewWord={isNewWord}
+          undiscovered={undiscovered}
           missionWord={missionWord}
           isCensored={isCensored}
           isPrivateLookup={isPrivateLookup}

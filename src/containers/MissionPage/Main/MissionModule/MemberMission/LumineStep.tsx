@@ -4,7 +4,8 @@ import Button from '~/components/Button';
 import { useAppContext } from '~/contexts';
 import { Color } from '~/constants/css';
 import GuideLine from './GuideLine';
-import Tasks, { taskDone } from './Tasks';
+import Tasks from './Tasks';
+import FinishStep from './FinishStep';
 import { LUMINE_STEPS } from './content';
 import { choice, field, message, row } from './styles';
 import type { Chapter, MemberMissionState } from './api';
@@ -92,17 +93,13 @@ export default function LumineStep({
           />
         </label>
       )}
-      <Button
-        color={(chapter.tasks || []).every(taskDone) ? 'theme' : 'neutral'}
-          tone="raised"
-        // quiet until their tasks are done, so they start with those
-        variant={(chapter.tasks || []).every(taskDone) ? 'solid' : 'outline'}
-        loading={busy}
+      <FinishStep
+        chapter={chapter}
+        label="Finish step"
+        busy={busy}
         disabled={(choosing && !appId) || note.trim().length < (chapter.noteMin || 0)}
-        onClick={async () => setError((await onFinish({ note, buildId: appId })).error)}
-      >
-        Finish step
-      </Button>
+        onFinish={async () => setError((await onFinish({ note, buildId: appId })).error)}
+      />
       <p className={message} role="status" style={{ color: '#b3261e' }}>
         {error}
       </p>

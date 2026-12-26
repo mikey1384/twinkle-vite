@@ -10,6 +10,7 @@ import { StarterPicks } from '../TwinkleStore/StarterPickStep';
 import GuideLine from './GuideLine';
 import Quiz from './Quiz';
 import Tasks, { taskDone } from './Tasks';
+import FinishStep from './FinishStep';
 import { choice, message } from './styles';
 import type { Chapter, KarmaInfo } from './api';
 
@@ -75,12 +76,14 @@ const plural = (karma: number) => `${addCommasToNumber(karma)} KP`;
 // see how it grows. The words' numbers come from the server.
 export default function KarmaStep({
   chapter,
+  justWon,
   karma,
   busy,
   onRefresh,
   onFinish
 }: {
   chapter: Chapter;
+  justWon?: boolean;
   karma: KarmaInfo;
   busy: boolean;
   onRefresh: () => void;
@@ -110,7 +113,7 @@ export default function KarmaStep({
   if (chapter.completed) {
     return (
       <>
-        <p style={{ fontWeight: 700, color: '#1c6b2d' }}>You finished this step.</p>
+        {!justWon && <p style={{ fontWeight: 700, color: '#1c6b2d' }}>You finished this step.</p>}
         {(chapter.key === 'why' || chapter.key === 'grow') && wanted && progress()}
       </>
     );
@@ -315,19 +318,16 @@ export default function KarmaStep({
   function finish() {
     return (
       <>
-        <Button
-          color={ready ? 'theme' : 'neutral'}
-          tone="raised"
-          variant={ready ? 'solid' : 'outline'}
-          loading={busy}
-          onClick={async () => {
+        <FinishStep
+          chapter={chapter}
+          label="Finish this step"
+          busy={busy}
+          onFinish={async () => {
             const result = await onFinish({ choices, goal });
             setError(result.error);
             setWrong(result.wrong || []);
           }}
-        >
-          Finish this step
-        </Button>
+        />
         {error && !wrong.length && (
           <p role="alert" className={message} style={{ color: '#b3261e' }}>
             {error}

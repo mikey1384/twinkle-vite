@@ -1,17 +1,20 @@
 import React, { useState } from 'react';
-import Button from '~/components/Button';
 import Quiz from './Quiz';
 import GuideLine from './GuideLine';
-import Tasks, { taskDone } from './Tasks';
+import Tasks from './Tasks';
+import FinishStep from './FinishStep';
 import { message } from './styles';
 import type { Chapter } from './api';
 
 export default function ExploreChapter({
   chapter,
+  justWon,
   busy,
   onFinish
 }: {
   chapter: Chapter;
+  // the celebration above already says they beat it
+  justWon?: boolean;
   busy: boolean;
   onFinish: (answer: any) => Promise<{ error: string; wrong?: string[] }>;
 }) {
@@ -21,6 +24,7 @@ export default function ExploreChapter({
   const [wrong, setWrong] = useState<string[]>([]);
   const [error, setError] = useState('');
   if (chapter.completed) {
+    if (justWon && !locks) return null;
     return (
       <p style={{ margin: 0, fontWeight: 700, color: '#1c6b2d' }}>
         {locks ? `Open for good: ${opens}.` : 'You beat this chapter.'}
@@ -48,23 +52,21 @@ export default function ExploreChapter({
       ) : (
         <Tasks tasks={chapter.tasks || []} guide={`explore-${chapter.key}`} />
       )}
-      <Button
-        color={(chapter.tasks || []).every(taskDone) ? 'theme' : 'neutral'}
-          tone="raised"
-        // quiet until their tasks are done, so they start with those
-        variant={(chapter.tasks || []).every(taskDone) ? 'solid' : 'outline'}
-        loading={busy}
-        onClick={async () => {
+      <FinishStep
+        chapter={chapter}
+        label="Finish chapter"
+        busy={busy}
+        onFinish={async () => {
           const result = await onFinish({ choices });
           setError(result.error);
           setWrong(result.wrong || []);
         }}
-      >
-        Finish chapter
-      </Button>
-      <p className={message} role="status" style={{ color: '#b3261e' }}>
-        {error}
-      </p>
+      />
+      {error && (
+        <p className={message} role="alert" style={{ color: '#b3261e' }}>
+          {error}
+        </p>
+      )}
     </>
   );
 }

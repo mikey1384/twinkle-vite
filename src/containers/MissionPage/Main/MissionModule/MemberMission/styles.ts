@@ -1,4 +1,4 @@
-import { css } from '@emotion/css';
+import { css, keyframes } from '@emotion/css';
 import { Color, mobileMaxWidth } from '~/constants/css';
 import { INK, LINE } from '~/containers/Mission/Main/styles';
 
@@ -62,7 +62,15 @@ export const sub = css`
   color: ${Color.darkerGray()};
 `;
 
+const settle = keyframes`
+  from { opacity: 0; transform: translateY(-0.6rem); }
+`;
+
 export const body = css`
+  animation: ${settle} 0.32s ease-out;
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
   padding: 1.8rem 2rem 2.2rem;
   font-size: 1.6rem;
   line-height: 1.6;

@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { css } from '@emotion/css';
 import { useLocation, useNavigate } from 'react-router-dom';
 import ErrorBoundary from '~/components/ErrorBoundary';
@@ -13,8 +13,11 @@ import { useMissionTitleFont } from '~/helpers/hooks/useMissionTitleFont';
 import TaskComplete from '../components/TaskComplete';
 import BasicsPage from './BasicsPage';
 import ExploreChapter from './ExploreChapter';
+import { StepWon } from './FinishStep';
+import { taskDone } from './Tasks';
 import KarmaStep, { KARMA_STEPS } from './KarmaStep';
 import LumineStep from './LumineStep';
+import { glideToCard, holdCard } from './glide';
 import { BASICS_PAGES, LUMINE_STEPS, exploreArt } from './content';
 import { body, card, cardHead, cardTitle, startLabel, sub } from './styles';
 import type { Chapter, MemberMissionState } from './api';
@@ -65,7 +68,26 @@ export default function MemberMission({ mission }: { mission: any }) {
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
   const [tries, setTries] = useState(0);
+  // the one they beat just now, and what it paid
+  const [won, setWon] = useState<{ key: string; xp: number; coins: number } | null>(null);
   const busyRef = useRef(false);
+  const openKeyRef = useRef('');
+  openKeyRef.current = openKey;
+  // the card being opened, and where its heading was on the screen
+  const openingRef = useRef<{ key: string; top?: number } | null>(null);
+
+  // The card opens first, then the page glides to it: gliding to a closed card
+  // jolts when it unfolds.
+  useLayoutEffect(() => {
+    const opening = openingRef.current;
+    if (!opening || opening.key !== openKey) return;
+    openingRef.current = null;
+    const el = document.getElementById(`chapter-${opening.key}`);
+    if (!el) return;
+    // the card that closed above it must not pull it away
+    if (opening.top !== undefined) holdCard(el, opening.top);
+    glideToCard(el, opening.top === undefined);
+  });
 
   useEffect(() => {
     if (!userId || !pageVisible || busyRef.current) return;
@@ -81,11 +103,14 @@ export default function MemberMission({ mission }: { mission: any }) {
         // once only: coming back later opens the chapter they were on
         if (arrival?.chapter) navigate(`${pathname}${search}`, { replace: true, state: { ...arrival, chapter: undefined } });
         if (wanted) {
-          void toggle(wanted, false);
-          setTimeout(() => document.getElementById(`chapter-${wanted.key}`)?.scrollIntoView({ block: 'start' }), 100);
+          void toggle(wanted, false, true);
           return;
         }
-        setOpenKey((key) => (data.chapters.some((one) => one.key === key && !one.blocked) ? key : latest(data)));
+        const next = data.chapters.some((one) => one.key === openKeyRef.current && !one.blocked) ? openKeyRef.current : latest(data);
+        const tasks = data.chapters.find((one) => one.key === next && !one.completed)?.tasks;
+        // back from the last task: show them the button that pays
+        if (tasks?.length && tasks.every(taskDone)) openingRef.current = { key: next };
+        setOpenKey(next);
       })
       .catch((e: any) => !gone && setError(missionError(e, 'This page didn’t load. Please try again.')));
     return () => {
@@ -185,17 +210,19 @@ export default function MemberMission({ mission }: { mission: any }) {
               </button>
               {open && (
                 <div className={body}>
+                  {won?.key === chapter.key && <StepWon xp={won.xp} coins={won.coins} last={allDone} name={type === 'explore' ? 'Chapter' : 'Step'} />}
                   {!known(chapter) ? (
                     // newer than this open page
                     <p style={{ margin: 0 }}>This one is new. Reload the page to open it.</p>
                   ) : type === 'basics' ? (
                     <BasicsPage chapter={chapter} busy={busy === chapter.key} onFinish={(a) => finish(chapter, a)} />
                   ) : type === 'explore' ? (
-                    <ExploreChapter chapter={chapter} busy={busy === chapter.key} onFinish={(a) => finish(chapter, a)} />
+                    <ExploreChapter chapter={chapter} justWon={won?.key === chapter.key} busy={busy === chapter.key} onFinish={(a) => finish(chapter, a)} />
                   ) : type === 'karma' ? (
                     <KarmaStep
                       key={chapter.completed ? 'done' : 'open'}
                       chapter={chapter}
+                      justWon={won?.key === chapter.key}
                       karma={state.karma!}
                       busy={busy === chapter.key}
                       onRefresh={() => loadMemberMission(type).then(apply).catch(() => undefined)}
@@ -205,14 +232,18 @@ export default function MemberMission({ mission }: { mission: any }) {
                     <LumineStep chapter={chapter} mission={state} busy={busy === chapter.key} onFinish={(a) => finish(chapter, a)} />
                   )}
                   {chapter.completed && state.chapters[index + 1] && !state.chapters[index + 1].completed && !state.chapters[index + 1].blocked && (
-                    <Button
-                      style={{ marginTop: '1.4rem' }}
-                      color="theme"
-                      variant="solid"
-                      onClick={() => toggle(state.chapters[index + 1], false)}
-                    >
-                      Next: {state.chapters[index + 1].title}
-                    </Button>
+                    // the same blue for everyone, on the side "next" is
+                    <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '1.4rem' }}>
+                      <Button
+                        color="logoBlue"
+                        variant="solid"
+                        size="lg"
+                        trailingIcon="arrow-right"
+                        onClick={() => toggle(state.chapters[index + 1], false)}
+                      >
+                        Next: {state.chapters[index + 1].title}
+                      </Button>
+                    </div>
                   )}
                 </div>
               )}
@@ -254,13 +285,23 @@ export default function MemberMission({ mission }: { mission: any }) {
     });
   }
 
-  async function toggle(chapter: Chapter, open: boolean) {
-    if (open) return setOpenKey('');
-    if (chapter.completed) return setOpenKey(chapter.key);
+  function show(key: string, arriving: boolean) {
+    const top = document.getElementById(`chapter-${key}`)?.getBoundingClientRect().top;
+    openingRef.current = { key, top: arriving ? undefined : top };
+    if (won && won.key !== key) setWon(null);
+    setOpenKey(key);
+  }
+
+  async function toggle(chapter: Chapter, open: boolean, arriving = false) {
+    if (open) {
+      setWon(null);
+      return setOpenKey('');
+    }
+    if (chapter.completed) return show(chapter.key, arriving);
     const result = await run(chapter.key, () => startMemberChapter({ missionType: type, key: chapter.key }));
     if (result.data) {
       apply(result.data);
-      setOpenKey(chapter.key);
+      show(chapter.key, arriving);
     }
     setError(result.error);
   }
@@ -277,6 +318,8 @@ export default function MemberMission({ mission }: { mission: any }) {
       onSetUserState({ userId, newState: { twinkleXP: newXpAndRank.xp, rank: newXpAndRank.rank } });
     }
     if (newCoins) onSetUserState({ userId, newState: { twinkleCoins: newCoins } });
+    // Computer Basics has its own scene
+    if (type !== 'basics') setWon({ key: chapter.key, xp: chapter.xp, coins: chapter.coins });
     apply(next);
     return { error: '' };
   }
