@@ -157,9 +157,8 @@ export const PARENT_COPY = {
       '가족 멤버십을 시작하면 자녀가 앱을 직접 만들고 AI로 그림, 음악, 영상을 만들 수 있습니다. 14일 무료 체험이며 카드는 필요 없습니다.',
     planStartBtn: '멤버십 알아보기',
     planStartArena: '시험 대비용 Arena는 멤버십에 포함되지 않습니다.',
-    planStartEmailed: '확인된 이메일로 멤버십 링크를 보냈습니다.',
     planStartChecking:
-      '먼저 이메일 주소를 확인해야 합니다. 아직 시작된 것은 없습니다.',
+      '이 이메일 주소로는 멤버십을 시작할 수 없습니다. support@twinkle.network로 문의해 주세요.',
     planStartError: '페이지를 열지 못했습니다. 잠시 후 다시 시도해 주세요.',
     planUpgradeBtn: '14일 무료 체험 시작',
     planAcademyLearnMoreBtn: '졸업 후 멤버십 안내',
@@ -461,9 +460,8 @@ export const PARENT_COPY = {
       'With the membership, your child can build apps and make pictures, music and videos with AI. Try it free for 14 days, no card needed.',
     planStartBtn: 'See the membership',
     planStartArena: 'Arena test practice is not part of the membership.',
-    planStartEmailed: 'We sent the membership link to your confirmed email.',
     planStartChecking:
-      'We need to check your email address first. Nothing has started yet.',
+      'The membership can’t start with this email address. Please write to support@twinkle.network.',
     planStartError: 'We couldn’t open the page. Please try again in a moment.',
     planUpgradeBtn: 'Start 14-Day Free Trial',
     planAcademyLearnMoreBtn: 'Alumni Membership Info',

@@ -41,8 +41,8 @@ export default function WayInModal({
   const askParent = useAppContext(
     (v) => v.requestHelpers.requestLuminePassParentApproval
   );
-  const [step, setStep] = useState<'offer' | 'email' | 'sent' | 'held'>(
-    startAsking && wayIn.canAsk ? 'email' : 'offer'
+  const [step, setStep] = useState<'offer' | 'email' | 'sent'>(
+    startAsking && asksHere && wayIn.canAsk ? 'email' : 'offer'
   );
   const [typing, setTyping] = useState(!wayIn.parentEmailMasked);
   const [email, setEmail] = useState('');
@@ -54,11 +54,9 @@ export default function WayInModal({
   const title =
     step === 'sent'
       ? 'Sent!'
-      : step === 'held'
-        ? 'We’re checking'
-        : step === 'email'
-          ? 'Ask my parent'
-          : planFeatureTitle(feature);
+      : step === 'email'
+        ? 'Ask my parent'
+        : planFeatureTitle(feature);
 
   return (
     <Modal isOpen onClose={onHide} title={title} size="sm">
@@ -67,13 +65,12 @@ export default function WayInModal({
   );
 
   function renderStep() {
-    if (step === 'sent' || step === 'held') {
+    if (step === 'sent') {
       return (
         <>
           <p role="status">
-            {step === 'sent'
-              ? `We emailed your parent at ${sentTo}. When they say yes, it turns on by itself.`
-              : 'We need to check that email address first, so nothing has been sent yet.'}
+            We emailed your parent at {sentTo}. When they say yes, it turns on by
+            itself.
           </p>
           <Button stretch size="lg" color="green" variant="solid" onClick={onHide}>
             OK
@@ -224,7 +221,11 @@ export default function WayInModal({
         lang
       });
       if (result?.status === 'awaiting_admin') {
-        setStep('held');
+        // nobody looks at these, so don't say someone will
+        setTyping(true);
+        setError(
+          'We can’t send it to that email. Try another email your parent uses.'
+        );
       } else if (result?.approvalEmailSent || result?.billingLinkSent) {
         setSentTo(
           result.payerEmailMasked ||
@@ -307,6 +308,7 @@ const bodyClass = css`
     border: 0;
   }
   legend {
+    padding: 0;
     margin-bottom: 0.6rem;
     font-weight: 700;
   }

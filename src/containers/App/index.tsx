@@ -1760,6 +1760,18 @@ export default function App() {
           <LuminePassParent onAuthorizedChange={setLuminePassAuthorized} />
         }
       />
+      <Route
+        path="/lumine-pass/success"
+        element={
+          <LuminePassSuccess onAuthorizedChange={setLuminePassAuthorized} />
+        }
+      />
+      <Route
+        path="/billing/manage"
+        element={
+          <BillingManage onAuthorizedChange={setLuminePassAuthorized} />
+        }
+      />
       <Route path="/reset/*" element={<ResetPassword />} />
       <Route path="/verify/*" element={<Verify />} />
       <Route
@@ -2017,18 +2029,6 @@ export default function App() {
                 <Route
                   path="/pass"
                   element={<LuminePass onAuthorizedChange={setLuminePassAuthorized} />}
-                />
-                <Route
-                  path="/lumine-pass/success"
-                  element={
-                    <LuminePassSuccess onAuthorizedChange={setLuminePassAuthorized} />
-                  }
-                />
-                <Route
-                  path="/billing/manage"
-                  element={
-                    <BillingManage onAuthorizedChange={setLuminePassAuthorized} />
-                  }
                 />
                 <Route
                   path="/term-pass"

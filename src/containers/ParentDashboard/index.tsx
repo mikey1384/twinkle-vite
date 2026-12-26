@@ -772,6 +772,7 @@ export default function ParentDashboard({
     setPrefDraft(null);
     setLoadingView(true);
     setCheerNote('');
+    setPlanNote('');
     setSelectedChildId(childId);
     setActiveCheerBuildId(null);
     setToast(null);
@@ -1066,14 +1067,14 @@ export default function ParentDashboard({
         return;
       }
       const result = await openMembershipPage({ childUserId, lang });
-      if (result?.path) {
-        navigate(result.path);
+      // they moved on to another child or page while it was opening
+      if (!mountedRef.current || activeChildIdRef.current !== childUserId) {
         return;
       }
-      if (activeChildIdRef.current !== childUserId) return;
-      setPlanNote(
-        result?.billingLinkSent ? t.planStartEmailed : t.planStartChecking
-      );
+      if (result?.path) navigate(result.path);
+      else if (result?.alreadyActive) {
+        navigate(`/billing/manage?lang=${lang}&childUserId=${childUserId}`);
+      } else setPlanNote(t.planStartChecking);
     } catch {
       if (activeChildIdRef.current === childUserId) {
         setPlanNote(t.planStartError);
