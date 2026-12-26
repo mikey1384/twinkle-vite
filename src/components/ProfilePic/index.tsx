@@ -122,8 +122,8 @@ export default function ProfilePic({
   const activityAway = useChatContext(
     (v) => v.state.chatStatus[userId]?.isAway
   );
-  const [hasError, setHasError] = useState(false);
-  const [avatarFailed, setAvatarFailed] = useState(false);
+  const [failedPhoto, setFailedPhoto] = useState('');
+  const [failedAvatar, setFailedAvatar] = useState('');
   const [changePictureShown, setChangePictureShown] = useState(false);
   const look = useLook(userId);
   const displayedProfilePicUrl = useMemo(() => {
@@ -158,14 +158,12 @@ export default function ProfilePic({
     return isAway ? 'away' : isBusy ? 'busy' : 'online';
   }, [isAway, isBusy, myId, userId]);
 
-  // A new picture, or another member, gets a fresh try before anything is drawn.
-  const pictures = [userId, displayedProfilePicUrl, look?.picture].join();
-  const [triedPictures, setTriedPictures] = useState(pictures);
-  if (triedPictures !== pictures) {
-    setTriedPictures(pictures);
-    setHasError(false);
-    setAvatarFailed(false);
-  }
+  // Which picture failed, not just that one did: a new picture, or another
+  // member, gets a fresh try before anything is drawn.
+  const photoTried = `${userId} ${displayedProfilePicUrl}`;
+  const avatarTried = `${userId} ${look?.picture}`;
+  const hasError = failedPhoto === photoTried;
+  const avatarFailed = failedAvatar === avatarTried;
 
   const avatarUrl = look?.picture && !avatarFailed
     ? `${cloudFrontURL}${look.picture}`
@@ -187,7 +185,7 @@ export default function ProfilePic({
   const frameArt = frameArtFor(look?.frameStyle, !photoUrl);
   const hoverFrameArt = frameArtFor(look?.frameStyle, true);
   // The photo's frame stays until the avatar's own frame has loaded.
-  const hoverFrame = `${look?.frame}-${hoverFrameArt}`;
+  const hoverFrame = `${userId}-${look?.frame}-${hoverFrameArt}`;
   const [loadedFrame, setLoadedFrame] = useState('');
   const hoverFrameOn =
     hoverAvatar.shown &&
@@ -250,10 +248,10 @@ export default function ProfilePic({
             loading="lazy"
             src={photoUrl || avatarUrl}
             onError={() =>
-              photoUrl ? setHasError(true) : setAvatarFailed(true)
+              photoUrl ? setFailedPhoto(photoTried) : setFailedAvatar(avatarTried)
             }
           />
-          {hoverAvatar.picture(() => setAvatarFailed(true))}
+          {hoverAvatar.picture(() => setFailedAvatar(avatarTried))}
           {!deviceIsMobile && (
             <ChangePicture
               shown={
