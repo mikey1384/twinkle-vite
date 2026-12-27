@@ -66,7 +66,11 @@ export function createWorldBridgeReporter({
     for (const [key, report] of [...waiting].slice(0, MAX_PER_BATCH)) {
       waiting.delete(key);
       sentCount += 1;
-      emit(report);
+      try {
+        emit(report);
+      } catch {
+        // Dropped; the others still go, and so do other 'connect' listeners.
+      }
       if (sentCount >= MAX_PER_PAGE) {
         waiting.clear();
         return;

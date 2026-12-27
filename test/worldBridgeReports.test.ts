@@ -9,7 +9,10 @@ function harness() {
   let listeners: Array<() => void> = [];
   const sent: Array<any> = [];
   const report = createWorldBridgeReporter({
-    emit: (data) => sent.push({ at, ...data }),
+    emit: (data) => {
+      if (data.messageType === 'world:broken') throw new Error('no');
+      sent.push({ at, ...data });
+    },
     isConnected: () => connected,
     onceConnected: (run) => listeners.push(run),
     now: () => at,
@@ -103,4 +106,14 @@ test('odd values from a game never throw and never merge', () => {
   h.report({ ...drop(), worldKey: 'a', roomKey: 'b\nc' });
   h.advanceTo(10_000);
   assert.equal(h.sent.length, 4);
+});
+
+test('one report that cannot be sent does not hold back the others', () => {
+  const h = harness();
+  h.setConnected(false);
+  h.report(drop('world:broken'));
+  h.report(drop('world:1'));
+  h.setConnected(true);
+  assert.equal(h.sent.length, 1);
+  assert.equal(h.pending(), 0);
 });
