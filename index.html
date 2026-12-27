@@ -37,6 +37,29 @@
     />
     <title>Twinkle</title>
     <script>
+      // Browsers from before 2022 (iPhones and iPads on iOS 15.3 or older)
+      // lack these, and one missing call takes down the whole header.
+      (function () {
+        function add(target, name, value) {
+          if (target[name]) return;
+          Object.defineProperty(target, name, {
+            configurable: true,
+            writable: true,
+            value: value
+          });
+        }
+        function at(index) {
+          var i = Math.trunc(index) || 0;
+          return this[i < 0 ? this.length + i : i];
+        }
+        add(Object, 'hasOwn', function (object, key) {
+          return Object.prototype.hasOwnProperty.call(object, key);
+        });
+        add(Array.prototype, 'at', at);
+        add(String.prototype, 'at', at);
+      })();
+    </script>
+    <script>
       // lumine.network serves this same site under its own name. Swap the tab
       // title, icon, and install manifest before first paint so the tab never
       // shows Twinkle there (src/constants/siteBrand.ts covers in-app copy).

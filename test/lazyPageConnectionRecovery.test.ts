@@ -286,3 +286,32 @@ test('only our own failed files are remembered, and a report lists five', () => 
     '/assets/shared-6.js, /assets/shared-5.js, /assets/shared-4.js, /assets/shared-3.js, /assets/shared-2.js and 2 more'
   );
 });
+
+test('a cut-off file Chrome does not name: every file behind the page is downloaded again', async () => {
+  const page = installPage();
+  (document as any).querySelectorAll = (selector: string) =>
+    selector === 'link[rel="modulepreload"]'
+      ? [{ href: SHARED }, { href: 'https://example.com/assets/other-abc.js' }]
+      : [];
+  const cutOff = async () => {
+    throw new SyntaxError('Unexpected end of input');
+  };
+  await assert.rejects(loadPage(cutOff));
+  assert.deepEqual(page.downloads, [SHARED]);
+  assert.equal(page.replaced.length, 1);
+});
+
+test('a cut-off file the browser names is the only one downloaded again', async () => {
+  const page = installPage();
+  (document as any).querySelectorAll = (selector: string) =>
+    selector === 'link[rel="modulepreload"]' ? [{ href: SHARED }] : [];
+  const named = `${PAGE}/assets/index-Bh0pTJd-.js`;
+  await assert.rejects(
+    loadPage(async () => {
+      throw Object.assign(new SyntaxError('Unexpected end of script'), {
+        sourceURL: named
+      });
+    })
+  );
+  assert.deepEqual(page.downloads, [named]);
+});
