@@ -2076,6 +2076,9 @@ export default function MessagesContainer({
         displayedMessagesProps={displayedMessagesProps}
         messageInputKey={selectedChannelId}
         messageInputProps={messageInputProps}
+        onCall={
+          selectedChannelIsOnCall || (selectedChannelIsOnAICall && !!partner)
+        }
         onRetryCatchUp={() => handleRetryChatRecovery()}
       />
       <Modals

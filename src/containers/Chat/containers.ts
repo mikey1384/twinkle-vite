@@ -115,6 +115,28 @@ export const chatComposerInputClass = css`
       ${enlargedWindowShorterThan(800)} {
       max-height: max(6.5rem, calc(100vh - 38rem));
     }
+    /* A message or chess reply (up to 30rem, a topic is 8) and a call screen
+       (30% of the panel) sit above the draft too. The draft keeps three lines,
+       or in a very short window what the rule above gives it. */
+    @media (min-width: 767.02px) {
+      [data-tall-reply] &,
+      [data-on-call] & {
+        max-height: max(
+          6.5rem,
+          min(8.4rem, calc(100vh - 38rem)),
+          var(--draft-room)
+        );
+      }
+      [data-tall-reply] & {
+        --draft-room: calc(100vh - 54rem);
+      }
+      [data-on-call] & {
+        --draft-room: calc(70vh - 36rem);
+      }
+      [data-on-call] [data-tall-reply] & {
+        --draft-room: calc(70vh - 52rem);
+      }
+    }
   }
 `;
 

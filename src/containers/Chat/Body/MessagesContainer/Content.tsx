@@ -16,6 +16,7 @@ export default function Content({
   displayedMessagesProps,
   messageInputKey,
   messageInputProps,
+  onCall,
   onRetryCatchUp
 }: {
   catchUpStatusShown: boolean;
@@ -25,6 +26,7 @@ export default function Content({
   displayedMessagesProps: ComponentProps<typeof DisplayedMessages>;
   messageInputKey: number;
   messageInputProps: ComponentProps<typeof MessageInput>;
+  onCall: boolean;
   onRetryCatchUp: () => void;
 }) {
   const blockList = useBlockedUsers();
@@ -63,7 +65,11 @@ export default function Content({
       >
         {headerAndMessages}
       </div>
-      <div data-chat-composer className={chatComposerClass}>
+      <div
+        data-chat-composer
+        data-on-call={onCall || undefined}
+        className={chatComposerClass}
+      >
         {catchUpStatusShown && (
           <div
             role="status"

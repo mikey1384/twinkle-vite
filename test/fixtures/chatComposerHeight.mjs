@@ -111,7 +111,7 @@ export async function openChat(
     () => document.querySelectorAll('[data-chat-message-id]').length > 20
   );
   const words = chatCase.split(' ');
-  for (const kind of ['topic', 'reply', 'chess']) {
+  for (const kind of ['topic', 'reply', 'longReply', 'chess']) {
     if (words.includes(kind)) {
       await page.evaluate((target) => window.chat.target(target), kind);
     }

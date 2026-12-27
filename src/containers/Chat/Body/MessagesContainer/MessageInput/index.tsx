@@ -1146,6 +1146,9 @@ export default function MessageInput({
 
   return (
     <div
+      data-tall-reply={
+        (!isRespondingToSubject && !!(replyTarget || chessTarget)) || undefined
+      }
       style={{
         display: 'flex',
         flexDirection: 'column'

@@ -211,6 +211,11 @@ function Chat() {
         actions.onSetChessTarget({ channelId, messageId: 1, target: chessState });
       if (kind === 'reply')
         actions.onSetReplyTarget({ channelId, target: rows[1] });
+      if (kind === 'longReply')
+        actions.onSetReplyTarget({
+          channelId,
+          target: { ...rows[1], content: lines.join(' ').repeat(20) }
+        });
     },
     receive: (content: string) => {
       const id = 1000 + state.channelsObj[CHANNEL].messageIds.length;

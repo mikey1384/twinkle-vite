@@ -54,6 +54,20 @@ const sizes = [
   { width: 390, height: 700, cases: ['channel', 'dm', 'team reply'] }
 ];
 
+// The tallest things to reply to, over a draft with more lines than fit.
+const tallReplies = ['chess', 'team chess', 'longReply', 'team longReply'];
+const withCall = tallReplies.map((reply) => `call ${reply}`);
+const tightSizes = [
+  { width: 1180, height: 760, cases: ['call team', ...tallReplies, ...withCall] },
+  { width: 1180, height: 801, cases: ['team chess', 'call team chess'] },
+  { width: 1280, height: 600, cases: [...tallReplies, ...withCall] },
+  { width: 1512, height: 900, cases: ['call team chess'] },
+  // The page is drawn 1.5 times larger here.
+  { width: 2268, height: 900, cases: withCall },
+  // Lower than this, a call and a tall reply do not fit with any draft.
+  { width: 1280, height: 500, cases: tallReplies }
+];
+
 let bundle;
 for (const [name, engine] of Object.entries({ chromium, webkit })) {
   test(
@@ -250,6 +264,78 @@ for (const [name, engine] of Object.entries({ chromium, webkit })) {
             }, fromTop);
             assert.ok(Math.abs(moved) <= 1.5, `${fromTop}px: moved ${moved}`);
           }
+          await context.close();
+        });
+        assert.deepEqual(errors, []);
+      } finally {
+        await browser.close();
+      }
+    }
+  );
+
+  test(
+    `a long draft leaves room for a tall reply and a call (${name})`,
+    { timeout: 200000 },
+    async (suite) => {
+      bundle ||= await compileChat();
+      const browser = await engine.launch({
+        headless: true,
+        args: name === 'chromium' ? ['--mute-audio'] : []
+      });
+      const errors = [];
+      const checkDraft = async (page) => {
+        const { past } = await page.evaluate(measureChat);
+        assert.ok(Math.abs(past) <= 1, `${past}px past the panel`);
+        const draft = await page.locator('textarea').evaluate((area) => {
+          const style = getComputedStyle(area);
+          const padding =
+            parseFloat(style.paddingTop) + parseFloat(style.paddingBottom);
+          return {
+            lines:
+              ((area.clientHeight - padding) * 30) /
+              (area.scrollHeight - padding),
+            scrolls: style.overflowY === 'auto'
+          };
+        });
+        assert.ok(draft.lines >= 2.9, `${draft.lines} lines of the draft`);
+        assert.ok(draft.scrolls, 'the rest of the draft can be scrolled to');
+      };
+      try {
+        for (const { width, height, cases } of tightSizes) {
+          const context = await browser.newContext();
+          for (const reply of cases) {
+            await suite.test(`${reply}, ${width}x${height}`, async () => {
+              const chatCase = `${reply} longDraft`;
+              const page = await openChat(context, bundle, {
+                chatCase,
+                width,
+                height,
+                errors
+              });
+              await checkDraft(page);
+              await page.close();
+            });
+          }
+          await context.close();
+        }
+        await suite.test('opening a reply over a draft already typed', async () => {
+          const context = await browser.newContext();
+          const page = await openChat(context, bundle, {
+            chatCase: 'team longDraft',
+            width: 1180,
+            height: 801,
+            errors
+          });
+          const height = () =>
+            page.locator('textarea').evaluate((area) => area.clientHeight);
+          const before = await height();
+          await page.evaluate(() => window.chat.target('chess'));
+          await page.waitForFunction(
+            (tall) => document.querySelector('textarea').clientHeight < tall,
+            before,
+            { timeout: 5000 }
+          );
+          await checkDraft(page);
           await context.close();
         });
         assert.deepEqual(errors, []);
