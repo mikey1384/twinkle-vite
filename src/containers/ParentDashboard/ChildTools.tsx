@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useAppContext } from '~/contexts';
 import type { ParentLink } from './AddChild';
+import ChildHagwon from './ChildHagwon';
 import ChildLimits from './ChildLimits';
 import type { ParentCopy, ParentLang } from './copy';
 import { LIMIT_COPY } from './limitCopy';
@@ -42,6 +43,7 @@ export default function ChildTools({
   return (
     <>
       {link.hasOtherParent ? <span>{t.inviteOther}</span> : null}
+      {link.state === 'active' ? <ChildHagwon lang={lang} linkId={link.id} /> : null}
       <span className="pd-stop-row">
         {link.state === 'active' ? (
           <button

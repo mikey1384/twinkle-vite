@@ -3184,6 +3184,14 @@ select.pd-signin-input {
   min-width: 0;
 }
 
+.pd-child-hagwon > p {
+  margin: 4px 0 0;
+}
+
+.pd-child-hagwon .pd-card-note {
+  display: block;
+}
+
 .pd-invite-code {
   font-size: 24px;
   font-weight: 800;

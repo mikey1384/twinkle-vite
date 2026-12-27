@@ -4131,6 +4131,16 @@ export default function userRequestHelpers({
     async setChildPassword(change: { linkId: number; password: string }) {
       return parentLinkRequest('post', 'links/password', change);
     },
+    // the Twinkle hagwon a child goes to: said at sign-up, then for each child
+    async loadSignupHagwonAnswer() {
+      return parentLinkRequest('get', 'hagwon');
+    },
+    async loadChildHagwon(linkId: number) {
+      return parentLinkRequest('post', 'links/hagwon', { linkId });
+    },
+    async saveChildHagwon(answer: { linkId: number; branchKey: string | null }) {
+      return parentLinkRequest('post', 'links/hagwon/save', answer);
+    },
     async loadChildLimitsForParent(linkId: number) {
       return parentLinkRequest('post', 'links/limits', { linkId });
     },
@@ -4182,7 +4192,7 @@ export default function userRequestHelpers({
     },
     // under 14 the approval says who the child is
     async createChildAccount(
-      child: { username: string; password: string } & (
+      child: { username: string; password: string; hagwonBranch?: string | null } & (
         | { approvalId: number }
         | {
             firstname: string;

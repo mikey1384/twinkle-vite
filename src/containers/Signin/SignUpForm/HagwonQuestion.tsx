@@ -13,12 +13,17 @@ import { choiceListClass, stepClass } from './stepStyles';
 // about joining, so a branch list that won't load lets them go on.
 export default function HagwonQuestion({
   isStudent,
+  forChild,
+  korean,
   saidYes,
   onYes,
   onAnswer
 }: {
   // already said they are a Twinkle student: only the branch is asked
   isStudent: boolean;
+  // a parent answers for their child, in Korean or English
+  forChild?: boolean;
+  korean?: boolean;
   saidYes: boolean;
   onYes: () => void;
   // null: they don't go to one; undefined: not answered
@@ -31,6 +36,7 @@ export default function HagwonQuestion({
     { branchKey: string; name: string }[] | null
   >(null);
   const [failed, setFailed] = useState(false);
+  const text = korean ? KOREAN : forChild ? PARENT : STUDENT;
 
   useEffect(() => {
     let cancelled = false;
@@ -53,10 +59,10 @@ export default function HagwonQuestion({
   if (!isStudent && !saidYes) {
     return (
       <div className={stepClass}>
-        <StepHeading title="Do you go to a Twinkle hagwon?" />
+        <StepHeading title={text.ask}>{text.askNote}</StepHeading>
         <div className={choiceListClass}>
-          <ChoiceRow icon="school" title="Yes" onClick={onYes} />
-          <ChoiceRow icon="rocket" title="No" onClick={() => onAnswer(null)} />
+          <ChoiceRow icon="school" title={text.yes} onClick={onYes} />
+          <ChoiceRow icon="rocket" title={text.no} onClick={() => onAnswer(null)} />
         </div>
       </div>
     );
@@ -64,8 +70,8 @@ export default function HagwonQuestion({
   if (failed) {
     return (
       <div className={stepClass}>
-        <StepHeading title="Which branch?">
-          The list didn't load. You can add your branch later on your profile.
+        <StepHeading title={text.which}>
+          {text.failed}
         </StepHeading>
         <Button
           size="lg"
@@ -73,14 +79,14 @@ export default function HagwonQuestion({
           buttonRef={focusOnMount}
           onClick={() => onAnswer(undefined)}
         >
-          Continue
+          {text.next}
         </Button>
       </div>
     );
   }
   return (
     <div className={stepClass}>
-      <StepHeading title="Which branch?" />
+      <StepHeading title={text.which} />
       {branches ? (
         <div className={gridClass}>
           {branches.map((b, index) => (
@@ -106,11 +112,39 @@ export default function HagwonQuestion({
         color="theme"
         onClick={() => onAnswer(isStudent ? undefined : null)}
       >
-        {isStudent ? 'My branch isn’t here' : 'I don’t go to one'}
+        {isStudent ? 'My branch isn’t here' : text.none}
       </Button>
     </div>
   );
 }
+
+const STUDENT = {
+  ask: 'Do you go to a Twinkle hagwon?',
+  askNote: '',
+  yes: 'Yes',
+  no: 'No',
+  which: 'Which branch?',
+  failed: "The list didn't load. You can add your branch later on your profile.",
+  next: 'Continue',
+  none: 'I don’t go to one'
+};
+const PARENT = {
+  ...STUDENT,
+  ask: 'Does your child go to a Twinkle hagwon?',
+  askNote: 'Hagwon students use everything for free.',
+  failed: "The list didn't load. You can add the branch later on your parent page.",
+  none: 'My child doesn’t go to one'
+};
+const KOREAN = {
+  ask: '자녀가 트윈클 학원에 다니나요?',
+  askNote: '학원에 다니는 학생은 모든 기능을 무료로 이용합니다.',
+  yes: '네, 다닙니다',
+  no: '아니요',
+  which: '어느 지점인가요?',
+  failed: '지점 목록을 불러오지 못했습니다. 나중에 보호자 페이지에서 알려 주셔도 됩니다.',
+  next: '계속하기',
+  none: '트윈클 학원에 다니지 않습니다'
+};
 
 const gridClass = css`
   display: grid;

@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import Card from './Card';
 import ParentReplyCard, { type ParentReply } from './ParentReplyCard';
 import ParentFeedbackCard, { type ParentFeedback } from './ParentFeedbackCard';
+import ParentHagwonCard, { type ParentHagwon } from './ParentHagwonCard';
 import Loading from '~/components/Loading';
 import { useAppContext, useChatContext, useKeyContext } from '~/contexts';
 import { socket } from '~/constants/sockets/api';
@@ -19,6 +20,7 @@ interface RequestItem {
   parentLink?: ParentLinkRequest | null;
   parentReply?: ParentReply | null;
   parentFeedback?: ParentFeedback | null;
+  parentHagwon?: ParentHagwon | null;
 }
 
 export default function ApprovalRequest({
@@ -116,6 +118,19 @@ export default function ApprovalRequest({
         reply={item.parentReply}
         requestId={requestId}
         status={status}
+        onAnswered={(nextStatus) => {
+          handleConfirmedStatus(nextStatus);
+          setUpdates((count) => count + 1);
+        }}
+      />
+    ) : null;
+  }
+
+  if (item.type === 'parentHagwon') {
+    return item.parentHagwon ? (
+      <ParentHagwonCard
+        hagwon={item.parentHagwon}
+        requestId={requestId}
         onAnswered={(nextStatus) => {
           handleConfirmedStatus(nextStatus);
           setUpdates((count) => count + 1);

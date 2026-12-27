@@ -1207,6 +1207,17 @@ export default function managementRequestHelpers({
         return handleError(error);
       }
     },
+    // a parent named their child's hagwon branch: yes enrolls the child
+    async answerParentHagwon(answer: { itemId: number; yes: boolean }) {
+      try {
+        const {
+          data: { status }
+        } = await request.put(`${URL}/management/approval/parentHagwon`, answer, auth());
+        return status;
+      } catch (error) {
+        return handleError(error);
+      }
+    },
     async loadApprovalItemById(approvalId: number) {
       try {
         const { data: approvalItem } = await request.get(

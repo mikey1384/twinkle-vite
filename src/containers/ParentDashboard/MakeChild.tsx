@@ -1,6 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useAppContext } from '~/contexts';
 import type { MadeChild, ParentLink } from './AddChild';
+import { BranchSelect, readBranch, type Branch } from './ChildHagwon';
+import { HAGWON_COPY } from './hagwonCopy';
 import type { ParentCopy, ParentLang } from './copy';
 import { PARENT_AGREEMENT_VERSION, makeChildText } from './makeChildText';
 import { saveParentLang } from './parentLang';
@@ -105,6 +107,9 @@ export default function MakeChild({
   const [agreedGuardian, setAgreedGuardian] = useState(false);
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
+  // what they said while signing up, changeable for each child
+  const [branches, setBranches] = useState<Branch[]>([]);
+  const [branch, setBranch] = useState('');
   const [busy, setBusy] = useState(false);
   // set at once, so a double press can't ask twice
   const asking = useRef(false);
@@ -169,6 +174,25 @@ export default function MakeChild({
     // when the form opens, and when they press to ask again
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [checking]);
+
+  useEffect(() => {
+    let current = true;
+    Promise.all([
+      helpers.loadHagwonBranches(),
+      helpers.loadSignupHagwonAnswer().catch(() => null)
+    ])
+      .then(([list, said]: any[]) => {
+        if (!current) return;
+        setBranches(list?.branches || []);
+        setBranch((picked) => picked || said?.branchKey || (said?.answered ? 'none' : ''));
+      })
+      // they can still add it later, under the child's name
+      .catch(() => {});
+    return () => {
+      current = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // the browser's Back button from Stripe brings the form back as it was left
   useEffect(() => {
@@ -383,6 +407,21 @@ export default function MakeChild({
             onChange={(e) => change(setPassword, e.target.value)}
           />
         </div>
+        {branches.length ? (
+          <div className="pd-make-field">
+            <label className="pd-field-label" htmlFor="pd-make-hagwon">
+              {HAGWON_COPY[lang].ask}
+            </label>
+            <BranchSelect
+              id="pd-make-hagwon"
+              lang={lang}
+              branches={branches}
+              value={branch}
+              onChange={(value) => change(setBranch, value)}
+            />
+            <p className="pd-card-note">{HAGWON_COPY[lang].askNote}</p>
+          </div>
+        ) : null}
         {renderError()}
         <div className="pd-make-actions">
           <button
@@ -485,6 +524,7 @@ export default function MakeChild({
       ({ links } = await helpers.createChildAccount({
         username: name,
         password,
+        hagwonBranch: readBranch(branch),
         ...(child.approvalId
           ? { approvalId: child.approvalId }
           : {
