@@ -9,6 +9,7 @@ import {
   featureHealthErrorCode,
   reportFeatureHealth
 } from '~/helpers/featureHealthBeacon';
+import { isPolishableText } from '~/helpers/writingPolish';
 
 export interface WritingProvenance {
   typingDurationSec: number;
@@ -140,8 +141,7 @@ export default function useWritingProvenance({
       text: string
     ) => Promise<{ polishedText: string; unchanged: boolean }>
   ) {
-    if (pending || source.trim().length < 15 || source.trim().length > 6000)
-      return;
+    if (pending || !isPolishableText(source)) return;
     const attempt = ++generation.current;
     setPending(true);
     setNotice('');
@@ -223,7 +223,7 @@ export default function useWritingProvenance({
     accept,
     revert,
     dismiss: invalidate,
-    canPolish: source.trim().length >= 15 && source.trim().length <= 6000,
+    canPolish: isPolishableText(source),
     preview:
       preview?.before === source && preview.field === field
         ? preview.after

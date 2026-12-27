@@ -20,7 +20,9 @@ const context = (myState, requestHelpers = {}, actions = {}) => ({
 function loadPolish(view, requestHelpers = {}) {
   return compile('src/components/RecommendationResponse/useRecommendationPolish.tsx', {
     react: view.hooks,
-    '@emotion/css': { css },
+    '@emotion/css': { css, cx: (...names) => names.filter(Boolean).join(' ') },
+    '~/components/WritingPolish': { polishVisibilityCls: '' },
+    '~/helpers/writingPolish': bundle('helpers/writingPolish.ts'),
     '~/contexts': context({}, requestHelpers),
     '~/helpers/featureHealthBeacon': { featureHealthErrorCode: noop, reportFeatureHealth: noop },
     '~/components/ContentActions': { TactileActionButton: 'button' },

@@ -1,17 +1,15 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { css } from '@emotion/css';
+import { css, cx } from '@emotion/css';
 import { useAppContext } from '~/contexts';
 import { TactileActionButton } from '~/components/ContentActions';
+import { polishVisibilityCls } from '~/components/WritingPolish';
+import { isPolishableText } from '~/helpers/writingPolish';
 import { codePointLength, clampNote } from '~/helpers/recommendationNotes';
 import { RECOMMENDATION_REPLY_MAX } from '~/helpers/recommendationAuthorResponses';
 import {
   featureHealthErrorCode,
   reportFeatureHealth
 } from '~/helpers/featureHealthBeacon';
-
-// Notes this short have nothing to polish yet (the API counts Unicode code
-// points, so an emoji is one).
-const NOTE_POLISH_MIN_LENGTH = 10;
 
 const notePolishBtnCss = css`
   && {
@@ -59,6 +57,7 @@ export default function useRecommendationPolish({
   field?: 'note' | 'publicLine' | 'reply';
 }) {
   const singleLine = field !== 'note';
+  const canPolish = isPolishableText(noteText);
   const isReply = field === 'reply';
   const polishWriting = useAppContext((v) => v.requestHelpers.polishWriting);
   // Inline polish: the note is simply replaced (no "AI-polished" mark, Mikey
@@ -109,15 +108,12 @@ export default function useRecommendationPolish({
         type="button"
         variant="neutral"
         size="compact"
-        className={notePolishBtnCss}
+        className={cx(notePolishBtnCss, polishVisibilityCls)}
+        data-polish-idle={!canPolish && !polishingNote ? '' : undefined}
         title="Polish with AI"
         aria-label={isReply ? 'Polish reply with AI' : singleLine ? 'Polish public line with AI' : 'Polish note with AI'}
         loading={polishingNote}
-        disabled={
-          saving ||
-          polishingNote ||
-          codePointLength(noteText.trim()) < NOTE_POLISH_MIN_LENGTH
-        }
+        disabled={saving || polishingNote || !canPolish}
         onClick={handlePolishNote}
       >
         {!polishingNote && <span aria-hidden="true">✨</span>}
@@ -128,13 +124,7 @@ export default function useRecommendationPolish({
 
   async function handlePolishNote() {
     const source = noteText.trim();
-    if (
-      saving ||
-      polishInFlight.current ||
-      codePointLength(source) < NOTE_POLISH_MIN_LENGTH
-    ) {
-      return;
-    }
+    if (saving || polishInFlight.current || !canPolish) return;
     polishInFlight.current = true;
     const request = ++polishRequest.current;
     setPolishingNote(true);

@@ -210,30 +210,32 @@ function SharedPromptCard({
         />
         {showCommentComposer && userId ? (
           <div><div className={commentRowClass}>
-            <Input
-              placeholder="Write a comment..."
-              value={commentText || ''}
-              onPaste={writing.recordPaste}
-              onChange={(value) => {
-                writing.recordEdit(value);
-                onCommentTextChange?.(value);
-              }}
-              onKeyUp={(event: React.KeyboardEvent) => {
-                if (event.key === ' ') {
-                  const converted = addEmoji(commentText || '');
-                  if (converted !== commentText) {
-                    onCommentTextChange?.(converted);
+            <div className={commentFieldClass}>
+              <Input
+                placeholder="Write a comment..."
+                value={commentText || ''}
+                onPaste={writing.recordPaste}
+                onChange={(value) => {
+                  writing.recordEdit(value);
+                  onCommentTextChange?.(value);
+                }}
+                onKeyUp={(event: React.KeyboardEvent) => {
+                  if (event.key === ' ') {
+                    const converted = addEmoji(commentText || '');
+                    if (converted !== commentText) {
+                      onCommentTextChange?.(converted);
+                    }
                   }
-                }
-              }}
-              onKeyDown={(event: React.KeyboardEvent) => {
-                if (event.key === 'Enter') {
-                  onCommentSubmit?.(writing.getProvenance());
-                }
-              }}
-              style={{ flex: 1, minWidth: 0 }}
-            />
-            <WritingPolishButton writing={writing} disabled={commentSubmitting} />
+                }}
+                onKeyDown={(event: React.KeyboardEvent) => {
+                  if (event.key === 'Enter') {
+                    onCommentSubmit?.(writing.getProvenance());
+                  }
+                }}
+                style={{ paddingRight: 'var(--polish-room)' }}
+              />
+              <WritingPolishButton writing={writing} disabled={commentSubmitting} />
+            </div>
             <Button
               loading={commentSubmitting}
               color="logoBlue"
@@ -268,8 +270,6 @@ const cardClass = css`
   }
 `;
 
-// The input shrinks (minWidth: 0) so Polish and Send never push past the
-// card edge; on phones the polished state reads "✨ Revert".
 const commentRowClass = css`
   display: flex;
   width: 100%;
@@ -278,7 +278,32 @@ const commentRowClass = css`
   > button {
     flex-shrink: 0;
   }
+`;
+
+// Polish sits inside the end of the field, so before there is enough text the
+// row is simply a field and Send. On phones the polished state reads "✨ Revert".
+const commentFieldClass = css`
+  --polish-room: calc(100 * var(--px));
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  > input {
+    height: 100%;
+  }
+  && > button {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    right: 0.4rem;
+    margin-block: auto;
+  }
+  &:has([data-polish-action]) {
+    --polish-room: calc(200 * var(--px));
+  }
   @media (max-width: ${mobileMaxWidth}) {
+    &:has([data-polish-action]) {
+      --polish-room: calc(100 * var(--px));
+    }
     [data-polish-status] {
       display: none;
     }

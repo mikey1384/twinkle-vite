@@ -32,6 +32,8 @@ function mount(polishWriting: PolishFn, props: Record<string, unknown> = {}) {
     '~/components/Modal': Modal,
     '~/components/Button': 'button',
     '~/components/Icon': noop,
+    '~/components/WritingPolish': { polishVisibilityCls: '' },
+    '~/helpers/writingPolish': bundleSource('helpers/writingPolish.ts'),
     '~/contexts': {
       useAppContext: (select: any) =>
         select({ requestHelpers: { polishWriting, ...extraHelpers } })
@@ -112,12 +114,14 @@ test('open wand: multi-line textarea, 10-char minimum, inline polish and Undo', 
 
   m.type('Or write your own', 'help me ');
   assert.equal(polish().props.disabled, true, 'under 10 trimmed characters stays off');
+  assert.equal(polish().props['data-polish-idle'], '', 'and out of sight');
   m.type('Or write your own', 'line one\nline two');
   assert.equal(box().props.value, 'line one line two', 'line breaks become spaces (one line on the server)');
 
   const original = 'teach them how   to make a pixel game';
   m.type('Or write your own', original);
   assert.equal(polish().props.disabled, false);
+  assert.equal(polish().props['data-polish-idle'], undefined);
 
   const pending = polish().props.onClick();
   assert.deepEqual(calls, [[original.trim(), { context: 'wand_objective' }]]);
@@ -282,8 +286,6 @@ test('helpers: fit to the limit at a word boundary; Enter adds no line', () => {
   const long = mod.fitWandObjective(`${'word '.repeat(80)}`, 300);
   assert.equal(long.length <= 300, true);
   assert.match(long, /word$/);
-  assert.equal(mod.canPolishWandObjective('  123456789  '), false);
-  assert.equal(mod.canPolishWandObjective('1234567890'), true);
   const m = mount(async () => ({}), { open: true });
   let prevented = false;
   m.byLabel('Or write your own').props.onKeyDown({

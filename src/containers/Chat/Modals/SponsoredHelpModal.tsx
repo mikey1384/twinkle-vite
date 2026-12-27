@@ -3,6 +3,7 @@ import { css, cx } from '@emotion/css';
 import Modal from '~/components/Modal';
 import Button from '~/components/Button';
 import Icon from '~/components/Icon';
+import { polishVisibilityCls } from '~/components/WritingPolish';
 import { useAppContext } from '~/contexts';
 import { Color, mobileMaxWidth } from '~/constants/css';
 import {
@@ -22,6 +23,7 @@ import {
   type OpenWandCardView,
   type SponsoredHelpPreview
 } from '~/helpers/sponsoredHelp';
+import { isPolishableText } from '~/helpers/writingPolish';
 import {
   featureHealthErrorCode,
   reportFeatureHealth
@@ -49,7 +51,6 @@ const KIND_ICON: Record<string, string> = {
 // ✨ Polish (inline, like the recommendation note, Mikey 12-09): the words are
 // simply replaced, never marked as AI-polished, and the member's own wording
 // is kept for one-tap Undo until they edit it or pick a preset.
-export const WAND_POLISH_MIN_LENGTH = 10;
 // the character count shows only near the limit
 const COUNTER_RATIO = 0.8;
 const OPEN_TASK_FIELD = 'task';
@@ -72,11 +73,6 @@ export function fitWandObjective(value: string, maxLength: number) {
   const lastSpace = text.lastIndexOf(' ');
   if (lastSpace >= maxLength * 0.6) text = text.slice(0, lastSpace);
   return text.replace(/[\s,;:–—-]+$/, '').trim();
-}
-
-export function canPolishWandObjective(value: string) {
-  // UTF-16 length, like the textarea maxLength and the server's check
-  return String(value || '').trim().length >= WAND_POLISH_MIN_LENGTH;
 }
 
 // grows with the words from its rows up to the CSS max-height (~5 lines)
@@ -591,12 +587,13 @@ export default function SponsoredHelpModal({
         ) : (
           <button
             type="button"
-            className={polishButtonClass}
+            className={cx(polishButtonClass, polishVisibilityCls)}
+            data-polish-idle={!isPolishableText(text) && !busy ? '' : undefined}
             aria-label={label}
             title="Polish with AI"
             aria-busy={busy || undefined}
             data-loading={busy || undefined}
-            disabled={polishing || !!working || !canPolishWandObjective(text)}
+            disabled={polishing || !!working || !isPolishableText(text)}
             onClick={() => handlePolish(field, text, apply)}
           >
             {busy ? <Icon icon="spinner" pulse /> : <span aria-hidden="true">✨</span>}
@@ -609,7 +606,7 @@ export default function SponsoredHelpModal({
 
   async function handlePolish(field: string, text: string, apply: (next: string) => void) {
     const source = text.trim();
-    if (polishFieldRef.current || working || !canPolishWandObjective(source)) return;
+    if (polishFieldRef.current || working || !isPolishableText(source)) return;
     const request = ++polishRequestRef.current;
     polishFieldRef.current = field;
     setPolishingField(field);

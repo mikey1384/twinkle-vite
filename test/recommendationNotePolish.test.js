@@ -31,9 +31,11 @@ test('✨ Polish waits for a real note, then replaces it (≤1,000 chars) with a
   assert.equal(polishButton().props.disabled, true, 'empty note cannot be polished');
   input().props.onChange({ target: { value: 'short one' } });
   assert.equal(polishButton().props.disabled, true, 'under 10 characters stays disabled');
+  assert.equal(polishButton().props['data-polish-idle'], '', 'and out of sight');
   const original = 'the ending was so good i cried a bit';
   input().props.onChange({ target: { value: original } });
   assert.equal(polishButton().props.disabled, false);
+  assert.equal(polishButton().props['data-polish-idle'], undefined);
 
   const pending = polishButton().props.onClick();
   assert.deepEqual(calls, [[original, { context: 'recommendation_note' }]]);

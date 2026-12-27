@@ -187,13 +187,14 @@ const composerShellClass = css`
   }
 
   /* Polished state: "✨ AI-polished · Revert" drops its status prefix to
-     "✨ Revert" first, while unpolished "✨ Polish" stays fully readable. */
+     "✨ Revert" first, while unpolished "✨ Polish" stays fully readable. Only
+     narrow composers that also hold Attach / Wand drop the word "Polish". */
   @container composer (max-width: 440px) {
     [data-polish-status] { display: none; }
   }
 
   @container composer (max-width: 320px) {
-    [data-polish-label] { display: none; }
+    [data-input-toolbar-tools] ~ button [data-polish-label] { display: none; }
 
     [data-input-toolbar-tools] [data-wand-trigger] {
       padding: 0;
@@ -243,7 +244,7 @@ const composerShellClass = css`
     }
 
     @container composer (max-width: 32rem) {
-      [data-polish-label] { display: none; }
+      [data-input-toolbar-tools] ~ button [data-polish-label] { display: none; }
 
       [data-input-toolbar-tools] [data-wand-trigger] {
         padding: 0;
