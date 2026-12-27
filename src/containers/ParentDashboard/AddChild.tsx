@@ -3,6 +3,7 @@ import { useAppContext } from '~/contexts';
 import type { ParentCopy, ParentLang } from './copy';
 import ChildTools, { type KeptForChild } from './ChildTools';
 import MakeChild from './MakeChild';
+import { makeChildText } from './makeChildText';
 import { openedText } from './OpenTwinkle';
 
 export interface ParentLink {
@@ -44,6 +45,7 @@ export default function AddChild({
   email,
   making,
   returned,
+  ready,
   checkedChildId,
   onReturnSeen,
   made,
@@ -65,6 +67,8 @@ export default function AddChild({
   making: boolean;
   // back from the card check of an account being made
   returned: 'finished' | 'left' | null;
+  // the page won't redraw this section any more, so an answer isn't lost
+  ready: boolean;
   // the check was for this child, who has an account
   checkedChildId: number;
   onReturnSeen: () => void;
@@ -81,6 +85,9 @@ export default function AddChild({
   const finishCheck = useAppContext((v) => v.requestHelpers.finishChildCheck);
   const [opened, setOpened] = useState<string[]>([]);
   const [cardError, setCardError] = useState({ childUserId: 0, code: '' });
+  // no answer about their card yet: they can ask again
+  const [unanswered, setUnanswered] = useState<'' | 'unanswered' | 'waitAMinute'>('');
+  const [tries, setTries] = useState(0);
   const [stoppingId, setStoppingId] = useState(0);
   const [stopFailed, setStopFailed] = useState(false);
   const [code, setCode] = useState('');
@@ -90,8 +97,10 @@ export default function AddChild({
   const first = !links.some((link) => link.state === 'active');
 
   useEffect(() => {
-    if (!returned || !checkedChildId) return;
+    if (!ready || !returned || !checkedChildId) return;
     let current = true;
+    let answered = true;
+    setUnanswered('');
     finishCheck({ returned })
       .then((done: any) => {
         if (!current) return;
@@ -99,15 +108,18 @@ export default function AddChild({
       })
       .catch((err: any) => {
         if (!current || returned !== 'finished') return;
-        setCardError({ childUserId: checkedChildId, code: err?.code || 'unavailable' });
+        answered = Boolean(err?.code) && !['unavailable', 'failed', 'too_many'].includes(err.code);
+        if (!answered) return setUnanswered(err?.code === 'too_many' ? 'waitAMinute' : 'unanswered');
+        setCardError({ childUserId: checkedChildId, code: err.code });
       })
-      .finally(() => current && onReturnSeen());
+      // no answer yet: the address stays, so a reload asks again too
+      .finally(() => current && answered && onReturnSeen());
     return () => {
       current = false;
     };
     // once, on the way back
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [checkedChildId]);
+  }, [checkedChildId, ready, tries]);
 
   return (
     <section
@@ -221,6 +233,16 @@ export default function AddChild({
             {t.grownUp(username)}
           </p>
         ))}
+        {unanswered ? (
+          <div className="pd-child-tool">
+            <p className="pd-status-err" role="alert">
+              {makeChildText(lang)[unanswered]}
+            </p>
+            <button type="button" className="pd-btn pd-btn-blue" onClick={() => setTries((n) => n + 1)}>
+              {makeChildText(lang).checkAgain}
+            </button>
+          </div>
+        ) : null}
         {opened.length ? (
           <p className="pd-status-ok" role="status">
             {openedText(lang, opened)}

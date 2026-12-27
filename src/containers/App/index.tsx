@@ -2148,6 +2148,8 @@ export default function App() {
                   element={<BridgeBuilderEmails />}
                 />
                 <Route path="/friends" element={<Friends />} />
+                {/* a Learner's pages, for someone let in since */}
+                <Route path="/learn/*" element={<Navigate to="/" replace />} />
                 <Route path="/grammarbles" element={<Grammarbles />} />
                 <Route path="/arena" element={<Arena />} />
                 <Route path="/daily-reflection" element={<DailyReflection />} />

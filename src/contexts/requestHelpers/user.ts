@@ -4211,11 +4211,7 @@ export default function userRequestHelpers({
       return parentLinkRequest('get', '/learner/home');
     },
     async loadLearnerStories(level: number) {
-      const { data } = await request.get(
-        `${URL}/learner/stories?level=${level}`,
-        auth()
-      );
-      return data;
+      return parentLinkRequest('get', `/learner/stories?level=${level}`);
     },
     async loadLearnerExams() {
       return parentLinkRequest('get', '/learner/exams');

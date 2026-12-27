@@ -67,6 +67,7 @@ export default function Card({
   displayedThemeColor: string;
   messageId: number;
 }) {
+  const [undoError, setUndoError] = useState('');
   const [submitting, setSubmitting] = useState<
     'approve' | 'staff' | 'parent' | 'reject' | 'undo' | null
   >(null);
@@ -175,6 +176,7 @@ export default function Card({
     if (status === 'settled' && !isNowParent) return null;
     if (status !== 'pending') {
       return (
+        <>
         <GameCTAButton
           variant="neutral"
           size="md"
@@ -185,6 +187,12 @@ export default function Card({
         >
           Undo
         </GameCTAButton>
+          {undoError ? (
+            <p role="alert" className={noteClass}>
+              {undoError}
+            </p>
+          ) : null}
+        </>
       );
     }
     const approve = (
@@ -288,6 +296,7 @@ export default function Card({
 
   async function handleUndo() {
     setSubmitting('undo');
+    setUndoError('');
     try {
       applyStatus(
         type === 'parentLink'
@@ -296,6 +305,11 @@ export default function Card({
       );
     } catch (error) {
       console.error('Could not undo the answer:', error);
+      setUndoError(
+        (error as any)?.status === 409
+          ? (error as any).message
+          : 'Could not undo this. Please try again.'
+      );
     } finally {
       setSubmitting(null);
     }

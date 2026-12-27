@@ -47,8 +47,7 @@ export function toTop() {
 }
 
 export const messageOf = (error: any) =>
-  error?.response?.data?.error ||
-  (error?.code && error?.message) ||
+  (error?.status && error?.message) ||
   'That didn’t work. Please try again.';
 
 const head = css`

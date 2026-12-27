@@ -351,6 +351,8 @@ export default function ParentDashboard({
   const [loadingView, setLoadingView] = useState(false);
   // their dashboard has been asked for and answered, whatever the answer
   const [viewSettled, setViewSettled] = useState(false);
+  const settledOnce = useRef(false);
+  settledOnce.current ||= viewSettled;
   const [dashboard, setDashboard] = useState<DashboardPayload | null>(null);
   const [authenticated, setAuthenticated] = useState<boolean>(false);
   const [error, setError] = useState('');
@@ -1050,6 +1052,7 @@ export default function ParentDashboard({
       grown={grown}
       making={makingChild}
       returned={returnedFromCard}
+      ready={settledOnce.current}
       checkedChildId={checkedChildId}
       onReturnSeen={() => navigate('/parent', { replace: true })}
       made={madeFirst && dashboard ? null : madeChild}
