@@ -16,6 +16,7 @@ import SocketManager, { CaptureSocketIdentity } from './SocketManager';
 import DailyPictureNotifications from './DailyPictureNotifications';
 import PostedLinkGuard from '~/components/PostedLinkGuard';
 import KarmaGainNotifications from './KarmaGainNotifications';
+import UnplayableVideoPrompt from './UnplayableVideoPrompt';
 import LumineRunNotifications from './LumineRunNotifications';
 import OnboardingNavTracker from './OnboardingNavTracker';
 import InvalidPage from '~/components/InvalidPage';
@@ -1843,6 +1844,7 @@ export default function App() {
           <KarmaGainNotifications />
         )}
         <PostedLinkGuard />
+        <UnplayableVideoPrompt />
         <OnboardingNavTracker />
         {mobileMenuShown && !sessionAccessBlocked && (
           <Suspense fallback={null}>

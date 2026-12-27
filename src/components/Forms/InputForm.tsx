@@ -1291,6 +1291,9 @@ function Composer({
           onHide={() => setUploadModalOpen(false)}
           onFileSelect={handleUploadButtonFileSelect}
           onFilesSelect={handleUploadButtonFilesSelect}
+          filesToShare={(files) =>
+            files.length === 1 && files[0].size <= maxSize ? files : []
+          }
           multiple
           // Let the generic device picker multi-select too; all-image
           // selections open the photo modal and mixed selections get the

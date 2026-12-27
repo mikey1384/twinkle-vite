@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useId, useRef, useState } from 'react';
 import Modal from '~/components/Modal';
 import Button from '~/components/Button';
 import { Color } from '~/constants/css';
@@ -39,6 +39,7 @@ export default function ConfirmModal({
   const { colorKey: doneColorKey } = useRoleColor('done', {
     fallback: 'blue'
   });
+  const id = useId();
   const [submitting, setSubmitting] = useState(false);
   const submittingRef = useRef(false);
   const appliedConfirmColor =
@@ -55,6 +56,8 @@ export default function ConfirmModal({
       onClose={handleClose}
       hasHeader
       title={title}
+      aria-labelledby={`${id}-title`}
+      aria-describedby={`${id}-description`}
       size="sm"
       modalLevel={modalLevel}
       closeOnBackdropClick={!submitting}
@@ -99,6 +102,7 @@ export default function ConfirmModal({
       }
     >
       <div
+        id={`${id}-description`}
         style={{
           fontSize: descriptionFontSize,
           lineHeight: 1.55,

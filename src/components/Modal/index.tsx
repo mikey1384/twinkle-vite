@@ -119,6 +119,7 @@ interface ModalProps {
   bodyRef?: React.Ref<HTMLDivElement>;
   'aria-label'?: string;
   'aria-labelledby'?: string;
+  'aria-describedby'?: string;
   /** Used for error boundary reporting - identifies which modal threw an error */
   modalKey?: string;
   /** An XP or coin activity: Zero and Ciel may show it but never act in it. */
@@ -215,6 +216,7 @@ const Modal = forwardRef<HTMLDivElement, PropsWithChildren<ModalProps>>(
       bodyRef,
       'aria-label': ariaLabel,
       'aria-labelledby': ariaLabelledby,
+      'aria-describedby': ariaDescribedby,
       modalKey,
       xpActivity = false,
       children
@@ -572,6 +574,7 @@ const Modal = forwardRef<HTMLDivElement, PropsWithChildren<ModalProps>>(
             aria-modal="true"
             aria-label={ariaLabel}
             aria-labelledby={ariaLabelledby}
+            aria-describedby={ariaDescribedby}
             {...(marksXpActivity ? { 'data-agent-no-play': '' } : {})}
           >
             {hasHeader && (header || title || showCloseButton) && (

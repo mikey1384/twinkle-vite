@@ -8,6 +8,7 @@ import UploadModal from '../Modals/UploadModal';
 export default function UploadButton({
   onFileSelect,
   onFilesSelect,
+  filesToShare,
   accept,
   multiple = false,
   allowMultipleGenericFileSelection = false,
@@ -35,6 +36,7 @@ export default function UploadButton({
 }: {
   onFileSelect?: (file: File) => void;
   onFilesSelect?: (files: File[]) => void;
+  filesToShare?: (files: File[]) => File[];
   accept?: string;
   multiple?: boolean;
   allowMultipleGenericFileSelection?: boolean;
@@ -137,6 +139,7 @@ export default function UploadButton({
           onHide={() => setModalShown(false)}
           onFileSelect={onFileSelect}
           onFilesSelect={onFilesSelect}
+          filesToShare={filesToShare}
           accept={accept}
           multiple={multiple}
           allowMultipleGenericFileSelection={allowMultipleGenericFileSelection}

@@ -34,6 +34,7 @@ export default function AddButtons({
   myId,
   onFileSelect,
   onFilesSelect,
+  filesToShare,
   onSelectVideoButtonClick,
   onSetTransactionModalShown,
   onToggleAskLumine,
@@ -54,6 +55,7 @@ export default function AddButtons({
   myId: number;
   onFileSelect: (file: File) => void;
   onFilesSelect: (files: File[]) => void;
+  filesToShare: (files: File[]) => File[];
   onSelectVideoButtonClick: () => any;
   onSetTransactionModalShown: (v: boolean) => any;
   onToggleAskLumine?: () => void;
@@ -188,6 +190,7 @@ export default function AddButtons({
         disabled={disabled}
         onFileSelect={onFileSelect}
         onFilesSelect={onFilesSelect}
+        filesToShare={filesToShare}
         multiple
         color="neutral"
         buttonProps={{ variant: 'outline', tone: 'flat' }}

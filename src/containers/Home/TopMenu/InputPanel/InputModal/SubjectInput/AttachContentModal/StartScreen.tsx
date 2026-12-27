@@ -224,6 +224,7 @@ export default function StartScreen({
       <UploadModal
         isOpen={uploadModalShown}
         onHide={() => setUploadModalShown(false)}
+        filesToShare={(files) => files.filter((file) => file.size <= maxSize)}
         onFileSelect={(file: File) => {
           setUploadModalShown(false);
           void handleUpload(file);

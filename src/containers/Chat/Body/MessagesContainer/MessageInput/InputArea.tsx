@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo } from 'react';
+import React, { useEffect, useMemo, useRef } from 'react';
 import Textarea from '~/components/Texts/Textarea';
 import { addEmoji, stringIsEmpty } from '~/helpers/stringHelpers';
 import { isMobile } from '~/helpers';
@@ -86,6 +86,9 @@ export default function InputArea({
   lengthNotice?: string | null;
 }) {
   const noticeShown = !!topicPostingNotice && !isMain;
+  // The text as it is now, for files that finish uploading later.
+  const textRef = useRef(inputText);
+  textRef.current = inputText;
 
   // The parent owns the length rule (characters and UTF-8 bytes) so the
   // send button, Enter and the inline message agree.
@@ -226,9 +229,10 @@ export default function InputArea({
   }
 
   function handleDrop(url: any) {
-    const newText = stringIsEmpty(inputText)
+    const newText = stringIsEmpty(textRef.current)
       ? `![](${url})`
-      : `${inputText}\n![](${url})`;
+      : `${textRef.current}\n![](${url})`;
+    textRef.current = newText;
     onSetText(newText);
   }
 }

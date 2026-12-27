@@ -18,6 +18,7 @@ import {
   convertVideoForUpload,
   needsVideoUploadConversion
 } from '~/helpers/videoUploadConversion';
+import { confirmUnplayableVideo } from '~/helpers/unplayableVideo';
 import {
   FILE_UPLOAD_XP_REQUIREMENT,
   mb,
@@ -297,6 +298,14 @@ export default function SecretMessageInput({
     cancelVideoConversion();
     const selection = attachmentSelectionRef.current;
     const isCurrentSelection = () => attachmentSelectionRef.current === selection;
+    const input = event.target;
+    const asking = new AbortController();
+    videoConversionAbortRef.current = asking;
+    const answer = confirmUnplayableVideo(fileObj, asking.signal);
+    if (answer !== true && !(await answer)) {
+      input.value = null;
+      return;
+    }
     const { fileType } = getFileInfoFromFileName(fileObj.name);
 
     // Check if image needs conversion (HEIC, TIFF, AVIF, etc.) BEFORE fileType check

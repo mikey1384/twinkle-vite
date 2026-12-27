@@ -276,6 +276,7 @@ export default function ForumComposerInput({
     try {
       for (const file of accepted) {
         const url = await uploadForEmbed(file);
+        if (url === null) continue;
         if (!url) break;
         const current = splitForumComposerValue(valueRef.current);
         const nextValue = joinForumComposerValue(current.text, [

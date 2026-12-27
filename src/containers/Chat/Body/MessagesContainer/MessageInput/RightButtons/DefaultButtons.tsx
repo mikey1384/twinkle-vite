@@ -1,6 +1,8 @@
 import React from 'react';
 import AddButtons, { type RenderAskRunner } from './AddButtons';
 import Loading from '~/components/Loading';
+import { needsImageConversion } from '~/helpers/imageHelpers';
+import { getFileInfoFromFileName } from '~/helpers/stringHelpers';
 
 export default function DefaultButtons({
   askLumineArmed = false,
@@ -77,6 +79,7 @@ export default function DefaultButtons({
         myId={myId}
         onFileSelect={handleFileSelect}
         onFilesSelect={handleFilesSelect}
+        filesToShare={getFilesToShare}
         onSelectVideoButtonClick={onSelectVideoButtonClick}
         onSetTransactionModalShown={onSetTransactionModalShown}
         onToggleAskLumine={onToggleAskLumine}
@@ -98,6 +101,19 @@ export default function DefaultButtons({
       )}
     </>
   );
+
+  // As UploadFileModal sends them: photos alone when there is one, otherwise the
+  // first file. Zero and Ciel refuse these videos themselves.
+  function getFilesToShare(files: File[]) {
+    const allowed = files.filter((file) => file.size <= maxSize);
+    const hasPhoto = allowed.some(
+      (file) =>
+        file.type?.startsWith('image/') ||
+        getFileInfoFromFileName(file.name).fileType === 'image' ||
+        needsImageConversion(file.name)
+    );
+    return isAIChannel || hasPhoto ? [] : allowed.slice(0, 1);
+  }
 
   function handleFileSelect(file: File) {
     if (file.size > maxSize) {
