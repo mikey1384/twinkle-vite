@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { basicsHint, nextHint, pasteHint, quizHint, starsHint, typeHint } from '../src/containers/MissionPage/Main/MissionModule/MemberMission/basicsHints';
+import { basicsHint, nextHint, pasteHint, starsHint, typeHint } from '../src/containers/MissionPage/Main/MissionModule/MemberMission/basicsHints';
 
 const pc = { touch: false, shift: 'Shift', enter: 'return', back: 'delete' };
 const phone = { touch: true, shift: 'Shift', enter: 'return', back: 'delete' };
@@ -125,11 +125,11 @@ test('pasting, stars and questions say what is left', () => {
   assert.match(starsHint(stars, [0, 2, 4, 7])!.text, /3 of your 4 are right/);
   assert.match(starsHint(stars, [0, 1, 2, 4, 8])!.text, /You picked 5/);
   assert.equal(starsHint(stars, [8, 4, 2, 0]), null);
-  assert.deepEqual([quizHint([{ id: 'a' }, { id: 'b' }], { a: 0 })?.id, quizHint([{ id: 'a' }], { a: 0 })], ['b', null]);
-  // the last page goes in order
+  // the last page is three small ones, each with its own check
   const page = { word, text: 'Go.', pattern: stars };
-  assert.equal(basicsHint('final', page, { word }, pc)?.at, 'text');
-  assert.equal(basicsHint('final', page, { word, text: 'Go.', pattern: stars }, pc), null);
+  assert.equal(basicsHint('word', page, {}, pc)?.at, 'word');
+  assert.equal(basicsHint('word', page, { word }, pc), null);
+  assert.equal(nextHint(basicsHint('word', page, {}, pc)!, 'word', page, { word }, pc)?.text, 'That’s it! Now press Check.');
 });
 
 test('the guide follows the box it pointed at, and never says yes too early', () => {

@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { css, keyframes } from '@emotion/css';
 import Button from '~/components/Button';
 import GameCTAButton from '~/components/Buttons/GameCTAButton';
@@ -8,9 +8,10 @@ import { playQuestSound, questAudio } from '~/containers/Home/GrammarGameModal/Q
 import { addCommasToNumber } from '~/helpers/stringHelpers';
 import { taskDone } from './Tasks';
 import PixelStar from './PixelStar';
-import { cardTitle } from './styles';
+import StepGuide from './StepGuide';
+import { cardTitle, message } from './styles';
 import { glide } from './glide';
-import type { Chapter } from './api';
+import type { Chapter, ChapterTask, FinishResult } from './api';
 
 const pop = keyframes`
   0% { opacity: 0; transform: scale(0.8); }
@@ -60,76 +61,127 @@ const heading = css`
 const pays = ({ xp, coins }: { xp: number; coins: number }) =>
   [xp ? `${addCommasToNumber(xp)} XP` : '', coins ? `${addCommasToNumber(coins)} Coins` : ''].filter(Boolean).join(' and ');
 
-// Quiet while there is something left to do. Once the last task is done it is
-// the brightest thing on the page (Mikey, 12-26: "boring and hard to notice").
+// something to do before the step can finish, and what the guide says about it
+export interface Missing {
+  target: string;
+  line: string;
+  task?: ChapterTask;
+}
+export const STILL_TO_DO = 'This one is still to do. Finish it, then come back here.';
+
+// Quiet while there is something left to do; a press then shows what it is.
+// Once the last task is done it is the brightest thing on the page (Mikey,
+// 12-26: "boring and hard to notice").
 export default function FinishStep({
   chapter,
   label,
   busy,
   disabled,
   answered,
+  missing,
+  onOpenTask,
   onFinish
 }: {
   chapter: Chapter;
   label: string;
   busy: boolean;
   disabled?: boolean;
-  // a chapter of questions only: every one has an answer
+  // no tasks here, and the rest is filled in
   answered?: boolean;
-  onFinish: () => void;
+  // something on this page besides its tasks
+  missing?: Missing;
+  onOpenTask?: (task: ChapterTask) => void;
+  onFinish: () => Promise<FinishResult | void>;
 }) {
+  const [error, setError] = useState('');
+  const [pointing, setPointing] = useState<Missing | null>(null);
   const tasks = chapter.tasks || [];
-  const ready = tasks.every(taskDone);
+  const ready = tasks.every(taskDone) && !missing;
   const reward = pays(chapter);
-  const press = () => {
+  const stopPointing = useCallback(() => setPointing(null), []);
+  const press = async () => {
     // browsers only wake sound inside the tap itself
     questAudio();
-    onFinish();
+    setError('');
+    if (missing) return setPointing(missing);
+    const result = await onFinish();
+    const left = result?.tasks?.find((task) => !taskDone(task));
+    if (left) return setPointing({ target: `task-${left.key}`, line: STILL_TO_DO, task: left });
+    setError(result?.error || '');
   };
+  const after = (
+    <>
+      {/* it follows along, and goes once that part is there */}
+      {pointing && (pointing.task || missing?.target === pointing.target) && (
+        <StepGuide
+          target={pointing.target}
+          line={pointing.task ? pointing.line : missing!.line}
+          onAway={stopPointing}
+          button={pointing.task && onOpenTask ? 'Let’s do it' : 'Got it'}
+          onPress={() => {
+            setPointing(null);
+            if (pointing.task) onOpenTask?.(pointing.task);
+            else document.querySelector<HTMLElement>(`[data-welcome-tour="${pointing.target}"] textarea`)?.focus();
+          }}
+        />
+      )}
+      {error && (
+        <p className={message} role="alert" style={{ color: '#b3261e' }}>
+          {error}
+        </p>
+      )}
+    </>
+  );
   if (!ready || !(tasks.length || answered) || disabled) {
     return (
-      <div style={{ display: 'flex', justifyContent: 'center' }}>
-        <Button
-          color={ready ? 'theme' : 'neutral'}
-          variant={ready ? 'solid' : 'outline'}
-          tone="raised"
-          size="lg"
-          loading={busy}
-          disabled={disabled}
-          onClick={press}
-        >
-          {label}
-        </Button>
-      </div>
+      <>
+        <div style={{ display: 'flex', justifyContent: 'center' }}>
+          <Button
+            color={ready ? 'theme' : 'neutral'}
+            variant={ready ? 'solid' : 'outline'}
+            tone="raised"
+            size="lg"
+            loading={busy}
+            disabled={disabled}
+            onClick={press}
+          >
+            {label}
+          </Button>
+        </div>
+        {after}
+      </>
     );
   }
   return (
-    <div className={panel} data-ready-to-finish="">
-      <span className={`${cardTitle} ${heading}`}>
-        <PixelStar size="2.8rem" color="#f43736" />
-        {chapter.questions?.length ? 'Nearly there!' : 'You did it!'}
-        <PixelStar size="2.8rem" color="#f43736" />
-      </span>
-      <p style={{ margin: '0.6rem 0 1.6rem', fontSize: '1.7rem', fontWeight: 600 }}>
-        {reward ? `${reward} ${chapter.xp && chapter.coins ? 'are' : 'is'} waiting for you.` : 'One press and it’s yours.'}
-      </p>
-      <div
-        className={css`
-          display: inline-block;
-          animation: ${bob} 1.4s ease-in-out infinite;
-          &:hover {
-            animation-play-state: paused;
-          }
-          ${still} {
-            animation: none;
-          }
-        `}
-      >
-        <GameCTAButton variant="reward" size="xl" shiny loading={busy} onClick={press} style={{ fontSize: '2rem' }}>
-          {label}
-        </GameCTAButton>
+    <>
+      <div className={panel} data-ready-to-finish="">
+        <span className={`${cardTitle} ${heading}`}>
+          <PixelStar size="2.8rem" color="#f43736" />
+          {chapter.questions?.length ? 'Nearly there!' : 'You did it!'}
+          <PixelStar size="2.8rem" color="#f43736" />
+        </span>
+        <p style={{ margin: '0.6rem 0 1.6rem', fontSize: '1.7rem', fontWeight: 600 }}>
+          {reward ? `${reward} ${chapter.xp && chapter.coins ? 'are' : 'is'} waiting for you.` : 'One press and it’s yours.'}
+        </p>
+        <div
+          className={css`
+            display: inline-block;
+            animation: ${bob} 1.4s ease-in-out infinite;
+            &:hover {
+              animation-play-state: paused;
+            }
+            ${still} {
+              animation: none;
+            }
+          `}
+        >
+          <GameCTAButton variant="reward" size="xl" shiny loading={busy} onClick={press} style={{ fontSize: '2rem' }}>
+            {label}
+          </GameCTAButton>
+        </div>
       </div>
-    </div>
+      {after}
+    </>
   );
 }
 

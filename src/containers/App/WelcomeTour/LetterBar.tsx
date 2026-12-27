@@ -1,8 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { css } from '@emotion/css';
 import { Color } from '~/constants/css';
 import { GUIDE_COLOR } from './styles';
+import FillBar from './FillBar';
 import { letterCount, letterHint, type WelcomeTourGuide } from './rules';
 
 const GREEN = '#1c7c3a';
@@ -62,30 +62,7 @@ export default function LetterBar({ letters, guide }: { letters: Letters; guide:
       data-letter-bar=""
       style={{ display: 'flex', alignItems: 'center', gap: '1.2rem', padding: '1rem 0.4rem 0.2rem' }}
     >
-      <div
-        role="progressbar"
-        aria-label="Letters written"
-        aria-valuemin={0}
-        aria-valuemax={need}
-        aria-valuenow={Math.min(count, need)}
-        style={{ flex: 1, height: '1.2rem', borderRadius: 999, overflow: 'hidden', background: '#dfe4ec' }}
-      >
-        <div
-          className={css`
-            width: 100%;
-            height: 100%;
-            border-radius: 999px;
-            transition: transform 0.2s ease-out;
-            @media (prefers-reduced-motion: reduce) {
-              transition: none;
-            }
-          `}
-          style={{
-            background: ready ? GREEN : GUIDE_COLOR[guide],
-            transform: `translateX(${(Math.min(1, count / need) - 1) * 100}%)`
-          }}
-        />
-      </div>
+      <FillBar label="Letters written" value={count} max={need} color={ready ? GREEN : GUIDE_COLOR[guide]} />
       <b style={{ flex: 'none', fontSize: '1.5rem', color: ready ? GREEN : Color.black() }}>{letterHint(count, need)}</b>
     </div>,
     box

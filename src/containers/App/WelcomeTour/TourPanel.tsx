@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import Icon from '~/components/Icon';
 import { GUIDE_PICTURE } from './Greeter';
 import MakeChoice from './MakeChoice';
+import TourLine from './TourLine';
 import { TourApps, TourArenaExams } from './StopExtras';
 import {
   clampWelcomeStopIndex,
@@ -21,7 +22,6 @@ import {
   celebrateClass,
   extraClass,
   mutedTextClass,
-  srOnlyClass,
   freeBadgeClass,
   ghostButtonClass,
   primaryButtonClass,
@@ -32,14 +32,11 @@ import {
   stripClass,
   tourDockClass,
   tourHeadClass,
-  tourLineClass,
   tourPanelClass,
   tourPillClass,
   tourSpriteClass,
   tourTitleRowClass
 } from './styles';
-
-const TYPE_MS_PER_CHAR = 22;
 
 // One tour stop: the guide on the panel's corner, the stop strip (jump to any
 // stop, seen or not), "2 of 3", the guide's line typed out, the stop's extra
@@ -108,33 +105,12 @@ export default function TourPanel({
     : finishing
     ? (allSeen ? null : data.tour.greeting.partialFinishLine?.[guide]) || data.tour.greeting.finishLine[guide]
     : stop?.lines[guide] || '';
-  const [typed, setTyped] = useState(0);
   const [makeOpen, setMakeOpen] = useState(false);
   const stripRef = useRef<HTMLDivElement | null>(null);
   const headingRef = useRef<HTMLHeadingElement | null>(null);
-  const reduceMotion =
-    typeof window !== 'undefined' &&
-    window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
 
-  // a new stop (or a replay, or Skip mid-line) restarts the narration cleanly
-  useEffect(() => {
-    setMakeOpen(false);
-    if (reduceMotion) {
-      setTyped(line.length);
-      return;
-    }
-    setTyped(0);
-    const timer = window.setInterval(() => {
-      setTyped((count) => {
-        if (count >= line.length) {
-          window.clearInterval(timer);
-          return count;
-        }
-        return count + 1;
-      });
-    }, TYPE_MS_PER_CHAR);
-    return () => window.clearInterval(timer);
-  }, [line, reduceMotion]);
+  // a new stop starts with its extra folded
+  useEffect(() => setMakeOpen(false), [line]);
 
   // keep the current stop in view in the strip
   useEffect(() => {
@@ -153,7 +129,6 @@ export default function TourPanel({
   }, [safeIndex, finishing, !!cheer]);
 
   if (!stop) return null;
-  const typing = typed < line.length;
   const isLast = safeIndex === stops.length - 1;
   return (
     <div className={tourDockClass} data-welcome-tour-panel="" data-beside-dock={besideDock ? 'true' : undefined} data-panel={stop.panel}>
@@ -214,19 +189,7 @@ export default function TourPanel({
             </span>
           )}
         </div>
-        {/* the typed line is for the eyes; screen readers get the whole line
-            once (review 11-26 #8) */}
-        <p
-          className={tourLineClass}
-          data-typing={typing ? 'true' : undefined}
-          onClick={() => setTyped(line.length)}
-          aria-hidden
-        >
-          {line.slice(0, typed)}
-        </p>
-        <p className={srOnlyClass} aria-live="polite">
-          {line}
-        </p>
+        <TourLine line={line} />
         {!finishing && !cheer && stop.extra ? (
           <div className={extraClass}>
             {stop.extra === 'make' ? renderLumine() : stop.extra === 'apps' ? (

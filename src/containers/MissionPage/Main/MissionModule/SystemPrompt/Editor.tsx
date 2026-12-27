@@ -41,6 +41,7 @@ interface EditorProps {
   promptEverGenerated: boolean;
   missionCleared?: boolean;
   saving?: boolean;
+  error?: string;
   onTitleChange: (text: string) => void;
   onPromptChange: (text: string) => void;
   onImprovePrompt: () => void;
@@ -57,6 +58,7 @@ export default function Editor({
   promptEverGenerated,
   missionCleared = false,
   saving = false,
+  error,
   onTitleChange,
   onPromptChange,
   onImprovePrompt,
@@ -76,6 +78,12 @@ export default function Editor({
       textareaRef.current.scrollTop = textareaRef.current.scrollHeight;
     }
   }, [generating, improving, prompt]);
+
+  const errorLine = error ? (
+    <p role="alert" style={{ margin: 0, color: Color.red(), fontSize: '1.4rem' }}>
+      {error}
+    </p>
+  ) : null;
 
   return (
     <>
@@ -134,6 +142,7 @@ export default function Editor({
               Generate System Prompt
             </Button>
           )}
+          {!showPromptSection && errorLine}
         </section>
       )}
       {showPromptSection && (
@@ -198,6 +207,7 @@ export default function Editor({
               </Button>
             )}
           </div>
+          {errorLine}
           <Textarea
             innerRef={textareaRef}
             style={{

@@ -9,10 +9,12 @@ import PixelStar from './PixelStar';
 import PixelScene from './PixelScene';
 import { questAudio } from '~/containers/Home/GrammarGameModal/Quest/sfx';
 import Keys from './Keys';
-import Quiz from './Quiz';
+import QuizSteps from './QuizSteps';
+import StepBar from './StepBar';
+import { glide, glideToPart } from './glide';
 import { BASICS_PAGES } from './content';
 import { field, magicWord, tile } from './styles';
-import type { Chapter } from './api';
+import type { Chapter, FinishResult } from './api';
 
 const phone = isMobile(navigator) || isTablet(navigator);
 const android = /Android/i.test(navigator.userAgent);
@@ -56,7 +58,9 @@ const starGrid = css`
   border-radius: 8px;
 `;
 
-const PART: Record<string, string> = { word: 'word', link: 'link', text: 'text', stars: 'pattern', quiz: 'choices' };
+const PART: Record<string, string> = { word: 'word', link: 'link', text: 'text', stars: 'pattern' };
+// the final page is three small jobs, one at a time (Mikey, 12-27)
+const FINAL_PARTS = ['word', 'type', 'picture'];
 
 export default function BasicsPage({
   chapter,
@@ -66,7 +70,7 @@ export default function BasicsPage({
   chapter: Chapter;
   busy: boolean;
   // '' when it passed, otherwise what to tell the member
-  onFinish: (answer: any) => Promise<{ error: string; wrong?: string[] }>;
+  onFinish: (answer: any) => Promise<FinishResult>;
 }) {
   const { art, intro, label } = BASICS_PAGES[chapter.key];
   const page = chapter.page || {};
@@ -78,12 +82,16 @@ export default function BasicsPage({
   const freshRef = useRef(false);
   const prizeRef = useRef<HTMLDivElement | null>(null);
   const hintRef = useRef<HTMLDivElement | null>(null);
-  const [wrong, setWrong] = useState<string[]>([]);
+  const formRef = useRef<HTMLFormElement | null>(null);
+  const [part, setPart] = useState(0);
+  const isFinal = chapter.key === 'final';
+  // what this screen asks for
+  const job = isFinal ? FINAL_PARTS[part] : chapter.key;
   const set = (part: any) => {
     const next = { ...answer, ...part };
     setAnswer(next);
     // the guide only follows the box it pointed at
-    if (hint && (!hint.at || PART[hint.at] in part)) setHint(nextHint(hint, chapter.key, page, next, device));
+    if (hint && (!hint.at || PART[hint.at] in part)) setHint(nextHint(hint, job, page, next, device));
   };
 
   if (chapter.completed && !won) setWon(true);
@@ -96,11 +104,11 @@ export default function BasicsPage({
   }, [art]);
   useEffect(() => {
     // the page got shorter: keep the celebration in view
-    if (won && freshRef.current) prizeRef.current?.scrollIntoView({ block: 'center' });
+    if (won && freshRef.current && prizeRef.current) glide(prizeRef.current, 'center');
   }, [won]);
   useEffect(() => {
     // only when they ask, never while they type
-    if (asked) hintRef.current?.scrollIntoView({ block: 'nearest' });
+    if (asked && hintRef.current) glide(hintRef.current, 'nearest');
   }, [asked]);
 
   const guide = (at: Hint['at']) =>
@@ -123,15 +131,33 @@ export default function BasicsPage({
             You beat this page.
           </p>
         </div>
+      ) : chapter.key === 'safe' ? (
+        <>
+          <GuideLine onSwitch={setGuideName}>{intro}</GuideLine>
+          <QuizSteps
+            questions={page.questions || []}
+            busy={busy}
+            onCheck={async (choices) => {
+              // browsers only wake sound inside the tap itself
+              questAudio();
+              const result = await onFinish({ choices });
+              if (!result.error) celebrate();
+              return result;
+            }}
+          />
+        </>
       ) : (
         <form
+          ref={formRef}
+          style={{ scrollMarginTop: '7rem' }}
           onSubmit={(event) => {
             event.preventDefault();
             void check();
           }}
         >
           <GuideLine onSwitch={setGuideName}>{intro}</GuideLine>
-          {(chapter.key === 'copy' || chapter.key === 'final') && (
+          {isFinal && <StepBar name="Part" at={part} total={FINAL_PARTS.length} />}
+          {(job === 'copy' || job === 'word') && (
             <PasteBox
               label="The magic word"
               source={page.word}
@@ -141,7 +167,7 @@ export default function BasicsPage({
               onTyped={() => typedIt('word')}
             />
           )}
-          {chapter.key === 'copy' && (
+          {job === 'copy' && (
             <PasteBox
               label="The link that opens the gate"
               source={page.link}
@@ -152,7 +178,7 @@ export default function BasicsPage({
               onTyped={() => typedIt('link')}
             />
           )}
-          {(chapter.key === 'type' || chapter.key === 'final') && (
+          {job === 'type' && (
             <TypeBox
               text={page.text}
               value={answer.text || ''}
@@ -161,29 +187,21 @@ export default function BasicsPage({
               onChange={(value) => set({ text: value })}
             />
           )}
-          {(chapter.key === 'picture' || chapter.key === 'final') && (
+          {job === 'picture' && (
             <>
               <Stars page={page} picked={answer.pattern || []} onPick={(pattern) => set({ pattern })} />
               {guide('stars')}
             </>
           )}
-          {chapter.key === 'safe' && (
-            <Quiz
-              questions={page.questions || []}
-              picked={answer.choices || {}}
-              wrong={wrong}
-              guide={guide('quiz')}
-              guideAt={hint?.id}
-              onPick={(id, index) => {
-                setWrong((ids) => ids.filter((one) => one !== id));
-                set({ choices: { ...(answer.choices || {}), [id]: index } });
-              }}
-            />
-          )}
           <div className={centered}>
             <Button type="submit" color="theme" variant="solid" loading={busy} onClick={() => undefined}>
               Check
             </Button>
+            {part > 0 && (
+              <Button color="neutral" variant="outline" style={{ marginTop: '1rem' }} onClick={() => goTo(part - 1)}>
+                Back
+              </Button>
+            )}
           </div>
         </form>
       )}
@@ -205,19 +223,24 @@ export default function BasicsPage({
     if (busy) return;
     // browsers only wake sound inside the tap itself
     questAudio();
-    const next = basicsHint(chapter.key, page, answer, device);
-    if (next) {
-      setWrong([]);
-      return speak(next);
-    }
+    const next = basicsHint(job, page, answer, device);
+    if (next) return speak(next);
+    if (isFinal && part < FINAL_PARTS.length - 1) return goTo(part + 1);
     const result = await onFinish(answer);
-    setWrong(result.wrong || []);
-    if (result.error) {
-      return speak(result.wrong?.length ? { at: 'quiz', id: result.wrong[0], text: result.error } : { at: '', text: result.error });
-    }
+    if (result.error) return speak({ at: '', text: result.error });
+    celebrate();
+  }
+
+  function celebrate() {
     freshRef.current = true;
     setHint(null);
     setWon(true);
+  }
+
+  function goTo(next: number) {
+    setHint(null);
+    setPart(next);
+    setTimeout(() => glideToPart(formRef.current), 50);
   }
 }
 

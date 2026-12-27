@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import AIDisabledNotice from '~/components/AIDisabledNotice';
 import ErrorBoundary from '~/components/ErrorBoundary';
-import { mobileMaxWidth } from '~/constants/css';
+import { Color, mobileMaxWidth } from '~/constants/css';
 import { css } from '@emotion/css';
 import { socket } from '~/constants/sockets/api';
 import {
@@ -51,6 +51,8 @@ const contentClass = css`
   width: 100%;
 `;
 
+type ErrorPlace = 'editor' | 'preview' | 'use';
+
 interface ChatMessage {
   id: number;
   role: 'user' | 'assistant';
@@ -97,6 +99,7 @@ export default function SystemPromptMission({
   const [generating, setGenerating] = useState(false);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState('');
+  const [errorPlace, setErrorPlace] = useState<ErrorPlace>('editor');
   const [applyingTarget, setApplyingTarget] = useState<null | 'zero' | 'ciel'>(
     null
   );
@@ -734,6 +737,8 @@ export default function SystemPromptMission({
   }, [trimmedTitle, trimmedPrompt]);
 
   const showEditor = !missionCleared;
+  // next to what they pressed
+  const errorIn = (place: ErrorPlace) => (errorPlace === place ? error : '');
   const showPreview = !missionCleared && !!(trimmedTitle && hasPrompt);
   const showTargetSelector = !missionCleared && !!createdPrompt;
 
@@ -770,6 +775,7 @@ export default function SystemPromptMission({
                 promptEverGenerated={!!promptEverGenerated}
                 missionCleared={!!missionCleared}
                 saving={saving}
+                error={errorIn('editor')}
                 onTitleChange={(text) =>
                   handleSetSystemPromptState({
                     ...mission.systemPromptState,
@@ -792,7 +798,7 @@ export default function SystemPromptMission({
             <ErrorBoundary componentPath="MissionModule/SystemPrompt/Preview">
               <Preview
                 chatMessages={safeChatMessages}
-                error={error}
+                error={errorIn('preview')}
                 userMessage={userMessage}
                 hasPrompt={hasPrompt}
                 canSend={canSend}
@@ -833,6 +839,11 @@ export default function SystemPromptMission({
                 isMissionPassed={isMissionPassed}
                 onApplyToAIChat={handleApplyToAIChat}
               />
+              {errorIn('use') && (
+                <p role="alert" style={{ margin: '1rem 0 0', color: Color.red(), fontSize: '1.4rem' }}>
+                  {errorIn('use')}
+                </p>
+              )}
             </ErrorBoundary>
           )}
           {isMissionPassed && (
@@ -868,6 +879,7 @@ export default function SystemPromptMission({
 
   function handleSendMessage() {
     if (!canSend) return;
+    setErrorPlace('preview');
     if (previewDedupWaitTimeoutRef.current) {
       clearTimeout(previewDedupWaitTimeoutRef.current);
       previewDedupWaitTimeoutRef.current = null;
@@ -912,6 +924,7 @@ export default function SystemPromptMission({
 
   function handleImprovePrompt() {
     if (!hasPrompt || improving) return;
+    setErrorPlace('editor');
     setError('');
     improveOriginalPromptRef.current = prompt;
     const requestId = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
@@ -927,6 +940,7 @@ export default function SystemPromptMission({
 
   function handleGeneratePrompt() {
     if (!trimmedTitle || generating) return;
+    setErrorPlace('editor');
     if (generateDedupWaitTimeoutRef.current) {
       clearTimeout(generateDedupWaitTimeoutRef.current);
       generateDedupWaitTimeoutRef.current = null;
@@ -951,6 +965,7 @@ export default function SystemPromptMission({
 
   async function handleApplyToAIChat(target: 'zero' | 'ciel') {
     if (!hasPrompt || applyingTarget) return;
+    setErrorPlace('use');
     setError('');
     setApplyingTarget(target);
     try {

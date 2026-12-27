@@ -12,10 +12,10 @@ import {
 } from '~/containers/App/AssistantDock/dockState';
 import { saveHomeCallAssistant } from '~/helpers/aiVoiceCall';
 import { lockedFeatureAt, saveMissionGuide } from '~/helpers/featureGates';
-import { cancelScrollAnchorRestores } from '~/helpers/scrollAnchorRestorationCoordinator';
 import Greeter from './Greeter';
 import { countPromoStep } from '~/helpers/promoFunnel';
 import TourPanel, { TourPill } from './TourPanel';
+import Spotlight, { targetElements } from './Spotlight';
 import LetterBar, { useLetters } from './LetterBar';
 import {
   clampWelcomeStopIndex,
@@ -53,7 +53,7 @@ import {
   reportWelcomeMedia,
   startWelcomeTour
 } from './store';
-import { GUIDE_COLOR, GUIDE_NAME, spotlightClass } from './styles';
+import { GUIDE_NAME } from './styles';
 
 type Mode = 'idle' | 'banner' | 'picker' | 'tour';
 type StepEvent = 'start' | 'stop' | 'skip' | 'finish' | 'decline';
@@ -927,125 +927,10 @@ function tourTargetShowing(target: string) {
   return targetElements(target).some((el) => el.offsetParent !== null);
 }
 
-// a tour's own mark, or the name Zero and Ciel already use to point at it
-function targetElements(target: string) {
-  if (!target) return [];
-  return [
-    ...document.querySelectorAll<HTMLElement>(`[data-welcome-tour="${target}"], [data-twinkle-guide="${target}"]`)
-    // never point at a button they can't press
-  ].filter((el) => !el.matches(':disabled'));
-}
-
 function pathMatches(pathname: string, path: string) {
   if (path === '/') return pathname === '/';
   return pathname === path || pathname.startsWith(`${path}/`);
 }
 
-function prefersReducedMotion() {
-  return typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
-}
-
 // a mission guide stops asking the server after this long on one task
 const MISSION_GUIDE_MAX_MS = 60 * 60 * 1000;
-
-// A ring around the stop's feature, with the rest of the page dimmed. Waits a
-// moment for the page to draw the element; no ring if it never appears. With
-// reduced motion the page jumps to it instead of scrolling (review 11-26 #9).
-function Spotlight({
-  target,
-  guide,
-  active,
-  follow,
-  pathname
-}: {
-  target: string;
-  guide: WelcomeTourGuide;
-  active: boolean;
-  // the target can go and come back (a word's monster): keep looking
-  follow: boolean;
-  pathname: string;
-}) {
-  const [rect, setRect] = useState<DOMRect | null>(null);
-  useEffect(() => {
-    setRect(null);
-    if (!active) return;
-    // scroll once to each element: a new word brings a new button
-    let scrolledTo: HTMLElement | null = null;
-    let scrolls = 0;
-    let theirs = false;
-    let frames = 0;
-    let found = false;
-    const measure = () => {
-      const el = targetElements(target).find((one) => one.offsetParent !== null);
-      if (!el) {
-        setRect(null);
-        return;
-      }
-      if (!found) {
-        found = true;
-        frames = 0;
-      }
-      const at = el.getBoundingClientRect();
-      // a page that opens where it was left moves after the first scroll
-      const lost = at.bottom < 24 || at.top > window.innerHeight - 24;
-      const again = lost && scrolls < 4 && frames > 0 && frames % 5 === 0 && frames <= 20;
-      if (!theirs && (scrolledTo !== el || again)) {
-        scrolls = scrolledTo === el ? scrolls + 1 : 0;
-        scrolledTo = el;
-        const box = at;
-        if (box.top < 0 || box.top > window.innerHeight * 0.55) {
-          // the page must not go back to where they left it
-          cancelScrollAnchorRestores();
-          el.scrollIntoView({ block: 'center', behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
-        }
-      }
-      const box = el.getBoundingClientRect();
-      // a page-sized target is pointed at by its visible part only
-      const top = Math.max(box.top, 8);
-      const bottom = Math.min(box.bottom, window.innerHeight - 8);
-      if (bottom - top < 24) {
-        setRect(null);
-        return;
-      }
-      setRect(new DOMRect(box.left - 6, top - 6, box.width + 12, bottom - top + 12));
-    };
-    const timer = window.setInterval(() => {
-      frames += 1;
-      measure();
-      // the page may still be loading: stop only once it has been pointed at
-      if (found && !follow && frames > 40) window.clearInterval(timer);
-    }, 250);
-    const onMove = () => measure();
-    // once they scroll, the page is theirs
-    const onTheirs = (event: Event) => {
-      const key = (event as KeyboardEvent).key;
-      if (!key || ['PageDown', 'PageUp', 'End', 'Home', 'ArrowDown', 'ArrowUp'].includes(key)) theirs = true;
-    };
-    const moves = ['wheel', 'touchmove', 'keydown'];
-    for (const move of moves) window.addEventListener(move, onTheirs, { capture: true, passive: true });
-    window.addEventListener('resize', onMove);
-    window.addEventListener('scroll', onMove, true);
-    return () => {
-      window.clearInterval(timer);
-      for (const move of moves) window.removeEventListener(move, onTheirs, true);
-      window.removeEventListener('resize', onMove);
-      window.removeEventListener('scroll', onMove, true);
-    };
-  }, [target, active, follow, pathname]);
-  if (!rect) return null;
-  return (
-    <div
-      className={spotlightClass}
-      data-welcome-spotlight=""
-      style={
-        {
-          '--guide': GUIDE_COLOR[guide],
-          top: rect.top,
-          left: rect.left,
-          width: rect.width,
-          height: rect.height
-        } as React.CSSProperties
-      }
-    />
-  );
-}

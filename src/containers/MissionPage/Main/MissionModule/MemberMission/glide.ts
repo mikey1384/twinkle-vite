@@ -18,6 +18,18 @@ export function glideToCard(el: HTMLElement, always: boolean) {
   if (always || !inView(el)) glide(el, 'start');
 }
 
+// the mission they are on, on the Missions page
+export function glideToStop(el: HTMLElement) {
+  if (!inView(el)) glide(el, 'start');
+}
+
+// a part that took another one's place: its top stays in sight
+export function glideToPart(el: HTMLElement | null) {
+  if (!el) return;
+  const { top } = el.getBoundingClientRect();
+  if (top < 60 || top > window.innerHeight * 0.4) glide(el, 'start');
+}
+
 function inView(el: HTMLElement) {
   const box = el.getBoundingClientRect();
   return box.top >= 60 && box.bottom <= window.innerHeight;

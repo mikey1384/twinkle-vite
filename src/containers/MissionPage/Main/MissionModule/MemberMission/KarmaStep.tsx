@@ -8,11 +8,13 @@ import { INK, LINE, SOFT } from '~/containers/Mission/Main/styles';
 import { mobileMaxWidth } from '~/constants/css';
 import { StarterPicks } from '../TwinkleStore/StarterPickStep';
 import GuideLine from './GuideLine';
-import Quiz from './Quiz';
-import Tasks, { taskDone } from './Tasks';
+import QuizSteps from './QuizSteps';
+import StepBar from './StepBar';
+import Tasks, { taskDone, useOpenTask } from './Tasks';
 import FinishStep from './FinishStep';
-import { choice, message } from './styles';
-import type { Chapter, KarmaInfo } from './api';
+import { choice } from './styles';
+import { glide, glideToPart } from './glide';
+import type { Chapter, ChapterTask, FinishResult, KarmaInfo } from './api';
 
 export const KARMA_STEPS = ['why', 'lift', 'use', 'grow'];
 
@@ -87,19 +89,20 @@ export default function KarmaStep({
   karma: KarmaInfo;
   busy: boolean;
   onRefresh: () => void;
-  onFinish: (answer: any) => Promise<{ error: string; wrong?: string[] }>;
+  onFinish: (answer: any) => Promise<FinishResult>;
 }) {
   const myKarma = useKeyContext((v) => v.myState.karmaPoints);
   const [part, setPart] = useState(0);
   const [goal, setGoal] = useState(karma.goal);
-  const [choices, setChoices] = useState<Record<string, number>>({});
-  const [wrong, setWrong] = useState<string[]>([]);
-  const [error, setError] = useState('');
   const topRef = useRef<HTMLDivElement | null>(null);
   const picksRef = useRef<HTMLDivElement | null>(null);
   const wanted = karma.goals.find((one) => one.key === (karma.goal || goal));
   const tasks = chapter.tasks || [];
   const ready = tasks.every(taskDone);
+  const openGuided = useOpenTask(tasks, 'karma-use');
+  const showPicks = () => {
+    if (picksRef.current) glide(picksRef.current, 'start');
+  };
 
   // a note's Karma can land a moment after it is sent
   const seenKarma = useRef(myKarma);
@@ -122,6 +125,7 @@ export default function KarmaStep({
   if (chapter.key === 'why') {
     return (
       <div ref={topRef} style={{ scrollMarginTop: '16rem' }}>
+        {part < 3 && bar(3)}
         {part === 0 && (
           <>
             <GuideLine>You know XP and Coins. KP is different. It stands for Karma Points, and you get it when you lift someone else up.</GuideLine>
@@ -185,8 +189,7 @@ export default function KarmaStep({
         {part === 3 && (
           <>
             <GuideLine>Let’s see if you’ve got it. XP, Coins or KP?</GuideLine>
-            {questions()}
-            {finish()}
+            {questions(3)}
           </>
         )}
       </div>
@@ -197,10 +200,7 @@ export default function KarmaStep({
     return (
       <>
         <GuideLine>Real members made these. Find one that deserves more readers, press its heart to recommend it, and say why.</GuideLine>
-        <Tasks
-          tasks={tasks}
-          onGo={() => picksRef.current?.scrollIntoView({ block: 'start', behavior: 'smooth' })}
-        />
+        <Tasks tasks={tasks} onOpen={showPicks} />
         <div className={box}>
           You have {plural(karma.points)}.
           <div style={{ fontWeight: 400 }}>
@@ -212,7 +212,7 @@ export default function KarmaStep({
             <StarterPicks onNoteSaved={onRefresh} />
           </div>
         )}
-        {finish()}
+        {finish(showPicks)}
       </>
     );
   }
@@ -233,27 +233,41 @@ export default function KarmaStep({
         {!ready && karma.points < karma.boost && (
           <p>You need {plural(karma.boost - karma.points)} more. Recommend another post on Home and say why.</p>
         )}
-        <Tasks tasks={tasks} guide="karma-use" />
-        {finish()}
+        <Tasks tasks={tasks} onOpen={openGuided} />
+        {finish(openGuided)}
       </>
     );
   }
 
   return (
-    <>
-      <GuideLine>You’ve started. Here’s how to keep it growing.</GuideLine>
-      {wanted && progress()}
-      <ul className={list}>
-        {karma.ways.map((way) => (
-          <li key={way.does}>
-            <span>{way.does}</span> <b>+{plural(way.karma)}</b>
-          </li>
-        ))}
-      </ul>
-      {questions()}
-      {finish()}
-    </>
+    <div ref={topRef} style={{ scrollMarginTop: '16rem' }}>
+      {part === 0 ? (
+        <>
+          {bar(1)}
+          <GuideLine>You’ve started. Here’s how to keep it growing.</GuideLine>
+          {wanted && progress()}
+          <ul className={list}>
+            {karma.ways.map((way) => (
+              <li key={way.does}>
+                <span>{way.does}</span> <b>+{plural(way.karma)}</b>
+              </li>
+            ))}
+          </ul>
+          {next('Got it')}
+        </>
+      ) : (
+        <>
+          <GuideLine>Now a few quick questions.</GuideLine>
+          {questions(1)}
+        </>
+      )}
+    </div>
   );
+
+  // one bar for the screens and the questions after them
+  function bar(screens: number) {
+    return <StepBar name="Part" at={part} total={screens + (chapter.questions?.length || 0)} />;
+  }
 
   function next(label: string, disabled = false) {
     return (
@@ -263,7 +277,7 @@ export default function KarmaStep({
         disabled={disabled}
         onClick={() => {
           setPart(part + 1);
-          setTimeout(() => topRef.current?.scrollIntoView({ block: 'nearest' }), 50);
+          setTimeout(() => glideToPart(topRef.current), 50);
         }}
       >
         {label}
@@ -299,41 +313,21 @@ export default function KarmaStep({
     );
   }
 
-  function questions() {
+  function questions(partsBefore: number) {
     return (
-      <Quiz
+      <QuizSteps
         questions={chapter.questions || []}
-        picked={choices}
-        wrong={wrong}
-        guideAt={wrong[0]}
-        guide={<GuideLine hint>{error}</GuideLine>}
-        onPick={(id, index) => {
-          setChoices((prev) => ({ ...prev, [id]: index }));
-          setWrong((prev) => prev.filter((one) => one !== id));
-        }}
+        partsBefore={partsBefore}
+        busy={busy}
+        onCheck={(choices) => onFinish({ choices, goal })}
+        renderFinish={(answered, check) => (
+          <FinishStep chapter={chapter} label="Finish this step" busy={busy} disabled={!answered} answered={answered} onFinish={check} />
+        )}
       />
     );
   }
 
-  function finish() {
-    return (
-      <>
-        <FinishStep
-          chapter={chapter}
-          label="Finish this step"
-          busy={busy}
-          onFinish={async () => {
-            const result = await onFinish({ choices, goal });
-            setError(result.error);
-            setWrong(result.wrong || []);
-          }}
-        />
-        {error && !wrong.length && (
-          <p role="alert" className={message} style={{ color: '#b3261e' }}>
-            {error}
-          </p>
-        )}
-      </>
-    );
+  function finish(onOpenTask: (task: ChapterTask) => void) {
+    return <FinishStep chapter={chapter} label="Finish this step" busy={busy} onOpenTask={onOpenTask} onFinish={() => onFinish({ goal })} />;
   }
 }

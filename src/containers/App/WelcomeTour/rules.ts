@@ -296,8 +296,8 @@ export function topicTourData(data: WelcomeTourData, topic: TopicTour, done: boo
 // The way the server counts it: spaces around the words don't, and an emoji is one.
 export const letterCount = (text: string) => [...text.trim()].length;
 
-export function letterHint(count: number, need: number) {
-  if (count >= need) return 'Ready to post!';
+export function letterHint(count: number, need: number, enough = 'Ready to post!') {
+  if (count >= need) return enough;
   const left = need - count;
   return count ? `${left} more letter${left > 1 ? 's' : ''}` : `${need} letters or more`;
 }

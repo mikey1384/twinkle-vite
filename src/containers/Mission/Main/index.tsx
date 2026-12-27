@@ -9,7 +9,9 @@ import { useAppContext, useKeyContext, useViewContext } from '~/contexts';
 import { addCommasToNumber } from '~/helpers/stringHelpers';
 import { checkMultiMissionPassStatus } from '~/helpers/userDataHelpers';
 import { useMissionTitleFont } from '~/helpers/hooks/useMissionTitleFont';
-import { useScrollAnchorRestoration } from '~/helpers/hooks/useScrollAnchorRestoration';
+import { useAppNavigationType } from '~/helpers/hooks/useAppNavigationType';
+import { getSavedScrollAnchor, useScrollAnchorRestoration } from '~/helpers/hooks/useScrollAnchorRestoration';
+import { glideToStop } from '~/containers/MissionPage/Main/MissionModule/MemberMission/glide';
 import { exploreArt } from '~/containers/MissionPage/Main/MissionModule/MemberMission/content';
 import type { MemberMissionState } from '~/containers/MissionPage/Main/MissionModule/MemberMission/api';
 import doneArt from '~/assets/missions/ch-xp.webp';
@@ -51,6 +53,17 @@ export default function Main({
   // coming from the chest of a mission they just finished
   const justFinished = Number(useLocation().state?.finished) || 0;
   const listRef = useRef<HTMLDivElement | null>(null);
+  const wentBack = useAppNavigationType() === 'POP';
+  // They come back to where they left the page, unless they just finished a
+  // mission and pressed on. Read before this visit saves its own place.
+  const [keepsPlace] = useState(() => {
+    const saved = getSavedScrollAnchor('missions');
+    if (!saved) return false;
+    return wentBack || (!justFinished && saved.scrollTop > 0);
+  });
+  // it moves the page once a visit, and never after they start scrolling
+  const glidedRef = useRef(keepsPlace);
+  const [exploreAsked, setExploreAsked] = useState(false);
   const pageVisible = useViewContext((v) => v.state.pageVisible);
   const onOpenSigninModal = useAppContext(
     (v) => v.user.actions.onOpenSigninModal
@@ -94,7 +107,8 @@ export default function Main({
       .then((state: MemberMissionState) => {
         if (!gone) setLoaded({ userId, explore: state });
       })
-      .catch(() => undefined);
+      .catch(() => undefined)
+      .finally(() => !gone && setExploreAsked(true));
     return () => {
       gone = true;
     };
@@ -121,6 +135,25 @@ export default function Main({
     initialScroll: { type: 'top' },
     itemsReady: shown.length > 0
   });
+
+  useEffect(() => {
+    const stay = () => {
+      glidedRef.current = true;
+    };
+    const inputs = ['wheel', 'touchmove', 'keydown', 'pointerdown'];
+    inputs.forEach((one) => window.addEventListener(one, stay, { capture: true, passive: true }));
+    return () => inputs.forEach((one) => window.removeEventListener(one, stay, { capture: true }));
+  }, []);
+
+  // Explore's chapters can change which mission is next, so it waits for them
+  const settled = !!userId && !!shown.length && !loading && (!exploreShown || exploreAsked);
+  useEffect(() => {
+    if (!settled || glidedRef.current) return;
+    glidedRef.current = true;
+    const now = listRef.current?.querySelector<HTMLElement>('[data-current-mission]');
+    // the first mission is already at the top
+    if (now?.previousElementSibling) glideToStop(now);
+  }, [settled]);
 
   if (!missions.length) return loading ? <Loading /> : null;
 

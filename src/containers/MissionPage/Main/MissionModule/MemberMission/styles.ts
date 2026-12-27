@@ -162,9 +162,22 @@ export const choice = css`
     background: ${Color.logoBlue(0.1)};
     font-weight: 700;
   }
+  /* the one to change */
+  &[data-odd] {
+    border-color: #d9480f;
+    background: #fff1e8;
+  }
   &:focus-visible {
     outline: 3px solid ${Color.logoBlue(0.5)};
   }
+`;
+
+export const oddWhy = css`
+  display: block;
+  margin-top: 0.2rem;
+  font-size: 1.5rem;
+  font-weight: 600;
+  color: #a8320a;
 `;
 
 export const tickBox = css`
@@ -181,6 +194,10 @@ export const tickBox = css`
   [aria-checked='true'] > & {
     border-color: ${Color.logoBlue()};
     background: ${Color.logoBlue()};
+  }
+  [data-odd] > & {
+    border-color: #d9480f;
+    background: #d9480f;
   }
 `;
 

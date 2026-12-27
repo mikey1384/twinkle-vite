@@ -10,6 +10,7 @@ import { SOFT } from '~/containers/Mission/Main/styles';
 import { addCommasToNumber } from '~/helpers/stringHelpers';
 import { useAppContext, useKeyContext, useMissionContext, useViewContext } from '~/contexts';
 import { useMissionTitleFont } from '~/helpers/hooks/useMissionTitleFont';
+import FillBar from '~/containers/App/WelcomeTour/FillBar';
 import TaskComplete from '../components/TaskComplete';
 import BasicsPage from './BasicsPage';
 import ExploreChapter from './ExploreChapter';
@@ -159,9 +160,10 @@ export default function MemberMission({ mission }: { mission: any }) {
     <ErrorBoundary componentPath="MissionModule/MemberMission">
       <div>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '1rem' }}>
-          <p style={{ margin: 0, fontSize: '1.6rem', fontWeight: 'bold', color: SOFT }}>
+          <p style={{ flex: 'none', margin: 0, fontSize: '1.6rem', fontWeight: 'bold', color: SOFT }}>
             {doneCount} of {state.chapters.length} done
           </p>
+          <FillBar label="Mission progress" value={doneCount} max={state.chapters.length} color="#1c8a35" />
           {allDone && passed && (
             <Button color="theme" variant="solid" onClick={() => navigate('/missions')}>
               See more missions
@@ -311,7 +313,7 @@ export default function MemberMission({ mission }: { mission: any }) {
     if (!result.data) {
       // the server's count is newer than this page's
       if (type !== 'basics') loadMemberMission(type).then(apply).catch(() => undefined);
-      return { error: result.error, wrong: result.wrong, hints: result.hints };
+      return { error: result.error, wrong: result.wrong, hints: result.hints, odd: result.odd, tasks: result.tasks };
     }
     const { mission: next, newXpAndRank, newCoins } = result.data;
     if (newXpAndRank?.xp) {
@@ -331,7 +333,7 @@ export default function MemberMission({ mission }: { mission: any }) {
     try {
       return { data: await request(), error: '' };
     } catch (e: any) {
-      return { data: null, error: missionError(e, 'That didn’t work. Please try again.'), wrong: e?.wrong, hints: e?.hints };
+      return { data: null, error: missionError(e, 'That didn’t work. Please try again.'), wrong: e?.wrong, hints: e?.hints, odd: e?.odd, tasks: e?.tasks };
     } finally {
       busyRef.current = false;
       setBusy('');

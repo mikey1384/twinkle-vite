@@ -3,7 +3,7 @@
 // (twinkle-api helpers/missions/basicsPages.ts).
 export interface Hint {
   // where the guide speaks: under this box
-  at: 'word' | 'link' | 'text' | 'stars' | 'quiz' | '';
+  at: 'word' | 'link' | 'text' | 'stars' | '';
   text: string;
   // keys to press now, drawn after the words
   keys?: string[];
@@ -19,8 +19,6 @@ export interface Hint {
   // their text from the fix on, and what is left once a wrong piece is out
   rest?: string;
   after?: string;
-  // the quiz question it belongs to
-  id?: string;
 }
 
 export interface Device {
@@ -292,16 +290,6 @@ export function starsHint(pattern: number[], picked: number[]): Hint | null {
   };
 }
 
-export function quizHint(questions: { id: string }[], choices: Record<string, number>): Hint | null {
-  const left = questions.filter(({ id }) => choices[id] === undefined);
-  if (!left.length) return null;
-  return {
-    at: 'quiz',
-    id: left[0].id,
-    text: left.length === 1 ? 'This is the last one. Pick an answer here.' : `You have ${left.length} questions left. Start with this one.`
-  };
-}
-
 export function boxHint(at: Hint['at'], page: any, answer: any, device: Device): Hint | null {
   if (at === 'word') return pasteHint('word', page.word, answer.word || '', page.word);
   if (at === 'link') return pasteHint('link', page.link, answer.link || '', page.word);
@@ -311,15 +299,14 @@ export function boxHint(at: Hint['at'], page: any, answer: any, device: Device):
     return hint?.fix ? { ...hint, rest: text.slice(hint.fix[0]).trim(), after: text.slice(hint.fix[1]).trim() } : hint;
   }
   if (at === 'stars') return starsHint(page.pattern || [], answer.pattern || []);
-  if (at === 'quiz') return quizHint(page.questions || [], answer.choices || {});
   return null;
 }
 const BOXES: Record<string, Hint['at'][]> = {
   type: ['text'],
   copy: ['word', 'link'],
   picture: ['stars'],
-  safe: ['quiz'],
-  final: ['word', 'text', 'stars']
+  // a part of the final page
+  word: ['word']
 };
 
 // The first thing to fix on a page, or null when it all looks right
@@ -343,7 +330,7 @@ export function nextHint(shown: Hint, key: string, page: any, answer: any, devic
       ? say('That’s four stars. Now press Check.')
       : starsHint(page.pattern || [], answer.pattern || []);
   }
-  if (at === 'quiz' || !at) return null;
+  if (!at) return null;
   const left = boxHint(at, page, answer, device);
   if (!left) return say(basicsHint(key, page, answer, device) ? 'That’s it! Now do the next part.' : 'That’s it! Now press Check.');
   // a paste is one move: say what is wrong with this one

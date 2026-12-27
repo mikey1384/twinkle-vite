@@ -37,19 +37,16 @@ const openRow = css`
 
 export const taskDone = (task: ChapterTask) => task.count >= task.goal;
 
-// The whole row is the button: a kid presses the words, not the small "Go".
-// With `guide`, Zero or Ciel walks them through it (App/WelcomeTour).
-export default function Tasks({
-  tasks,
-  guide,
-  onGo
-}: {
-  tasks: ChapterTask[];
-  guide?: string;
-  // it is on this same page
-  onGo?: () => void;
-}) {
+// How a task opens: with `guide`, Zero or Ciel walk them through it
+// (App/WelcomeTour); without one, its page just opens.
+export function useOpenTask(tasks: ChapterTask[], guide?: string) {
   const navigate = useNavigate();
+  return (task: ChapterTask) =>
+    guide ? startWelcomeTour({ topic: guide, task: task.key, tasks, guide: missionGuide() }) : navigate(task.path);
+}
+
+// The whole row is the button: a kid presses the words, not the small "Go".
+export default function Tasks({ tasks, onOpen }: { tasks: ChapterTask[]; onOpen: (task: ChapterTask) => void }) {
   return (
     <ul
       className={css`
@@ -75,7 +72,7 @@ export default function Tasks({
           </>
         );
         return (
-          <li key={task.key}>
+          <li key={task.key} data-welcome-tour={`task-${task.key}`}>
             {done ? (
               <div className={rowCls}>
                 {words}
@@ -85,13 +82,7 @@ export default function Tasks({
               <button
                 type="button"
                 className={`${pressable} ${rowCls} ${openRow}`}
-                onClick={() =>
-                  onGo
-                    ? onGo()
-                    : guide
-                    ? startWelcomeTour({ topic: guide, task: task.key, tasks, guide: missionGuide() })
-                    : navigate(task.path)
-                }
+                onClick={() => onOpen(task)}
               >
                 {words}
                 <span className={startLabel}>Go</span>

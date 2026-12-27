@@ -34,12 +34,12 @@ export default function MissionStop({
   children?: React.ReactNode;
 }) {
   return (
-    <li className={cx(stop, state, isLast && 'last')}>
+    <li className={cx(stop, state, isLast && 'last')} data-current-mission={state === 'now' || undefined}>
       <span className={cx(badge, state, isFresh && 'fresh')} aria-hidden>
         {state === 'done' ? <Icon icon="check" /> : number}
       </span>
       {children ? (
-        <div className="panel">
+        <div className="panel" data-scroll-anchor-id={`mission:${mission.id}`}>
           <p className="here">Mission {number}: you are here</p>
           {children}
         </div>
@@ -115,6 +115,8 @@ const stop = css`
   }
   &.now {
     align-items: start;
+    /* landing here keeps the mission before it in sight */
+    scroll-margin-top: 13rem;
   }
   .here {
     margin: 1rem 0 1.2rem;

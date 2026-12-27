@@ -414,8 +414,8 @@ export default function missionRequestHelpers({
         const { data } = await request.post(`${URL}/mission/chapters/${missionType}/${key}/finish`, { answer }, auth());
         return data;
       } catch (error: any) {
-        const { wrong, hints } = error?.response?.data || {};
-        return handleError(error).catch((e: any) => Promise.reject({ ...e, wrong, hints }));
+        const { wrong, hints, odd, tasks } = error?.response?.data || {};
+        return handleError(error).catch((e: any) => Promise.reject({ ...e, wrong, hints, odd, tasks }));
       }
     },
     async loadMissionList() {

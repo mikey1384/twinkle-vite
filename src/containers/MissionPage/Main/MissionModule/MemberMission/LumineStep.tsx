@@ -1,14 +1,17 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Button from '~/components/Button';
-import { useAppContext } from '~/contexts';
+import FillBar from '~/containers/App/WelcomeTour/FillBar';
+import { letterCount, letterHint } from '~/containers/App/WelcomeTour/rules';
+import { useAppContext, useKeyContext } from '~/contexts';
+import { getStoredItem, removeStoredItem, setStoredItem } from '~/helpers/userDataHelpers';
 import { Color } from '~/constants/css';
 import GuideLine from './GuideLine';
-import Tasks from './Tasks';
-import FinishStep from './FinishStep';
+import Tasks, { taskDone, useOpenTask } from './Tasks';
+import FinishStep, { STILL_TO_DO, type Missing } from './FinishStep';
 import { LUMINE_STEPS } from './content';
-import { choice, field, message, row } from './styles';
-import type { Chapter, MemberMissionState } from './api';
+import { choice, field, row } from './styles';
+import type { Chapter, FinishResult, MemberMissionState } from './api';
 
 export default function LumineStep({
   chapter,
@@ -19,13 +22,15 @@ export default function LumineStep({
   chapter: Chapter;
   mission: MemberMissionState;
   busy: boolean;
-  onFinish: (answer: any) => Promise<{ error: string }>;
+  onFinish: (answer: any) => Promise<FinishResult>;
 }) {
   const navigate = useNavigate();
   const loadMyBuilds = useAppContext((v) => v.requestHelpers.loadMyBuilds);
   const { intro, ask } = LUMINE_STEPS[chapter.key];
-  const [note, setNote] = useState('');
-  const [error, setError] = useState('');
+  const userId = useKeyContext((v) => v.myState.userId);
+  // kept on this device: some steps send them away, or ask for another day
+  const draftKey = `missionNote:${userId}:${chapter.key}`;
+  const [note, setNote] = useState(() => getStoredItem(draftKey));
   const [apps, setApps] = useState<any[] | null>(null);
   const [appId, setAppId] = useState(0);
   const choosing = chapter.key === 'plan' && !chapter.completed;
@@ -42,6 +47,12 @@ export default function LumineStep({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [choosing]);
 
+  const tasks = chapter.tasks || [];
+  const openTask = useOpenTask(tasks);
+  const letters = letterCount(note);
+  const min = chapter.noteMin || 0;
+  const toDo = tasks.find((task) => !taskDone(task));
+
   if (chapter.completed) {
     return (
       <p style={{ margin: 0, whiteSpace: 'pre-wrap' }}>
@@ -53,8 +64,9 @@ export default function LumineStep({
     <>
       <GuideLine>{intro}</GuideLine>
       {choosing && (
-        <div role="radiogroup" aria-label="Your app" style={{ marginBottom: '1.6rem' }}>
+        <div role="radiogroup" aria-label="Your app" data-welcome-tour="step-app" style={{ marginBottom: '1.6rem', scrollMargin: '9rem' }}>
           <b style={{ color: Color.black() }}>Which app?</b>
+          <div data-guide-place="" />
           {(apps || []).map((app) => (
             <button
               key={app.id}
@@ -80,29 +92,51 @@ export default function LumineStep({
           <b>Powers:</b> {(mission.powers || []).join(', ')}.
         </p>
       )}
-      {!!chapter.tasks?.length && <Tasks tasks={chapter.tasks} />}
+      {!!tasks.length && <Tasks tasks={tasks} onOpen={openTask} />}
       {ask && (
-        <label style={{ display: 'block', marginBottom: '1.6rem' }}>
+        <div data-welcome-tour="step-note" style={{ marginBottom: '1.6rem' }}>
           <b style={{ display: 'block', marginBottom: '0.6rem', color: Color.black() }}>{ask}</b>
           <textarea
+            aria-label={ask}
             className={field}
             rows={4}
             maxLength={600}
             value={note}
-            onChange={(event) => setNote(event.target.value)}
+            onChange={(event) => {
+              setNote(event.target.value);
+              setStoredItem(draftKey, event.target.value);
+            }}
           />
-        </label>
+          {min > 0 && (
+            <span style={{ display: 'flex', alignItems: 'center', gap: '1.2rem', marginTop: '0.6rem' }}>
+              <FillBar label="Letters written" value={letters} max={min} color={letters >= min ? '#1c7c3a' : Color.logoBlue()} />
+              <b style={{ flex: 'none', color: letters >= min ? '#1c7c3a' : Color.black() }}>{letterHint(letters, min, 'That’s enough!')}</b>
+            </span>
+          )}
+        </div>
       )}
       <FinishStep
         chapter={chapter}
         label="Finish step"
         busy={busy}
-        disabled={(choosing && !appId) || note.trim().length < (chapter.noteMin || 0)}
-        onFinish={async () => setError((await onFinish({ note, buildId: appId })).error)}
+        answered={!tasks.length}
+        missing={missing()}
+        onOpenTask={openTask}
+        onFinish={async () => {
+          const result = await onFinish({ note, buildId: appId });
+          if (!result.error) removeStoredItem(draftKey);
+          return result;
+        }}
       />
-      <p className={message} role="status" style={{ color: '#b3261e' }}>
-        {error}
-      </p>
     </>
   );
+
+  // the first thing on this page that isn't there yet
+  function missing(): Missing | undefined {
+    if (choosing && !appId) return { target: 'step-app', line: 'Pick your app first. If you don’t have one yet, press “Start a new app”.' };
+    if (letters >= min) return;
+    // the open task comes before the words about it
+    if (toDo) return { target: `task-${toDo.key}`, line: STILL_TO_DO, task: toDo };
+    return { target: 'step-note', line: `Tell me a little more here. ${letterHint(letters, min)}.` };
+  }
 }

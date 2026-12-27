@@ -36,6 +36,16 @@ export interface Chapter {
   note?: string;
   noteMin?: number;
 }
+// what a try at finishing a step came back with; '' when it is beaten
+export interface FinishResult {
+  error: string;
+  wrong?: string[];
+  hints?: Record<string, string>;
+  // the picks that don't belong and why, by question and answer
+  odd?: Record<string, Record<number, string>>;
+  // the server's count, when a task is still to do
+  tasks?: ChapterTask[];
+}
 export interface KarmaInfo {
   points: number;
   // what they want to open first
