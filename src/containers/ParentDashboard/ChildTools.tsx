@@ -1,7 +1,9 @@
 import React, { useState } from 'react';
 import { useAppContext } from '~/contexts';
 import type { ParentLink } from './AddChild';
-import type { ParentCopy } from './copy';
+import ChildLimits from './ChildLimits';
+import type { ParentCopy, ParentLang } from './copy';
+import { LIMIT_COPY } from './limitCopy';
 
 // The only copy of a password just set, and a code already made. The page keeps
 // them, since it redraws when the parent looks at another child.
@@ -13,12 +15,14 @@ export interface KeptForChild {
 // What a parent can do for one connected child, under their name.
 export default function ChildTools({
   t,
+  lang,
   link,
   kept,
   onKeep,
   children
 }: {
   t: ParentCopy;
+  lang: ParentLang;
   link: ParentLink;
   kept: KeptForChild;
   onKeep: (kept: KeptForChild) => void;
@@ -29,7 +33,7 @@ export default function ChildTools({
     (v) => v.requestHelpers.setChildPassword
   );
   const makeCode = useAppContext((v) => v.requestHelpers.makeOtherParentCode);
-  const [open, setOpen] = useState<'' | 'password' | 'invite'>('');
+  const [open, setOpen] = useState<'' | 'limits' | 'password' | 'invite'>('');
   const [password, setPassword] = useState('');
   const { code = '', password: done = '' } = kept;
   const [busy, setBusy] = useState(false);
@@ -39,6 +43,16 @@ export default function ChildTools({
     <>
       {link.hasOtherParent ? <span>{t.inviteOther}</span> : null}
       <span className="pd-stop-row">
+        {link.state === 'active' ? (
+          <button
+            type="button"
+            aria-expanded={open === 'limits'}
+            disabled={busy}
+            onClick={() => toggle('limits')}
+          >
+            {LIMIT_COPY[lang].open}
+          </button>
+        ) : null}
         {link.canSetPassword ? (
           <button
             type="button"
@@ -61,6 +75,7 @@ export default function ChildTools({
         ) : null}
         {children}
       </span>
+      {open === 'limits' && link.state === 'active' ? <ChildLimits t={t} lang={lang} linkId={link.id} /> : null}
       {open === 'password' && link.canSetPassword ? (
         <form className="pd-child-tool" onSubmit={handlePassword}>
           <label className="pd-field-label" htmlFor={`pd-pass-${link.id}`}>
@@ -119,7 +134,7 @@ export default function ChildTools({
     </>
   );
 
-  function toggle(next: 'password' | 'invite') {
+  function toggle(next: 'limits' | 'password' | 'invite') {
     setError('');
     setOpen(open === next ? '' : next);
   }

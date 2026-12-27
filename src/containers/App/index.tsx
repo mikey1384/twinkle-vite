@@ -12,6 +12,8 @@ import { buildPreviewFrameSrc } from '~/helpers/buildPreviewOriginHelpers';
 import { isLuminePreviewCaptureContext } from '~/helpers/luminePreviewCapture';
 import Header from './Header';
 import LimitedAccount from './LimitedAccount';
+import ChildLimitPage, { ChildLimitNote } from './ChildLimit';
+import { useChildLimit } from './ChildLimit/useChildLimit';
 import SocketManager, { CaptureSocketIdentity } from './SocketManager';
 import DailyPictureNotifications from './DailyPictureNotifications';
 import PostedLinkGuard from '~/components/PostedLinkGuard';
@@ -533,6 +535,12 @@ export default function App() {
   // null for a grown-up outside the community, who gets none of what a member's
   // page loads (server: auth/limitedAccounts.ts refuses it)
   const memberId = limitedAccountKind ? null : userId;
+  // a parent's daily time or bedtime (server: auth/childLimitGate.ts)
+  const childLimit = useChildLimit(memberId || null);
+  const childStopped = childLimit?.state.phase === 'stopped';
+  const recordLogout = useAppContext((v) => v.requestHelpers.recordLogout);
+  const requestAuth = useAppContext((v) => v.requestHelpers.auth);
+  const onForgetMe = useAppContext((v) => v.user.actions.onLogout);
   useOwnerTraceRoute(Number(userId || 0));
   useAccountAssistantSync();
   const [sessionCredentialUnavailable, setSessionCredentialUnavailable] =
@@ -1425,6 +1433,17 @@ export default function App() {
     socket.disconnect();
   }, [limitedAccountKind]);
 
+  // closed for the day: no live connection; open again: a fresh page
+  const wasStoppedRef = useRef(false);
+  useEffect(() => {
+    if (childStopped) {
+      wasStoppedRef.current = true;
+      socket.disconnect();
+    } else if (wasStoppedRef.current && childLimit) {
+      window.location.reload();
+    }
+  }, [childStopped, childLimit]);
+
   // let in as a member, or logged out: the parent page is not theirs any more
   const prevLimitedKindRef = useRef(limitedAccountKind);
   useEffect(() => {
@@ -1812,6 +1831,23 @@ export default function App() {
     );
   }
 
+  if (childStopped && childLimit) {
+    return (
+      <ErrorBoundary componentPath="App/ChildLimit">
+        <KeyContext.Provider value={keyContextValue}>
+          <ChildLimitPage
+            now={childLimit}
+            onLogout={() => {
+              void recordLogout(requestAuth());
+              wasStoppedRef.current = false;
+              onForgetMe();
+            }}
+          />
+        </KeyContext.Provider>
+      </ErrorBoundary>
+    );
+  }
+
   return (
     <ErrorBoundary
       componentPath="App/index"
@@ -1846,6 +1882,7 @@ export default function App() {
         <PostedLinkGuard />
         <UnplayableVideoPrompt />
         <OnboardingNavTracker />
+        {childLimit ? <ChildLimitNote now={childLimit} /> : null}
         {mobileMenuShown && !sessionAccessBlocked && (
           <Suspense fallback={null}>
             <MobileMenu onClose={() => setMobileMenuShown(false)} />

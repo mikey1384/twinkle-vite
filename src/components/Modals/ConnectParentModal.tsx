@@ -4,6 +4,7 @@ import Button from '~/components/Button';
 import Loading from '~/components/Loading';
 import Modal from '~/components/Modal';
 import { useAppContext } from '~/contexts';
+import MyLimits from './MyLimits';
 
 const CODE_MS = 30 * 60 * 1000;
 
@@ -153,6 +154,7 @@ export default function ConnectParentModal({ onHide }: { onHide: () => void }) {
             ))}
           </ul>
         )}
+        {links?.some((link) => link.state === 'active') ? <MyLimits /> : null}
         {links && !asking.length && (
           <section>
             {code ? (

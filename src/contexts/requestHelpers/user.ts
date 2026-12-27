@@ -4131,6 +4131,22 @@ export default function userRequestHelpers({
     async setChildPassword(change: { linkId: number; password: string }) {
       return parentLinkRequest('post', 'links/password', change);
     },
+    async loadChildLimitsForParent(linkId: number) {
+      return parentLinkRequest('post', 'links/limits', { linkId });
+    },
+    async saveChildLimit(change: { linkId: number; limit: object }) {
+      return parentLinkRequest('post', 'links/limits/save', change);
+    },
+    // the child's own side
+    async loadMyLimits() {
+      return parentLinkRequest('get', '/user/limits');
+    },
+    async countMyTime() {
+      return parentLinkRequest('post', '/user/limits/time', {});
+    },
+    async answerMyLimit(answer: { linkId: number; yes: boolean; limit: object }) {
+      return parentLinkRequest('post', '/user/limits/answer', answer);
+    },
     async makeOtherParentCode(linkId: number) {
       return parentLinkRequest('post', 'links/invite', { linkId });
     },

@@ -159,6 +159,7 @@ export default function AddChild({
               <div hidden={stoppingId === link.id}>
                 <ChildTools
                   t={t}
+                  lang={lang}
                   link={link}
                   kept={kept[link.id] || {}}
                   onKeep={(next) => onKeep(link.id, next)}

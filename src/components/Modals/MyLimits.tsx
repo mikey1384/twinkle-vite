@@ -1,0 +1,91 @@
+import React, { useEffect, useState } from 'react';
+import { css } from '@emotion/css';
+import Button from '~/components/Button';
+import type { ChildLimitNow } from '~/containers/App/ChildLimit/useChildLimit';
+import { clockText, lengthText } from '~/containers/ParentDashboard/limitCopy';
+import { useAppContext } from '~/contexts';
+
+// The child's view of their parents' time limits: which are on, who set them,
+// and from 14 their own yes or no.
+export default function MyLimits() {
+  const load = useAppContext((v) => v.requestHelpers.loadMyLimits);
+  const answer = useAppContext((v) => v.requestHelpers.answerMyLimit);
+  const [now, setNow] = useState<ChildLimitNow | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    let current = true;
+    load()
+      .then((next: ChildLimitNow) => {
+        if (current) setNow(next);
+      })
+      .catch(() => {});
+    return () => {
+      current = false;
+    };
+  }, [load]);
+
+  if (!now) return null;
+  return (
+    <section className={box}>
+      <h3>Time limits</h3>
+      {error ? <p role="alert">{error}</p> : null}
+      {!now.limits.length ? <p>No time limits are set for you.</p> : null}
+      {now.limits.map(({ linkId, parentName, limit, answer: said, on }) => (
+        <div key={linkId}>
+          <b>{now.decides ? `Suggested by ${parentName}` : `Set by ${parentName}`}</b>
+          <p>
+            {[
+              limit.dailyMinutes !== null && `${lengthText(limit.dailyMinutes, 'en')} a day`,
+              limit.bedtimeStart !== null &&
+                limit.bedtimeEnd !== null &&
+                `bedtime from ${clockText(limit.bedtimeStart, 'en')} to ${clockText(limit.bedtimeEnd, 'en')}`
+            ]
+              .filter(Boolean)
+              .join(', ')}
+            . {on ? 'This is on.' : said === 'no' ? 'You said no, so it’s off.' : 'It’s off until you say yes.'}
+          </p>
+          {now.decides ? (
+            <div className="row">
+              {said !== 'yes' ? (
+                <Button color="green" variant="solid" disabled={busy} onClick={() => run(linkId, true, limit)}>
+                  Yes, turn it on
+                </Button>
+              ) : null}
+              {said !== 'no' ? (
+                <Button variant="soft" disabled={busy} onClick={() => run(linkId, false, limit)}>
+                  {said === 'yes' ? 'Turn it off' : 'No'}
+                </Button>
+              ) : null}
+            </div>
+          ) : null}
+        </div>
+      ))}
+    </section>
+  );
+
+  async function run(linkId: number, yes: boolean, limit: object) {
+    setBusy(true);
+    setError('');
+    try {
+      setNow(await answer({ linkId, yes, limit }));
+    } catch (err: any) {
+      setError(err?.message || 'Something went wrong. Please try again.');
+      if (err?.code === 'limit_changed') await load().then(setNow, () => {});
+    } finally {
+      setBusy(false);
+    }
+  }
+}
+
+const box = css`
+  margin-bottom: 2rem;
+  > div {
+    padding: 1rem 0;
+    border-bottom: 1px solid var(--ui-border);
+  }
+  > div p {
+    margin: 0 0 1rem;
+  }
+`;
