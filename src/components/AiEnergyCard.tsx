@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import LumineRescueEntry from '~/components/LumineRescueEntry';
-import { css } from '@emotion/css';
+import { css, keyframes } from '@emotion/css';
 import {
   Color,
   desktopMinWidth,
@@ -46,6 +46,22 @@ const TONE = {
     shadow: '#881337',
     flat: '#e11d48'
   }
+} as const;
+
+// The Energy badge's own colours, filled in while the battery needs a charge.
+const CHARGE_LOOK = {
+  free: {
+    '--energy-badge-bg': '#ffd564',
+    '--energy-badge-hover-bg': '#ffcb32',
+    '--energy-badge-border': '#d99b00',
+    '--energy-badge-shadow': '#d99b00'
+  } as React.CSSProperties,
+  paid: {
+    '--energy-badge-bg': '#ff9a00',
+    '--energy-badge-hover-bg': '#ff8c00',
+    '--energy-badge-border': '#c86400',
+    '--energy-badge-shadow': '#c86400'
+  } as React.CSSProperties
 } as const;
 
 const EMPTY_BG = 'rgba(148,163,184,0.18)';
@@ -305,41 +321,33 @@ export default function AiEnergyCard({
               wrapWhenNarrow ? inlineRowWrapCls : ''
             }`}
           >
-            {chargeCtaType ? (
-              <div
-                className={`${inlineChargeSlotCls} ${
-                  wrapWhenNarrow ? inlineChargeSlotInFlowCls : ''
-                }`}
-              >
-                <GameCTAButton
-                  icon="bolt"
-                  variant={chargeCtaType === 'free' ? 'gold' : 'orange'}
-                  size="sm"
-                  shiny={chargeButtonShiny}
-                  onClick={handleOpenDashboard}
-                >
-                  Charge
-                </GameCTAButton>
-              </div>
-            ) : (
-              <button
-                type="button"
-                className={`${energyBadgeCls} ${inlineTitleCls}`}
-                onClick={handleOpenDashboard}
-                title="Open AI Energy dashboard"
-              >
-                <Icon icon="bolt" className={boltCls} />
-                {statusLabel && (
+            {/* One control in one place: the Energy badge turns into Charge.
+                It is part of the row, so nothing it sits next to is covered. */}
+            <button
+              type="button"
+              className={`${energyBadgeCls} ${inlineTitleCls} ${
+                chargeCtaType ? chargeBadgeCls : ''
+              }`}
+              style={chargeCtaType ? CHARGE_LOOK[chargeCtaType] : undefined}
+              onClick={handleOpenDashboard}
+              title="Open AI Energy dashboard"
+            >
+              <Icon icon="bolt" className={chargeCtaType ? '' : boltCls} />
+              {chargeCtaType ? (
+                <span>Charge</span>
+              ) : (
+                statusLabel && (
                   <span className={inlineTitleTextCls}>Energy</span>
-                )}
-              </button>
-            )}
+                )
+              )}
+              {chargeButtonShiny && (
+                <span className={chargeSheenCls} aria-hidden="true" />
+              )}
+            </button>
             <div
               className={`${inlineMeterWrapCls} ${
                 chargeCtaType
-                  ? wrapWhenNarrow
-                    ? inlineMeterWrapBesideChargeCls
-                    : inlineMeterWrapWithChargeCls
+                  ? inlineMeterWrapBesideChargeCls
                   : wrapWhenNarrow
                     ? inlineMeterWrapNarrowCls
                     : ''
@@ -558,7 +566,6 @@ const inlineRowCls = css`
   display: flex;
   align-items: center;
   gap: 0.65rem;
-  position: relative;
   width: 100%;
   min-height: 2rem;
 `;
@@ -571,18 +578,7 @@ const inlineRowWrapCls = css`
   }
 `;
 
-// wrapWhenNarrow: the Charge button is an ordinary flex item, so it stays on
-// the bar's line (an absolutely centred one would straddle two lines once
-// the mode badge wraps) and the bar beside it may shrink.
-// (&& doubles the class so these win over the base classes defined below.)
-const inlineChargeSlotInFlowCls = css`
-  && {
-    position: static;
-    transform: none;
-    flex: 0 0 auto;
-  }
-`;
-
+// (&& doubles the class so these win over the base class defined below.)
 const inlineMeterWrapNarrowCls = css`
   && {
     min-width: 5rem;
@@ -593,16 +589,6 @@ const inlineMeterWrapBesideChargeCls = css`
   && {
     min-width: 3rem;
   }
-`;
-
-const inlineChargeSlotCls = css`
-  position: absolute;
-  left: 0;
-  top: 50%;
-  z-index: 1;
-  display: inline-flex;
-  align-items: center;
-  transform: translateY(-50%);
 `;
 
 const inlineTitleCls = css`
@@ -629,15 +615,80 @@ const energyBadgeCls = css`
     box-shadow 120ms ease,
     background-color 120ms ease;
 
-  &:hover {
-    background: var(--energy-badge-hover-bg);
-    box-shadow: 0 3px 0 var(--energy-badge-shadow);
-    transform: translateY(-1px);
+  /* A tap would leave the hover look on. */
+  @media (hover: hover) {
+    &:hover {
+      background: var(--energy-badge-hover-bg);
+      box-shadow: 0 3px 0 var(--energy-badge-shadow);
+      transform: translateY(-1px);
+    }
   }
 
   &:active {
     box-shadow: 0 1px 0 var(--energy-badge-shadow);
     transform: translateY(1px);
+  }
+`;
+
+const chargeBadgeCls = css`
+  && {
+    position: relative;
+    gap: 0.45rem;
+    padding: 0.2rem 0.65rem;
+    color: #422006;
+    font-weight: 900;
+    line-height: 1.25;
+  }
+
+  /* A finger needs more room than this slim row has. The extra room is
+     invisible and lies mostly over the bar. On its other sides it stays
+     within 0.5rem, the smallest gap this card has to another control. */
+  @media (pointer: coarse) {
+    && {
+      z-index: 1;
+      padding: 0.35rem 0.65rem;
+    }
+    &::before {
+      content: '';
+      position: absolute;
+      inset: calc(-0.45rem - 1px) -4rem calc(-0.45rem - 1px)
+        calc(-0.45rem - 1px);
+    }
+  }
+
+  @media (max-width: ${mobileMaxWidth}) {
+    && {
+      padding: 0.45rem 0.8rem;
+      font-size: 1.3rem;
+      line-height: 1.5;
+    }
+  }
+`;
+
+const chargeSheenSweep = keyframes`
+  0% { transform: translateX(-150%) skewX(-20deg); }
+  45%, 100% { transform: translateX(300%) skewX(-20deg); }
+`;
+
+const chargeSheenCls = css`
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: 5px;
+  pointer-events: none;
+
+  &::after {
+    content: '';
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: 40%;
+    background: rgba(255, 255, 255, 0.45);
+    transform: translateX(-150%) skewX(-20deg);
+    animation: ${chargeSheenSweep} 2.8s ease-in-out infinite;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    display: none;
   }
 `;
 
@@ -653,11 +704,6 @@ const inlineMeterWrapCls = css`
   align-items: center;
   flex: 1 1 auto;
   min-width: 8rem;
-`;
-
-const inlineMeterWrapWithChargeCls = css`
-  margin-left: 8.9rem;
-  min-width: 0;
 `;
 
 const inlinePercentCls = css`

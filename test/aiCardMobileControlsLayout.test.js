@@ -53,39 +53,9 @@ assert.ok(
   inlineRowClassMatch,
   'Expected a named inline AI energy row style.'
 );
-assert.match(inlineRowClassMatch[1], /position: relative;/);
 assert.match(inlineRowClassMatch[1], /min-height: 2rem;/);
 
-const inlineChargeSlotClassMatch = aiEnergyCardSource.match(
-  /const inlineChargeSlotCls = css`([\s\S]*?)`;/
-);
-assert.ok(
-  inlineChargeSlotClassMatch,
-  'Expected an absolute inline charge slot style.'
-);
-assert.match(inlineChargeSlotClassMatch[1], /position: absolute;/);
-assert.match(inlineChargeSlotClassMatch[1], /top: 50%;/);
-assert.match(inlineChargeSlotClassMatch[1], /transform: translateY\(-50%\);/);
-
-const inlineMeterWrapWithChargeClassMatch = aiEnergyCardSource.match(
-  /const inlineMeterWrapWithChargeCls = css`([\s\S]*?)`;/
-);
-assert.ok(
-  inlineMeterWrapWithChargeClassMatch,
-  'Expected a reserved meter offset when inline charge is visible.'
-);
-assert.match(inlineMeterWrapWithChargeClassMatch[1], /margin-left: 8\.9rem;/);
-assert.match(inlineMeterWrapWithChargeClassMatch[1], /min-width: 0;/);
-// A narrow card (wrapWhenNarrow) keeps the charge slot in flow and the meter
-// beside it; otherwise the meter keeps the reserved offset.
-assert.match(
-  aiEnergyCardSource,
-  /<div\s*className=\{`\$\{inlineChargeSlotCls\} \$\{\s*wrapWhenNarrow \? inlineChargeSlotInFlowCls : ''\s*\}`\}\s*>\s*<GameCTAButton/
-);
-assert.match(
-  aiEnergyCardSource,
-  /chargeCtaType\s*\? wrapWhenNarrow\s*\? inlineMeterWrapBesideChargeCls\s*: inlineMeterWrapWithChargeCls/
-);
+// chargeButton.browser.test.js measures the Charge button in this row.
 
 assert.match(
   chatContainersSource,
