@@ -10,6 +10,7 @@ import { useAppContext } from '~/contexts';
 export default function MyLimits() {
   const load = useAppContext((v) => v.requestHelpers.loadMyLimits);
   const answer = useAppContext((v) => v.requestHelpers.answerMyLimit);
+  const answerSetting = useAppContext((v) => v.requestHelpers.answerMySetting);
   const [now, setNow] = useState<ChildLimitNow | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -29,9 +30,9 @@ export default function MyLimits() {
   if (!now) return null;
   return (
     <section className={box}>
-      <h3>Time limits</h3>
+      <h3>Limits from your parents</h3>
       {error ? <p role="alert">{error}</p> : null}
-      {!now.limits.length ? <p>No time limits are set for you.</p> : null}
+      {!now.limits.length && !now.settings?.length ? <p>No limits are set for you.</p> : null}
       {now.limits.map(({ linkId, parentName, limit, answer: said, on }) => (
         <div key={linkId}>
           <b>{now.decides ? `Suggested by ${parentName}` : `Set by ${parentName}`}</b>
@@ -49,12 +50,35 @@ export default function MyLimits() {
           {now.decides ? (
             <div className="row">
               {said !== 'yes' ? (
-                <Button color="green" variant="solid" disabled={busy} onClick={() => run(linkId, true, limit)}>
+                <Button color="green" variant="solid" disabled={busy} onClick={() => run(() => answer({ linkId, yes: true, limit }))}>
                   Yes, turn it on
                 </Button>
               ) : null}
               {said !== 'no' ? (
-                <Button variant="soft" disabled={busy} onClick={() => run(linkId, false, limit)}>
+                <Button variant="soft" disabled={busy} onClick={() => run(() => answer({ linkId, yes: false, limit }))}>
+                  {said === 'yes' ? 'Turn it off' : 'No'}
+                </Button>
+              ) : null}
+            </div>
+          ) : null}
+        </div>
+      ))}
+      {(now.settings || []).map(({ linkId, parentName, kind, value, answer: said, on }) => (
+        <div key={`${linkId}-${kind}`}>
+          <b>{now.decides ? `Suggested by ${parentName}` : `Set by ${parentName}`}</b>
+          <p>
+            {kind === 'pause' ? 'A break from Twinkle' : value === 'off' ? 'Chats turned off' : 'Chats with friends only'}
+            . {on ? 'This is on.' : said === 'no' ? 'You said no, so it’s off.' : 'It’s off until you say yes.'}
+          </p>
+          {now.decides ? (
+            <div className="row">
+              {said !== 'yes' ? (
+                <Button color="green" variant="solid" disabled={busy} onClick={() => run(() => answerSetting({ linkId, kind, value, yes: true }))}>
+                  Yes, turn it on
+                </Button>
+              ) : null}
+              {said !== 'no' ? (
+                <Button variant="soft" disabled={busy} onClick={() => run(() => answerSetting({ linkId, kind, value, yes: false }))}>
                   {said === 'yes' ? 'Turn it off' : 'No'}
                 </Button>
               ) : null}
@@ -65,11 +89,11 @@ export default function MyLimits() {
     </section>
   );
 
-  async function run(linkId: number, yes: boolean, limit: object) {
+  async function run(send: () => Promise<ChildLimitNow>) {
     setBusy(true);
     setError('');
     try {
-      setNow(await answer({ linkId, yes, limit }));
+      setNow(await send());
       childLimitChanged();
     } catch (err: any) {
       setError(err?.message || 'Something went wrong. Please try again.');

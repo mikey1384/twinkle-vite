@@ -12,7 +12,7 @@ import { buildPreviewFrameSrc } from '~/helpers/buildPreviewOriginHelpers';
 import { isLuminePreviewCaptureContext } from '~/helpers/luminePreviewCapture';
 import Header from './Header';
 import LimitedAccount from './LimitedAccount';
-import ChildLimitPage, { ChildLimitNote } from './ChildLimit';
+import ChildLimitPage, { ChatOffPage, ChildLimitNote } from './ChildLimit';
 import { useChildLimit } from './ChildLimit/useChildLimit';
 import SocketManager, { CaptureSocketIdentity } from './SocketManager';
 import DailyPictureNotifications from './DailyPictureNotifications';
@@ -2088,7 +2088,14 @@ export default function App() {
                 />
                 <Route
                   path="/chat/*"
-                  element={<Chat onFileUpload={handleFileUploadOnChat} />}
+                  element={
+                    // Word Master and AI cards live here too and stay open
+                    childLimit?.chat === 'off' && !/^\/chat\/(vocabulary|ai-cards)/.test(location.pathname) ? (
+                      <ChatOffPage now={childLimit} />
+                    ) : (
+                      <Chat onFileUpload={handleFileUploadOnChat} />
+                    )
+                  }
                 />
                 <Route path="/management/*" element={<Management />} />
                 <Route path="/magazine/:issue?" element={<Magazine />} />

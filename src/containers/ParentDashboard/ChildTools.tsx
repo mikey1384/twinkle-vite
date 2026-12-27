@@ -3,8 +3,10 @@ import { useAppContext } from '~/contexts';
 import type { ParentLink } from './AddChild';
 import ChildHagwon from './ChildHagwon';
 import ChildLimits from './ChildLimits';
+import ChildSettings from './ChildSettings';
 import type { ParentCopy, ParentLang } from './copy';
 import { LIMIT_COPY } from './limitCopy';
+import { SETTING_COPY } from './settingCopy';
 
 // The only copy of a password just set, and a code already made. The page keeps
 // them, since it redraws when the parent looks at another child.
@@ -34,7 +36,7 @@ export default function ChildTools({
     (v) => v.requestHelpers.setChildPassword
   );
   const makeCode = useAppContext((v) => v.requestHelpers.makeOtherParentCode);
-  const [open, setOpen] = useState<'' | 'limits' | 'password' | 'invite'>('');
+  const [open, setOpen] = useState<'' | 'limits' | 'chat' | 'pause' | 'password' | 'invite'>('');
   const [password, setPassword] = useState('');
   const { code = '', password: done = '' } = kept;
   const [busy, setBusy] = useState(false);
@@ -55,6 +57,13 @@ export default function ChildTools({
             {LIMIT_COPY[lang].open}
           </button>
         ) : null}
+        {link.state === 'active'
+          ? (['chat', 'pause'] as const).map((kind) => (
+              <button key={kind} type="button" aria-expanded={open === kind} disabled={busy} onClick={() => toggle(kind)}>
+                {kind === 'chat' ? SETTING_COPY[lang].openChat : SETTING_COPY[lang].pause}
+              </button>
+            ))
+          : null}
         {link.canSetPassword ? (
           <button
             type="button"
@@ -78,6 +87,7 @@ export default function ChildTools({
         {children}
       </span>
       {open === 'limits' && link.state === 'active' ? <ChildLimits t={t} lang={lang} linkId={link.id} /> : null}
+      {(open === 'chat' || open === 'pause') && link.state === 'active' ? <ChildSettings key={open} t={t} lang={lang} linkId={link.id} kind={open} /> : null}
       {open === 'password' && link.canSetPassword ? (
         <form className="pd-child-tool" onSubmit={handlePassword}>
           <label className="pd-field-label" htmlFor={`pd-pass-${link.id}`}>
@@ -136,7 +146,7 @@ export default function ChildTools({
     </>
   );
 
-  function toggle(next: 'limits' | 'password' | 'invite') {
+  function toggle(next: 'limits' | 'chat' | 'pause' | 'password' | 'invite') {
     setError('');
     setOpen(open === next ? '' : next);
   }

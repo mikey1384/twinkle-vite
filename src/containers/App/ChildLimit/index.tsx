@@ -6,8 +6,9 @@ import { mobileMaxWidth } from '~/constants/css';
 import HelpChat from './HelpChat';
 import { limitTime as at, type ChildLimitNow } from './useChildLimit';
 
-const whose = (now: ChildLimitNow) => {
-  const names = now.limits.filter((item) => item.on).map((item) => item.parentName);
+const whose = (now: ChildLimitNow, kind?: 'chat' | 'pause') => {
+  const from = kind ? (now.settings || []).filter((item) => item.kind === kind) : now.limits;
+  const names = from.filter((item) => item.on).map((item) => item.parentName);
   return names.join(' and ');
 };
 
@@ -37,19 +38,38 @@ export default function ChildLimitPage({
 }) {
   const { reason, opensAt } = now.state;
   const bedtime = reason === 'bedtime';
+  const paused = reason === 'pause';
+  const who = whose(now, paused ? 'pause' : undefined);
   return (
     <main className={page}>
       <section>
         <TwinkleLogo alwaysVisible linkHome={false} style={{ width: 'auto', height: 'auto' }} />
-        <h1>{bedtime ? 'Good night! See you in the morning' : 'That’s all for today. See you tomorrow!'}</h1>
-        <p>Everything you did is saved.{opensAt ? ` Twinkle opens again at ${at(opensAt)}.` : ''}</p>
+        <h1>{paused ? 'Twinkle is taking a break' : bedtime ? 'Good night! See you in the morning' : 'That’s all for today. See you tomorrow!'}</h1>
+        <p>Everything you did is saved.{opensAt ? ` Twinkle opens again at ${at(opensAt)}.` : paused ? ` Twinkle opens again when ${who} opens it.` : ''}</p>
         <p className="who">
-          {now.decides ? `You agreed to this time with ${whose(now)}.` : `This time was set by ${whose(now)}. If it doesn’t feel right, talk with them about it.`}
+          {now.decides ? `You agreed to this ${paused ? 'break' : 'time'} with ${who}.` : `This ${paused ? 'break' : 'time'} was set by ${who}. If it doesn’t feel right, talk with them about it.`}
         </p>
         <HelpChat />
         <div>
           <Button variant="ghost" onClick={onLogout}>Log out</Button>
         </div>
+      </section>
+    </main>
+  );
+}
+
+// The chat page while a parent has chats turned off.
+export function ChatOffPage({ now }: { now: ChildLimitNow }) {
+  const who = whose(now, 'chat');
+  return (
+    <main className={page}>
+      <section>
+        <h1 style={{ marginTop: 0 }}>Your chats are turned off</h1>
+        <p>Your messages are all kept. The rest of Twinkle is open.</p>
+        <p className="who">
+          {now.decides ? `You agreed to this with ${who}.` : `This was set by ${who}. If it doesn’t feel right, talk with them about it.`}
+        </p>
+        <HelpChat />
       </section>
     </main>
   );

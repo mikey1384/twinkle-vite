@@ -4006,3 +4006,28 @@ select.pd-signin-input {
 .pd-limits .pd-btn {
   justify-self: start;
 }
+
+.pd-settings fieldset {
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+.pd-settings legend {
+  padding: 0;
+  margin-bottom: 0.5rem;
+  font-weight: 700;
+}
+.pd-settings label {
+  display: flex;
+  gap: 0.7rem;
+  align-items: flex-start;
+  padding: 0.6rem 0;
+  cursor: pointer;
+}
+.pd-settings label input {
+  margin: 0.25em 0 0;
+  flex: none;
+}
+.pd-settings label b {
+  display: block;
+}

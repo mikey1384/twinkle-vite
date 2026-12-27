@@ -4147,6 +4147,15 @@ export default function userRequestHelpers({
     async saveChildLimit(change: { linkId: number; limit: object }) {
       return parentLinkRequest('post', 'links/limits/save', change);
     },
+    async loadChildSettingsForParent(linkId: number) {
+      return parentLinkRequest('post', 'links/settings', { linkId });
+    },
+    async saveChildSetting(change: { linkId: number; kind: 'chat' | 'pause'; value: string }) {
+      return parentLinkRequest('post', 'links/settings/save', change);
+    },
+    async answerMySetting(answer: { linkId: number; kind: 'chat' | 'pause'; value: string; yes: boolean }) {
+      return parentLinkRequest('post', '/user/limits/settings/answer', answer);
+    },
     // the child's own side
     async loadMyLimits() {
       return parentLinkRequest('get', '/user/limits');

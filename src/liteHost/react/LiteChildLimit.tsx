@@ -58,8 +58,8 @@ export default function LiteChildLimit({
   return (
     <div className="lh-limit" role="dialog" aria-modal="true" aria-labelledby="lh-limit-title">
       <div>
-        <h2 id="lh-limit-title">{bedtime ? t.limitNight : t.limitDone}</h2>
-        <p>{opensAt ? t.limitOpens(at(opensAt)) : null}</p>
+        <h2 id="lh-limit-title">{reason === 'pause' ? t.limitPause : bedtime ? t.limitNight : t.limitDone}</h2>
+        <p>{opensAt ? t.limitOpens(at(opensAt)) : reason === 'pause' ? t.limitPauseUntil : null}</p>
         <a href={siteOrigin}>{t.limitTalk}</a>
       </div>
     </div>

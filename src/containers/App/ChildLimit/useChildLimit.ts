@@ -6,7 +6,7 @@ export interface ChildLimitNow {
   decides: boolean;
   state: {
     phase: 'open' | 'soon' | 'finishing' | 'stopped';
-    reason: 'time' | 'bedtime' | null;
+    reason: 'time' | 'bedtime' | 'pause' | null;
     // in seconds
     closesAt: number | null;
     opensAt: number | null;
@@ -18,6 +18,16 @@ export interface ChildLimitNow {
     answer: '' | 'yes' | 'no';
     on: boolean;
   }>;
+  settings?: Array<{
+    linkId: number;
+    parentName: string;
+    kind: 'chat' | 'pause';
+    value: 'friends' | 'off' | 'on';
+    answer: '' | 'yes' | 'no';
+    on: boolean;
+  }>;
+  // the chat rule that counts now
+  chat?: '' | 'friends' | 'off';
 }
 
 const EACH = 60_000;
