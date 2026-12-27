@@ -123,7 +123,8 @@ import {
 } from '~/helpers';
 import {
   chatPushAutoEnrollEligible,
-  setupChatPushBestEffort
+  setupChatPushBestEffort,
+  setChatNotificationsOff
 } from '~/helpers/desktopNotifications';
 import { v1 as uuidv1 } from 'uuid';
 import type { UploadCompletionMeta } from '~/types';
@@ -538,6 +539,8 @@ export default function App() {
   // a parent's daily time or bedtime (server: auth/childLimitGate.ts)
   const childLimit = useChildLimit(memberId || null);
   const childStopped = childLimit?.state.phase === 'stopped';
+  const chatOff = childLimit?.chat === 'off';
+  useEffect(() => setChatNotificationsOff(chatOff), [chatOff]);
   const recordLogout = useAppContext((v) => v.requestHelpers.recordLogout);
   const requestAuth = useAppContext((v) => v.requestHelpers.auth);
   const onForgetMe = useAppContext((v) => v.user.actions.onLogout);
@@ -1910,7 +1913,7 @@ export default function App() {
         )}
         {!suppressHeader &&
           (sessionAccessBlocked ? null : (
-            <Header onMobileMenuOpen={() => setMobileMenuShown(true)} />
+            <Header chatOff={chatOff} onMobileMenuOpen={() => setMobileMenuShown(true)} />
           ))}
         {awaitingCanonicalSession ? <SessionRecovery /> : null}
         <div
@@ -2090,7 +2093,7 @@ export default function App() {
                   path="/chat/*"
                   element={
                     // Word Master and AI cards live here too and stay open
-                    childLimit?.chat === 'off' && !/^\/chat\/(vocabulary|ai-cards)/.test(location.pathname) ? (
+                    chatOff && childLimit && !/^\/chat\/(vocabulary|ai-cards)/.test(location.pathname) ? (
                       <ChatOffPage now={childLimit} />
                     ) : (
                       <Chat onFileUpload={handleFileUploadOnChat} />

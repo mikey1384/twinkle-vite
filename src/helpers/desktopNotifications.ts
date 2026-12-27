@@ -45,6 +45,12 @@ export function disableDesktopNotifications(): DesktopNotificationStatus {
   return getDesktopNotificationStatus();
 }
 
+// A parent turned chats off: messages don't pop up on this page.
+let chatOff = false;
+export function setChatNotificationsOff(off: boolean) {
+  chatOff = off;
+}
+
 export function showDesktopNotification({
   title,
   body,
@@ -58,6 +64,7 @@ export function showDesktopNotification({
   onClick?: () => void;
   onShown?: () => void;
 }) {
+  if (chatOff) return;
   if (getDesktopNotificationStatus() !== 'enabled') return;
   try {
     const notification = new Notification(title, {
