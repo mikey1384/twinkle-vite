@@ -274,8 +274,8 @@ export interface User {
   canAccessSensitiveManagement?: boolean;
   // may connect a parent account to their own (the API says when it's ready)
   canConnectParent?: boolean;
-  // a parent, or a grown-up waiting to be let in (App/LimitedAccount)
-  limitedAccountKind?: 'parent' | 'waiting' | 'declined' | null;
+  // a parent, a grown-up waiting to be let in, or a Learner (App/LimitedAccount)
+  limitedAccountKind?: 'parent' | 'waiting' | 'learner' | 'declined' | null;
   canGenerateAICard?: boolean;
   // own session only: where the user stands on invitation rewards
   inviteRewardsStatus?:

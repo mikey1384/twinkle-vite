@@ -3,12 +3,15 @@ import { useAppContext } from '~/contexts';
 import type { ParentCopy, ParentLang } from './copy';
 import ChildTools, { type KeptForChild } from './ChildTools';
 import MakeChild from './MakeChild';
+import { openedText } from './OpenTwinkle';
 
 export interface ParentLink {
   id: number;
   state: 'child' | 'review' | 'active';
   // hidden until the child has said yes
   child: { userId: number; username: string } | null;
+  // a teen this parent made: only the learning pages until the card check
+  needsCard?: boolean;
   canSetPassword?: boolean;
   hasOtherParent?: boolean;
   canInviteParent?: boolean;
@@ -71,6 +74,8 @@ export default function AddChild({
 }) {
   const connect = useAppContext((v) => v.requestHelpers.connectChildWithCode);
   const stop = useAppContext((v) => v.requestHelpers.stopParentLink);
+  const loadLinks = useAppContext((v) => v.requestHelpers.loadParentLinks);
+  const [opened, setOpened] = useState<string[]>([]);
   const [stoppingId, setStoppingId] = useState(0);
   const [stopFailed, setStopFailed] = useState(false);
   const [code, setCode] = useState('');
@@ -190,6 +195,11 @@ export default function AddChild({
             {t.grownUp(username)}
           </p>
         ))}
+        {opened.length ? (
+          <p className="pd-status-ok" role="status">
+            {openedText(lang, opened)}
+          </p>
+        ) : null}
         {made ? <MadeNotice t={t} made={made} /> : null}
         {!making ? (
           <div className="pd-make-offer">
@@ -220,6 +230,13 @@ export default function AddChild({
             onMaking(false);
             // back to the button that opened it
             window.setTimeout(() => openRef.current?.focus());
+          }}
+          onOpened={(names) => {
+            onMaking(false);
+            setOpened(names);
+            loadLinks()
+              .then(({ links }: any) => onLinks(links))
+              .catch(() => {});
           }}
           onMade={(child, next) => {
             onMaking(false);

@@ -6,6 +6,7 @@ import ChildLimits from './ChildLimits';
 import ChildSettings from './ChildSettings';
 import type { ParentCopy, ParentLang } from './copy';
 import { LIMIT_COPY } from './limitCopy';
+import OpenTwinkle from './OpenTwinkle';
 import { SETTING_COPY } from './settingCopy';
 
 // The only copy of a password just set, and a code already made. The page keeps
@@ -45,6 +46,9 @@ export default function ChildTools({
   return (
     <>
       {link.hasOtherParent ? <span>{t.inviteOther}</span> : null}
+      {link.needsCard && link.child ? (
+        <OpenTwinkle lang={lang} childUserId={link.child.userId} />
+      ) : null}
       {link.state === 'active' ? <ChildHagwon lang={lang} linkId={link.id} /> : null}
       <span className="pd-stop-row">
         {link.state === 'active' ? (

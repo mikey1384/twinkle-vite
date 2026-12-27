@@ -16,7 +16,7 @@ import type { ArenaItem } from './types';
 // A type drill (helpers/arena/drills.ts): five questions of one type, or the
 // three weakest mixed, each graded the moment it is answered. While the
 // member is under 60% on the type it opens with a worked example.
-interface DrillItem {
+export interface DrillItem {
   itemId: number;
   version: number;
   type: string;
@@ -261,7 +261,7 @@ export default function Drill({
   }
 }
 
-function asPaperItem(
+export function asPaperItem(
   item: DrillItem,
   example: boolean,
   result: {

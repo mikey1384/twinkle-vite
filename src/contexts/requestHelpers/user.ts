@@ -4189,7 +4189,14 @@ export default function userRequestHelpers({
     }) {
       return parentLinkRequest('post', '/user/signup/child/check/start', child);
     },
-    // the approval that is ready to use, or null
+    // a teen's account they made already: the check opens the rest of Twinkle
+    async startMadeChildCheck(child: {
+      childUserId: number;
+      language: 'ko' | 'en';
+    }) {
+      return parentLinkRequest('post', '/user/signup/child/check/start', child);
+    },
+    // the approval that is ready to use, or null, and the children it opened
     async finishChildCheck(asked: {
       returned: 'finished' | 'left' | null;
     }) {
@@ -4198,6 +4205,30 @@ export default function userRequestHelpers({
         '/user/signup/child/check/finish',
         asked
       );
+    },
+    // the learning pages of someone not in the community yet
+    async loadLearnerHome() {
+      return parentLinkRequest('get', '/learner/home');
+    },
+    async loadLearnerStories(level: number) {
+      const { data } = await request.get(
+        `${URL}/learner/stories?level=${level}`,
+        auth()
+      );
+      return data;
+    },
+    async loadLearnerExams() {
+      return parentLinkRequest('get', '/learner/exams');
+    },
+    async startLearnerRound(round: Record<string, unknown>) {
+      return parentLinkRequest('post', '/learner/round', round);
+    },
+    async answerLearnerRound(answer: {
+      roundId: number;
+      index: number;
+      answer: number | string | null;
+    }) {
+      return parentLinkRequest('post', '/learner/answer', answer);
     },
     // under 14 the approval says who the child is
     async createChildAccount(

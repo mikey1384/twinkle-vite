@@ -7,6 +7,8 @@ import { useAppContext } from '~/contexts';
 import { lazyWithRetry } from '~/helpers/lazyImportHelpers';
 import Waiting from './Waiting';
 
+const Learner = lazyWithRetry(() => import('./Learner'));
+
 const Magazine = lazyWithRetry(() => import('~/containers/Magazine'));
 const MagazineArticle = lazyWithRetry(
   () => import('~/containers/Magazine/ArticleRedirect')
@@ -17,8 +19,9 @@ const ParentDashboard = lazyWithRetry(
 
 // The whole website for a grown-up outside the children's community (server:
 // auth/limitedAccounts.ts). A parent has the parent page and the magazine;
-// someone who is waiting has one page. Every other address leads there, but
-// for the pages opened from an email.
+// someone who is waiting, or a Learner, has the learning pages; someone turned
+// down has one page. Every other address leads there, but for the pages opened
+// from an email.
 export default function LimitedAccount({
   kind,
   emailedPages
@@ -47,20 +50,21 @@ export default function LimitedAccount({
         {kind === 'parent' ? (
           <Routes>
             {emailedPages}
-            <Route path="/magazine/:issue?" element={<Magazine />} />
-            <Route
-              path="/magazine/:issue/:story"
-              element={<MagazineArticle />}
-            />
-            <Route
-              path="/magazine/:issue/ko/:story"
-              element={<MagazineArticle />}
-            />
+            {magazinePages}
             <Route
               path="/parent"
               element={<ParentDashboard onLogout={onLogout} />}
             />
             <Route path="*" element={<Navigate to="/parent" replace />} />
+          </Routes>
+        ) : kind === 'waiting' || kind === 'learner' ? (
+          <Routes>
+            {emailedPages}
+            {magazinePages}
+            <Route
+              path="*"
+              element={<Learner kind={kind} onLogout={onLogout} />}
+            />
           </Routes>
         ) : (
           <Routes>
@@ -72,6 +76,14 @@ export default function LimitedAccount({
     </div>
   );
 }
+
+const magazinePages = (
+  <>
+    <Route path="/magazine/:issue?" element={<Magazine />} />
+    <Route path="/magazine/:issue/:story" element={<MagazineArticle />} />
+    <Route path="/magazine/:issue/ko/:story" element={<MagazineArticle />} />
+  </>
+);
 
 const frame = css`
   @media (max-width: ${mobileMaxWidth}) {
