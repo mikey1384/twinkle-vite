@@ -49,6 +49,7 @@ import { css } from '@emotion/css';
 import { SITE_NAME } from '~/constants/siteBrand';
 import useLinkPreviewBlocked from '~/components/PostedLinkGuard/useLinkPreviewBlocked';
 import { LumineAppHostResolver } from '~/components/Texts/RichText/Markdown/EmbeddedComponent/LumineAppHostEmbed';
+import { noRingAroundFrame } from '~/components/Avatar/AvatarFrame';
 
 interface CompactCommentEmbedPreviewProps {
   className?: string;
@@ -1180,6 +1181,7 @@ const compactCommentEmbedPreviewClass = css`
         var(--home-feed-target-accent, ${Color.logoBlue()}) 48%,
         #ffffff
       );
+    ${noRingAroundFrame}
   }
   &.compact-comment-embed--target-root.compact-comment-embed--has-media
     > .compact-comment-embed__avatar,

@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import AiFrame from '~/components/Avatar/AiFrame';
+import AiFrame, { noBorderInAiFrame } from '~/components/Avatar/AiFrame';
 import MemberListItem from './MemberListItem';
 import {
   useAppContext,
@@ -62,6 +62,7 @@ const lumineMemberAvatarCircleClass = css`
   overflow: hidden;
   background-color: #1c2541;
   border: 1px solid rgba(28, 37, 65, 0.22);
+  ${noBorderInAiFrame}
 `;
 
 const lumineMemberAvatarImgClass = css`

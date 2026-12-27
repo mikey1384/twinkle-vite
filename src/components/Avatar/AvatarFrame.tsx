@@ -142,6 +142,16 @@ export const ringFrameOnly = `
   --frame-ring-inset: calc(max(2px, 5cqw) + 1px);
 `;
 
+// For what holds a picture and has its own border or ring: gone, with no layout
+// change, while the picture wears a frame (ProfilePic and AiFrame say so).
+export const noRingAroundFrame = `
+  &:has(> [data-framed]) {
+    border-color: transparent;
+    background: none;
+    box-shadow: none;
+  }
+`;
+
 // The plain ring on windows too short for a drawing's top, by window height.
 // Phones and computers have their own limit: phones end at 767px (styles.css).
 export function ringFrameOnShortWindow({

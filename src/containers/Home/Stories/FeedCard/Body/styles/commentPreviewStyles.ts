@@ -1,5 +1,6 @@
 import { embedFrame, embedInset, embedMedia } from '~/components/embedCardStyles';
 import { Color, mobileMaxWidth } from '~/constants/css';
+import { noRingAroundFrame } from '~/components/Avatar/AvatarFrame';
 
 export const commentPreviewStyles = `
   .home-feed-card__comment-preview {
@@ -34,6 +35,7 @@ export const commentPreviewStyles = `
     border: 2px solid #fff;
     border-radius: 999px;
     box-shadow: 0 0 0 1px color-mix(in srgb, var(--home-feed-comment-accent, ${Color.logoBlue()}) 55%, #ffffff);
+    ${noRingAroundFrame}
   }
   .home-feed-card__comment-preview-body {
     display: flex;

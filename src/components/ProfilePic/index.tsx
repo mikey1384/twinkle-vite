@@ -225,6 +225,7 @@ export default function ProfilePic({
   return (
     <div
       className={cx(containerBaseClass, className)}
+      data-framed={look?.frame ? '' : undefined}
       style={{
         ...containerStyle,
         ...restStyle

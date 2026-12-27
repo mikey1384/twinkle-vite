@@ -1,5 +1,6 @@
 import { css } from '@emotion/css';
 import { Color } from '~/constants/css';
+import { noBorderInAiFrame } from '~/components/Avatar/AiFrame';
 
 // Note: Twinkle's root font-size in src/styles.css is 10px (1rem = 10px).
 const RADIUS_BUTTON = '12px';
@@ -543,6 +544,7 @@ export const lumineAvatarClass = css`
   overflow: hidden;
   background: #1c2541;
   border: 1px solid rgba(28, 37, 65, 0.22);
+  ${noBorderInAiFrame}
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -557,6 +559,7 @@ export const lumineChatAvatarClass = css`
   overflow: hidden;
   background: #1c2541;
   border: 1px solid rgba(28, 37, 65, 0.22);
+  ${noBorderInAiFrame}
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -1242,6 +1245,7 @@ export const activationAvatarClass = css`
   overflow: hidden;
   background-color: #1c2541;
   border: 1px solid rgba(28, 37, 65, 0.22);
+  ${noBorderInAiFrame}
 `;
 
 export const activationTitleClass = css`

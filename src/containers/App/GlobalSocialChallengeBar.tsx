@@ -7,7 +7,7 @@ import React, {
 } from 'react';
 import { css, keyframes } from '@emotion/css';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { ringFrameOnly } from '~/components/Avatar/AvatarFrame';
+import { noRingAroundFrame, ringFrameOnly } from '~/components/Avatar/AvatarFrame';
 import ProfilePic from '~/components/ProfilePic';
 import {
   useAppContext,
@@ -318,6 +318,7 @@ const handoffCardClass = css`
     height: 42px;
     border-radius: 50%;
     box-shadow: 0 0 0 2px #e6f6ee;
+    ${noRingAroundFrame}
   }
   .handoff-badge {
     padding: 3px 9px;

@@ -20,7 +20,10 @@ export default function AiFrame({
   const lumineFrame = useLumineFrame();
   const frame = ai === 'Lumine' ? lumineFrame : look?.frame;
   return (
-    <span className={cx(holderClass, className)}>
+    <span
+      className={cx(holderClass, className)}
+      data-framed={frame ? '' : undefined}
+    >
       {children}
       {frame && (
         <span className={frameClass}>
@@ -30,6 +33,13 @@ export default function AiFrame({
     </span>
   );
 }
+
+// For an AI picture with its own border: none, at the same size, in a frame.
+export const noBorderInAiFrame = `
+  [data-framed] > & {
+    border-width: 0;
+  }
+`;
 
 const holderClass = css`
   position: relative;

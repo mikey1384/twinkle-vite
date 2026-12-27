@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import AiFrame from '~/components/Avatar/AiFrame';
+import AiFrame, { noBorderInAiFrame } from '~/components/Avatar/AiFrame';
 import { css } from '@emotion/css';
 import { useArtifactWorkspacePortalContainer } from '~/components/ArtifactWorkspace';
 import Icon from '~/components/Icon';
@@ -44,6 +44,7 @@ const bannerPortraitWrapClass = css`
   flex-shrink: 0;
   background: #1c2541;
   border: 2px solid #93c5fd;
+  ${noBorderInAiFrame}
   box-shadow: 0 3px 10px rgba(59, 130, 246, 0.2);
 `;
 
