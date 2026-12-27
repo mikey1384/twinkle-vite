@@ -597,7 +597,10 @@ test('In My Bag opens items ready to sell, and leaving it goes back to buying', 
     await chip('In My Bag').click();
     if (phone) await row('Rare Spark').click();
     await side('Sell').waitFor();
-    if (process.env.TRADE_SHOTS) await page.screenshot({ path: path.join(process.env.TRADE_SHOTS, `bag-${width}.png`) });
+    if (process.env.TRADE_SHOTS) {
+      await page.waitForTimeout(500); // colours settle
+      await page.screenshot({ path: path.join(process.env.TRADE_SHOTS, `bag-${width}.png`) });
+    }
     assert.deepEqual(page.errors, []);
   }));
 });
