@@ -277,7 +277,7 @@ function readOpenFolds(): Partial<Record<FoldKey, boolean>> {
   }
 }
 
-function isPhoneLayout() {
+export function isPhoneLayout() {
   return (
     typeof window !== 'undefined' && window.innerWidth <= PHONE_LAYOUT_MAX_WIDTH
   );
@@ -4054,7 +4054,7 @@ const subNavRowCls = css`
   flex-wrap: wrap;
 `;
 
-const categoryFilterBarCls = css`
+export const categoryFilterBarCls = css`
   && {
     border: 1px solid rgba(15, 23, 42, 0.08);
     border-radius: 11px;
@@ -4146,7 +4146,7 @@ const categoryFilterBarCls = css`
   }
 `;
 
-const marketCategoryBarMobileCls = css`
+export const marketCategoryBarMobileCls = css`
   @media (max-width: 600px) {
     && {
       padding: 4px;

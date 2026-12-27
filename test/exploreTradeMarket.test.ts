@@ -49,10 +49,16 @@ test('Explore Trade tab is placed right beside AI Cards and resolves /trade clea
 });
 
 test('Trade query params parse and serialize deep-links cleanly', () => {
+  // A bare /trade is the feed; naming a category or item is the Auction House.
   assert.deepEqual(parseTradeSearchParams(''), {
-    tab: 'auction',
+    tab: 'feed',
     category: 'materials'
   });
+  assert.equal(parseTradeSearchParams('?category=materials').tab, 'auction');
+  assert.equal(
+    buildTradeSearchParams({ tab: 'feed', category: 'ai_cards' }).toString(),
+    ''
+  );
   assert.deepEqual(parseTradeSearchParams('?category=project_shares'), {
     tab: 'auction',
     category: 'project_shares'
@@ -72,7 +78,7 @@ test('Trade query params parse and serialize deep-links cleanly', () => {
 
   assert.equal(
     buildTradeSearchParams({ tab: 'auction', category: 'materials' }).toString(),
-    ''
+    'tab=auction'
   );
   assert.equal(
     buildTradeSearchParams({

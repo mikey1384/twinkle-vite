@@ -20,6 +20,7 @@ import {
 import { createSatchelReadSequence } from './satchelReadSequence';
 import { getSatchelIconUri, getSatchelRarityLightMeta } from './itemArt';
 import AuctionHousePanel, {
+  isPhoneLayout,
   OPEN_SELL_INTENT,
   type AuctionCategory
 } from './AuctionHousePanel';
@@ -31,6 +32,7 @@ import { buildOwnedBySlug, catalogRecipesFromForge } from './recipeProgress';
 import { buildUnownedItem, describeMarket } from './materialGuidance';
 import { findInterruptedForge } from './forgeRefundNotice';
 import MyTradesPanel from './MyTradesPanel';
+import TradeFeedPanel from './TradeFeedPanel';
 import {
   computeInstantSellQuote,
   instantSellLevelsFor
@@ -50,7 +52,7 @@ import {
 
 export { shouldSyncExternalTradeProps };
 export type { SatchelModalInitialTab, TradeRouteState };
-export type TradeSection = 'auction' | 'satchel' | 'my_trades';
+export type TradeSection = 'feed' | 'auction' | 'satchel' | 'my_trades';
 type SatchelSubMode = 'bag' | 'forge';
 
 type CategoryFilter =
@@ -84,6 +86,7 @@ function makeDisenchantRequestId(itemSlug: string) {
 export function mapInitialTabToSection(
   initialTab: SatchelModalInitialTab
 ): TradeSection {
+  if (initialTab === 'feed') return 'feed';
   if (initialTab === 'auction') return 'auction';
   if (initialTab === 'my_trades') return 'my_trades';
   return 'satchel';
@@ -150,6 +153,7 @@ export default function TwinkleTradeWorkspace({
 
   const shellRef = useRef<HTMLDivElement>(null);
   const inspectorRef = useRef<HTMLDivElement>(null);
+  const feedTabRef = useRef<HTMLButtonElement>(null);
   const auctionTabRef = useRef<HTMLButtonElement>(null);
   const satchelTabRef = useRef<HTMLButtonElement>(null);
   const myTradesTabRef = useRef<HTMLButtonElement>(null);
@@ -166,7 +170,7 @@ export default function TwinkleTradeWorkspace({
     mapInitialTabToSatchelSub(initialTab)
   );
   useUserPlace(
-    section === 'auction' || section === 'my_trades'
+    section !== 'satchel'
       ? { kind: 'market', state: 'active' }
       : { kind: 'forge', state: 'active' },
     { active: isActive, priority: mode === 'modal' ? 10 : 6 }
@@ -546,10 +550,12 @@ export default function TwinkleTradeWorkspace({
     {
       resetScroll = true,
       nextCategory = auctionCategory,
+      openItem,
       emit = true
     }: {
       resetScroll?: boolean;
       nextCategory?: AuctionCategory;
+      openItem?: string;
       emit?: boolean;
     } = {}
   ) {
@@ -568,7 +574,14 @@ export default function TwinkleTradeWorkspace({
             ? 'forge'
             : 'satchel'
           : next;
-      emitRouteState({ tab: nextTab, category: nextCategory });
+      emitRouteState({
+        tab: nextTab,
+        category: nextCategory,
+        // Straight from the feed to the material, so one Back returns.
+        ...(openItem && section === 'feed' && isPhoneLayout()
+          ? { item: openItem }
+          : {})
+      });
     }
   }
 
@@ -588,8 +601,9 @@ export default function TwinkleTradeWorkspace({
   }
 
   function handleTabKeyDown(e: React.KeyboardEvent) {
-    const order: TradeSection[] = ['auction', 'satchel', 'my_trades'];
+    const order: TradeSection[] = ['feed', 'auction', 'satchel', 'my_trades'];
     const refs = {
+      feed: feedTabRef,
       auction: auctionTabRef,
       satchel: satchelTabRef,
       my_trades: myTradesTabRef
@@ -641,7 +655,8 @@ export default function TwinkleTradeWorkspace({
     setAhFocusQty(Math.max(1, qty));
     switchSection('auction', {
       resetScroll: true,
-      nextCategory: 'materials'
+      nextCategory: 'materials',
+      openItem: itemSlug
     });
   }
 
@@ -652,7 +667,8 @@ export default function TwinkleTradeWorkspace({
     setAhSellSlug(itemSlug || OPEN_SELL_INTENT);
     switchSection('auction', {
       resetScroll: true,
-      nextCategory: 'materials'
+      nextCategory: 'materials',
+      openItem: itemSlug
     });
   }
 
@@ -734,6 +750,24 @@ export default function TwinkleTradeWorkspace({
       onKeyDown={handleTabKeyDown}
     >
       <button
+        ref={feedTabRef}
+        id="trade-tab-feed"
+        type="button"
+        role="tab"
+        tabIndex={section === 'feed' ? 0 : -1}
+        aria-selected={section === 'feed'}
+        aria-controls="trade-panel-feed"
+        className={cx(
+          primaryTabBtnCls,
+          section === 'feed' && primaryTabActiveCls
+        )}
+        onClick={() => switchSection('feed')}
+      >
+        <Icon icon="bolt" />
+        <span>Feed</span>
+      </button>
+
+      <button
         ref={auctionTabRef}
         id="trade-tab-auction"
         type="button"
@@ -794,7 +828,26 @@ export default function TwinkleTradeWorkspace({
   );
 
   const activePanelContent =
-    section === 'auction' ? (
+    section === 'feed' ? (
+      <div
+        id="trade-panel-feed"
+        role="tabpanel"
+        aria-labelledby="trade-tab-feed"
+      >
+        <TradeFeedPanel
+          key={userId || 'signed-out'}
+          satchelItems={items}
+          onBuyMaterial={(itemSlug) => jumpToBuyOnAH(itemSlug)}
+          onSellMaterial={jumpToSellOnAH}
+          onInspectCard={handleInspectCard}
+          onOpenShares={() => {
+            setAuctionCategory('project_shares');
+            switchSection('auction', { nextCategory: 'project_shares' });
+          }}
+          onOpenMyTrades={() => switchSection('my_trades')}
+        />
+      </div>
+    ) : section === 'auction' ? (
       <div
         id="trade-panel-auction"
         role="tabpanel"
@@ -1636,7 +1689,7 @@ const primaryTabBarCls = css`
   padding-bottom: 1rem;
   @media (max-width: 600px) {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 0.45rem;
   }
 `;
@@ -1670,9 +1723,22 @@ const primaryTabBtnCls = css`
     display: none;
   }
   @media (max-width: 600px) {
-    font-size: 13px;
-    padding: 0 6px;
+    position: relative;
+    flex-direction: column;
+    font-size: 12px;
+    line-height: 1.2;
+    padding: 7px 2px;
     gap: 4px;
+    svg {
+      font-size: 15px;
+    }
+    .tab-badge {
+      position: absolute;
+      top: 3px;
+      left: calc(50% + 9px);
+      font-size: 10.5px;
+      padding: 0 5px;
+    }
     .tab-label-long {
       display: none;
     }

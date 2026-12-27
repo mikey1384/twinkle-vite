@@ -325,6 +325,26 @@ export default function inventoryRequestHelpers({
         return handleError(error);
       }
     },
+    async loadTradeFeed({
+      category,
+      cursor
+    }: {
+      category?: string;
+      cursor?: string | null;
+    } = {}) {
+      const params = new URLSearchParams();
+      if (category && category !== 'all') params.set('category', category);
+      if (cursor) params.set('cursor', cursor);
+      try {
+        const { data } = await request.get(
+          `${URL}/inventory/ah/feed?${params}`,
+          auth()
+        );
+        return data;
+      } catch (error) {
+        return handleError(error);
+      }
+    },
     async loadMarketPriceHistory({
       assetType,
       window,

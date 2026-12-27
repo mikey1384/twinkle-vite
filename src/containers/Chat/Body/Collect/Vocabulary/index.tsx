@@ -595,7 +595,7 @@ export default function Vocabulary({
   }
 
   function handleOpenTrade() {
-    navigate(`/chat/${TRADE_CHAT_TYPE}?category=materials`);
+    navigate(`/chat/${TRADE_CHAT_TYPE}`);
   }
 
   function handleOpenDailyQuestion() {

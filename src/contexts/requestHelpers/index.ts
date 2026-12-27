@@ -96,6 +96,7 @@ registerMethods('inventory', [
   'loadTradeMaterials',
   'loadAuctionHouseCommodities',
   'loadTradeMarketSummary',
+  'loadTradeFeed',
   'loadMarketPriceHistory',
   'loadAICardBenchmarks',
   'listAuctionHouseItem',

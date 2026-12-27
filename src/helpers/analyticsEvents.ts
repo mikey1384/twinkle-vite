@@ -553,7 +553,17 @@ export const analyticsEventSchemas = {
   grammarbles_quest_complete: { result: oneOf('complete') },
   ai_card_action: { action: oneOf('flip', 'distill', 'burn') },
   trade_action: {
-    action: oneOf('accept', 'list', 'buy', 'forge', 'bid', 'instant_sell')
+    action: oneOf(
+      'accept',
+      'list',
+      'buy',
+      'forge',
+      'bid',
+      'instant_sell',
+      'feed_sale',
+      'feed_listing',
+      'feed_wanted'
+    )
   },
   onboarding_step: {
     flow: oneOf('tour', 'topic_tour', 'parent_dashboard'),

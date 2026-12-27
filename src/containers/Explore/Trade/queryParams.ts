@@ -2,6 +2,7 @@ import type { AuctionCategory } from '~/components/Satchel/AuctionHousePanel';
 import type { SatchelModalInitialTab } from '~/components/Satchel/TwinkleTradeWorkspace';
 
 const TAB_ALIASES: Record<string, SatchelModalInitialTab> = {
+  feed: 'feed',
   auction: 'auction',
   'auction-house': 'auction',
   satchel: 'satchel',
@@ -37,9 +38,13 @@ export function parseTradeSearchParams(
     .trim()
     .toLowerCase();
 
-  const tab = TAB_ALIASES[rawTab] || 'auction';
-  const category = CATEGORY_ALIASES[rawCategory] || 'materials';
   const item = params.get('item') || '';
+  // Trade opens on its feed. A link that names a category or an item goes
+  // straight to the Auction House.
+  const tab =
+    TAB_ALIASES[rawTab] ||
+    (CATEGORY_ALIASES[rawCategory] || item ? 'auction' : 'feed');
+  const category = CATEGORY_ALIASES[rawCategory] || 'materials';
   return {
     tab,
     category,
@@ -62,7 +67,12 @@ export function buildTradeSearchParams({
   item?: string | null;
 }): URLSearchParams {
   const next = new URLSearchParams();
-  if (tab && tab !== 'auction') {
+  // The feed is what a bare /trade opens. A category or item implies the
+  // Auction House, so only its opening list needs the tab spelled out.
+  if (
+    tab !== 'feed' &&
+    (tab !== 'auction' || (category === 'materials' && !item))
+  ) {
     next.set('tab', tab);
   }
   if (tab === 'auction' && category && category !== 'materials') {
