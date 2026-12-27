@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { css } from '@emotion/css';
 import Button from '~/components/Button';
 import Loading from '~/components/Loading';
@@ -6,9 +6,10 @@ import { PaperItem } from '~/containers/Arena/BattleRunner';
 import { asPaperItem, type DrillItem } from '~/containers/Arena/Drill';
 import { typeLabel } from '~/containers/Arena/typeLabels';
 import type { ArenaItem } from '~/containers/Arena/types';
+import { ANSWER_FLUSH_EVENT } from '~/containers/Arena/useAnswerFlush';
 import { mobileMaxWidth } from '~/constants/css';
 import { useAppContext } from '~/contexts';
-import { Head, messageOf } from './shared';
+import { Head, messageOf, toTop } from './shared';
 
 interface Exam {
   key: string;
@@ -47,6 +48,8 @@ export default function Exams() {
   const [round, setRound] = useState<ExamRound | null>(null);
   const [index, setIndex] = useState(0);
   const [marked, setMarked] = useState<number | string | null>(null);
+  // what handleCheck reads: a typed answer arrives as it is pressed
+  const markedRef = useRef<number | string | null>(null);
   const [result, setResult] = useState<Result | null>(null);
   const [score, setScore] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
@@ -101,7 +104,7 @@ export default function Exams() {
             allPointTags={false}
             letters={round.exam.optionMarkers === 'letters'}
             problemLayout={round.exam.layout === 'problem'}
-            onMark={(value) => !result && !busy && setMarked(value)}
+            onMark={(value) => !result && !busy && mark(value)}
           />
         </div>
         {error && <p role="alert">{error}</p>}
@@ -117,7 +120,7 @@ export default function Exams() {
             <Button
               color="logoBlue"
               loading={busy}
-              disabled={busy || marked === null || marked === ''}
+              disabled={busy || (!item.typed && (marked === null || marked === ''))}
               onClick={handleCheck}
             >
               Check
@@ -163,17 +166,22 @@ export default function Exams() {
     </>
   );
 
+  function mark(value: number | string | null) {
+    markedRef.current = value;
+    setMarked(value);
+  }
+
   async function handleStart(type: string) {
     setBusy(true);
     setError('');
     try {
       const started = await startLearnerRound({ part: 'exams', examKey, type });
       setIndex(0);
-      setMarked(null);
+      mark(null);
       setResult(null);
       setScore(null);
       setRound(started);
-      window.scrollTo({ top: 0 });
+      toTop();
     } catch (err) {
       setError(messageOf(err));
     } finally {
@@ -183,10 +191,14 @@ export default function Exams() {
 
   async function handleCheck() {
     if (!round || busy) return;
+    // a typed answer is still in its box
+    window.dispatchEvent(new Event(ANSWER_FLUSH_EVENT));
+    const answer = markedRef.current;
+    if (answer === null || answer === '') return;
     setBusy(true);
     setError('');
     try {
-      setResult(await answerLearnerRound({ roundId: round.roundId, index, answer: marked }));
+      setResult(await answerLearnerRound({ roundId: round.roundId, index, answer }));
     } catch (err) {
       setError(messageOf(err));
     } finally {
@@ -195,13 +207,13 @@ export default function Exams() {
   }
 
   function handleNext() {
-    window.scrollTo({ top: 0 });
+    toTop();
     if (result?.done) {
       setScore(result.score);
       return;
     }
     setResult(null);
-    setMarked(null);
+    mark(null);
     setIndex((i) => i + 1);
   }
 }

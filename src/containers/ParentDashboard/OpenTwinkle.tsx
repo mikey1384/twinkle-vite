@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useAppContext } from '~/contexts';
 import type { ParentLang } from './copy';
 import { makeChildText } from './makeChildText';
@@ -30,10 +30,12 @@ export const openedText = (lang: ParentLang, names: string[]) =>
 // user/services/limitedAccounts.ts). The card check opens the rest.
 export default function OpenTwinkle({
   lang,
-  childUserId
+  childUserId,
+  cardError
 }: {
   lang: ParentLang;
   childUserId: number;
+  cardError: string;
 }) {
   const startMadeChildCheck = useAppContext(
     (v) => v.requestHelpers.startMadeChildCheck
@@ -41,6 +43,16 @@ export default function OpenTwinkle({
   const text = WORDS[lang];
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const shown = error || (cardError && messageOf(cardError));
+
+  // the browser's Back button from Stripe brings the page back as it was left
+  useEffect(() => {
+    function handleShow(event: PageTransitionEvent) {
+      if (event.persisted) setBusy(false);
+    }
+    window.addEventListener('pageshow', handleShow);
+    return () => window.removeEventListener('pageshow', handleShow);
+  }, []);
 
   return (
     <div className="pd-child-tool">
@@ -54,13 +66,17 @@ export default function OpenTwinkle({
       >
         {busy ? text.opening : text.button}
       </button>
-      {error ? (
+      {shown ? (
         <p className="pd-status-err" role="alert">
-          {error}
+          {shown}
         </p>
       ) : null}
     </div>
   );
+
+  function messageOf(code: string) {
+    return makeChildText(lang).errors[code] || text.failed;
+  }
 
   async function handleCheck() {
     setBusy(true);
@@ -73,7 +89,7 @@ export default function OpenTwinkle({
     } catch (err: any) {
       // opened meanwhile, by a hagwon or in another tab
       if (err?.code === 'already_open') return window.location.reload();
-      setError(makeChildText(lang).errors[err?.code] || text.failed);
+      setError(messageOf(err?.code));
       setBusy(false);
     }
   }

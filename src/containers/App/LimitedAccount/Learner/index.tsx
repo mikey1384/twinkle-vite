@@ -10,6 +10,7 @@ import { useAppContext, useKeyContext } from '~/contexts';
 import { lazyWithRetry } from '~/helpers/lazyImportHelpers';
 import Grammar from './Grammar';
 import Stories from './Stories';
+import { messageOf } from './shared';
 import type { LearnerHome, Part } from './types';
 
 const Exams = lazyWithRetry(() => import('./Exams'));
@@ -59,16 +60,16 @@ export default function Learner({
   const { pathname } = useLocation();
   const atHome = !pathname.startsWith('/learn/');
   const [home, setHome] = useState<LearnerHome | null>(null);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState('');
 
   useEffect(() => {
     // their progress is fresh each time they come back to this page
     if (!atHome) return;
     let current = true;
-    setFailed(false);
+    setFailed('');
     loadLearnerHome()
       .then((data: LearnerHome) => current && setHome(data))
-      .catch(() => current && setFailed(true));
+      .catch((err: unknown) => current && setFailed(messageOf(err)));
     return () => {
       current = false;
     };
@@ -109,7 +110,7 @@ export default function Learner({
         {!home && !failed && <Loading />}
         {failed && (
           <p role="alert">
-            This page didn’t load.{' '}
+            {failed}{' '}
             <button type="button" onClick={() => window.location.reload()}>
               Try again
             </button>

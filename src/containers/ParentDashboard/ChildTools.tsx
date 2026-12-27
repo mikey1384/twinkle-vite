@@ -22,6 +22,7 @@ export default function ChildTools({
   lang,
   link,
   kept,
+  cardError,
   onKeep,
   children
 }: {
@@ -29,6 +30,8 @@ export default function ChildTools({
   lang: ParentLang;
   link: ParentLink;
   kept: KeptForChild;
+  // why the card check they came back from didn't pass
+  cardError: string;
   onKeep: (kept: KeptForChild) => void;
   // the button that ends the connection, last in the row
   children: React.ReactNode;
@@ -47,7 +50,7 @@ export default function ChildTools({
     <>
       {link.hasOtherParent ? <span>{t.inviteOther}</span> : null}
       {link.needsCard && link.child ? (
-        <OpenTwinkle lang={lang} childUserId={link.child.userId} />
+        <OpenTwinkle lang={lang} childUserId={link.child.userId} cardError={cardError} />
       ) : null}
       {link.state === 'active' ? <ChildHagwon lang={lang} linkId={link.id} /> : null}
       <span className="pd-stop-row">

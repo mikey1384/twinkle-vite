@@ -4,7 +4,7 @@ import Button from '~/components/Button';
 import Loading from '~/components/Loading';
 import { useAppContext } from '~/contexts';
 import ChoiceRound from './ChoiceRound';
-import { Head, LevelPicker, messageOf } from './shared';
+import { Head, LevelPicker, messageOf, toTop } from './shared';
 import type { StartedRound } from './types';
 
 export default function Stories() {
@@ -62,7 +62,7 @@ export default function Stories() {
             onAgain={() => {
               setRound(null);
               setAsking(false);
-              window.scrollTo({ top: 0 });
+              toTop();
             }}
           />
         ) : (
@@ -99,7 +99,7 @@ export default function Stories() {
     setError('');
     try {
       setRound(await startLearnerRound({ part: 'stories', storyId }));
-      window.scrollTo({ top: 0 });
+      toTop();
     } catch (err) {
       setError(messageOf(err));
     } finally {

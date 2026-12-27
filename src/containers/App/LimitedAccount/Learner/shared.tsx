@@ -40,6 +40,12 @@ export function LevelPicker({
   );
 }
 
+// #App scrolls on a computer; on a phone the page itself does
+export function toTop() {
+  document.getElementById('App')?.scrollTo(0, 0);
+  window.scrollTo(0, 0);
+}
+
 export const messageOf = (error: any) =>
   error?.response?.data?.error ||
   (error?.code && error?.message) ||

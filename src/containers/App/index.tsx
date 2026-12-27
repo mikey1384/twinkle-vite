@@ -1478,12 +1478,16 @@ export default function App() {
     }
   }, [childStopped, childLimit, memberId]);
 
-  // let in as a member, or logged out: the parent page is not theirs any more
+  // let in as a member, or logged out: these pages are not theirs any more
   const prevLimitedKindRef = useRef(limitedAccountKind);
   useEffect(() => {
     const left = prevLimitedKindRef.current && !limitedAccountKind;
     prevLimitedKindRef.current = limitedAccountKind;
-    if (left && isParentDashboardPagePath(location.pathname)) {
+    if (
+      left &&
+      (isParentDashboardPagePath(location.pathname) ||
+        location.pathname.startsWith('/learn/'))
+    ) {
       navigate('/', { replace: true });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps

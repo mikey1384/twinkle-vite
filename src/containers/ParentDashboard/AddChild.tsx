@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useAppContext } from '~/contexts';
 import type { ParentCopy, ParentLang } from './copy';
 import ChildTools, { type KeptForChild } from './ChildTools';
@@ -44,6 +44,7 @@ export default function AddChild({
   email,
   making,
   returned,
+  checkedChildId,
   onReturnSeen,
   made,
   kept,
@@ -64,6 +65,8 @@ export default function AddChild({
   making: boolean;
   // back from the card check of an account being made
   returned: 'finished' | 'left' | null;
+  // the check was for this child, who has an account
+  checkedChildId: number;
   onReturnSeen: () => void;
   made: MadeChild | null;
   kept: Record<number, KeptForChild>;
@@ -75,7 +78,9 @@ export default function AddChild({
   const connect = useAppContext((v) => v.requestHelpers.connectChildWithCode);
   const stop = useAppContext((v) => v.requestHelpers.stopParentLink);
   const loadLinks = useAppContext((v) => v.requestHelpers.loadParentLinks);
+  const finishCheck = useAppContext((v) => v.requestHelpers.finishChildCheck);
   const [opened, setOpened] = useState<string[]>([]);
+  const [cardError, setCardError] = useState({ childUserId: 0, code: '' });
   const [stoppingId, setStoppingId] = useState(0);
   const [stopFailed, setStopFailed] = useState(false);
   const [code, setCode] = useState('');
@@ -83,6 +88,26 @@ export default function AddChild({
   const openRef = useRef<HTMLButtonElement>(null);
   const [error, setError] = useState('');
   const first = !links.some((link) => link.state === 'active');
+
+  useEffect(() => {
+    if (!returned || !checkedChildId) return;
+    let current = true;
+    finishCheck({ returned })
+      .then((done: any) => {
+        if (!current) return;
+        if (done.opened?.length) showOpened(done.opened);
+      })
+      .catch((err: any) => {
+        if (!current || returned !== 'finished') return;
+        setCardError({ childUserId: checkedChildId, code: err?.code || 'unavailable' });
+      })
+      .finally(() => current && onReturnSeen());
+    return () => {
+      current = false;
+    };
+    // once, on the way back
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [checkedChildId]);
 
   return (
     <section
@@ -167,6 +192,7 @@ export default function AddChild({
                   lang={lang}
                   link={link}
                   kept={kept[link.id] || {}}
+                  cardError={link.child?.userId === cardError.childUserId ? cardError.code : ''}
                   onKeep={(next) => onKeep(link.id, next)}
                 >
                   <button
@@ -233,10 +259,7 @@ export default function AddChild({
           }}
           onOpened={(names) => {
             onMaking(false);
-            setOpened(names);
-            loadLinks()
-              .then(({ links }: any) => onLinks(links))
-              .catch(() => {});
+            showOpened(names);
           }}
           onMade={(child, next) => {
             onMaking(false);
@@ -247,6 +270,13 @@ export default function AddChild({
       ) : null}
     </section>
   );
+
+  function showOpened(names: string[]) {
+    setOpened(names);
+    loadLinks()
+      .then(({ links }: any) => onLinks(links))
+      .catch(() => {});
+  }
 
   async function handleStop() {
     setBusy(true);

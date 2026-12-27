@@ -336,6 +336,8 @@ export default function ParentDashboard({
   const checked = new URLSearchParams(location.search).get('checked');
   const returnedFromCard =
     checked === '1' ? 'finished' : checked === '0' ? 'left' : null;
+  // the check was for a teen who has an account: it ends under their name
+  const checkedChildId = Number(new URLSearchParams(location.search).get('child')) || 0;
   const makingRef = useRef(false);
   makingRef.current = makingChild;
   const dashboardRef = useRef<DashboardPayload | null>(null);
@@ -715,8 +717,8 @@ export default function ParentDashboard({
   }, [gate.userId, isParentAccount, seesAsParent, waitingForChild]);
   useEffect(() => {
     // their dashboard first, so the form isn't redrawn under them
-    if (returnedFromCard && linksLoaded && viewSettled) setMakingChild(true);
-  }, [returnedFromCard, linksLoaded, viewSettled]);
+    if (returnedFromCard && !checkedChildId && linksLoaded && viewSettled) setMakingChild(true);
+  }, [returnedFromCard, checkedChildId, linksLoaded, viewSettled]);
   const connectedCount = links.filter((link) => link.state === 'active').length;
   const seenConnectedCount = useRef<number | null>(null);
   useEffect(() => {
@@ -1048,6 +1050,7 @@ export default function ParentDashboard({
       grown={grown}
       making={makingChild}
       returned={returnedFromCard}
+      checkedChildId={checkedChildId}
       onReturnSeen={() => navigate('/parent', { replace: true })}
       made={madeFirst && dashboard ? null : madeChild}
       kept={kept}
