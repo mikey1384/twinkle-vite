@@ -18,6 +18,7 @@ import WideSubjectEmbedPreview from '~/components/Subjects/WideSubjectEmbedPrevi
 import RichText from '~/components/Texts/RichText';
 import { homeFeedMarkdownPreviewClass } from '../helpers/typography';
 import { cloudFrontURL } from '~/constants/defaultValues';
+import ReflectionLead from '~/components/ReflectionLead';
 import DailyReflectionMetaBadges from '~/components/DailyReflectionMetaBadges';
 import { addCommasToNumber, getPlainPreviewText } from '~/helpers/stringHelpers';
 import { useThemedCardVars } from '~/theme/hooks/useThemedCardVars';
@@ -631,11 +632,12 @@ export default function TargetPreview({
           </div>
         ) : (
           <div className="home-feed-card__target-daily-reflection-question">
-            <span>
-              <Icon icon="edit" />
-              Question
-            </span>
-            <h4>{reflection?.question || 'Daily Reflection'}</h4>
+            <ReflectionLead
+              kind={reflection?.reflectionKind}
+              maxLines={3}
+              topic={reflection?.question}
+              trainingStat={reflection?.trainingStat}
+            />
           </div>
         )}
         {answer ? (
@@ -643,7 +645,7 @@ export default function TargetPreview({
             {reflection?.picturePath ? (
               <span className="home-feed-card__target-daily-reflection-picture-label">
                 <Icon icon="palette" />
-                Picture Day
+                Picture
                 {reflection?.pictureStyle ? (
                   <span className="style">· {reflection.pictureStyle}</span>
                 ) : null}

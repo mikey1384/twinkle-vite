@@ -29,6 +29,7 @@ import {
   homeFeedMarkdownPreviewClass
 } from '../helpers/typography';
 import UsernameText from '~/components/Texts/UsernameText';
+import ReflectionLead from '~/components/ReflectionLead';
 import DailyReflectionMetaBadges from '~/components/DailyReflectionMetaBadges';
 import { Color } from '~/constants/css';
 import { cloudFrontURL } from '~/constants/defaultValues';
@@ -760,12 +761,13 @@ export default function Body({
             : ''
         }`}
       >
-        {content?.question ? (
-          <div className="home-feed-card__question-box">
-            <b>Question:</b>
-            <span className={primaryPreviewTextClass}>{content.question}</span>
-          </div>
-        ) : null}
+        <ReflectionLead
+          className="home-feed-card__reflection-lead"
+          kind={content?.reflectionKind}
+          maxLines={2}
+          topic={content?.question}
+          trainingStat={content?.trainingStat}
+        />
         {content?.description ? (
           <RichText
             className={`home-feed-card__reflection-answer ${primaryPreviewTextClass} ${homeFeedMarkdownPreviewClass}`}
@@ -819,11 +821,16 @@ export default function Body({
         <div className="home-feed-card__picture-day-caption">
           <span className="home-feed-card__picture-day-label">
             <Icon icon="palette" />
-            Picture Day
+            Picture
             {content?.pictureStyle ? (
               <span className="style">· {content.pictureStyle}</span>
             ) : null}
           </span>
+          {content?.question ? (
+            <strong className="home-feed-card__picture-day-title">
+              {content.question}
+            </strong>
+          ) : null}
           {description ? (
             <RichText
               className={`home-feed-card__picture-day-prompt ${primaryPreviewTextClass} ${homeFeedMarkdownPreviewClass} home-feed-card__markdown-preview--secondary`}
@@ -831,8 +838,8 @@ export default function Body({
               contentType={contentType}
               isPreview
               lineHeight={homeFeedPreviewLineHeight}
-              maxLines={7}
-              mobileMaxLines={2}
+              maxLines={content?.question ? 5 : 7}
+              mobileMaxLines={content?.question ? 1 : 2}
               section="description"
               theme={theme}
             >

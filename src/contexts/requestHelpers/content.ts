@@ -4299,10 +4299,13 @@ export default function contentRequestHelpers({
       response,
       typingMetadata,
       clientRequestId,
-      freeKind
+      freeKind,
+      topic
     }: {
       questionId: number;
       response: string;
+      // Free Page: the line above the writing, the member's to change
+      topic?: string;
       clientRequestId?: string;
       // Free Page: the kind this answer was made on
       freeKind?: string;
@@ -4332,7 +4335,7 @@ export default function contentRequestHelpers({
       try {
         const { data } = await request.post(
           `${URL}/content/daily-question/response`,
-          { questionId, response, typingMetadata, clientRequestId, freeKind },
+          { questionId, response, typingMetadata, clientRequestId, freeKind, topic },
           { ...auth(), timeout: 180000, meta: { enforceTimeout: false } }
         );
         if (data && !data.error) {
@@ -4466,10 +4469,13 @@ export default function contentRequestHelpers({
     async editDailyReflection({
       responseId,
       text,
+      topic,
       polishOriginal
     }: {
       responseId: number;
       text: string;
+      // left out, the topic stays as it is
+      topic?: string;
       polishOriginal?: string;
     }): Promise<{
       responseId: number;
@@ -4477,11 +4483,13 @@ export default function contentRequestHelpers({
       editedAt: number | null;
       isEdited: boolean;
       isRefined: boolean;
+      question?: string;
+      reflectionKind?: string;
     }> {
       try {
         const { data } = await request.put(
           `${URL}/content/daily-question/edit`,
-          { responseId, text, polishOriginal },
+          { responseId, text, topic, polishOriginal },
           auth()
         );
         return data;
@@ -4670,10 +4678,12 @@ export default function contentRequestHelpers({
       response,
       picturePath,
       clientRequestId,
-      freeKind
+      freeKind,
+      topic
     }: {
       questionId: number;
       response: string;
+      topic?: string;
       picturePath: string;
       clientRequestId: string;
       freeKind?: string;
@@ -4681,7 +4691,7 @@ export default function contentRequestHelpers({
       try {
         const { data } = await request.post(
           `${URL}/content/daily-question/response`,
-          { questionId, response, picturePath, clientRequestId, freeKind },
+          { questionId, response, picturePath, clientRequestId, freeKind, topic },
           { ...auth(), timeout: 180000, meta: { enforceTimeout: false } }
         );
         if (data && !data.error) trackEvent('daily_reflection_submit', { grade: 'Picture' });

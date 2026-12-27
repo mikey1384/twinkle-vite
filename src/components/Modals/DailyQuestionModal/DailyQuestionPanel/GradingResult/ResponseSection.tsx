@@ -93,6 +93,7 @@ export default function ResponseSection({
               overflow-y: auto;
             `}
           >
+            {question ? (
             <p
               className={css`
                 font-size: 1.2rem;
@@ -101,8 +102,9 @@ export default function ResponseSection({
                 font-style: italic;
               `}
             >
-              Q: {question}
+              {question}
             </p>
+            ) : null}
             <p
               className={css`
                 font-family: ${PAPER.serif};
@@ -183,6 +185,7 @@ export default function ResponseSection({
               overflow-y: auto;
             `}
           >
+            {question ? (
             <p
               className={css`
                 font-size: 1.2rem;
@@ -191,8 +194,9 @@ export default function ResponseSection({
                 font-style: italic;
               `}
             >
-              Q: {question}
+              {question}
             </p>
+            ) : null}
             {aiSelectedVersion === 'both' ? (
               <>
                 <p
@@ -283,6 +287,7 @@ export default function ResponseSection({
               border-radius: 12px;
             `}
           >
+            {question ? (
             <p
               className={css`
                 font-size: 1.2rem;
@@ -291,8 +296,9 @@ export default function ResponseSection({
                 font-style: italic;
               `}
             >
-              Q: {question}
+              {question}
             </p>
+            ) : null}
             <p
               className={css`
                 font-family: ${PAPER.serif};

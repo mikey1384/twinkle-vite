@@ -7,6 +7,7 @@ import UsernameText from '~/components/Texts/UsernameText';
 import RichText from '~/components/Texts/RichText';
 import AnswerDailyQuestionButton from '~/components/Buttons/AnswerDailyQuestionButton';
 import DailyReflectionMetaBadges from '~/components/DailyReflectionMetaBadges';
+import ReflectionLead from '~/components/ReflectionLead';
 import DailyReflectionPicture from '~/components/DailyReflectionPicture';
 import { timeSince } from '~/helpers/timeStampHelpers';
 import { useRoleColor } from '~/theme/hooks/useRoleColor';
@@ -109,39 +110,18 @@ export default function TargetDailyReflectionContent({
             maxWidth="48rem"
             picturePath={dailyReflectionContent.picturePath}
             pictureStyle={dailyReflectionContent.pictureStyle}
+            topic={dailyReflectionContent.question}
             responseId={reflectionId}
             ownerId={uploader?.id}
             style={{ marginBottom: '1rem' }}
           />
-        ) : dailyReflectionContent.question && (
-          <div
-            className={css`
-              margin-bottom: 1rem;
-              padding: 0.8rem;
-              border-radius: ${borderRadius};
-              border: 1px solid ${Color.borderGray()};
-              background: ${Color.wellGray()};
-            `}
-          >
-            <div
-              className={css`
-                font-weight: bold;
-                margin-bottom: 0.5rem;
-                color: ${Color.darkerGray()};
-                font-size: 1.3rem;
-              `}
-            >
-              Question:
-            </div>
-            <div
-              className={css`
-                font-style: italic;
-                font-size: 1.4rem;
-              `}
-            >
-              {dailyReflectionContent.question}
-            </div>
-          </div>
+        ) : (
+          <ReflectionLead
+            kind={dailyReflectionContent.reflectionKind}
+            topic={dailyReflectionContent.question}
+            trainingStat={dailyReflectionContent.trainingStat}
+            style={{ marginBottom: '1rem' }}
+          />
         )}
         <RichText
           contentType="dailyReflection"

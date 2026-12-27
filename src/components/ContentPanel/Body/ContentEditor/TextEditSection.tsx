@@ -20,12 +20,14 @@ export default function TextEditSection({
   editedSecretAnswer,
   editedUrl,
   editedTitle,
+  editedTopic,
   contentType,
   onSecretAnswerChange,
   onTextAreaChange,
   onTextAreaKeyUp,
   onTitleChange,
   onTitleKeyUp,
+  onTopicChange,
   onUrlChange,
   urlExceedsCharLimit,
   descriptionExceedsCharLimit,
@@ -42,12 +44,14 @@ export default function TextEditSection({
   editedSecretAnswer?: string;
   editedUrl?: string;
   editedTitle?: string;
+  editedTopic?: string;
   contentType: string;
   onSecretAnswerChange: (event: any) => void;
   onTextAreaChange: (event: any) => void;
   onTextAreaKeyUp: (event: any) => void;
   onTitleChange: (text: string) => void;
   onTitleKeyUp: (event: any) => void;
+  onTopicChange?: (text: string) => void;
   onUrlChange: (url: string) => void;
   urlExceedsCharLimit?: any;
   descriptionExceedsCharLimit?: any;
@@ -110,6 +114,17 @@ export default function TextEditSection({
           </small>
           <FieldPolish writing={titleWriting} disabled={disabled} />
         </>
+      )}
+      {contentType === 'dailyReflection' && editedTopic !== undefined && (
+        <Input
+          aria-label="Topic (optional)"
+          readOnly={disabled}
+          maxLength={200}
+          onChange={(text) => onTopicChange?.(text)}
+          placeholder="Topic (optional)"
+          value={editedTopic}
+          style={{ marginBottom: '1rem' }}
+        />
       )}
       <div
         style={{

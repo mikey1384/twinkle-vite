@@ -2,6 +2,7 @@ import { embedCard } from '~/components/embedCardStyles';
 import React, { useCallback, useMemo } from 'react';
 import { assistantVoiceForUserId } from '~/helpers/assistantVoice';
 import { BuildMiniCard } from '~/components/Build/Cards';
+import ReflectionLead from '~/components/ReflectionLead';
 import DailyReflectionPicture from '~/components/DailyReflectionPicture';
 import ProfilePic from '~/components/ProfilePic';
 import LoginToViewContent from '~/components/LoginToViewContent';
@@ -42,6 +43,8 @@ export default function ContentPreview({
     description?: string;
     story?: string;
     question?: string;
+    reflectionKind?: string;
+    trainingStat?: string;
     fileName?: string;
     filePath?: string;
     fileSize?: number;
@@ -364,22 +367,18 @@ export default function ContentPreview({
               maxWidth="48rem"
               picturePath={resolvedPicturePath}
               pictureStyle={resolvedPictureStyle}
+              topic={question}
               responseId={contentType === 'dailyReflection' ? contentId : null}
               ownerId={uploader?.id}
               viewable={!disableImageModal}
             />
-          ) : question && (
-            <div
-              className={css`
-                font-size: 1.5rem;
-                font-weight: 600;
-                color: ${Color.darkerGray()};
-                font-style: italic;
-                line-height: 1.4;
-              `}
-            >
-              {question}
-            </div>
+          ) : (
+            <ReflectionLead
+              kind={contentObj.reflectionKind}
+              maxLines={3}
+              topic={question}
+              trainingStat={contentObj.trainingStat}
+            />
           )}
           <RichText
             isPreview

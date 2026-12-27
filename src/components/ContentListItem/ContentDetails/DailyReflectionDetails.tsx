@@ -23,7 +23,7 @@ export default function DailyReflectionDetails({
   return (
     <>
       <div className="title">
-        <p>{isPictureDay ? 'Picture Day' : question || 'Daily Reflection'}</p>
+        <p>{question || (isPictureDay ? 'Picture' : 'Daily Reflection')}</p>
         {uploader.username && (
           <small style={{ color: Color.gray(), fontSize: '1.3rem' }}>
             Posted by {uploader.username}

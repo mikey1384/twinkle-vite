@@ -304,6 +304,13 @@ export default function DailyQuestionPanel({
   const [screen, setScreen] = useState<Screen>('loading');
   const [questionId, setQuestionId] = useState<number | null>(null);
   const [question, setQuestion] = useState('');
+  // Free Page: the line above the writing, the member's to change or remove
+  const [topic, setTopicState] = useState('');
+  const topicRef = useRef('');
+  function setTopic(next: string) {
+    topicRef.current = next;
+    setTopicState(next);
+  }
   const [originalQuestion, setOriginalQuestion] = useState('');
   const [isSimplified, setIsSimplified] = useState(false);
   const [isSimplifying, setIsSimplifying] = useState(false);
@@ -703,11 +710,14 @@ export default function DailyQuestionPanel({
     questionId,
     clientRequestId,
     responseText,
+    topic,
     typingMetadata
   }: {
     questionId: number;
     clientRequestId: string;
     responseText: string;
+    // kept with a draft that goes back to the same page, not to a new pick
+    topic?: string;
     typingMetadata?: TypingMetadata | null;
   }) {
     if (!userId) return;
@@ -716,6 +726,7 @@ export default function DailyQuestionPanel({
         userId,
         questionId,
         clientRequestId,
+        ...(topic === undefined ? {} : { topic, topicKind: pageKindRef.current }),
         response: responseText,
         createdAt: Date.now(),
         recoveryState: 'draft',
@@ -742,6 +753,7 @@ export default function DailyQuestionPanel({
       questionId,
       clientRequestId,
       responseText,
+      topic: mode === 'free' ? topicRef.current : undefined,
       typingMetadata
     });
   }
@@ -775,6 +787,7 @@ export default function DailyQuestionPanel({
       });
     }
 
+    if (typeof result.topic === 'string') setTopic(result.topic);
     const originalResponse =
       result.originalResponse || fallbackOriginalResponse || '';
     committedResponseRef.current = originalResponse;
@@ -1073,6 +1086,7 @@ export default function DailyQuestionPanel({
         setQuestionId(data.questionId);
         setQuestion(data.question);
         setOriginalQuestion(data.question);
+        setTopic(data.topic || '');
         setCurrentStreak(data.currentStreak || 0);
         setTodayVibe(data.todayVibe || null);
         setTodayCurrentFocus(data.todayCurrentFocus || null);
@@ -1136,6 +1150,16 @@ export default function DailyQuestionPanel({
           pendingSubmission.questionId !== data.questionId
         ) {
           clearPendingDailyQuestionSubmission(userId, mode);
+        }
+
+        // the line they had written for this same page comes back with the words
+        if (
+          !data.hasResponded &&
+          pendingSubmission?.questionId === data.questionId &&
+          typeof pendingSubmission?.topic === 'string' &&
+          pendingSubmission.topicKind === pageKindRef.current
+        ) {
+          setTopic(pendingSubmission.topic);
         }
 
         typingMetadataRef.current = createEmptyTypingMetadata();
@@ -1793,7 +1817,8 @@ export default function DailyQuestionPanel({
         response: prompt,
         picturePath,
         clientRequestId: createDailyQuestionClientRequestId(),
-        freeKind: pageKindRef.current
+        freeKind: pageKindRef.current,
+        ...(mode === 'free' ? { topic: topicRef.current.trim() } : {})
       });
       if (result?.error) throw new Error(result.error);
       // the server's answer, which wins over this tab's pick if an earlier
@@ -1857,6 +1882,9 @@ export default function DailyQuestionPanel({
           userId,
           questionId,
           clientRequestId,
+          ...(mode === 'free'
+            ? { topic: topicRef.current, topicKind: pageKindRef.current }
+            : {}),
           response: trimmedResponse,
           createdAt: endTime,
           recoveryState: 'pending',
@@ -1878,6 +1906,7 @@ export default function DailyQuestionPanel({
         response: trimmedResponse,
         clientRequestId,
         freeKind: pageKindRef.current,
+        ...(mode === 'free' ? { topic: topicRef.current.trim() } : {}),
         typingMetadata: {
           startTime: metadata.startTime,
           endTime,
@@ -2077,6 +2106,8 @@ export default function DailyQuestionPanel({
         submitError={pictureSubmitError}
         onDone={handlePictureDone}
         onPictureChange={setDayPicture}
+        topic={topic}
+        onTopicChange={mode === 'free' ? setTopic : undefined}
         onClose={onClose}
       />
     );
@@ -2149,6 +2180,8 @@ export default function DailyQuestionPanel({
         restoredDraftNeedsFreshTyping={restoredDraftNeedsFreshTyping}
         textareaRef={textareaRef}
         timeWarning={timeWarning}
+        topic={topic}
+        onTopicChange={mode === 'free' ? setTopic : undefined}
         wordCount={wordCount}
         onBeforeInput={handleBeforeInput}
         onCompositionEnd={handleCompositionEnd}
@@ -2179,7 +2212,7 @@ export default function DailyQuestionPanel({
     return (
       <ErrorBoundary componentPath="DailyQuestionPanel/GradingResult">
         <GradingResult
-          question={question}
+          question={mode === 'free' ? topic : question}
           response={response}
           questionId={questionId}
           isKeywordDay={isKeywordDay || isPictureDay}
