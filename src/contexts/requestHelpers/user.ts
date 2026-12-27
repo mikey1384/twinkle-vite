@@ -4211,7 +4211,19 @@ export default function userRequestHelpers({
       return parentLinkRequest('get', '/learner/home');
     },
     async loadLearnerStories(level: number) {
-      return parentLinkRequest('get', `/learner/stories?level=${level}`);
+      try {
+        const { data } = await request.get(
+          `${URL}/learner/stories?level=${level}`,
+          auth()
+        );
+        return data;
+      } catch (error: any) {
+        const { data, status } = error?.response || {};
+        throw Object.assign(new Error(data?.error || 'Something went wrong.'), {
+          status: Number(status || 0),
+          code: data?.code
+        });
+      }
     },
     async loadLearnerExams() {
       return parentLinkRequest('get', '/learner/exams');
