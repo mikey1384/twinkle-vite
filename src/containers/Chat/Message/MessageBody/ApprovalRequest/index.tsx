@@ -131,6 +131,8 @@ export default function ApprovalRequest({
       <ParentHagwonCard
         hagwon={item.parentHagwon}
         requestId={requestId}
+        status={status}
+        onChanged={() => setUpdates((count) => count + 1)}
         onAnswered={(nextStatus) => {
           handleConfirmedStatus(nextStatus);
           setUpdates((count) => count + 1);

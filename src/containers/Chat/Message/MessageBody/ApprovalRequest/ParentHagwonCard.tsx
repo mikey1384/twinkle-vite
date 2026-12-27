@@ -21,16 +21,21 @@ const CHIPS = { waiting: 'New', confirmed: 'Enrolled', declined: 'Not enrolled',
 export default function ParentHagwonCard({
   hagwon,
   requestId,
-  onAnswered
+  status,
+  onAnswered,
+  onChanged
 }: {
   hagwon: ParentHagwon;
   requestId: number;
+  status: string;
   onAnswered: (status: string) => void;
+  // the family said something else meanwhile
+  onChanged: () => void;
 }) {
   const answerParentHagwon = useAppContext((v) => v.requestHelpers.answerParentHagwon);
   const [submitting, setSubmitting] = useState<'yes' | 'no' | null>(null);
   const [failed, setFailed] = useState('');
-  const waiting = hagwon.state === 'waiting';
+  const waiting = status === 'pending' && hagwon.state === 'waiting';
 
   return (
     <ErrorBoundary componentPath="Chat/Message/ApprovalRequest/ParentHagwonCard">
@@ -40,7 +45,7 @@ export default function ParentHagwonCard({
         title={`Does ${hagwon.child} go to ${hagwon.branch}?`}
         chips={
           <BuildMessageCardChip icon={waiting ? 'clock' : 'check'} muted={!waiting}>
-            {CHIPS[hagwon.state]}
+            {waiting || hagwon.state !== 'waiting' ? CHIPS[hagwon.state] : 'Answered'}
           </BuildMessageCardChip>
         }
         actions={
@@ -94,6 +99,7 @@ export default function ParentHagwonCard({
     } catch (error: any) {
       console.error('Could not answer about the hagwon:', error);
       setFailed(error?.message || 'That didn’t go through. Try again.');
+      onChanged();
     } finally {
       setSubmitting(null);
     }
