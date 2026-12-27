@@ -528,6 +528,8 @@ function MemberAuctionHousePanel({
   const [panelMode, setPanelMode] = useState<'buy' | 'sell'>(
     initialSellSlug ? 'sell' : 'buy'
   );
+  // Which side items open on in "In My Bag": Sell, until the member picks Buy.
+  const bagSideRef = useRef<'buy' | 'sell'>('sell');
   const [buyQty, setBuyQty] = useState<number>(initialFocusQty || 1);
   const [buying, setBuying] = useState(false);
 
@@ -1468,7 +1470,32 @@ function MemberAuctionHousePanel({
     });
   }
 
+  // Looking through your own things means selling; anywhere else, buying.
+  function handleFilter(next: RarityFilter) {
+    if (next === rarityFilter) return;
+    setRarityFilter(next);
+    if (next === 'in_bag') {
+      bagSideRef.current = 'sell';
+      if (!selectedCommodity?.myAvailableQuantity) {
+        const [mine] = filterCommodities(commodities, {
+          filter: 'in_bag',
+          search
+        });
+        if (!mine) return;
+        setSelectedSlug(mine.itemSlug);
+        // Nothing typed for the last material follows to this one.
+        setBuyQty(1);
+        setBuyMode('now');
+        setSellMode('now');
+      }
+      changePanelMode('sell');
+    } else if (rarityFilter === 'in_bag') {
+      changePanelMode('buy');
+    }
+  }
+
   function selectCommodity(slug: string) {
+    if (rarityFilter === 'in_bag') setPanelMode(bagSideRef.current);
     setSelectedSlug(slug);
     setSettledNote('');
     setAwayError('');
@@ -1483,6 +1510,11 @@ function MemberAuctionHousePanel({
 
   function switchPanelMode(next: 'buy' | 'sell') {
     if (next === 'sell' && maxSellableQty <= 0) return;
+    bagSideRef.current = next;
+    changePanelMode(next);
+  }
+
+  function changePanelMode(next: 'buy' | 'sell') {
     setPanelMode(next);
     setActionError('');
     setReceipt(null);
@@ -1885,7 +1917,7 @@ function MemberAuctionHousePanel({
                         isActive && filterChipActiveCls,
                         !['all', 'in_bag'].includes(f.key) && 'rarity-chip'
                       )}
-                      onClick={() => setRarityFilter(f.key)}
+                      onClick={() => handleFilter(f.key)}
                     >
                       {f.label}
                     </Button>

@@ -555,3 +555,49 @@ test('Trade opens on the feed, and every row leads somewhere', { timeout: 60000 
   await feed.getByRole('button', { name: 'Try again' }).click();
   await feed.getByText('sunny_builder').waitFor();
 });
+
+test('In My Bag opens items ready to sell, and leaving it goes back to buying', { timeout: 60000 }, async (t) => {
+  const bundle = await compile();
+  const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH });
+  t.after(() => browser.close());
+
+  await Promise.all([1280, 390].map(async (width) => {
+    const phone = width < 861;
+    const page = await open(browser, bundle, width, 900);
+    await page.evaluate(() => { window.server.owned = { ink_dust: 69, rare_spark: 3, solar_relic: 2 }; });
+    await page.getByRole('button', { name: 'Refresh', exact: true }).click();
+    await page.waitForFunction(() => window.server.reads >= 2 && !window.server.reading);
+    const row = (name) => page.getByRole('button', { name: new RegExp(`^${name},`) });
+    const chip = (name) => page.getByRole('button', { name, exact: true });
+    const sides = page.getByTestId('ah-action-card').locator('nav');
+    const side = (name) => sides.and(page.locator('[aria-selected=true]')).filter({ hasText: new RegExp(`^${name}`) });
+    const look = async (name) => { if (phone) await page.getByRole('button', { name: 'All materials' }).click(); await row(name).click(); };
+
+    await row('Elite Prism').click(); // not owned
+    await side('Buy').waitFor();
+    if (phone) await page.getByRole('button', { name: 'All materials' }).click();
+    await chip('In My Bag').click();
+    if (phone) await row('Rare Spark').click();
+    await side('Sell').waitFor();
+    await look('Solar Relic');
+    await side('Sell').waitFor();
+
+    // Choosing Buy holds for the rest of the bag.
+    await sides.filter({ hasText: /^Buy/ }).click();
+    await side('Buy').waitFor();
+    await look('Ink Dust');
+    await side('Buy').waitFor();
+
+    // Leaving resets it; coming back starts on Sell again.
+    if (phone) await page.getByRole('button', { name: 'All materials' }).click();
+    await chip('All').click();
+    await row('Rare Spark').click();
+    await side('Buy').waitFor();
+    if (phone) await page.getByRole('button', { name: 'All materials' }).click();
+    await chip('In My Bag').click();
+    if (phone) await row('Rare Spark').click();
+    await side('Sell').waitFor();
+    if (process.env.TRADE_SHOTS) await page.screenshot({ path: path.join(process.env.TRADE_SHOTS, `bag-${width}.png`) });
+    assert.deepEqual(page.errors, []);
+  }));
+});
