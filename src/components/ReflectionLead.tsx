@@ -79,7 +79,7 @@ export default function ReflectionLead({
               topicCls,
               'reflection-topic',
               !compact && isReflectionHeadword(kind, line) && headwordCls,
-              maxLines && clampCls
+              maxLines ? clampCls : ''
             )}
             style={maxLines ? { WebkitLineClamp: maxLines } : undefined}
           >
