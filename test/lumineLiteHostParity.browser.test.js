@@ -466,6 +466,7 @@ test('an app opens the report window and only the member’s Send files it', { t
       const sent = () => page.evaluate(() => window.__calls.filter((c) => c.method === 'reportBuildChatMessage'));
 
       assert.match((await report({ messageId: 0 })).error, /Choose a message/);
+      assert.match((await report({ source: 'entry', entryId: 0 })).error, /Choose a post/);
       const message = { roomKey: 'ocean', messageId: 1564, username: 'Cara', text: 'this is a mean test message', screenshot: picture };
       assert.deepEqual(await report(message), { payload: { opened: true } });
       // a second call while it is open changes nothing
@@ -502,6 +503,21 @@ test('an app opens the report window and only the member’s Send files it', { t
       const second = (await sent())[1];
       assert.equal(second.args.screenshot, undefined);
       assert.deepEqual(second.args.target, { source: 'minecraft', seq: 9, at: '2026-12-23T12:00:00.000Z' });
+      await page.getByRole('button', { name: /^(Done|Close)$/ }).first().click();
+      await page.waitForTimeout(5600);
+
+      // something a player saved in the app: the window only takes its own words
+      const entry = { source: 'entry', entryId: 900, kind: 'picture', titleField: 'title', imageField: 'pic', path: 'visit-main-12' };
+      await report({ ...entry, username: 'Cara', text: 'Selfie', reportedUserId: 1 });
+      await page.getByText('Report this picture').waitFor();
+      await page.waitForTimeout(400);
+      await shot(page, `picture-${width}`);
+      await page.getByText('Sexual content').click();
+      await send.click();
+      await page.getByText(/won’t be told|Thanks/).first().waitFor();
+      const third = (await sent())[2];
+      assert.deepEqual(third.args.target, entry);
+      assert.equal(third.args.token, 'tok-' + BUILD_ID);
       assert.deepEqual(errors, []);
       await page.close();
     }
