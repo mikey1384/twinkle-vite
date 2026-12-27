@@ -15,6 +15,7 @@ import {
 import HagwonQuestion, { type HagwonAnswer } from './HagwonQuestion';
 import PassBetaBar from './PassBetaBar';
 import PassHeader from './PassHeader';
+import { planPrice, sellableTiers, type OfferPlan } from './planPrice';
 import { useOffenseBetaGate } from '~/helpers/hooks/useOffenseBetaGate';
 import './luminePass.css';
 
@@ -24,6 +25,7 @@ interface ParentPreviewData {
   branchWaiting: boolean;
   trialDays: number;
   foundingRemaining: number;
+  plans?: OfferPlan[];
   child: {
     userId: number;
     username: string;
@@ -289,6 +291,17 @@ export default function LuminePassParent({
   const subStatus = preview?.subscription?.status || '';
   const isAwaitingParent = subStatus === 'awaiting_parent';
   const returning = needsLink || ['active', 'past_due', 'trial_active', 'trial_ended', 'checkout'].includes(subStatus);
+  const firstTier = sellableTiers(preview?.plans, preview?.foundingRemaining ?? null)[0];
+  const cost = planPrice(preview?.plans, firstTier, lang);
+  const afterTrial =
+    preview && !enrolled && !namesBranch && cost.price
+      ? t.parentAfterTrial(
+          preview.trialDays,
+          cost.price,
+          cost.fine,
+          firstTier === 'founding_50' ? cost.monthly : ''
+        )
+      : '';
   const parentHome = lang === 'ko' ? '학부모 홈' : 'Parent Home';
 
   return (
@@ -380,6 +393,7 @@ export default function LuminePassParent({
                     <span>{consentText}</span>
                   </label>
                   </> : null}
+                  {afterTrial ? <p className="lp-lead" style={{ marginBottom: 0 }}>{afterTrial}</p> : null}
                   <div className="lp-hero-actions">
                     <button
                       type="submit"

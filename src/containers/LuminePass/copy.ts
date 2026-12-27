@@ -315,6 +315,8 @@ export const PASS_COPY = {
     parentChildLabel: '자녀 계정',
     parentBuildsCount: (n: number) => `공개된 작품 ${n}개`,
     parentStartTrialBtn: '카드 없이 14일 무료 체험 시작',
+    parentAfterTrial: (days: number, price: string, fine: string, later: string) =>
+      `처음 ${days}일은 무료이고 카드도 필요 없습니다. 그 뒤에는 보호자께서 계속하기를 선택하실 때만 월 ${price}입니다${fine ? `(${fine})` : ''}.${later ? ` 첫 50명 자리가 먼저 차면 월 ${later}입니다.` : ''}`,
     parentDeclineBtn: '아니요, 진행하지 않겠습니다',
     parentNotMyChildBtn: '제 자녀의 계정이 아닙니다 (차단)',
     parentDeclinedDone: '요청을 거절했습니다. 어떤 결제나 체험도 시작되지 않았습니다.',
@@ -643,6 +645,8 @@ export const PASS_COPY = {
     parentChildLabel: 'Child’s account',
     parentBuildsCount: (n: number) => `${n} published creations`,
     parentStartTrialBtn: 'Start 14-Day Free Trial (No Card)',
+    parentAfterTrial: (days: number, price: string, fine: string, later: string) =>
+      `Free for ${days} days, no card needed. After that it’s ${price} a month${fine ? ` (${fine})` : ''}, only if you choose to continue.${later ? ` If the first 50 places fill up before then, it’s ${later} a month.` : ''}`,
     parentDeclineBtn: 'No thanks',
     parentNotMyChildBtn: 'Not my child (block future requests)',
     parentDeclinedDone: 'Request declined. No trial or charge was started.',
