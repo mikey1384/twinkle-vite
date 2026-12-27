@@ -6,8 +6,10 @@ import { lazyWithRetry } from '~/helpers/lazyImportHelpers';
 const Main = lazyWithRetry(() => import('./Main'));
 
 export default function Router({
+  chatOff,
   onFileUpload
 }: {
+  chatOff?: boolean;
   onFileUpload: (file: File) => void;
 }) {
   const {
@@ -21,25 +23,25 @@ export default function Router({
         <Route
           path="/:subchannelPath/topic/:topicId"
           element={
-            <Main onFileUpload={onFileUpload} currentPathId={currentPathId} />
+            <Main chatOff={chatOff} onFileUpload={onFileUpload} currentPathId={currentPathId} />
           }
         />
         <Route
           path="/topic/:topicId"
           element={
-            <Main onFileUpload={onFileUpload} currentPathId={currentPathId} />
+            <Main chatOff={chatOff} onFileUpload={onFileUpload} currentPathId={currentPathId} />
           }
         />
         <Route
           path="/:subchannelPath"
           element={
-            <Main onFileUpload={onFileUpload} currentPathId={currentPathId} />
+            <Main chatOff={chatOff} onFileUpload={onFileUpload} currentPathId={currentPathId} />
           }
         />
         <Route
           path="/*"
           element={
-            <Main onFileUpload={onFileUpload} currentPathId={currentPathId} />
+            <Main chatOff={chatOff} onFileUpload={onFileUpload} currentPathId={currentPathId} />
           }
         />
       </Routes>

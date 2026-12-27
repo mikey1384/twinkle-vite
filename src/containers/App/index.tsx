@@ -69,7 +69,7 @@ import {
   endAiVoiceCall,
   resetVoiceDeliveries
 } from '~/helpers/aiVoiceCall';
-import { resetPeerVoiceCallForAccountChange } from '~/helpers/peerVoiceCall';
+import { getPeerVoiceSnapshot, hangupPeerVoiceCall, resetPeerVoiceCallForAccountChange } from '~/helpers/peerVoiceCall';
 import MinecraftVouchLink from './MinecraftVouchLink';
 import { stripClientUpdateReloadParam } from '~/helpers/clientUpdate';
 import { css } from '@emotion/css';
@@ -540,7 +540,6 @@ export default function App() {
   const childLimit = useChildLimit(memberId || null);
   const childStopped = childLimit?.state.phase === 'stopped';
   const chatOff = childLimit?.chat === 'off';
-  useEffect(() => setChatNotificationsOff(chatOff), [chatOff]);
   const recordLogout = useAppContext((v) => v.requestHelpers.recordLogout);
   const requestAuth = useAppContext((v) => v.requestHelpers.auth);
   const onForgetMe = useAppContext((v) => v.user.actions.onLogout);
@@ -597,6 +596,16 @@ export default function App() {
   );
   const thinkHardState = useChatContext((v) => v.state.thinkHard);
   const channelOnCall = useChatContext((v) => v.state.channelOnCall);
+  useEffect(() => setChatNotificationsOff(chatOff), [chatOff]);
+  // a call under way ends when a parent's setting closes chats or Twinkle; a
+  // fresh page lets go of the microphone and the other side's voice
+  useEffect(() => {
+    if (!childStopped && !chatOff) return;
+    const talking = getPeerVoiceSnapshot().status !== 'idle';
+    if (talking) hangupPeerVoiceCall();
+    if (talking || channelOnCall.imCalling || channelOnCall.outgoingShown) window.location.reload();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [childStopped, chatOff]);
   const channelsObj = useChatContext((v) => v.state.channelsObj);
   const onOpenNewChatTab = useChatContext((v) => v.actions.onOpenNewChatTab);
   const onUpdateSelectedChannelId = useChatContext(
@@ -2093,10 +2102,10 @@ export default function App() {
                   path="/chat/*"
                   element={
                     // Word Master and AI cards live here too and stay open
-                    chatOff && childLimit && !/^\/chat\/(vocabulary|ai-cards)/.test(location.pathname) ? (
+                    chatOff && childLimit && !/^\/chat\/(vocabulary|ai-cards)(\/|$)/.test(location.pathname) ? (
                       <ChatOffPage now={childLimit} />
                     ) : (
-                      <Chat onFileUpload={handleFileUploadOnChat} />
+                      <Chat chatOff={chatOff} onFileUpload={handleFileUploadOnChat} />
                     )
                   }
                 />

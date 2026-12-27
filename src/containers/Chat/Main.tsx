@@ -84,9 +84,12 @@ interface ChatSubchannel {
 }
 
 export default function Main({
+  chatOff,
   currentPathId = '',
   onFileUpload
 }: {
+  // a parent turned chats off: Word Master and AI Cards without the chat list
+  chatOff?: boolean;
   currentPathId?: number | string;
   onFileUpload: (file: File) => void;
 }) {
@@ -1369,7 +1372,7 @@ export default function Main({
                     onDone={handleCreateNewChannel}
                   />
                 )}
-                <LeftMenu
+                {chatOff ? null : <LeftMenu
                   aiPersona={
                     partner?.id === CIEL_TWINKLE_ID
                       ? 'ciel'
@@ -1390,7 +1393,7 @@ export default function Main({
                   subchannelObj={currentChannel.subchannelObj}
                   subchannelPath={subchannelPath}
                   onSetTopicSelectorModalShown={setTopicSelectorModalShown}
-                />
+                />}
                 {hideConversation ? (
                   <div
                     data-chat-panel="conversation"

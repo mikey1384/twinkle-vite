@@ -3,11 +3,12 @@ import { css } from '@emotion/css';
 import Button from '~/components/Button';
 import TwinkleLogo from '~/containers/App/Header/TwinkleLogo';
 import { mobileMaxWidth } from '~/constants/css';
+import { Link } from 'react-router-dom';
 import HelpChat from './HelpChat';
 import { limitTime as at, type ChildLimitNow } from './useChildLimit';
 
 const whose = (now: ChildLimitNow, kind?: 'chat' | 'pause') => {
-  const from = kind ? (now.settings || []).filter((item) => item.kind === kind) : now.limits;
+  const from = kind ? (now.settings || []).filter((item) => item.kind === kind && (kind !== 'chat' || item.value === now.chat)) : now.limits;
   const names = from.filter((item) => item.on).map((item) => item.parentName);
   return names.join(' and ');
 };
@@ -66,6 +67,9 @@ export function ChatOffPage({ now }: { now: ChildLimitNow }) {
       <section>
         <h1 style={{ marginTop: 0 }}>Your chats are turned off</h1>
         <p>Your messages are all kept. The rest of Twinkle is open.</p>
+        <p>
+          <Link to="/chat/vocabulary">Word Master</Link> · <Link to="/chat/ai-cards">AI Cards</Link>
+        </p>
         <p className="who">
           {now.decides ? `You agreed to this with ${who}.` : `This was set by ${who}. If it doesn’t feel right, talk with them about it.`}
         </p>
