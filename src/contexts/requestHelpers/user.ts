@@ -4145,7 +4145,7 @@ export default function userRequestHelpers({
       return parentLinkRequest('post', '/user/limits/time', {});
     },
     async loadMyHelpers(withUserId: number) {
-      return parentLinkRequest('get', `/user/limits/help${withUserId ? `?with=${withUserId}` : ''}`);
+      return parentLinkRequest('get', `/user/limits/help?with=${withUserId}`);
     },
     async writeToHelper(message: { with: number; text: string }) {
       return parentLinkRequest('post', '/user/limits/help', message);
