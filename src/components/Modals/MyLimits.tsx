@@ -88,4 +88,9 @@ const box = css`
   > div p {
     margin: 0 0 1rem;
   }
+  .row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.8rem;
+  }
 `;
