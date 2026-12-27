@@ -57,7 +57,7 @@ export default function TradeFeedPanel({
   onBuyMaterial: (itemSlug: string) => void;
   onSellMaterial: (itemSlug: string) => void;
   onInspectCard: (cardId: number) => void;
-  onOpenShares: () => void;
+  onOpenShares: (project?: { buildId: number; title: string }) => void;
   onOpenMyTrades: () => void;
 }) {
   const userId = Number(useKeyContext((v) => v.myState.userId)) || 0;
@@ -247,7 +247,11 @@ export default function TradeFeedPanel({
   function handleOpen(row: TradeFeedRow, item: TradeFeedItem) {
     trackEvent('trade_action', { action: `feed_${row.kind}` });
     if (item.aiCard) return onInspectCard(item.aiCard.cardId);
-    if (!item.itemSlug) return onOpenShares();
+    if (!item.itemSlug) {
+      return onOpenShares(
+        item.buildId ? { buildId: item.buildId, title: item.label } : undefined
+      );
+    }
     if (row.count === 1 && row.member.id === userId && row.kind !== 'sale') {
       return onOpenMyTrades();
     }

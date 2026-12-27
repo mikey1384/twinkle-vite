@@ -21,7 +21,7 @@ export default function ChatTrade() {
     (v) => v.user.actions.onSetCollectType
   );
 
-  const { tab, category } = useMemo(
+  const { tab, category, project } = useMemo(
     () => parseTradeSearchParams(searchParams),
     [searchParams]
   );
@@ -83,6 +83,7 @@ export default function ChatTrade() {
           isActive
           initialTab={tab}
           initialAuctionCategory={category}
+          initialProjectId={project}
           onRouteStateChange={onTradeRouteChange}
           openItemSlug={openItemSlug}
           onOpenItemChange={onOpenItemChange}

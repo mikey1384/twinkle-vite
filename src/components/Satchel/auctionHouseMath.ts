@@ -101,3 +101,21 @@ export function formatTimeRemaining(
   }
   return '<1m left';
 }
+
+// The most that `coins` can buy, cheapest first.
+export function computeAffordableQuantity(
+  priceLevels: AuctionHousePriceLevel[],
+  coins: number
+): number {
+  let left = Math.max(0, Math.floor(Number(coins) || 0));
+  let total = 0;
+  for (const level of priceLevels || []) {
+    const avail = Math.max(0, Math.floor(Number(level.quantity) || 0));
+    const price = Math.max(0, Math.floor(Number(level.unitPriceCoins) || 0));
+    const take = price > 0 ? Math.min(avail, Math.floor(left / price)) : avail;
+    total += take;
+    left -= take * price;
+    if (take < avail) break;
+  }
+  return total;
+}

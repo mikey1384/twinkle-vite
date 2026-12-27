@@ -8,6 +8,10 @@ import { useRevealOnChange } from './useRevealOnChange';
 export interface TradeReceiptInfo {
   title: string;
   message: string;
+  // Coins and items changed hands, so it is among the past trades.
+  traded?: boolean;
+  // That was the last one they had to sell.
+  soldOut?: boolean;
 }
 
 // The server recognised a retry of a trade that had already worked.
@@ -24,11 +28,14 @@ export default function TradeReceipt({
   receipt,
   coins,
   onDone,
+  onBackToRecipe,
   onOpenMyTrades
 }: {
   receipt: TradeReceiptInfo;
   coins: number;
   onDone: () => void;
+  // For an ingredient the Forge sent them to buy.
+  onBackToRecipe?: () => void;
   // Left out where My Trades has nothing to show for this trade.
   onOpenMyTrades?: () => void;
 }) {
@@ -58,9 +65,20 @@ export default function TradeReceipt({
         Your balance: {addCommasToNumber(coins)} Coins
       </p>
       <div className="receipt-actions">
+        {onBackToRecipe && (
+          <Button
+            variant="solid"
+            color="green"
+            tone="flat"
+            uppercase={false}
+            onClick={onBackToRecipe}
+          >
+            Back to recipe
+          </Button>
+        )}
         <Button
-          variant="solid"
-          color="green"
+          variant={onBackToRecipe ? 'outline' : 'solid'}
+          color={onBackToRecipe ? 'darkerGray' : 'green'}
           tone="flat"
           uppercase={false}
           onClick={onDone}

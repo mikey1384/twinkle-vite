@@ -15,7 +15,8 @@ import { validateEvent } from '../src/helpers/analyticsEvents';
 import { getBasePageTitle } from '../src/helpers/pageTitles';
 import {
   buildTradeSearchParams,
-  parseTradeSearchParams
+  parseTradeSearchParams,
+  tradeTargetPath
 } from '../src/containers/Explore/Trade/queryParams';
 import { topBidFromOthers } from '../src/components/Satchel/auctionHouseMarket';
 import { shouldSyncExternalTradeProps } from '../src/components/Satchel/tradeRouteSync';
@@ -514,5 +515,28 @@ test('discoverSnapshot loads tradeMarketSummary alongside newspaper, rejects mal
       tab: 'trade',
       entry_surface: 'market_report'
     }
+  );
+});
+
+test('a sale on Discover opens the thing that was sold', () => {
+  const item = tradeTargetPath({ category: 'materials', targetId: 'ink_dust' });
+  assert.equal(parseTradeSearchParams(item.split('?')[1]).item, 'ink_dust');
+  assert.equal(
+    tradeTargetPath({ category: 'ai_cards', targetId: 42 }),
+    '/ai-cards/?cardId=42'
+  );
+  const shares = tradeTargetPath({ category: 'project_shares', targetId: 9 });
+  assert.deepEqual(parseTradeSearchParams(shares.split('?')[1]), {
+    tab: 'auction',
+    category: 'project_shares',
+    project: 9
+  });
+  assert.equal(
+    tradeTargetPath({ category: 'ai_cards' }),
+    '/trade?category=ai_cards'
+  );
+  assert.equal(
+    parseTradeSearchParams('category=project_shares&project=x').project,
+    undefined
   );
 });

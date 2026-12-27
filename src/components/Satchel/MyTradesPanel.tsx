@@ -48,13 +48,18 @@ function formatShortDate(unixSeconds: number): string {
 export default function MyTradesPanel({
   refreshVersion = 0,
   onMutated,
+  showPastTrades = false,
   onGoSellMaterial,
+  onOpenShares,
   onInspectCard,
   onBrowseMarket
 }: {
   refreshVersion?: number;
   onMutated: () => Promise<void>;
+  // Arriving from the receipt of a trade that is now one of these.
+  showPastTrades?: boolean;
   onGoSellMaterial: () => void;
+  onOpenShares: () => void;
   onInspectCard: (cardId: number) => void;
   onBrowseMarket?: (itemSlug: string) => void;
 }) {
@@ -97,7 +102,8 @@ export default function MyTradesPanel({
   const [notice, setNotice] = useState('');
   const [cancellingId, setCancellingId] = useState<number | null>(null);
   const [finishedOpen, setFinishedOpen] = useState(false);
-  const [pastOpen, setPastOpen] = useState(false);
+  const [pastOpen, setPastOpen] = useState(showPastTrades);
+  const pastRef = useRef<HTMLDivElement>(null);
   const [showAllCards, setShowAllCards] = useState(false);
   const [cancellingBidId, setCancellingBidId] = useState<number | null>(null);
   const [itemMetaBySlug, setItemMetaBySlug] = useState<
@@ -105,6 +111,7 @@ export default function MyTradesPanel({
   >({});
 
   useRevealOnChange(feedbackRef, error || notice);
+  useRevealOnChange(pastRef, showPastTrades && !loading);
 
   const applyCoins = useCallback(
     (coins: unknown) => {
@@ -542,78 +549,87 @@ export default function MyTradesPanel({
         )}
       </section>
 
-      <TradeFold
-        title="Past trades"
-        summary={recentTrades.length || 'None yet'}
-        open={pastOpen}
-        onToggle={() => setPastOpen((open) => !open)}
-      >
-        {recentTrades.length === 0 ? (
-          <div className={emptyBoxCls}>
-            Things you buy and sell will show up here.
-          </div>
-        ) : (
-          <div className={listCls}>
-            {recentTrades.map((trade) => {
-              const meta = getSatchelRarityLightMeta(trade.rarity);
-              const isBuy = trade.role === 'buy';
-              // Exactly one source: a listing (ask) or a buy order (bid).
-              const viaBuyOrder = trade.buyOrderId != null;
-              return (
-                <div key={trade.id} className={tradeRowCls}>
-                  <div
-                    className="icon-box"
-                    style={{ background: meta.bg, borderColor: meta.border }}
-                  >
-                    <img
-                      src={getSatchelIconUri(trade.iconKey)}
-                      alt=""
-                      className="icon-img"
-                    />
-                  </div>
-                  <div className="row-info">
-                    <div className="row-title-line">
-                      <span className={isBuy ? 'badge-buy' : 'badge-sell'}>
+      <div className={sharesLinkCls}>
+        <span>Project share listings and offers are with Project Shares.</span>
+        <button type="button" className={secondaryBtnCls} onClick={onOpenShares}>
+          See share orders
+        </button>
+      </div>
+
+      <div ref={pastRef} className={pastTradesCls}>
+        <TradeFold
+          title="Past trades"
+          summary={recentTrades.length || 'None yet'}
+          open={pastOpen}
+          onToggle={() => setPastOpen((open) => !open)}
+        >
+          {recentTrades.length === 0 ? (
+            <div className={emptyBoxCls}>
+              Things you buy and sell will show up here.
+            </div>
+          ) : (
+            <div className={listCls}>
+              {recentTrades.map((trade) => {
+                const meta = getSatchelRarityLightMeta(trade.rarity);
+                const isBuy = trade.role === 'buy';
+                // Exactly one source: a listing (ask) or a buy order (bid).
+                const viaBuyOrder = trade.buyOrderId != null;
+                return (
+                  <div key={trade.id} className={tradeRowCls}>
+                    <div
+                      className="icon-box"
+                      style={{ background: meta.bg, borderColor: meta.border }}
+                    >
+                      <img
+                        src={getSatchelIconUri(trade.iconKey)}
+                        alt=""
+                        className="icon-img"
+                      />
+                    </div>
+                    <div className="row-info">
+                      <div className="row-title-line">
+                        <span className={isBuy ? 'badge-buy' : 'badge-sell'}>
+                          {isBuy
+                            ? viaBuyOrder
+                              ? 'Bid filled'
+                              : 'Bought'
+                            : viaBuyOrder
+                              ? 'Instant sold'
+                              : 'Sold'}
+                        </span>
+                        <span className="row-name">
+                          {trade.quantity}× {trade.itemName}
+                        </span>
+                      </div>
+                      <div className="row-meta">
+                        <span>
+                          {addCommasToNumber(trade.unitPriceCoins)} Coins each
+                        </span>
+                        <span className="meta-part">
+                          {isBuy ? 'from' : 'to'} {trade.counterpartyUsername}
+                        </span>
+                      </div>
+                    </div>
+                    <div className="trade-coins">
+                      <strong className={isBuy ? 'coins-out' : 'coins-in'}>
                         {isBuy
-                          ? viaBuyOrder
-                            ? 'Bid filled'
-                            : 'Bought'
-                          : viaBuyOrder
-                            ? 'Instant sold'
-                            : 'Sold'}
-                      </span>
-                      <span className="row-name">
-                        {trade.quantity}× {trade.itemName}
-                      </span>
-                    </div>
-                    <div className="row-meta">
-                      <span>
-                        {addCommasToNumber(trade.unitPriceCoins)} Coins each
-                      </span>
-                      <span className="meta-part">
-                        {isBuy ? 'from' : 'to'} {trade.counterpartyUsername}
+                          ? `−${addCommasToNumber(trade.grossCoins)}`
+                          : `+${addCommasToNumber(trade.sellerNetCoins)}`}{' '}
+                        Coins
+                      </strong>
+                      <span className="fee-note">
+                        {!isBuy && trade.feeCoins > 0
+                          ? `${addCommasToNumber(trade.feeCoins)} fee · ${formatShortDate(trade.createdAt)}`
+                          : formatShortDate(trade.createdAt)}
                       </span>
                     </div>
                   </div>
-                  <div className="trade-coins">
-                    <strong className={isBuy ? 'coins-out' : 'coins-in'}>
-                      {isBuy
-                        ? `−${addCommasToNumber(trade.grossCoins)}`
-                        : `+${addCommasToNumber(trade.sellerNetCoins)}`}{' '}
-                      Coins
-                    </strong>
-                    <span className="fee-note">
-                      {!isBuy && trade.feeCoins > 0
-                        ? `${addCommasToNumber(trade.feeCoins)} fee · ${formatShortDate(trade.createdAt)}`
-                        : formatShortDate(trade.createdAt)}
-                    </span>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        )}
-      </TradeFold>
+                );
+              })}
+            </div>
+          )}
+        </TradeFold>
+      </div>
 
       {closedBuyOrders.length > 0 && (
         <TradeFold
@@ -668,6 +684,23 @@ const statusChipCls = css`
   font-size: 11px;
   font-weight: 700;
   vertical-align: middle;
+`;
+
+const pastTradesCls = css`
+  scroll-margin: 76px 0 96px;
+`;
+
+const sharesLinkCls = css`
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  font-size: 14px;
+  color: var(--tw-muted, #475569);
+  button {
+    min-height: 44px;
+  }
 `;
 
 const cardCls = css`

@@ -26,6 +26,7 @@ export function parseTradeSearchParams(
   tab: SatchelModalInitialTab;
   category: AuctionCategory;
   item?: string;
+  project?: number;
 } {
   const params =
     typeof input === 'string'
@@ -39,6 +40,7 @@ export function parseTradeSearchParams(
     .toLowerCase();
 
   const item = params.get('item') || '';
+  const project = Number(params.get('project')) || 0;
   // Trade opens on its feed. A link that names a category or an item goes
   // straight to the Auction House.
   const tab =
@@ -53,6 +55,13 @@ export function parseTradeSearchParams(
     category === 'materials' &&
     /^[a-z0-9_]{1,64}$/.test(item)
       ? { item }
+      : {}),
+    // One project's shares, from a link about it.
+    ...(tab === 'auction' &&
+    category === 'project_shares' &&
+    Number.isSafeInteger(project) &&
+    project > 0
+      ? { project }
       : {})
   };
 }
@@ -82,4 +91,19 @@ export function buildTradeSearchParams({
     next.set('item', item);
   }
   return next;
+}
+
+// Straight to the thing that was traded, not the list it is in.
+export function tradeTargetPath({
+  category,
+  targetId
+}: {
+  category: AuctionCategory;
+  targetId?: number | string;
+}): string {
+  if (!targetId) return `/trade?category=${category}`;
+  const id = encodeURIComponent(targetId);
+  if (category === 'materials') return `/trade?item=${id}`;
+  if (category === 'ai_cards') return `/ai-cards/?cardId=${id}`;
+  return `/trade?category=project_shares&project=${id}`;
 }

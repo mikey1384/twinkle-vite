@@ -22,9 +22,12 @@ import { getSatchelIconUri, getSatchelRarityLightMeta } from './itemArt';
 import AuctionHousePanel, {
   isPhoneLayout,
   OPEN_SELL_INTENT,
-  type AuctionCategory
+  type AuctionCategory,
+  type AuctionHousePlace
 } from './AuctionHousePanel';
-import ForgeBench from './ForgeBench';
+import ForgeBench, { type ForgeDraft } from './ForgeBench';
+import type { FocusProject } from './ProjectSharesAuctionTab';
+import { useRevealOnChange } from './useRevealOnChange';
 import MaterialRecipeInspector, {
   MaterialFacts
 } from './MaterialRecipeInspector';
@@ -104,6 +107,8 @@ export interface TwinkleTradeWorkspaceProps {
   initialTab?: SatchelModalInitialTab;
   initialAuctionCategory?: AuctionCategory;
   initialRecipeSlug?: string | null;
+  // A link to one project's shares.
+  initialProjectId?: number | null;
   onInspectCard?: (cardId: number) => void;
   onNavigateExternal?: (path: string) => void;
   onTabChange?: (tab: SatchelModalInitialTab) => void;
@@ -123,6 +128,7 @@ export default function TwinkleTradeWorkspace({
   initialTab = 'auction',
   initialAuctionCategory = 'materials',
   initialRecipeSlug,
+  initialProjectId,
   onInspectCard,
   onNavigateExternal,
   onTabChange,
@@ -181,6 +187,26 @@ export default function TwinkleTradeWorkspace({
   const [ahFocusSlug, setAhFocusSlug] = useState<string | null>(null);
   const [ahFocusQty, setAhFocusQty] = useState<number | null>(null);
   const [ahSellSlug, setAhSellSlug] = useState<string | null>(null);
+  const [focusProject, setFocusProject] = useState<FocusProject | null>(null);
+  useEffect(() => {
+    if (initialProjectId) setFocusProject({ buildId: initialProjectId });
+  }, [initialProjectId]);
+  const clearFocusProject = useCallback(() => setFocusProject(null), []);
+  const [showPastTrades, setShowPastTrades] = useState(false);
+  // Places kept while another tab is open.
+  const [ahPlace, setAhPlace] = useState<AuctionHousePlace | null>(null);
+  const [forgeDraft, setForgeDraft] = useState<
+    (ForgeDraft & { userId: number }) | null
+  >(null);
+  const keepForgeDraft = useCallback(
+    (draft: ForgeDraft) => setForgeDraft({ ...draft, userId }),
+    [userId]
+  );
+  // The ingredient the Forge sent them to buy, and the recipe it is for.
+  const [forgeErrand, setForgeErrand] = useState<{
+    itemSlug: string;
+    recipeSlug: string;
+  } | null>(null);
 
   const [forgeRecipeSlug, setForgeRecipeSlug] = useState<string | null>(
     initialRecipeSlug || null
@@ -210,6 +236,8 @@ export default function TwinkleTradeWorkspace({
   const [disenchanting, setDisenchanting] = useState(false);
   const [statusNotice, setStatusNotice] = useState('');
   const [actionError, setActionError] = useState('');
+  const noticeRef = useRef<HTMLDivElement>(null);
+  useRevealOnChange(noticeRef, statusNotice || actionError);
   const [inspectedCardId, setInspectedCardId] = useState<number | null>(null);
 
   useEffect(() => {
@@ -491,6 +519,7 @@ export default function TwinkleTradeWorkspace({
       setStatusNotice(
         `Disenchanted ${result.burnedQuantity}× ${selectedItem.name} into +${result.yieldedQuantity} ${yieldLabel}.`
       );
+      setDisenchantQty(1);
       await refresh();
     } catch (err: any) {
       setActionError(
@@ -560,6 +589,8 @@ export default function TwinkleTradeWorkspace({
     } = {}
   ) {
     setSection(next);
+    setShowPastTrades(false);
+    setForgeErrand(null);
     setStatusNotice('');
     setActionError('');
     if (resetScroll) {
@@ -589,6 +620,8 @@ export default function TwinkleTradeWorkspace({
     // "My Bag" pressed while a sought material is open: back to the bag itself.
     if (selection?.sought) setSelection(null);
     setSatchelSub(nextSub);
+    // The Forge opens on the recipe they last had, not the last one jumped to.
+    setForgeRecipeSlug(null);
     emitRouteState({
       tab: nextSub === 'forge' ? 'forge' : 'satchel',
       category: auctionCategory
@@ -658,6 +691,12 @@ export default function TwinkleTradeWorkspace({
       nextCategory: 'materials',
       openItem: itemSlug
     });
+  }
+
+  function openShares(project?: FocusProject) {
+    setAuctionCategory('project_shares');
+    setFocusProject(project || null);
+    switchSection('auction', { nextCategory: 'project_shares' });
   }
 
   function jumpToSellOnAH(itemSlug?: string) {
@@ -840,10 +879,7 @@ export default function TwinkleTradeWorkspace({
           onBuyMaterial={(itemSlug) => jumpToBuyOnAH(itemSlug)}
           onSellMaterial={jumpToSellOnAH}
           onInspectCard={handleInspectCard}
-          onOpenShares={() => {
-            setAuctionCategory('project_shares');
-            switchSection('auction', { nextCategory: 'project_shares' });
-          }}
+          onOpenShares={openShares}
           onOpenMyTrades={() => switchSection('my_trades')}
         />
       </div>
@@ -859,15 +895,23 @@ export default function TwinkleTradeWorkspace({
           satchelItems={items}
           initialFocusSlug={ahFocusSlug}
           initialFocusQty={ahFocusQty}
-          initialSellSlug={
-            ahSellSlug === OPEN_SELL_INTENT
-              ? items.find((i) => i.tradable && i.availableQuantity > 0)
-                  ?.itemSlug || OPEN_SELL_INTENT
-              : ahSellSlug
-          }
+          initialSellSlug={ahSellSlug}
           onClearInitialIntent={clearAhIntent}
           onMutated={refresh}
-          onOpenMyTrades={() => switchSection('my_trades')}
+          onOpenMyTrades={(past) => {
+            switchSection('my_trades');
+            setShowPastTrades(Boolean(past));
+          }}
+          forgeReturnSlug={forgeErrand?.itemSlug}
+          onBackToRecipe={
+            forgeErrand
+              ? () => jumpToRecipe(forgeErrand.recipeSlug)
+              : undefined
+          }
+          lastPlace={ahPlace}
+          onPlaceChange={setAhPlace}
+          focusProject={focusProject}
+          onProjectFocused={clearFocusProject}
           onInspectCard={handleInspectCard}
           onNavigateExternal={handleNavigateExternal}
           onSatchelUpdated={handleSatchelSnapshot}
@@ -884,7 +928,9 @@ export default function TwinkleTradeWorkspace({
         <MyTradesPanel
           refreshVersion={myTradesRefreshVersion}
           onMutated={refresh}
+          showPastTrades={showPastTrades}
           onGoSellMaterial={() => jumpToSellOnAH()}
+          onOpenShares={() => openShares()}
           onInspectCard={handleInspectCard}
           onBrowseMarket={(itemSlug) => jumpToBuyOnAH(itemSlug, 1)}
         />
@@ -971,7 +1017,12 @@ export default function TwinkleTradeWorkspace({
                   onForged={refresh}
                   onInspectCard={handleInspectCard}
                   onSelectMaterial={jumpToMaterial}
-                  onBuyMaterialOnAH={jumpToBuyOnAH}
+                  draft={forgeDraft?.userId === userId ? forgeDraft : null}
+                  onDraftChange={keepForgeDraft}
+                  onBuyMaterialOnAH={(itemSlug, missing, recipeSlug) => {
+                    jumpToBuyOnAH(itemSlug, missing);
+                    setForgeErrand({ itemSlug, recipeSlug });
+                  }}
                   commodityBySlug={commodityBySlug}
                   marketKnown={marketKnown}
                   interruptedForge={
@@ -1013,16 +1064,18 @@ export default function TwinkleTradeWorkspace({
                     />
                   </div>
 
-                  {statusNotice && (
-                    <div className={successNoticeCls} role="status">
-                      {statusNotice}
-                    </div>
-                  )}
-                  {actionError && (
-                    <div className={errorBannerCls} role="alert">
-                      {actionError}
-                    </div>
-                  )}
+                  <div ref={noticeRef} className={noticeWrapCls}>
+                    {statusNotice && (
+                      <div className={successNoticeCls} role="status">
+                        {statusNotice}
+                      </div>
+                    )}
+                    {actionError && (
+                      <div className={errorBannerCls} role="alert">
+                        {actionError}
+                      </div>
+                    )}
+                  </div>
 
                   {items.length === 0 && !selectedItem ? (
                     <div className={emptySatchelCls}>
@@ -2355,6 +2408,13 @@ const emptyFilterCls = css`
   text-align: center;
   color: #64748b;
   font-size: 14px;
+`;
+
+const noticeWrapCls = css`
+  scroll-margin: 76px 0 96px;
+  &:empty {
+    display: none;
+  }
 `;
 
 const successNoticeCls = css`

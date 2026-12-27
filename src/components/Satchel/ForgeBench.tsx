@@ -54,6 +54,7 @@ import type {
   ForgeRecipe,
   ForgeStatePayload
 } from './types';
+import { useRevealOnChange } from './useRevealOnChange';
 
 const QUALITY_BADGE_MAP: Record<
   string,
@@ -92,9 +93,18 @@ const QUALITY_BADGE_MAP: Record<
 };
 
 
+// What they were making, kept while they look at an ingredient or go to buy it.
+export interface ForgeDraft {
+  recipeSlug: string;
+  word: string;
+  stamp: string;
+}
+
 export default function ForgeBench({
   forgeState,
   initialRecipeSlug,
+  draft,
+  onDraftChange,
   onForged,
   onInspectCard,
   onSelectMaterial,
@@ -109,10 +119,16 @@ export default function ForgeBench({
 }: {
   forgeState: ForgeStatePayload;
   initialRecipeSlug?: string | null;
+  draft?: ForgeDraft | null;
+  onDraftChange?: (draft: ForgeDraft) => void;
   onForged: () => Promise<void>;
   onInspectCard?: (cardId: number) => void;
   onSelectMaterial?: (itemSlug: string) => void;
-  onBuyMaterialOnAH?: (itemSlug: string, missingQty: number) => void;
+  onBuyMaterialOnAH?: (
+    itemSlug: string,
+    missingQty: number,
+    recipeSlug: string
+  ) => void;
   // The materials catalog, empty until it arrives. Its stock counts are only
   // current while `marketKnown`.
   commodityBySlug?: Record<string, AuctionHouseCommodity>;
@@ -128,19 +144,49 @@ export default function ForgeBench({
   const userId = useKeyContext((v) => v.myState.userId);
   const anvilRef = useRef<HTMLDivElement>(null);
   const refundNoticeRef = useRef<HTMLDivElement>(null);
-  // A remount (Satchel reload, load-error Retry) lands on the recipe whose
-  // craft is still unresolved, so its same-ID replay is one tap away.
+  const revealRef = useRef<HTMLDivElement>(null);
+  // A remount (Satchel reload, load-error Retry) lands on the recipe they had
+  // open, else one whose craft is still unresolved, so its same-ID replay is
+  // one tap away, else one they can make.
+  const keptDraft =
+    draft && forgeState.recipes.some((r) => r.slug === draft.recipeSlug)
+      ? draft
+      : null;
   const [selectedSlug, setSelectedSlug] = useState<string>(
     () =>
       initialRecipeSlug ||
+      keptDraft?.recipeSlug ||
       getUnresolvedForgeRecipeSlugs(userId).find((slug) =>
         forgeState.recipes.some((recipe) => recipe.slug === slug)
       ) ||
+      forgeState.recipes.find((recipe) => recipe.craftable)?.slug ||
       forgeState.recipes[0]?.slug ||
       ''
   );
-  const [chosenWord, setChosenWord] = useState<string>('');
-  const [chosenStamp, setChosenStamp] = useState<string>('');
+  // Only a recipe they chose is worth keeping, not the one shown by default.
+  const pickedRef = useRef(Boolean(initialRecipeSlug || keptDraft));
+  const [chosenWord, setChosenWord] = useState<string>(
+    () => (keptDraft?.recipeSlug === selectedSlug && keptDraft.word) || ''
+  );
+  const [chosenStamp, setChosenStamp] = useState<string>(
+    () => (keptDraft?.recipeSlug === selectedSlug && keptDraft.stamp) || ''
+  );
+  function keepDraft() {
+    pickedRef.current = true;
+    onDraftChange?.({
+      recipeSlug: selectedSlug,
+      word: chosenWord,
+      stamp: chosenStamp
+    });
+  }
+  useEffect(() => {
+    if (!pickedRef.current && !chosenWord && !chosenStamp) return;
+    onDraftChange?.({
+      recipeSlug: selectedSlug,
+      word: chosenWord,
+      stamp: chosenStamp
+    });
+  }, [onDraftChange, selectedSlug, chosenWord, chosenStamp]);
   useSyncExternalStore(
     subscribePendingGrants,
     getPendingGrantsVersion,
@@ -164,9 +210,11 @@ export default function ForgeBench({
     };
     recipeName: string;
   } | null>(null);
+  useRevealOnChange(revealRef, revealResult);
 
   useEffect(() => {
     if (initialRecipeSlug) {
+      pickedRef.current = true;
       setSelectedSlug(initialRecipeSlug);
       if (typeof window !== 'undefined' && window.innerWidth <= 860) {
         // Not past a refund notice, which is told only once.
@@ -336,6 +384,7 @@ export default function ForgeBench({
     QUALITY_BADGE_MAP[qualityKey] || QUALITY_BADGE_MAP.common;
 
   function selectRecipe(slug: string) {
+    pickedRef.current = true;
     setSelectedSlug(slug);
     setError('');
     if (typeof window !== 'undefined' && window.innerWidth <= 860) {
@@ -431,7 +480,12 @@ export default function ForgeBench({
         </div>
       )}
       {revealResult && (
-        <div className={revealBannerCls} role="status" aria-live="polite">
+        <div
+          ref={revealRef}
+          className={revealBannerCls}
+          role="status"
+          aria-live="polite"
+        >
           <div className="reveal-header">
             <span className="reveal-tag">
               <Icon icon="sparkles" /> FORGE COMPLETE
@@ -829,6 +883,7 @@ export default function ForgeBench({
                         if (craftableRecipeSlug) {
                           selectRecipe(craftableRecipeSlug);
                         } else {
+                          keepDraft();
                           onSelectMaterial?.(ing.itemSlug);
                         }
                       }}
@@ -873,9 +928,14 @@ export default function ForgeBench({
                           'slot-ah-btn',
                           market.shortage && 'quiet'
                         )}
-                        onClick={() =>
-                          onBuyMaterialOnAH?.(ing.itemSlug, ing.missing)
-                        }
+                        onClick={() => {
+                          keepDraft();
+                          onBuyMaterialOnAH?.(
+                            ing.itemSlug,
+                            ing.missing,
+                            selectedRecipe.slug
+                          );
+                        }}
                       >
                         {market.buyLabel}
                       </button>
@@ -1121,6 +1181,7 @@ const ctaSuccessCls = css`
 `;
 
 const revealBannerCls = css`
+  scroll-margin: 76px 0 96px;
   background: #ffffff;
   border: 2px solid #2563eb;
   border-radius: 14px;

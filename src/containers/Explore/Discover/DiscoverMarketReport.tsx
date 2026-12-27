@@ -7,6 +7,7 @@ import type { AICardQuality } from '~/components/Market/types';
 import { mobileMaxWidth } from '~/constants/css';
 import { qualityProps } from '~/constants/aiCardAppearance';
 import MarketCardArt, { MarketCardQuality } from './MarketCardArt';
+import { tradeTargetPath } from '../Trade/queryParams';
 import MarketCollectibleRow from './MarketCollectibleRow';
 import type {
   MarketTapeItem,
@@ -564,7 +565,7 @@ export default function DiscoverMarketReport({
               return (
                 <Link
                   key={`${row.category}-${row.targetId ?? idx}-${row.createdAt}`}
-                  to={`/trade?category=${row.category}`}
+                  to={tradeTargetPath(row)}
                   className={tapeRowClass}
                   onClick={() => handleTapeClick(row)}
                 >
