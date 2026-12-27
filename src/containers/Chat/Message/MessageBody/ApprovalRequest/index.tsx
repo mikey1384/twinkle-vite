@@ -7,7 +7,7 @@ import Loading from '~/components/Loading';
 import { useAppContext, useChatContext, useKeyContext } from '~/contexts';
 import { socket } from '~/constants/sockets/api';
 import type { SignupReason } from '~/helpers/signupReason';
-import type { NamedMember, ParentLinkRequest } from './parentFacts';
+import type { NamedMember, OtherAccounts, ParentLinkRequest } from './parentFacts';
 
 interface RequestItem {
   type: string;
@@ -17,6 +17,7 @@ interface RequestItem {
   // for Mikey only: where a grown-up stands, and who they named
   accountKind?: 'parent' | 'waiting' | 'declined' | null;
   namedMembers?: NamedMember[];
+  otherAccounts?: OtherAccounts | null;
   parentLink?: ParentLinkRequest | null;
   parentReply?: ParentReply | null;
   parentFeedback?: ParentFeedback | null;
@@ -166,6 +167,7 @@ export default function ApprovalRequest({
       username={username}
       status={(item.type !== 'parentLink' && confirmedStatus) || status}
       onSetStatus={handleConfirmedStatus}
+      onChanged={() => setUpdates((count) => count + 1)}
     />
   );
 

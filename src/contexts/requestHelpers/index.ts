@@ -913,6 +913,7 @@ registerMethods('management', [
   'approveRequesterAsStaff',
   'makeRequesterParent',
   'answerParentRequest',
+  'askParentForCard',
   'answerParentReply',
   'answerParentFeedback',
   'answerParentHagwon',

@@ -1177,6 +1177,18 @@ export default function managementRequestHelpers({
         return handleError(error);
       }
     },
+    // the parent confirms with a card before Mikey answers
+    async askParentForCard(itemId: number) {
+      try {
+        await request.put(
+          `${URL}/management/approval/parentLink/card`,
+          { itemId },
+          auth()
+        );
+      } catch (error) {
+        return handleError(error);
+      }
+    },
     // a parent's emailed reply; `answer` null takes back "not yet"
     async answerParentReply(answer: {
       itemId: number;

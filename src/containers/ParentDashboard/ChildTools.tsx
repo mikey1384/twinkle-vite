@@ -49,8 +49,8 @@ export default function ChildTools({
   return (
     <>
       {link.hasOtherParent ? <span>{t.inviteOther}</span> : null}
-      {link.needsCard && link.child ? (
-        <OpenTwinkle lang={lang} childUserId={link.child.userId} cardError={cardError} />
+      {(link.needsCard || link.cardAsked) && link.child ? (
+        <OpenTwinkle asked={Boolean(link.cardAsked)} lang={lang} childUserId={link.child.userId} cardError={cardError} />
       ) : null}
       {link.state === 'active' ? <ChildHagwon lang={lang} linkId={link.id} /> : null}
       <span className="pd-stop-row">

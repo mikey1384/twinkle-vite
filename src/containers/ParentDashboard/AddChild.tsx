@@ -4,7 +4,7 @@ import type { ParentCopy, ParentLang } from './copy';
 import ChildTools, { type KeptForChild } from './ChildTools';
 import MakeChild from './MakeChild';
 import { makeChildText } from './makeChildText';
-import { openedText } from './OpenTwinkle';
+import { checkedText, openedText } from './OpenTwinkle';
 
 export interface ParentLink {
   id: number;
@@ -13,6 +13,8 @@ export interface ParentLink {
   child: { userId: number; username: string } | null;
   // a teen this parent made: only the learning pages until the card check
   needsCard?: boolean;
+  // we asked for a card check before connecting them
+  cardAsked?: boolean;
   canSetPassword?: boolean;
   hasOtherParent?: boolean;
   canInviteParent?: boolean;
@@ -84,6 +86,7 @@ export default function AddChild({
   const loadLinks = useAppContext((v) => v.requestHelpers.loadParentLinks);
   const finishCheck = useAppContext((v) => v.requestHelpers.finishChildCheck);
   const [opened, setOpened] = useState<string[]>([]);
+  const [checked, setChecked] = useState(false);
   const [cardError, setCardError] = useState({ childUserId: 0, code: '' });
   // no answer about their card yet: they can ask again
   const [unanswered, setUnanswered] = useState<'' | 'unanswered' | 'waitAMinute'>('');
@@ -105,6 +108,10 @@ export default function AddChild({
       .then((done: any) => {
         if (!current) return;
         if (done.opened?.length) showOpened(done.opened);
+        if (done.checked?.length) {
+          setChecked(true);
+          reloadLinks();
+        }
       })
       .catch((err: any) => {
         if (!current || returned !== 'finished') return;
@@ -181,7 +188,9 @@ export default function AddChild({
                     ? t.addConnected
                     : link.state === 'child'
                       ? t.addWaitingChild
-                      : t.addWaitingUs}
+                      : link.cardAsked
+                        ? null
+                        : t.addWaitingUs}
               </span>
               {stoppingId === link.id ? (
                 <span className="pd-stop-row">
@@ -243,6 +252,11 @@ export default function AddChild({
             </button>
           </div>
         ) : null}
+        {checked ? (
+          <p className="pd-status-ok" role="status">
+            {checkedText(lang)}
+          </p>
+        ) : null}
         {opened.length ? (
           <p className="pd-status-ok" role="status">
             {openedText(lang, opened)}
@@ -295,6 +309,10 @@ export default function AddChild({
 
   function showOpened(names: string[]) {
     setOpened(names);
+    reloadLinks();
+  }
+
+  function reloadLinks() {
     loadLinks()
       .then(({ links }: any) => onLinks(links))
       .catch(() => {});
