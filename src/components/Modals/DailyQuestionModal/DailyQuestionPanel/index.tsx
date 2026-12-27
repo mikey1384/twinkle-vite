@@ -2212,7 +2212,10 @@ export default function DailyQuestionPanel({
     return (
       <ErrorBoundary componentPath="DailyQuestionPanel/GradingResult">
         <GradingResult
-          question={mode === 'free' ? topic : question}
+          // a page without a graded question shows its author's line, or none
+          question={
+            mode === 'free' || isKeywordDay || isPictureDay ? topic : question
+          }
           response={response}
           questionId={questionId}
           isKeywordDay={isKeywordDay || isPictureDay}

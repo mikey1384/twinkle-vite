@@ -268,7 +268,12 @@ function ContentEditor({
         contentType,
         editedComment: finalizeEmoji(editedComment),
         editedContent: finalizeEmoji(editedContent),
-        editedDescription: finalizeEmoji(editedDescription),
+        // words nobody touched go back exactly as they were, so changing only
+        // the topic doesn't count as rewriting them
+        editedDescription:
+          editedDescription === defaultInputState.editedDescription
+            ? description
+            : finalizeEmoji(editedDescription),
         editedSecretAnswer: finalizeEmoji(editedSecretAnswer),
         editedTitle: finalizeEmoji(editedTitle),
         editedTopic: topicChanged ? editedTopic : undefined

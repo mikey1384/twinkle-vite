@@ -1,3 +1,4 @@
+import { PAPER } from '~/components/Modals/DailyQuestionModal/paperTheme';
 import {
   embedBuildCopy,
   embedInset,
@@ -156,6 +157,18 @@ export const targetPreviewStyles = `
       font-size: 1rem;
       font-weight: 850;
       line-height: 1.1;
+      white-space: nowrap;
+    }
+    .home-feed-card__target-daily-reflection-picture-title {
+      max-width: 100%;
+      margin-bottom: 0.2rem;
+      overflow: hidden;
+      color: ${PAPER.ink};
+      font-family: ${PAPER.serif};
+      font-size: 1.5rem;
+      font-weight: 600;
+      line-height: 1.25;
+      text-overflow: ellipsis;
       white-space: nowrap;
     }
     .home-feed-card__target-daily-reflection-picture-label .style {

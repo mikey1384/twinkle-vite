@@ -633,6 +633,7 @@ export default function TargetPreview({
         ) : (
           <div className="home-feed-card__target-daily-reflection-question">
             <ReflectionLead
+              compact
               kind={reflection?.reflectionKind}
               maxLines={3}
               topic={reflection?.question}
@@ -651,13 +652,20 @@ export default function TargetPreview({
                 ) : null}
               </span>
             ) : null}
+            {reflection?.picturePath && reflection?.question ? (
+              <strong className="home-feed-card__target-daily-reflection-picture-title">
+                {reflection.question}
+              </strong>
+            ) : null}
             <RichText
               className={`home-feed-card__target-daily-reflection-answer-text ${homeFeedMarkdownPreviewClass} home-feed-card__markdown-preview--secondary`}
               contentId={Number(reflection.id || 0)}
               contentType="dailyReflection"
               isPreview
               lineHeight={1.22}
-              maxLines={reflection?.question ? 3 : 4}
+              maxLines={
+                !reflection?.question ? 4 : reflection?.picturePath ? 2 : 3
+              }
               section="description"
               theme={theme}
             >

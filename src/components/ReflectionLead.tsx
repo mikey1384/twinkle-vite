@@ -35,6 +35,7 @@ export function isReflectionHeadword(kind?: string | null, topic?: string | null
 
 export default function ReflectionLead({
   className,
+  compact,
   kind: rawKind,
   maxLines,
   topic,
@@ -42,6 +43,8 @@ export default function ReflectionLead({
   style
 }: {
   className?: string;
+  // a narrow column: the cover sits beside the name, the topic goes under both
+  compact?: boolean;
   kind?: string | null;
   // previews keep the headline to this many lines
   maxLines?: number;
@@ -52,13 +55,13 @@ export default function ReflectionLead({
   const kind = getReflectionKind(rawKind);
   const line = String(topic || '').trim();
   const stat =
-    kind === 'training' && trainingStat
+    !compact && kind === 'training' && trainingStat
       ? REFLECTION_STAT_LABELS[
           trainingStat as keyof typeof REFLECTION_STAT_LABELS
         ]
       : '';
   return (
-    <div className={cx(leadCls, !line && bareCls, className)} style={style}>
+    <div className={cx(leadCls, compact ? compactCls : !line && bareCls, className)} style={style}>
       <img
         alt=""
         decoding="async"
@@ -74,7 +77,8 @@ export default function ReflectionLead({
           <div
             className={cx(
               topicCls,
-              isReflectionHeadword(kind, line) && headwordCls,
+              'reflection-topic',
+              !compact && isReflectionHeadword(kind, line) && headwordCls,
               maxLines && clampCls
             )}
             style={maxLines ? { WebkitLineClamp: maxLines } : undefined}
@@ -109,6 +113,30 @@ const bareCls = css`
     width: 3rem;
     height: 3rem;
     border-radius: 0.6rem;
+  }
+`;
+
+const compactCls = css`
+  display: grid;
+  grid-template-columns: 2.6rem minmax(0, 1fr);
+  gap: 0.5rem 0.7rem;
+  > img {
+    width: 2.6rem;
+    height: 2.6rem;
+    border-radius: 0.5rem;
+  }
+  /* the name sits beside the cover, the topic takes the whole width */
+  > div {
+    display: contents;
+  }
+  > div > div {
+    min-width: 0;
+  }
+  .reflection-topic {
+    grid-column: 1 / -1;
+    margin-top: 0;
+    font-size: 1.5rem;
+    line-height: 1.22;
   }
 `;
 

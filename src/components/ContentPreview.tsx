@@ -94,6 +94,11 @@ export default function ContentPreview({
     typeof storedReflection?.pictureStyle === 'string'
       ? storedReflection.pictureStyle
       : pictureStyle;
+  // the author may have changed the topic or the words since this snapshot
+  const reflection =
+    typeof storedReflection?.reflectionKind === 'string'
+      ? storedReflection
+      : contentObj;
   const navigate = useNavigate();
   const { cardVars } = useThemedCardVars({ role: 'sectionPanel' });
   const filterRole = useRoleColor('filter', { fallback: 'logoBlue' });
@@ -367,17 +372,17 @@ export default function ContentPreview({
               maxWidth="48rem"
               picturePath={resolvedPicturePath}
               pictureStyle={resolvedPictureStyle}
-              topic={question}
+              topic={reflection.question}
               responseId={contentType === 'dailyReflection' ? contentId : null}
               ownerId={uploader?.id}
               viewable={!disableImageModal}
             />
           ) : (
             <ReflectionLead
-              kind={contentObj.reflectionKind}
+              kind={reflection.reflectionKind}
               maxLines={3}
-              topic={question}
-              trainingStat={contentObj.trainingStat}
+              topic={reflection.question}
+              trainingStat={reflection.trainingStat}
             />
           )}
           <RichText
@@ -390,7 +395,7 @@ export default function ContentPreview({
             subjectPreviewVariant="fullWidth"
             style={{ color: Color.black() }}
           >
-            {description || content || ''}
+            {reflection.description || description || content || ''}
           </RichText>
         </div>
       );
