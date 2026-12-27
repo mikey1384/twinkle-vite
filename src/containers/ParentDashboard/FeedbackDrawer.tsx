@@ -13,6 +13,12 @@ interface Sent {
   read: boolean;
   reply: string;
 }
+interface Loaded {
+  items: Sent[];
+  newReplies: number;
+  // an answer reaches them by email too
+  byEmail?: boolean;
+}
 
 // Where a parent tells us anything (twinkle-api services/parentFeedback.ts).
 // Mikey answers on a card in his chat, and the answer shows in the list here.
@@ -41,14 +47,16 @@ export default function FeedbackDrawer({
   const [text, setText] = useState('');
   const [sent, setSent] = useState<Sent[]>([]);
   const [unseen, setUnseen] = useState(0);
+  const [byEmail, setByEmail] = useState(false);
   const [busy, setBusy] = useState(false);
   const [thanks, setThanks] = useState(false);
   const [error, setError] = useState('');
 
   const show = useCallback(
-    (data: { items: Sent[]; newReplies: number }) => {
+    (data: Loaded) => {
       setSent(data.items);
       setUnseen(data.newReplies);
+      setByEmail(Boolean(data.byEmail));
     },
     []
   );
@@ -70,7 +78,7 @@ export default function FeedbackDrawer({
     if (!open && loaded.current) return;
     const turn = ++latest.current;
     loadFeedback({ sessionToken })
-      .then((data: { items: Sent[]; newReplies: number }) => {
+      .then((data: Loaded) => {
         if (turn !== latest.current) return;
         loaded.current = true;
         show(data);
@@ -105,7 +113,7 @@ export default function FeedbackDrawer({
       {thanks ? (
         <div className="pd-feedback-thanks" role="status">
           <b>{t.feedbackThanks}</b>
-          <p>{t.feedbackThanksBody}</p>
+          <p>{byEmail ? t.feedbackThanksEmail : t.feedbackThanksBody}</p>
           <button type="button" className="pd-btn pd-btn-soft" onClick={() => setThanks(false)}>
             {t.feedbackMore}
           </button>

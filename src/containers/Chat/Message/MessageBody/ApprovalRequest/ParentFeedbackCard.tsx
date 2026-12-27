@@ -17,6 +17,7 @@ export interface ParentFeedback {
   answer: 'reply' | 'read' | '';
   reply: string;
   seenAt: number | null;
+  byEmail?: boolean;
 }
 
 const TITLES = {
@@ -96,7 +97,10 @@ export default function ParentFeedbackCard({
                 disabled={!!submitting}
                 onChange={(event) => setReply(event.target.value)}
               />
-              <p>Your answer shows on their parent page. No email is sent.</p>
+              <p>
+                Your answer shows on their parent page
+                {feedback.byEmail ? ' and goes to them by email.' : '. They have no email with us.'}
+              </p>
             </div>
           ) : feedback.answer === 'reply' ? (
             <>
