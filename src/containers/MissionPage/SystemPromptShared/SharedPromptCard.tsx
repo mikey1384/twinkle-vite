@@ -209,8 +209,17 @@ function SharedPromptCard({
           onCloneSuccess={onCloneSuccess}
         />
         {showCommentComposer && userId ? (
-          <div><div className={commentRowClass}>
-            <div className={commentFieldClass}>
+          <div style={{ width: '100%' }}><div className={commentRowClass}>
+            <div
+              className={commentFieldClass}
+              data-polish-room={
+                writing.polished
+                  ? 'polished'
+                  : writing.canPolish || writing.pending
+                    ? 'ready'
+                    : undefined
+              }
+            >
               <Input
                 placeholder="Write a comment..."
                 value={commentText || ''}
@@ -281,14 +290,22 @@ const commentRowClass = css`
 `;
 
 // Polish sits inside the end of the field, so before there is enough text the
-// row is simply a field and Send. On phones the polished state reads "✨ Revert".
+// row is simply a field and Send. Cards can be narrow on any screen, so the
+// field's own width decides when the polished state reads just "✨ Revert".
 const commentFieldClass = css`
-  --polish-room: calc(100 * var(--px));
+  container-type: inline-size;
   position: relative;
   flex: 1;
   min-width: 0;
   > input {
+    --polish-room: 1rem;
     height: 100%;
+  }
+  &[data-polish-room] > input {
+    --polish-room: calc(100 * var(--px));
+  }
+  &[data-polish-room='polished'] > input {
+    --polish-room: calc(200 * var(--px));
   }
   && > button {
     position: absolute;
@@ -297,11 +314,8 @@ const commentFieldClass = css`
     right: 0.4rem;
     margin-block: auto;
   }
-  &:has([data-polish-action]) {
-    --polish-room: calc(200 * var(--px));
-  }
-  @media (max-width: ${mobileMaxWidth}) {
-    &:has([data-polish-action]) {
+  @container (max-width: 44rem) {
+    &[data-polish-room='polished'] > input {
       --polish-room: calc(100 * var(--px));
     }
     [data-polish-status] {

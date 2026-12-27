@@ -194,7 +194,7 @@ const composerShellClass = css`
   }
 
   @container composer (max-width: 320px) {
-    [data-input-toolbar-tools] ~ button [data-polish-label] { display: none; }
+    &[data-has-attachment='false'] [data-input-toolbar-tools] ~ button [data-polish-label] { display: none; }
 
     [data-input-toolbar-tools] [data-wand-trigger] {
       padding: 0;
@@ -244,7 +244,7 @@ const composerShellClass = css`
     }
 
     @container composer (max-width: 32rem) {
-      [data-input-toolbar-tools] ~ button [data-polish-label] { display: none; }
+      &[data-has-attachment='false'] [data-input-toolbar-tools] ~ button [data-polish-label] { display: none; }
 
       [data-input-toolbar-tools] [data-wand-trigger] {
         padding: 0;
