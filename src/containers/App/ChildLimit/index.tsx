@@ -3,6 +3,7 @@ import { css } from '@emotion/css';
 import Button from '~/components/Button';
 import TwinkleLogo from '~/containers/App/Header/TwinkleLogo';
 import { mobileMaxWidth } from '~/constants/css';
+import HelpChat from './HelpChat';
 import type { ChildLimitNow } from './useChildLimit';
 
 const at = (seconds: number) =>
@@ -32,11 +33,9 @@ export function ChildLimitNote({ now }: { now: ChildLimitNow }) {
 // The whole site once time is up.
 export default function ChildLimitPage({
   now,
-  help,
   onLogout
 }: {
   now: ChildLimitNow;
-  help?: React.ReactNode;
   onLogout: () => void;
 }) {
   const { reason, opensAt } = now.state;
@@ -50,7 +49,7 @@ export default function ChildLimitPage({
         <p className="who">
           {now.decides ? `You agreed to this time with ${whose(now)}.` : `This time was set by ${whose(now)}. If it doesn’t feel right, talk with them about it.`}
         </p>
-        {help}
+        <HelpChat />
         <div>
           <Button variant="ghost" onClick={onLogout}>Log out</Button>
         </div>

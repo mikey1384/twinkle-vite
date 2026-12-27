@@ -1445,6 +1445,8 @@ registerMethods('user', [
   'loadMyLimits',
   'countMyTime',
   'answerMyLimit',
+  'loadMyHelpers',
+  'writeToHelper',
   'makeParentCode',
   'setChildPassword',
   'makeOtherParentCode',
