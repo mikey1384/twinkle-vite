@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { XP_FRAMES } from '../src/components/Avatar/frames';
-import { FRAME_ART } from '../src/components/Avatar/frameArt';
+import { cardGlowStyle, FRAME_ART } from '../src/components/Avatar/frameArt';
 
 // Width and height from a WebP that carries transparency (its VP8X header).
 function readPicture(name: string) {
@@ -75,4 +75,16 @@ test('a frame stays clear of the name beside the picture', () => {
     assert.ok(small.left + small.width <= 115, `${key} is too wide when small`);
     assert.ok(pixelSmall.left + pixelSmall.width <= 115, `${key} pixel small`);
   }
+});
+
+test('only the Platinum frame lights up its owner’s profile card', () => {
+  for (const key of [...XP_KEYS, ...AI_KEYS]) {
+    assert.equal(Boolean(cardGlowStyle(key)), key === 'platinum', key);
+  }
+  const lit = cardGlowStyle('platinum');
+  assert.equal(lit?.boxSizing, 'content-box');
+  assert.ok(String(lit?.background).includes(FRAME_ART.platinum.card!.metal));
+  assert.ok(String(lit?.boxShadow).includes(FRAME_ART.platinum.card!.halo));
+  assert.equal(cardGlowStyle(null), null);
+  assert.equal(cardGlowStyle(undefined), null);
 });

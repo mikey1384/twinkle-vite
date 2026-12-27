@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react';
 import type { AiFrameKey, FrameKey } from './frames';
 
 // Painted frames go around photos, pixel ones around pixel avatars, unless the
@@ -21,9 +22,16 @@ interface Drawings {
   full: Placement;
   small: Placement;
 }
+// The lit metal rim a frame can add around its owner's profile card.
+interface CardGlow {
+  metal: string;
+  edge: string;
+  halo: string;
+}
 interface Colors {
   ring: string;
   edge: string;
+  card?: CardGlow;
 }
 export const FRAME_ART: Record<
   FrameKey,
@@ -117,9 +125,17 @@ export const FRAME_ART: Record<
   platinum: {
     ring: '#d5dce1',
     edge: '#68747e',
+    // Polished platinum lit by its diamonds. The metal is neutral: only the halo
+    // carries a color.
+    card: {
+      metal:
+        'conic-gradient(from 300deg, #fdfcfa, #c9c6c1 8%, #8b8781 15%, #e9e6e1 22%, #fff 27%, #b9b5af 36%, #7d7974 44%, #d8d5d0 52%, #fdfcfa 58%, #a9a59f 68%, #8b8781 74%, #efece8 84%, #fdfcfa)',
+      edge: '#77736d',
+      halo: 'rgba(166, 182, 190, 0.85)'
+    },
     painted: {
-      full: { width: 144.9, height: 150.7, left: -16.6, top: -29.4 },
-      small: { width: 117.6, height: 122.0, left: -4.7, top: -15.8 }
+      full: { width: 145.2, height: 150.8, left: -16.7, top: -29.5 },
+      small: { width: 117.5, height: 121.9, left: -4.6, top: -15.8 }
     },
     pixel: {
       full: { width: 144.6, height: 155.9, left: -16.0, top: -29.8 },
@@ -151,6 +167,23 @@ export const FRAME_ART: Record<
     }
   }
 };
+
+// The profile card's rim and glow. A band of white light between the two keeps
+// a pale halo from looking like an ordinary shadow on a white page.
+export function cardGlowStyle(
+  frame?: FrameKey | AiFrameKey | null
+): CSSProperties | null {
+  const card = frame && FRAME_ART[frame]?.card;
+  if (!card) return null;
+  return {
+    // The rim goes outside the content, so nothing in the card reflows when the
+    // owner's look arrives after the card has opened.
+    boxSizing: 'content-box',
+    border: '3px solid transparent',
+    background: `linear-gradient(#fff, #fff) padding-box, ${card.metal} border-box`,
+    boxShadow: `0 0 0 1px ${card.edge}, 0 0 6px 5px #fff, 0 0 22px 10px ${card.halo}`
+  };
+}
 
 // Painted files come 320 and 640 wide, and the small drawing 176 and 400; a pixel
 // one is a single tiny file.

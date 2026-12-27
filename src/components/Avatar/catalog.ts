@@ -15,7 +15,7 @@ export const AVATAR_UNLOCKS: ReadonlyArray<{
   { theme: 'darkBlue', xp: 500_000, unlocks: 'Blazer' },
   { theme: 'vantaBlack', xp: 1_000_000, unlocks: 'Picture backgrounds' },
   { theme: 'gold', xp: 10_000_000, unlocks: 'Gold trim on any outfit' },
-  { theme: 'platinum', xp: 100_000_000, unlocks: 'Violet glow on your profile card' }
+  { theme: 'platinum', xp: 100_000_000, unlocks: 'Platinum glow on your profile card' }
 ];
 
 const XP: Record<string, number> = Object.fromEntries(

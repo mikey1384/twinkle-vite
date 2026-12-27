@@ -18,6 +18,7 @@ import useOpenDirectMessage from '~/helpers/hooks/useOpenDirectMessage';
 import { saveScrollAnchorForElement } from '~/helpers/hooks/useScrollAnchorRestoration';
 import { borderRadius, Color, mobileMaxWidth } from '~/constants/css';
 import { css } from '@emotion/css';
+import { cardGlowStyle } from '~/components/Avatar/frameArt';
 import { useLook } from '~/components/Avatar/looks';
 import RankBadge from '~/components/RankBadge';
 import PlatinumSurface from '~/components/PlatinumSurface';
@@ -315,11 +316,9 @@ export default function UserPopup({
         maxWidth: '50vw',
         borderRadius: '10px',
         overflow: 'hidden',
-        // The platinum frame's own reward: a violet glow around the card.
-        boxShadow:
-          look?.frame === 'platinum'
-            ? '0 0 0 2px #9a7be0, 0 0 24px 4px rgba(139,104,220,0.55)'
-            : '0 2px 10px rgba(0,0,0,0.1)',
+        boxShadow: '0 2px 10px rgba(0,0,0,0.1)',
+        // The platinum frame's own reward: a lit platinum rim around the card.
+        ...cardGlowStyle(look?.frame),
         opacity: usernameHistoryShown || titleModalShown ? 0 : 1,
         pointerEvents:
           usernameHistoryShown || titleModalShown ? 'none' : undefined
