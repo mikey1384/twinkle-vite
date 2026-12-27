@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { css } from '@emotion/css';
 import Button from '~/components/Button';
-import type { ChildLimitNow } from '~/containers/App/ChildLimit/useChildLimit';
+import { childLimitChanged, type ChildLimitNow } from '~/containers/App/ChildLimit/useChildLimit';
 import { clockText, lengthText } from '~/containers/ParentDashboard/limitCopy';
 import { useAppContext } from '~/contexts';
 
@@ -70,6 +70,7 @@ export default function MyLimits() {
     setError('');
     try {
       setNow(await answer({ linkId, yes, limit }));
+      childLimitChanged();
     } catch (err: any) {
       setError(err?.message || 'Something went wrong. Please try again.');
       if (err?.code === 'limit_changed') await load().then(setNow, () => {});

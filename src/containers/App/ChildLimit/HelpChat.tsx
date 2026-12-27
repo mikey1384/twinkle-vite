@@ -31,14 +31,20 @@ export default function HelpChat() {
   const openId = useRef(0);
 
   useEffect(() => {
+    let timer = 0;
     let current = true;
-    load(0)
-      .then((data: { helpers: Helper[] }) => {
-        if (current) setHelpers(data.helpers);
-      })
-      .catch(() => {});
+    const ask = () =>
+      load(0)
+        .then((data: { helpers: Helper[] }) => {
+          if (current) setHelpers(data.helpers);
+        })
+        .catch(() => {
+          if (current) timer = window.setTimeout(ask, CHECK_EACH);
+        });
+    ask();
     return () => {
       current = false;
+      window.clearTimeout(timer);
     };
   }, [load]);
 
@@ -127,10 +133,10 @@ export default function HelpChat() {
     setError('');
     try {
       await send({ with: userId, text: text.trim() });
-      setText('');
+      if (openId.current === userId) setText('');
       await refresh(userId).catch(() => {});
     } catch (err: any) {
-      setError(err?.message || 'Something went wrong. Please try again.');
+      if (openId.current === userId) setError(err?.message || 'Something went wrong. Please try again.');
     } finally {
       setBusy(false);
     }

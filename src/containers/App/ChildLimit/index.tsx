@@ -4,10 +4,7 @@ import Button from '~/components/Button';
 import TwinkleLogo from '~/containers/App/Header/TwinkleLogo';
 import { mobileMaxWidth } from '~/constants/css';
 import HelpChat from './HelpChat';
-import type { ChildLimitNow } from './useChildLimit';
-
-const at = (seconds: number) =>
-  new Date(seconds * 1000).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+import { limitTime as at, type ChildLimitNow } from './useChildLimit';
 
 const whose = (now: ChildLimitNow) => {
   const names = now.limits.filter((item) => item.on).map((item) => item.parentName);
@@ -45,7 +42,7 @@ export default function ChildLimitPage({
       <section>
         <TwinkleLogo alwaysVisible linkHome={false} style={{ width: 'auto', height: 'auto' }} />
         <h1>{bedtime ? 'Good night! See you in the morning' : 'That’s all for today. See you tomorrow!'}</h1>
-        <p>Everything you did is saved.{opensAt ? ` Twinkle opens again at ${bedtime ? at(opensAt) : 'midnight'}.` : ''}</p>
+        <p>Everything you did is saved.{opensAt ? ` Twinkle opens again at ${at(opensAt)}.` : ''}</p>
         <p className="who">
           {now.decides ? `You agreed to this time with ${whose(now)}.` : `This time was set by ${whose(now)}. If it doesn’t feel right, talk with them about it.`}
         </p>

@@ -684,7 +684,7 @@ async function start() {
             onRuntimeObservation={telemetry.recordRuntimeObservation}
           />
         ) : null}
-        {accountKind === 'member' && userId ? (
+        {(accountKind === 'member' || accountKind === 'linked') && userId ? (
           <LiteChildLimit
             key={userId}
             frame={frame!}

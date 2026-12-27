@@ -74,7 +74,7 @@ import MinecraftVouchLink from './MinecraftVouchLink';
 import { stripClientUpdateReloadParam } from '~/helpers/clientUpdate';
 import { css } from '@emotion/css';
 import { Global } from '@emotion/react';
-import { socket } from '~/constants/sockets/api';
+import { pauseSocket, socket } from '~/constants/sockets/api';
 import { emitLatestState } from '~/helpers/socketStateEmit';
 import { relayChatMessage } from '~/helpers/chatMessageSend';
 import { addEvent, removeEvent } from '~/helpers/listenerHelpers';
@@ -1434,15 +1434,13 @@ export default function App() {
   }, [limitedAccountKind]);
 
   // closed for the day: no live connection; open again: a fresh page
-  const wasStoppedRef = useRef(false);
+  const stoppedMemberRef = useRef<number | null>(null);
   useEffect(() => {
-    if (childStopped) {
-      wasStoppedRef.current = true;
-      socket.disconnect();
-    } else if (wasStoppedRef.current && childLimit) {
-      window.location.reload();
-    }
-  }, [childStopped, childLimit]);
+    pauseSocket(childStopped);
+    if (childStopped) stoppedMemberRef.current = memberId || null;
+    else if (memberId !== stoppedMemberRef.current) stoppedMemberRef.current = null;
+    else if (memberId && childLimit) window.location.reload();
+  }, [childStopped, childLimit, memberId]);
 
   // let in as a member, or logged out: the parent page is not theirs any more
   const prevLimitedKindRef = useRef(limitedAccountKind);
@@ -1839,7 +1837,6 @@ export default function App() {
             now={childLimit}
             onLogout={() => {
               void recordLogout(requestAuth());
-              wasStoppedRef.current = false;
               onForgetMe();
             }}
           />

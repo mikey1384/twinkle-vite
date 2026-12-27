@@ -16,6 +16,13 @@ function hasLimitedAccount() {
   return !!getStoredItem('limitedAccountKind');
 }
 
+// A child whose time is up has no live connection either (App/ChildLimit).
+let paused = false;
+export function pauseSocket(on: boolean) {
+  paused = on;
+  if (on) socket.disconnect();
+}
+
 function buildSocketAuthPayload() {
   const token = getStoredItem('token');
   const userId = Number(getStoredItem('userId') || 0);
@@ -81,7 +88,7 @@ socket.io.on('close', socketKeepalive.disconnected);
 socket.io.on('ping', socketKeepalive.ping);
 
 // No caller can repeat a namespace CONNECT that is already on its way.
-guardSocketConnect(socket, { blocked: hasLimitedAccount });
+guardSocketConnect(socket, { blocked: () => paused || hasLimitedAccount() });
 if (typeof document !== 'undefined') {
   socketKeepalive.visibilityChanged(document.visibilityState === 'visible');
   document.addEventListener('visibilitychange', () => {

@@ -132,10 +132,10 @@ export default function ChildLimits({ t, lang, linkId }: { t: ParentCopy; lang: 
       {data.mine && data.teenDecides ? <p className="pd-limit-teen">{c.answers[data.mine.answer || 'waiting']}</p> : null}
       {data.others.map((other, i) => (
         <p key={i} className="pd-limit-other">
-          {c.other}: {[
+          {other.on ? c.other : c.otherAsked}: {[
             other.dailyMinutes !== null && c.perDay(lengthText(other.dailyMinutes, lang)),
             other.bedtimeStart !== null && other.bedtimeEnd !== null && c.asleep(clockText(other.bedtimeStart, lang), clockText(other.bedtimeEnd, lang))
-          ].filter(Boolean).join(', ')}. {c.stricter}
+          ].filter(Boolean).join(', ')}. {other.on ? c.stricter : c.otherOff}
         </p>
       ))}
       <p className="pd-card-note">{c.how}</p>

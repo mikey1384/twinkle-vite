@@ -1,7 +1,8 @@
 // A parent's time limit on an app's own address: the same minute-by-minute
 // count and the same note and end as twin-kle.com (containers/App/ChildLimit).
 import React, { useEffect, useRef } from 'react';
-import { useChildLimit } from '~/containers/App/ChildLimit/useChildLimit';
+import { pauseSocket } from '~/constants/sockets/api';
+import { limitTime, useChildLimit } from '~/containers/App/ChildLimit/useChildLimit';
 import type { LiteHostLang, LiteHostText } from '../text';
 
 export default function LiteChildLimit({
@@ -27,16 +28,24 @@ export default function LiteChildLimit({
   useEffect(() => {
     if (stopped && !closed.current) {
       closed.current = true;
+      pauseSocket(true);
       frame.src = 'about:blank';
     } else if (phase && !stopped && closed.current) {
       window.location.reload();
     }
   }, [frame, phase, stopped]);
 
+  // signed out, or someone else signed in: the blank frame isn't theirs
+  useEffect(
+    () => () => {
+      if (closed.current) window.location.reload();
+    },
+    []
+  );
+
   if (!now || phase === 'open') return null;
   const { reason, closesAt, opensAt } = now.state;
-  const at = (seconds: number) =>
-    new Date(seconds * 1000).toLocaleTimeString(lang === 'ko' ? 'ko-KR' : 'en-US', { hour: 'numeric', minute: '2-digit' });
+  const at = (seconds: number) => limitTime(seconds, lang);
   if (!stopped) {
     if (!closesAt) return null;
     return (
@@ -50,7 +59,7 @@ export default function LiteChildLimit({
     <div className="lh-limit" role="dialog" aria-modal="true" aria-labelledby="lh-limit-title">
       <div>
         <h2 id="lh-limit-title">{bedtime ? t.limitNight : t.limitDone}</h2>
-        <p>{opensAt ? t.limitOpens(bedtime ? at(opensAt) : '') : null}</p>
+        <p>{opensAt ? t.limitOpens(at(opensAt)) : null}</p>
         <a href={siteOrigin}>{t.limitTalk}</a>
       </div>
     </div>

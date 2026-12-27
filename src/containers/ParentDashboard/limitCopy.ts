@@ -39,6 +39,8 @@ export const LIMIT_COPY = {
     asleep: (from: string, until: string) => `${from}부터 ${until}까지 잠자는 시간`,
     other: '다른 보호자가 정한 시간',
     stricter: '둘 중 더 엄격한 쪽이 적용됩니다.',
+    otherAsked: '다른 보호자가 제안한 시간',
+    otherOff: '자녀가 동의하지 않아 지금은 적용되지 않습니다.',
     teen: '만 14세 이상은 자녀가 직접 결정합니다. 보호자께서 제안하시면 자녀에게 전달됩니다.',
     answers: {
       waiting: '자녀의 답을 기다리고 있습니다.',
@@ -70,6 +72,8 @@ export const LIMIT_COPY = {
     asleep: (from: string, until: string) => `bedtime from ${from} to ${until}`,
     other: 'Set by the other parent',
     stricter: 'The stricter one counts.',
+    otherAsked: 'Suggested by the other parent',
+    otherOff: 'It is not on, because your child has not said yes.',
     teen: 'From 14, your child decides. We pass on what you suggest.',
     answers: {
       waiting: 'Waiting for your child’s answer.',

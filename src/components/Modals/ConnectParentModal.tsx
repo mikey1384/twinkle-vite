@@ -1,9 +1,10 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { css } from '@emotion/css';
 import Button from '~/components/Button';
 import Loading from '~/components/Loading';
 import Modal from '~/components/Modal';
 import { useAppContext } from '~/contexts';
+import { childLimitChanged } from '~/containers/App/ChildLimit/useChildLimit';
 import MyLimits from './MyLimits';
 
 const CODE_MS = 30 * 60 * 1000;
@@ -60,6 +61,16 @@ export default function ConnectParentModal({ onHide }: { onHide: () => void }) {
 
   const asking = links?.filter((link) => link.state === 'child') || [];
   const others = links?.filter((link) => link.state !== 'child') || [];
+  // which parents are connected now
+  const connected = others.filter((link) => link.state === 'active').map((link) => link.id).join();
+
+  // the page's own clock starts, or stops, with them
+  const before = useRef<string | null>(null);
+  useEffect(() => {
+    if (!links) return;
+    if (before.current !== null && before.current !== connected) childLimitChanged();
+    before.current = connected;
+  }, [links, connected]);
 
   return (
     <Modal isOpen onClose={onHide} title="Connect a parent" size="sm">
@@ -154,7 +165,7 @@ export default function ConnectParentModal({ onHide }: { onHide: () => void }) {
             ))}
           </ul>
         )}
-        {links?.some((link) => link.state === 'active') ? <MyLimits /> : null}
+        {connected ? <MyLimits key={connected} /> : null}
         {links && !asking.length && (
           <section>
             {code ? (

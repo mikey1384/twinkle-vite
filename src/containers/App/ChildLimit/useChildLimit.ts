@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useAppContext } from '~/contexts';
 
 export interface ChildLimitNow {
@@ -21,6 +21,19 @@ export interface ChildLimitNow {
 }
 
 const EACH = 60_000;
+const CHANGED = 'child-limit-changed';
+
+/** A parent was connected, or a teen said yes or no: look again now. */
+export function childLimitChanged() {
+  window.dispatchEvent(new Event(CHANGED));
+}
+
+/** When Twinkle closes or opens, on this device's clock. */
+export function limitTime(seconds: number, lang: 'en' | 'ko' = 'en') {
+  const time = new Date(seconds * 1000);
+  if (!time.getHours() && !time.getMinutes()) return lang === 'ko' ? '자정' : 'midnight';
+  return time.toLocaleTimeString(lang === 'ko' ? 'ko-KR' : 'en-US', { hour: 'numeric', minute: '2-digit' });
+}
 
 // A child with a parent here tells the server each minute that this page is
 // being looked at, and hears how long is left (server: services/childLimits.ts).
@@ -30,35 +43,42 @@ export function useChildLimit(userId: number | null) {
   const [now, setNow] = useState<ChildLimitNow | null>(null);
   const turn = useRef(0);
 
-  const check = useCallback(async () => {
-    const mine = ++turn.current;
-    try {
-      const next = await count();
-      if (mine === turn.current) setNow(next);
-    } catch {
-      // the next minute asks again
-    }
-  }, [count]);
-
   useEffect(() => {
     turn.current++;
     setNow(null);
-    if (userId) void check();
-  }, [userId, check]);
-
-  const connected = Boolean(userId && now?.connected);
-  useEffect(() => {
-    if (!connected) return;
-    const look = () => {
-      if (!document.hidden) void check();
+    if (!userId) return;
+    // a question that failed is asked again, whoever this is
+    let asking = true;
+    const look = async () => {
+      if (document.hidden) return;
+      const mine = ++turn.current;
+      try {
+        const next: ChildLimitNow = await count();
+        if (mine !== turn.current) return;
+        asking = next.connected;
+        setNow(next);
+      } catch {
+        // the next minute asks again
+      }
     };
-    const timer = window.setInterval(look, EACH);
-    document.addEventListener('visibilitychange', look);
+    const again = () => {
+      if (asking) void look();
+    };
+    const changed = () => {
+      asking = true;
+      void look();
+    };
+    void look();
+    const timer = window.setInterval(again, EACH);
+    document.addEventListener('visibilitychange', again);
+    window.addEventListener(CHANGED, changed);
     return () => {
+      turn.current++;
       window.clearInterval(timer);
-      document.removeEventListener('visibilitychange', look);
+      document.removeEventListener('visibilitychange', again);
+      window.removeEventListener(CHANGED, changed);
     };
-  }, [connected, check]);
+  }, [userId, count]);
 
   return userId ? now : null;
 }
