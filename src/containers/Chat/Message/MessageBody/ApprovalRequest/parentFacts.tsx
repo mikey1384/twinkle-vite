@@ -133,7 +133,7 @@ export function otherAccountFacts(
           ))}
           {more || partial ? (
             <div style={{ fontWeight: 400 }}>
-              {more ? `and ${more} more` : 'There may be more we couldn’t check'}
+              {[more && `and ${more} more`, partial && 'There may be more we couldn’t check'].filter(Boolean).join('. ')}
             </div>
           ) : null}
         </>

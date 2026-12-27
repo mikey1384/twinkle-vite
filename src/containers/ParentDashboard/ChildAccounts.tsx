@@ -108,13 +108,15 @@ export default function ChildAccounts({ lang, linkId }: { lang: ParentLang; link
             </p>
           ) : null}
         </form>
-      ) : (
+      ) : now.canAsk ? (
         <>
           <p>{text.ask}</p>
           <button type="button" className="pd-make-change" onClick={() => setOpen(true)}>
             {text.open}
           </button>
         </>
+      ) : (
+        <p className="pd-card-note">{text.too_many}</p>
       )}
     </div>
   );

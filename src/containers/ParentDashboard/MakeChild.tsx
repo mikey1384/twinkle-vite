@@ -82,6 +82,7 @@ export default function MakeChild({
   onReturnSeen,
   onCancel,
   onOpened,
+  onChecked,
   onMade
 }: {
   t: ParentCopy;
@@ -93,6 +94,8 @@ export default function MakeChild({
   onCancel: () => void;
   // the check was for a teen who has an account already
   onOpened: (usernames: string[]) => void;
+  // the check was one we asked for before connecting them
+  onChecked: () => void;
   onMade: (child: MadeChild, links: ParentLink[]) => void;
 }) {
   const helpers = useAppContext((v) => v.requestHelpers);
@@ -137,7 +140,7 @@ export default function MakeChild({
     if (returned) sectionRef.current?.scrollIntoView({ block: 'start' });
     helpers
       .finishChildCheck({ returned })
-      .then(({ approval, opened }: any) => {
+      .then(({ approval, opened, checked }: any) => {
         if (!current) return;
         if (opened?.length) {
           keepDraft(null);
@@ -145,7 +148,10 @@ export default function MakeChild({
           onOpened(opened);
           return;
         }
-        if (!approval) return;
+        if (!approval) {
+          if (checked?.length) onChecked();
+          return;
+        }
         setFirstname('');
         setYear('');
         setMonth('');

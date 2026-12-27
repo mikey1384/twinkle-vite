@@ -108,10 +108,7 @@ export default function AddChild({
       .then((done: any) => {
         if (!current) return;
         if (done.opened?.length) showOpened(done.opened);
-        if (done.checked?.length) {
-          setChecked(true);
-          reloadLinks();
-        }
+        if (done.checked?.length) showChecked();
       })
       .catch((err: any) => {
         if (!current || returned !== 'finished') return;
@@ -297,6 +294,7 @@ export default function AddChild({
             onMaking(false);
             showOpened(names);
           }}
+          onChecked={showChecked}
           onMade={(child, next) => {
             onMaking(false);
             onMade(child);
@@ -309,6 +307,11 @@ export default function AddChild({
 
   function showOpened(names: string[]) {
     setOpened(names);
+    reloadLinks();
+  }
+
+  function showChecked() {
+    setChecked(true);
     reloadLinks();
   }
 

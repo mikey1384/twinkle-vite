@@ -86,6 +86,7 @@ export default function Card({
     'approve' | 'staff' | 'parent' | 'card' | 'reject' | 'undo' | null
   >(null);
   const [failed, setFailed] = useState(false);
+  const [askedCard, setAskedCard] = useState(false);
   const approveRequest = useAppContext((v) => v.requestHelpers.approveRequest);
   const revertApproval = useAppContext((v) => v.requestHelpers.revertApproval);
   const makeRequesterParent = useAppContext(
@@ -119,6 +120,7 @@ export default function Card({
     !!parentLink?.cardCheck &&
     !parentLink.cardCheck.passedAt &&
     !parentLink.cardCheck.asked &&
+    !askedCard &&
     !parentLink.stoppedByChild;
   const isNowParent = status === 'settled' && accountKind === 'parent';
   const note = canDecide && status === 'pending' ? getNote() : '';
@@ -296,6 +298,7 @@ export default function Card({
 
   async function handleDecide(isApproved: boolean) {
     setSubmitting(isApproved ? 'approve' : 'reject');
+    setFailed(false);
     try {
       applyStatus(
         type === 'parentLink'
@@ -341,6 +344,7 @@ export default function Card({
     setFailed(false);
     try {
       await askParentForCard(requestId);
+      setAskedCard(true);
       onChanged();
     } catch (error) {
       console.error('Could not ask for a card check:', error);
@@ -353,6 +357,8 @@ export default function Card({
   async function handleUndo() {
     setSubmitting('undo');
     setUndoError('');
+    // taken back, he can ask again
+    setAskedCard(false);
     try {
       applyStatus(
         type === 'parentLink'
