@@ -40,12 +40,13 @@ export function limitTime(seconds: number, lang: 'en' | 'ko' = 'en') {
 // Everyone else asks once.
 export function useChildLimit(userId: number | null) {
   const count = useAppContext((v) => v.requestHelpers.countMyTime);
-  const [now, setNow] = useState<ChildLimitNow | null>(null);
+  // whose it is comes with it: never shown to the next member who signs in
+  const [state, setState] = useState<{ userId: number; now: ChildLimitNow } | null>(null);
   const turn = useRef(0);
 
   useEffect(() => {
     turn.current++;
-    setNow(null);
+    setState(null);
     if (!userId) return;
     // a question that failed is asked again, whoever this is
     let asking = true;
@@ -56,7 +57,7 @@ export function useChildLimit(userId: number | null) {
         const next: ChildLimitNow = await count();
         if (mine !== turn.current) return;
         asking = next.connected;
-        setNow(next);
+        setState({ userId, now: next });
       } catch {
         // the next minute asks again
       }
@@ -80,5 +81,5 @@ export function useChildLimit(userId: number | null) {
     };
   }, [userId, count]);
 
-  return userId ? now : null;
+  return userId && state?.userId === userId ? state.now : null;
 }

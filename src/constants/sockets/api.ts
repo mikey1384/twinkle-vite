@@ -19,8 +19,11 @@ function hasLimitedAccount() {
 // A child whose time is up has no live connection either (App/ChildLimit).
 let paused = false;
 export function pauseSocket(on: boolean) {
+  const was = paused;
   paused = on;
   if (on) socket.disconnect();
+  // whoever is here now may have been turned away a moment ago
+  else if (was) socket.connect();
 }
 
 function buildSocketAuthPayload() {
