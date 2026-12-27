@@ -1437,9 +1437,25 @@ export default function App() {
   const stoppedMemberRef = useRef<number | null>(null);
   useEffect(() => {
     pauseSocket(childStopped);
-    if (childStopped) stoppedMemberRef.current = memberId || null;
-    else if (memberId !== stoppedMemberRef.current) stoppedMemberRef.current = null;
-    else if (memberId && childLimit) window.location.reload();
+    if (childStopped) {
+      stoppedMemberRef.current = memberId || null;
+    } else if (stoppedMemberRef.current && memberId !== stoppedMemberRef.current) {
+      stoppedMemberRef.current = null;
+      // the next member's connection may have been turned away a moment ago
+      if (
+        memberId &&
+        !sessionInterruption &&
+        readAuthToken().token &&
+        !hasExplicitAuthLogoutMarker() &&
+        !hasRejectedAuthSessionMarker() &&
+        !browserReportsOffline() &&
+        !isLuminePreviewCaptureContext(window.location, readAuthToken().token)
+      ) {
+        socket.connect();
+      }
+    } else if (memberId && childLimit && stoppedMemberRef.current) {
+      window.location.reload();
+    }
   }, [childStopped, childLimit, memberId]);
 
   // let in as a member, or logged out: the parent page is not theirs any more

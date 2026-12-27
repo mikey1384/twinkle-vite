@@ -686,7 +686,8 @@ async function start() {
         ) : null}
         {userId ? (
           <LiteChildLimit
-            key={userId}
+            // linking a Twinkle account brings its limits: ask again
+            key={`${userId}-${accountKind}`}
             frame={frame!}
             lang={liteHostLang()}
             siteOrigin={config!.siteOrigin}
