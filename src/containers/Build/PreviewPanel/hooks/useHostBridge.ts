@@ -6619,8 +6619,12 @@ export function useHostBridge({
           // Twinkle.sharedDb.reportEntry: opens the website's report window and answers at once. Only the
           // member's own press on Send there files the report, and the app is
           // never told whether one was sent.
-          case 'chat:report-message': {
-            const target = parseAppChatReportTarget(payload);
+          case 'chat:report-message':
+          case 'shared-db:report-entry': {
+            const target = parseAppChatReportTarget(
+              payload,
+              type === 'shared-db:report-entry'
+            );
             // Only from the member's own tap, never during a capture or while
             // an AI helper drives the app, and never over another window.
             if (

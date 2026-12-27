@@ -35,20 +35,25 @@ export interface AppChatReportRequest {
   }) => Promise<any>;
 }
 
-export function parseAppChatReportTarget(payload: any): AppChatReportTarget {
-  if (payload?.source === 'entry') {
-    const entryId = Number(payload.entryId);
+// Entries have their own bridge message ('shared-db:report-entry'), so a tab
+// from before it existed answers "reload this page" like for any new call.
+export function parseAppChatReportTarget(
+  payload: any,
+  isEntry = false
+): AppChatReportTarget {
+  if (isEntry) {
+    const entryId = Number(payload?.entryId);
     if (!Number.isSafeInteger(entryId) || entryId <= 0) {
       throw new Error('Choose a post to report');
     }
     return {
       source: 'entry',
       entryId,
-      kind: ENTRY_KINDS.find((kind) => kind === payload.kind) || 'post',
-      titleField: shortText(payload.titleField),
-      textField: shortText(payload.textField),
-      imageField: shortText(payload.imageField),
-      path: shortText(payload.path)
+      kind: ENTRY_KINDS.find((kind) => kind === payload?.kind) || 'post',
+      titleField: shortText(payload?.titleField),
+      textField: shortText(payload?.textField),
+      imageField: shortText(payload?.imageField),
+      path: shortText(payload?.path)
     };
   }
   if (payload?.source === 'minecraft') {
