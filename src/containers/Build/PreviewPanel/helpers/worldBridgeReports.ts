@@ -15,8 +15,8 @@ export interface WorldBridgeReport {
 // its own used up the member's socket allowance (30 events a second, shared
 // with chat) and the server disconnected them. The same failure now leaves as
 // one report with a count, a few at a time, and only while connected: reports
-// made offline would otherwise all leave together on reconnect.
-const FIRST_WAIT_MS = 1_000;
+// made offline would otherwise all leave together on reconnect. The first
+// failure leaves at once, in case the member closes the broken game.
 const BATCH_EVERY_MS = 10_000;
 const MAX_PER_BATCH = 5;
 const MAX_KINDS_WAITING = 20;
@@ -25,6 +25,7 @@ const MAX_PER_PAGE = 200;
 export function createWorldBridgeReporter({
   emit,
   isConnected,
+  onceConnected,
   now = () => Date.now(),
   schedule = (callback: () => void, ms: number) => {
     setTimeout(callback, ms);
@@ -32,66 +33,75 @@ export function createWorldBridgeReporter({
 }: {
   emit: (report: WorldBridgeReport & { repeatCount: number }) => void;
   isConnected: () => boolean;
+  onceConnected: (callback: () => void) => void;
   now?: () => number;
   schedule?: (callback: () => void, ms: number) => void;
 }) {
   const waiting = new Map<string, WorldBridgeReport & { repeatCount: number }>();
   let sentCount = 0;
   let lastBatchAt = -Infinity;
-  let timerSet = false;
+  let wakeSet = false;
 
-  function scheduleBatch() {
-    if (timerSet || !waiting.size) return;
-    timerSet = true;
-    schedule(
-      () => {
-        timerSet = false;
-        sendBatch();
-      },
-      Math.max(FIRST_WAIT_MS, lastBatchAt + BATCH_EVERY_MS - now())
-    );
+  function wake() {
+    wakeSet = false;
+    sendWhenAllowed();
   }
 
-  function sendBatch() {
+  // At most one timer or one connection listener waits at a time, and neither
+  // while there is nothing to send.
+  function sendWhenAllowed() {
+    if (wakeSet || !waiting.size) return;
+    if (!isConnected()) {
+      wakeSet = true;
+      onceConnected(wake);
+      return;
+    }
+    const waitMs = lastBatchAt + BATCH_EVERY_MS - now();
+    if (waitMs > 0) {
+      wakeSet = true;
+      schedule(wake, waitMs);
+      return;
+    }
     lastBatchAt = now();
-    if (isConnected()) {
-      for (const [key, report] of [...waiting].slice(0, MAX_PER_BATCH)) {
-        waiting.delete(key);
-        if (sentCount >= MAX_PER_PAGE) continue;
-        sentCount += 1;
-        try {
-          emit(report);
-        } catch {
-          // A failure report must never affect the preview bridge.
-        }
+    for (const [key, report] of [...waiting].slice(0, MAX_PER_BATCH)) {
+      waiting.delete(key);
+      sentCount += 1;
+      emit(report);
+      if (sentCount >= MAX_PER_PAGE) {
+        waiting.clear();
+        return;
       }
     }
-    scheduleBatch();
+    sendWhenAllowed();
   }
 
   return function report(data: WorldBridgeReport) {
-    if (!data.buildId || sentCount >= MAX_PER_PAGE) return;
-    const key = [
-      data.buildId,
-      data.worldKey,
-      data.roomKey,
-      data.instanceId,
-      data.outcome,
-      data.stage,
-      data.messageType,
-      data.errorCode,
-      data.message,
-      data.hadNonce
-    ]
-      .map((part) => String(part ?? ''))
-      .join('\n');
-    const same = waiting.get(key);
-    if (same) {
-      same.repeatCount += 1;
-      return;
+    // The keys come from the game as sent, so they can be any value. A failure
+    // report must never affect the preview bridge.
+    try {
+      if (!data.buildId || sentCount >= MAX_PER_PAGE) return;
+      const key = JSON.stringify([
+        data.buildId,
+        data.worldKey,
+        data.roomKey,
+        data.instanceId,
+        data.outcome,
+        data.stage,
+        data.messageType,
+        data.errorCode,
+        data.message,
+        data.hadNonce
+      ]);
+      const same = waiting.get(key);
+      if (same) {
+        same.repeatCount += 1;
+        return;
+      }
+      if (waiting.size >= MAX_KINDS_WAITING) return;
+      waiting.set(key, { ...data, repeatCount: 1 });
+      sendWhenAllowed();
+    } catch {
+      // Dropped.
     }
-    if (waiting.size >= MAX_KINDS_WAITING) return;
-    waiting.set(key, { ...data, repeatCount: 1 });
-    scheduleBatch();
   };
 }

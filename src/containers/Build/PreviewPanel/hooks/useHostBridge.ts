@@ -316,7 +316,8 @@ let activeChessBridgeUsers = 0;
 // Repeats are counted and sent in small batches (worldBridgeReports.ts).
 const emitWorldBridgeTelemetry = createWorldBridgeReporter({
   emit: (report) => socket.emit('build_app_world_bridge_telemetry', report),
-  isConnected: () => socket.connected
+  isConnected: () => socket.connected,
+  onceConnected: (callback) => socket.once('connect', callback)
 });
 
 export function useHostBridge({

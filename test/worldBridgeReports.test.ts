@@ -6,17 +6,23 @@ function harness() {
   let at = 0;
   let connected = true;
   let timers: Array<{ at: number; run: () => void }> = [];
+  let listeners: Array<() => void> = [];
   const sent: Array<any> = [];
   const report = createWorldBridgeReporter({
     emit: (data) => sent.push({ at, ...data }),
     isConnected: () => connected,
+    onceConnected: (run) => listeners.push(run),
     now: () => at,
     schedule: (run, ms) => timers.push({ at: at + ms, run })
   });
   return {
     report,
     sent,
-    setConnected: (value: boolean) => (connected = value),
+    pending: () => timers.length + listeners.length,
+    setConnected(value: boolean) {
+      connected = value;
+      if (value) listeners.splice(0).forEach((run) => run());
+    },
     advanceTo(target: number) {
       for (;;) {
         const next = timers
@@ -53,31 +59,48 @@ test('a game failing 60 times a second sends a few counted reports', () => {
   assert.equal(total, 1800);
 });
 
-test('different failures stay apart, five at most per batch', () => {
+test('the first failure leaves at once, the rest five at most per batch', () => {
   const h = harness();
   for (let i = 0; i < 12; i += 1) h.report(drop(`world:${i}`));
-  h.advanceTo(1_000);
-  assert.equal(h.sent.length, 5);
-  h.advanceTo(21_000);
+  assert.equal(h.sent.length, 1);
+  h.advanceTo(10_000);
+  assert.equal(h.sent.length, 6);
+  h.advanceTo(30_000);
   assert.equal(h.sent.length, 12);
+  assert.equal(h.pending(), 0);
 });
 
-test('reports made offline wait, then still leave a few at a time', () => {
+test('offline, nothing runs until the connection is back', () => {
   const h = harness();
   h.setConnected(false);
   for (let i = 0; i < 12; i += 1) h.report(drop(`world:${i}`));
-  h.advanceTo(25_000);
+  assert.equal(h.pending(), 1);
+  h.advanceTo(60_000);
   assert.equal(h.sent.length, 0);
+  assert.equal(h.pending(), 1);
   h.setConnected(true);
-  h.advanceTo(31_000);
   assert.equal(h.sent.length, 5);
 });
 
-test('one page sends 200 reports at most', () => {
+test('one page sends 200 reports at most, then stops completely', () => {
   const h = harness();
   for (let i = 0; i < 400; i += 1) {
     h.report(drop(`world:${i}`));
     h.advanceTo((i + 1) * 10_000);
   }
   assert.equal(h.sent.length, 200);
+  assert.equal(h.pending(), 0);
+});
+
+test('odd values from a game never throw and never merge', () => {
+  const h = harness();
+  const loop: any = {};
+  loop.self = loop;
+  h.report({ ...drop(), worldKey: loop });
+  h.report({ ...drop(), worldKey: { toString: null, valueOf: null } });
+  h.report({ ...drop(), worldKey: { id: 'a' } });
+  h.report({ ...drop(), worldKey: 'a\nb', roomKey: 'c' });
+  h.report({ ...drop(), worldKey: 'a', roomKey: 'b\nc' });
+  h.advanceTo(10_000);
+  assert.equal(h.sent.length, 4);
 });
