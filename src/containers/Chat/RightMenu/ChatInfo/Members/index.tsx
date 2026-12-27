@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
-import AiFrame, { noBorderInAiFrame } from '~/components/Avatar/AiFrame';
+import AiFrame from '~/components/Avatar/AiFrame';
+import { noBorderInAiFrame } from '~/components/Avatar/AvatarFrame';
 import MemberListItem from './MemberListItem';
 import {
   useAppContext,

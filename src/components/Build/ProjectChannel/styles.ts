@@ -1,6 +1,6 @@
 import { css } from '@emotion/css';
 import { Color } from '~/constants/css';
-import { noBorderInAiFrame } from '~/components/Avatar/AiFrame';
+import { noBorderInAiFrame } from '~/components/Avatar/AvatarFrame';
 
 // Note: Twinkle's root font-size in src/styles.css is 10px (1rem = 10px).
 const RADIUS_BUTTON = '12px';

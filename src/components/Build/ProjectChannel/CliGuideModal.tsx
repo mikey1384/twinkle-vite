@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
-import AiFrame, { noBorderInAiFrame } from '~/components/Avatar/AiFrame';
+import AiFrame from '~/components/Avatar/AiFrame';
+import { noBorderInAiFrame } from '~/components/Avatar/AvatarFrame';
 import { css } from '@emotion/css';
 import { useArtifactWorkspacePortalContainer } from '~/components/ArtifactWorkspace';
 import Icon from '~/components/Icon';

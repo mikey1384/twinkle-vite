@@ -103,7 +103,8 @@ async function open(cachedFrame) {
       : route.abort()
   );
   await page.goto('http://site.test/');
-  page.on('pageerror', (error) => console.error(error));
+  page.errors = [];
+  page.on('pageerror', (error) => page.errors.push(String(error)));
   await page.addScriptTag({ content: code });
   if (cachedFrame) await page.evaluate((key) => window.look(key), cachedFrame);
   await page.evaluate(() => window.draw());
@@ -141,7 +142,9 @@ test('the old ring goes when a frame arrives, comes back without one, and nothin
   assert.ok(plain.ring);
   assert.equal(plain.lumineLine, '1px');
   await page.evaluate(() => window.look('red'));
-  await page.waitForTimeout(200);
+  await page.waitForFunction(
+    () => document.querySelectorAll('[data-framed]').length === 2
+  );
   const framed = await measure(page);
   assert.ok(framed.noRing, 'the ring is still there');
   assert.equal(framed.lumineLine, '0px');
@@ -149,11 +152,15 @@ test('the old ring goes when a frame arrives, comes back without one, and nothin
   await page.evaluate(() => window.look(null));
   await page.waitForFunction(() => !document.querySelector('[data-framed]'));
   assert.deepEqual(await measure(page), plain);
+  assert.deepEqual(page.errors, []);
   await page.close();
 });
 
 test('a frame the page already knows is there from the start, with no ring first', async () => {
   const page = await open('red');
-  assert.ok((await measure(page)).noRing);
+  const framed = await measure(page);
+  assert.ok(framed.noRing);
+  assert.equal(framed.lumineLine, '0px');
+  assert.deepEqual(page.errors, []);
   await page.close();
 });

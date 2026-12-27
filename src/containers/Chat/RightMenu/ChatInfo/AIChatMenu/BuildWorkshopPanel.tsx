@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
-import AiFrame, { noBorderInAiFrame } from '~/components/Avatar/AiFrame';
+import AiFrame from '~/components/Avatar/AiFrame';
+import { noBorderInAiFrame } from '~/components/Avatar/AvatarFrame';
 import { css } from '@emotion/css';
 import { Link } from 'react-router-dom';
 import Icon from '~/components/Icon';

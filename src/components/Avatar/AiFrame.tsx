@@ -34,13 +34,6 @@ export default function AiFrame({
   );
 }
 
-// For an AI picture with its own border: none, at the same size, in a frame.
-export const noBorderInAiFrame = `
-  [data-framed] > & {
-    border-width: 0;
-  }
-`;
-
 const holderClass = css`
   position: relative;
   display: flex;

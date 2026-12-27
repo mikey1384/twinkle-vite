@@ -152,6 +152,13 @@ export const noRingAroundFrame = `
   }
 `;
 
+// For an AI picture with its own border: none, at the same size, in a frame.
+export const noBorderInAiFrame = `
+  [data-framed] > & {
+    border-width: 0;
+  }
+`;
+
 // The plain ring on windows too short for a drawing's top, by window height.
 // Phones and computers have their own limit: phones end at 767px (styles.css).
 export function ringFrameOnShortWindow({
