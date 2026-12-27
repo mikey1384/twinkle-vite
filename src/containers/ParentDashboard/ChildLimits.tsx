@@ -69,7 +69,13 @@ export default function ChildLimits({ t, lang, linkId }: { t: ParentCopy; lang: 
             <span className="pd-limit-bar" aria-hidden="true">
               <i style={{ height: `${Math.round((day.minutes / most) * 100)}%` }} />
             </span>
-            <b>{day.minutes ? lengthText(day.minutes, lang, true) : c.zero}</b>
+            <b>
+              {day.minutes
+                ? [Math.floor(day.minutes / 60) * 60, day.minutes % 60]
+                    .filter(Boolean)
+                    .map((part) => <span key={part}>{lengthText(part, lang, true)}</span>)
+                : c.zero}
+            </b>
             <span>{i === data.days.length - 1 ? c.today : c.weekdays[new Date(`${day.day}T00:00:00Z`).getUTCDay()]}</span>
           </li>
         ))}
@@ -128,7 +134,7 @@ export default function ChildLimits({ t, lang, linkId }: { t: ParentCopy; lang: 
         <p key={i} className="pd-limit-other">
           {c.other}: {[
             other.dailyMinutes !== null && c.perDay(lengthText(other.dailyMinutes, lang)),
-            other.bedtimeStart !== null && other.bedtimeEnd !== null && `${c.from(clockText(other.bedtimeStart, lang))} ${c.until(clockText(other.bedtimeEnd, lang))}`
+            other.bedtimeStart !== null && other.bedtimeEnd !== null && c.asleep(clockText(other.bedtimeStart, lang), clockText(other.bedtimeEnd, lang))
           ].filter(Boolean).join(', ')}. {c.stricter}
         </p>
       ))}

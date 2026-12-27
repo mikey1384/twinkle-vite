@@ -46,7 +46,7 @@ export default function ChildLimitPage({
       <section>
         <TwinkleLogo alwaysVisible linkHome={false} style={{ width: 'auto', height: 'auto' }} />
         <h1>{bedtime ? 'Good night! See you in the morning' : 'That’s all for today. See you tomorrow!'}</h1>
-        <p>Everything you did is saved.{opensAt ? ` Twinkle opens again at ${at(opensAt)}${bedtime ? '' : ', a new day'}.` : ''}</p>
+        <p>Everything you did is saved.{opensAt ? ` Twinkle opens again at ${bedtime ? at(opensAt) : 'midnight'}.` : ''}</p>
         <p className="who">
           {now.decides ? `You agreed to this time with ${whose(now)}.` : `This time was set by ${whose(now)}. If it doesn’t feel right, talk with them about it.`}
         </p>

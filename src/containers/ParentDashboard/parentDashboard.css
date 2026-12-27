@@ -3942,7 +3942,13 @@ select.pd-signin-input {
   list-style: none;
 }
 
-.pd-limit-days li {
+.pd-page .pd-limits .pd-limit-days li {
+  align-content: start;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
   display: grid;
   justify-items: center;
   gap: 2px;
@@ -3950,6 +3956,11 @@ select.pd-signin-input {
   line-height: 1.3;
   text-align: center;
   color: var(--pd-muted);
+}
+
+.pd-limit-days b span {
+  display: block;
+  white-space: nowrap;
 }
 
 .pd-limit-days b {
