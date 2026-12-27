@@ -1446,6 +1446,8 @@ registerMethods('user', [
   'loadSignupHagwonAnswer',
   'loadChildHagwon',
   'saveChildHagwon',
+  'loadChildAccounts',
+  'askAboutChildAccount',
   'loadChildLimitsForParent',
   'saveChildLimit',
   'loadChildSettingsForParent',

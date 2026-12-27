@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useAppContext } from '~/contexts';
 import type { ParentLink } from './AddChild';
+import ChildAccounts from './ChildAccounts';
 import ChildHagwon from './ChildHagwon';
 import ChildLimits from './ChildLimits';
 import ChildSettings from './ChildSettings';
@@ -53,6 +54,7 @@ export default function ChildTools({
         <OpenTwinkle asked={Boolean(link.cardAsked)} lang={lang} childUserId={link.child.userId} cardError={cardError} />
       ) : null}
       {link.state === 'active' ? <ChildHagwon lang={lang} linkId={link.id} /> : null}
+      {link.state === 'active' ? <ChildAccounts lang={lang} linkId={link.id} /> : null}
       <span className="pd-stop-row">
         {link.state === 'active' ? (
           <button

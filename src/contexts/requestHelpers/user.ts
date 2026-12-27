@@ -4141,6 +4141,13 @@ export default function userRequestHelpers({
     async saveChildHagwon(answer: { linkId: number; branchKey: string | null }) {
       return parentLinkRequest('post', 'links/hagwon/save', answer);
     },
+    // the child's other accounts, which share their parent's limits
+    async loadChildAccounts(linkId: number) {
+      return parentLinkRequest('post', 'links/accounts', { linkId });
+    },
+    async askAboutChildAccount(asked: { linkId: number; name: string }) {
+      return parentLinkRequest('post', 'links/accounts/ask', asked);
+    },
     async loadChildLimitsForParent(linkId: number) {
       return parentLinkRequest('post', 'links/limits', { linkId });
     },
