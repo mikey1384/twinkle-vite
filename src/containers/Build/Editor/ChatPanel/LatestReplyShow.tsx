@@ -15,11 +15,13 @@ interface LatestShow {
 export default function LatestReplyShow({
   buildId,
   latestUserMessageId,
-  onSend
+  onSend,
+  onShownChange
 }: {
   buildId: number;
   latestUserMessageId: number;
   onSend: (message: string) => Promise<boolean> | boolean;
+  onShownChange: (card: HTMLElement | null, messageId: number) => void;
 }) {
   const loadLatest = useAppContext(
     (v) => v.requestHelpers.loadLatestBuildReplyShow
@@ -61,6 +63,7 @@ export default function LatestReplyShow({
       onSend={async (message) => {
         if (!(await onSend(message))) throw new Error('not_sent');
       }}
+      onShownChange={(card) => onShownChange(card, latest.messageId)}
     />
   );
 }

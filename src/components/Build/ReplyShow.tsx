@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { css } from '@emotion/css';
 import ConceptLabFrame from '~/components/ConceptLab/ConceptLabFrame';
 import { mobileMaxWidth } from '~/constants/css';
@@ -16,12 +16,15 @@ export default function ReplyShow({
   buildId,
   showId,
   canChoose,
-  onSend
+  onSend,
+  onShownChange
 }: {
   buildId: number;
   showId: number;
   canChoose: boolean;
   onSend?: (message: string) => Promise<unknown> | void;
+  // The card once it is on the page, null when it leaves.
+  onShownChange?: (card: HTMLElement | null) => void;
 }) {
   const load = useAppContext((v) => v.requestHelpers.loadBuildReplyShow);
   const record = useAppContext(
@@ -55,6 +58,14 @@ export default function ReplyShow({
     // Request helpers are stable context actions.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [buildId, showId]);
+
+  // Before paint, so the chat around the card settles in the same frame.
+  useLayoutEffect(() => {
+    if (!show || !onShownChange) return;
+    onShownChange(sectionRef.current);
+    return () => onShownChange(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [show]);
 
   useEffect(() => {
     const section = sectionRef.current;
