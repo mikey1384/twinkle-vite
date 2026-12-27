@@ -21,6 +21,7 @@ function stopPopupKeyboardEventPropagation(event: React.KeyboardEvent) {
 
 export default function Popup({
   children,
+  focusLabel,
   popupContext,
   style = {},
   triggerRef,
@@ -29,6 +30,8 @@ export default function Popup({
   onMouseLeave = () => null
 }: {
   children: React.ReactNode;
+  // Set when a key opened the card: it takes the focus and carries this name.
+  focusLabel?: string;
   popupContext: {
     x: number;
     y: number;
@@ -41,7 +44,8 @@ export default function Popup({
   onMouseEnter?: () => void;
   onMouseLeave?: () => void;
 }) {
-  const MenuRef = useRef(null);
+  const MenuRef = useRef<HTMLDivElement | null>(null);
+  const focusOnMountRef = useRef(Boolean(focusLabel));
   const { x, y, width, height } = popupContext;
   const outsideClickRefs = useMemo(
     () => [MenuRef, triggerRef],
@@ -64,6 +68,9 @@ export default function Popup({
     const target = document.getElementById('outer-layer');
     if (!target) return;
     target.appendChild(portalContainer);
+    if (focusOnMountRef.current) {
+      MenuRef.current?.focus({ preventScroll: true });
+    }
     return () => {
       if (portalContainer.parentNode === target) {
         target.removeChild(portalContainer);
@@ -91,7 +98,10 @@ export default function Popup({
     >
       <div
         ref={MenuRef}
-        style={{ pointerEvents: 'auto' }}
+        {...(focusLabel
+          ? { role: 'dialog', 'aria-label': focusLabel, tabIndex: -1 }
+          : {})}
+        style={{ pointerEvents: 'auto', outline: 'none' }}
         onClick={stopPopupEventPropagation}
         onKeyDown={stopPopupKeyboardEventPropagation}
         onKeyUp={stopPopupKeyboardEventPropagation}

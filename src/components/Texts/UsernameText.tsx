@@ -1,12 +1,21 @@
-import React from 'react';
+import React, { useState } from 'react';
+import { css } from '@emotion/css';
 import { Color } from '~/constants/css';
 import { User } from '~/types';
 import useUserPopupTrigger from '~/components/UserPopup/useUserPopupTrigger';
 const deletedLabel = 'Deleted';
+const keyboardNameClass = css`
+  &:focus-visible {
+    outline: 2px solid var(--tw-accent, #418ceb);
+    outline-offset: -2px;
+    border-radius: 4px;
+  }
+`;
 
 export default function UsernameText({
   className,
   color,
+  keyboardAccessible,
   onMenuShownChange,
   style = {},
   textStyle = {},
@@ -30,6 +39,8 @@ export default function UsernameText({
 }: {
   className?: string;
   color?: string;
+  // Tab reaches the name, Enter or Space opens the profile card, Escape closes it
+  keyboardAccessible?: boolean;
   onMenuShownChange?: (v: boolean) => void;
   style?: object;
   textStyle?: React.CSSProperties;
@@ -42,22 +53,25 @@ export default function UsernameText({
   activityContext?: string;
   activityPoints?: number;
 }) {
+  const [openedByKeyboard, setOpenedByKeyboard] = useState(false);
   const {
     triggerRef: UsernameTextRef,
     shown,
     popup,
     onMouseEnter,
     onMouseLeave,
-    onClick
+    onClick,
+    hide
   } = useUserPopupTrigger<HTMLDivElement>({
     user,
-    onShownChange: onMenuShownChange,
+    onShownChange: handleShownChange,
     popupProps: {
       wordMasterContext,
       wordMasterPoints,
       wordMasterLabel,
       activityContext,
-      activityPoints
+      activityPoints,
+      focusOnOpen: openedByKeyboard
     }
   });
 
@@ -73,6 +87,7 @@ export default function UsernameText({
       }}
       className={className}
       onMouseLeave={onMouseLeave}
+      onKeyDown={keyboardAccessible ? handleEscape : undefined}
     >
       <div
         style={{
@@ -81,6 +96,16 @@ export default function UsernameText({
         }}
       >
         <div
+          {...(keyboardAccessible && user.username
+            ? {
+                role: 'button',
+                tabIndex: 0,
+                'aria-haspopup': 'dialog' as const,
+                'aria-expanded': shown,
+                className: keyboardNameClass,
+                onKeyDown: handleOpenKey
+              }
+            : {})}
           style={{
             display: 'inline',
             cursor: 'pointer',
@@ -103,4 +128,29 @@ export default function UsernameText({
       {popup}
     </div>
   );
+
+  // Forgotten once the card closes, so a later hover never takes the focus.
+  function handleShownChange(isShown: boolean) {
+    if (!isShown) setOpenedByKeyboard(false);
+    onMenuShownChange?.(isShown);
+  }
+
+  function handleOpenKey(event: React.KeyboardEvent<HTMLElement>) {
+    if (event.key !== 'Enter' && event.key !== ' ') return;
+    event.preventDefault();
+    if (event.repeat) return;
+    setOpenedByKeyboard(true);
+    onClick(event);
+  }
+
+  // The card is a child here, so Escape inside it arrives too.
+  function handleEscape(event: React.KeyboardEvent<HTMLElement>) {
+    if (event.key !== 'Escape' || !shown) return;
+    event.preventDefault();
+    event.stopPropagation();
+    hide();
+    UsernameTextRef.current
+      ?.querySelector<HTMLElement>('[role="button"]')
+      ?.focus();
+  }
 }
