@@ -66,6 +66,7 @@ export const needsImageConversion=name=>name.endsWith('.heic');
 export const convertToWebFriendlyFormat=file=>new Promise(resolve=>window.imageJobs.push({
   finish(){ resolve({converted:true,file:new File(['image'],file.name.replace('.heic','.jpg')),dataUrl:'data:image/jpeg;base64,AA=='}) }
 }));`,
+      '~/helpers/convertedVideo': 'export const loadConvertedExtensions=async()=>[]',
       '~/helpers': 'export const returnImageFileFromUrl=()=>null'
     };
     const bundle = await build({
@@ -150,6 +151,7 @@ export const convertToWebFriendlyFormat=file=>new Promise(resolve=>window.imageJ
       await page.getByRole('button', { name: 'Remove attachment' }).click();
       await pick('unmounted-image.heic');
       await page.evaluate(() => window.controls.setMounted(false));
+      await page.locator('input[type=file]').waitFor({ state: 'detached' });
       await page.evaluate(async () => { window.imageJobs[1].finish(); await new Promise(resolve=>setTimeout(resolve,0)); });
       assert.deepEqual(await page.evaluate(() => window.selected), ['replacement.mp4', null, 'new-video.mp4', null]);
       assert.deepEqual(errors, []);

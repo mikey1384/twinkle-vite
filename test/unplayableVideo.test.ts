@@ -8,7 +8,11 @@ import { build } from 'esbuild';
 // Bundled because stringHelpers reads import.meta.env as it loads.
 const repo = fileURLToPath(new URL('..', import.meta.url));
 const bundle = await build({
-  entryPoints: [`${repo}/src/helpers/unplayableVideo.ts`],
+  stdin: {
+    contents:
+      "export * from './src/helpers/unplayableVideo';export { getFileInfoFromFileName } from './src/helpers/stringHelpers';",
+    resolveDir: repo
+  },
   bundle: true,
   write: false,
   format: 'cjs',
@@ -25,9 +29,11 @@ new Function('module', 'exports', 'require', bundle.outputFiles[0].text)(
 );
 const {
   confirmUnplayableVideo,
+  getFileInfoFromFileName,
   setUnplayableVideoPrompt,
   UNPLAYABLE_VIDEO_EXTENSIONS
-} = loaded.exports as typeof import('../src/helpers/unplayableVideo');
+} = loaded.exports as typeof import('../src/helpers/unplayableVideo') &
+  Pick<typeof import('../src/helpers/stringHelpers'), 'getFileInfoFromFileName'>;
 
 const file = (name: string) => new File(['x'], name);
 const { signal } = new AbortController();
@@ -73,6 +79,43 @@ test('a file shared once is not asked about again', async () => {
   assert.equal(confirmUnplayableVideo(video, signal), true);
   assert.equal(asked, 2);
   setUnplayableVideoPrompt(null);
+});
+
+test('a post attachment the server converts is not asked about', async () => {
+  const realFetch = globalThis.fetch;
+  const asked: string[] = [];
+  setUnplayableVideoPrompt(async (video) => {
+    asked.push(video.name);
+    return false;
+  });
+  const attachment = { isAttachment: true };
+  try {
+    globalThis.fetch = async () => Response.json({ extensions: ['avi', 'wmv'] });
+    assert.equal(await confirmUnplayableVideo(file('a.avi'), signal, attachment), true);
+    assert.equal(await confirmUnplayableVideo(file('b.rmvb'), signal, attachment), false);
+    assert.equal(await confirmUnplayableVideo(file('text.avi'), signal), false);
+    // Switched off, out of reach, or closed meanwhile.
+    globalThis.fetch = async () => Response.json({ extensions: [] });
+    assert.equal(await confirmUnplayableVideo(file('c.avi'), signal, attachment), false);
+    globalThis.fetch = async () => { throw new TypeError('offline'); };
+    assert.equal(await confirmUnplayableVideo(file('d.avi'), signal, attachment), false);
+    globalThis.fetch = async () => Response.json({ extensions: ['avi'] });
+    assert.equal(await confirmUnplayableVideo(file('e.avi'), AbortSignal.abort(), attachment), false);
+    assert.deepEqual(asked, ['b.rmvb', 'text.avi', 'c.avi', 'd.avi']);
+    // Older phones have no AbortSignal.timeout.
+    const { timeout } = AbortSignal;
+    (AbortSignal as any).timeout = undefined;
+    try {
+      assert.equal(await confirmUnplayableVideo(file('f.avi'), signal, attachment), true);
+    } finally {
+      AbortSignal.timeout = timeout;
+    }
+    // Not called a video without being either playable or asked about.
+    assert.notEqual(getFileInfoFromFileName('a.f4v').fileType, 'video');
+  } finally {
+    globalThis.fetch = realFetch;
+    setUnplayableVideoPrompt(null);
+  }
 });
 
 test('App shows the dialog, and only pickers that share files ask', () => {

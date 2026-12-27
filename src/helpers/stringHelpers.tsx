@@ -599,7 +599,15 @@ export function getFileInfoFromFileName(fileName: string): {
       'webm',
       'm4v',
       'avi',
-      'mkv'
+      'mkv',
+      'divx',
+      'asf',
+      'flv',
+      'mpg',
+      'mpeg',
+      'vob',
+      'mts',
+      'm2ts'
     ];
     const compressedExt = [
       'zip',

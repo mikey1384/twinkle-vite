@@ -270,3 +270,36 @@ test('a picker that does not share files as downloads asks nothing', { timeout: 
     assert.deepEqual((await state()).selected, ['trip.avi']);
   });
 });
+
+test('kinds the server converts go through; Back while finding out drops the file', { timeout: 60_000 }, async () => {
+  await inBrowser(desktop, async ({ page, dialog, state, open, give, settle }) => {
+    let hold;
+    await page.route('**/content/video/converted/extensions', async (route) => {
+      await hold;
+      await route.fulfill({ json: { extensions: ['avi'] }, headers: { 'access-control-allow-origin': '*' } });
+    });
+    for (const door of ['modal', 'secret']) {
+      await open(door);
+      await give(door, 'trip.avi');
+      await settle();
+      assert.equal(await dialog.count(), 0);
+      assert.deepEqual((await state()).selected, ['trip.avi'], door);
+      await open('');
+    }
+    // A file inside text stays as it was uploaded.
+    await open('text');
+    await give('text', 'trip.avi');
+    await dialog.waitFor();
+    await open('');
+    await dialog.waitFor({ state: 'detached' });
+
+    let answer;
+    hold = new Promise((resolve) => { answer = resolve; });
+    await open('modal');
+    await give('modal', 'trip.avi');
+    await page.getByRole('button', { name: 'Back' }).click();
+    answer();
+    await settle();
+    assert.deepEqual((await state()).selected, []);
+  });
+});

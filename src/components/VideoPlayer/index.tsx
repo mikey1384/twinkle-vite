@@ -13,6 +13,7 @@ import PlayButton, { PLAYER_PLAY_BUTTON_SIZE } from '~/components/PlayButton';
 import VideoControls, { PlayerController } from './VideoControls';
 import UnsupportedVideoNotice from './UnsupportedVideoNotice';
 import { CinemaLevel, getCinemaToggles } from '~/components/CinemaMode';
+import useConvertedVideo from '~/helpers/hooks/useConvertedVideo';
 
 declare global {
   interface Window {
@@ -204,7 +205,12 @@ const VideoPlayer = memo(
     const [playerError, setPlayerError] = useState(false);
     // A file video the browser refused outright (MKV on iOS, AVI anywhere). The
     // player is replaced by a notice instead of a play button that does nothing.
-    const [unsupportedSource, setUnsupportedSource] = useState(false);
+    // A framed player's owner decides what shows when the file can't play.
+    const converted = useConvertedVideo(
+      props?.fileType === 'video' && !props?.framed ? props?.src : ''
+    );
+    const { refusedSrc, setRefusedSrc } = converted;
+    const fileSrc = converted.src || props?.src;
 
     // For YouTube the click layer is pointer-events:none (so YouTube's own UI —
     // skip-ad, watch-on-YouTube, prompts — stays clickable), which means nothing
@@ -236,7 +242,6 @@ const VideoPlayer = memo(
     };
 
     useEffect(() => {
-      setUnsupportedSource(false);
       if (props?.fileType === 'youtube') {
         setPlayerError(false);
         initYouTubePlayer();
@@ -248,6 +253,9 @@ const VideoPlayer = memo(
       const player = playerRef.current;
       if (!player) return;
 
+      // Another file starts out paused, and no `pause` need say so.
+      setIsPlaying(false);
+      setBuffering(false);
       const mediaPlayer = player as HTMLMediaElement;
       mediaPlayer.currentTime = props?.initialTime || 0;
       mediaPlayer.addEventListener('timeupdate', handleTimeUpdate);
@@ -268,7 +276,7 @@ const VideoPlayer = memo(
         mediaPlayer.removeEventListener('loadedmetadata', syncSnapshot);
       };
       // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [props?.fileType, props?.src]);
+    }, [props?.fileType, fileSrc]);
 
     useEffect(() => {
       const player = playerRef.current;
@@ -557,8 +565,19 @@ const VideoPlayer = memo(
     // pointer sits over the cross-origin iframe, which controls its own cursor.
     const hideCursor = useIdleChrome && !controlsVisible;
 
-    if (unsupportedSource && props?.fileType === 'video' && !props?.framed) {
-      return <UnsupportedVideoNotice src={props?.src} style={commonProps.style} />;
+    if (
+      refusedSrc &&
+      refusedSrc === fileSrc &&
+      !props?.framed &&
+      !converted.isChecking
+    ) {
+      return (
+        <UnsupportedVideoNotice
+          isConverting={converted.isConverting}
+          src={props?.src}
+          style={commonProps.style}
+        />
+      );
     }
 
     if (useCustom) {
@@ -587,7 +606,7 @@ const VideoPlayer = memo(
           ) : (
             <video
               className={mediaFillClass}
-              src={props?.src}
+              src={fileSrc}
               onError={handleNativeMediaError}
               playsInline={props?.playsInline !== false}
               preload={props?.preload}
@@ -751,7 +770,7 @@ const VideoPlayer = memo(
       <video
         {...commonProps}
         controls
-        src={props?.src}
+        src={fileSrc}
         onError={handleNativeMediaError}
         ref={playerRef as React.RefObject<HTMLVideoElement>}
       />
@@ -759,7 +778,7 @@ const VideoPlayer = memo(
       <audio
         {...commonProps}
         controls
-        src={props?.src}
+        src={fileSrc}
         onError={handleNativeMediaError}
         ref={playerRef as React.RefObject<HTMLAudioElement>}
       />
@@ -974,7 +993,7 @@ const VideoPlayer = memo(
         event.currentTarget.error?.code ===
           MediaError.MEDIA_ERR_SRC_NOT_SUPPORTED
       ) {
-        setUnsupportedSource(true);
+        setRefusedSrc(fileSrc);
       }
       props?.onError?.(event);
     }

@@ -3,11 +3,13 @@ import { css, cx } from '@emotion/css';
 import Icon from '~/components/Icon';
 import PlayButton from '~/components/PlayButton';
 import VideoPlayer from '~/components/VideoPlayer';
+import { GETTING_READY } from '~/components/VideoPlayer/UnsupportedVideoNotice';
 import { formatTime } from '~/components/VideoPlayer/VideoControls';
 import { cinemaBoxClass, useCinemaMode } from '~/components/CinemaMode';
 import { MEDIA_FRAME_RADIUS } from '~/components/MediaFrame';
 import { mobileMaxWidth } from '~/constants/css';
 import { isMobile } from '~/helpers';
+import useConvertedVideo from '~/helpers/hooks/useConvertedVideo';
 import { captureVideoPoster } from '~/helpers/videoPoster';
 import {
   getPlaybackOutcome,
@@ -29,29 +31,7 @@ const REMEMBERED_VIDEOS = 400;
 // takes its final size at once.
 const rememberedVideos = new Map<string, { ratio: number; duration: number }>();
 
-/*
- * The frame an uploaded video sits in: the same full-width, rounded frame with
- * soft blurred sides that image posts have (MediaFrame), holding the video's
- * own shape, its picture, length and play button, and then Twinkle's player.
- *
- * The frame keeps one size from the picture to playback, only one video on the
- * page plays at a time, and a video that is scrolled away pauses.
- *
- * Used by subjects and comments. It knows nothing about posts, so other
- * surfaces can use it as is.
- */
-function VideoFrame({
-  src,
-  posterUrl,
-  themeName,
-  initialTime = 0,
-  maxHeight = '680px',
-  mobileMaxHeight = 'min(680px, 78vh)',
-  onPlay,
-  onPause,
-  onProgress,
-  onPosterCaptured
-}: {
+interface FrameProps {
   src: string;
   posterUrl?: string;
   themeName?: string;
@@ -63,8 +43,56 @@ function VideoFrame({
   onProgress?: (currentTime: number) => void;
   // called with a picture taken from the video when it had none
   onPosterCaptured?: (imageUrl: string) => void;
+}
+
+/*
+ * The frame an uploaded video sits in: the same full-width, rounded frame with
+ * soft blurred sides that image posts have (MediaFrame), holding the video's
+ * own shape, its picture, length and play button, and then Twinkle's player.
+ *
+ * The frame keeps one size from the picture to playback, only one video on the
+ * page plays at a time, and a video that is scrolled away pauses.
+ *
+ * Used by subjects and comments. It knows nothing about posts, so other
+ * surfaces can use it as is.
+ */
+function VideoFrame({ src, ...props }: FrameProps) {
+  const converted = useConvertedVideo(src);
+  return (
+    // A copy that is ready starts over as a fresh video.
+    <Frame
+      key={converted.src}
+      {...props}
+      src={converted.src}
+      originalSrc={src}
+      converted={converted}
+      onRefused={() => converted.setRefusedSrc(src)}
+    />
+  );
+}
+
+function Frame({
+  src,
+  originalSrc,
+  converted,
+  posterUrl,
+  themeName,
+  initialTime = 0,
+  maxHeight = '680px',
+  mobileMaxHeight = 'min(680px, 78vh)',
+  onPlay,
+  onPause,
+  onProgress,
+  onPosterCaptured,
+  onRefused
+}: FrameProps & {
+  originalSrc: string;
+  converted: ReturnType<typeof useConvertedVideo>;
+  onRefused: () => void;
 }) {
-  const remembered = rememberedVideos.get(src);
+  // A converted copy has the shape its original was shown in.
+  const remembered =
+    rememberedVideos.get(src) || rememberedVideos.get(originalSrc);
   const frameRef = useRef<HTMLDivElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const hasStartedRef = useRef(false);
@@ -74,7 +102,8 @@ function VideoFrame({
   const [playRequested, setPlayRequested] = useState(false);
   const [hasStarted, setHasStarted] = useState(false);
   const [playing, setPlaying] = useState(false);
-  const [failure, setFailure] = useState<'' | 'unplayable' | 'connection'>('');
+  const [problem, setFailure] = useState<'' | 'unplayable' | 'connection'>('');
+  const failure = problem === 'unplayable' && converted.isChecking ? '' : problem;
   const [soundOnly, setSoundOnly] = useState(false);
   const [brokenPoster, setBrokenPoster] = useState('');
   const [capturedPoster, setCapturedPoster] = useState('');
@@ -83,6 +112,8 @@ function VideoFrame({
   const storedPoster = posterUrl && posterUrl !== brokenPoster ? posterUrl : '';
   const poster = storedPoster || capturedPoster;
   const canCinema = !deviceIsMobile && hasStarted && !failure;
+  // Until it is known, the frame keeps its picture and play button.
+  const isConverting = failure === 'unplayable' && converted.isConverting;
   const { cinemaLevel, isCinema, setCinemaLevel } = useCinemaMode({
     enabled: canCinema
   });
@@ -148,7 +179,7 @@ function VideoFrame({
 
   // No picture was saved with this video: take one from the video itself.
   useEffect(() => {
-    if (!isNear || storedPoster || capturedPoster || failure || hasStarted) {
+    if (!isNear || storedPoster || capturedPoster || problem || hasStarted) {
       return;
     }
     const controller = new AbortController();
@@ -168,7 +199,7 @@ function VideoFrame({
       });
     return () => controller.abort();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isNear, storedPoster, failure, hasStarted, src]);
+  }, [isNear, storedPoster, problem, hasStarted, src]);
 
   return (
     <div
@@ -279,20 +310,31 @@ function VideoFrame({
         <div className="video-frame__failure" role="status">
           <Icon icon="film" />
           <strong>
-            {failure === 'connection'
-              ? "The video didn't load"
-              : "This video can't play on this device"}
+            {isConverting
+              ? GETTING_READY.title
+              : failure === 'connection'
+                ? "The video didn't load"
+                : "This video can't play on this device"}
           </strong>
           <span>
-            {failure === 'connection'
-              ? 'Check your connection and try again.'
-              : 'Try again, or download it and open it in another app.'}
+            {isConverting
+              ? GETTING_READY.detail
+              : failure === 'connection'
+                ? 'Check your connection and try again.'
+                : 'Try again, or download it and open it in another app.'}
           </span>
           <div>
-            <button type="button" onClick={handleRetry}>
-              Try again
-            </button>
-            <a href={src} download target="_blank" rel="noopener noreferrer">
+            {!isConverting && (
+              <button type="button" onClick={handleRetry}>
+                Try again
+              </button>
+            )}
+            <a
+              href={originalSrc}
+              download
+              target="_blank"
+              rel="noopener noreferrer"
+            >
               <Icon icon="download" /> Download
             </a>
           </div>
@@ -302,14 +344,18 @@ function VideoFrame({
   );
 
   function remember(details: { ratio?: number; duration?: number }) {
-    const previous = rememberedVideos.get(src) || { ratio: 0, duration: 0 };
-    rememberedVideos.delete(src);
-    rememberedVideos.set(src, {
-      ratio: details.ratio || previous.ratio,
-      duration: details.duration || previous.duration
-    });
-    if (rememberedVideos.size > REMEMBERED_VIDEOS) {
-      rememberedVideos.delete(rememberedVideos.keys().next().value!);
+    const previous = rememberedVideos.get(src) ||
+      rememberedVideos.get(originalSrc) || { ratio: 0, duration: 0 };
+    // Under both: until the post is loaded again it holds the original.
+    for (const address of new Set([originalSrc, src])) {
+      rememberedVideos.delete(address);
+      rememberedVideos.set(address, {
+        ratio: details.ratio || previous.ratio,
+        duration: details.duration || previous.duration
+      });
+      if (rememberedVideos.size > REMEMBERED_VIDEOS) {
+        rememberedVideos.delete(rememberedVideos.keys().next().value!);
+      }
     }
   }
 
@@ -350,6 +396,8 @@ function VideoFrame({
 
   function handleStart(event: React.MouseEvent) {
     event.stopPropagation();
+    // Refused, and still finding out whether a copy is coming.
+    if (problem) return;
     // Played inside the tap itself: phones only allow sound that way.
     if (videoRef.current) startVideo();
     else {
@@ -395,11 +443,14 @@ function VideoFrame({
     releasePlayback(event.currentTarget as HTMLVideoElement);
     // A missing connection or a busy server can also arrive as "not
     // supported", so both messages offer to try again.
-    setFailure(
-      outcome === 'network_error' || !navigator.onLine
-        ? 'connection'
-        : 'unplayable'
-    );
+    const isConnection = outcome === 'network_error' || !navigator.onLine;
+    setFailure(isConnection ? 'connection' : 'unplayable');
+    if (!isConnection) {
+      // The picture is back while it finds out whether a copy is coming.
+      hasStartedRef.current = false;
+      setHasStarted(false);
+      onRefused();
+    }
     reportVideoPlayback({
       outcome: navigator.onLine ? outcome : 'network_error',
       src
@@ -408,6 +459,7 @@ function VideoFrame({
 
   function handleRetry() {
     const video = videoRef.current;
+    converted.askAgain();
     setFailure('');
     if (!video) {
       setPlayRequested(true);

@@ -301,7 +301,9 @@ export default function SecretMessageInput({
     const input = event.target;
     const asking = new AbortController();
     videoConversionAbortRef.current = asking;
-    const answer = confirmUnplayableVideo(fileObj, asking.signal);
+    const answer = confirmUnplayableVideo(fileObj, asking.signal, {
+      isAttachment: true
+    });
     if (answer !== true && !(await answer)) {
       input.value = null;
       return;

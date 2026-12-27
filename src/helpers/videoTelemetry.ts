@@ -14,6 +14,14 @@ const FORMATS = [
   'webm',
   'avi',
   'wmv',
+  'asf',
+  'divx',
+  'flv',
+  'mpg',
+  'mpeg',
+  'vob',
+  'mts',
+  'm2ts',
   'ogg'
 ];
 

@@ -215,6 +215,9 @@ export default function UploadModal({
   }
 
   function handleChangeOption(option: 'select' | 'upload' | 'generate') {
+    // Leaving a step also drops the file that was being looked at.
+    conversionSessionRef.current?.controller?.abort();
+    conversionSessionRef.current = null;
     resetUseImageState();
     setSelectedOption(option);
   }
@@ -260,7 +263,9 @@ export default function UploadModal({
     const session = { controller: asking };
     conversionSessionRef.current = session;
     for (const file of filesToShare?.(files) || []) {
-      const answer = confirmUnplayableVideo(file, asking.signal);
+      const answer = confirmUnplayableVideo(file, asking.signal, {
+        isAttachment: true
+      });
       if (answer !== true && !(await answer)) return null;
     }
     if (!files.some(needsVideoUploadConversion)) return files;

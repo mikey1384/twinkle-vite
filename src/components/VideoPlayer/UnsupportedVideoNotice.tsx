@@ -3,19 +3,27 @@ import { css } from '@emotion/css';
 import Icon from '~/components/Icon';
 import { Color } from '~/constants/css';
 
+export const GETTING_READY = {
+  title: 'Getting this video ready',
+  detail: 'It will play here in a few minutes.'
+};
+
 // Shown in place of a file video this browser refused to load: MKV on any iOS
 // browser, AVI/WMV everywhere. A play button that does nothing reads as a bug;
 // this says what happened and leaves a way to get the file.
 export default function UnsupportedVideoNotice({
+  isConverting,
   src,
   style
 }: {
+  isConverting?: boolean;
   src?: string;
   style?: React.CSSProperties;
 }) {
   const format = getFormatLabel(src);
   return (
     <div
+      role="status"
       style={style}
       className={css`
         display: flex;
@@ -35,13 +43,18 @@ export default function UnsupportedVideoNotice({
     >
       <Icon icon="film" size="2x" />
       <div style={{ fontSize: '1.4rem', fontWeight: 700 }}>
-        This video can&apos;t play on this device
+        {isConverting
+          ? GETTING_READY.title
+          : "This video can't play on this device"}
       </div>
       <div style={{ fontSize: '1.2rem', lineHeight: 1.5 }}>
-        {format
-          ? `It is in ${format} format, which this browser doesn't support.`
-          : `This browser doesn't support the video's format.`}{' '}
-        It may play on a computer.
+        {isConverting
+          ? GETTING_READY.detail
+          : `${
+              format
+                ? `It is in ${format} format, which this browser doesn't support.`
+                : `This browser doesn't support the video's format.`
+            } It may play on a computer.`}
       </div>
       {src && (
         <a
