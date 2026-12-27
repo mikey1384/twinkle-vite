@@ -202,6 +202,7 @@ function isCustomTabVisibleForNavScope({
 }
 
 export default function MainNavs({
+  chatOff,
   isAIChat,
   loggedIn,
   numChatUnreads,
@@ -213,6 +214,8 @@ export default function MainNavs({
   totalRewardAmount,
   onSetBalanceModalShown
 }: {
+  // a parent turned chats off: Chat leads to the page that says so
+  chatOff?: boolean;
   isAIChat: boolean;
   loggedIn: boolean;
   numChatUnreads: number;
@@ -1187,6 +1190,7 @@ export default function MainNavs({
   );
 
   const chatButtonPath = useMemo(() => {
+    if (chatOff) return '/chat';
     const normalizedLastChatPath =
       lastChatPath && lastChatPath !== '/' ? lastChatPath : '';
     const preferredChatPath =
@@ -1199,7 +1203,7 @@ export default function MainNavs({
             : normalizedLastChatPath ||
               (userLoaded ? `/${GENERAL_CHAT_PATH_ID}` : '');
     return preferredChatPath ? `/chat${preferredChatPath}` : '/chat';
-  }, [chatType, lastChatPath, userLoaded]);
+  }, [chatOff, chatType, lastChatPath, userLoaded]);
 
   const {
     currentActiveExtraTabKey,

@@ -599,13 +599,21 @@ export default function App() {
   useEffect(() => setChatNotificationsOff(chatOff), [chatOff]);
   // a call under way ends when a parent's setting closes chats or Twinkle; a
   // fresh page lets go of the microphone and the other side's voice
+  const inChatCall = Boolean(
+    channelOnCall.imCalling || channelOnCall.outgoingShown || channelOnCall.incomingShown
+  );
+  const chatRule = childLimit?.chat || '';
+  const chatRuleRef = useRef(chatRule);
   useEffect(() => {
-    if (!childStopped && !chatOff) return;
+    // Friends only: the server knows who is a friend, so a call from before the
+    // change ends once and a friend can be called again
+    const narrowed = !chatRuleRef.current && chatRule === 'friends';
+    chatRuleRef.current = chatRule;
+    if (!childStopped && !chatOff && !narrowed) return;
     const talking = getPeerVoiceSnapshot().status !== 'idle';
     if (talking) hangupPeerVoiceCall();
-    if (talking || channelOnCall.imCalling || channelOnCall.outgoingShown) window.location.reload();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [childStopped, chatOff]);
+    if (talking || inChatCall) window.location.reload();
+  }, [childStopped, chatOff, chatRule, inChatCall]);
   const channelsObj = useChatContext((v) => v.state.channelsObj);
   const onOpenNewChatTab = useChatContext((v) => v.actions.onOpenNewChatTab);
   const onUpdateSelectedChannelId = useChatContext(

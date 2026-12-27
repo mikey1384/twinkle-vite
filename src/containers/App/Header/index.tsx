@@ -300,6 +300,7 @@ export default function Header({
         >
           <TwinkleLogo style={{ marginLeft: '3rem', flexShrink: 0 }} />
           <MainNavs
+            chatOff={chatOff}
             isAIChat={isAIChat}
             loggedIn={loggedIn}
             numChatUnreads={numUnreads}
