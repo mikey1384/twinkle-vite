@@ -876,6 +876,7 @@ test('G2 P1/P2: a lost Forge craft replays its original ID after a remount, even
       './directorStamps': directorStamps,
       './materialGuidance': materialGuidance,
       './forgeRefundNotice': forgeRefundNotice,
+      './useRevealOnChange': { useRevealOnChange: () => {} },
       './forgeTelemetry': { reportForgeNoAnswer: () => {}, reportForgeOpened: () => {}, reportNothingToForge: () => {}, reportStampSet: () => {} },
       '~/helpers/satchelSnapshot': { publishSatchelSnapshot: () => true },
       '~/helpers/pendingGrantRequests': pending,

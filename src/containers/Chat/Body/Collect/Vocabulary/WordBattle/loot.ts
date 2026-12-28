@@ -22,6 +22,7 @@ export interface SatchelLootDrop {
     owned: number;
     required: number;
     ready: boolean;
+    needs?: string;
   } | null;
 }
 
@@ -59,6 +60,7 @@ export interface ServerLoot {
       owned: number;
       required: number;
       ready: boolean;
+      needs?: string;
     } | null;
   }>;
   xp?: number;
