@@ -16,6 +16,14 @@ export const LAND_REQUEST_TYPES = new Set([
   'land:undo-construction',
   'land:place-entity',
   'land:remove-entity',
+  'land:card',
+  'land:visitors',
+  'land:visit',
+  'land:visit-settings',
+  'land:visit-note',
+  'land:set-picture',
+  'land:invite-entity',
+  'land:end-invite',
   'land:set-rules',
   'land:check',
   'land:plan',
@@ -118,6 +126,32 @@ const LAND_OPERATIONS: Record<
     scope: 'land:write',
     fields: ['cardId']
   },
+  // Who visited a land. The server takes the visitor from the session (or the
+  // guest token), never from the app, and gives names to the holder only.
+  'land:card': { operation: 'card', scope: 'land:read', fields: ['receiptId'], publicRead: true },
+  'land:visitors': { operation: 'visitors', scope: 'land:read', fields: ['receiptId'] },
+  'land:visit': {
+    operation: 'visit',
+    scope: 'land:write',
+    fields: ['receiptId', 'source', 'stay', 'reaction'],
+    publicGuest: true,
+    guestDrops: ['reaction']
+  },
+  'land:visit-settings': { operation: 'visit-settings', scope: 'land:write', fields: ['hideName'] },
+  'land:visit-note': { operation: 'visit-note', scope: 'land:write', fields: [] },
+  'land:set-picture': { operation: 'set-picture', scope: 'land:write', fields: ['receiptId', 'fileId'] },
+  // A holder asking another member's card character to live on their plot.
+  // The card's owner says yes with their own land:place-entity.
+  'land:invite-entity': {
+    operation: 'invite-entity',
+    scope: 'land:write',
+    fields: ['key', 'cardId', 'x', 'y', 'z', 'yaw']
+  },
+  'land:end-invite': {
+    operation: 'end-invite',
+    scope: 'land:write',
+    fields: ['key', 'cardId']
+  },
   'land:check': { operation: 'check', scope: 'land:read', fields: ['key', 'priceId', 'trim'] },
   'land:plan': { operation: 'plan', scope: 'land:read', fields: ['region', 'area'] },
   'land:my-friends': { operation: 'my-friends', scope: 'land:read', fields: [] },
@@ -163,8 +197,10 @@ export function landRequestRuntimeGrant(
   const liveGrant = runtimeOnly && !appMcpControlled ? grant || null : null;
   if (operation === 'set-app-friends' && !liveGrant)
     throw landRequestError('Open the published app to change your Explorer Friends.', 'land_not_live');
-  if ((operation === 'place-entity' || operation === 'remove-entity') && !liveGrant)
+  if (['place-entity', 'remove-entity', 'invite-entity', 'end-invite'].includes(operation) && !liveGrant)
     throw landRequestError('Open the published app to change the entities on your plot.', 'land_not_live');
+  if (['visit', 'visit-settings', 'visit-note', 'set-picture'].includes(operation) && !liveGrant)
+    throw landRequestError('Open the published app for land visits.', 'land_not_live');
   return liveGrant;
 }
 
@@ -203,7 +239,7 @@ export function planLandRequest(
     scope: entry.scope,
     body,
     publicRead: Boolean(guest && (entry.publicRead || publicGuest || (entry.operation === 'get-construction' && body.nearby === true))),
-    guestToken: publicGuest && entry.operation === 'edit' ? guestToken || null : null
+    guestToken: publicGuest && ['edit', 'visit'].includes(entry.operation) ? guestToken || null : null
   };
 }
 

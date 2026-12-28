@@ -550,6 +550,7 @@ registerMethods('community', [
 
 registerMethods('content', [
   'loadBookPreview',
+  'loadLandCard',
   'askParentGuide',
   'replaceSubjectAttachment',
   'replaceCommentAttachment',

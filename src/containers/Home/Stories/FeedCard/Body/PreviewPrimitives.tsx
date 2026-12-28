@@ -17,6 +17,7 @@ import { useAppContext, useContentContext, useKeyContext } from '~/contexts';
 import { getEmbedSvgRepairImageUrl } from '~/helpers/embedSvgRepairHelpers';
 import { useContentState } from '~/helpers/hooks';
 import { processInternalLink } from '~/helpers/stringHelpers';
+import { parseLandLink } from '~/helpers/landLinks';
 import {
   embeddedAppPath,
   parseAppDomainEmbedLink,
@@ -148,7 +149,10 @@ export function MarkdownEmbedPreview({
     const internalSrcParts = internalSrc.split('/');
     const internalLinkType = (internalSrcParts[1] || '').split('?')[0];
     const internalLinkSubType = (internalSrcParts[2] || '').split('?')[0];
-    const isBook = Boolean(parseBookLink(internalSrc));
+    // Cards with their own size and their own link.
+    const isBook = Boolean(
+      parseBookLink(internalSrc) || parseLandLink(internalSrc)
+    );
     const internalClassName = [
       isBook || isMagazineIssuePath(internalSrc)
         ? 'home-feed-card__rich-embed-internal--natural'

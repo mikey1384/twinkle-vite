@@ -1,5 +1,6 @@
 import { SITE_NAME } from '~/constants/siteBrand';
 import { parseBookLink } from './bookEmbedHelpers';
+import { parseLandLink } from './landLinks';
 import { parseOpenWandLink } from './openWandLinks';
 import {
   parseAppDomainEmbedLink,
@@ -16,6 +17,7 @@ export type InternalEmbedPreviewKind =
   | 'aiStory'
   | 'build'
   | 'book'
+  | 'land'
   | 'comment'
   | 'dailyReflection'
   | 'genericInternal'
@@ -327,6 +329,16 @@ export function getInternalEmbedPreviewInfo(
       normalizedSrc: book.path
     };
   }
+  const land = parseLandLink(normalizedSrc);
+  if (land) {
+    return {
+      contentId: land.receiptId,
+      icon: 'map-marker-alt',
+      kind: 'land',
+      label: 'Land',
+      normalizedSrc: land.path
+    };
+  }
   const linkType = parts[0] || '';
   const linkSubType = parts[1] || '';
 
@@ -500,6 +512,7 @@ export function getInternalEmbedCommentLabel(
   if (info.kind === 'aiStory') return 'shared an AI story';
   if (info.kind === 'build') return 'shared an app';
   if (info.kind === 'book') return 'shared a book';
+  if (info.kind === 'land') return 'shared a land';
   if (info.kind === 'comment') return 'shared a comment';
   if (info.kind === 'dailyReflection') return 'shared a reflection';
   if (info.kind === 'mission') return 'shared a mission';

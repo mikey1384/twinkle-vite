@@ -17,6 +17,7 @@ import {
   parseAICardGroupIds
 } from '~/helpers/aiCardEmbedHelpers';
 import rehypeGroupAICards from './helpers/rehypeGroupAICards';
+import rehypeLandLinks from './helpers/rehypeLandLinks';
 import rehypeTwinkleEmoji, { STANDARD_EMOJI_ATTR, TWINKLE_EMOJI_ATTR } from './helpers/rehypeTwinkleEmoji';
 import { supportsTwinkleEmoji } from '~/helpers/twinkleEmoji';
 import StandardEmojiImage from '~/components/Emoji/StandardEmojiImage';
@@ -168,6 +169,9 @@ function Markdown({
           .use(remarkParse)
           .use(remarkGfm)
           .use(remarkRehype);
+        // a profile or a clipped preview has no room for a land's card in the
+        // middle of its words: the link stays a link there
+        if (!isProfileComponent && !isPreview) processor.use(rehypeLandLinks);
         if (shouldGroupAICards) {
           processor.use(rehypeGroupAICards);
         }
