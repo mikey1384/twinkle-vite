@@ -10,6 +10,7 @@ import { useAppContext, useKeyContext } from '~/contexts';
 import { lazyWithRetry } from '~/helpers/lazyImportHelpers';
 import Grammar from './Grammar';
 import Stories from './Stories';
+import WhyHere from './WhyHere';
 import { messageOf } from './shared';
 import type { LearnerHome, Part } from './types';
 
@@ -116,6 +117,12 @@ export default function Learner({
             </button>
           </p>
         )}
+        {home?.notes && (
+          <WhyHere
+            notes={home.notes}
+            onChange={(notes) => setHome((now) => now && { ...now, notes })}
+          />
+        )}
         {home && (
           <nav className={tiles} aria-label="Things to learn">
             {PARTS.filter(({ part }) => home.parts[part]).map(
@@ -148,9 +155,14 @@ export default function Learner({
         <p>
           Twinkle is a community for children, so a real person reads every
           request from a grown-up before opening the rest of the site. This
-          usually takes a day or two. You can start learning now. Are you a
-          parent? Write to{' '}
-          <a href="mailto:mikey@twin-kle.com">mikey@twin-kle.com</a>.
+          usually takes a day or two. You can start learning now.
+          {home && !home.notes && (
+            <>
+              {' '}
+              Are you a parent? Write to{' '}
+              <a href="mailto:mikey@twin-kle.com">mikey@twin-kle.com</a>.
+            </>
+          )}
         </p>
       );
     }

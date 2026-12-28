@@ -7,6 +7,24 @@ export interface LearnerHome {
   >;
   // a teen whose parent made the account and hasn't passed the card check
   waitsForParent: boolean;
+  // why they are here and what Mikey answered; null when they aren't asked
+  notes?: LearnerNotes | null;
+}
+
+export type LearnerNoteKind = 'parent' | 'teacher' | 'build' | 'other';
+
+export interface LearnerNotes {
+  items: {
+    id: number;
+    kind: LearnerNoteKind;
+    text: string;
+    createdAt: number;
+    read: boolean;
+    reply: string;
+  }[];
+  newReplies: number;
+  // an answer reaches them by email too
+  byEmail: boolean;
 }
 
 export interface ChoiceQuestion {

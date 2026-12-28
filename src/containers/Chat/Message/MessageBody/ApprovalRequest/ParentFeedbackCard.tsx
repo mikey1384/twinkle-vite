@@ -4,23 +4,49 @@ import GameCTAButton from '~/components/Buttons/GameCTAButton';
 import ErrorBoundary from '~/components/ErrorBoundary';
 import Textarea from '~/components/Texts/Textarea';
 import { useAppContext } from '~/contexts';
+import { birthdateFact, signupReasonFacts } from '~/helpers/approvalFacts';
+import type { SignupReason } from '~/helpers/signupReason';
 import { bodyClass, when } from './ParentReplyCard';
 
 // An idea or feedback a parent sent from the parent page (twinkle-api
 // controllers/user/services/parentFeedback.ts). What Mikey writes here shows on
-// that parent's page.
+// that parent's page. A grown-up outside the community sends the same card from
+// their learning page, to say why they are here.
 export interface ParentFeedback {
   from: string;
-  kind: 'idea' | 'problem' | 'other';
+  kind: 'idea' | 'problem' | 'other' | 'parent' | 'teacher' | 'build';
   text: string;
   sentAt: number;
   answer: 'reply' | 'read' | '';
   reply: string;
   seenAt: number | null;
   byEmail?: boolean;
+  // set when it came from a grown-up outside the community
+  learner?: {
+    username: string;
+    joinedAt: number;
+    level: string;
+    birthday: string;
+    signupReason: SignupReason | null;
+  } | null;
 }
 
-const TITLES = {
+const LEVELS: Record<string, string> = {
+  waiting: 'Waiting for your decision',
+  learner: 'Learner',
+  parent: 'Parent account',
+  declined: 'Turned down',
+  member: 'Member'
+};
+
+const LEARNER_TITLES: Record<string, string> = {
+  parent: 'Says they’re a parent',
+  teacher: 'Says they’re a teacher',
+  build: 'Wants to build',
+  other: 'Told us why they’re here'
+};
+
+const TITLES: Record<string, string> = {
   idea: 'A parent has an idea',
   problem: 'A parent had a problem',
   other: 'A parent wrote to us'
@@ -42,13 +68,14 @@ export default function ParentFeedbackCard({
   const [submitting, setSubmitting] = useState<'reply' | 'read' | null>(null);
   const [failed, setFailed] = useState('');
   const waiting = status === 'pending';
+  const { learner } = feedback;
 
   return (
     <ErrorBoundary componentPath="Chat/Message/ApprovalRequest/ParentFeedbackCard">
       <BuildMessageCard
         bannerIcon="comment"
-        bannerText="From a parent"
-        title={TITLES[feedback.kind]}
+        bannerText={learner ? 'Not in the community' : 'From a parent'}
+        title={(learner ? LEARNER_TITLES : TITLES)[feedback.kind] || TITLES.other}
         chips={
           <BuildMessageCardChip icon={waiting ? 'clock' : 'check'} muted={!waiting}>
             {waiting ? 'New' : feedback.answer === 'reply' ? 'Answered' : 'Read'}
@@ -85,10 +112,19 @@ export default function ParentFeedbackCard({
             {feedback.from} · {when(feedback.sentAt)}
           </p>
           <blockquote>{feedback.text}</blockquote>
+          {learner ? (
+            <div>
+              {learnerFacts(learner).map(({ name, text }) => (
+                <p key={name}>
+                  {name}: {text}
+                </p>
+              ))}
+            </div>
+          ) : null}
           {waiting ? (
             <div>
               <Textarea
-                aria-label="Answer to the parent"
+                aria-label={learner ? 'Answer to this person' : 'Answer to the parent'}
                 placeholder="Write back (optional)"
                 minRows={2}
                 maxRows={12}
@@ -98,7 +134,7 @@ export default function ParentFeedbackCard({
                 onChange={(event) => setReply(event.target.value)}
               />
               <p>
-                Your answer shows on their parent page
+                Your answer shows on their {learner ? 'learning' : 'parent'} page
                 {feedback.byEmail ? ' and goes to them by email.' : '. They have no email with us.'}
               </p>
             </div>
@@ -127,4 +163,17 @@ export default function ParentFeedbackCard({
       setSubmitting(null);
     }
   }
+}
+
+// what we know, for deciding: only the first two are checked by us
+function learnerFacts(learner: NonNullable<ParentFeedback['learner']>) {
+  return [
+    { name: 'Now', text: LEVELS[learner.level] || learner.level },
+    ...(learner.joinedAt ? [{ name: 'Joined', text: when(learner.joinedAt) }] : []),
+    ...(learner.birthday ? [birthdateFact(learner.birthday)] : []),
+    ...signupReasonFacts(learner.signupReason).map(({ name, text }) => ({
+      name: name === 'They say' ? 'When signing up' : name,
+      text
+    }))
+  ];
 }

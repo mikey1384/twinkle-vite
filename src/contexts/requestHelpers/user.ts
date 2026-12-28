@@ -4276,6 +4276,13 @@ export default function userRequestHelpers({
     }) {
       return parentLinkRequest('post', '/learner/answer', answer);
     },
+    // why they are here, to Mikey only
+    async sendLearnerNote(note: { kind: string; text: string }) {
+      return parentLinkRequest('post', '/learner/note', note);
+    },
+    async markLearnerNotesSeen() {
+      return parentLinkRequest('post', '/learner/note/seen', {});
+    },
     // under 14 the approval says who the child is
     async createChildAccount(
       child: { username: string; password: string; hagwonBranch?: string | null; hagwonName?: string } & (

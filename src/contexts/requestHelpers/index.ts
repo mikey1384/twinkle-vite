@@ -1464,6 +1464,8 @@ registerMethods('user', [
   'loadLearnerExams',
   'startLearnerRound',
   'answerLearnerRound',
+  'sendLearnerNote',
+  'markLearnerNotesSeen',
   'createChildAccount',
   'answerParentLink',
   'stopParentLink',
