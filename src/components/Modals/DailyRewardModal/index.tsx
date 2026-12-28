@@ -4,9 +4,7 @@ import {
   returnCardBurnXP,
   cloudFrontURL
 } from '~/constants/defaultValues';
-import {
-  addCommasToNumber
-} from '~/helpers/stringHelpers';
+import { addCommasToNumber } from '~/helpers/stringHelpers';
 import { Color } from '~/constants/css';
 import { isMobile } from '~/helpers';
 import { trackEvent } from '~/helpers/analytics';
@@ -241,12 +239,12 @@ export default function DailyRewardModal({
   const cardOwnStatusText = useMemo(() => {
     const currentIsCardOwned = chosenCard?.ownerId === userId;
     const appliedIsCardOwned = !!isCardOwned;
+    // The card itself says who owns it now, so say which moment counted.
+    if (currentIsCardOwned && !appliedIsCardOwned) {
+      return `You didn't own the card when this reward was drawn`;
+    }
     return `You ${
-      appliedIsCardOwned
-        ? ''
-        : currentIsCardOwned === appliedIsCardOwned
-          ? `don't `
-          : `didn't `
+      appliedIsCardOwned ? '' : `don't `
     }${!currentIsCardOwned && appliedIsCardOwned ? 'owned' : 'own'} the card`;
   }, [chosenCard?.ownerId, isCardOwned, userId]);
 
