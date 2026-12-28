@@ -107,6 +107,7 @@ function mountForge(first: any) {
     './forgeTelemetry': forgeTelemetry,
     './materialGuidance': materialGuidance,
     './forgeRefundNotice': forgeRefundNotice,
+    './useRevealOnChange': { useRevealOnChange: () => {} },
     './DirectorStampPicker': esm(Picker)
   }).default;
   const render = () => view.render(() => Forge({ forgeState: at.state, onForged: async () => {}, onOpenExam: () => {} }));
