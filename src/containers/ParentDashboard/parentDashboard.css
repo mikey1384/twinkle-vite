@@ -4136,7 +4136,20 @@ select.pd-signin-input {
 .pd-activity-missions progress {
   flex: 1;
   height: 10px;
-  accent-color: var(--pd-green);
+  border: 0;
+  border-radius: 999px;
+  overflow: hidden;
+  appearance: none;
+  background: #e4eaf1;
+}
+.pd-activity-missions progress::-webkit-progress-bar {
+  background: #e4eaf1;
+}
+.pd-activity-missions progress::-webkit-progress-value {
+  background: var(--pd-green);
+}
+.pd-activity-missions progress::-moz-progress-bar {
+  background: var(--pd-green);
 }
 .pd-activity-starts li {
   padding: 10px 0;
