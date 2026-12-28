@@ -14,11 +14,17 @@ export default function MemberListItem({
   onlineMemberObj,
   creatorId,
   member,
+  realName,
+  stacked,
   style
 }: {
   onlineMemberObj: any;
   creatorId: number;
   member: any;
+  // shown only when the search matched it, so the row explains itself
+  realName?: string;
+  // search results: the name gets the whole width, the rest goes under it
+  stacked?: boolean;
   style?: React.CSSProperties;
 }) {
   const chatStatus = useChatContext((v) => v.state.chatStatus);
@@ -84,6 +90,14 @@ export default function MemberListItem({
               align-items: baseline;
               gap: 0.8rem;
               margin-left: 2rem;
+              ${stacked
+                ? `margin-left: 1.2rem;
+              flex: 1;
+              min-width: 0;
+              flex-wrap: wrap;
+              gap: 0 0.6rem;
+              > div { flex: 0 0 100%; }`
+                : ''}
               max-width: 100%;
               overflow-x: auto;
               overflow-y: hidden;
@@ -94,6 +108,7 @@ export default function MemberListItem({
             `}
           >
             <UsernameText
+              keyboardAccessible
               style={{
                 color: Color.darkerGray()
               }}
@@ -109,6 +124,17 @@ export default function MemberListItem({
                 username: memberName || member.username || username
               }}
             />
+            {realName ? (
+              <span
+                className={css`
+                  color: ${Color.darkGray()};
+                  font-size: 1.2rem;
+                  flex: 0 0 auto;
+                `}
+              >
+                ({realName})
+              </span>
+            ) : null}
             {!onlineMemberObj[member.id] &&
             !isPresenceHidden(member.id) &&
             (lastActive || member.lastActive) ? (

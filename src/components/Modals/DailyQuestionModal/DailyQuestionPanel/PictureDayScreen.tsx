@@ -28,6 +28,7 @@ import {
   paperWorkingDotsCls
 } from '../paperTheme';
 import { containerCls, textareaCls } from './styles';
+import TopicField from './TopicField';
 
 // Picture Day (Mikey 10-24): Word Day's twin. The member describes a picture
 // (or anything at all) and the site paints it. The day's first picture at the
@@ -63,6 +64,8 @@ export default function PictureDayScreen({
   submitError,
   onDone,
   onPictureChange,
+  topic = '',
+  onTopicChange,
   onClose
 }: {
   questionId: number;
@@ -76,6 +79,9 @@ export default function PictureDayScreen({
   onDone: (args: { picturePath: string; prompt: string }) => void;
   // keeps the panel's copy current (the screen remounts from it)
   onPictureChange?: (picture: PictureDayState) => void;
+  topic?: string;
+  // Free Page: a title of the member's own
+  onTopicChange?: (topic: string) => void;
   onClose: () => void;
 }) {
   const userId = useKeyContext((v) => v.myState.userId);
@@ -214,6 +220,13 @@ export default function PictureDayScreen({
         ) : (
           <>
             <p className={questionCls}>{displayQuestion}</p>
+            {onTopicChange && (
+              <TopicField
+                topic={topic}
+                disabled={submitting}
+                onChange={onTopicChange}
+              />
+            )}
 
             {submitting && (
               <p role="status" className={costLineCls}>

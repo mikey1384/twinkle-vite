@@ -12,6 +12,9 @@ export interface PendingDailyQuestionSubmission {
   questionId: number;
   clientRequestId: string;
   response: string;
+  // Free Page: the member's own line, and the page it was written on
+  topic?: string;
+  topicKind?: string;
   createdAt: number;
   recoveryState: PendingDailyQuestionRecoveryState;
   typingMetadata?: TypingMetadata | null;
@@ -40,6 +43,7 @@ export interface DailyQuestionSubmitResult {
   streakMultiplier?: number;
   usedRepair?: boolean;
   isKeywordDay?: boolean;
+  topic?: string;
 }
 
 export interface DailyQuestionGradingResultState {

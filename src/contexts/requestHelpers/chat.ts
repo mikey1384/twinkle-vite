@@ -4432,17 +4432,27 @@ export default function chatRequestHelpers({
         return handleError(error);
       }
     },
+    // With an offset: one page of { members, nextOffset }, closest names first.
+    // Without one: a plain array of up to about ten people.
     async searchChannelMembers({
       channelId,
-      searchText
+      searchText,
+      offset,
+      signal
     }: {
       channelId: number;
       searchText: string;
+      offset?: number;
+      signal?: AbortSignal;
     }) {
       try {
         const { data } = await request.get(
-          `${URL}/chat/search/members?text=${searchText}&channelId=${channelId}`,
-          auth()
+          `${URL}/chat/search/members?text=${encodeURIComponent(
+            searchText
+          )}&channelId=${channelId}${
+            offset === undefined ? '' : `&offset=${offset}`
+          }`,
+          { ...auth(), signal }
         );
         return data;
       } catch (error) {

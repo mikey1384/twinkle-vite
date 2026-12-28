@@ -8226,8 +8226,9 @@ export default function buildRequestHelpers({
       }
     },
 
-    // A member's report of another player's message in an app's chat. The
-    // server looks the message up itself; minecraft = Twinkle World's chat.
+    // A member's report of another player's message in an app's chat, or of a
+    // post, comment or picture saved in the app (entry). The server looks it
+    // up itself; minecraft = Twinkle World's chat.
     async reportBuildChatMessage({
       buildId,
       target,
@@ -8239,7 +8240,8 @@ export default function buildRequestHelpers({
       buildId: number;
       target:
         | { source: 'app'; roomKey: string; messageId: number }
-        | { source: 'minecraft'; seq: number; at: string };
+        | { source: 'minecraft'; seq: number; at: string }
+        | { source: 'entry'; entryId: number };
       reason: string;
       note?: string;
       screenshot?: string;
@@ -8251,7 +8253,9 @@ export default function buildRequestHelpers({
           `${URL}/build/${buildId}/api/${
             source === 'minecraft'
               ? 'minecraft/chat/report'
-              : 'chat/messages/report'
+              : source === 'entry'
+                ? 'shared-db/entry/report'
+                : 'chat/messages/report'
           }`,
           { ...message, reason, note, screenshot },
           getBuildApiConfig(token)

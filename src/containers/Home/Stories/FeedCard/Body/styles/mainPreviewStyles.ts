@@ -1,3 +1,4 @@
+import { PAPER } from '~/components/Modals/DailyQuestionModal/paperTheme';
 import { embedCard, embedMedia } from '~/components/embedCardStyles';
 import { Color, desktopMinWidth, mobileMaxWidth } from '~/constants/css';
 
@@ -1254,7 +1255,7 @@ export const mainPreviewStyles = `
   .home-feed-card__reflection-preview--with-footer {
     grid-template-rows: auto minmax(0, 1fr) auto;
   }
-  .home-feed-card__reflection-preview > .home-feed-card__question-box {
+  .home-feed-card__reflection-preview > .home-feed-card__reflection-lead {
     grid-row: 1;
   }
   .home-feed-card__reflection-preview > .home-feed-card__reflection-answer {
@@ -1339,6 +1340,17 @@ export const mainPreviewStyles = `
     text-transform: none;
     white-space: nowrap;
   }
+  .home-feed-card__picture-day-title {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    color: ${PAPER.ink};
+    font-family: ${PAPER.serif};
+    font-size: var(--home-feed-content-font-size);
+    font-weight: 600;
+    line-height: 1.28;
+  }
   .home-feed-card__picture-day-prompt {
     font-size: var(--home-feed-content-font-size);
   }
@@ -1348,39 +1360,12 @@ export const mainPreviewStyles = `
     font-size: var(--home-feed-content-font-size);
     line-height: 1.15;
   }
-  .home-feed-card__question-box {
-    box-sizing: border-box;
-    display: flex;
-    flex-direction: column;
-    gap: 0.35rem;
-    min-height: 0;
-    flex-shrink: 0;
-    padding: 0.85rem;
-    border: 1px solid ${Color.borderGray()};
-    border-radius: 0.8rem;
-    background: ${Color.wellGray()};
-    color: ${Color.darkerGray()};
-    font-size: var(--home-feed-question-font-size);
-    line-height: 1.32;
-    overflow: hidden;
-  }
   /* The prompt well's own look (frame, tint, ellipsis fade) belongs to
      SharedPromptBlock so every prompt surface stays identical; the feed only
      contributes the panel-fitting height. */
   .home-feed-card__system-prompt-box {
     flex: 1 1 auto;
     font-size: var(--home-feed-question-font-size);
-  }
-  .home-feed-card__question-box > div {
-    --rich-text-preview-ellipsis-bg: ${Color.wellGray()};
-    min-height: 0;
-  }
-  .home-feed-card__question-box span {
-    overflow: hidden;
-    display: -webkit-box;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
-    text-overflow: ellipsis;
   }
   .home-feed-card__reflection-answer {
     align-self: start;

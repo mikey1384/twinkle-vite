@@ -1,14 +1,29 @@
-// Twinkle.chat.reportMessage / Twinkle.minecraft.reportChat: what an app may
-// hand the website's report window. The app names a message; the server looks
-// it up and keeps its own copy.
+// Twinkle.chat.reportMessage / Twinkle.minecraft.reportChat /
+// Twinkle.sharedDb.reportEntry: what an app may hand the website's report
+// window. The app names a message or a saved entry; the server looks it up and
+// keeps its own copy.
 // 4 MB of picture as base64, plus the data URL's own prefix
 const SCREENSHOT_MAX_CHARS = Math.ceil((4 * 1024 * 1024) / 3) * 4 + 23;
 
 export type AppChatReportTarget =
   | { source: 'app'; roomKey: string; messageId: number }
-  | { source: 'minecraft'; seq: number; at: string };
+  | { source: 'minecraft'; seq: number; at: string }
+  | {
+      source: 'entry';
+      entryId: number;
+      kind: AppReportNoun;
+      titleField?: string;
+      textField?: string;
+      imageField?: string;
+      path?: string;
+    };
+
+// The window's own words for what is reported; an app can't add others.
+const ENTRY_KINDS = ['post', 'comment', 'picture'] as const;
+export type AppReportNoun = 'message' | (typeof ENTRY_KINDS)[number];
 
 export interface AppChatReportRequest {
+  noun: AppReportNoun;
   username: string;
   text: string;
   // the app's picture of the game, shown to the member before sending
@@ -20,7 +35,27 @@ export interface AppChatReportRequest {
   }) => Promise<any>;
 }
 
-export function parseAppChatReportTarget(payload: any): AppChatReportTarget {
+// Entries have their own bridge message ('shared-db:report-entry'), so a tab
+// from before it existed answers "reload this page" like for any new call.
+export function parseAppChatReportTarget(
+  payload: any,
+  isEntry = false
+): AppChatReportTarget {
+  if (isEntry) {
+    const entryId = Number(payload?.entryId);
+    if (!Number.isSafeInteger(entryId) || entryId <= 0) {
+      throw new Error('Choose a post to report');
+    }
+    return {
+      source: 'entry',
+      entryId,
+      kind: ENTRY_KINDS.find((kind) => kind === payload?.kind) || 'post',
+      titleField: shortText(payload?.titleField),
+      textField: shortText(payload?.textField),
+      imageField: shortText(payload?.imageField),
+      path: shortText(payload?.path)
+    };
+  }
   if (payload?.source === 'minecraft') {
     const seq = Number(payload.seq);
     const at = String(payload.at || '').trim();
@@ -35,6 +70,10 @@ export function parseAppChatReportTarget(payload: any): AppChatReportTarget {
     }
   }
   throw new Error('Choose a message to report');
+}
+
+function shortText(value: unknown) {
+  return typeof value === 'string' && value ? value.slice(0, 100) : undefined;
 }
 
 // Anything that is not a picture of a sensible size is left out; the report

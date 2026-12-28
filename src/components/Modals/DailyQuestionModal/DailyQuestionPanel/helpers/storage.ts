@@ -140,6 +140,9 @@ export function loadPendingDailyQuestionSubmission(
       questionId: Number(parsed.questionId),
       clientRequestId: parsed.clientRequestId,
       response: parsed.response,
+      ...(typeof parsed.topic === 'string'
+        ? { topic: parsed.topic, topicKind: parsed.topicKind }
+        : {}),
       createdAt: Number(parsed.createdAt) || 0,
       recoveryState: normalizePendingSubmissionRecoveryState(
         parsed?.recoveryState
@@ -157,6 +160,8 @@ export function savePendingDailyQuestionSubmission(
     questionId,
     clientRequestId,
     response,
+    topic,
+    topicKind,
     createdAt,
     recoveryState,
     typingMetadata
@@ -178,6 +183,8 @@ export function savePendingDailyQuestionSubmission(
         questionId,
         clientRequestId,
         response,
+        topic,
+        topicKind,
         createdAt,
         recoveryState,
         typingMetadata: normalizeTypingMetadata(typingMetadata)

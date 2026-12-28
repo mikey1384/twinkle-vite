@@ -159,8 +159,8 @@ export interface UsePreviewHostBridgeArgs {
   requestBuildAppLinkRef?: RefObject<
     ((request: AppLinkBridgeHandlerRequest) => Promise<AppLinkBridgeResult>) | null
   >;
-  // Twinkle.chat.reportMessage / Twinkle.minecraft.reportChat: the website's
-  // own report window. False when one is already open.
+  // Twinkle.chat.reportMessage, Twinkle.minecraft.reportChat and
+  // Twinkle.sharedDb.reportEntry: the website's own report window. False when one is already open.
   requestAppChatReportRef?: RefObject<
     ((request: AppChatReportRequest) => boolean) | null
   >;

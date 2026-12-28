@@ -326,16 +326,16 @@ const REFLECTION_PREVIEW_LAYOUT_REM = {
   minAnswerLines: 2,
   mobileMasterpieceFooterMinHeight: 4.7,
   paddingY: 2,
-  questionBorderY: 0.13,
+  // ReflectionLead: the cover and its label, with the topic beside it
+  leadBareHeight: 3,
+  leadCoverHeight: 5.8,
+  leadLabelHeight: 1.8,
   questionCharsPerLine: {
-    desktop: 64,
-    mobile: 34
+    desktop: 52,
+    mobile: 25
   },
-  questionContentGap: 0.35,
-  questionLabelLines: 1,
-  questionLineHeight: 1.85 * 1.32,
+  questionLineHeight: 1.9 * 1.28,
   questionMaxLines: 2,
-  questionPaddingY: 1.7,
   rowGap: 0.75
 };
 const SUBJECT_PREVIEW_LAYOUT_REM = {
@@ -554,13 +554,6 @@ export function getDailyReflectionAnswerPreviewMaxLines({
   size: FeedCardSize;
 }) {
   const maxLineCount = Math.max(1, Math.floor(Number(maxLines) || 0));
-  const hasQuestion = Boolean(String(content?.question || '').trim());
-  const hasFooter = hasDailyReflectionMetaBadges(content);
-
-  if (!hasQuestion && !hasFooter) {
-    return maxLineCount;
-  }
-
   return Math.min(
     maxLineCount,
     getDailyReflectionAnswerLineBudget({ axis, content, size })
@@ -2188,13 +2181,12 @@ function getDailyReflectionAnswerLineBudget({
     maxLines: layout.questionMaxLines,
     value: content?.question
   });
-  const hasQuestion = questionLines > 0;
   const hasFooter = hasDailyReflectionMetaBadges(content);
-  const gapCount = Number(hasQuestion) + Number(hasFooter);
+  const gapCount = 1 + Number(hasFooter);
   const occupiedHeight =
     layout.paddingY +
     gapCount * layout.rowGap +
-    (hasQuestion ? getDailyReflectionQuestionBoxHeight(questionLines) : 0) +
+    getReflectionLeadHeight(questionLines) +
     (hasFooter ? getDailyReflectionFooterMinHeight({ axis, content }) : 0);
   const panelHeight =
     PANEL_HEIGHT_REM[size]?.[axis] ?? PANEL_HEIGHT_REM.reflection[axis];
@@ -2226,13 +2218,12 @@ function getDailyReflectionFooterMinHeight({
   return layout.footerMinHeight;
 }
 
-function getDailyReflectionQuestionBoxHeight(questionLines: number) {
+function getReflectionLeadHeight(questionLines: number) {
   const layout = REFLECTION_PREVIEW_LAYOUT_REM;
-  return (
-    layout.questionPaddingY +
-    layout.questionContentGap +
-    layout.questionBorderY +
-    (layout.questionLabelLines + questionLines) * layout.questionLineHeight
+  if (!questionLines) return layout.leadBareHeight;
+  return Math.max(
+    layout.leadCoverHeight,
+    layout.leadLabelHeight + questionLines * layout.questionLineHeight
   );
 }
 

@@ -46,7 +46,7 @@ const RECEIVED_MESSAGE = 'Thanks. Our team will look at this.';
 
 // Reports one chat message, (subject "cover") a member's platinum cover
 // photo, (subject "notice") a shared-moment notice in a DM, or (subject "app")
-// a message in an app's own chat; all go through the same report pipeline.
+// a message, post, comment or picture in an app; all go through the same report pipeline.
 export default function ReportMessageModal({
   messageId = 0,
   subject = 'message',
@@ -81,7 +81,11 @@ export default function ReportMessageModal({
     (v) => v.requestHelpers.reportSocialMoment
   );
   const subjectLabel =
-    subject === 'cover' ? 'cover photo' : subject === 'notice' ? 'notice' : 'message';
+    subject === 'cover'
+      ? 'cover photo'
+      : subject === 'notice'
+        ? 'notice'
+        : appReport?.noun || 'message';
   const myId = Number(useKeyContext((v) => v.myState.userId) || 0);
   const blockList = useBlockedUsers(canBlock);
   // An app only says who it thinks wrote the message: Block uses the member

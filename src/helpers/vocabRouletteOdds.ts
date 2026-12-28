@@ -238,20 +238,6 @@ export function buildBonusWheelSegments(
   });
 }
 
-function trimZeros(value: number, digits: number) {
-  return String(Number(value.toFixed(digits)));
-}
-
-// Outcome pills: 3400 -> "34%", 250 -> "2.5%".
-export function formatOutcomePercent(bps: number) {
-  return `${trimZeros(Math.max(0, Number(bps) || 0) / 100, 2)}%`;
-}
-
-// Drop table rows always carry two decimals: 250 -> "2.50%", 3 -> "0.03%".
-export function formatDropPercent(bps: number) {
-  return `${(Math.max(0, Number(bps) || 0) / 100).toFixed(2)}%`;
-}
-
 export function formatInkDustRange(odds: VocabRouletteOdds) {
   return `${odds.inkDust.min}–${odds.inkDust.max}`;
 }
@@ -265,7 +251,6 @@ export function getOutcomeOddsPills(
       key === 'ink_dust'
         ? `Ink Dust (${formatInkDustRange(odds)})`
         : BONUS_OUTCOME_META[key].label,
-    percent: formatOutcomePercent(odds.outcomesBps[key]),
     color: BONUS_OUTCOME_META[key].fill
   }));
 }
@@ -279,27 +264,9 @@ export function getMaterialDropRows(
       itemSlug: entry.itemSlug,
       name: info.name,
       rarity: info.rarity,
-      quantity: entry.quantity,
-      percent: formatDropPercent(entry.bps)
+      quantity: entry.quantity
     };
   });
-}
-
-export function getBlackCardQualityLine(
-  odds: VocabRouletteOdds = CANONICAL_VOCAB_ROULETTE_ODDS
-) {
-  const names: Record<BlackCardQuality, string> = {
-    common: 'Common',
-    superior: 'Superior',
-    rare: 'Rare',
-    elite: 'Elite'
-  };
-  return (Object.keys(names) as BlackCardQuality[])
-    .map(
-      (quality) =>
-        `${names[quality]} ${formatOutcomePercent(odds.blackCardQualityBps[quality])}`
-    )
-    .join(' · ');
 }
 
 function nonNegativeInteger(value: unknown) {
