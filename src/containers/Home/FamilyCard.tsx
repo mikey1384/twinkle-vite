@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { css } from '@emotion/css';
+import { css, cx } from '@emotion/css';
 import { useAppContext } from '~/contexts';
 import { useMyState } from '~/helpers/hooks';
 import ParentInviteCard from './ParentInviteCard';
@@ -40,7 +40,7 @@ function PrivateInbox() {
     return (
       <ParentInviteCard
         kind={inbox.invite}
-        className={panel}
+        className={cx(panel, invitePanel)}
         onDone={() => setInbox({ ...inbox, invite: null })}
       />
     );
@@ -123,5 +123,16 @@ const panel = css`
     border: 0;
     border-radius: 8px;
     padding: 0.6rem;
+  }
+`;
+
+// The invitation is one line to act on, so it reads at normal size and its
+// buttons are easy to tap.
+const invitePanel = css`
+  font-size: 1.4rem;
+  padding: 1.2rem 1.4rem;
+  button {
+    min-height: 4rem;
+    padding: 0 1.4rem;
   }
 `;

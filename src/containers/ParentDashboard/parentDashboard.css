@@ -3158,6 +3158,10 @@ select.pd-signin-input {
   overflow-wrap: anywhere;
 }
 
+.pd-join-ask .pd-join-invited {
+  margin: 0 0 20px;
+}
+
 .pd-new-password {
   display: block;
   margin-top: 6px;
