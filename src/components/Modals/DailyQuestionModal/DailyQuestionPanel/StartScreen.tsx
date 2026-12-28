@@ -143,11 +143,13 @@ export default function StartScreen({
                 <Icon icon="fire" style={{ color: PAPER.accent }} />
                 {currentStreak}-day streak
               </span>{' '}
-              <span className={streakSubCls}>
-                {isCompactDay
-                  ? 'write anything to keep it'
-                  : `x${Math.min(currentStreak + (streakCountedToday ? 0 : 1), 10)} XP today`}
-              </span>
+              {!blockedUntilTomorrow && (
+                <span className={streakSubCls}>
+                  {isCompactDay
+                    ? 'write anything to keep it'
+                    : `x${Math.min(currentStreak + (streakCountedToday ? 0 : 1), 10)} XP today`}
+                </span>
+              )}
             </span>
           )}
         </div>
@@ -261,7 +263,7 @@ export default function StartScreen({
           <h1 className={questionTextCls}>{question}</h1>
         )}
 
-        {!isCompactDay && (
+        {!isCompactDay && !blockedUntilTomorrow && (
           <button
             aria-busy={isSimplifying}
             type="button"
@@ -329,7 +331,11 @@ export default function StartScreen({
             className={paperTextButtonCls}
             onClick={onChangeKind || onClose}
           >
-            {onChangeKind ? 'Pick another page' : 'Not now'}
+            {onChangeKind
+              ? 'Pick another page'
+              : blockedUntilTomorrow
+                ? 'Back'
+                : 'Not now'}
           </button>
           {!blockedUntilTomorrow && (
             <button

@@ -47,7 +47,10 @@ export default function UnsentAnswer({
               className={paperTextButtonCls}
               onClick={handleCopy}
             >
-              <Icon icon={copied === 'yes' ? 'check' : 'copy'} />
+              <Icon
+                icon={copied === 'yes' ? 'check' : 'copy'}
+                style={{ marginRight: '0.5rem' }}
+              />
               <span aria-live="polite">
                 {copied === 'yes'
                   ? 'Copied'
