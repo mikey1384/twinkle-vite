@@ -255,6 +255,7 @@ const PreviewPanel = React.forwardRef<PreviewPanelHandle, PreviewPanelProps>(
       [controlledViewMode]
     );
     const previewRootRef = useRef<HTMLDivElement | null>(null);
+    const instancePanelRef = useRef<PreviewPanelHandle | null>(null);
     const onRuntimeObservationChangeRef = useRef(
       onRuntimeObservationChange || null
     );
@@ -610,6 +611,11 @@ const PreviewPanel = React.forwardRef<PreviewPanelHandle, PreviewPanelProps>(
       openHistory() {
         setHistoryOpen(true);
       },
+      openAppReport() {
+        // an app opened inside this one is what the player is looking at
+        if (instancePanelRef.current) instancePanelRef.current.openAppReport();
+        else openAppReportRef.current();
+      },
       reloadPreview() {
         handleRetryPreviewBoot();
         setPreviewAccessRetryNonce((nonce) => nonce + 1);
@@ -756,6 +762,8 @@ const PreviewPanel = React.forwardRef<PreviewPanelHandle, PreviewPanelProps>(
       requestBuildCoinConfirmationRef,
       requestBuildAppLinkRef,
       requestAppChatReportRef,
+      appReportHostRef,
+      openAppReportRef,
       requestBuildMediaActionConfirmationRef,
       requestCardCraftSelectionRef,
       aiCardSummonHostRef,
@@ -1574,6 +1582,7 @@ const PreviewPanel = React.forwardRef<PreviewPanelHandle, PreviewPanelProps>(
       requestBuildCoinConfirmationRef,
       requestBuildAppLinkRef,
       requestAppChatReportRef,
+      appReportHostRef,
       requestCardCraftSelectionRef,
       aiCardSummonHostRef,
       isInstance,
@@ -2326,6 +2335,7 @@ const PreviewPanel = React.forwardRef<PreviewPanelHandle, PreviewPanelProps>(
           >
             {activeInstance.build ? (
               <PreviewPanel
+                ref={instancePanelRef}
                 key={activeInstance.sessionKey}
                 className={instanceChildPanelClass}
                 build={activeInstance.build}

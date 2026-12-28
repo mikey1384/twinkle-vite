@@ -397,56 +397,6 @@ export function confirmOriginHandoffGuest({
   });
 }
 
-export function showReport({
-  config,
-  t,
-  send
-}: {
-  config: LiteHostConfig;
-  t: LiteHostText;
-  send: (reason: string, details: string) => Promise<void>;
-}) {
-  if (openSheetOfKind('report')) return;
-  const reasons = Object.entries(t.reportReasons).map(([value, label]) =>
-    el('label', { class: 'lh-choice' }, [
-      el('input', { type: 'radio', name: 'lh-report', value }),
-      el('span', {}, [label])
-    ])
-  );
-  const details = el('textarea', { class: 'lh-textarea', maxlength: '1000', placeholder: t.reportDetails });
-  const submit = el('button', { class: 'lh-primary', type: 'button' }, [t.reportSend]);
-  const cancel = el('button', { class: 'lh-secondary', type: 'button' }, [t.close]);
-  sheet([
-    el('h2', {}, [t.reportTitle]),
-    el('p', { class: 'lh-fine' }, [config.title]),
-    el('div', { class: 'lh-choices' }, reasons),
-    details,
-    el('div', { class: 'lh-actions' }, [submit, cancel])
-  ], { kind: 'report' });
-  cancel.addEventListener('click', closeSheet);
-  submit.addEventListener('click', async () => {
-    const chosen = document.querySelector<HTMLInputElement>('input[name="lh-report"]:checked');
-    if (!chosen) return;
-    submit.setAttribute('disabled', 'true');
-    try {
-      await send(chosen.value, (details as HTMLTextAreaElement).value);
-    } catch (error: any) {
-      // only a stored report is thanked. Too many from here today: the
-      // server's own words (it already has them); otherwise try again.
-      if (error?.status === 429 && error.message) {
-        closeSheet();
-        showToast(error.message);
-        return;
-      }
-      submit.removeAttribute('disabled');
-      showToast(t.reportFailed);
-      return;
-    }
-    closeSheet();
-    showToast(t.reportThanks);
-  });
-}
-
 // Small line icons for the menu (24px grid, drawn with currentColor).
 // A row an app account's menu adds (main.tsx): reset email, Link/Unlink.
 export interface MenuExtra {

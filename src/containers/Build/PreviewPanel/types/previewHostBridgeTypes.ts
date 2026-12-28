@@ -1,3 +1,4 @@
+import type { AppReportHost } from '../hooks/useHostConfirmations';
 import type { AppChatReportRequest } from '../helpers/appChatReport';
 import type { CoinConfirmRequest } from '~/components/Build/Coins/coinConfirmText';
 import type {
@@ -164,6 +165,8 @@ export interface UsePreviewHostBridgeArgs {
   requestAppChatReportRef?: RefObject<
     ((request: AppChatReportRequest) => boolean) | null
   >;
+  // Twinkle's own Report button: what it lists, and how it sends a pick.
+  appReportHostRef?: RefObject<AppReportHost | null>;
   // Twinkle.coins: the website's own purchase / offer confirmation.
   requestBuildCoinConfirmationRef: RefObject<
     ((request: CoinConfirmRequest) => Promise<boolean>) | null

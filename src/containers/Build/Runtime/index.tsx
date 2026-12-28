@@ -59,7 +59,8 @@ import PreviewPanel from '../PreviewPanel';
 import type {
   PreviewBootStatus,
   PreviewLaunchTarget,
-  PreviewMountContext
+  PreviewMountContext,
+  PreviewPanelHandle
 } from '../PreviewPanel/types';
 import { normalizeBuildRuntimeViewSource } from '../constants/runtimeViewSources';
 import CommentsDrawer from './CommentsDrawer';
@@ -812,7 +813,7 @@ const headerActionsRowClass = css`
     &[data-overflow='end']::after,
     &[data-overflow='both']::after {
       content: '';
-      right: 29px; /* just inside the scroll area, before Close */
+      right: 57px; /* just inside the scroll area, before Report and Close */
       transform: rotate(-45deg);
     }
   }
@@ -981,6 +982,16 @@ const runtimeShareButtonClass = css`
   @media (max-width: ${mobileMaxWidth}) {
     && {
       --toolbar-target: 32px;
+      ${mobileToolbarControl};
+    }
+  }
+`;
+
+// Pinned next to Close, so a phone's sideways scroll never hides it.
+const reportButtonClass = css`
+  flex-shrink: 0;
+  @media (max-width: ${mobileMaxWidth}) {
+    && {
       ${mobileToolbarControl};
     }
   }
@@ -1380,6 +1391,7 @@ export default function BuildRuntime({
     useState(false);
   const [commentsDrawerShown, setCommentsDrawerShown] = useState(false);
   const [closeConfirmShown, setCloseConfirmShown] = useState(false);
+  const previewPanelRef = useRef<PreviewPanelHandle | null>(null);
   const [runtimeCommentsLoading, setRuntimeCommentsLoading] = useState(false);
   const [runtimeCommentsError, setRuntimeCommentsError] = useState('');
   const [aiUsagePolicyLoadAttempted, setAiUsagePolicyLoadAttempted] =
@@ -2919,6 +2931,15 @@ export default function BuildRuntime({
               </div>
               <button
                 type="button"
+                className={`${notificationSettingsButtonClass} ${reportButtonClass}`}
+                onClick={() => previewPanelRef.current?.openAppReport()}
+                title="Report something"
+                aria-label="Report something"
+              >
+                <Icon icon="flag" />
+              </button>
+              <button
+                type="button"
                 className={closeAppButtonClass}
                 onClick={() => setCloseConfirmShown(true)}
                 title="Close app"
@@ -3020,6 +3041,7 @@ export default function BuildRuntime({
               {shouldRenderPreviewPanel ? (
                 <>
                   <PreviewPanel
+                    ref={previewPanelRef}
                     build={build}
                     code={build.code}
                     projectFiles={build.projectFiles || []}

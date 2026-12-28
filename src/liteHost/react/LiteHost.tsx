@@ -53,6 +53,7 @@ import { createLiteCoinGate } from './liteCoins';
 import LiteSocialWalkupOverlay from './LiteSocialWalkupOverlay';
 import { watchAppPageUnload } from '~/helpers/buildAppLifecycle';
 import { resolveStandaloneDeepLinkTarget } from '../shareUrl';
+import { liteHostLang } from '../text';
 
 export const LITE_HOST_BRIDGE_LOAD_ID = 'lumine-host';
 // useFrameManager's PREVIEW_BRIDGE_NONCE_REQUEST_TTL_MS
@@ -252,6 +253,7 @@ export function LiteHostBridge({
   accountKind,
   authHost,
   onReady,
+  onReportReady,
   onRuntimeObservation
 }: {
   info: LiteHostBuildInfo;
@@ -274,6 +276,8 @@ export function LiteHostBridge({
   // Runs after the shared bridge listens (to replay messages that arrived
   // before this script).
   onReady?: () => void;
+  // Hands over what the ✦ menu's Report item opens.
+  onReportReady?: (open: () => void) => void;
   // Receives SDK health (booted, meaningfulRender) and runtime error issues.
   onRuntimeObservation?: (state: BuildRuntimeObservationState) => void;
 }) {
@@ -303,6 +307,8 @@ export function LiteHostBridge({
     requestBuildCoinConfirmationRef,
     requestBuildAppLinkRef,
     requestAppChatReportRef,
+    appReportHostRef,
+    openAppReportRef,
     requestBuildMediaActionConfirmationRef,
     requestCardCraftSelectionRef,
     hostConfirmationModals
@@ -310,7 +316,8 @@ export function LiteHostBridge({
     build,
     keyUserId: viewer?.id || null,
     previewRootRef: frameRootRef,
-    isLiteHost: true
+    isLiteHost: true,
+    reportLang: liteHostLang()
   });
 
   // Coins: the shared box, then the server's one-time confirmation, then the
@@ -546,6 +553,7 @@ export function LiteHostBridge({
     requestBuildCoinConfirmationRef: coinConfirmRef,
     requestBuildAppLinkRef,
     requestAppChatReportRef,
+    appReportHostRef,
     requestCardCraftSelectionRef,
     onBuildLiveSafetyHostSessionsChange: setActiveBuildLiveSafetyHostSessions,
     requestBuildLiveSafetyStopRef,
@@ -558,6 +566,11 @@ export function LiteHostBridge({
   // A reload or a closed tab: the app's latest place is asked for and kept
   // before this page goes (buildAppLifecycle.ts watchAppPageUnload).
   useEffect(() => watchAppPageUnload(), []);
+
+  const onReportReadyRef = useRef(onReportReady);
+  useEffect(() => {
+    onReportReadyRef.current?.(() => openAppReportRef.current());
+  }, [openAppReportRef]);
 
   const onReadyRef = useRef(onReady);
   useEffect(() => {

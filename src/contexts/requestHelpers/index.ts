@@ -482,6 +482,7 @@ registerMethods('build', [
   'sendBuildChatMessage',
   'deleteBuildRuntimeChatMessage',
   'reportBuildChatMessage',
+  'reportWholeApp',
   'getPrivateDbItem',
   'listPrivateDbItems',
   'setPrivateDbItem',

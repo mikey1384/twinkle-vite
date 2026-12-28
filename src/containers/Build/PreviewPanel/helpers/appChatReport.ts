@@ -11,7 +11,7 @@ export type AppChatReportTarget =
   | {
       source: 'entry';
       entryId: number;
-      kind: AppReportNoun;
+      kind: Exclude<AppReportNoun, 'player' | 'app'>;
       titleField?: string;
       textField?: string;
       imageField?: string;
@@ -20,12 +20,15 @@ export type AppChatReportTarget =
 
 // The window's own words for what is reported; an app can't add others.
 const ENTRY_KINDS = ['post', 'comment', 'picture'] as const;
-export type AppReportNoun = 'message' | (typeof ENTRY_KINDS)[number];
+// 'player' and 'app' are only in Twinkle's own report list
+export type AppReportNoun = 'message' | (typeof ENTRY_KINDS)[number] | 'player' | 'app';
 
 export interface AppChatReportRequest {
   noun: AppReportNoun;
   username: string;
   text: string;
+  // a picture the reported player posted, from Twinkle's own list
+  image?: string;
   // the app's picture of the game, shown to the member before sending
   screenshot?: string;
   send: (report: {
@@ -33,6 +36,16 @@ export interface AppChatReportRequest {
     note?: string;
     includeScreenshot: boolean;
   }) => Promise<any>;
+}
+
+/** What to send about one message or entry, or about whoever wrote it. */
+export interface AppItemReport {
+  target: AppChatReportTarget;
+  reason: string;
+  note?: string;
+  screenshot?: string;
+  about?: 'person';
+  alsoEntryIds?: number[];
 }
 
 // Entries have their own bridge message ('shared-db:report-entry'), so a tab

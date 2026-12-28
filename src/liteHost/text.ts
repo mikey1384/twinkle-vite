@@ -59,7 +59,7 @@ export const LITE_HOST_TEXT = {
     by: (owner: string) => `by ${owner}`,
     openOnTwinkle: 'Open on Twinkle',
     makeYourOwn: 'Make your own app',
-    report: 'Report this app',
+    report: 'Report something',
     signIn: 'Sign in with Twinkle',
     // the ✦ menu when the app has its own player accounts (audit G14)
     signInPlain: 'Sign in',
@@ -96,8 +96,6 @@ export const LITE_HOST_TEXT = {
     coinsSignIn: 'Sign in to earn Coins.',
     // Coins/XP refused for a linked player on the app's password session
     rewardsContinue: 'Continue with Twinkle to earn Coins and XP here.',
-    // the report sheet
-    reportFailed: 'Couldn’t send. Please try again.',
     carriedOver: 'Your guest progress was saved to your account.',
     // app accounts (an app on its own accounts): the app's own words only
     accountSignInTitle: (title: string) => `Sign in to ${title}`,
@@ -152,20 +150,7 @@ export const LITE_HOST_TEXT = {
     linkOpen: 'Open',
     linkCancel: 'Cancel',
     linkBlocked: 'Twinkle has blocked this site.',
-    unsupported: 'This part of the app works on Twinkle.',
-    reportTitle: 'Report this app',
-    reportReasons: {
-      scary: 'Scary or upsetting',
-      rude: 'Rude or mean',
-      scam: 'Asks for passwords or money',
-      pretends: 'Pretends to be someone else',
-      broken: 'Doesn’t work',
-      other: 'Something else'
-    } as Record<string, string>,
-    reportDetails: 'Tell us more (optional)',
-    reportSend: 'Send report',
-    reportThanks: 'Thanks. Twinkle will take a look.',
-    close: 'Close'
+    unsupported: 'This part of the app works on Twinkle.'
   },
   ko: {
     madeWith: 'Lumine으로 만든 앱',
@@ -210,7 +195,7 @@ export const LITE_HOST_TEXT = {
     by: (owner: string) => `${owner} 님이 만들었어요`,
     openOnTwinkle: '트윈클에서 열기',
     makeYourOwn: '나만의 앱 만들기',
-    report: '이 앱 신고하기',
+    report: '신고하기',
     signIn: '트윈클로 로그인',
     signInPlain: '로그인',
     signInAppSub: '이 게임 계정으로 로그인해요',
@@ -241,7 +226,6 @@ export const LITE_HOST_TEXT = {
     aiUnavailableHere: '이 앱에서는 AI 기능을 쓸 수 없어요.',
     coinsSignIn: '로그인하면 코인을 모을 수 있어요.',
     rewardsContinue: '트윈클로 계속하면 여기서 코인과 XP를 받을 수 있어요.',
-    reportFailed: '보내지 못했어요. 다시 해 주세요.',
     carriedOver: '게스트로 하던 진행 상황을 계정으로 옮겼어요.',
     accountSignInTitle: (title: string) => `${title} 로그인`,
     accountSignUpTitle: (title: string) => `${title} 계정 만들기`,
@@ -295,20 +279,7 @@ export const LITE_HOST_TEXT = {
     linkOpen: '열기',
     linkCancel: '취소',
     linkBlocked: '트윈클이 차단한 사이트예요.',
-    unsupported: '이 기능은 트윈클에서 사용할 수 있어요.',
-    reportTitle: '이 앱 신고하기',
-    reportReasons: {
-      scary: '무섭거나 불쾌해요',
-      rude: '무례하거나 못됐어요',
-      scam: '비밀번호나 돈을 요구해요',
-      pretends: '다른 사람인 척해요',
-      broken: '작동하지 않아요',
-      other: '기타'
-    } as Record<string, string>,
-    reportDetails: '자세히 알려 주세요 (선택)',
-    reportSend: '신고 보내기',
-    reportThanks: '고마워요. 트윈클이 확인할게요.',
-    close: '닫기'
+    unsupported: '이 기능은 트윈클에서 사용할 수 있어요.'
   }
 };
 

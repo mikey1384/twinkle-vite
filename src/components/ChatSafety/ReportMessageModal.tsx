@@ -7,6 +7,7 @@ import { useAppContext, useKeyContext } from '~/contexts';
 import type { AppChatReportRequest } from '~/containers/Build/PreviewPanel/helpers/appChatReport';
 import useBlockedUsers, { canBlockUser } from '~/helpers/hooks/useBlockedUsers';
 import BlockUserModal from './BlockUserModal';
+import { REPORT_WORDS, type ReportLang, type ReportSubject } from './reportWords';
 import {
   safetyFieldsetClass,
   safetyHintClass,
@@ -17,36 +18,13 @@ import {
 
 // Kept in sync with CHAT_REPORT_REASONS in twinkle-api
 // controllers/chat/model/messageReports.ts.
-export const CHAT_REPORT_REASON_OPTIONS = [
-  {
-    value: 'harassment',
-    label: 'Bullying or harassment',
-    hint: 'Mean, threatening or hurtful messages'
-  },
-  {
-    value: 'sexual',
-    label: 'Sexual content',
-    hint: 'Sexual words, pictures or requests'
-  },
-  {
-    value: 'personal_info',
-    label: 'Asking for personal info',
-    hint: 'Your address, school, phone number, photos or passwords'
-  },
-  {
-    value: 'spam',
-    label: 'Spam or scam',
-    hint: 'Tricks, fake offers or the same message over and over'
-  },
-  { value: 'other', label: 'Something else', hint: 'Tell us in the note' }
-] as const;
+const REASONS = ['harassment', 'sexual', 'personal_info', 'spam', 'other'] as const;
 
 const NOTE_MAX_LENGTH = 500;
-const RECEIVED_MESSAGE = 'Thanks. Our team will look at this.';
 
 // Reports one chat message, (subject "cover") a member's platinum cover
 // photo, (subject "notice") a shared-moment notice in a DM, or (subject "app")
-// a message, post, comment or picture in an app; all go through the same report pipeline.
+// something or someone in an app, or the whole app; all go through the same report pipeline.
 export default function ReportMessageModal({
   messageId = 0,
   subject = 'message',
@@ -56,6 +34,7 @@ export default function ReportMessageModal({
   appReport,
   reportedUser: givenUser,
   canBlock = true,
+  lang = 'en',
   onHide
 }: {
   messageId?: number;
@@ -68,6 +47,7 @@ export default function ReportMessageModal({
   // what the app handed over, and how to send it
   appReport?: AppChatReportRequest;
   canBlock?: boolean;
+  lang?: ReportLang;
   reportedUser: { id: number; username: string };
   onHide: () => void;
 }) {
@@ -80,7 +60,8 @@ export default function ReportMessageModal({
   const reportSocialMoment = useAppContext(
     (v) => v.requestHelpers.reportSocialMoment
   );
-  const subjectLabel =
+  const t = REPORT_WORDS[lang];
+  const subjectLabel: ReportSubject =
     subject === 'cover'
       ? 'cover photo'
       : subject === 'notice'
@@ -95,9 +76,10 @@ export default function ReportMessageModal({
     username: string;
   } | null>(null);
   const reportedUser = confirmedUser || givenUser;
-  const reportedName = reportedUser.username || 'The other player';
+  const reportedName = reportedUser.username || t.someone;
   const [includeScreenshot, setIncludeScreenshot] = useState(true);
   const [screenshotBroken, setScreenshotBroken] = useState(false);
+  const [pictureBroken, setPictureBroken] = useState(false);
   const groupName = useId();
   const noteId = useId();
   const doneButtonRef = useRef<HTMLButtonElement>(null);
@@ -125,7 +107,7 @@ export default function ReportMessageModal({
         isOpen={!blockModalShown}
         onClose={onHide}
         hasHeader
-        title={sent ? 'Report sent' : `Report this ${subjectLabel}`}
+        title={sent ? t.sent : t.title(subjectLabel)}
         size="sm"
         closeOnBackdropClick={!submitting}
         closeOnEscape={!submitting}
@@ -147,7 +129,7 @@ export default function ReportMessageModal({
                 </Button>
               )}
               <Button buttonRef={doneButtonRef} color="blue" onClick={onHide}>
-                Done
+                {t.done}
               </Button>
             </>
           ) : (
@@ -158,7 +140,7 @@ export default function ReportMessageModal({
                 disabled={submitting}
                 onClick={onHide}
               >
-                Cancel
+                {t.cancel}
               </Button>
               <Button
                 color="darkRed"
@@ -166,7 +148,7 @@ export default function ReportMessageModal({
                 loading={submitting}
                 onClick={handleSubmit}
               >
-                Send report
+                {t.send}
               </Button>
             </>
           )
@@ -174,9 +156,9 @@ export default function ReportMessageModal({
       >
         {sent ? (
           <div role="status" className={safetyTextClass}>
-            <p style={{ margin: 0, fontWeight: 700 }}>{RECEIVED_MESSAGE}</p>
+            <p style={{ margin: 0, fontWeight: 700 }}>{t.received}</p>
             <p className={safetyHintClass} style={{ marginTop: '0.8rem' }}>
-              {reportedName} won’t be told who reported them.
+              {t.wontBeTold(subjectLabel, reportedName)}
             </p>
           </div>
         ) : (
@@ -187,10 +169,13 @@ export default function ReportMessageModal({
               if (reason && !submitting) handleSubmit();
             }}
           >
-            {appReport?.text.trim() && (
+            {appReport && (appReport.text.trim() || appReport.image || subjectLabel === 'player') && (
               <blockquote className={quoteClass}>
-                <b>{reportedName}</b>
+                {subjectLabel !== 'app' && <b>{reportedName}</b>}
                 <span>{appReport.text}</span>
+                {appReport.image && !pictureBroken && (
+                  <img src={appReport.image} alt="" onError={() => setPictureBroken(true)} />
+                )}
               </blockquote>
             )}
             {appReport?.screenshot && !screenshotBroken && (
@@ -214,28 +199,28 @@ export default function ReportMessageModal({
               </label>
             )}
             <fieldset className={safetyFieldsetClass}>
-              <legend>What’s wrong with this {subjectLabel}?</legend>
-              {CHAT_REPORT_REASON_OPTIONS.map((option) => (
-                <label key={option.value} className={safetyOptionClass}>
+              <legend>{t.whatIsWrong(subjectLabel)}</legend>
+              {REASONS.map((option) => (
+                <label key={option} className={safetyOptionClass}>
                   <input
                     type="radio"
                     name={groupName}
-                    value={option.value}
-                    checked={reason === option.value}
+                    value={option}
+                    checked={reason === option}
                     onChange={() => {
-                      setReason(option.value);
+                      setReason(option);
                       setError('');
                     }}
                   />
                   <span>
-                    <span className="label">{option.label}</span>
-                    <span className="hint">{option.hint}</span>
+                    <span className="label">{t.reasons[option][0]}</span>
+                    <span className="hint">{option === 'other' && subjectLabel === 'app' ? t.otherForApp : t.reasons[option][1]}</span>
                   </span>
                 </label>
               ))}
             </fieldset>
             <label htmlFor={noteId} className={safetyNoteClass}>
-              Add a note (optional)
+              {t.addNote}
             </label>
             <textarea
               id={noteId}
@@ -243,11 +228,11 @@ export default function ReportMessageModal({
               value={note}
               maxLength={NOTE_MAX_LENGTH}
               rows={3}
-              placeholder="Anything else we should know?"
+              placeholder={t.notePlaceholder}
               onChange={(event) => setNote(event.target.value)}
             />
             <p className={safetyHintClass}>
-              {reportedName} won’t be told who reported them.
+              {t.wontBeTold(subjectLabel, reportedName)}
             </p>
             {error && (
               <p role="alert" className={errorClass}>
@@ -306,7 +291,7 @@ export default function ReportMessageModal({
       setError(
         submitError?.message && !(submitError.status >= 500)
           ? submitError.message
-          : 'The report couldn’t be sent. Please try again.'
+          : t.failed
       );
     } finally {
       setSubmitting(false);
@@ -339,8 +324,16 @@ const quoteClass = css`
   border-radius: 4px;
   background: #f1f5f9;
   overflow-wrap: anywhere;
+  white-space: pre-line;
   b {
     margin-right: 0.8rem;
+  }
+  img {
+    display: block;
+    max-width: 100%;
+    max-height: 16rem;
+    margin-top: 0.8rem;
+    border-radius: 6px;
   }
 `;
 

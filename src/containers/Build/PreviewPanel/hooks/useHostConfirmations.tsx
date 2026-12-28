@@ -37,7 +37,10 @@ import type {
 } from '../helpers/buildRuntimeImageGeneration';
 import CardCraftModal from '../CardCraftModal';
 import ReportMessageModal from '~/components/ChatSafety/ReportMessageModal';
-import type { AppChatReportRequest } from '../helpers/appChatReport';
+import AppReportPicker from '~/components/ChatSafety/AppReportPicker';
+import { REPORT_WORDS, type ReportLang } from '~/components/ChatSafety/reportWords';
+import type { AppChatReportRequest, AppItemReport } from '../helpers/appChatReport';
+import { createShownAppItems, type ShownAppList } from '../helpers/shownAppItems';
 import type { AiCardSummonHost } from '../helpers/aiCardSummonBridge';
 
 const imageGenerationConfirmationClass = css`
@@ -64,6 +67,12 @@ const imageGenerationPromptClass = css`
 // be used to open the window again.
 const APP_CHAT_REPORT_REOPEN_MS = 5500;
 
+/** Between the report window here and the app's bridge (useHostBridge). */
+export interface AppReportHost {
+  shown: ReturnType<typeof createShownAppItems>;
+  sendItem: ((report: AppItemReport) => Promise<any>) | null;
+}
+
 // Twinkle's own confirmation boxes for a running app (image and music
 // generation, media actions, Coins, outside links, card crafting, live
 // safety), shared by the twin-kle.com app frame (PreviewPanel) and the
@@ -74,7 +83,8 @@ export default function useHostConfirmations({
   build,
   keyUserId,
   previewRootRef,
-  isLiteHost = false
+  isLiteHost = false,
+  reportLang = 'en'
 }: {
   build: any;
   keyUserId: number | null | undefined;
@@ -82,6 +92,7 @@ export default function useHostConfirmations({
   // an app's own address holds an app pass, which can't change the member's
   // block list
   isLiteHost?: boolean;
+  reportLang?: ReportLang;
 }) {
   const {
     confirmModal: imageGenerationConfirmModal,
@@ -399,7 +410,7 @@ export default function useHostConfirmations({
     ((request: AppChatReportRequest) => boolean) | null
   >(null);
   requestAppChatReportRef.current = (request) => {
-    if (appChatReportOpenRef.current) return false;
+    if (appChatReportOpenRef.current || twinkleReportRef.current) return false;
     // An app can't keep putting the window back: a pause after it closes, and
     // only so many a minute.
     const now = Date.now();
@@ -414,20 +425,75 @@ export default function useHostConfirmations({
     setAppChatReport(request);
     return true;
   };
+  // Twinkle's own Report button (the flag in the app toolbar, the ✦ menu on an
+  // app's own address). Nothing about it reaches the app: the list is what this
+  // page already gave the app, and no message is posted to its frame.
+  const appReportHostRef = useRef<AppReportHost | null>(null);
+  appReportHostRef.current ||= { shown: createShownAppItems(), sendItem: null };
+  const appReportHost = appReportHostRef.current;
+  const reportWholeApp = useAppContext((v) => v.requestHelpers.reportWholeApp);
+  const onOpenSigninModal = useAppContext((v) => v.user.actions.onOpenSigninModal);
+  const [twinkleReport, setTwinkleReport] = useState<
+    { step: 'pick'; shown: ShownAppList | null } | { step: 'send'; request: AppChatReportRequest } | null
+  >(null);
+  const twinkleReportRef = useRef(twinkleReport);
+  twinkleReportRef.current = twinkleReport;
+  const openAppReport = () => {
+    if (twinkleReportRef.current || appChatReportOpenRef.current) return;
+    setTwinkleReport({
+      step: 'pick',
+      shown: keyUserId ? appReportHost.shown.list(Number(keyUserId)) : null
+    });
+  };
+  const openAppReportRef = useRef(openAppReport);
+  openAppReportRef.current = openAppReport;
+  function pickAppItem(
+    { noun, username, text, image }: Pick<AppChatReportRequest, 'noun' | 'username' | 'text' | 'image'>,
+    report: Pick<AppItemReport, 'target' | 'about' | 'alsoEntryIds'>
+  ) {
+    setTwinkleReport({
+      step: 'send',
+      request: {
+        noun,
+        username,
+        text,
+        image,
+        send: async ({ reason, note }) => {
+          if (!appReportHost.sendItem) throw new Error(REPORT_WORDS[reportLang].failed);
+          return appReportHost.sendItem({ ...report, reason, note });
+        }
+      }
+    });
+  }
+  function pickWholeApp() {
+    setTwinkleReport({
+      step: 'send',
+      request: {
+        noun: 'app',
+        username: '',
+        text: String(build.title || ''),
+        send: ({ reason, note }) => reportWholeApp({ buildId: Number(build.id), reason, note })
+      }
+    });
+  }
+  const closeTwinkleReport = () => setTwinkleReport(null);
   function closeAppChatReport() {
     appChatReportOpenRef.current = false;
     appChatReportClosedAtRef.current = Date.now();
     setAppChatReport(null);
   }
+  const twinkleReportOpen = Boolean(twinkleReport);
   // Same as the website's other windows over an app (useAppLinkConfirm): leave
   // fullscreen, and close if the app takes it back and would hide the window.
   useLayoutEffect(() => {
-    if (!appChatReport) return;
+    if (!appChatReport && !twinkleReportOpen) return;
     const doc = document;
     leaveFullscreenAndPointerLock(doc);
     const releaseFrame = makeInert(previewRootRef.current);
     const closeIfHidden = () => {
-      if (isFullscreen(doc)) closeAppChatReport();
+      if (!isFullscreen(doc)) return;
+      if (twinkleReportOpen) closeTwinkleReport();
+      else closeAppChatReport();
     };
     const stillFullscreen = window.setTimeout(closeIfHidden, 1500);
     doc.addEventListener('fullscreenchange', closeIfHidden);
@@ -438,11 +504,14 @@ export default function useHostConfirmations({
       doc.removeEventListener('webkitfullscreenchange', closeIfHidden);
       releaseFrame();
     };
-  }, [appChatReport, previewRootRef]);
+  }, [appChatReport, twinkleReportOpen, previewRootRef]);
   useEffect(
     () => () => {
       appChatReportOpenRef.current = false;
       setAppChatReport(null);
+      // another app, or another player on this device
+      appReportHostRef.current?.shown.clear();
+      setTwinkleReport(null);
     },
     [build.id, keyUserId]
   );
@@ -454,7 +523,38 @@ export default function useHostConfirmations({
         appReport={appChatReport}
         reportedUser={{ id: 0, username: appChatReport.username }}
         canBlock={!isLiteHost}
+        lang={reportLang}
         onHide={closeAppChatReport}
+      />
+    ) : null}
+    {twinkleReport?.step === 'pick' ? (
+      <AppReportPicker
+        appTitle={String(build.title || '') || 'this app'}
+        shown={twinkleReport.shown}
+        lang={reportLang}
+        onPickItem={(item) => pickAppItem(item, { target: item.target })}
+        onPickPerson={({ username, item, alsoEntryIds }) =>
+          pickAppItem(
+            { noun: 'player', username, text: item.text, image: item.image },
+            { target: item.target, about: 'person', alsoEntryIds }
+          )
+        }
+        onPickApp={keyUserId && Number(build.userId) === Number(keyUserId) ? undefined : pickWholeApp}
+        onSignIn={() => {
+          closeTwinkleReport();
+          onOpenSigninModal();
+        }}
+        onHide={closeTwinkleReport}
+      />
+    ) : null}
+    {twinkleReport?.step === 'send' ? (
+      <ReportMessageModal
+        subject="app"
+        appReport={twinkleReport.request}
+        reportedUser={{ id: 0, username: twinkleReport.request.username }}
+        canBlock={!isLiteHost && Boolean(keyUserId)}
+        lang={reportLang}
+        onHide={closeTwinkleReport}
       />
     ) : null}
     {imageGenerationConfirmModal}
@@ -484,6 +584,8 @@ export default function useHostConfirmations({
     requestBuildCoinConfirmationRef,
     requestBuildAppLinkRef,
     requestAppChatReportRef,
+    appReportHostRef,
+    openAppReportRef,
     requestBuildMediaActionConfirmationRef,
     requestCardCraftSelectionRef,
     aiCardSummonHostRef,

@@ -59,11 +59,13 @@ export function createMockHelpers() {
     fetchBuildSecret: (a) => ({ data: { text: 'Hint for ' + a.input.message } }),
     getPrivateDbItem: (a) => ({ item: { key: a.key, value: 7, updatedAt: 1 } }),
     setPrivateDbItem: (a) => ({ item: { key: a.key, value: a.value, updatedAt: 2 } }),
-    getSharedDbEntries: () => ({ entries: [{ id: 1, data: { note: 'hi' }, userId: 5 }], hasMore: false }),
+    getSharedDbEntries: () => ({ entries: [{ id: 1, data: { note: 'hi' }, userId: 5, username: 'Cara', createdAt: 10 }], hasMore: false }),
     addSharedDbEntry: (a) => ({ entry: { id: 2, data: a.data, userId: ${VIEWER.id} } }),
     callBuildRuntimeAiChat: (a) => ({ text: 'Echo: ' + a.message, model: 'test-model' }),
     createLumineAppCoinConfirmation: () => ({ nonce: 'confirm-nonce-1', expiresAt: 4102444800 }),
     loadBlockedUsers: () => ({ blockedUsers: [] }),
+    listBuildChatMessages: () => ({ messages: [{ id: 31, roomKey: 'ocean', userId: 43, username: 'Kit', role: 'user', text: 'what school do you go to?', createdAt: 20 }] }),
+    reportWholeApp: () => ({ success: true }),
     reportBuildChatMessage: () => ({ success: true, reportId: 7, reported: { id: 42, username: 'Cara' } }),
     requestBuildCoins: (a) => {
       if (a.operation === 'balance') return { coins: 100 };
@@ -136,11 +138,13 @@ function PreviewPanelHost({ frame, nonce, loadId }) {
     requestBuildCoinConfirmationRef: confirmations.requestBuildCoinConfirmationRef,
     requestBuildAppLinkRef: confirmations.requestBuildAppLinkRef,
     requestAppChatReportRef: confirmations.requestAppChatReportRef,
+    appReportHostRef: confirmations.appReportHostRef,
     requestCardCraftSelectionRef: confirmations.requestCardCraftSelectionRef,
     onBuildLiveSafetyHostSessionsChange: confirmations.setActiveBuildLiveSafetyHostSessions,
     requestBuildLiveSafetyStopRef: confirmations.requestBuildLiveSafetyStopRef,
     onAppTextEntryRef: useRef(null)
   });
+  window.__openReport = () => confirmations.openAppReportRef.current();
   return confirmations.hostConfirmationModals;
 }
 
@@ -178,7 +182,7 @@ if (host === 'preview') {
   const info = { buildId: ${BUILD_ID}, versionId: ${VERSION_ID}, title: 'Fixture App', owner: { id: 9, username: 'maker' }, siteOrigin: 'http://site.test' };
   createRoot(root).render(
     <LiteHostProviders requestHelpers={helpers} viewer={viewer} onOpenSignin={() => {}}>
-      <LiteHostBridge info={info} frame={frame} viewer={viewer} accountKind={mode === 'app-only' ? 'app' : 'member'} metaRef={metaRef} retiredRef={retiredRef} onGuestRestricted={() => {}} />
+      <LiteHostBridge info={info} frame={frame} viewer={viewer} accountKind={mode === 'app-only' ? 'app' : 'member'} metaRef={metaRef} retiredRef={retiredRef} onGuestRestricted={() => {}} onReportReady={(open) => (window.__openReport = open)} />
     </LiteHostProviders>
   );
 }
@@ -192,7 +196,9 @@ const loadId = new URLSearchParams(location.search).get('twinkleBridgeLoadId');
 let nonce = (String(window.name).match(/^twinkle-build-preview:([^:]+)/) || [])[1] || null;
 const pending = new Map(); let seq = 0; window.events = [];
 let readyResolve; const ready = new Promise((r) => (readyResolve = r));
+window.heard = [];
 window.addEventListener('message', (e) => {
+  window.heard.push(e.data);
   const d = e.data; if (!d || d.source !== 'twinkle-parent') return;
   if (d.type === 'bridge:nonce') { nonce = d.previewNonce; readyResolve(); return; }
   if (d.id && pending.has(d.id)) { const p = pending.get(d.id); pending.delete(d.id); p(d.error ? { error: d.error, errorCode: d.errorCode || null } : { payload: d.payload }); return; }
@@ -518,6 +524,85 @@ test('an app opens the report window and only the member’s Send files it', { t
       const third = (await sent())[2];
       assert.deepEqual(third.args.target, { source: 'entry', ...entry });
       assert.equal(third.args.token, 'tok-' + BUILD_ID);
+      assert.deepEqual(errors, []);
+      await page.close();
+    }
+  } finally {
+    await browser.close();
+  }
+});
+
+test('Twinkle’s own Report button: the app hears nothing about it, on both hosts', { timeout: 120000 }, async () => {
+  const script = await bundle();
+  const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH });
+  try {
+    for (const [host, width] of [['preview', 1280], ['preview', 320], ['lite', 390]]) {
+      const page = await browser.newPage({ viewport: { width, height: 780 } });
+      const errors = [];
+      page.on('pageerror', (error) => errors.push(String(error)));
+      await page.route('http://host.test/**', (route) =>
+        route.fulfill({ contentType: 'text/html', body: `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>${siteCss(host)}iframe{position:fixed;inset:0;width:100vw;height:100vh;border:0}</style>` })
+      );
+      await page.route('http://app.test/**', (route) =>
+        route.fulfill({ contentType: 'text/html', body: frameHtml.replace('of steps)', 'of steps.slice(0, 1))') })
+      );
+      await page.goto(`http://host.test/?host=${host}`);
+      await page.addScriptTag({ content: script });
+      const frame = await (await page.waitForSelector('#app')).contentFrame();
+      await frame.waitForFunction(() => window.done === true, null, { timeout: 20000 });
+      await frame.evaluate(() => call('shared-db:get-entries', { topicName: 'photo-comments' }));
+      await frame.evaluate(() => call('chat:list-messages', { roomKey: 'ocean' }));
+      await page.waitForTimeout(300);
+      const heard = () => frame.evaluate(() => window.heard.length);
+      const before = await heard();
+      const calls = () => page.evaluate(() => window.__calls);
+      const requestsBefore = (await calls()).length;
+      const open = async () => {
+        await page.evaluate(() => window.__openReport());
+        await page.getByRole('dialog').getByText('What do you want to report?').waitFor();
+      };
+
+      // by keyboard alone: the newest message first
+      await open();
+      assert.equal((await calls()).length, requestsBefore, 'opening the list asks for nothing');
+      const row = page.getByRole('button', { name: /Kit.*what school/s });
+      for (let i = 0; i < 12 && !(await row.evaluate((el) => el === document.activeElement)); i++) await page.keyboard.press('Tab');
+      assert.ok(await row.evaluate((el) => el === document.activeElement), 'Tab reaches the first row');
+      const wide = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+      assert.ok(wide <= 0, 'nothing runs off the side');
+      await page.keyboard.press('Enter');
+      await page.getByText('Report this message').waitFor();
+      await page.getByText('Asking for personal info').click();
+      await page.getByRole('button', { name: 'Send report' }).click();
+      await page.getByText('Thanks. Our team').waitFor();
+      await page.getByRole('button', { name: 'Done' }).click();
+
+      // a person, by what they wrote
+      await open();
+      await page.getByRole('button', { name: 'People' }).click();
+      await page.getByRole('button', { name: /Cara.*1 comment/s }).click();
+      await page.getByText('Report this player').waitFor();
+      await page.getByText('Bullying or harassment').click();
+      await page.getByRole('button', { name: 'Send report' }).click();
+      await page.getByText('Thanks. Our team').waitFor();
+      await page.getByRole('button', { name: 'Done' }).click();
+
+      // the whole app
+      await open();
+      await page.getByRole('button', { name: 'Report the whole app' }).click();
+      await page.getByText('Report this app').waitFor();
+      await page.getByText('Something else').click();
+      await page.getByRole('button', { name: 'Send report' }).click();
+      await page.getByText('Thanks. Our team').waitFor();
+      await page.getByRole('button', { name: 'Done' }).click();
+
+      const sent = (await calls()).filter((c) => /^report/.test(c.method)).map((c) => c.args);
+      assert.deepEqual(sent.map(({ target, about, reason }) => [target, about, reason]), [
+        [{ source: 'app', roomKey: 'ocean', messageId: 31 }, undefined, 'personal_info'],
+        [{ source: 'entry', entryId: 1, kind: 'comment', textField: 'note' }, 'person', 'harassment'],
+        [undefined, undefined, 'other']
+      ]);
+      assert.equal(await heard(), before, 'no message of any kind went to the app');
       assert.deepEqual(errors, []);
       await page.close();
     }

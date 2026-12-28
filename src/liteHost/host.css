@@ -171,12 +171,6 @@ body {
 .lh-actions + .lh-text-button { display: inline-flex; align-items: center; text-align: left; margin-top: 10px; padding: 10px 4px; min-height: 40px; }
 .lh-guardian { padding-top: 4px; }
 .lh-fine { font-size: 14.4px !important; color: var(--lh-muted); margin: 14.4px 0 0 !important; }
-.lh-choices { display: grid; gap: 6.4px; margin: 9.6px 0 12.8px; }
-.lh-choice { display: flex; gap: 9.6px; align-items: center; font-size: 16.8px; }
-.lh-textarea {
-  width: 100%; box-sizing: border-box; min-height: 72px; border-radius: 12.8px; border: 1px solid var(--lh-line);
-  padding: 11.2px; font: inherit; margin-bottom: 6.4px;
-}
 .lh-toast {
   position: fixed; left: 50%; top: max(14px, env(safe-area-inset-top)); transform: translateX(-50%); z-index: 30;
   padding: 10.4px 16px; border-radius: 999px; background: rgba(22, 22, 31, 0.9); color: #fff; font-size: 15.2px;

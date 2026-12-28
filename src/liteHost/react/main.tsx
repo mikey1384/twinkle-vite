@@ -36,7 +36,6 @@ import {
   setHostTelemetryCallback,
   showAiBanner,
   showGuestHint,
-  showReport,
   showToast,
   type MenuExtra
 } from '../ui';
@@ -492,6 +491,11 @@ async function start() {
   // The signed-in member's picture for the badge menu (from app-session/me).
   const viewerPictureRef: { current: string | null } = { current: null };
 
+  // ✦ → Report something: the same list and window as on twin-kle.com. Pressed
+  // before the page is ready, it opens as soon as it is.
+  let openReport: (() => void) | null = null;
+  let reportWaiting = false;
+
   function Root() {
     const [current, setCurrent] = useState<AppSession | null>(session.get());
     // Signed in from the first render, so the app's first viewer answer is
@@ -681,6 +685,11 @@ async function start() {
             accountKind={accountKind}
             authHost={authHost}
             onReady={replayEarlyMessages}
+            onReportReady={(open) => {
+              openReport = open;
+              if (reportWaiting) open();
+              reportWaiting = false;
+            }}
             onRuntimeObservation={telemetry.recordRuntimeObservation}
           />
         ) : null}
@@ -780,37 +789,10 @@ async function start() {
         : [emailItem];
     },
     viewerPicture: () => viewerPictureRef.current,
-    onReport: () =>
-      showReport({
-        config,
-        t,
-        // with the player's pass when signed in (not anonymous); throws
-        // unless the report was stored, so the sheet says so (audit G1)
-        send: async (reason, details) => {
-          const token = await session.accessToken().catch(() => null);
-          const response = await fetch(
-            `${config.apiOrigin}/build/${config.buildId}/app-report`,
-            {
-              method: 'POST',
-              headers: {
-                'content-type': 'application/json',
-                ...(token ? { authorization: token } : {})
-              },
-              body: JSON.stringify({
-                reason,
-                details,
-                host: window.location.host
-              })
-            }
-          );
-          if (!response.ok) {
-            const data = await response.json().catch(() => ({}));
-            const error: any = new Error(String(data?.error || ''));
-            error.status = response.status;
-            throw error;
-          }
-        }
-      })
+    onReport: () => {
+      if (openReport) openReport();
+      else reportWaiting = true;
+    }
   });
   // The app's keys: focus goes back into the frame whenever our UI is done
   // with it (frameFocus.ts). Only focus immediately if the page (and its

@@ -76,6 +76,7 @@ import {
   viewerBoardGamesSignature
 } from '~/helpers/activeBoardGamesFeed';
 import {
+  type AppItemReport,
   checkedAppReportScreenshot,
   parseAppChatReportTarget
 } from '../helpers/appChatReport';
@@ -370,6 +371,7 @@ export function useHostBridge({
   requestBuildCoinConfirmationRef,
   requestBuildAppLinkRef,
   requestAppChatReportRef,
+  appReportHostRef,
   requestCardCraftSelectionRef,
   aiCardSummonHostRef,
   isInstance = false,
@@ -2516,7 +2518,41 @@ export function useHostBridge({
       });
     }
 
+    // A report about something in the app, from the app's own button or
+    // Twinkle's. Only this page knows it was sent.
+    async function sendAppItemReport({ target, screenshot, ...rest }: AppItemReport) {
+      const token = await ensureBuildApiToken(
+        [
+          target.source === 'minecraft'
+            ? 'content:read'
+            : target.source === 'entry'
+              ? 'sharedDb:read'
+              : 'chat:read'
+        ],
+        previewAuth
+      );
+      const report = { buildId: previewAuth.buildRef.current.id, target, ...rest, token };
+      const reportMessage = requestRefs.reportBuildChatMessageRef.current;
+      if (!screenshot) return reportMessage(report);
+      try {
+        return await reportMessage({ ...report, screenshot });
+      } catch (error: any) {
+        // a picture that is too big must not lose the report
+        if (error?.status !== 413) throw error;
+        return reportMessage(report);
+      }
+    }
+    const appReportHost = appReportHostRef?.current;
+    if (appReportHost) appReportHost.sendItem = sendAppItemReport;
+
     function handleBuildRuntimeChatEvent(payload: any) {
+      if (
+        chatSubscriptions.has(
+          getBuildRuntimeChatSubscriptionKey(Number(payload?.buildId), String(payload?.roomKey || '').trim())
+        )
+      ) {
+        appReportHost?.shown.recordChatEvent(payload.event);
+      }
       postBuildRuntimeChatEventToFrames({
         subscriptions: chatSubscriptions,
         payload,
@@ -6668,7 +6704,6 @@ export function useHostBridge({
                 }`
               });
             }
-            const buildId = activeBuild.id;
             const screenshot = checkedAppReportScreenshot(payload?.screenshot);
             response = {
               opened: Boolean(
@@ -6677,31 +6712,13 @@ export function useHostBridge({
                   username: String(payload?.username || '').slice(0, 40),
                   text: String(payload?.text || '').slice(0, 300),
                   screenshot,
-                  send: async ({ reason, note, includeScreenshot }) => {
-                    const token = await ensureBuildApiToken(
-                      [
-                        target.source === 'minecraft'
-                          ? 'content:read'
-                          : target.source === 'entry'
-                            ? 'sharedDb:read'
-                            : 'chat:read'
-                      ],
-                      previewAuth
-                    );
-                    const report = { buildId, target, reason, note, token };
-                    const reportMessage =
-                      requestRefs.reportBuildChatMessageRef.current;
-                    if (!includeScreenshot || !screenshot) {
-                      return reportMessage(report);
-                    }
-                    try {
-                      return await reportMessage({ ...report, screenshot });
-                    } catch (error: any) {
-                      // a picture that is too big must not lose the report
-                      if (error?.status !== 413) throw error;
-                      return reportMessage(report);
-                    }
-                  }
+                  send: ({ reason, note, includeScreenshot }) =>
+                    sendAppItemReport({
+                      target,
+                      reason,
+                      note,
+                      screenshot: includeScreenshot ? screenshot : undefined
+                    })
                 })
               )
             };
@@ -9554,6 +9571,7 @@ export function useHostBridge({
         }
 
         const iframeResponse = sanitizeBuildAppAiUsagePolicyPayload(response);
+        appReportHost?.shown.record({ type, payload, response, buildId: Number(previewAuth.buildRef.current?.id) });
         sourceWindow.postMessage(
           {
             source: 'twinkle-parent',
@@ -9780,6 +9798,7 @@ export function useHostBridge({
     requestBuildCoinConfirmationRef,
     requestBuildAppLinkRef,
     requestAppChatReportRef,
+    appReportHostRef,
     requestBuildLiveSafetyStopRef,
     requestCardCraftSelectionRef,
     aiCardSummonHostRef,

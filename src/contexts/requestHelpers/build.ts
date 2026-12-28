@@ -8235,6 +8235,8 @@ export default function buildRequestHelpers({
       reason,
       note,
       screenshot,
+      about,
+      alsoEntryIds,
       token
     }: {
       buildId: number;
@@ -8245,6 +8247,8 @@ export default function buildRequestHelpers({
       reason: string;
       note?: string;
       screenshot?: string;
+      about?: 'person';
+      alsoEntryIds?: number[];
       token?: string;
     }) {
       const { source, ...message } = target;
@@ -8257,8 +8261,22 @@ export default function buildRequestHelpers({
                 ? 'shared-db/entry/report'
                 : 'chat/messages/report'
           }`,
-          { ...message, reason, note, screenshot },
+          { ...message, reason, note, screenshot, about, alsoEntryIds },
           getBuildApiConfig(token)
+        );
+        return data;
+      } catch (error) {
+        return handleError(error);
+      }
+    },
+
+    // Works signed out too, and on an app's own address.
+    async reportWholeApp({ buildId, reason, note }: { buildId: number; reason: string; note?: string }) {
+      try {
+        const { data } = await request.post(
+          `${URL}/build/${buildId}/app-report`,
+          { reason, note, host: window.location.host },
+          auth()
         );
         return data;
       } catch (error) {

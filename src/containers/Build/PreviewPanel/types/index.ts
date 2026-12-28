@@ -204,6 +204,8 @@ export interface PreviewPanelHandle {
   // Bring the live preview to the front (Preview view) and focus it, e.g.
   // for "Play it now" after a roadmap milestone.
   showPreview: () => void;
+  // Twinkle's own "What do you want to report?"
+  openAppReport: () => void;
   showCode: (filePath?: string) => void;
   showChanges: (filePath?: string) => void;
   openHistory: () => void;
