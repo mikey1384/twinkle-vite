@@ -362,7 +362,7 @@ test('routes each RichText embed mode through the complete render pipeline', () 
     richTextSource,
     /rich-text--compact-comment-embeds[\s\S]*?compact-main-content-embed--has-media[\s\S]*?compact-main-content-embed__media/
   );
-  assert.match(subjectDetailsSource, /Posted by \{uploader\.username\}/);
+  assert.match(subjectDetailsSource, /Posted by \{uploaderName\}/);
   assert.doesNotMatch(rootContentSource, /RewardLevelBar/);
 });
 

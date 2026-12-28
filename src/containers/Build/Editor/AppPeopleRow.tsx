@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import UsernameText from '~/components/Texts/UsernameText';
 import { css } from '@emotion/css';
 import Button from '~/components/Button';
 import GameCTAButton from '~/components/Buttons/GameCTAButton';
@@ -86,10 +87,8 @@ function PeopleRow({ build, flush = false, onBuildPatch }: AppPeopleRowProps) {
     };
   }, [rootBuildId, viewerIsOwner]);
 
-  const people = [
-    ownerUsername ? `Owner: ${viewerIsOwner ? 'you' : ownerUsername}` : '',
-    viewerIsOwner && team && ceo !== undefined ? teamSizeText(team, ceo) : ''
-  ].filter(Boolean);
+  const teamSize =
+    viewerIsOwner && team && ceo !== undefined ? teamSizeText(team, ceo) : '';
 
   return (
     <div
@@ -109,7 +108,23 @@ function PeopleRow({ build, flush = false, onBuildPatch }: AppPeopleRowProps) {
       />
       <div className={textClass}>
         <strong>{ceoLine()}</strong>
-        <div className={peopleClass}>{people.join(' · ')}</div>
+        <div className={peopleClass}>
+          {ownerUsername ? (
+            <>
+              Owner:{' '}
+              {viewerIsOwner ? (
+                'you'
+              ) : (
+                <UsernameText
+                  plain
+                  user={{ id: ownerUserId, username: ownerUsername }}
+                />
+              )}
+            </>
+          ) : null}
+          {ownerUsername && teamSize ? ' · ' : ''}
+          {teamSize}
+        </div>
       </div>
       {viewerIsOwner ? (
         <GameCTAButton
@@ -131,7 +146,14 @@ function PeopleRow({ build, flush = false, onBuildPatch }: AppPeopleRowProps) {
       return (
         <>
           {onBranch ? 'Main app CEO: ' : 'CEO: '}
-          {Number(ceo.userId) === Number(userId) ? 'you' : ceo.username}
+          {Number(ceo.userId) === Number(userId) ? (
+            'you'
+          ) : (
+            <UsernameText
+              plain
+              user={{ id: ceo.userId, username: ceo.username }}
+            />
+          )}
         </>
       );
     }

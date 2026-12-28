@@ -1,4 +1,5 @@
 import AiFrame from '~/components/Avatar/AiFrame';
+import UsernameText from '~/components/Texts/UsernameText';
 import { isAddedReply, type AskQueue } from './askQueue';
 import TeamBranchSuggestion from './TeamBranchSuggestion';
 import React from 'react';
@@ -266,7 +267,12 @@ export default function ProjectMessageRow({
         <div
           className={`${messageHeaderClass}${canShowMemberReply ? ` ${messageHeaderWithReplyClass}` : ''}`}
         >
-          <span className={authorNameClass}>{message.username}</span>
+          <span className={authorNameClass}>
+            <UsernameText
+              plain
+              user={{ id: message.userId, username: message.username }}
+            />
+          </span>
           {meta?.kind === 'cli_prompt' && isViaLumineCli ? (
             <button
               type="button"

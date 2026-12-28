@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import UsernameText from '~/components/Texts/UsernameText';
 import { Link, useNavigate } from 'react-router-dom';
 import { css, cx } from '@emotion/css';
 import ProfilePic from '~/components/ProfilePic';
@@ -1496,7 +1497,10 @@ function Chronicle({ sparkForum }: { sparkForum: SubjectSparkForumState }) {
                   profilePicUrl={regular.profilePicUrl || undefined}
                 />
                 <div style={{ minWidth: 0 }}>
-                  {regular.username}
+                  <UsernameText
+                    plain
+                    user={{ id: regular.userId, username: regular.username }}
+                  />
                   <small>
                     {' '}
                     · {regular.replyCount} repl{regular.replyCount === 1 ? 'y' : 'ies'}
@@ -1574,7 +1578,10 @@ function Sidebar({ sparkForum }: { sparkForum: SubjectSparkForumState }) {
                   userId={keeper.userId}
                   profilePicUrl={keeper.profilePicUrl || undefined}
                 />
-                {keeper.username}
+                <UsernameText
+                  plain
+                  user={{ id: keeper.userId, username: keeper.username }}
+                />
               </div>
             ))}
           </div>

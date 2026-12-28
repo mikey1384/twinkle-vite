@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import UsernameText from '~/components/Texts/UsernameText';
 import {
   Link,
   useLocation,
@@ -644,7 +645,15 @@ function StoryCard({
 
       {story.authorUsername ? (
         <div style={{ fontSize: '12.5px', fontWeight: 700, color: '#475569' }}>
-          By @{story.authorUsername}
+          By @
+          {story.authorUserId ? (
+            <UsernameText
+              plain
+              user={{ id: story.authorUserId, username: story.authorUsername }}
+            />
+          ) : (
+            story.authorUsername
+          )}
           {yours ? <span className={youPillClass}>that’s you</span> : null}
         </div>
       ) : null}
@@ -689,7 +698,17 @@ function StoryCard({
                 }
                 style={{ lineHeight: 1.45 }}
               >
-                <strong style={{ color: '#0f172a' }}>@{c.username}</strong>
+                <strong style={{ color: '#0f172a' }}>
+                  @
+                  {c.userId ? (
+                    <UsernameText
+                      plain
+                      user={{ id: c.userId, username: c.username }}
+                    />
+                  ) : (
+                    c.username
+                  )}
+                </strong>
                 {mine ? <span className={youPillClass}>you</span> : null}
                 <span>: {c.content}</span>
               </div>

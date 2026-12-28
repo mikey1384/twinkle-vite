@@ -913,7 +913,15 @@ function MessageBody({
         theme={displayedThemeColor}
         onSetMessageToScrollTo={onSetMessageToScrollTo}
         topicObj={{ id: subjectId, title: message.content }}
-        username={myId === userId ? 'You' : appliedUsername}
+        starter={
+          myId === userId
+            ? null
+            : {
+                id: userId,
+                username: appliedUsername,
+                profilePicUrl: appliedProfilePicUrl
+              }
+        }
         pathId={currentChannel.pathId}
       />
     );

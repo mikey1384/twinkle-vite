@@ -1,3 +1,4 @@
+import NameList from './NameList';
 import React, { useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { css } from '@emotion/css';
@@ -76,6 +77,9 @@ export default function CrewPanel({
   const [confirmExit, setConfirmExit] = useState<'leave' | 'disband' | null>(null);
   const [exitError, setExitError] = useState('');
   const founder = crew.members.find((member) => member.isFounder);
+  const checkedIn = crew.members
+    .filter((member) => member.attended)
+    .map((member) => ({ userId: member.userId, name: member.username }));
   // the server hands leadership to the longest-standing other member
   const nextFounder = crew.members.find((member) => member.userId !== myId);
 
@@ -176,7 +180,16 @@ export default function CrewPanel({
             `}
           >
             <Icon icon="crown" style={{ color: Color.gold() }} /> Founder:{' '}
-            <b>{founder?.username || '?'}</b>
+            <b>
+              {founder?.username ? (
+                <UsernameText
+                  plain
+                  user={{ id: founder.userId, username: founder.username }}
+                />
+              ) : (
+                '?'
+              )}
+            </b>
             {viewer.isFounder ? ' (you)' : ''}
             {!crew.isOpen && crew.status === 'active' && (
               <span style={{ marginLeft: '0.8rem' }}>
@@ -310,11 +323,7 @@ export default function CrewPanel({
               </>
             ) : null}
             ! Checked in:{' '}
-            {crew.members
-              .filter((member) => member.attended)
-              .map((member) => member.username)
-              .join(', ')}
-            . You can meet again any time.
+            <NameList people={checkedIn} />. You can meet again any time.
           </QuestNote>
         </div>
       )}
@@ -461,10 +470,7 @@ export default function CrewPanel({
             {crew.members.some((member) => member.attended) && (
               <div className={css`font-size: 1.3rem; color: ${Color.darkGray()};`}>
                 <Icon icon="check" style={{ color: Color.green() }} /> Checked in with the crew:{' '}
-                {crew.members
-                  .filter((member) => member.attended)
-                  .map((member) => member.username)
-                  .join(', ')}
+                <NameList people={checkedIn} />
               </div>
             )}
           </>

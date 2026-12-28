@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import UsernameText from '~/components/Texts/UsernameText';
 import Button from '~/components/Button';
 import Icon from '~/components/Icon';
 import InvalidPage from '~/components/InvalidPage';
@@ -145,7 +146,14 @@ export default function AiCards() {
               </span>
               <span className={metaItemClass}>
                 <strong>Owner:</strong>{' '}
-                {card.ownerUsername || `#${card.ownerId}`}
+                {card.ownerUsername ? (
+                  <UsernameText
+                    plain
+                    user={{ id: card.ownerId, username: card.ownerUsername }}
+                  />
+                ) : (
+                  `#${card.ownerId}`
+                )}
               </span>
               <span className={metaItemClass}>
                 <strong>Level:</strong> {card.level}

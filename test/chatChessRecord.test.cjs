@@ -1,3 +1,4 @@
+const { UsernameText } = require('./helpers/usernameText.cjs');
 const { assert, test, compile, driver, css, nodes, deferred, settle } = require('./helpers/chatDialogHarness.cjs');
 test('record presentation keeps readable text, full-size controls and a keyboard-scrollable PGN', async () => {
   const f = fixture(async () => ({finished:true,fen:'position',pgn:'moves '.repeat(100)}));
@@ -14,7 +15,7 @@ test('record presentation keeps readable text, full-size controls and a keyboard
 function fixture(fetch,write=async()=>{}) {
   const d=driver(),timers=new Map();let timerId=0,userId=1;
   const Wrapper=compile('src/containers/Chat/Chess/GameRecord.tsx',{
-    react:d.hooks,'~/components/ErrorBoundary':()=>null,'~/components/Icon':()=>null,'@emotion/css':{css},
+    react:d.hooks,'~/components/ErrorBoundary':()=>null,'~/components/Icon':()=>null,'@emotion/css':{css},'~/components/Texts/UsernameText': UsernameText,
     '~/constants/css':{mobileMaxWidth:'767px',Color:new Proxy({},{get:()=>()=> '#555'})},
     '~/contexts':{useKeyContext:fn=>fn({myState:{userId}}),useAppContext:fn=>fn({requestHelpers:{fetchChessGameRecord:fetch}})}
   },{navigator:{clipboard:{writeText:write}},setTimeout:fn=>{timers.set(++timerId,fn);return timerId;},clearTimeout:id=>timers.delete(id)}).default;

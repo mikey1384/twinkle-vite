@@ -1,4 +1,5 @@
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
+import UsernameText from '~/components/Texts/UsernameText';
 import ModalFooter from '~/components/Modal/Footer';
 import Modal from '~/components/Modal';
 import Button from '~/components/Button';
@@ -429,7 +430,10 @@ export default function SettingsModal({
                           margin-top: 0.2rem;
                         `}
                       >
-                        {topic.username}
+                        <UsernameText
+                          plain
+                          user={{ id: topic.userId, username: topic.username }}
+                        />
                       </div>
                     </div>
                     <div

@@ -3,9 +3,13 @@ import test from 'node:test';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { getExploreSubpage } from '../src/helpers/exploreNav';
-import AppReferralProgress, {
-  type AppReferrals
-} from '../src/containers/Home/Store/KarmaStatus/AppReferralProgress';
+import type { AppReferrals } from '../src/containers/Home/Store/KarmaStatus/AppReferralProgress';
+import usernameText from './helpers/usernameText.cjs';
+
+usernameText.stubUsernameText();
+const { default: AppReferralProgress } = await import(
+  '../src/containers/Home/Store/KarmaStatus/AppReferralProgress'
+);
 
 test('Explore category filters resolve to one pinnable URL and details retain their separate identity', () => {
   for (const [path, label] of Object.entries({

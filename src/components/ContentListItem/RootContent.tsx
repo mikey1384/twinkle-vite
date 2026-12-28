@@ -778,6 +778,7 @@ export default function RootContent({
       }}
     >
       <ContentDetails
+        selectable={selectable}
         joined={embedMode === 'joined'}
         collaboratorCount={collaboratorCount}
         collaborationMode={collaborationMode}

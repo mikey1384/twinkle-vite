@@ -12,7 +12,6 @@ import * as battle from '../src/helpers/wordBattleRankings';
 import WordBattleRankingsView from '../src/components/WordBattleRankings/View';
 import * as payout from '../src/helpers/lumineCampaignPayout';
 import LumineCampaignOffer from '../src/components/LumineCampaignOffer';
-import ShareAnalyticsView from '../src/containers/Home/Store/KarmaStatus/ShareAnalyticsView';
 import type { ShareAnalyticsReport } from '../src/containers/Home/Store/KarmaStatus/shareAnalytics';
 import * as royalties from '../src/helpers/rewardRoyalties';
 import NotiReducer from '../src/contexts/Notification/reducer';
@@ -20,6 +19,12 @@ import {
   stripLeadingActorName,
   summaryNamesApp
 } from '../src/helpers/buildAppNotificationSummary';
+import usernameText from './helpers/usernameText.cjs';
+
+usernameText.stubUsernameText();
+const { default: ShareAnalyticsView } = await import(
+  '../src/containers/Home/Store/KarmaStatus/ShareAnalyticsView'
+);
 
 const require = createRequire(import.meta.url);
 const { compile } = require('./helpers/chatDialogHarness.cjs');

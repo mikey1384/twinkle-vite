@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import UsernameText from '~/components/Texts/UsernameText';
 import { arenaExamLimitMessage } from '~/helpers/arenaExamLimit';
 import { css, cx } from '@emotion/css';
 import Icon from '~/components/Icon';
@@ -144,7 +145,17 @@ export default function Challenge({
             {challenge.codeLabel ? ` · ${challenge.codeLabel}` : ''}
           </span>
           <strong>
-            {view.isSharer ? 'You' : challenge.sharer.username}{' '}
+            {view.isSharer ? (
+              'You'
+            ) : (
+              <UsernameText
+                plain
+                user={{
+                  id: challenge.sharer.id,
+                  username: challenge.sharer.username
+                }}
+              />
+            )}{' '}
             {sharerHelp
               ? perfectScore
                 ? `got a perfect score ${sharerHelp}`
@@ -222,7 +233,16 @@ export default function Challenge({
               )}
             </span>
             <span className={cx(nameCls, row.practiceReplacement && variantNameCls)}>
-              {row.user ? row.user.username || 'Hunter' : 'Hidden hunter'}
+              {row.user?.username ? (
+                <UsernameText
+                  plain
+                  user={{ id: row.user.id, username: row.user.username }}
+                />
+              ) : row.user ? (
+                'Hunter'
+              ) : (
+                'Hidden hunter'
+              )}
               {row.sharer && <em className={tagCls}>sharer</em>}
               {row.practiceReplacement && <em className={tagCls}>different questions</em>}
               {arenaAssistLabel(row) && <em className={tagCls}>{arenaAssistLabel(row)}</em>}

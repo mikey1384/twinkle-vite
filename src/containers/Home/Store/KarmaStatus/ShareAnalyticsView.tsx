@@ -1,4 +1,5 @@
 import { noHoverQuery } from '~/styles/hover';
+import UsernameText from '~/components/Texts/UsernameText';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { css, cx } from '@emotion/css';
 import Button from '~/components/Button';
@@ -617,7 +618,11 @@ function PromotersSummaryBar({
         <ul className="summary-who">
           {preview.map((p) => (
             <li key={`${p.promoterUserId}-${p.buildId}`}>
-              <ProfileLink username={p.username} onOpen={onOpenProfile} />
+              <ProfileLink
+                userId={p.promoterUserId}
+                username={p.username}
+                onOpen={onOpenProfile}
+              />
               <span className="summary-dot" aria-hidden="true">
                 ·
               </span>
@@ -652,26 +657,30 @@ function PromotersSummaryBar({
 }
 
 function ProfileLink({
+  userId,
   username,
   className = 'promoter-name',
   onOpen
 }: {
+  userId: number;
   username: string;
   className?: string;
   onOpen?: (username: string) => void;
 }) {
   return (
-    <a
-      className={className}
-      href={`/users/${encodeURIComponent(username)}`}
-      onClick={(e) => {
-        if (!onOpen) return;
-        e.preventDefault();
-        onOpen(username);
-      }}
-    >
-      {username}
-    </a>
+    <UsernameText style={{ minWidth: 0 }} user={{ id: userId, username }}>
+      <a
+        className={className}
+        href={`/users/${encodeURIComponent(username)}`}
+        onClick={(e) => {
+          if (!onOpen) return;
+          e.preventDefault();
+          onOpen(username);
+        }}
+      >
+        {username}
+      </a>
+    </UsernameText>
   );
 }
 
@@ -958,6 +967,7 @@ function PromoterCard({
         <div className="pc-who">
           <div className="pc-name-row">
             <ProfileLink
+              userId={p.promoterUserId}
               username={p.username}
               className="pc-name"
               onOpen={onOpenProfile}

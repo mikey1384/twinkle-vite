@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import UsernameText from '~/components/Texts/UsernameText';
 import { css } from '@emotion/css';
 import Button from '~/components/Button';
 import Icon from '~/components/Icon';
@@ -227,7 +228,12 @@ export default function ManageCrewPanel({
                 `}
               >
                 <MemberAvatars members={[member]} size="2.8rem" />
-                <b>{member.username}</b>
+                <b>
+                  <UsernameText
+                    plain
+                    user={{ id: member.userId, username: member.username }}
+                  />
+                </b>
                 <span style={{ color: Color.darkGray() }}>{member.branch}</span>
                 <span className={css`margin-left: auto; display: flex; gap: 0.4rem;`}>
                   <Button

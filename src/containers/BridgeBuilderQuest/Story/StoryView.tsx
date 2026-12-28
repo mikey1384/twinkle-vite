@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import UsernameText from '~/components/Texts/UsernameText';
 import { Link } from 'react-router-dom';
 import { css, cx, keyframes } from '@emotion/css';
 import Icon from '~/components/Icon';
@@ -855,9 +856,14 @@ function CrewRow({ people, isSample }: { people: StoryPerson[]; isSample: boolea
             {isSample || !person.userId ? (
               <b className={usernameClass}>{person.username}</b>
             ) : (
-              <Link to={`/users/${person.username}`} className={usernameClass}>
-                {person.username}
-              </Link>
+              <UsernameText
+                style={{ maxWidth: '100%' }}
+                user={{ id: person.userId, username: person.username }}
+              >
+                <Link to={`/users/${person.username}`} className={usernameClass}>
+                  {person.username}
+                </Link>
+              </UsernameText>
             )}
             {person.branch && (
               <span

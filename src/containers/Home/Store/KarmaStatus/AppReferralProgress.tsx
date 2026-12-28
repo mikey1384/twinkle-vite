@@ -1,4 +1,5 @@
 import React from 'react';
+import UsernameText from '~/components/Texts/UsernameText';
 
 export interface AppReferrals {
   totalReferred: number;
@@ -50,7 +51,18 @@ export default function AppReferralProgress({
               : 'Activated · 0 KP awarded';
           return (
             <li key={learner.username ?? index}>
-              {learner.username ? `@${learner.username}` : 'Learner'} · via{' '}
+              {learner.username ? (
+                <>
+                  @
+                  <UsernameText
+                    plain
+                    user={{ id: 0, username: learner.username }}
+                  />
+                </>
+              ) : (
+                'Learner'
+              )}{' '}
+              · via{' '}
               {learner.buildTitle} · {progress}
             </li>
           );

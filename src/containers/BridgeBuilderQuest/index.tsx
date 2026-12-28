@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import UsernameText from '~/components/Texts/UsernameText';
 import usePendingAction from '~/helpers/hooks/usePendingAction';
 import { Link, useSearchParams } from 'react-router-dom';
 import { css } from '@emotion/css';
@@ -755,7 +756,13 @@ function InvitationCard({
         }}
       >
         <span style={{ fontSize: '1.5rem', color: Color.black() }}>
-          <b>{invite.inviterUsername}</b> invited you to crew{' '}
+          <b>
+            <UsernameText
+              plain
+              user={{ id: 0, username: invite.inviterUsername }}
+            />
+          </b>{' '}
+          invited you to crew{' '}
           <b>&quot;{invite.displayName}&quot;</b>
         </span>
         <BranchChips names={invite.branchNames} />

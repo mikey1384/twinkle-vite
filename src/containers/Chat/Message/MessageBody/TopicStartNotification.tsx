@@ -1,9 +1,11 @@
 import React, { useMemo, useRef, useEffect, useState } from 'react';
+import UsernameText from '~/components/Texts/UsernameText';
 import ErrorBoundary from '~/components/ErrorBoundary';
 import { css } from '@emotion/css';
 import { Color, mobileMaxWidth } from '~/constants/css';
 import { useThemeTokens } from '~/theme/hooks/useThemeTokens';
 import { useAppContext } from '~/contexts';
+import { User } from '~/types';
 import ScopedTheme from '~/theme/ScopedTheme';
 import { useNavigate, useParams } from 'react-router-dom';
 
@@ -13,7 +15,7 @@ export default function TopicStartNotification({
   onSetMessageToScrollTo,
   topicObj,
   theme,
-  username,
+  starter,
   pathId
 }: {
   channelId: number;
@@ -21,7 +23,8 @@ export default function TopicStartNotification({
   onSetMessageToScrollTo: (v: number) => void;
   topicObj: { id: number; title: string };
   theme: string;
-  username: string;
+  // null: the viewer started it
+  starter: User | null;
   pathId: string;
 }) {
   const navigate = useNavigate();
@@ -82,7 +85,8 @@ export default function TopicStartNotification({
                 width: 100%;
               `}
             >
-              {username} started a new topic
+              {starter ? <UsernameText plain user={starter} /> : 'You'} started a
+              new topic
             </div>
             <div
               ref={titleRef}

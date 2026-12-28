@@ -1,4 +1,5 @@
 import { embedCard, embedMedia } from '~/components/embedCardStyles';
+import UsernameText from '~/components/Texts/UsernameText';
 import React, { useMemo } from 'react';
 import ProfilePic from '~/components/ProfilePic';
 import LoginToViewContent from '~/components/LoginToViewContent';
@@ -162,6 +163,7 @@ export default function CommentContent({
   embedded,
   context,
   onClick,
+  selectable,
   secretHidden,
   selected,
   selectedBorder,
@@ -179,6 +181,7 @@ export default function CommentContent({
   context?: string | null;
   // a picker (selectable list) handles the tap instead of opening the page
   onClick?: () => void;
+  selectable?: boolean;
   // under a secret the viewer hasn't unlocked: the usual secret box instead
   secretHidden?: boolean;
   selected?: boolean;
@@ -231,7 +234,12 @@ export default function CommentContent({
         <div className="profile-lines">
           {uploader.username && (
             <div style={{ fontSize: '1.3rem' }} className="username">
-              by {uploader.username}
+              by{' '}
+              {selectable ? (
+                uploader.username
+              ) : (
+                <UsernameText plain user={uploader} />
+              )}
             </div>
           )}
           {context && (

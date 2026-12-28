@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import UsernameText from '~/components/Texts/UsernameText';
 import { css } from '@emotion/css';
 import Modal from '~/components/Modal';
 import ImageModal from '~/components/Modals/ImageModal';
@@ -123,7 +124,8 @@ export default function AttachmentDialog({
           audio {
             width: 100%;
           }
-          p {
+          p,
+          .shared-by {
             margin: 0;
             overflow-wrap: anywhere;
           }
@@ -167,12 +169,18 @@ export default function AttachmentDialog({
             size="3x"
           />
         )}
-        <p>
-          Shared by <strong>{item.username}</strong>
+        <div className="shared-by">
+          Shared by{' '}
+          <strong>
+            <UsernameText
+              plain
+              user={{ id: item.userId, username: item.username }}
+            />
+          </strong>
           <br />
           {attachmentDate(item.timeStamp)}
           {item.size ? ` · ${attachmentSize(item.size)}` : ''}
-        </p>
+        </div>
         {!!item.topicTitle && <p>In {item.topicTitle}</p>}
         {(item.fileType === 'file' || failed) && (
           <>

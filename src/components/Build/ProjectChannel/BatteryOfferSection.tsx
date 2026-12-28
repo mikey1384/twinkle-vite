@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import UsernameText from '~/components/Texts/UsernameText';
 import { css } from '@emotion/css';
 import { Color, mobileMaxWidth } from '~/constants/css';
 import { formatBatteryExpiry } from '~/helpers/battery';
@@ -377,7 +378,14 @@ export default function BatteryOfferSection({
                     gap: '0.5rem'
                   }}
                 >
-                  <strong>@{offer.donorUsername}’s offer</strong>
+                  <strong>
+                    @
+                    <UsernameText
+                      plain
+                      user={{ id: offer.donorUserId, username: offer.donorUsername }}
+                    />
+                    ’s offer
+                  </strong>
                   <span className={tagClass}>{statusLabel}</span>
                 </div>
                 <div
@@ -447,7 +455,12 @@ export default function BatteryOfferSection({
                 className={receiptItemClass}
                 data-testid={`pc-battery-receipt-${receipt.id}`}
               >
-                @{receipt.donorUsername}’s offer ·{' '}
+                @
+                <UsernameText
+                  plain
+                  user={{ id: receipt.donorUserId, username: receipt.donorUsername }}
+                />
+                ’s offer ·{' '}
                 {receipt.status === 'held'
                   ? `In progress (up to ${receipt.heldEnergyUnits.toLocaleString('en-US')} units held)`
                   : `Settled ${receipt.settledPercent}% (${receipt.settledEnergyUnits.toLocaleString('en-US')} units), released ${receipt.releasedEnergyUnits.toLocaleString('en-US')} units`}

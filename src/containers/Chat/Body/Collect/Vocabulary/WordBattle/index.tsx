@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import UsernameText from '~/components/Texts/UsernameText';
 import { css, cx } from '@emotion/css';
 import Modal from '~/components/Modal';
 import ErrorBoundary from '~/components/ErrorBoundary';
@@ -557,7 +558,13 @@ export function DiscovererMeta({
       data-discoverer=""
     >
       <span>
-        Discovered by <b>{discoverer.username}</b>
+        Discovered by{' '}
+        <b>
+          <UsernameText
+            plain
+            user={{ id: 0, username: discoverer.username }}
+          />
+        </b>
       </span>
       {date && <span className={discovererDateCls}>{date}</span>}
     </span>

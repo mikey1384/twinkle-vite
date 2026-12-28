@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState, Fragment } from 'react';
+import UsernameText from '~/components/Texts/UsernameText';
 import { unified } from 'unified';
 import { Link } from 'react-router-dom';
 import remarkGfm from 'remark-gfm';
@@ -68,6 +69,21 @@ const aiCardGroupEmbedWrapperClass = css`
   align-items: stretch;
   padding: 0.65rem 0;
 `;
+
+// An @name keeps its link; the member is looked up only when it is hovered.
+function withMemberCard(
+  className: string | undefined,
+  path: string,
+  link: React.ReactElement
+) {
+  const username =
+    className === 'mention' ? path.match(/^\/users\/(\w+)$/)?.[1] : '';
+  return username ? (
+    <UsernameText user={{ id: 0, username }}>{link}</UsernameText>
+  ) : (
+    link
+  );
+}
 
 function Markdown({
   contentId,
@@ -287,7 +303,9 @@ function Markdown({
                     let cleanLink = decodeURIComponent(replacedLink);
                     cleanLink = unescapeEqualSignAndDash(cleanLink);
                     cleanLink = cleanLink.replace(/]t|]s|]h|]b/g, '');
-                    return (
+                    return withMemberCard(
+                      domNode.attribs?.className,
+                      cleanLink,
                       <Link style={{ color: linkColor }} to={cleanLink}>
                         {(node as any)?.data}
                       </Link>
@@ -728,21 +746,25 @@ function Markdown({
                   componentPath={`${componentPath}/convertToJSX/Link`}
                   key={key}
                 >
-                  <Link
-                    {...commonProps}
-                    style={{
-                      ...attribs.style,
-                      color: linkColor
-                    }}
-                    to={cleanLink}
-                    key={key}
-                  >
-                    {children?.length
-                      ? children.map((child: any) => {
-                          return unescapeEqualSignAndDash(child);
-                        })
-                      : 'Link'}
-                  </Link>
+                  {withMemberCard(
+                    attribs?.className,
+                    cleanLink,
+                    <Link
+                      {...commonProps}
+                      style={{
+                        ...attribs.style,
+                        color: linkColor
+                      }}
+                      to={cleanLink}
+                      key={key}
+                    >
+                      {children?.length
+                        ? children.map((child: any) => {
+                            return unescapeEqualSignAndDash(child);
+                          })
+                        : 'Link'}
+                    </Link>
+                  )}
                 </ErrorBoundary>
               );
             } else {

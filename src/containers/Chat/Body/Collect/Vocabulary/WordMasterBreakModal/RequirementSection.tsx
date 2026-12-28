@@ -1,4 +1,5 @@
 import React from 'react';
+import UsernameText from '~/components/Texts/UsernameText';
 import { css } from '@emotion/css';
 import Button from '~/components/Button';
 import GameCTAButton from '~/components/Buttons/GameCTAButton';
@@ -299,7 +300,7 @@ function SuggestedOmokPlayerRow({
               color: ${Color.darkerGray()};
             `}
           >
-            {user.username}
+            <UsernameText plain user={user} />
           </div>
           <div
             className={css`

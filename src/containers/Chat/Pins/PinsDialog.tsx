@@ -1,4 +1,5 @@
 import React from 'react';
+import UsernameText from '~/components/Texts/UsernameText';
 import { css } from '@emotion/css';
 import Modal from '~/components/Modal';
 import Button from '~/components/Button';
@@ -149,7 +150,15 @@ export default function PinsDialog() {
                     font-size: calc(12 * var(--px));
                   `}
                 >
-                  <Icon icon="thumbtack" /> Pinned by {pin.pinnedByUsername}
+                  <Icon icon="thumbtack" /> Pinned by{' '}
+                  {pin.pinnedBy ? (
+                    <UsernameText
+                      plain
+                      user={{ id: pin.pinnedBy, username: pin.pinnedByUsername }}
+                    />
+                  ) : (
+                    pin.pinnedByUsername
+                  )}
                 </span>
                 <div className={chatTopicActionsClass}>
                   {snapshot.canManage && (

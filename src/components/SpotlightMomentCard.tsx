@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import UsernameText from '~/components/Texts/UsernameText';
 import { Link, useNavigate } from 'react-router-dom';
 import { css } from '@emotion/css';
 import Icon from '~/components/Icon';
@@ -286,6 +287,7 @@ const achieverClass = css`
   align-items: center;
   gap: 0.5rem;
   min-width: 0;
+  max-width: 100%;
   color: var(--tw-body);
   font-weight: 700;
   text-decoration: none;
@@ -511,13 +513,18 @@ export default function SpotlightMomentCard({
               compact ? (
                 <span className={achieverClass}>{achiever}</span>
               ) : (
-                <Link
-                  to={`/users/${encodeURIComponent(username)}`}
-                  className={achieverClass}
-                  onClick={(event) => event.stopPropagation()}
+                <UsernameText
+                  style={{ minWidth: 0 }}
+                  user={{ id: content.uploader?.id || 0, username }}
                 >
-                  {achiever}
-                </Link>
+                  <Link
+                    to={`/users/${encodeURIComponent(username)}`}
+                    className={achieverClass}
+                    onClick={(event) => event.stopPropagation()}
+                  >
+                    {achiever}
+                  </Link>
+                </UsernameText>
               )
             ) : null}
           </div>

@@ -1,4 +1,5 @@
 import React, { useId } from 'react';
+import UsernameText from '~/components/Texts/UsernameText';
 import { css } from '@emotion/css';
 import Button from '~/components/Button';
 import Icon from '~/components/Icon';
@@ -175,7 +176,13 @@ export default function TradeBuilds({
                   <strong>{build.title}</strong>
                 )}
                 {build.creatorUsername && (
-                  <small>Created by {build.creatorUsername}</small>
+                  <small>
+                    Created by{' '}
+                    <UsernameText
+                      plain
+                      user={{ id: build.creatorId || 0, username: build.creatorUsername }}
+                    />
+                  </small>
                 )}
                 {!build.isPublic && !build.unavailable && (
                   <small>Private app · workspace included</small>

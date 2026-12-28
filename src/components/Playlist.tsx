@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import UsernameText from '~/components/Texts/UsernameText';
 import LoadMoreButton from '~/components/Buttons/LoadMoreButton';
 import Loading from '~/components/Loading';
 import VideoThumbImage from '~/components/VideoThumbImage';
@@ -204,9 +205,13 @@ function PlaylistVideoItem({
         >
           {video.title}
         </Link>
-        <p style={{ color: Color.gray(), fontSize: '1.5rem' }}>
-          {uploadedByLabel} {video.uploaderName}
-        </p>
+        <div style={{ color: Color.gray(), fontSize: '1.5rem' }}>
+          {uploadedByLabel}{' '}
+          <UsernameText
+            plain
+            user={{ id: video.uploaderId, username: video.uploaderName }}
+          />
+        </div>
         <WritingProvenanceBadge {...video} />
       </div>
     </div>

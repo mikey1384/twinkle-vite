@@ -1,4 +1,5 @@
 import React from 'react';
+import UsernameText from '~/components/Texts/UsernameText';
 import { css } from '@emotion/css';
 import GameCTAButton from '~/components/Buttons/GameCTAButton';
 import Icon from '~/components/Icon';
@@ -239,7 +240,19 @@ export default function OwnerTeamPanel({
               {collaborationRequests.map((request) => (
                 <div key={request.id} className={requestCardClass}>
                   <div className={rowClass}>
-                    <strong>{request.username || 'User'}</strong>
+                    <strong>
+                      {request.username ? (
+                        <UsernameText
+                          plain
+                          user={{
+                            id: request.requesterUserId,
+                            username: request.username
+                          }}
+                        />
+                      ) : (
+                        'User'
+                      )}
+                    </strong>
                     <span className={statusPillClass}>{request.status}</span>
                     {request.ownerHidden ? (
                       <span className={mutedTextClass}>Hidden</span>

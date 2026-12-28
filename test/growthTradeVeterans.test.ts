@@ -29,8 +29,13 @@ import { createLiteHostTelemetry } from '../src/liteHost/telemetry';
 import { loadSettledTradeActivity, buyOrderQuantityLabel } from '../src/components/Satchel/auctionHouseActivity';
 import { readAppPass, saveAppPass, removeAppPass } from '../src/containers/LumineAppSignIn/appSignupPass';
 import { createSessionStore, type LiteHostConfig } from '../src/liteHost/session';
-import ShareAnalyticsView from '../src/containers/Home/Store/KarmaStatus/ShareAnalyticsView';
 import type { ShareAnalyticsReport } from '../src/containers/Home/Store/KarmaStatus/shareAnalytics';
+import usernameText from './helpers/usernameText.cjs';
+
+usernameText.stubUsernameText();
+const { default: ShareAnalyticsView } = await import(
+  '../src/containers/Home/Store/KarmaStatus/ShareAnalyticsView'
+);
 
 function commodity(
   over: Partial<AuctionHouseCommodity> & { itemSlug: string }

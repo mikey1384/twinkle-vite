@@ -1,19 +1,18 @@
 import React, { useMemo } from 'react';
 import { getMarkdownPreviewPlainText } from '~/helpers/markdownPreviewText';
 import { Color } from '~/constants/css';
-import { User } from '~/types';
 
 export default function DailyReflectionDetails({
   description,
   isPictureDay,
   question,
-  uploader
+  uploaderName
 }: {
   description: string;
   // Picture Day: the stock prompt is no title; the picture is the thumb
   isPictureDay?: boolean;
   question?: string;
-  uploader: User;
+  uploaderName: React.ReactNode;
 }) {
   const previewText = useMemo(
     () => getMarkdownPreviewPlainText(description),
@@ -24,9 +23,9 @@ export default function DailyReflectionDetails({
     <>
       <div className="title">
         <p>{question || (isPictureDay ? 'Picture' : 'Daily Reflection')}</p>
-        {uploader.username && (
+        {uploaderName && (
           <small style={{ color: Color.gray(), fontSize: '1.3rem' }}>
-            Posted by {uploader.username}
+            Posted by {uploaderName}
           </small>
         )}
       </div>

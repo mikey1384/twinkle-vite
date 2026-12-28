@@ -53,6 +53,8 @@ export default function CrewDetailPage() {
   }
 
   const crew = page?.crew;
+  const founderId =
+    crew?.members.find((member) => member.isFounder)?.userId || 0;
   return (
     <ErrorBoundary componentPath="BridgeBuilderQuest/CrewDetailPage">
       <div
@@ -120,7 +122,16 @@ export default function CrewDetailPage() {
                     </h1>
                     <div style={{ fontSize: '1.3rem', color: Color.darkerGray(), marginTop: '0.3rem' }}>
                       <Icon icon="crown" style={{ color: Color.gold() }} /> Founded by{' '}
-                      <b>{crew.founderUsername}</b> · {crew.students} student
+                      <b>
+                        <UsernameText
+                          plain
+                          user={{
+                            id: founderId,
+                            username: crew.founderUsername
+                          }}
+                        />
+                      </b>{' '}
+                      · {crew.students} student
                       {crew.students === 1 ? '' : 's'} · {crew.branches} branch
                       {crew.branches === 1 ? '' : 'es'}
                       {!crew.isOpen && crew.status === 'active' && (

@@ -1,4 +1,5 @@
 import Icon from '~/components/Icon';
+import UsernameText from '~/components/Texts/UsernameText';
 import React, { useEffect, useRef, useState } from 'react';
 import ErrorBoundary from '~/components/ErrorBoundary';
 import { css } from '@emotion/css';
@@ -174,7 +175,8 @@ function GameRecordContent({
                   font-weight: bold;
                 `}
               >
-                {record.white.username} vs {record.black.username}
+                <UsernameText plain user={record.white} /> vs{' '}
+                <UsernameText plain user={record.black} />
                 {record.result && record.result !== '*'
                   ? ` · ${record.result}`
                   : ''}

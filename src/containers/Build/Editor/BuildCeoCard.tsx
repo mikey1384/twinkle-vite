@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import UsernameText from '~/components/Texts/UsernameText';
 import { css } from '@emotion/css';
 import { mobileMaxWidth } from '~/constants/css';
 import GameCTAButton from '~/components/Buttons/GameCTAButton';
@@ -64,10 +65,16 @@ export default function BuildCeoCard({
     >
       <strong>CEO</strong>
       {ceo ? (
-        <p>
-          <b>{ceo.username}</b> can {ceoPowersText(ceo)}, using their own AI
-          Energy. They {ceoLimitsText}.
-        </p>
+        <div className="ceo-now">
+          <b>
+            <UsernameText
+              plain
+              user={{ id: ceo.userId, username: ceo.username }}
+            />
+          </b>{' '}
+          can {ceoPowersText(ceo)}, using their own AI Energy. They{' '}
+          {ceoLimitsText}.
+        </div>
       ) : teammates.length === 0 ? (
         <p>
           {invitedCount > 0
@@ -183,7 +190,8 @@ const cardClass = css`
   &:focus-visible {
     border-color: #2563eb;
   }
-  p {
+  p,
+  .ceo-now {
     margin: 0.5rem 0 0;
     font-size: 1.15rem;
     line-height: 1.5;

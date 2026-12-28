@@ -1,18 +1,17 @@
 import React from 'react';
-import { User } from '~/types';
 
 export default function VideoDetails({
   title,
-  uploader
+  uploaderName
 }: {
   title: string;
-  uploader: User;
+  uploaderName: React.ReactNode;
 }) {
   return (
     <div className="title">
       <p>{title}</p>
       <small className="video-author">
-        Uploaded by {uploader.username}
+        Uploaded by {uploaderName}
       </small>
     </div>
   );

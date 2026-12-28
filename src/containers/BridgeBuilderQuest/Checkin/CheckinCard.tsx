@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import UsernameText from '~/components/Texts/UsernameText';
 import { css, keyframes } from '@emotion/css';
 import Button from '~/components/Button';
 import GameCTAButton from '~/components/Buttons/GameCTAButton';
@@ -751,7 +752,15 @@ function PersonRow({ person }: { person: CheckinPerson }) {
             overflowWrap: 'anywhere'
           }}
         >
-          {person.username}
+          {/* the card opens only for people who already count, like the slots */}
+          {person.state === 'counted' ? (
+            <UsernameText
+              plain
+              user={{ id: person.userId, username: person.username }}
+            />
+          ) : (
+            person.username
+          )}
         </div>
         <div
           style={{

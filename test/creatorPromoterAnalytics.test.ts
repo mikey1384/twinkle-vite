@@ -4,7 +4,6 @@ import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import ShareAnalyticsView from '../src/containers/Home/Store/KarmaStatus/ShareAnalyticsView';
 import * as shareAnalyticsModule from '../src/containers/Home/Store/KarmaStatus/shareAnalytics';
 import * as authTokenIdentity from '../src/helpers/authTokenIdentity';
 import * as payoutModule from '../src/helpers/lumineCampaignPayout';
@@ -27,6 +26,12 @@ import {
   type PromotedByOther,
   type ShareAnalyticsReport
 } from '../src/containers/Home/Store/KarmaStatus/shareAnalytics';
+import usernameText from './helpers/usernameText.cjs';
+
+usernameText.stubUsernameText();
+const { default: ShareAnalyticsView } = await import(
+  '../src/containers/Home/Store/KarmaStatus/ShareAnalyticsView'
+);
 
 const require = createRequire(import.meta.url);
 const { compile, driver, nodes, deferred, settle } = require('./helpers/chatDialogHarness.cjs');

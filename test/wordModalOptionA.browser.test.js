@@ -174,7 +174,7 @@ const stubs = {
   './BattleLogModal': 'export default () => null;',
   // ErrorBoundary's username link pulls in the whole profile/rich-text tree;
   // nothing here renders one.
-  '~/components/Texts/UsernameText': 'export default () => null;'
+  '~/components/Texts/UsernameText': 'export default ({ user }) => user?.username || null;'
 };
 
 let bundle;

@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import UsernameText from '~/components/Texts/UsernameText';
 import usePendingAction from '~/helpers/hooks/usePendingAction';
 import ErrorBoundary from '~/components/ErrorBoundary';
 import Loading from '~/components/Loading';
@@ -559,9 +560,17 @@ export default function UserBuckets() {
                       </div>
                       <div className="member-main">
                         <strong>
-                          {account.username
-                            ? `@${account.username}`
-                            : `Account #${account.userId}`}
+                          {account.username ? (
+                            <>
+                              @
+                              <UsernameText
+                                plain
+                                user={{ id: account.userId, username: account.username }}
+                              />
+                            </>
+                          ) : (
+                            `Account #${account.userId}`
+                          )}
                         </strong>
                         <span>
                           {account.isImplicit

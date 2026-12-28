@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import UsernameText from '~/components/Texts/UsernameText';
 import { css } from '@emotion/css';
 import { mobileMaxWidth } from '~/constants/css';
 import {
@@ -1410,7 +1411,12 @@ function KeepersTab({ sparkForum }: { sparkForum: SubjectSparkForumState }) {
               return (
                 <div key={keeper.userId} className="spark-keeper">
                   <SparkForumIcon name="shield" />
-                  <span>{keeper.username}</span>
+                  <span>
+                    <UsernameText
+                      plain
+                      user={{ id: keeper.userId, username: keeper.username }}
+                    />
+                  </span>
                   {isOwner && (
                     <button
                       type="button"

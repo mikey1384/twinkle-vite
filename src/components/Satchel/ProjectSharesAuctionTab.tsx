@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import UsernameText from '~/components/Texts/UsernameText';
 import { css } from '@emotion/css';
 import { Link } from 'react-router-dom';
 import Button from '~/components/Button';
@@ -873,13 +874,21 @@ export default function ProjectSharesAuctionTab({
                   )}
                 </>
               {errorAt(place)}
-              <p className="lot-more">
-                Sold by {lot.sellerUsername || `Member #${lot.sellerUserId}`} (
-                {formatRoleBadge(lot.sellerRoleLabel)}). The founder owns{' '}
+              <div className="lot-more">
+                Sold by{' '}
+                {lot.sellerUsername ? (
+                  <UsernameText
+                    plain
+                    user={{ id: lot.sellerUserId, username: lot.sellerUsername }}
+                  />
+                ) : (
+                  `Member #${lot.sellerUserId}`
+                )}{' '}
+                ({formatRoleBadge(lot.sellerRoleLabel)}). The founder owns{' '}
                 {lot.founderPct}% of the shares.
                 {lot.bestBidUnitPriceCoins != null &&
                   ` Best offer so far: ${addCommasToNumber(lot.bestBidUnitPriceCoins)} Coins each.`}
-              </p>
+              </div>
               <div
                 className="lot-shareholder-notice"
                 data-enabled={noticeInfo.enabled ? 'true' : 'false'}

@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import UsernameText from '~/components/Texts/UsernameText';
 import { css } from '@emotion/css';
 import GameCTAButton from '~/components/Buttons/GameCTAButton';
 import TagForm from '~/components/Forms/TagForm';
@@ -385,7 +386,14 @@ export default function ContributorInvitePicker({
             size="2.5rem"
           />
           <span className={collaboratorNameClass}>
-            {contributor.username || `User ${userId}`}
+            {contributor.username ? (
+              <UsernameText
+                plain
+                user={{ id: userId, username: contributor.username }}
+              />
+            ) : (
+              `User ${userId}`
+            )}
           </span>
           {status ? <span className={pendingLabelClass}>{status}</span> : null}
         </div>

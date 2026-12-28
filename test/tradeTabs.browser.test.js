@@ -75,6 +75,7 @@ async function compile() {
     '~/contexts': contexts,
     '~/theme/hooks/useRoleColor': 'export const useRoleColor = () => ({ color: "#418ceb", colorKey: "logoBlue", themeName: "logoBlue", getColor: () => "#418ceb" });',
     '~/components/AICard': 'export default () => null;',
+    '~/components/Texts/UsernameText': 'export default ({ user, children }) => children || user.username;',
     '~/helpers/analytics': 'export const trackEvent = () => {};'
   };
   const result = await build({

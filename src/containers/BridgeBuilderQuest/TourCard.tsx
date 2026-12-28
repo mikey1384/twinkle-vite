@@ -1,3 +1,5 @@
+import NameList from './NameList';
+import UsernameText from '~/components/Texts/UsernameText';
 import React, { useEffect, useState } from 'react';
 import { css } from '@emotion/css';
 import { useNavigate } from 'react-router-dom';
@@ -217,7 +219,13 @@ export default function TourCard() {
       {shownMe.length > 0 && (
         <div className={smallClass} style={{ marginTop: '1rem' }}>
           Shown around by{' '}
-          {shownMe.map((f) => f.username || f.minecraftName).join(', ')}.
+          <NameList
+            people={shownMe.map((f) => ({
+              userId: f.username ? f.userId : 0,
+              name: f.username || f.minecraftName
+            }))}
+          />
+          .
         </div>
       )}
       {pendingHistory.length > 0 && (
@@ -404,7 +412,14 @@ function FriendRow({ friend, total }: { friend: TourFriend; total: number }) {
       </div>
       <div style={{ minWidth: 0 }}>
         <div className={nameClass}>
-          {friend.username || friend.minecraftName}
+          {friend.userId > 0 && friend.username ? (
+            <UsernameText
+              plain
+              user={{ id: friend.userId, username: friend.username }}
+            />
+          ) : (
+            friend.username || friend.minecraftName
+          )}
         </div>
         <div className={statusClass}>{status}</div>
       </div>

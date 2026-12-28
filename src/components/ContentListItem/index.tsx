@@ -268,6 +268,7 @@ function ContentListItem({
               }
               secretHidden={!!currentContent.secretHidden}
               onClick={onClick}
+              selectable={selectable}
               selected={selected}
               selectedBorder={selectedBorder}
               uploader={uploader}

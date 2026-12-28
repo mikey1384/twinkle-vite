@@ -1,4 +1,5 @@
 import React from 'react';
+import UsernameText from '~/components/Texts/UsernameText';
 import usePendingAction from '~/helpers/hooks/usePendingAction';
 import ErrorBoundary from '~/components/ErrorBoundary';
 import SectionPanel from '~/components/SectionPanel';
@@ -77,7 +78,12 @@ export default function WealthData() {
           <tbody>
             {users.map((user: any) => (
               <tr key={user.username}>
-                <td style={{ fontWeight: 'bold' }}>{user.username}</td>
+                <td style={{ fontWeight: 'bold' }}>
+                  <UsernameText
+                    plain
+                    user={{ id: 0, username: user.username }}
+                  />
+                </td>
                 <td style={{ textAlign: 'right', paddingRight: '2rem' }}>
                   {user.twinkleCoins.toLocaleString()}
                 </td>

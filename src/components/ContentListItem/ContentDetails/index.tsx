@@ -1,4 +1,5 @@
 import React, { useMemo } from 'react';
+import UsernameText from '~/components/Texts/UsernameText';
 import RichText from '~/components/Texts/RichText';
 import { getMarkdownPreviewPlainText } from '~/helpers/markdownPreviewText';
 import VideoDetails from './VideoDetails';
@@ -28,6 +29,7 @@ export default function ContentDetails({
   sparkLevelMin,
   sparkNextLevelAt,
   question,
+  selectable,
   story,
   title = '',
   uploader,
@@ -67,6 +69,7 @@ export default function ContentDetails({
   sparkLevelMin?: number;
   sparkNextLevelAt?: number | null;
   question?: string;
+  selectable?: boolean;
   story?: string;
   title?: string;
   uploader: User;
@@ -88,10 +91,17 @@ export default function ContentDetails({
   buildCardOnClick?: () => void;
   siteUrl?: string;
 }) {
+  // a card in a picker is one big choice, so its name stays plain
+  const uploaderName =
+    selectable || !uploader.username ? (
+      uploader.username
+    ) : (
+      <UsernameText plain user={uploader} />
+    );
   return (
     <>
       {contentType === 'video' && (
-        <VideoDetails title={title} uploader={uploader} />
+        <VideoDetails title={title} uploaderName={uploaderName} />
       )}
       {contentType === 'subject' && (
         <SubjectDetails
@@ -101,7 +111,7 @@ export default function ContentDetails({
           sparkLevelMin={sparkLevelMin}
           sparkNextLevelAt={sparkNextLevelAt}
           title={title}
-          uploader={uploader}
+          uploaderName={uploaderName}
         />
       )}
       {contentType === 'mission' && <MissionDetails title={title} />}
@@ -134,7 +144,7 @@ export default function ContentDetails({
           // a reflection's only thumb is its Picture Day picture
           isPictureDay={!!thumbUrl}
           question={question}
-          uploader={uploader}
+          uploaderName={uploaderName}
         />
       )}
       {contentType === 'build' && (

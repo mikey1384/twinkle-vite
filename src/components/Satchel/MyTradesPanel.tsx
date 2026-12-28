@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import UsernameText from '~/components/Texts/UsernameText';
 import { css } from '@emotion/css';
 import Icon from '~/components/Icon';
 import Loading from '~/components/Loading';
@@ -606,7 +607,14 @@ export default function MyTradesPanel({
                           {addCommasToNumber(trade.unitPriceCoins)} Coins each
                         </span>
                         <span className="meta-part">
-                          {isBuy ? 'from' : 'to'} {trade.counterpartyUsername}
+                          {isBuy ? 'from' : 'to'}{' '}
+                          <UsernameText
+                            plain
+                            user={{
+                              id: trade.counterpartyUserId,
+                              username: trade.counterpartyUsername
+                            }}
+                          />
                         </span>
                       </div>
                     </div>

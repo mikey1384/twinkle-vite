@@ -1,4 +1,5 @@
 import React, { useMemo } from 'react';
+import UsernameText from '~/components/Texts/UsernameText';
 import { css } from '@emotion/css';
 import { useNavigate } from 'react-router-dom';
 import Button from '~/components/Button';
@@ -136,6 +137,8 @@ export default function DirectoryCard({
 }) {
   const navigate = useNavigate();
   const done = crew.status === 'completed';
+  const founderId =
+    crew.members.find((member) => member.isFounder)?.userId || 0;
   return (
     <article
       onClick={() => navigate(crewPath(crew.crewId))}
@@ -189,7 +192,11 @@ export default function DirectoryCard({
               color: ${Color.darkGray()};
             `}
           >
-            <Icon icon="crown" style={{ color: Color.gold() }} /> {crew.founderUsername}
+            <Icon icon="crown" style={{ color: Color.gold() }} />{' '}
+            <UsernameText
+              plain
+              user={{ id: founderId, username: crew.founderUsername }}
+            />
           </div>
         </div>
         <BranchChips names={crew.branchNames} />

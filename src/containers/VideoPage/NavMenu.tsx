@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import UsernameText from '~/components/Texts/UsernameText';
 import Link from '~/components/Link';
 import { Color, tabletMaxWidth, borderRadius } from '~/constants/css';
 import { queryStringForArray } from '~/helpers/stringHelpers';
@@ -564,7 +565,11 @@ export default function NavMenu({
               marginTop: '1rem'
             }}
           >
-            {uploadedByLabel} {video.username}
+            {uploadedByLabel}{' '}
+            <UsernameText
+              plain
+              user={{ id: video.uploader, username: video.username }}
+            />
           </small>
         </div>
       </div>

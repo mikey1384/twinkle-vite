@@ -1,4 +1,5 @@
 import React from 'react';
+import UsernameText from '~/components/Texts/UsernameText';
 import Icon from '~/components/Icon';
 import ProfilePic from '~/components/ProfilePic';
 import ErrorBoundary from '~/components/ErrorBoundary';
@@ -338,7 +339,9 @@ export default function BroughtFriends({ profile }: { profile: any }) {
                         white-space: nowrap;
                       `}
                     >
-                      {person.username}
+                      <UsernameText user={{ id: person.userId, username: person.username }}>
+                        {person.username}
+                      </UsernameText>
                     </span>
                     <span
                       className={css`

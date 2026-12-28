@@ -27,6 +27,7 @@ test(
       }};
       export const useKeyContext=fn=>fn(state); export const useAppContext=fn=>fn(state);`,
       '~/components/Button': `import React from 'react';export default function Button({children,loading,disabled,onClick}){return <button disabled={disabled||loading} onClick={onClick}>{children}</button>}`,
+      '~/components/Texts/UsernameText': 'export default ({ user, children }) => children || user.username;',
       '~/components/Icon': `export default function Icon(){return null}`,
       '~/components/InvalidPage': `import React from 'react';export default function InvalidPage(){return <p>Unauthorized</p>}`
     };

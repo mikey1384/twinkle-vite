@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import UsernameText from '~/components/Texts/UsernameText';
 import { Link } from 'react-router-dom';
 import { css } from '@emotion/css';
 import Button from '~/components/Button';
@@ -275,7 +276,11 @@ export default function NotableUsers() {
                     </Link>
                   </td>
                   <td style={{ fontWeight: 'bold' }}>
-                    <Link to={`/users/${row.username}`}>{row.username}</Link>
+                    <UsernameText
+                      user={{ id: row.userId, username: row.username }}
+                    >
+                      <Link to={`/users/${row.username}`}>{row.username}</Link>
+                    </UsernameText>
                   </td>
                   <Cell value={row.sourceUsername} />
                   <Cell value={row.sourceSchoolLevel} />

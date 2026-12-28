@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import UsernameText from '~/components/Texts/UsernameText';
 import { css, cx } from '@emotion/css';
 import Icon from '~/components/Icon';
 import ProfilePic from '~/components/ProfilePic';
@@ -158,7 +159,16 @@ export default function Records({ exam }: { exam: ArenaExamSummary }) {
                   )}
                 </span>
                 <span className={nameCls}>
-                  {row.user ? row.user.username || 'Hunter' : 'Hidden hunter'}
+                  {row.user?.username ? (
+                    <UsernameText
+                      plain
+                      user={{ id: row.user.id, username: row.user.username }}
+                    />
+                  ) : row.user ? (
+                    'Hunter'
+                  ) : (
+                    'Hidden hunter'
+                  )}
                   {row.me && ' (you)'}
                 </span>
                 <span className={pointsCls}>

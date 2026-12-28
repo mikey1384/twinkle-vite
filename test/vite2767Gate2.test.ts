@@ -12,8 +12,13 @@ import * as chatPins from '../src/helpers/chatPins';
 import * as authTokenIdentity from '../src/helpers/authTokenIdentity';
 import * as wordBattleRankings from '../src/helpers/wordBattleRankings';
 import * as payout from '../src/helpers/lumineCampaignPayout';
-import ShareAnalyticsView from '../src/containers/Home/Store/KarmaStatus/ShareAnalyticsView';
 import type { ShareAnalyticsReport } from '../src/containers/Home/Store/KarmaStatus/shareAnalytics';
+import usernameText from './helpers/usernameText.cjs';
+
+usernameText.stubUsernameText();
+const { default: ShareAnalyticsView } = await import(
+  '../src/containers/Home/Store/KarmaStatus/ShareAnalyticsView'
+);
 
 const require = createRequire(import.meta.url);
 const { compile, driver, nodes, deferred, settle } = require('./helpers/chatDialogHarness.cjs');

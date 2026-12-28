@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import UsernameText from '~/components/Texts/UsernameText';
 import { Link } from 'react-router-dom';
 import { css } from '@emotion/css';
 import ErrorBoundary from '~/components/ErrorBoundary';
@@ -186,7 +187,9 @@ function Section({
                     white-space: nowrap;
                   `}
                 >
-                  {row.username}
+                  <UsernameText user={{ id: row.id, username: row.username }}>
+                    {row.username}
+                  </UsernameText>
                 </b>
                 {row.realName && (
                   <span

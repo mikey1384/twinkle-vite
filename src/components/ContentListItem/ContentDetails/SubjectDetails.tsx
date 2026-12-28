@@ -1,5 +1,4 @@
 import React from 'react';
-import { User } from '~/types';
 import SubjectPrestigeBadge from '~/components/SubjectPrestigeBadge';
 
 export default function SubjectDetails({
@@ -9,7 +8,7 @@ export default function SubjectDetails({
   sparkLevelMin,
   sparkNextLevelAt,
   title,
-  uploader
+  uploaderName
 }: {
   prestigeLevel?: number;
   prestigeQualifiedCommenters?: number;
@@ -17,7 +16,7 @@ export default function SubjectDetails({
   sparkLevelMin?: number;
   sparkNextLevelAt?: number | null;
   title: string;
-  uploader: User;
+  uploaderName: React.ReactNode;
 }) {
   return (
     <div className="title">
@@ -33,9 +32,9 @@ export default function SubjectDetails({
         </span>
       ) : null}
       <p>{title}</p>
-      {uploader.username && (
+      {uploaderName && (
         <small className="subject-author">
-          Posted by {uploader.username}
+          Posted by {uploaderName}
         </small>
       )}
     </div>

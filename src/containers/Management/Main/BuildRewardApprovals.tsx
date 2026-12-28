@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import UsernameText from '~/components/Texts/UsernameText';
 import usePendingAction from '~/helpers/hooks/usePendingAction';
 import { releaseScrollAnchorTopPin } from '~/helpers/scrollAnchorRestorationCoordinator';
 import { useLocation, useNavigate } from 'react-router-dom';
@@ -318,6 +319,17 @@ export default function BuildRewardApprovals() {
             <tbody>
               {shownItems.map((item) => {
                 const isSelected = selectedRef === item.ref;
+                const requester = item.requesterUsername ? (
+                  <UsernameText
+                    plain
+                    user={{
+                      id: item.requesterId,
+                      username: item.requesterUsername
+                    }}
+                  />
+                ) : (
+                  `User ${item.requesterId}`
+                );
                 return (
                   <tr
                     key={item.ref}
@@ -338,13 +350,13 @@ export default function BuildRewardApprovals() {
                       </span>
                       <span className={appMetaClass}>
                         <span className={phoneOnlyClass}>
-                          {item.requesterUsername || `User ${item.requesterId}`}{' '}
+                          {requester}{' '}
                           ·{' '}
                         </span>
                         #{item.id} · {item.summary}
                       </span>
                     </td>
-                    <td>{item.requesterUsername || `User ${item.requesterId}`}</td>
+                    <td>{requester}</td>
                     <td>
                       <span
                         className={css`
