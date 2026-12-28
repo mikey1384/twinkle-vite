@@ -92,6 +92,7 @@ async function attachRemoteStream(stream: MediaStream): Promise<boolean> {
 async function retryRemoteAudioPlay(): Promise<boolean> {
   const audio = remoteAudioElement;
   if (!audio) return true;
+  audio.muted = false;
   try {
     await audio.play();
     return true;
@@ -142,6 +143,10 @@ export const peerVoiceCall = createPeerVoiceCallController({
   attachRemoteStream,
   retryRemoteAudioPlay,
   clearRemoteStream,
+  isRemoteAudioPlaying: () =>
+    remoteAudioElement?.srcObject
+      ? !remoteAudioElement.paused && !remoteAudioElement.muted
+      : null,
   primeAudioPlayback,
   subscribeBlockList,
   isUserBlocked: (userId) => getBlockListSnapshot().blockedIds.has(userId),

@@ -12,6 +12,13 @@ export const PEER_VOICE_MAX_ICE_RESTARTS = 2;
 export const PEER_VOICE_HANDSHAKE_TIMEOUT_MS = 15_000;
 export const PEER_VOICE_ERROR_TTL_MS = 4_500;
 export const PEER_VOICE_AUDIO_DUCK_GAIN = 0.25;
+export const PEER_VOICE_SOUND_CHECK_MS = 1_000;
+export const PEER_VOICE_QUIET_AFTER_MS = 15_000;
+// Opus DTX still sends a packet every 400 ms while a member is quiet or muted,
+// so this long without one means the other side is sending no sound at all.
+export const PEER_VOICE_NO_SOUND_AFTER_MS = 4_000;
+export const PEER_VOICE_HEALTH_REPORT_MS = 30_000;
+export const PEER_VOICE_FIRST_HEALTH_REPORT_MS = 5_000;
 const MAX_PENDING_REMOTE_CANDIDATES = 64;
 
 const VOICE_OPUS_FMTP_TARGETS: ReadonlyArray<readonly [string, string]> = [
@@ -136,6 +143,36 @@ export interface PeerVoiceIncoming {
   context?: PeerVoiceContext;
 }
 
+export type PeerVoiceMicState =
+  | 'off'
+  | 'asking'
+  | 'on'
+  | 'blocked'
+  | 'missing'
+  | 'failed'
+  | 'ended';
+
+// What this side of a call can say about its own sound: states and counts
+// only, never sound or an address. The server keeps it with the call's record.
+export interface PeerVoiceHealth {
+  mic: PeerVoiceMicState;
+  micSilencedByDevice: boolean;
+  muted: boolean;
+  playing: boolean | null;
+  packetsSent: number;
+  packetsReceived: number;
+  // null: this browser does not say how loud the sound is.
+  heardVoice: boolean | null;
+  sentVoice: boolean | null;
+  // Longest stretch with nothing arriving, and time spent not playing it.
+  longestSilenceMs: number;
+  notPlayingMs: number;
+  micEnded: boolean;
+  connectMs: number | null;
+  // How long the call had been connected when this was counted.
+  connectedMs: number;
+}
+
 export interface PeerVoiceSnapshot {
   status: PeerVoiceStatus;
   callId: string | null;
@@ -149,6 +186,13 @@ export interface PeerVoiceSnapshot {
   expiresAt: number | null;
   needsMicGesture: boolean;
   needsAudioGesture: boolean;
+  mic: PeerVoiceMicState;
+  // Connected, but nothing has arrived from the other side for a while.
+  peerSilent: boolean;
+  // Sound arrives, but there has been no voice in it since the call began.
+  peerQuiet: boolean;
+  // The device itself has silenced this side's microphone.
+  micSilenced: boolean;
 }
 
 export interface PeerVoiceIceServersResponse {
@@ -171,6 +215,8 @@ export interface PeerVoiceRtpSenderLike {
 
 export interface PeerVoiceRtpTransceiverLike {
   sender?: PeerVoiceRtpSenderLike | null;
+  receiver?: { track?: { kind?: string } | null } | null;
+  direction?: string;
 }
 
 export interface PeerVoicePeerConnectionLike {
@@ -186,6 +232,8 @@ export interface PeerVoicePeerConnectionLike {
     trackOrKind: string | MediaStreamTrack,
     init?: RTCRtpTransceiverInit
   ): PeerVoiceRtpTransceiverLike;
+  getTransceivers?(): PeerVoiceRtpTransceiverLike[];
+  getStats?(): Promise<{ forEach(fn: (report: any) => void): void }>;
   createOffer(options?: RTCOfferOptions): Promise<RTCSessionDescriptionInit>;
   createAnswer(): Promise<RTCSessionDescriptionInit>;
   setLocalDescription(desc: RTCSessionDescriptionInit): Promise<void>;
@@ -203,6 +251,7 @@ export interface PeerVoiceControllerDeps {
   attachRemoteStream: (stream: MediaStream) => Promise<boolean>;
   retryRemoteAudioPlay?: () => Promise<boolean>;
   clearRemoteStream: () => void;
+  isRemoteAudioPlaying?: () => boolean | null;
   primeAudioPlayback?: () => void;
   subscribeBlockList: (listener: () => void) => () => void;
   isUserBlocked: (userId: number) => boolean;
@@ -213,6 +262,9 @@ export interface PeerVoiceControllerDeps {
   maxIceRestarts?: number;
   handshakeTimeoutMs?: number;
   errorTtlMs?: number;
+  soundCheckMs?: number;
+  noSoundAfterMs?: number;
+  quietAfterMs?: number;
 }
 
 export interface RequestPeerVoiceCallInput {
@@ -240,7 +292,11 @@ const INITIAL_SNAPSHOT: PeerVoiceSnapshot = {
   error: null,
   expiresAt: null,
   needsMicGesture: false,
-  needsAudioGesture: false
+  needsAudioGesture: false,
+  mic: 'off',
+  peerSilent: false,
+  peerQuiet: false,
+  micSilenced: false
 };
 
 function normalizeUserId(value: unknown): number {
@@ -339,8 +395,95 @@ function isGestureOrPermissionError(error: any): boolean {
   );
 }
 
+// One button turns on whatever is still off.
+export function getPeerVoiceGestureLabel(snapshot: PeerVoiceSnapshot): string {
+  if (snapshot.needsMicGesture && snapshot.needsAudioGesture)
+    return 'Turn on sound';
+  return snapshot.needsMicGesture ? 'Start mic' : 'Hear audio';
+}
+
+function describeMicAlert(
+  snapshot: PeerVoiceSnapshot,
+  peerName: string
+): string | null {
+  if (snapshot.mic === 'blocked') {
+    return `${peerName} can't hear you. Your microphone is blocked: allow it in your browser's settings for this site, then tap ${getPeerVoiceGestureLabel(snapshot)}.`;
+  }
+  if (snapshot.mic === 'missing') {
+    return `${peerName} can't hear you. No microphone was found on this device.`;
+  }
+  if (snapshot.mic === 'asking') {
+    return `${peerName} can't hear you yet. Allow the microphone when your browser asks.`;
+  }
+  if (snapshot.needsMicGesture) {
+    return `${peerName} can't hear you yet. Tap ${getPeerVoiceGestureLabel(snapshot)}.`;
+  }
+  if (snapshot.micSilenced) {
+    return `${peerName} can't hear you. Your device has silenced the microphone.`;
+  }
+  return null;
+}
+
+// What to tell a member whose connected call has a silent side, or null.
+export function describePeerVoiceSoundAlert(
+  snapshot: PeerVoiceSnapshot,
+  peerName: string
+): string | null {
+  if (snapshot.status !== 'active' && snapshot.status !== 'connecting')
+    return null;
+  const micAlert = describeMicAlert(snapshot, peerName);
+  if (snapshot.status === 'connecting') return micAlert;
+  if (snapshot.needsAudioGesture) {
+    const label = getPeerVoiceGestureLabel(snapshot);
+    return micAlert
+      ? `Your sound is off. Tap ${label} to hear ${peerName}. ${micAlert}`
+      : `Your sound is off. Tap ${label} to hear ${peerName}.`;
+  }
+  if (micAlert) return micAlert;
+  if (snapshot.peerSilent) {
+    return `No sound is coming from ${peerName}. Their microphone may be off.`;
+  }
+  if (snapshot.peerQuiet) {
+    return `You're connected, but ${peerName} hasn't made a sound yet. They may be muted.`;
+  }
+  return null;
+}
+
+const HEARD_LEVEL = 0.003;
+const NO_SOUND_YET = {
+  packetsSent: 0,
+  packetsReceived: 0,
+  heardVoice: null as boolean | null,
+  sentVoice: null as boolean | null,
+  longestSilenceMs: 0,
+  notPlayingMs: 0,
+  micEnded: false,
+  connectMs: null as number | null,
+  connectedMs: 0
+};
+
+function addLevel(before: boolean | null, level: unknown): boolean | null {
+  if (typeof level !== 'number') return before;
+  return before === true || level > HEARD_LEVEL;
+}
+
+function micStateForError(error: any): PeerVoiceMicState {
+  const name = String(error?.name || '');
+  if (name === 'NotAllowedError' || name === 'SecurityError') return 'blocked';
+  if (name === 'NotFoundError' || name === 'OverconstrainedError')
+    return 'missing';
+  return 'failed';
+}
+
 export function createPeerVoiceCallController(deps: PeerVoiceControllerDeps) {
   const nowFn = deps.now ?? Date.now;
+  const quietAfterMs = deps.quietAfterMs ?? PEER_VOICE_QUIET_AFTER_MS;
+  const noSoundAfterMs = deps.noSoundAfterMs ?? PEER_VOICE_NO_SOUND_AFTER_MS;
+  let soundTotals = { ...NO_SOUND_YET };
+  let pausedChecks = 0;
+  let retryingPlayback = false;
+  let soundCheckTimer: ReturnType<typeof setInterval> | null = null;
+  let lastHealthReportAt = 0;
   const disconnectGraceMs =
     deps.disconnectGraceMs ?? PEER_VOICE_DISCONNECT_GRACE_MS;
   const iceRestartDebounceMs =
@@ -479,6 +622,7 @@ export function createPeerVoiceCallController(deps: PeerVoiceControllerDeps) {
 
   function teardownLocalMediaAndConnection() {
     clearCallTimers();
+    stopSoundCheck();
     const oldPc = pc;
     pc = null;
     audioSender = null;
@@ -515,6 +659,8 @@ export function createPeerVoiceCallController(deps: PeerVoiceControllerDeps) {
     callEpoch += 1;
     role = null;
     teardownLocalMediaAndConnection();
+    // The next call can report before its connection exists.
+    soundTotals = { ...NO_SOUND_YET };
     clearErrorTimer();
     snapshot = {
       ...INITIAL_SNAPSHOT,
@@ -551,16 +697,34 @@ export function createPeerVoiceCallController(deps: PeerVoiceControllerDeps) {
     }, delayMs);
   }
 
+  function watchLocalTrack(stream: MediaStream, epoch: number) {
+    const track = stream.getAudioTracks?.()[0] ?? stream.getTracks?.()[0];
+    if (typeof track?.addEventListener !== 'function') return;
+    // The device or browser took the microphone away mid-call (unplugged
+    // headset, permission withdrawn): offer it again instead of going silent.
+    track.addEventListener('ended', () => {
+      if (disposed || epoch !== callEpoch || localStream !== stream) return;
+      localStream = null;
+      soundTotals.micEnded = true;
+      updateSnapshot({ mic: 'ended', needsMicGesture: true });
+      reportHealth();
+    });
+  }
+
   async function acquireLocalMicrophone(epoch: number): Promise<boolean> {
     if (localStream) {
       setStreamMuted(localStream, snapshot.muted);
       if (pc) {
         await attachLocalTrackToPeerConnection(pc, localStream);
+        if (disposed || epoch !== callEpoch) return false;
       }
+      if (localStream) updateSnapshot({ needsMicGesture: false, mic: 'on' });
       return true;
     }
+    updateSnapshot({ mic: 'asking' });
+    let stream: MediaStream | null = null;
     try {
-      const stream = await deps.getUserMedia();
+      stream = await deps.getUserMedia();
       if (disposed || epoch !== callEpoch) {
         stopMediaStream(stream);
         return false;
@@ -582,20 +746,28 @@ export function createPeerVoiceCallController(deps: PeerVoiceControllerDeps) {
           return false;
         }
       }
-      if (snapshot.needsMicGesture) {
-        updateSnapshot({ needsMicGesture: false });
-      }
+      watchLocalTrack(stream, epoch);
+      updateSnapshot({ needsMicGesture: false, mic: 'on' });
+      reportHealth();
       return true;
     } catch (error) {
       if (disposed || epoch !== callEpoch) return false;
+      // Two requests can be open at once (a double tap). When another one
+      // already brought the microphone, refusing this one changes nothing.
+      if (!stream && localStream) return true;
       if (isGestureOrPermissionError(error)) {
-        updateSnapshot({ needsMicGesture: true });
+        updateSnapshot({
+          needsMicGesture: true,
+          mic: micStateForError(error)
+        });
       } else {
         updateSnapshot({
           needsMicGesture: true,
+          mic: micStateForError(error),
           error: 'Could not start microphone.'
         });
       }
+      reportHealth();
       return false;
     }
   }
@@ -624,12 +796,187 @@ export function createPeerVoiceCallController(deps: PeerVoiceControllerDeps) {
         return;
       }
     }
-    if (!audioSender && typeof targetPc.addTransceiver === 'function') {
+    // The callee answers on the audio line the offer brings. A line it adds
+    // before the offer arrives is never matched to it, so a microphone turned
+    // on later would send its sound nowhere (see adoptOfferedAudioLine).
+    if (
+      role === 'caller' &&
+      !audioSender &&
+      typeof targetPc.addTransceiver === 'function'
+    ) {
       const transceiver = targetPc.addTransceiver('audio', {
         direction: 'sendrecv'
       });
       audioSender = transceiver?.sender ?? null;
     }
+  }
+
+  async function adoptOfferedAudioLine(targetPc: PeerVoicePeerConnectionLike) {
+    if (audioSender) return;
+    const line = targetPc
+      .getTransceivers?.()
+      .find((item) => item.receiver?.track?.kind === 'audio' && item.sender);
+    if (!line?.sender) return;
+    line.direction = 'sendrecv';
+    audioSender = line.sender;
+    if (localStream) await attachLocalTrackToPeerConnection(targetPc, localStream);
+  }
+
+  function stopSoundCheck() {
+    if (soundCheckTimer !== null) clearInterval(soundCheckTimer);
+    soundCheckTimer = null;
+  }
+
+  function reportHealth() {
+    const callId = snapshot.callId;
+    if (
+      !callId ||
+      (snapshot.status !== 'connecting' && snapshot.status !== 'active') ||
+      isSocketOffline()
+    ) {
+      return;
+    }
+    const track = localStream?.getAudioTracks?.()[0];
+    const health: PeerVoiceHealth = {
+      mic: snapshot.mic,
+      micSilencedByDevice: Boolean(track?.muted),
+      muted: snapshot.muted,
+      playing: deps.isRemoteAudioPlaying?.() ?? null,
+      ...soundTotals
+    };
+    lastHealthReportAt = nowFn();
+    try {
+      deps.socket.emit('peer_voice_health', { callId, health });
+    } catch {
+      // a record of the call must never disturb the call
+    }
+  }
+
+  function startSoundCheck(
+    targetPc: PeerVoicePeerConnectionLike,
+    epoch: number
+  ) {
+    if (soundCheckTimer !== null || typeof targetPc.getStats !== 'function')
+      return;
+    const connectedAt = nowFn();
+    const checkMs = deps.soundCheckMs ?? PEER_VOICE_SOUND_CHECK_MS;
+    let lastSoundAt = connectedAt;
+    let lastCheckAt = connectedAt;
+    let quietSince: number | null = null;
+    let micSilencedChecks = 0;
+    let checking = false;
+    soundCheckTimer = setInterval(() => {
+      if (checking) return;
+      if (disposed || epoch !== callEpoch || pc !== targetPc) {
+        stopSoundCheck();
+        return;
+      }
+      checking = true;
+      void targetPc.getStats!()
+        .then((stats) => {
+          if (disposed || epoch !== callEpoch || pc !== targetPc) return;
+          const before = soundTotals.packetsReceived;
+          stats.forEach((report) => {
+            if (report?.kind && report.kind !== 'audio') return;
+            if (report?.type === 'inbound-rtp') {
+              soundTotals.packetsReceived = Number(report.packetsReceived) || 0;
+              soundTotals.heardVoice = addLevel(
+                soundTotals.heardVoice,
+                report.audioLevel
+              );
+            } else if (report?.type === 'outbound-rtp') {
+              soundTotals.packetsSent = Number(report.packetsSent) || 0;
+            } else if (report?.type === 'media-source') {
+              soundTotals.sentVoice = addLevel(
+                soundTotals.sentVoice,
+                report.audioLevel
+              );
+            }
+          });
+          const now = nowFn();
+          // Timers stop while a laptop sleeps: that time was not silence.
+          const slept = now - lastCheckAt > checkMs * 5;
+          const sinceLastCheck = slept ? 0 : now - lastCheckAt;
+          lastCheckAt = now;
+          const beforeMs = soundTotals.connectedMs;
+          soundTotals.connectedMs = Math.max(0, now - connectedAt);
+          const firstReportDue =
+            beforeMs < PEER_VOICE_FIRST_HEALTH_REPORT_MS &&
+            soundTotals.connectedMs >= PEER_VOICE_FIRST_HEALTH_REPORT_MS;
+          // A dropped link has its own "Reconnecting" words.
+          const linked =
+            !snapshot.peerReconnecting &&
+            (targetPc.iceConnectionState === 'connected' ||
+              targetPc.iceConnectionState === 'completed');
+          const arrived = soundTotals.packetsReceived > before;
+          if (arrived || !linked || slept) lastSoundAt = now;
+          soundTotals.longestSilenceMs = Math.max(
+            soundTotals.longestSilenceMs,
+            now - lastSoundAt
+          );
+          const peerSilent = now - lastSoundAt >= noSoundAfterMs;
+          if (arrived && quietSince === null) quietSince = now;
+          if (slept && quietSince !== null) quietSince = now;
+          const peerQuiet =
+            soundTotals.heardVoice === false &&
+            quietSince !== null &&
+            now - quietSince >= quietAfterMs;
+          // Two checks in a row: a device can silence a mic for an instant.
+          micSilencedChecks = localStream?.getAudioTracks?.()[0]?.muted
+            ? micSilencedChecks + 1
+            : 0;
+          const micSilenced = micSilencedChecks >= 2;
+          keepRemoteAudioPlaying(epoch, sinceLastCheck);
+          if (
+            peerSilent !== snapshot.peerSilent ||
+            peerQuiet !== snapshot.peerQuiet ||
+            micSilenced !== snapshot.micSilenced
+          ) {
+            updateSnapshot({ peerSilent, peerQuiet, micSilenced });
+            reportHealth();
+          } else if (
+            firstReportDue ||
+            now - lastHealthReportAt >= PEER_VOICE_HEALTH_REPORT_MS
+          ) {
+            reportHealth();
+          }
+        })
+        .catch(() => {})
+        .finally(() => {
+          checking = false;
+        });
+    }, checkMs);
+  }
+
+  // A phone call or a change of speaker can pause the sound mid-call while it
+  // keeps arriving. Start it again, and offer a button if the browser refuses.
+  function keepRemoteAudioPlaying(epoch: number, sinceLastCheck: number) {
+    const playing = deps.isRemoteAudioPlaying?.() ?? null;
+    if (playing === null) return;
+    if (playing) {
+      const wasStopped = pausedChecks > 0;
+      pausedChecks = 0;
+      if (snapshot.needsAudioGesture) updateSnapshot({ needsAudioGesture: false });
+      if (wasStopped) reportHealth();
+      return;
+    }
+    pausedChecks += 1;
+    soundTotals.notPlayingMs += sinceLastCheck;
+    if (pausedChecks === 1) reportHealth();
+    if (pausedChecks >= 2 && !snapshot.needsAudioGesture)
+      updateSnapshot({ needsAudioGesture: true });
+    if (retryingPlayback || !deps.retryRemoteAudioPlay) return;
+    retryingPlayback = true;
+    void Promise.resolve(deps.retryRemoteAudioPlay())
+      .then((started) => {
+        if (disposed || epoch !== callEpoch || !started) return;
+        if (snapshot.needsAudioGesture)
+          updateSnapshot({ needsAudioGesture: false });
+      })
+      .catch(() => {})
+      .finally(() => {
+        retryingPlayback = false;
+      });
   }
 
   async function flushPendingRemoteCandidates(
@@ -963,6 +1310,8 @@ export function createPeerVoiceCallController(deps: PeerVoiceControllerDeps) {
       });
       if (disposed || epoch !== callEpoch || pc !== targetPc) return;
       remoteDescriptionSet = true;
+      await adoptOfferedAudioLine(targetPc);
+      if (disposed || epoch !== callEpoch || pc !== targetPc) return;
       await flushPendingRemoteCandidates(targetPc, epoch);
       if (disposed || epoch !== callEpoch || pc !== targetPc) return;
       const answer = await targetPc.createAnswer();
@@ -1042,6 +1391,7 @@ export function createPeerVoiceCallController(deps: PeerVoiceControllerDeps) {
     reason: string,
     errorMessage: string | null = null
   ) {
+    reportHealth();
     if (deps.socket.connected !== false) {
       try {
         deps.socket.emit('peer_voice_signal', {
@@ -1061,6 +1411,10 @@ export function createPeerVoiceCallController(deps: PeerVoiceControllerDeps) {
     isCaller: boolean,
     epoch: number
   ) {
+    soundTotals = { ...NO_SOUND_YET };
+    pausedChecks = 0;
+    retryingPlayback = false;
+    const setupStartedAt = nowFn();
     let rawIce: PeerVoiceIceServersResponse;
     try {
       rawIce = await deps.fetchIceServers();
@@ -1260,6 +1614,11 @@ export function createPeerVoiceCallController(deps: PeerVoiceControllerDeps) {
         if (snapshot.status === 'connecting' || snapshot.peerReconnecting) {
           updateSnapshot({ status: 'active', peerReconnecting: false });
         }
+        if (soundTotals.connectMs === null) {
+          soundTotals.connectMs = Math.max(0, nowFn() - setupStartedAt);
+          reportHealth();
+        }
+        startSoundCheck(nextPc, epoch);
       }
     };
 
@@ -1883,15 +2242,9 @@ export function createPeerVoiceCallController(deps: PeerVoiceControllerDeps) {
     }
     updateSnapshot({ peer: updatedPeer });
 
-    await micPromise;
-    if (disposed || epoch !== callEpoch || snapshot.callId !== callId) {
-      return false;
-    }
-    if (updatedPeer && deps.isUserBlocked(updatedPeer.userId)) {
-      sendByeAndReset(callId, 'blocked', null);
-      return false;
-    }
-
+    // Connect while the browser is still asking for the microphone: waiting for
+    // that answer let the caller give up. The microphone joins when it starts.
+    void micPromise;
     void setupPeerConnection(callId, false, epoch);
     return true;
   }
@@ -1980,24 +2333,27 @@ export function createPeerVoiceCallController(deps: PeerVoiceControllerDeps) {
       // ignore
     }
 
-    if (!localStream || snapshot.needsMicGesture) {
-      const gotMic = await acquireLocalMicrophone(epoch);
+    // Both start inside the tap itself: iPhones refuse sound that is started
+    // after waiting for the microphone.
+    const playback =
+      snapshot.needsAudioGesture && deps.retryRemoteAudioPlay
+        ? deps.retryRemoteAudioPlay().catch(() => false)
+        : null;
+    const microphone =
+      !localStream || snapshot.needsMicGesture
+        ? acquireLocalMicrophone(epoch)
+        : null;
+
+    if (playback) {
+      const playing = await playback;
+      if (disposed || epoch !== callEpoch) return false;
+      if (playing) updateSnapshot({ needsAudioGesture: false });
+      ok = playing;
+    }
+    if (microphone) {
+      const gotMic = await microphone;
       if (disposed || epoch !== callEpoch) return false;
       ok = ok && gotMic;
-    }
-
-    if (snapshot.needsAudioGesture && deps.retryRemoteAudioPlay) {
-      try {
-        const playing = await deps.retryRemoteAudioPlay();
-        if (disposed || epoch !== callEpoch) return false;
-        if (playing) {
-          updateSnapshot({ needsAudioGesture: false });
-        } else {
-          ok = false;
-        }
-      } catch {
-        ok = false;
-      }
     }
 
     return ok;
