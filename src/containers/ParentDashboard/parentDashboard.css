@@ -3184,6 +3184,47 @@ select.pd-signin-input {
   min-width: 0;
 }
 
+.pd-child-signin {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: start;
+  gap: 8px;
+  margin-top: 12px;
+  padding: 16px;
+  border: 2px solid var(--pd-blue);
+  border-radius: 13px;
+  background-color: #ffffff;
+  color: var(--pd-ink);
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+.pd-child-signin > b {
+  font-size: 18px;
+}
+
+.pd-child-signin p,
+.pd-addchild .pd-child-signin .pd-card-note {
+  margin: 0;
+}
+
+.pd-child-signin-name {
+  user-select: text;
+}
+
+.pd-addchild h3 {
+  font-size: 18px;
+}
+
+.pd-addchild h2 ~ p {
+  margin: 12px 0 0;
+  word-break: keep-all;
+}
+
+.pd-addchild h2 ~ .pd-btn {
+  margin-top: 18px;
+}
+
 .pd-child-hagwon > p {
   margin: 4px 0 0;
 }

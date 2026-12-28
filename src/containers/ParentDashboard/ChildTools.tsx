@@ -5,6 +5,7 @@ import ChildAccounts from './ChildAccounts';
 import ChildHagwon from './ChildHagwon';
 import ChildLimits from './ChildLimits';
 import ChildSettings from './ChildSettings';
+import ChildSignIn from './ChildSignIn';
 import type { ParentCopy, ParentLang } from './copy';
 import { LIMIT_COPY } from './limitCopy';
 import OpenTwinkle from './OpenTwinkle';
@@ -25,6 +26,7 @@ export default function ChildTools({
   kept,
   cardError,
   onKeep,
+  onLogInAsChild,
   children
 }: {
   t: ParentCopy;
@@ -34,6 +36,7 @@ export default function ChildTools({
   // why the card check they came back from didn't pass
   cardError: string;
   onKeep: (kept: KeptForChild) => void;
+  onLogInAsChild?: (username: string) => void;
   // the button that ends the connection, last in the row
   children: React.ReactNode;
 }) {
@@ -50,10 +53,13 @@ export default function ChildTools({
   return (
     <>
       {link.hasOtherParent ? <span>{t.inviteOther}</span> : null}
+      {link.used === false && link.child ? (
+        <ChildSignIn lang={lang} username={link.child.username} learner={link.needsCard} onLogIn={onLogInAsChild} />
+      ) : null}
       {(link.needsCard || link.cardAsked) && link.child ? (
         <OpenTwinkle asked={Boolean(link.cardAsked)} lang={lang} childUserId={link.child.userId} cardError={cardError} />
       ) : null}
-      {link.state === 'active' ? <ChildHagwon lang={lang} linkId={link.id} /> : null}
+      {link.state === 'active' ? <ChildHagwon lang={lang} learner={link.needsCard} linkId={link.id} /> : null}
       {link.state === 'active' ? <ChildAccounts lang={lang} linkId={link.id} /> : null}
       <span className="pd-stop-row">
         {link.state === 'active' ? (

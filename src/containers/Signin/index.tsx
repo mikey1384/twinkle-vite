@@ -10,7 +10,7 @@ import {
   hasRejectedAuthSessionMarker,
   readAuthToken
 } from '~/helpers/userDataHelpers';
-import { takeOpenToSignup } from '~/helpers/signupPasses';
+import { takeChildToLogIn, takeOpenToSignup } from '~/helpers/signupPasses';
 import { detectSavedParentLang } from '~/containers/ParentDashboard/parentLang';
 import { SignupVoiceProvider, joinName } from './signupVoice';
 
@@ -28,12 +28,15 @@ export default function Signin({ onHide }: { onHide: () => void }) {
   const onLogout = useAppContext((v) => v.user.actions.onLogout);
   const requiresCredentialReentry =
     sessionInterruption?.code === 'session_token_invalid';
-  const [username, setUsername] = useState('');
+  const [childUsername] = useState(takeChildToLogIn);
+  const [username, setUsername] = useState(childUsername);
   // an invite was just earned or followed, or the parent page sent them
   const [startAs] = useState(takeOpenToSignup);
   const [signUpTitle, setSignUpTitle] = useState(TITLES.signUp);
   const [currentPage, setCurrentPage] = useState(() =>
-    requiresCredentialReentry || startAs === 'parentLogin'
+    requiresCredentialReentry ||
+    startAs === 'parentLogin' ||
+    startAs === 'childLogin'
       ? 'login'
       : startAs
         ? 'signUp'
@@ -41,7 +44,9 @@ export default function Signin({ onHide }: { onHide: () => void }) {
   );
   // parents who came from their own page, or from sign-up in Korean
   const [loginLang, setLoginLang] = useState(() =>
-    startAs === 'parentLogin' ? detectSavedParentLang() : 'en'
+    startAs === 'parentLogin' || startAs === 'childLogin'
+      ? detectSavedParentLang()
+      : 'en'
   );
   // as Google gave it: parents and staff write their name in any alphabet
   const [googleName, setGoogleName] = useState('');
@@ -93,7 +98,7 @@ export default function Signin({ onHide }: { onHide: () => void }) {
         modalKey="Signin"
         isOpen
         onClose={handleModalClose}
-        closeOnBackdropClick={!username}
+        closeOnBackdropClick={!username || username === childUsername}
         title={
           isSignUp
             ? signUpTitle
@@ -139,7 +144,7 @@ export default function Signin({ onHide }: { onHide: () => void }) {
             startAs={
               startAs === 'parentLogin'
                 ? 'parent'
-                : startAs === 'invite'
+                : startAs === 'invite' || startAs === 'childLogin'
                   ? ''
                   : startAs
             }
@@ -167,6 +172,7 @@ export default function Signin({ onHide }: { onHide: () => void }) {
                   sessionInterruption={
                     requiresCredentialReentry ? sessionInterruption : null
                   }
+                  asChild={Boolean(childUsername)}
                   username={username}
                   onSetUsername={setUsername}
                   onShowSignupForm={() => setCurrentPage('signUp')}

@@ -24,6 +24,9 @@ export const PARENT_COPY = {
     langLabel: '언어',
     privacyPill: '비공개 AI 대화·DM·일기·초안은 공개되지 않습니다',
 
+    startTitle: '자녀 계정부터 만들어 주세요',
+    startLead: '지금 로그인하신 계정은 학부모 전용입니다. 트윈클닷컴은 자녀가 자기 계정으로 이용합니다.',
+    startHasAccount: '자녀가 이미 트윈클닷컴을 이용하고 있나요?',
     addTitle: '자녀를 연결해 주세요',
     addAnotherTitle: '자녀 추가하기',
     addSteps: [
@@ -355,6 +358,9 @@ export const PARENT_COPY = {
     langLabel: 'Language',
     privacyPill: 'Private chats, diaries and drafts stay private',
 
+    startTitle: 'Start with your child’s account',
+    startLead: 'The account you’re logged in to is only for parents. Your child uses Twinkle with their own account.',
+    startHasAccount: 'Does your child already use Twinkle?',
     addTitle: 'Connect your child',
     addAnotherTitle: 'Add another child',
     addSteps: [

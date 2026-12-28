@@ -19,7 +19,8 @@ export interface SignupInvite {
 const INVITE_KEY = 'twinkle-signup-invite';
 // open straight to sign-up: an invite was just earned or followed, or the page
 // they came from already says who they are
-let openToSignup: '' | 'invite' | 'parent' | 'parentLogin' | 'player' = '';
+let openToSignup: '' | 'invite' | 'parent' | 'parentLogin' | 'childLogin' | 'player' = '';
+let childToLogIn = '';
 
 export function storeSignupInvite(invite: SignupInvite) {
   if (!invite?.token) return;
@@ -185,6 +186,19 @@ export function takeMinecraftPassFromUrl() {
 
 export function openSignupAs(who: 'parent' | 'parentLogin' | 'player') {
   openToSignup = who;
+}
+
+/** The sign-in window opens on log in, with this parent's child filled in. */
+export function openLoginAsChild(username: string) {
+  openToSignup = 'childLogin';
+  childToLogIn = username;
+}
+
+/** Once: the child a parent wants to log in as. */
+export function takeChildToLogIn() {
+  const username = childToLogIn;
+  childToLogIn = '';
+  return username;
 }
 
 /** Once: whether the sign-in window opens on sign-up, and for whom. */

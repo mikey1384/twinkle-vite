@@ -50,7 +50,16 @@ export const readBranch = (value: string) => (value === NONE ? null : value || u
 
 // The Twinkle hagwon one connected child goes to. What a parent picks is
 // checked before it counts.
-export default function ChildHagwon({ lang, linkId }: { lang: ParentLang; linkId: number }) {
+export default function ChildHagwon({
+  lang,
+  learner,
+  linkId
+}: {
+  lang: ParentLang;
+  // a teen before the card check: the branch's yes opens the rest too
+  learner?: boolean;
+  linkId: number;
+}) {
   const load = useAppContext((v) => v.requestHelpers.loadChildHagwon);
   const save = useAppContext((v) => v.requestHelpers.saveChildHagwon);
   const text = HAGWON_COPY[lang];
@@ -128,7 +137,7 @@ export default function ChildHagwon({ lang, linkId }: { lang: ParentLang; linkId
         <>
           <p role="status">
             <b>{text.label}</b> {status}
-            {now.waiting ? <span className="pd-card-note">{text.waitingNote}</span> : null}
+            {now.waiting ? <span className="pd-card-note">{learner ? text.waitingNoteLearner : text.waitingNote}</span> : null}
           </p>
           <button type="button" className="pd-make-change" onClick={handleEdit}>
             {text.change}

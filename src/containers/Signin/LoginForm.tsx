@@ -25,6 +25,7 @@ const OFFLINE =
 const OFFLINE_KO = '연결하지 못했습니다. 인터넷 연결을 확인해 주세요.';
 
 export default function LoginForm({
+  asChild,
   sessionInterruption,
   username,
   onSetUsername,
@@ -32,6 +33,8 @@ export default function LoginForm({
   onShowSignupForm,
   onShowSignupWithGoogleEmail
 }: {
+  // a parent came from their own page to log in to their child's account
+  asChild?: boolean;
   sessionInterruption?: SessionInterruption | null;
   username: string;
   onSetUsername: (username: string) => void;
@@ -70,10 +73,18 @@ export default function LoginForm({
         <StepHeading
           title={
             sessionInterruption?.title ||
-            say('Welcome back', '다시 오셨군요, 반갑습니다')
+            (asChild
+              ? say('Log in as your child', '자녀 계정으로 로그인')
+              : say('Welcome back', '다시 오셨군요, 반갑습니다'))
           }
         >
-          {sessionInterruption?.message}
+          {sessionInterruption?.message ||
+            (asChild
+              ? say(
+                  'Use the password you chose for your child.',
+                  '자녀 계정을 만들 때 정하신 비밀번호를 입력해 주세요.'
+                )
+              : null)}
         </StepHeading>
         <div>
           <label htmlFor="login-username">{say('Username', '아이디')}</label>

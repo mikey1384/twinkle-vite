@@ -30,8 +30,8 @@ export function WhoAreYou({
         />
         <ChoiceRow
           icon="heart"
-          title="학부모입니다"
-          description="I’m a parent"
+          title="학부모입니다 · I’m a parent"
+          description="학부모 전용 계정입니다. 자녀 계정은 따로 만듭니다. Your child gets their own account."
           onClick={onParent}
         />
         <ChoiceRow

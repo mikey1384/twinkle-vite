@@ -18,9 +18,10 @@ import AddChild, {
 } from './AddChild';
 import type { KeptForChild } from './ChildTools';
 import JoinAsParent from './JoinAsParent';
-import { openSignupAs } from '~/helpers/signupPasses';
+import { openLoginAsChild, openSignupAs } from '~/helpers/signupPasses';
 import { chosenParentLang, saveParentLang } from './parentLang';
 import AppCover from './AppCover';
+import ChildSignIn from './ChildSignIn';
 import CheerDrawer from './CheerDrawer';
 import FeedbackDrawer from './FeedbackDrawer';
 import ExploreShowcase from './ExploreShowcase';
@@ -482,6 +483,14 @@ export default function ParentDashboard({
   function handleJoin(as: 'parent' | 'parentLogin') {
     saveParentLang(lang);
     openSignupAs(as);
+    onOpenSigninModal();
+  }
+
+  // out of the parent account, and the log in window opens for the child
+  function handleLogInAsChild(username: string) {
+    saveParentLang(lang);
+    onLogout?.();
+    openLoginAsChild(username);
     onOpenSigninModal();
   }
 
@@ -1060,6 +1069,7 @@ export default function ParentDashboard({
       onKeep={(linkId, next) =>
         setKept((all) => ({ ...all, [linkId]: { ...all[linkId], ...next } }))
       }
+      onLogInAsChild={onLogout ? handleLogInAsChild : undefined}
       onMaking={setMakingChild}
       onMade={(made) => {
         setMadeChild(made);
@@ -1124,6 +1134,9 @@ export default function ParentDashboard({
   function renderDashboard(d: DashboardPayload) {
     const startsPlan = actsAsParent && d.plan.card === 'start';
     const childName = d.child.username;
+    const unusedLink = links.find(
+      (link) => link.used === false && link.child?.userId === d.child.userId
+    );
     const pill = planPill(d.plan, t);
     const lastDay = d.weeklyRhythm.calendar7d[d.weeklyRhythm.calendar7d.length - 1];
     const activeToday = Boolean(lastDay?.active);
@@ -1153,6 +1166,16 @@ export default function ParentDashboard({
             }}
           >
             <MadeNotice t={t} made={madeChild} />
+          </div>
+        ) : null}
+        {unusedLink?.child ? (
+          <div className="pd-shell">
+            <ChildSignIn
+              lang={lang}
+              username={unusedLink.child.username}
+              learner={unusedLink.needsCard}
+              onLogIn={onLogout ? handleLogInAsChild : undefined}
+            />
           </div>
         ) : null}
 

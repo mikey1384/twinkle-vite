@@ -17,6 +17,8 @@ export interface ParentLink {
   cardAsked?: boolean;
   canSetPassword?: boolean;
   hasOtherParent?: boolean;
+  // false: nobody has used this child's account yet
+  used?: boolean;
   canInviteParent?: boolean;
 }
 
@@ -53,6 +55,7 @@ export default function AddChild({
   made,
   kept,
   onKeep,
+  onLogInAsChild,
   onMaking,
   onMade,
   onLinks
@@ -77,6 +80,7 @@ export default function AddChild({
   made: MadeChild | null;
   kept: Record<number, KeptForChild>;
   onKeep: (linkId: number, kept: KeptForChild) => void;
+  onLogInAsChild?: (username: string) => void;
   onMaking: (making: boolean) => void;
   onMade: (made: MadeChild) => void;
   onLinks: (links: ParentLink[]) => void;
@@ -98,6 +102,8 @@ export default function AddChild({
   const openRef = useRef<HTMLButtonElement>(null);
   const [error, setError] = useState('');
   const first = !links.some((link) => link.state === 'active');
+  // nothing sent yet: making the child's account comes before the code
+  const starting = !links.length;
 
   useEffect(() => {
     if (!ready || !returned || !checkedChildId) return;
@@ -131,14 +137,25 @@ export default function AddChild({
       aria-labelledby="pd-addchild-title"
     >
       <div>
-        <h2 id="pd-addchild-title">{first ? t.addTitle : t.addAnotherTitle}</h2>
-        <ol className="pd-steps">
-          {t.addSteps.map((step) => (
-            <li key={step}>{step}</li>
-          ))}
-        </ol>
+        <h2 id="pd-addchild-title">
+          {starting ? t.startTitle : first ? t.addTitle : t.addAnotherTitle}
+        </h2>
+        {starting ? (
+          <>
+            <p>{t.startLead}</p>
+            {making ? null : renderMake('pd-btn-blue')}
+          </>
+        ) : (
+          renderSteps()
+        )}
       </div>
       <div>
+        {starting ? (
+          <>
+            <h3>{t.startHasAccount}</h3>
+            {renderSteps()}
+          </>
+        ) : null}
         <form className="pd-signin-form" onSubmit={submit}>
           <label className="pd-field-label" htmlFor="pd-child-code">
             {t.addCodeLabel}
@@ -212,6 +229,7 @@ export default function AddChild({
                   kept={kept[link.id] || {}}
                   cardError={link.child?.userId === cardError.childUserId ? cardError.code : ''}
                   onKeep={(next) => onKeep(link.id, next)}
+                  onLogInAsChild={onLogInAsChild}
                 >
                   <button
                     type="button"
@@ -260,20 +278,10 @@ export default function AddChild({
           </p>
         ) : null}
         {made ? <MadeNotice t={t} made={made} /> : null}
-        {!making ? (
+        {!making && !starting ? (
           <div className="pd-make-offer">
             <b>{t.makeOffer}</b>
-            <button
-              type="button"
-              className="pd-btn pd-btn-soft"
-              ref={openRef}
-              onClick={() => onMaking(true)}
-            >
-              {t.makeOpen}
-            </button>
-            {email ? (
-              <p className="pd-card-note">{t.addNoAccount(email)}</p>
-            ) : null}
+            {renderMake('pd-btn-soft')}
           </div>
         ) : null}
       </div>
@@ -304,6 +312,34 @@ export default function AddChild({
       ) : null}
     </section>
   );
+
+  function renderSteps() {
+    return (
+      <ol className="pd-steps">
+        {t.addSteps.map((step) => (
+          <li key={step}>{step}</li>
+        ))}
+      </ol>
+    );
+  }
+
+  function renderMake(look: string) {
+    return (
+      <>
+        <button
+          type="button"
+          className={`pd-btn ${look}`}
+          ref={openRef}
+          onClick={() => onMaking(true)}
+        >
+          {t.makeOpen}
+        </button>
+        {email ? (
+          <p className="pd-card-note">{t.addNoAccount(email)}</p>
+        ) : null}
+      </>
+    );
+  }
 
   function showOpened(names: string[]) {
     setOpened(names);
