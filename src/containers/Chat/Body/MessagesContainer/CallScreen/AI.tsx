@@ -1,5 +1,6 @@
 import React, { useMemo } from 'react';
 import ProfilePic from '~/components/ProfilePic';
+import { ringFrameOnShortWindow } from '~/components/Avatar/AvatarFrame';
 import { useNotiContext, useKeyContext } from '~/contexts';
 import { css } from '@emotion/css';
 import {
@@ -58,6 +59,11 @@ export default function CallScreen({
         }}
       >
         <div
+          className={css`
+            /* Without room above the pictures a drawing's top would leave the
+               call panel. */
+            ${ringFrameOnShortWindow({ phone: 800, computer: 860 })}
+          `}
           style={{
             display: 'flex',
             justifyContent: 'center',
@@ -67,6 +73,7 @@ export default function CallScreen({
         >
           <div style={{ marginRight: '1.5rem' }}>
             <ProfilePic
+              simpleFrame
               className={css`
                 width: 10rem;
               `}
@@ -75,6 +82,7 @@ export default function CallScreen({
           </div>
           <div style={{ marginLeft: '1.5rem' }}>
             <ProfilePic
+              simpleFrame
               className={css`
                 width: 10rem;
               `}

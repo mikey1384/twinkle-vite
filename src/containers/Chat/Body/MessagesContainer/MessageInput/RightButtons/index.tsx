@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import DefaultButtons from './DefaultButtons';
+import type { RenderAskRunner } from './AddButtons';
 import Button from '~/components/Button';
 import Icon from '~/components/Icon';
 import { useAppContext } from '~/contexts';
@@ -7,6 +8,7 @@ import { useAppContext } from '~/contexts';
 export default function RightButtons({
   askLumineArmed = false,
   askLumineDisabled = false,
+  askLumineRunnerPicker,
   askLumineToggleShown = false,
   buttonColor: _buttonColor,
   currentTransactionId,
@@ -36,6 +38,7 @@ export default function RightButtons({
 }: {
   askLumineArmed?: boolean;
   askLumineDisabled?: boolean;
+  askLumineRunnerPicker?: RenderAskRunner;
   askLumineToggleShown?: boolean;
   buttonColor: string;
   currentTransactionId: number;
@@ -123,6 +126,7 @@ export default function RightButtons({
         <DefaultButtons
           askLumineArmed={askLumineArmed}
           askLumineDisabled={askLumineDisabled}
+          askLumineRunnerPicker={askLumineRunnerPicker}
           askLumineToggleShown={askLumineToggleShown}
           currentTransactionId={currentTransactionId}
           inputText={inputText}

@@ -81,3 +81,29 @@ export function describeLumineRunFinished(notice: LumineRunFinishedNotice) {
       };
   }
 }
+
+// Shared by every tab, so one finished run is told once: by the toast, or by
+// the team chat's background notification.
+export const LUMINE_NOTICE_SHOWN_PREFIX = 'lumine-run-notice:';
+
+export function lumineRunNoticeWasShown(key?: string | null) {
+  if (!key) return false;
+  try {
+    return Boolean(
+      window.localStorage.getItem(`${LUMINE_NOTICE_SHOWN_PREFIX}${key}`)
+    );
+  } catch {
+    return false;
+  }
+}
+
+export function markLumineRunNoticeShown(key: string) {
+  try {
+    window.localStorage.setItem(
+      `${LUMINE_NOTICE_SHOWN_PREFIX}${key}`,
+      String(Date.now())
+    );
+  } catch {
+    // Private mode: the notice may show in more than one tab; harmless.
+  }
+}

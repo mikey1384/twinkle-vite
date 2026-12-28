@@ -504,6 +504,16 @@ export const SATCHEL_ICONS: Record<string, string> = {
   )
 };
 
+// Crafted avatar clothes, cut from the avatar's own art.
+Object.assign(SATCHEL_ICONS, {
+  avatar_headphones: '/img/avatar-items/avatar_headphones.png',
+  avatar_hanbok: '/img/avatar-items/avatar_hanbok.png',
+  avatar_wizard_hat: '/img/avatar-items/avatar_wizard_hat.png',
+  avatar_ink_robe: '/img/avatar-items/avatar_ink_robe.png',
+  avatar_guardian_armor: '/img/avatar-items/avatar_guardian_armor.png',
+  avatar_gem_crown: '/img/avatar-items/avatar_gem_crown.png'
+});
+
 export function getSatchelIconUri(iconKey: string | undefined): string {
   if (!iconKey) return SATCHEL_ICONS.ink_dust;
   return SATCHEL_ICONS[iconKey] || SATCHEL_ICONS.ink_dust;

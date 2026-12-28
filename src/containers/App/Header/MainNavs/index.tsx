@@ -32,7 +32,6 @@ import {
 import { PagePinButton } from '~/components/PagePin';
 import { useToast } from '~/contexts/Toast';
 import Icon from '~/components/Icon';
-import TabIcon from './TabIcon';
 import AlertModal from '~/components/Modals/AlertModal';
 import useTabletOrientation from '~/helpers/hooks/useTabletOrientation';
 import { matchPath } from 'react-router-dom';
@@ -203,6 +202,7 @@ function isCustomTabVisibleForNavScope({
 }
 
 export default function MainNavs({
+  chatOff,
   isAIChat,
   loggedIn,
   numChatUnreads,
@@ -214,6 +214,8 @@ export default function MainNavs({
   totalRewardAmount,
   onSetBalanceModalShown
 }: {
+  // a parent turned chats off: Chat leads to the page that says so
+  chatOff?: boolean;
   isAIChat: boolean;
   loggedIn: boolean;
   numChatUnreads: number;
@@ -1188,6 +1190,7 @@ export default function MainNavs({
   );
 
   const chatButtonPath = useMemo(() => {
+    if (chatOff) return '/chat';
     const normalizedLastChatPath =
       lastChatPath && lastChatPath !== '/' ? lastChatPath : '';
     const preferredChatPath =
@@ -1200,7 +1203,7 @@ export default function MainNavs({
             : normalizedLastChatPath ||
               (userLoaded ? `/${GENERAL_CHAT_PATH_ID}` : '');
     return preferredChatPath ? `/chat${preferredChatPath}` : '/chat';
-  }, [chatType, lastChatPath, userLoaded]);
+  }, [chatOff, chatType, lastChatPath, userLoaded]);
 
   const {
     currentActiveExtraTabKey,
@@ -1787,7 +1790,7 @@ export default function MainNavs({
             }
           `}`}
         >
-          <TabIcon icon="clone" lit={tabSwitcherShownFrom === 'mobile'} />
+          <Icon icon="clone" />
           {visibleCustomTabs.length > 0 && (
             <span className="count">{visibleCustomTabs.length}</span>
           )}
@@ -1867,6 +1870,7 @@ export default function MainNavs({
         <>
           <LongPressMenuBackdrop onDismiss={() => setLongPressMenu(null)} />
           <div
+            data-long-press-menu=""
             className={css`
               position: fixed;
               z-index: 100001;

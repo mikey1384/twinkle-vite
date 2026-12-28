@@ -36,6 +36,7 @@ export type ProjectChannelVoteKind =
 
 export interface ProjectChannelDiffSummary {
   hasScreenshot?: boolean;
+  showId?: number;
   filesChanged: number;
   addedLines: number;
   removedLines: number;
@@ -350,6 +351,8 @@ export interface ProjectChannelMessage {
     ownerUserId: number;
     contributorUserId: number;
     status: 'open' | 'closed' | 'declined';
+    // The server sends the card again whenever Lumine's reply changes.
+    lumineReply?: 'working' | 'answered';
   } | null;
   id: number;
   channelId: number;
@@ -385,6 +388,7 @@ export interface ProjectChannelMessage {
       ownerUserId?: number | null;
       ownerUsername?: string | null;
       taskStatus?: string | null;
+      addedToTaskId?: number | null;
       draftOnly?: boolean;
       permittedOutput?: 'reply_only' | 'branch_draft' | 'main_draft' | 'main_publish';
       shareholderAskRequestId?: number | null;
@@ -481,6 +485,8 @@ export interface ProjectChannelState {
   permissions: {
     role: ProjectChannelRole;
     isFounder: boolean;
+    // The app's CEO asks Lumine on Main as the founder does.
+    isCeo?: boolean;
     isCollaborator: boolean;
     isChannelMember: boolean;
     canWrite: boolean;

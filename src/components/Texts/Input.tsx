@@ -5,9 +5,11 @@ import React, {
   useEffect,
   useRef
 } from 'react';
+import EmojiButton from '~/components/Emoji/EmojiButton';
 import ErrorBoundary from '~/components/ErrorBoundary';
 import { css } from '@emotion/css';
 import { Color, mobileMaxWidth, borderRadius } from '~/constants/css';
+import { attachEmojiField } from '~/helpers/emojiField';
 import { renderText } from '~/helpers/stringHelpers';
 
 const iosKeyboardAttributes = {
@@ -19,6 +21,7 @@ const iosKeyboardAttributes = {
 };
 
 export default function Input({
+  emojiPicker,
   hasError,
   inputRef,
   onChange,
@@ -30,6 +33,8 @@ export default function Input({
   autoComplete,
   ...props
 }: {
+  // Shows the emoji keyboard's smiley (standard emoji only: these are titles).
+  emojiPicker?: boolean;
   hasError?: boolean;
   name?: string;
   inputRef?: RefObject<HTMLInputElement>;
@@ -95,6 +100,10 @@ export default function Input({
     `}`;
   }, [className, isHighlighted, hasError]);
 
+  useEffect(() => {
+    if (actualInputRef.current && type === 'text') attachEmojiField(actualInputRef.current);
+  }, [type, actualInputRef]);
+
   const errorMessageStyle = useMemo(
     () => css`
       color: red;
@@ -119,23 +128,35 @@ export default function Input({
     }
   }, [type, actualInputRef]);
 
+  const rest: Record<string, any> = props;
+  const field = (
+    <input
+      {...props}
+      {...iosKeyboardAttributes}
+      name={props.name}
+      type={type}
+      autoComplete={autoCompleteValue}
+      style={{
+        lineHeight: '2rem',
+        padding: '1rem',
+        ...style,
+        // Room for the smiley, whose wrapper takes the box's outer margins.
+        ...(emojiPicker ? { paddingRight: 44, margin: 0, marginTop: 0, marginBottom: 0 } : {})
+      }}
+      className={inputClassName}
+      ref={actualInputRef}
+      onChange={handleChange}
+    />
+  );
+
   return (
     <ErrorBoundary componentPath="Input">
-      <input
-        {...props}
-        {...iosKeyboardAttributes}
-        name={props.name}
-        type={type}
-        autoComplete={autoCompleteValue}
-        style={{
-          lineHeight: '2rem',
-          padding: '1rem',
-          ...style
-        }}
-        className={inputClassName}
-        ref={actualInputRef}
-        onChange={handleChange}
-      />
+      {emojiPicker ? (
+        <div style={{ position: 'relative', width: '100%', margin: style?.margin, marginTop: style?.marginTop, marginBottom: style?.marginBottom }}>
+          {field}
+          <EmojiButton fieldRef={actualInputRef} disabled={rest.disabled || rest.readOnly} standardOnly />
+        </div>
+      ) : field}
       {hasError && errorMessage && (
         <p className={errorMessageStyle}>{errorMessage}</p>
       )}

@@ -6,6 +6,7 @@ import {
   trackWebsiteAgentRequest,
   isWebsiteAgentActionActive
 } from '~/helpers/websiteAgentAction';
+import { noticePlanNeeded } from '~/helpers/familyPlanWayIn';
 import { isOwnerTraceActive, traceOwnerRequest } from '~/helpers/ownerTrace';
 
 export type {
@@ -34,12 +35,14 @@ function request<T = any, R = AxiosResponse<T>>(
     };
   }
   // Owner trace only: slow requests (a no-op check for everyone else).
-  if (isOwnerTraceActive()) {
-    return trackWebsiteAgentRequest(
-      traceOwnerRequest(config, (traced) => scheduler.request<T, R>(traced))
-    );
+  const sent = isOwnerTraceActive()
+    ? traceOwnerRequest(config, (traced) => scheduler.request<T, R>(traced))
+    : scheduler.request<T, R>(config);
+  // something they pressed, not a page loading
+  if (String(config.method || 'get').toLowerCase() !== 'get') {
+    sent.catch((error: any) => noticePlanNeeded(error?.response?.data));
   }
-  return trackWebsiteAgentRequest(scheduler.request<T, R>(config));
+  return trackWebsiteAgentRequest(sent);
 }
 
 function buildConfig<T = any>(

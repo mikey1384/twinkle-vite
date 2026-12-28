@@ -82,6 +82,7 @@ function createPeopleFixture(initialUserState = {}) {
     profiles: [],
     orderUsersBy: LAST_ONLINE_FILTER_LABEL,
     searchedProfiles: [],
+    searchedProfilesFor: '',
     ...initialUserState
   };
 
@@ -190,7 +191,8 @@ function createPeopleFixture(initialUserState = {}) {
       actions: {
         onLoadUsers: (data) => dispatch({ type: 'LOAD_USERS', data }),
         onLoadMoreUsers: (data) => dispatch({ type: 'LOAD_MORE_USERS', data }),
-        onSearchUsers: (users) => dispatch({ type: 'SEARCH_USERS', users }),
+        onSearchUsers: ({ users, searchText }) =>
+          dispatch({ type: 'SEARCH_USERS', users, searchText }),
         onSetOrderUsersBy: (label) =>
           dispatch({ type: 'SET_ORDER_USERS_BY', label }),
         onClearUserSearch: () => dispatch({ type: 'CLEAR_USER_SEARCH' })
@@ -220,7 +222,8 @@ function createPeopleFixture(initialUserState = {}) {
     '~/constants/css': { mobileMaxWidth: '767px' },
     '~/contexts': {
       useAppContext: (selector) => selector(appContext),
-      useInputContext: (selector) => selector(inputContext)
+      useInputContext: (selector) => selector(inputContext),
+      useKeyContext: (selector) => selector({ myState: { userId: 7 } })
     },
     '~/helpers/hooks': {
       useInfiniteScroll: (args) => {
@@ -512,7 +515,8 @@ test('what one viewer was served about others does not outlive the session', () 
     userObj: { 7: me, 8: member },
     profiles: [member],
     profilesLoaded: true,
-    searchedProfiles: [member]
+    searchedProfiles: [member],
+    searchedProfilesFor: 'kairos'
   };
   const publicPart = { id: 8, username: 'kairos', twinkleXP: 50, loaded: false };
   const interruption = { code: 'session_token_invalid' };
@@ -527,6 +531,7 @@ test('what one viewer was served about others does not outlive the session', () 
     assert.deepEqual(next.userObj[8], publicPart, action.type);
     assert.deepEqual(next.profiles, [], action.type);
     assert.deepEqual(next.searchedProfiles, [], action.type);
+    assert.equal(next.searchedProfilesFor, '', action.type);
   }
 
   // the same session answering again keeps everything

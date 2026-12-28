@@ -1,4 +1,6 @@
 import React, { useState } from 'react';
+import { css } from '@emotion/css';
+import AiFrame from '~/components/Avatar/AiFrame';
 import ErrorBoundary from '~/components/ErrorBoundary';
 import Button from '~/components/Button';
 import ciel from '~/assets/ciel-small.png';
@@ -11,6 +13,11 @@ import { Color } from '~/constants/css';
 import useWorkshopEngineerMode, {
   workshopEngineerGlowClass
 } from '~/helpers/hooks/useWorkshopEngineerMode';
+
+const faceClass = css`
+  height: 82%;
+  aspect-ratio: 1;
+`;
 
 export default function CielButton({ style }: { style?: React.CSSProperties }) {
   const navigate = useNavigate();
@@ -64,19 +71,21 @@ export default function CielButton({ style }: { style?: React.CSSProperties }) {
             pointerEvents: 'none'
           }}
         >
-          <img
-            src={engineerMode ? cielBuilder : ciel}
-            alt=""
-            aria-hidden="true"
-            className={engineerMode ? workshopEngineerGlowClass : undefined}
-            style={{
-              height: '82%',
-              aspectRatio: '1',
-              borderRadius: '50%',
-              objectFit: 'cover',
-              userSelect: 'none'
-            }}
-          />
+          <AiFrame ai="Ciel" className={faceClass}>
+            <img
+              src={engineerMode ? cielBuilder : ciel}
+              alt=""
+              aria-hidden="true"
+              className={engineerMode ? workshopEngineerGlowClass : undefined}
+              style={{
+                width: '100%',
+                height: '100%',
+                borderRadius: '50%',
+                objectFit: 'cover',
+                userSelect: 'none'
+              }}
+            />
+          </AiFrame>
         </div>
         {chatLoading && (
           <div

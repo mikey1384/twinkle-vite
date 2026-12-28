@@ -4276,7 +4276,7 @@ export default function contentRequestHelpers({
     async getDailyQuestionGenerationStatus({
       mode = 'classic',
       signal
-    }: { mode?: 'classic' | 'training'; signal?: AbortSignal } = {}) {
+    }: { mode?: 'classic' | 'training' | 'free'; signal?: AbortSignal } = {}) {
       try {
         const { data } = await request.get(
           `${URL}/content/daily-question/generation-status?mode=${encodeURIComponent(
@@ -4298,11 +4298,14 @@ export default function contentRequestHelpers({
       questionId,
       response,
       typingMetadata,
-      clientRequestId
+      clientRequestId,
+      freeKind
     }: {
       questionId: number;
       response: string;
       clientRequestId?: string;
+      // Free Page: the kind this answer was made on
+      freeKind?: string;
       typingMetadata?: {
         startTime: number;
         endTime: number;
@@ -4329,7 +4332,7 @@ export default function contentRequestHelpers({
       try {
         const { data } = await request.post(
           `${URL}/content/daily-question/response`,
-          { questionId, response, typingMetadata, clientRequestId },
+          { questionId, response, typingMetadata, clientRequestId, freeKind },
           { ...auth(), timeout: 180000, meta: { enforceTimeout: false } }
         );
         if (data && !data.error) {
@@ -4572,6 +4575,37 @@ export default function contentRequestHelpers({
         return handleError(error);
       }
     },
+    // Free Page (12-26): today's page; `kind` starts it, or switches it
+    async getDailyFreePage({
+      kind,
+      signal
+    }: {
+      kind?: string | null;
+      signal?: AbortSignal;
+    } = {}) {
+      const options = {
+        ...auth(),
+        timeout: 195000,
+        ...(signal ? { signal } : {}),
+        meta: {
+          allowExtendedTimeout: true,
+          enforceTimeout: false,
+          collapseKey: null
+        }
+      };
+      try {
+        const { data } = kind
+          ? await request.post(
+              `${URL}/content/daily-question/free/kind`,
+              { kind },
+              options
+            )
+          : await request.get(`${URL}/content/daily-question/free`, options);
+        return data;
+      } catch (error) {
+        return handleError(error);
+      }
+    },
     // Picture Day (10-24): paint one picture from the member's description.
     // The first at default settings is on the site; the rest use AI Battery.
     async generateDailyPicture({
@@ -4635,17 +4669,19 @@ export default function contentRequestHelpers({
       questionId,
       response,
       picturePath,
-      clientRequestId
+      clientRequestId,
+      freeKind
     }: {
       questionId: number;
       response: string;
       picturePath: string;
       clientRequestId: string;
+      freeKind?: string;
     }) {
       try {
         const { data } = await request.post(
           `${URL}/content/daily-question/response`,
-          { questionId, response, picturePath, clientRequestId },
+          { questionId, response, picturePath, clientRequestId, freeKind },
           { ...auth(), timeout: 180000, meta: { enforceTimeout: false } }
         );
         if (data && !data.error) trackEvent('daily_reflection_submit', { grade: 'Picture' });

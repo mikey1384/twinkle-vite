@@ -257,9 +257,9 @@ export default function SignUpForm({
   // the last question, once they may join: grown-ups said what brings them
   const needsHagwon =
     readyType === 'student' &&
-    !isParent &&
     !hagwonAnswered &&
-    !asksSignupReason(birth?.birthDate);
+    // a parent answers for their child
+    (isParent || !asksSignupReason(birth?.birthDate));
   const userType = needsHagwon ? '' : readyType;
   // the way back from the steps that share this window's footer
   const stepBack = needsHagwon
@@ -364,12 +364,14 @@ export default function SignUpForm({
                   ? guardianConsent
                   : undefined
               }
-              hagwonBranch={isParent || isTeacher ? undefined : hagwonBranch}
+              hagwonBranch={isTeacher ? undefined : hagwonBranch}
               userType={userType}
             />
           ) : needsHagwon ? (
             <HagwonQuestion
-              isStudent={isYoung && youngPath === 'student'}
+              forChild={isParent}
+              korean={korean}
+              isStudent={!isParent && isYoung && youngPath === 'student'}
               saidYes={hagwonYes}
               onYes={() => setHagwonYes(true)}
               onAnswer={(branch) => {
@@ -519,7 +521,7 @@ export default function SignUpForm({
   }
 
   function handleBackFromForm() {
-    if (hagwonAnswered && !isParent && !isTeacher) clearHagwon();
+    if (hagwonAnswered && !isTeacher) clearHagwon();
     else leaveLastStep();
   }
 

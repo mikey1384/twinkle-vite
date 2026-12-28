@@ -40,13 +40,14 @@ export default function ManagementRoutes({ className }: { className: string }) {
           min-width: 0;
           margin-left: 1rem;
           @media (max-width: ${mobileMaxWidth}) {
+            margin-top: 0;
             margin-left: 0;
             width: 100%;
           }
         `}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-          <strong>Management</strong>
+        <div className={titleRowClass}>
+          <h1>Management</h1>
           <PagePin />
         </div>
         <Suspense fallback={<Loading />}>
@@ -109,3 +110,26 @@ export default function ManagementRoutes({ className }: { className: string }) {
     </div>
   );
 }
+
+// Same title as Explore. The side padding is SectionPanel's, so the title
+// starts where the panel text below it does.
+const titleRowClass = css`
+  display: flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 0 1.8rem;
+  h1 {
+    margin: 0;
+    font-size: calc(28 * var(--px));
+    font-weight: 800;
+    letter-spacing: -0.025em;
+    line-height: 1.2;
+    color: #0f172a;
+  }
+  @media (max-width: ${mobileMaxWidth}) {
+    padding: 0 1.4rem;
+    h1 {
+      font-size: calc(22 * var(--px));
+    }
+  }
+`;

@@ -10,8 +10,8 @@ import React, {
 import Context from './Context';
 import ErrorBoundary from '~/components/ErrorBoundary';
 import Container from './Container';
-import { v1 as uuidv1 } from 'uuid';
-import { returnImageFileFromUrl, scrollElementToCenter } from '~/helpers';
+import { scrollElementToCenter } from '~/helpers';
+import { uploadPostThumbnail } from '~/helpers/videoHelpers';
 import { css } from '@emotion/css';
 import { borderRadius, mobileMaxWidth, getThemeStyles } from '~/constants/css';
 import { generateFileName } from '~/helpers/stringHelpers';
@@ -216,16 +216,11 @@ function Comments({
           uploadId,
           uploadToken
         });
-        let thumbUrl = '';
-        if (attachment.thumbnail) {
-          const file = returnImageFileFromUrl({
-            imageUrl: attachment.thumbnail
-          });
-          thumbUrl = await uploadThumb({
-            file,
-            path: uuidv1()
-          });
-        }
+        const thumbUrl = await uploadPostThumbnail({
+          thumbnail: attachment.thumbnail,
+          file,
+          uploadThumb
+        });
         const userChanged = checkUserChange(userId);
         if (userChanged) {
           return;

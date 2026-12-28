@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import Icon from '~/components/Icon';
 import { GUIDE_PICTURE } from './Greeter';
 import MakeChoice from './MakeChoice';
@@ -7,6 +7,7 @@ import { TourApps, TourArenaExams } from './StopExtras';
 import {
   clampWelcomeStopIndex,
   lumineStopFor,
+  tourPanelPlace,
   type StopMark,
   type WelcomeTourData,
   type WelcomeTourGuide,
@@ -51,6 +52,7 @@ export default function TourPanel({
   replay,
   data,
   finishing,
+  pointedAt,
   making,
   makeError,
   onJump,
@@ -75,6 +77,8 @@ export default function TourPanel({
   replay: boolean;
   data: WelcomeTourData;
   finishing: boolean;
+  // the spotlight's box: the panel stays clear of it
+  pointedAt: { box: DOMRect; isQuestion: boolean } | null;
   making: boolean;
   makeError: string;
   // stops this run has shown (only these are ticked at the end)
@@ -107,10 +111,44 @@ export default function TourPanel({
     : stop?.lines[guide] || '';
   const [makeOpen, setMakeOpen] = useState(false);
   const stripRef = useRef<HTMLDivElement | null>(null);
+  const dockRef = useRef<HTMLDivElement | null>(null);
+  const [place, setPlace] = useState<ReturnType<typeof tourPanelPlace>>('usual');
+  const [windowSize, setWindowSize] = useState('');
+  const [lineDone, setLineDone] = useState(false);
+  // unset is the bottom corner
+  const usualPlace = stop?.panel || 'bottom';
+  // on a wide, short screen it fills the height: only the other side is clear,
+  // or the same side when narrower (taller too, so not unless it has to be)
+  const isShort = window.innerHeight <= 520 && window.innerWidth > 767;
+  const otherPlace = { bottom: isShort ? 'bottom-left' : 'top', top: 'bottom', 'top-left': isShort ? 'top-narrow-left' : 'bottom-left' }[usualPlace];
   const headingRef = useRef<HTMLHeadingElement | null>(null);
 
   // a new stop starts with its extra folded
   useEffect(() => setMakeOpen(false), [line]);
+
+  useEffect(() => {
+    const onResize = () => setWindowSize(`${window.innerWidth}x${window.innerHeight}`);
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
+
+  // Try both places before anything is painted: the styles own where they are.
+  useLayoutEffect(() => {
+    const dock = dockRef.current;
+    if (!dock || !pointedAt) return setPlace('usual');
+    const shown = dock.getAttribute('data-panel') || '';
+    const slim = dock.hasAttribute('data-slim');
+    dock.removeAttribute('data-slim');
+    const boxAt = (panel: string) => {
+      dock.setAttribute('data-panel', panel);
+      return dock.getBoundingClientRect();
+    };
+    const next = tourPanelPlace(pointedAt.box, boxAt(usualPlace), boxAt(otherPlace), pointedAt.isQuestion);
+    dock.setAttribute('data-panel', shown);
+    if (slim) dock.setAttribute('data-slim', 'true');
+    setPlace(next);
+    // again whenever the panel itself may have grown or moved
+  }, [pointedAt, usualPlace, otherPlace, besideDock, makeOpen, lineDone, windowSize]);
 
   // keep the current stop in view in the strip
   useEffect(() => {
@@ -131,7 +169,14 @@ export default function TourPanel({
   if (!stop) return null;
   const isLast = safeIndex === stops.length - 1;
   return (
-    <div className={tourDockClass} data-welcome-tour-panel="" data-beside-dock={besideDock ? 'true' : undefined} data-panel={stop.panel}>
+    <div
+      ref={dockRef}
+      className={tourDockClass}
+      data-welcome-tour-panel=""
+      data-beside-dock={besideDock ? 'true' : undefined}
+      data-panel={place === 'other' ? otherPlace : usualPlace}
+      data-slim={place === 'slim' ? 'true' : undefined}
+    >
       <div
         className={tourPanelClass}
         role="dialog"
@@ -189,7 +234,7 @@ export default function TourPanel({
             </span>
           )}
         </div>
-        <TourLine line={line} />
+        <TourLine line={line} onTyped={setLineDone} />
         {!finishing && !cheer && stop.extra ? (
           <div className={extraClass}>
             {stop.extra === 'make' ? renderLumine() : stop.extra === 'apps' ? (

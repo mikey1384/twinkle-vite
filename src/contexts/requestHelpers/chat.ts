@@ -1,3 +1,4 @@
+import type { BuildGiftOptions } from '~/helpers/buildCeo';
 import type { DutyChoice, SuggestionDuty } from '~/helpers/websiteSuggestionDuty';
 import type { PrivateAnswer } from '~/helpers/websiteSuggestionThread';
 import { setFullBatteryUnits } from '~/helpers/battery';
@@ -45,9 +46,18 @@ import type {
 } from '~/helpers/topicBrain';
 
 export default function chatRequestHelpers({
-  auth,
+  auth: baseAuth,
   handleError
 }: RequestHelpers) {
+  // This website marks a Lumine reply as read when the project owner watches it
+  // finish, so the server may count her replies as unread for them.
+  const auth: typeof baseAuth = () => {
+    const config = baseAuth();
+    return {
+      ...config,
+      headers: { ...config.headers, 'x-twinkle-lumine-reply-alerts': '1' }
+    };
+  };
   let chatReadRequestSequence = 0;
 
   async function changeMembership(
@@ -66,6 +76,17 @@ export default function chatRequestHelpers({
         teamBuildId,
         assertStillBound,
         confirm,
+        async ask(team) {
+          await request.post(
+            `${URL}/build/${team.buildId}/collaboration-requests`,
+            {
+              joinMode: 'invite_only',
+              expectedOwnerUserId: team.ownerId,
+              message: ''
+            },
+            { ...config, meta: { maxRetries: 0 } }
+          );
+        },
         async send(fields) {
           const options = fields ? { ...config, meta: { maxRetries: 0 } } : config;
           const response = action === 'join'
@@ -1682,6 +1703,16 @@ export default function chatRequestHelpers({
         payload: { cardId },
         fallbackError: 'Unable to check card image generation status'
       });
+    },
+    async loadAICardHistory(cardId: number) {
+      try {
+        const { data } = await request.get(
+          `${URL}/chat/aiCard/history?cardId=${cardId}`
+        );
+        return data;
+      } catch (error) {
+        return handleError(error);
+      }
     },
     async getOffersForCard({
       cardId,
@@ -3695,7 +3726,7 @@ export default function chatRequestHelpers({
     // battle; the server enforces it). engine 2: this website plays the
     // turn-based battle (word battles v2); the server decides per member
     // (staged rollout) and says which engine in its reply.
-    async startWordBattle(wordId: number, seenForm?: string, practice?: boolean) {
+    async startWordBattle(wordId: number, seenForm?: string, practice?: boolean, acceptHalfPay?: boolean) {
       try {
         const { data } = await request.post(
           `${URL}/chat/vocabulary/battle/start`,
@@ -3703,7 +3734,9 @@ export default function chatRequestHelpers({
             wordId,
             engine: 2,
             ...(seenForm ? { seenForm } : {}),
-            ...(practice ? { practice: true } : {})
+            ...(practice ? { practice: true } : {}),
+            // the member saw that today's full-pay battles are used up
+            ...(acceptHalfPay ? { acceptHalfPay: true } : {})
           },
           auth()
         );
@@ -3795,27 +3828,14 @@ export default function chatRequestHelpers({
         return handleError(error);
       }
     },
-    // Monster Den: "Just read it" once today's battles are used up.
-    async readWordBattle(wordId: number) {
-      try {
-        const { data } = await request.post(
-          `${URL}/chat/vocabulary/battle/read`,
-          { wordId },
-          auth()
-        );
-        return data;
-      } catch (error) {
-        return handleError(error);
-      }
-    },
     // Re-hunt: battle an escaped word again, a day after it ran away (a
     // daily battle; full loot on a catch, once per word; the server enforces
     // all of it).
-    async startWordRehunt(wordId: number) {
+    async startWordRehunt(wordId: number, acceptHalfPay?: boolean) {
       try {
         const { data } = await request.post(
           `${URL}/chat/vocabulary/battle/start`,
-          { wordId, rehunt: true, engine: 2, allowPreparing: true },
+          { wordId, rehunt: true, engine: 2, allowPreparing: true, ...(acceptHalfPay ? { acceptHalfPay: true } : {}) },
           auth()
         );
         return data;
@@ -4023,7 +4043,8 @@ export default function chatRequestHelpers({
       wanted,
       offered,
       targetId,
-      clientRequestId
+      clientRequestId,
+      giftOptions
     }: {
       type: string;
       wanted: {
@@ -4040,11 +4061,12 @@ export default function chatRequestHelpers({
       };
       targetId: number;
       clientRequestId: string;
+      giftOptions?: BuildGiftOptions[];
     }) {
       try {
         const { data } = await request.post(
           `${URL}/chat/trade`,
-          { type, wanted, offered, targetId, clientRequestId },
+          { type, wanted, offered, targetId, clientRequestId, giftOptions },
           auth()
         );
         return data;
@@ -4534,12 +4556,15 @@ export default function chatRequestHelpers({
       channelId,
       lastReadMessageId,
       readSource,
-      visibleMessageCount = 0
+      visibleMessageCount = 0,
+      lumineReplyOnly = false
     }: {
       channelId: number;
       lastReadMessageId: number;
       readSource: string;
       visibleMessageCount?: number;
+      // Lumine's finished reply was seen; every message keeps its state.
+      lumineReplyOnly?: boolean;
     }) {
       if (channelId <= 0) return { success: false };
       const readTelemetry = nextChatReadRequestTelemetry();
@@ -4559,6 +4584,7 @@ export default function chatRequestHelpers({
             lastReadMessageId,
             readSource,
             visibleMessageCount,
+            ...(lumineReplyOnly ? { lumineReplyOnly } : {}),
             ...readTelemetry
           },
           {
@@ -4596,13 +4622,16 @@ export default function chatRequestHelpers({
       subchannelId,
       lastReadMessageId,
       readSource,
-      visibleMessageCount = 0
+      visibleMessageCount = 0,
+      lumineReplyOnly = false
     }: {
       channelId: number;
       subchannelId: number;
       lastReadMessageId: number;
       readSource: string;
       visibleMessageCount?: number;
+      // Lumine's finished reply was seen; every message keeps its state.
+      lumineReplyOnly?: boolean;
     }) {
       const readTelemetry = nextChatReadRequestTelemetry();
       recordChatBootstrapEvent('chat-last-read-request-start', {
@@ -4622,6 +4651,7 @@ export default function chatRequestHelpers({
             lastReadMessageId,
             readSource,
             visibleMessageCount,
+            ...(lumineReplyOnly ? { lumineReplyOnly } : {}),
             ...readTelemetry
           },
           {

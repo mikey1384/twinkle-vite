@@ -11,6 +11,7 @@ import { mobileMaxWidth } from '~/constants/css';
 import { getBuildWorkspacePath } from '~/helpers/buildNavigationHelpers';
 import { useContributionInviteStatusUpdater } from '~/helpers/hooks/useContributionInviteStatusUpdater';
 import { normalizeBuildCollaborationMode } from '~/helpers/buildProjectHelpers';
+import AppPeopleRow from '../AppPeopleRow';
 import BranchMainUpdateNotice from '../BranchMainUpdateNotice';
 import BranchSubmitToOwnerPanel from '../BranchSubmitToOwnerPanel';
 import { getBranchSubmitToOwnerTarget } from '~/helpers/branchSubmitToOwnerHelpers';
@@ -36,7 +37,7 @@ import {
   normalizeRuntimeAssetTransferProgressPayload,
   type RuntimeAssetTransferProgressPayload
 } from '../helpers/runtimeAssetTransferProgress';
-import { isBuildContributionOwnerReview } from '../helpers/branches';
+import { runsRootApp } from '../helpers/branches';
 import type {
   BuildCollaborationMode,
   BuildCollaborationRequest,
@@ -1168,6 +1169,7 @@ export default function CollaborationPanel({
       const hasPendingRequests = collaborationRequests.length > 0;
       return (
         <div className={embeddedBodyStackClass}>
+          {renderPeopleRow()}
           {hasPendingRequests
             ? renderOwnerTeamPanel({
                 showJoinRequests: true,
@@ -1183,22 +1185,25 @@ export default function CollaborationPanel({
     if (!isContributionFork) {
       return (
         <div className={embeddedBodyStackClass}>
+          {renderPeopleRow()}
           {renderStandaloneProjectLumineFixNotice()}
           {renderProjectChannel()}
         </div>
       );
     }
-    const ownerReview = isBuildContributionOwnerReview({
-      rootBuildUserId: build.rootBuildUserId,
-      userId
-    });
+    const ownerReview = runsRootApp(build, userId);
     return (
       <div className={embeddedBodyStackClass}>
+        {renderPeopleRow()}
         {renderContributionDetail(ownerReview)}
         {renderSubmitToOwnerPanel()}
         {renderProjectChannel()}
       </div>
     );
+  }
+
+  function renderPeopleRow() {
+    return <AppPeopleRow build={build} onBuildPatch={onBuildPatch} />;
   }
 
   function renderStandaloneProjectLumineFixNotice() {

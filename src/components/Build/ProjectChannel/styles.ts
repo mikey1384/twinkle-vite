@@ -1,5 +1,6 @@
 import { css } from '@emotion/css';
 import { Color } from '~/constants/css';
+import { noBorderInAiFrame } from '~/components/Avatar/AvatarFrame';
 
 // Note: Twinkle's root font-size in src/styles.css is 10px (1rem = 10px).
 const RADIUS_BUTTON = '12px';
@@ -543,6 +544,7 @@ export const lumineAvatarClass = css`
   overflow: hidden;
   background: #1c2541;
   border: 1px solid rgba(28, 37, 65, 0.22);
+  ${noBorderInAiFrame}
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -557,6 +559,7 @@ export const lumineChatAvatarClass = css`
   overflow: hidden;
   background: #1c2541;
   border: 1px solid rgba(28, 37, 65, 0.22);
+  ${noBorderInAiFrame}
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -784,6 +787,11 @@ export const quotedReplyHeaderClass = css`
   min-width: 0;
 `;
 
+// Lumine's thin ring reaches 3px past her picture: this keeps it off her name.
+export const quotedReplyFrameClass = css`
+  margin: 0 3px;
+`;
+
 export const quotedReplyAvatarClass = css`
   width: 16px;
   height: 16px;
@@ -907,9 +915,9 @@ export const askLumineBtnClass = css`
   min-height: 30px;
   padding: 0.35rem 0.9rem;
   border-radius: 10px;
-  border: 1px solid #c7d2fe;
-  background-color: #eef2ff;
-  color: #4338ca;
+  border: 1px solid var(--tw-accent-border, #bfdbfe);
+  background-color: var(--tw-accent-tint, #eaf3fe);
+  color: var(--tw-accent-ink, #418ceb);
   font-size: 1.22rem;
   font-weight: 700;
   cursor: pointer;
@@ -921,8 +929,7 @@ export const askLumineBtnClass = css`
   }
   @media (hover: hover) and (pointer: fine) {
     &:hover:not(:disabled) {
-      background-color: #e0e7ff;
-      border-color: #a5b4fc;
+      background-color: var(--tw-accent-tint-hover, #dbeafe);
     }
   }
 `;
@@ -1238,6 +1245,7 @@ export const activationAvatarClass = css`
   overflow: hidden;
   background-color: #1c2541;
   border: 1px solid rgba(28, 37, 65, 0.22);
+  ${noBorderInAiFrame}
 `;
 
 export const activationTitleClass = css`
@@ -1309,27 +1317,6 @@ export const activationLinkLabelClass = css`
   font-size: 1.3rem;
   font-weight: 700;
   color: #475569;
-`;
-
-export const activationSelectClass = css`
-  width: 100%;
-  min-width: 0;
-  max-width: 100%;
-  box-sizing: border-box;
-  min-height: 38px;
-  padding: 0.65rem 1rem;
-  border-radius: 10px;
-  border: 1px solid #cbd5e1;
-  background-color: #ffffff;
-  color: #0f172a;
-  font-size: 1.35rem;
-  font-weight: 600;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  outline: none;
-  &:focus {
-    border-color: #2563eb;
-  }
 `;
 
 export const activationSecondaryBtnClass = css`

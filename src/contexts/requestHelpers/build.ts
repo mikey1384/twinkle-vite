@@ -1,3 +1,4 @@
+import { readReplyShow } from '~/helpers/replyShow';
 import type { PlayerFrameTarget, PlayerWorld } from '~/contexts/Chat/worldFrame';
 import type { TeamJoinPolicy } from '~/helpers/buildProjectHelpers';
 import { assertNoBuildSecret } from '~/helpers/buildSecretScan';
@@ -4734,6 +4735,43 @@ export default function buildRequestHelpers({
       }
     },
 
+    async setBuildCeo({ buildId, userId }: { buildId: number; userId: number }) {
+      try {
+        const { data } = await request.put(
+          `${URL}/build/${buildId}/ceo`,
+          { userId },
+          auth()
+        );
+        return data;
+      } catch (error) {
+        return handleError(error);
+      }
+    },
+
+    async endBuildCeo({ buildId, userId }: { buildId: number; userId: number }) {
+      try {
+        const { data } = await request.delete(
+          `${URL}/build/${buildId}/ceo?userId=${userId}`,
+          auth()
+        );
+        return data;
+      } catch (error) {
+        return handleError(error);
+      }
+    },
+
+    async loadBuildGiftChoices(buildId: number) {
+      try {
+        const { data } = await request.get(
+          `${URL}/build/${buildId}/gift-choices`,
+          auth()
+        );
+        return data;
+      } catch (error) {
+        return handleError(error);
+      }
+    },
+
     async updateBuildCollaboration({
       buildId,
       collaborationMode,
@@ -4815,11 +4853,16 @@ export default function buildRequestHelpers({
       }
     },
 
-    async loadBuildContributors(buildId: number) {
+    async loadBuildContributors(
+      buildId: number,
+      // collapseKey null: a reload after a change never shares the reply of a
+      // request sent before it
+      options?: { collapseKey?: string | null }
+    ) {
       try {
         const { data } = await request.get(
           `${URL}/build/${buildId}/contributors`,
-          auth()
+          getBuildRequestConfig(options)
         );
         return data;
       } catch (error) {
@@ -9226,11 +9269,14 @@ export default function buildRequestHelpers({
 
     async requestLuminePassParentApproval({
       payerEmail,
+      useSavedEmail,
       payerName,
       lang = 'ko',
       priceTier = 'founding_50'
     }: {
-      payerEmail: string;
+      payerEmail?: string;
+      // the address from the child's sign-up, which only the server knows
+      useSavedEmail?: boolean;
       payerName?: string;
       lang?: 'ko' | 'en';
       priceTier?: 'founding_50' | 'standard' | 'annual';
@@ -9238,11 +9284,37 @@ export default function buildRequestHelpers({
       try {
         const { data } = await request.post(
           `${URL}/lumine-pass/parent-request`,
-          { payerEmail, payerName, lang, priceTier, campaign: currentCampaign() },
+          { payerEmail, useSavedEmail, payerName, lang, priceTier, campaign: currentCampaign() },
           {
             ...auth(),
             withCredentials: true
           }
+        );
+        return data;
+      } catch (error) {
+        return quietPurchaseError(error);
+      }
+    },
+
+    async loadFamilyPlanWayIn() {
+      try {
+        const { data } = await request.get(`${URL}/user/family-plan`, auth());
+        return data;
+      } catch (error) {
+        return quietPurchaseError(error);
+      }
+    },
+
+    // A parent account's membership card: the address of their own page
+    async openLuminePassParentPage(asked: {
+      childUserId: number;
+      lang: 'ko' | 'en';
+    }) {
+      try {
+        const { data } = await request.post(
+          `${URL}/lumine-pass/parent/open`,
+          asked,
+          { ...auth(), withCredentials: true }
         );
         return data;
       } catch (error) {
@@ -9276,6 +9348,7 @@ export default function buildRequestHelpers({
     async startLuminePassZeroCardTrial({
       token,
       freeLink,
+      hagwonBranch,
       payerEmail,
       payerName,
       lang = 'ko',
@@ -9286,6 +9359,7 @@ export default function buildRequestHelpers({
     }: {
       token?: string;
       freeLink?: boolean;
+      hagwonBranch?: string | null;
       payerEmail?: string;
       payerName?: string;
       lang?: 'ko' | 'en';
@@ -9301,6 +9375,7 @@ export default function buildRequestHelpers({
           {
             token,
             freeLink,
+            hagwonBranch,
             payerEmail,
             payerName,
             lang,
@@ -9582,6 +9657,52 @@ export default function buildRequestHelpers({
       } catch (error) {
         return handleError(error);
       }
+    },
+
+    async loadLatestBuildReplyShow(
+      buildId: number
+    ): Promise<{ showId: number; messageId: number } | null> {
+      const { data } = await request.get(
+        `${URL}/build/${buildId}/reply-show/latest`,
+        auth()
+      );
+      return data?.latest || null;
+    },
+    // Counted for the daily report; a card works the same if this is lost.
+    recordBuildReplyShowEvent({
+      buildId,
+      showId,
+      event,
+      card
+    }: {
+      buildId: number;
+      showId: number;
+      event: 'seen' | 'touched' | 'chosen';
+      card?: number;
+    }) {
+      return request
+        .post(
+          `${URL}/build/${buildId}/reply-show/${showId}/event`,
+          { event, card },
+          auth()
+        )
+        .then(
+          () => {},
+          () => {}
+        );
+    },
+    async loadBuildReplyShow({
+      buildId,
+      showId
+    }: {
+      buildId: number;
+      showId: number;
+    }) {
+      const { data } = await request.get(
+        `${URL}/build/${buildId}/reply-show/${showId}`,
+        auth()
+      );
+      return readReplyShow(data?.show);
     },
 
     async loadProjectChannelScreenshot({
@@ -9898,8 +10019,7 @@ export default function buildRequestHelpers({
       targetRunner,
       targetAgentId,
       batteryOfferId,
-      queueDraft,
-      branchReview
+      queueDraft
     }: {
       buildId: number;
       messageId: number;
@@ -9907,7 +10027,6 @@ export default function buildRequestHelpers({
       runRequestId?: string;
       targetRunner?: 'builtin' | 'cli';
       queueDraft?: boolean;
-      branchReview?: boolean;
       targetAgentId?: number | null;
       batteryOfferId?: number | null;
     }) {
@@ -9917,7 +10036,6 @@ export default function buildRequestHelpers({
           {
             ...(subchannelId && subchannelId > 0 ? { subchannelId } : {}),
             ...(queueDraft ? { queueDraft } : {}),
-            ...(branchReview ? { branchReview } : {}),
             ...(runRequestId ? { runRequestId } : {}),
             ...(targetRunner ? { targetRunner } : {}),
             ...(targetAgentId ? { targetAgentId } : {}),

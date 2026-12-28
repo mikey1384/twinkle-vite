@@ -104,7 +104,7 @@ export default function Menu({
   cardIsBurning = false,
   cardLevel,
   cardQuality,
-  craftBadge,
+  craftBadges,
   distillationYield,
   onBurnConfirm,
   onDistillConfirm,
@@ -117,7 +117,7 @@ export default function Menu({
   cardIsBurning?: boolean;
   cardLevel: number;
   cardQuality: string;
-  craftBadge: CardCraftBadge | null;
+  craftBadges: CardCraftBadge[];
   distillationYield: unknown;
   onBurnConfirm: () => Promise<void> | void;
   // Sends the confirmed v2 preview; the request ID is owned by the
@@ -308,12 +308,12 @@ export default function Menu({
               or use it for future AI Card related features. This action is
               irreversible, so make sure this is what you really want to do
               before proceeding
-              {craftBadge ? (
-                <span className={craftedBurnWarningClass}>
-                  Burning also removes <b>{craftBadge.name}</b> from{' '}
-                  <b>{craftedAssetPlace(craftBadge)}</b> for good.
+              {craftBadges.map((badge) => (
+                <span key={`${badge.kind}-${badge.buildId}-${badge.craftedAt}`} className={craftedBurnWarningClass}>
+                  Burning also removes <b>{badge.name}</b> from{' '}
+                  <b>{craftedAssetPlace(badge)}</b> for good.
                 </span>
-              ) : null}
+              ))}
             </span>
           }
           onConfirm={handleBurn}
@@ -440,12 +440,12 @@ export default function Menu({
                 The card is <b>permanently consumed</b> and can’t be burned for
                 XP afterward. Materials go to your Satchel.
               </p>
-              {craftBadge ? (
-                <span className={craftedBurnWarningClass}>
-                  Distilling also removes <b>{craftBadge.name}</b> from{' '}
-                  <b>{craftedAssetPlace(craftBadge)}</b> for good.
+              {craftBadges.map((badge) => (
+                <span key={`${badge.kind}-${badge.buildId}-${badge.craftedAt}`} className={craftedBurnWarningClass}>
+                  Distilling also removes <b>{badge.name}</b> from{' '}
+                  <b>{craftedAssetPlace(badge)}</b> for good.
                 </span>
-              ) : null}
+              ))}
               {distillError ? (
                 <div className={distillErrorBoxCls} role="alert">
                   {distillError}

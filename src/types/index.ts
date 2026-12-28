@@ -274,8 +274,8 @@ export interface User {
   canAccessSensitiveManagement?: boolean;
   // may connect a parent account to their own (the API says when it's ready)
   canConnectParent?: boolean;
-  // a parent, or a grown-up waiting to be let in (App/LimitedAccount)
-  limitedAccountKind?: 'parent' | 'waiting' | 'declined' | null;
+  // a parent, a grown-up waiting to be let in, or a Learner (App/LimitedAccount)
+  limitedAccountKind?: 'parent' | 'waiting' | 'learner' | 'declined' | null;
   // only for a new member whose features open chapter by chapter
   lockedFeatures?: string[];
   // the Explore chapter that opens each one

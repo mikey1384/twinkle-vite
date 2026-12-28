@@ -2612,7 +2612,7 @@ export default function userRequestHelpers({
     async searchUsers(query: string, { withCards = false } = {}) {
       try {
         const { data: users } = await axios.get(
-          `${URL}/user/users/search?queryString=${query}${
+          `${URL}/user/users/search?queryString=${encodeURIComponent(query)}${
             withCards ? '&withCards=1' : ''
           }`,
           withCards ? auth() : undefined
@@ -2625,7 +2625,9 @@ export default function userRequestHelpers({
     async searchUsersWithAchievements(query: string) {
       try {
         const { data: users } = await request.get(
-          `${URL}/user/users/search/achievements?queryString=${query}`
+          `${URL}/user/users/search/achievements?queryString=${encodeURIComponent(
+            query
+          )}`
         );
         return users;
       } catch (error) {
@@ -4076,6 +4078,44 @@ export default function userRequestHelpers({
       }
     },
     // Parent accounts and their children (server: parentLinks.ts)
+    // ideas and feedback, from a parent account or an emailed-link parent
+    async loadParentFeedback({ sessionToken }: { sessionToken?: string }) {
+      const { data } = await request.get(
+        `${URL}/parent-dashboard/feedback`,
+        parentFeedbackAuth(sessionToken)
+      );
+      return data;
+    },
+    async sendParentFeedback({
+      kind,
+      text,
+      sessionToken
+    }: {
+      kind: string;
+      text: string;
+      sessionToken?: string;
+    }) {
+      try {
+        const { data } = await request.post(
+          `${URL}/parent-dashboard/feedback`,
+          { kind, text },
+          parentFeedbackAuth(sessionToken)
+        );
+        return data;
+      } catch (error: any) {
+        throw Object.assign(new Error('Something went wrong.'), {
+          code: error?.response?.data?.code
+        });
+      }
+    },
+    async markParentFeedbackSeen({ sessionToken }: { sessionToken?: string }) {
+      const { data } = await request.post(
+        `${URL}/parent-dashboard/feedback/seen`,
+        {},
+        parentFeedbackAuth(sessionToken)
+      );
+      return data;
+    },
     async loadParentLinks() {
       return parentLinkRequest('get', 'links');
     },
@@ -4094,17 +4134,132 @@ export default function userRequestHelpers({
     async setChildPassword(change: { linkId: number; password: string }) {
       return parentLinkRequest('post', 'links/password', change);
     },
+    // the Twinkle hagwon a child goes to: said at sign-up, then for each child
+    async loadSignupHagwonAnswer() {
+      return parentLinkRequest('get', 'hagwon');
+    },
+    async loadChildHagwon(linkId: number) {
+      return parentLinkRequest('post', 'links/hagwon', { linkId });
+    },
+    async saveChildHagwon(answer: { linkId: number; branchKey: string | null }) {
+      return parentLinkRequest('post', 'links/hagwon/save', answer);
+    },
+    // the child's other accounts, which share their parent's limits
+    async loadChildAccounts(linkId: number) {
+      return parentLinkRequest('post', 'links/accounts', { linkId });
+    },
+    async askAboutChildAccount(asked: { linkId: number; name: string }) {
+      return parentLinkRequest('post', 'links/accounts/ask', asked);
+    },
+    async loadChildLimitsForParent(linkId: number) {
+      return parentLinkRequest('post', 'links/limits', { linkId });
+    },
+    async saveChildLimit(change: { linkId: number; limit: object }) {
+      return parentLinkRequest('post', 'links/limits/save', change);
+    },
+    async loadChildSettingsForParent(linkId: number) {
+      return parentLinkRequest('post', 'links/settings', { linkId });
+    },
+    async saveChildSetting(change: { linkId: number; kind: 'chat' | 'pause'; value: string }) {
+      return parentLinkRequest('post', 'links/settings/save', change);
+    },
+    async answerMySetting(answer: { linkId: number; kind: 'chat' | 'pause'; value: string; yes: boolean }) {
+      return parentLinkRequest('post', '/user/limits/settings/answer', answer);
+    },
+    // the child's own side
+    async loadMyLimits() {
+      return parentLinkRequest('get', '/user/limits');
+    },
+    async countMyTime() {
+      return parentLinkRequest('post', '/user/limits/time', {});
+    },
+    async loadMyHelpers(withUserId: number) {
+      const { data } = await request.get(
+        `${URL}/user/limits/help?with=${withUserId}`,
+        auth()
+      );
+      return data;
+    },
+    async writeToHelper(message: { with: number; text: string }) {
+      return parentLinkRequest('post', '/user/limits/help', message);
+    },
+    async answerMyLimit(answer: { linkId: number; yes: boolean; limit: object }) {
+      return parentLinkRequest('post', '/user/limits/answer', answer);
+    },
     async makeOtherParentCode(linkId: number) {
       return parentLinkRequest('post', 'links/invite', { linkId });
     },
-    async createChildAccount(child: {
-      username: string;
+    // under 14: Stripe's page for confirming the parent's card (no charge)
+    async startChildCheck(child: {
       firstname: string;
-      password: string;
       birthYear: number;
       birthMonth: number;
-      consent: boolean;
+      agreed: string;
+      language: 'ko' | 'en';
     }) {
+      return parentLinkRequest('post', '/user/signup/child/check/start', child);
+    },
+    // a teen's account they made already: the check opens the rest of Twinkle
+    async startMadeChildCheck(child: {
+      childUserId: number;
+      language: 'ko' | 'en';
+    }) {
+      return parentLinkRequest('post', '/user/signup/child/check/start', child);
+    },
+    // the approval that is ready to use, or null, and the children it opened
+    async finishChildCheck(asked: {
+      returned: 'finished' | 'left' | null;
+    }) {
+      return parentLinkRequest(
+        'post',
+        '/user/signup/child/check/finish',
+        asked
+      );
+    },
+    // the learning pages of someone not in the community yet
+    async loadLearnerHome() {
+      return parentLinkRequest('get', '/learner/home');
+    },
+    async loadLearnerStories(level: number) {
+      try {
+        const { data } = await request.get(
+          `${URL}/learner/stories?level=${level}`,
+          auth()
+        );
+        return data;
+      } catch (error: any) {
+        const { data, status } = error?.response || {};
+        throw Object.assign(new Error(data?.error || 'Something went wrong.'), {
+          status: Number(status || 0),
+          code: data?.code
+        });
+      }
+    },
+    async loadLearnerExams() {
+      return parentLinkRequest('get', '/learner/exams');
+    },
+    async startLearnerRound(round: Record<string, unknown>) {
+      return parentLinkRequest('post', '/learner/round', round);
+    },
+    async answerLearnerRound(answer: {
+      roundId: number;
+      index: number;
+      answer: number | string | null;
+    }) {
+      return parentLinkRequest('post', '/learner/answer', answer);
+    },
+    // under 14 the approval says who the child is
+    async createChildAccount(
+      child: { username: string; password: string; hagwonBranch?: string | null } & (
+        | { approvalId: number }
+        | {
+            firstname: string;
+            birthYear: number;
+            birthMonth: number;
+            agreed: string;
+          }
+      )
+    ) {
       return parentLinkRequest('post', '/user/signup/child', child);
     },
     // the parent's side, and the child's
@@ -4139,6 +4294,17 @@ export default function userRequestHelpers({
       }
     }
   };
+
+  // here by the emailed link, or signed in to a parent account. Never both: a
+  // child may be signed in on the same device.
+  function parentFeedbackAuth(sessionToken?: string) {
+    return {
+      ...(sessionToken
+        ? { headers: { 'x-parent-session': sessionToken } }
+        : auth()),
+      withCredentials: true
+    };
+  }
 
   async function parentLinkRequest(
     method: 'get' | 'post',

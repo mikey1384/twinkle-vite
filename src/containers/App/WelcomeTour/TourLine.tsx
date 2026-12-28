@@ -4,7 +4,7 @@ import { srOnlyClass, tourLineClass } from './styles';
 const TYPE_MS_PER_CHAR = 22;
 
 // The guide's words, typed out; a press shows them all.
-export default function TourLine({ line }: { line: string }) {
+export default function TourLine({ line, onTyped }: { line: string; onTyped?: (done: boolean) => void }) {
   const [typed, setTyped] = useState(0);
   const reduceMotion =
     typeof window !== 'undefined' &&
@@ -29,13 +29,16 @@ export default function TourLine({ line }: { line: string }) {
     return () => window.clearInterval(timer);
   }, [line, reduceMotion]);
 
+  const done = typed >= line.length;
+  useEffect(() => onTyped?.(done), [done, onTyped]);
+
   // the typed line is for the eyes; screen readers get the whole line once
   // (review 11-26 #8)
   return (
     <>
       <p
         className={tourLineClass}
-        data-typing={typed < line.length ? 'true' : undefined}
+        data-typing={!done ? 'true' : undefined}
         onClick={() => setTyped(line.length)}
         aria-hidden
       >

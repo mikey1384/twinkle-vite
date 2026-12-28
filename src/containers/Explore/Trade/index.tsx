@@ -25,7 +25,7 @@ export default function Trade() {
     'loading' | 'ready' | 'unavailable'
   >('loading');
 
-  const { tab, category } = useMemo(
+  const { tab, category, project } = useMemo(
     () => parseTradeSearchParams(searchParams),
     [searchParams]
   );
@@ -84,6 +84,7 @@ export default function Trade() {
           isActive
           initialTab={tab}
           initialAuctionCategory={category}
+          initialProjectId={project}
           onRouteStateChange={handleRouteStateChange}
           openItemSlug={openItemSlug}
           onOpenItemChange={onOpenItemChange}

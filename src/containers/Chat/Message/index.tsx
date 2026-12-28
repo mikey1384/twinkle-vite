@@ -25,6 +25,7 @@ import { MessageHeights } from '~/constants/state';
 import { loadChatMessageInBatch } from './messageLoadBatch';
 import { CIEL_TWINKLE_ID, ZERO_TWINKLE_ID } from '~/constants/defaultValues';
 import { useProjectChannelChat } from '~/components/Build/ProjectChannel/ChatContext';
+import { isAddedReply } from '~/components/Build/ProjectChannel/askQueue';
 import { isLumineProjectChannelMeta } from '~/components/Build/ProjectChannel/lumineReplyHelpers';
 
 function Message({
@@ -60,7 +61,6 @@ function Message({
   onChessSpoilerClick,
   onOmokBoardClick,
   onOmokSpoilerClick,
-  onReceiveNewMessage,
   onAiUsagePolicyUpdate,
   onOptimisticAiMessageSaveError,
   onReplyClick,
@@ -126,7 +126,6 @@ function Message({
   onChessSpoilerClick: (v: number) => void;
   onOmokBoardClick: () => void;
   onOmokSpoilerClick: (v: number) => void;
-  onReceiveNewMessage: () => void;
   onAiUsagePolicyUpdate?: (policy?: any) => void;
   onOptimisticAiMessageSaveError?: (payload: {
     content?: string;
@@ -285,6 +284,13 @@ function Message({
 
   if (loadFailed) {
     renderedContent = null;
+  } else if (isAddedReply(projectChannelMsg?.meta)) {
+    // The sender's own message carries the "Added" mark instead.
+    renderedContent = (
+      <div ref={ComponentRef}>
+        <div ref={PanelRef} />
+      </div>
+    );
   } else if (rootType === 'landTrade' && rootId && (message.isNotification || isNotification) && currentChannel?.twoPeople) {
     renderedContent = (
       <div ref={ComponentRef}>
@@ -394,7 +400,6 @@ function Message({
                 onCancelRewindRequest={onCancelRewindRequest}
                 onAcceptRewind={onAcceptRewind}
                 onDeclineRewind={onDeclineRewind}
-                onReceiveNewMessage={onReceiveNewMessage}
                 onAiUsagePolicyUpdate={onAiUsagePolicyUpdate}
                 onOptimisticAiMessageSaveError={onOptimisticAiMessageSaveError}
                 onReplyClick={onReplyClick}

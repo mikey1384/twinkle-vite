@@ -228,7 +228,7 @@ test('canonical last-read reconciliation is monotonic across writes, reads, and 
   );
   assert.match(
     requestSource,
-    /async updateChatLastRead\(\{[\s\S]*?lastReadMessageId[\s\S]*?await request\.post\(\s*`\$\{URL\}\/chat\/lastRead`,\s*\{\s*channelId,\s*lastReadMessageId,\s*readSource,\s*visibleMessageCount,\s*\.\.\.readTelemetry\s*\}/
+    /async updateChatLastRead\(\{[\s\S]*?lastReadMessageId[\s\S]*?await request\.post\(\s*`\$\{URL\}\/chat\/lastRead`,\s*\{\s*channelId,\s*lastReadMessageId,\s*readSource,\s*visibleMessageCount,\s*\.\.\.\(lumineReplyOnly \? \{ lumineReplyOnly \} : \{\}\),\s*\.\.\.readTelemetry\s*\}/
   );
   assert.match(mainSource, /reconcileChannelLastRead\(selectedChannelId\)/);
   assert.match(

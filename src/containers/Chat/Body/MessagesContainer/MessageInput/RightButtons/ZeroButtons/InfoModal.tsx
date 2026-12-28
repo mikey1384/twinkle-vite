@@ -52,8 +52,9 @@ export default function InfoModal({ onHide }: { onHide: () => void }) {
           </div>
           <div onClick={handleLinkClick}>
             <ProfilePic
+              simpleFrame
               style={{
-                marginTop: '2rem',
+                marginTop: '3rem',
                 width: '10rem',
                 cursor: 'pointer'
               }}

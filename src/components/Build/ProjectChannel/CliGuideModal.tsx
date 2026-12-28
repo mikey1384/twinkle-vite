@@ -1,4 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
+import AiFrame from '~/components/Avatar/AiFrame';
+import { noBorderInAiFrame } from '~/components/Avatar/AvatarFrame';
 import { css } from '@emotion/css';
 import { useArtifactWorkspacePortalContainer } from '~/components/ArtifactWorkspace';
 import Icon from '~/components/Icon';
@@ -28,7 +30,7 @@ const modalScrollMainClass = css`
 const welcomeBannerClass = css`
   display: flex;
   align-items: center;
-  gap: 1.2rem;
+  gap: 1.6rem;
   padding: 1.2rem 1.4rem;
   border-radius: 16px;
   background: linear-gradient(135deg, #eff6ff 0%, #f5f3ff 100%);
@@ -43,6 +45,7 @@ const bannerPortraitWrapClass = css`
   flex-shrink: 0;
   background: #1c2541;
   border: 2px solid #93c5fd;
+  ${noBorderInAiFrame}
   box-shadow: 0 3px 10px rgba(59, 130, 246, 0.2);
 `;
 
@@ -360,16 +363,18 @@ export function CliGuideContent({
   return (
     <div className={bodyClass}>
       <div className={welcomeBannerClass}>
-        <div className={bannerPortraitWrapClass}>
-          <img
-            src={LUMINE_AVATAR_URL}
-            alt="Lumine"
-            loading="eager"
-            decoding="async"
-            onError={handleLumineAvatarError}
-            className={bannerPortraitImgClass}
-          />
-        </div>
+        <AiFrame ai="Lumine">
+          <div className={bannerPortraitWrapClass}>
+            <img
+              src={LUMINE_AVATAR_URL}
+              alt="Lumine"
+              loading="eager"
+              decoding="async"
+              onError={handleLumineAvatarError}
+              className={bannerPortraitImgClass}
+            />
+          </div>
+        </AiFrame>
         <p style={{ margin: 0 }}>
           Want to build with your own{' '}
           <strong>Claude, ChatGPT/Codex, or Gemini</strong>?

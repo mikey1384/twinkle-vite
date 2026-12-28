@@ -27,6 +27,7 @@ interface ModalsProps {
   collaborationSettingsModalShown: boolean;
   descriptionModalShown: boolean;
   isOwner: boolean;
+  isAppOwner: boolean;
   savingDescription: boolean;
   savingThumbnail: boolean;
   sendingThumbnailToOwner: boolean;
@@ -49,7 +50,10 @@ interface ModalsProps {
   onHideCollaborationSettingsModal: () => void;
   onHideDescriptionModal: () => void;
   onHideThumbnailModal: () => void;
-  onBuildCollaborationPatch: (patch: Record<string, any>) => void;
+  onBuildCollaborationPatch: (
+    patch: Record<string, any>,
+    onlyForBuildId?: number
+  ) => void;
   onSaveThumbnail: (croppedImageUrl: string | null) => Promise<void> | void;
   onSaveThumbnailAndSendToOwner: (
     croppedImageUrl: string | null
@@ -75,6 +79,7 @@ export default function Modals({
   collaborationSettingsModalShown,
   descriptionModalShown,
   isOwner,
+  isAppOwner,
   savingDescription,
   savingThumbnail,
   sendingThumbnailToOwner,
@@ -133,7 +138,7 @@ export default function Modals({
           onSubmit={onSubmitBuildMetadata}
         />
       ) : null}
-      {collaborationSettingsModalShown && isOwner ? (
+      {collaborationSettingsModalShown && isAppOwner ? (
         <CollaborationSettingsModal
           build={build}
           canShowLumineChatVisibilitySetting={

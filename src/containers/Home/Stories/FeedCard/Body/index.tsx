@@ -62,6 +62,7 @@ import {
 } from './PreviewPrimitives';
 import TargetPreview from './TargetPreview';
 import { normalizeRootType } from '../helpers/navigation';
+import EmojiText from '~/components/Emoji/EmojiText';
 import { getCommentPreviewPlainText } from '../helpers/commentPreviewText';
 import type { Comment } from '~/types';
 import DailyGoalsPreview from './DailyGoalsPreview';
@@ -1430,7 +1431,7 @@ export function HomeFeedCommentPreview({
                     : ''
                 }`}
               >
-                {commentText}
+                <EmojiText>{commentText}</EmojiText>
               </span>
             </>
           )}

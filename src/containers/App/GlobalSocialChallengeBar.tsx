@@ -7,6 +7,7 @@ import React, {
 } from 'react';
 import { css, keyframes } from '@emotion/css';
 import { useLocation, useNavigate } from 'react-router-dom';
+import { noRingAroundFrame, ringFrameOnly } from '~/components/Avatar/AvatarFrame';
 import ProfilePic from '~/components/ProfilePic';
 import {
   useAppContext,
@@ -166,10 +167,10 @@ const cornerChipClass = css`
     stroke: #229859;
   }
   .chip-face {
+    ${ringFrameOnly}
     width: 30px;
     height: 30px;
     border-radius: 50%;
-    overflow: hidden;
   }
   .chip-copy {
     flex: 1 1 auto;
@@ -316,8 +317,8 @@ const handoffCardClass = css`
     width: 42px;
     height: 42px;
     border-radius: 50%;
-    overflow: hidden;
     box-shadow: 0 0 0 2px #e6f6ee;
+    ${noRingAroundFrame}
   }
   .handoff-badge {
     padding: 3px 9px;

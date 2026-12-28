@@ -83,6 +83,12 @@ export interface ProjectShareHolding {
   bestBidShares?: number;
 }
 
+// The one project a feed post or a link was about.
+export interface FocusProject {
+  buildId: number;
+  title?: string;
+}
+
 export interface ProjectSharesAuctionPayload {
   feeRatePercent: number;
   minDistinctPlayers: number;
@@ -176,8 +182,12 @@ function ProjectPicker({
 }
 
 export default function ProjectSharesAuctionTab({
+  focusProject,
+  onProjectFocused,
   onCoinsSynced
 }: {
+  focusProject?: FocusProject | null;
+  onProjectFocused?: () => void;
   onCoinsSynced?: (coins: number) => void;
 }) {
   const userId = useKeyContext((v) => v.myState.userId);
@@ -224,6 +234,7 @@ export default function ProjectSharesAuctionTab({
   const [boughtLotIds, setBoughtLotIds] = useState<number[]>([]);
   const [openLotId, setOpenLotId] = useState<number | null>(null);
   const [howOpen, setHowOpen] = useState(false);
+  const [focusNote, setFocusNote] = useState('');
   // Each answer shows where the tap happened: on the lot, by the member's own
   // orders, or in the open form.
   const [receipt, setReceipt] = useState<
@@ -252,7 +263,7 @@ export default function ProjectSharesAuctionTab({
   const [listModalOpen, setListModalOpen] = useState(false);
   const [selectedBuildId, setSelectedBuildId] = useState<number>(0);
   const [listSharesInput, setListSharesInput] = useState('10');
-  const [listPriceInput, setListPriceInput] = useState('100');
+  const [listPriceInput, setListPriceInput] = useState('');
   const [listModalError, setListModalError] = useState('');
 
   // Place Bid modal state
@@ -393,6 +404,33 @@ export default function ProjectSharesAuctionTab({
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Open the project they tapped, at its cheapest lot, once the list is here.
+  useEffect(() => {
+    if (!focusProject || !data) return;
+    const lots = data.listings.filter(
+      (l) => l.buildId === focusProject.buildId
+    );
+    const others = lots.filter((l) => !l.isMine);
+    const [lot] = (others.length ? others : lots).sort(
+      (a, b) => a.unitPriceCoins - b.unitPriceCoins
+    );
+    if (lot) {
+      setFocusNote('');
+      setExpandedHistoryListingId(null);
+      setOpenLotId(lot.id);
+      requestAnimationFrame(() =>
+        document
+          .querySelector(`[aria-controls="share-lot-${lot.id}"]`)
+          ?.scrollIntoView({ block: 'center' })
+      );
+    } else {
+      setFocusNote(
+        `No shares of ${focusProject.title || 'that project'} for sale right now.`
+      );
+    }
+    onProjectFocused?.();
+  }, [focusProject, data, onProjectFocused]);
 
   const expandedHistoryLot = (data?.listings || []).find(
     (l) => l.id === expandedHistoryListingId
@@ -656,6 +694,8 @@ export default function ProjectSharesAuctionTab({
     setListSharesInput(
       String(Math.max(1, Math.min(10, holding?.availableShares || 10)))
     );
+    // What someone will really pay, or nothing: a made-up price sells too low.
+    setListPriceInput(String(holding?.bestBidUnitPriceCoins || ''));
   }
 
   function openListForm() {
@@ -1095,6 +1135,12 @@ export default function ProjectSharesAuctionTab({
         </section>
       )}
 
+      {focusNote && (
+        <div className={emptyCardCls} role="status">
+          {focusNote}
+        </div>
+      )}
+
       {listings.length === 0 && !goneLotAnswer ? (
         <div className={emptyCardCls}>
           <Icon icon="chart-pie" size="2x" />
@@ -1217,6 +1263,7 @@ export default function ProjectSharesAuctionTab({
                               type="number"
                               min={1}
                               value={listPriceInput}
+                              placeholder="Your price"
                               onChange={(e) =>
                                 setListPriceInput(e.target.value)
                               }
@@ -1234,6 +1281,33 @@ export default function ProjectSharesAuctionTab({
                           </strong>
                           . No fee. You can cancel any time.
                         </p>
+                        {sellableBidHoldings.includes(selectedHolding) && (
+                          <div className="holding-summary">
+                            <span>
+                              Someone will pay{' '}
+                              {addCommasToNumber(
+                                selectedHolding.bestBidUnitPriceCoins || 0
+                              )}{' '}
+                              Coins a share right now.
+                            </span>
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              color="darkerGray"
+                              tone="flat"
+                              style={{ marginTop: '0.6rem', minHeight: '44px' }}
+                              uppercase={false}
+                              disabled={Boolean(busyKey)}
+                              onClick={() => {
+                                setListModalOpen(false);
+                                openSellForm(selectedHolding);
+                              }}
+                            >
+                              Sell to them
+                            </Button>
+                          </div>
+                        )}
                       </>
                     )}
                   </>

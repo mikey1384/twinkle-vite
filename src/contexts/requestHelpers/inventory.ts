@@ -23,6 +23,41 @@ export default function inventoryRequestHelpers({
   handleError: (error: unknown) => Promise<never>;
 }) {
   return {
+    async loadEmojiKeyboard() {
+      try {
+        const { data } = await request.get(`${URL}/emoji`, auth());
+        return data;
+      } catch (error) {
+        return handleError(error);
+      }
+    },
+    async loadEmojiMonsters({ cursor = 0, search = '' }: { cursor?: number; search?: string }) {
+      try {
+        const { data } = await request.get(
+          `${URL}/emoji/monsters?cursor=${cursor}&search=${encodeURIComponent(search)}`,
+          auth()
+        );
+        return data;
+      } catch (error) {
+        return handleError(error);
+      }
+    },
+    async loadEmojiCraftCards(cursor = 0) {
+      try {
+        const { data } = await request.get(`${URL}/emoji/cards?cursor=${cursor}`, auth());
+        return data;
+      } catch (error) {
+        return handleError(error);
+      }
+    },
+    async craftCardEmoji(cardId: number, confirmedEnergyCostPercent: number) {
+      try {
+        const { data } = await request.post(`${URL}/emoji/craft`, { cardId, confirmedEnergyCostPercent }, auth());
+        return data;
+      } catch (error) {
+        return handleError(error);
+      }
+    },
     async loadSatchel() {
       try {
         const { data } = await request.get(`${URL}/inventory/satchel`, auth());
@@ -62,16 +97,18 @@ export default function inventoryRequestHelpers({
     async forgeRecipe({
       recipeSlug,
       clientRequestId,
-      chosenWord
+      chosenWord,
+      stamp
     }: {
       recipeSlug: string;
       clientRequestId: string;
       chosenWord?: string;
+      stamp?: string;
     }) {
       try {
         const { data } = await request.post(
           `${URL}/inventory/forge/craft`,
-          { recipeSlug, clientRequestId, chosenWord },
+          { recipeSlug, clientRequestId, chosenWord, stamp },
           auth()
         );
         return data;
@@ -282,6 +319,26 @@ export default function inventoryRequestHelpers({
       try {
         const { data } = await request.get(
           `${URL}/inventory/ah/market-summary`
+        );
+        return data;
+      } catch (error) {
+        return handleError(error);
+      }
+    },
+    async loadTradeFeed({
+      category,
+      cursor
+    }: {
+      category?: string;
+      cursor?: string | null;
+    } = {}) {
+      const params = new URLSearchParams();
+      if (category && category !== 'all') params.set('category', category);
+      if (cursor) params.set('cursor', cursor);
+      try {
+        const { data } = await request.get(
+          `${URL}/inventory/ah/feed?${params}`,
+          auth()
         );
         return data;
       } catch (error) {

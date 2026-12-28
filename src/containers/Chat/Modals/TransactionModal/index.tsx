@@ -37,6 +37,7 @@ import type {
   TradeReview,
   TradeTerms
 } from '../../Trade/types';
+import type { BuildGiftOptions } from '~/helpers/buildCeo';
 import { errorClass, footerActionsClass } from '../../Trade/styles';
 import { useNavigate } from 'react-router-dom';
 import { socket } from '~/constants/sockets/api';
@@ -758,7 +759,7 @@ export default function TransactionModal({
               onInspectCard={onSetAICardModalCardId}
               isAICardModalShown={isAICardModalShown}
               onHide={() => setReview(null)}
-              onConfirm={() => handleConfirm(review)}
+              onConfirm={(giftOptions) => handleConfirm(review, giftOptions)}
             />
           )}
         </div>
@@ -858,7 +859,10 @@ export default function TransactionModal({
     setSelectedOption('want');
   }
 
-  async function handleConfirm(snapshot: TradeReview) {
+  async function handleConfirm(
+    snapshot: TradeReview,
+    giftOptions: BuildGiftOptions[]
+  ) {
     const { give, receive } = snapshot.terms;
     const type =
       snapshot.mode === 'send'
@@ -914,7 +918,8 @@ export default function TransactionModal({
             }
           : {})
       },
-      targetId: partner.id
+      targetId: partner.id,
+      ...(giftOptions.length ? { giftOptions } : {})
     };
     const clientRequestId = await getTransactionClientRequestId({
       userId: myId,

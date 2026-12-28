@@ -38,6 +38,7 @@ export default function LegacyModalLayout({
     }
 
     > main {
+      position: relative;
       display: flex;
       padding: ${deviceIsMobile || deviceIsTablet ? '1rem 1.5rem' : '1.5rem 2rem'};
       font-size: ${deviceIsMobile || deviceIsTablet ? '1.3rem' : '1.5rem'};

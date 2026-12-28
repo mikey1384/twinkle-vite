@@ -1,4 +1,5 @@
-import type { AskQueue } from './askQueue';
+import AiFrame from '~/components/Avatar/AiFrame';
+import { isAddedReply, type AskQueue } from './askQueue';
 import TeamBranchSuggestion from './TeamBranchSuggestion';
 import React from 'react';
 import Icon from '~/components/Icon';
@@ -37,6 +38,7 @@ import {
   messageHeaderWithReplyClass,
   messageRowClass,
   quotedReplyAvatarClass,
+  quotedReplyFrameClass,
   quotedReplyBodyClass,
   quotedReplyBoxClass,
   quotedReplyHeaderClass,
@@ -71,6 +73,7 @@ export default function ProjectMessageRow({
   ownerUserId = 0,
   ownerUsername,
   isFounder,
+  isCeo = false,
   askQueue,
   activeRunState = 'idle',
   actionBusyId,
@@ -104,6 +107,7 @@ export default function ProjectMessageRow({
   ownerUserId?: number;
   ownerUsername: string;
   isFounder: boolean;
+  isCeo?: boolean;
   viewerUserId?: number;
   shareholderAsk?: ShareholderAskChannelState | null;
   askQueue?: AskQueue;
@@ -144,6 +148,9 @@ export default function ProjectMessageRow({
   const upvoteActive = message.votes.viewerVotes.includes('upvote_idea');
   const isChatSurface = surface === 'chat';
 
+  // The sender's own message carries the "Added" mark instead.
+  if (isAddedReply(meta)) return null;
+
   if (isLumineCard) {
     const canShowStudioReply = Boolean(!isBuilding && onReply);
     return (
@@ -153,18 +160,20 @@ export default function ProjectMessageRow({
         }
         data-testid={`pc-lumine-msg-${message.id}`}
       >
-        <div
-          className={isChatSurface ? lumineChatAvatarClass : lumineAvatarClass}
-        >
-          <img
-            src={LUMINE_AVATAR_URL}
-            alt="Lumine"
-            loading="eager"
-            decoding="async"
-            onError={handleLumineAvatarError}
-            className={lumineAvatarImgClass}
-          />
-        </div>
+        <AiFrame ai="Lumine">
+          <div
+            className={isChatSurface ? lumineChatAvatarClass : lumineAvatarClass}
+          >
+            <img
+              src={LUMINE_AVATAR_URL}
+              alt="Lumine"
+              loading="eager"
+              decoding="async"
+              onError={handleLumineAvatarError}
+              className={lumineAvatarImgClass}
+            />
+          </div>
+        </AiFrame>
         <div className={messageContentColClass}>
           <div
             className={`${messageHeaderClass}${canShowStudioReply ? ` ${messageHeaderWithReplyClass}` : ''}`}
@@ -215,12 +224,16 @@ export default function ProjectMessageRow({
             buildIsPublic={buildIsPublic}
             publishedArtifactVersionId={publishedArtifactVersionId}
             ownerUsername={ownerUsername}
-            isFounder={isFounder}
+            isFounder={isFounder || isCeo}
             actionBusyId={actionBusyId}
             onApproveProposal={onApproveProposal}
             onDismissProposal={onDismissProposal}
-            onFallbackCliTask={askQueue && askQueue.count !== 1 ? undefined : onFallbackCliTask}
-            onCancelCliTask={onCancelCliTask}
+            onFallbackCliTask={
+              !isFounder || (askQueue && askQueue.count !== 1)
+                ? undefined
+                : onFallbackCliTask
+            }
+            onCancelCliTask={isFounder ? onCancelCliTask : undefined}
             onWatchLumineCode={onWatchLumineCode}
             onTryOptionB={onTryOptionB}
             onHandToCli={onHandToCli}
@@ -289,16 +302,18 @@ export default function ProjectMessageRow({
           >
             <div className={quotedReplyHeaderClass}>
               {message.targetMessage.isLumineSender ? (
-                <span className={quotedReplyAvatarClass}>
-                  <img
-                    src={LUMINE_AVATAR_URL}
-                    alt="Lumine"
-                    loading="eager"
-                    decoding="async"
-                    onError={handleLumineAvatarError}
-                    className={lumineAvatarImgClass}
-                  />
-                </span>
+                <AiFrame ai="Lumine" className={quotedReplyFrameClass}>
+                  <span className={quotedReplyAvatarClass}>
+                    <img
+                      src={LUMINE_AVATAR_URL}
+                      alt="Lumine"
+                      loading="eager"
+                      decoding="async"
+                      onError={handleLumineAvatarError}
+                      className={lumineAvatarImgClass}
+                    />
+                  </span>
+                </AiFrame>
               ) : (
                 <Icon
                   icon="reply"
@@ -327,18 +342,23 @@ export default function ProjectMessageRow({
             suggestion={message.branchSuggestion}
             messageId={message.id}
             isFounder={isFounder}
-            busy={activeRunState === 'running'}
+            viewerUserId={viewerUserId}
+            batteryOffers={batteryOffers}
+            asking={actionBusyId === `ask-${message.id}`}
+            running={activeRunState === 'running'}
+            testIdPrefix="ask-lumine-btn"
+            onAskLumine={onAskLumine}
           />
         ) : (
           <>
-            {(isFounder &&
+            {((isFounder || isCeo) &&
               onAskLumine &&
               !message.isNotification &&
               Boolean(message.content?.trim())) ||
             meta?.kind === 'member_idea' ||
             message.votes.upvote_idea > 0 ? (
               <div className={voteRowClass}>
-                {isFounder &&
+                {(isFounder || isCeo) &&
                 onAskLumine &&
                 !message.isNotification &&
                 Boolean(message.content?.trim()) ? (

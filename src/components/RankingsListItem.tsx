@@ -87,7 +87,7 @@ export default function RankingsListItem({
         background: #fff;
         box-shadow: ${bordered ? '0 1px 0 rgba(15, 23, 42, 0.08)' : 'none'};
         @media (max-width: ${tabletMaxWidth}) {
-          padding: ${small ? '0.6rem 0.75rem' : '0.85rem 1rem'};
+          padding: ${small ? '0.75rem' : '0.85rem 1rem'};
           gap: ${small ? '0.6rem' : '0.9rem'};
         }
       `,

@@ -1,4 +1,6 @@
 import React, { useState } from 'react';
+import { css } from '@emotion/css';
+import AiFrame from '~/components/Avatar/AiFrame';
 import ErrorBoundary from '~/components/ErrorBoundary';
 import Button from '~/components/Button';
 import zero from '~/assets/zero-small.png';
@@ -11,6 +13,11 @@ import { Color } from '~/constants/css';
 import useWorkshopEngineerMode, {
   workshopEngineerGlowClass
 } from '~/helpers/hooks/useWorkshopEngineerMode';
+
+const faceClass = css`
+  height: 82%;
+  aspect-ratio: 1;
+`;
 
 export default function ZeroButton({ style }: { style?: React.CSSProperties }) {
   const navigate = useNavigate();
@@ -70,19 +77,21 @@ export default function ZeroButton({ style }: { style?: React.CSSProperties }) {
             pointerEvents: 'none'
           }}
         >
-          <img
-            src={engineerMode ? zeroBuilder : zero}
-            alt=""
-            aria-hidden="true"
-            className={engineerMode ? workshopEngineerGlowClass : undefined}
-            style={{
-              height: '82%',
-              aspectRatio: '1',
-              borderRadius: '50%',
-              objectFit: 'cover',
-              userSelect: 'none'
-            }}
-          />
+          <AiFrame ai="Zero" className={faceClass}>
+            <img
+              src={engineerMode ? zeroBuilder : zero}
+              alt=""
+              aria-hidden="true"
+              className={engineerMode ? workshopEngineerGlowClass : undefined}
+              style={{
+                width: '100%',
+                height: '100%',
+                borderRadius: '50%',
+                objectFit: 'cover',
+                userSelect: 'none'
+              }}
+            />
+          </AiFrame>
         </div>
         {chatLoading && (
           <div

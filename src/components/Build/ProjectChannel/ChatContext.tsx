@@ -154,6 +154,7 @@ export interface ProjectChannelChatContextValue {
   onInspectPreview: (artifactVersionId: number) => void;
   onInspectDiff: (messageId: number, paths: string[]) => void;
   onToggleVote: (messageId: number, voteKind: ProjectChannelVoteKind) => void;
+  onReply: (text: string, targetMessageId: number) => Promise<void>;
 }
 
 const ProjectChannelChatContext =
@@ -235,6 +236,9 @@ export function ProjectChannelChatProvider({
   const loadBuildChannelShareholderAsks = useAppContext(
     (v) => v.requestHelpers.loadBuildChannelShareholderAsks
   );
+  const loadProjectChannelByChatId = useAppContext(
+    (v) => v.requestHelpers.loadProjectChannelByChatId
+  );
   const setBuildShareholderAskSetting = useAppContext(
     (v) => v.requestHelpers.setBuildShareholderAskSetting
   );
@@ -312,6 +316,7 @@ export function ProjectChannelChatProvider({
   const [dutySaving, setDutySaving] = useState(false);
   const [cliDutyBusy, setCliDutyBusy] = useState(false);
   const [actionBusyId, setActionBusyId] = useState('');
+  const askingRef = useRef(new Set<number>());
   const [actionError, setActionError] = useState('');
   const [cliGuideState, setCliGuideState] = useState<{
     open: boolean;
@@ -555,6 +560,40 @@ export function ProjectChannelChatProvider({
     normalizedSubchannelId,
     onUnlinked
   ]);
+
+  // Gaining or losing the CEO role changes who may ask Lumine here.
+  useEffect(() => {
+    if (!activeBuildId || !activeChannelId) return;
+    let cancelled = false;
+    async function handleCeoUpdated(update: { buildId?: number }) {
+      if (Number(update?.buildId || 0) !== Number(activeBuildId)) return;
+      const latest = await loadProjectChannelByChatId({
+        channelId: activeChannelId,
+        subchannelId: normalizedSubchannelId
+      }).catch(() => null);
+      if (cancelled || !latest?.permissions) return;
+      setState((prev) =>
+        prev
+          ? {
+              ...prev,
+              build: latest.build,
+              permissions: latest.permissions,
+              roomPermissions: latest.roomPermissions,
+              cliDuty: latest.cliDuty,
+              batteryOffers: latest.batteryOffers,
+              shareholderAsk: latest.shareholderAsk,
+              lumineCliActive: latest.lumineCliActive
+            }
+          : prev
+      );
+    }
+    socket.on('build_ceo_updated', handleCeoUpdated);
+    return () => {
+      cancelled = true;
+      socket.off('build_ceo_updated', handleCeoUpdated);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- stable helper
+  }, [activeBuildId, activeChannelId, normalizedSubchannelId]);
 
   const handleDutyModeChange = useCallback(
     async (nextMode: LumineDutyMode) => {
@@ -1094,6 +1133,7 @@ export function ProjectChannelChatProvider({
       onOpenStudio: () => navigate(`/build/${activeTargetBuildId}`),
       onWatchLumineCode: handleWatchLumineCode,
       onOpenInPlacePreview: handleOpenInPlacePreview,
+      onReply: handleSendInPlaceMessage,
       onUnlink:
         normalizedSubchannelId === 0 && state.permissions.canManageLink
           ? handleUnlink
@@ -1102,6 +1142,9 @@ export function ProjectChannelChatProvider({
         messageId: number,
         target?: AskLumineTargetOptions
       ) => {
+        // A second tap can land before the button turns off.
+        if (askingRef.current.has(messageId)) return;
+        askingRef.current.add(messageId);
         setActionBusyId(`ask-${messageId}`);
         setActionError('');
         try {
@@ -1128,6 +1171,7 @@ export function ProjectChannelChatProvider({
               'Could not ask Lumine right now. Please try again.'
           );
         } finally {
+          askingRef.current.delete(messageId);
           setActionBusyId('');
         }
       },
@@ -1300,6 +1344,7 @@ export function ProjectChannelChatProvider({
     handleVoteShareholderAsk,
     handleDecideShareholderAsk,
     handleOpenInPlacePreview,
+    handleSendInPlaceMessage,
     handleRemoveCliAgent,
     handleSetDefaultRunner,
     handleUnlink,

@@ -20,6 +20,7 @@ import {
 } from '~/constants/defaultValues';
 import { socket } from '~/constants/sockets/api';
 import { getLumineChatKind } from '~/contexts/Chat/lumineChats';
+import { isFollowingChatBottom } from './helpers/followChatBottom';
 import { isMobile, parseChannelPath } from '~/helpers';
 import { trackEvent } from '~/helpers/analytics';
 import { getChatProjectionActivityRevision } from '~/helpers/chatUnreadActivity';
@@ -53,7 +54,6 @@ import {
 } from '~/contexts';
 import { User } from '~/types';
 import CallScreens from './CallScreens';
-import { CALL_SCREEN_HEIGHT } from './constants';
 import Content from './Content';
 import Modals from './Modals';
 import type {
@@ -322,9 +322,6 @@ export default function MessagesContainer({
     selectedChannelId
   ]);
 
-  const [textAreaHeight, setTextAreaHeight] = useState(0);
-  const [replyTargetHeight, setReplyTargetHeight] = useState(0);
-  const [aiUsagePolicyHeight, setAiUsagePolicyHeight] = useState(0);
   const [inviteUsersModalShown, setInviteUsersModalShown] = useState(false);
   const [selectVideoModalShown, setSelectVideoModalShown] = useState(false);
   const [deleteModal, setDeleteModal] = useState<DeleteModalState>({
@@ -748,22 +745,6 @@ export default function MessagesContainer({
   // Keep the canonical interaction gate immediate, but avoid flashing a
   // transient status pill for a recovery that finishes in under one beat.
   const catchUpStatusShown = catchUpStatusPending && catchUpStatusDelayElapsed;
-  const containerHeight = `CALC(100% - 1rem - 2px - ${
-    socketConnected && textAreaHeight ? `${textAreaHeight}px - 1rem` : '5.5rem'
-  }${aiUsagePolicyHeight ? ` - ${aiUsagePolicyHeight}px` : ''}${
-    socketConnected && appliedIsRespondingToSubject
-      ? ' - 8rem - 2px'
-      : replyTarget
-        ? ` - ${replyTargetHeight}px - 2px`
-        : chessTarget
-          ? ' - 24rem - 2px'
-          : ''
-  }${catchUpStatusShown || selectedTerminalChatRecovery ? ' - 4rem' : ''}
-    ${
-      selectedChannelIsOnCall || selectedChannelIsOnAICall
-        ? ` - ${CALL_SCREEN_HEIGHT}`
-        : ''
-    })`;
 
   useEffect(() => {
     const topicMessageIds =
@@ -1229,9 +1210,7 @@ export default function MessagesContainer({
   const handleSaveScrollPositionForAll = useCallback(() => {
     // If user is at the bottom, don't save a scroll position
     // This allows the default "scroll to bottom" behavior to work when returning
-    const scrollTop = MessagesRef.current?.scrollTop ?? 0;
-    const isAtBottom = scrollTop >= -1;
-    if (isAtBottom) {
+    if (isFollowingChatBottom(MessagesRef.current)) {
       MessageToScrollToFromAll.current = null;
       return;
     }
@@ -1570,7 +1549,6 @@ export default function MessagesContainer({
       subchannelId?: number;
       lumineAskIntent?: Record<string, any> | null;
     }) => {
-      setTextAreaHeight(0);
       if (chessTarget && !target && !appliedIsRespondingToSubject) {
         return handleSubmitChessTargetMessage({ content, selectedTab, subchannelId, topicId });
       }
@@ -2009,19 +1987,7 @@ export default function MessagesContainer({
         lumineAskIntent
       });
     },
-    onHeightChange: (height: number) => {
-      if (height !== textAreaHeight) {
-        setTextAreaHeight(height > 46 ? height : 0);
-      }
-    },
-    onReplyTargetHeightChange: setReplyTargetHeight,
-    onAiUsagePolicyHeightChange: (height: number) => {
-      setAiUsagePolicyHeight((currentHeight) =>
-        currentHeight === height ? currentHeight : height
-      );
-    },
     onSelectVideoButtonClick: () => setSelectVideoModalShown(true),
-    onSetTextAreaHeight: setTextAreaHeight,
     onSetTransactionModalShown: setTransactionModalShown,
     onRegisterSetText: handleRegisterMessageInputSetText,
     onRegisterAiUsagePolicyUpdate: handleRegisterAiUsagePolicyUpdate,
@@ -2105,12 +2071,14 @@ export default function MessagesContainer({
       <Content
         catchUpStatusShown={catchUpStatusShown}
         catchUpTerminalError={!!selectedTerminalChatRecovery}
-        containerHeight={containerHeight}
         subchannel={subchannel}
         channelHeaderProps={channelHeaderProps}
         displayedMessagesProps={displayedMessagesProps}
         messageInputKey={selectedChannelId}
         messageInputProps={messageInputProps}
+        onCall={
+          selectedChannelIsOnCall || (selectedChannelIsOnAICall && !!partner)
+        }
         onRetryCatchUp={() => handleRetryChatRecovery()}
       />
       <Modals

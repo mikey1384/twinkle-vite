@@ -1,5 +1,6 @@
 import { FEATURE_LOCKED_EVENT } from '~/helpers/featureGates';
 import { isRepeatedView, readTinyView, type LastView } from '../helpers/repeatedView';
+import { createWorldBridgeReporter } from '../helpers/worldBridgeReports';
 import {
   matchesFrameReceipt,
   rememberFrame,
@@ -308,35 +309,17 @@ function isBridgeNonceRequestOpen(frameMeta: PreviewFrameMeta) {
   return !expiresAt || expiresAt > Date.now();
 }
 
+let activeChessBridgeUsers = 0;
+
 // Client-side capture of where a build's world request dies BEFORE it reaches
 // the backend (the host nonce gate / auth wait / emit), so the Management
 // "Build Worlds" page can see failures that never produce a server-side row.
-// Bounded per page load so a misbehaving build can never flood the socket/db.
-let worldBridgeTelemetryCount = 0;
-const WORLD_BRIDGE_TELEMETRY_CAP = 200;
-let activeChessBridgeUsers = 0;
-
-function emitWorldBridgeTelemetry(data: {
-  buildId?: number | null;
-  worldKey?: unknown;
-  roomKey?: unknown;
-  instanceId?: unknown;
-  outcome: string;
-  stage: string;
-  messageType?: string;
-  errorCode?: string | null;
-  message?: string;
-  hadNonce?: boolean;
-}) {
-  if (!data.buildId) return;
-  if (worldBridgeTelemetryCount >= WORLD_BRIDGE_TELEMETRY_CAP) return;
-  worldBridgeTelemetryCount += 1;
-  try {
-    socket.emit('build_app_world_bridge_telemetry', data);
-  } catch {
-    // Bridge telemetry must never affect the preview bridge.
-  }
-}
+// Repeats are counted and sent in small batches (worldBridgeReports.ts).
+const emitWorldBridgeTelemetry = createWorldBridgeReporter({
+  emit: (report) => socket.emit('build_app_world_bridge_telemetry', report),
+  isConnected: () => socket.connected,
+  onceConnected: (callback) => socket.once('connect', callback)
+});
 
 const showChatLocked = () =>
   window.dispatchEvent(new CustomEvent(FEATURE_LOCKED_EVENT, { detail: { feature: 'people' } }));
@@ -2116,6 +2099,7 @@ export function useHostBridge({
       }
       const cardId = await selectCard({
         mode: isLive ? 'live' : 'preview',
+        buildId: Number(activeBuild.id),
         appTitle: String(activeBuild.title || 'This app'),
         cardId: requestedCardId,
         ...(cost ? { energyCostPercent: cost } : {}),

@@ -2,6 +2,8 @@ import React, { useMemo } from 'react';
 import FileInfo from './FileInfo';
 import ImagePreview from './ImagePreview';
 import MediaPlayer from './MediaPlayer';
+import PostVideo from './PostVideo';
+import VideoThumb from './VideoThumb';
 import ErrorBoundary from '~/components/ErrorBoundary';
 import { Color } from '~/constants/css';
 import { getFileInfoFromFileName } from '~/helpers/stringHelpers';
@@ -32,6 +34,7 @@ export default function ContentFileViewer({
   thumbHeight,
   thumbUrl,
   videoHeight,
+  videoMaxHeight,
   modalOverModal
 }: {
   className?: string;
@@ -58,6 +61,7 @@ export default function ContentFileViewer({
   thumbHeight?: string;
   thumbUrl?: string;
   videoHeight?: string;
+  videoMaxHeight?: string;
   modalOverModal?: boolean;
 }) {
   const { color: linkColor } = useRoleColor('link', {
@@ -117,6 +121,31 @@ export default function ContentFileViewer({
               }
               attachmentLocked={attachmentLocked}
             />
+          </ErrorBoundary>
+        ) : fileType === 'video' && isDisplayedOnHome ? (
+          <ErrorBoundary componentPath="ContentFileViewer/PostVideo">
+            {isThumb ? (
+              <VideoThumb
+                height={thumbHeight}
+                src={src}
+                theme={theme}
+                thumbUrl={thumbUrl}
+              />
+            ) : (
+              <PostVideo
+                compact={compactMode}
+                contentId={contentId || 0}
+                contentType={contentType}
+                isSecretAttachment={isSecretAttachment}
+                maxHeight={videoMaxHeight}
+                onPlay={onMediaPlay}
+                onPause={onMediaPause}
+                src={src}
+                theme={theme}
+                thumbUrl={thumbUrl}
+                userIsUploader={userIsUploader}
+              />
+            )}
           </ErrorBoundary>
         ) : fileType === 'video' || (fileType === 'audio' && !isThumb) ? (
           <div

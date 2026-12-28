@@ -1,3 +1,4 @@
+import type { BuildCeo } from '~/helpers/buildCeo';
 import PagePin from '~/components/PagePin';
 import React, { useEffect, useState } from 'react';
 import { BuildReachChip } from '~/components/Build/Reach';
@@ -208,6 +209,7 @@ interface HeaderProps {
     contributionStatus?: string | null;
     contributionRootBuildId?: number | null;
     rootBuildUserId?: number | null;
+    ceo?: BuildCeo | null;
     rootBuildUsername?: string | null;
     rootBuildProfilePicUrl?: string | null;
     rootBuildSourceBuildId?: number | null;
@@ -225,6 +227,7 @@ interface HeaderProps {
   canEditMetadata: boolean;
   canEditThumbnail: boolean;
   isOwner: boolean;
+  isAppOwner: boolean;
   publishing: boolean;
   savingThumbnail: boolean;
   showContributionButton: boolean;
@@ -270,6 +273,7 @@ interface HeaderProps {
   onTogglePublish: () => void;
   onUnpublish?: () => void;
   onDelete?: () => void;
+  onStepDownAsCeo?: () => void;
   canLeaveTeam?: boolean;
   onLeaveTeam?: () => void;
 }
@@ -438,6 +442,7 @@ export default function Header({
   canEditMetadata,
   canEditThumbnail,
   isOwner,
+  isAppOwner,
   publishing,
   savingThumbnail,
   showContributionButton,
@@ -465,6 +470,7 @@ export default function Header({
   onResetBranchToMain,
   onMergeBranchTargetChange,
   onDelete,
+  onStepDownAsCeo,
   canLeaveTeam,
   onLeaveTeam,
   onOpenAppSecrets,
@@ -554,7 +560,22 @@ export default function Header({
     ) : isContributionFork ? (
       <>Project and branch by {renderHeaderUsername(sharedOwnerUser)}</>
     ) : (
-      <>by {renderHeaderUsername(projectOwnerUser)}</>
+      <>
+        by {renderHeaderUsername(projectOwnerUser)}
+        {build.ceo ? (
+          <>
+            {' '}
+            · CEO{' '}
+            {renderHeaderUsername(
+              getHeaderUsernameUser({
+                id: build.ceo.userId,
+                profilePicUrl: build.ceo.profilePicUrl,
+                username: build.ceo.username
+              })
+            )}
+          </>
+        ) : null}
+      </>
     );
   const showContributionStatusBadge =
     isContributionFork &&
@@ -605,7 +626,7 @@ export default function Header({
     error: rewardStatus.error
   };
   const rewardChipShown = Boolean(
-    isOwner && !isContributionFork && shouldShowRewardStatus(rewardChipInput)
+    isAppOwner && !isContributionFork && shouldShowRewardStatus(rewardChipInput)
   );
   const rewardChip = rewardChipShown ? (
     <RewardStatusChip
@@ -662,7 +683,7 @@ export default function Header({
         onClick: onOpenThumbnailModal
       });
     }
-    if (isOwner && !isContributionFork) {
+    if (isAppOwner && !isContributionFork) {
       // An app that has never used rewards has no reward status to show; the
       // item comes back once saved code uses them (and while status loads).
       // While the XP & Coins chip is in the strip, the chip is the way in.
@@ -689,7 +710,7 @@ export default function Header({
         onClick: onOpenCollaborationSettings
       });
     }
-    if (isOwner && !isContributionFork && onOpenAppSecrets) {
+    if (isAppOwner && !isContributionFork && onOpenAppSecrets) {
       items.push({
         label: (
           <>
@@ -714,7 +735,7 @@ export default function Header({
         onClick: () => setByoSetupOpen(true)
       });
     }
-    if (isOwner && !isContributionFork && build.isPublic) {
+    if (isAppOwner && !isContributionFork && build.isPublic) {
       items.push({
         label: (
           <>
@@ -739,6 +760,19 @@ export default function Header({
         ),
         style: { color: Color.red(), fontWeight: 800 },
         onClick: onDelete
+      });
+    }
+    if (onStepDownAsCeo) {
+      items.push({ separator: true });
+      items.push({
+        label: (
+          <>
+            <Icon icon="right-from-bracket" />
+            <span>Step down as CEO</span>
+          </>
+        ),
+        style: { color: Color.red(), fontWeight: 800 },
+        onClick: onStepDownAsCeo
       });
     }
     if (canLeaveTeam && onLeaveTeam) {
@@ -1120,13 +1154,13 @@ export default function Header({
           <AppAddress
             key={Number(build.id)}
             buildId={Number(build.id)}
-            isOwner={Boolean(isOwner)}
+            isOwner={isAppOwner}
             appTitle={String(build.title || '')}
             hasUnsavedChanges={hasUnsavedRewardChanges}
             onSaveChanges={onSaveBeforeLeaving || onSaveRewardCode}
           >
             {rewardChip}
-            {isOwner ? (
+            {isAppOwner ? (
               // Creator Reach & Visits: free for every creator
               <BuildReachChip
                 buildId={Number(build.id)}
@@ -1142,11 +1176,11 @@ export default function Header({
       </div>
       {build.isPublic && contributionStatus === 'none' ? (
         // the domain buyer's purchase under way: Setting up… / 1 step left
-        <AppAddressProgressNotice buildId={Number(build.id)} isOwner={Boolean(isOwner)} />
+        <AppAddressProgressNotice buildId={Number(build.id)} isOwner={isAppOwner} />
       ) : contributionStatus === 'none' ? (
-        <DomainOwnerProgressBanner buildId={Number(build.id)} isOwner={Boolean(isOwner)} />
+        <DomainOwnerProgressBanner buildId={Number(build.id)} isOwner={isAppOwner} />
       ) : null}
-      {isOwner && build.rewardReviewProposal ? (
+      {isAppOwner && build.rewardReviewProposal ? (
         <div className={proposalNoticeClass} role="status">
           <span>
             <strong>Review proposal</strong> · your private copy of{' '}
@@ -1174,7 +1208,7 @@ export default function Header({
       ) : null}
       <WorkspaceReviewRequests
         buildId={Number(build.id)}
-        isCanonicalOwner={Boolean(isOwner && !isContributionFork)}
+        isCanonicalOwner={Boolean(isAppOwner && !isContributionFork)}
         limits={reviewRequestLimits}
         onSaveBeforeRequest={onSaveRewardCode}
         hasUnsavedChanges={hasUnsavedRewardChanges}
@@ -1194,7 +1228,7 @@ export default function Header({
           onHide={() => setSuggestTitleOpen(false)}
         />
       ) : null}
-      {rewardsOpen && (
+      {rewardsOpen && isAppOwner && (
         <RewardSettingsModal
           buildId={Number(build.id)}
           onSaveCode={onSaveRewardCode}

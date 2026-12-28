@@ -9,12 +9,17 @@ export default function ParentHeader({
   onSelectLang,
   onHome,
   links,
+  newReplies = 0,
+  onFeedback,
   onSignOut
 }: {
   lang: ParentLang;
   onSelectLang: (lang: ParentLang) => void;
   onHome: () => void;
   links?: React.ReactNode;
+  // answers they haven't opened yet
+  newReplies?: number;
+  onFeedback?: () => void;
   onSignOut?: () => void;
 }) {
   const t = PARENT_COPY[lang];
@@ -39,6 +44,26 @@ export default function ParentHeader({
         </button>
         {links}
         <div className="pd-header-right">
+          {onFeedback ? (
+            <button
+              type="button"
+              className="pd-feedback-open"
+              aria-label={newReplies ? `${t.feedbackOpen}. ${t.feedbackNew}` : t.feedbackOpen}
+              onClick={onFeedback}
+            >
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <path
+                  d="M4 5h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1h-8l-5 4v-4H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z"
+                  stroke="currentColor"
+                  strokeWidth="2.2"
+                  strokeLinejoin="round"
+                />
+              </svg>
+              <span className="is-long">{t.feedbackOpen}</span>
+              <span className="is-short">{t.feedbackOpenShort}</span>
+              {newReplies ? <i aria-hidden="true" /> : null}
+            </button>
+          ) : null}
           {onSignOut ? (
             <button type="button" className="pd-signout" onClick={onSignOut}>
               {t.navSignOut}

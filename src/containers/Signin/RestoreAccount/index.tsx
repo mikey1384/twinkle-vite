@@ -8,7 +8,6 @@ import EmailSection from './EmailSection';
 import UsernameSection from './UsernameSection';
 import Button from '~/components/Button';
 import Icon from '~/components/Icon';
-import { useAppContext } from '~/contexts';
 
 export default function RestoreAccount({
   username,
@@ -19,7 +18,8 @@ export default function RestoreAccount({
   onShowLoginForm: () => void;
   onHide: () => void;
 }) {
-  const searchedProfiles = useAppContext((v) => v.user.state.searchedProfiles);
+  // its own matches: the Users page may be open behind this window
+  const [searchedProfiles, setSearchedProfiles] = useState<any[]>([]);
   const [section, setSection] = useState('username');
   const [searchText, setSearchText] = useState(username);
 
@@ -71,6 +71,7 @@ export default function RestoreAccount({
           <UsernameSection
             matchingAccount={matchingAccount}
             onNextClick={handleNextClick}
+            onSetSearchedProfiles={setSearchedProfiles}
             onSetSearchText={setSearchText}
             searchText={searchText}
           />

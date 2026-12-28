@@ -110,7 +110,7 @@ function SecretAnswer({
                   filePath={attachment.filePath}
                   fileSize={attachment.fileSize}
                   isThumb={mediaDisabled}
-                  userIsUploader={userIsUploader}
+                  userIsUploader={userIsUploader ?? uploaderId === userId}
                   attachmentLocked={attachmentLocked}
                   thumbUrl={attachment.thumbUrl}
                   videoHeight="100%"

@@ -1,14 +1,16 @@
 import PagePin from '~/components/PagePin';
 import React, { useEffect, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { css, cx } from '@emotion/css';
 import LoggedOutPrompt from '~/components/LoggedOutPrompt';
 import ErrorBoundary from '~/components/ErrorBoundary';
 import Icon from '~/components/Icon';
 import { DailyQuestionContent } from '~/components/Modals/DailyQuestionModal';
+import type { FreePageKind } from '~/components/Modals/DailyQuestionModal/DailyQuestionPanel/types';
 import { useAppContext, useKeyContext } from '~/contexts';
 import { mobileMaxWidth } from '~/constants/css';
 import PictureGallery from './PictureGallery';
+import FreePagePicker from './FreePagePicker';
 import ModeChooser from './ModeChooser';
 import StatPicker from './StatPicker';
 import { PAGE } from './theme';
@@ -17,7 +19,8 @@ import { paperSecondaryButtonCls } from '~/components/Modals/DailyQuestionModal/
 // /daily-reflection: Daily Reflection's own page (Mikey 2026-10-12: like
 // Grammarbles, a page instead of a modal, with two modes picked from painted
 // covers). Classic is the reflection as it always was; Training trains the
-// stat picked for today. One reflection per mode per day.
+// stat picked for today; Free Page (12-26) is any kind of page, ungraded. One
+// reflection per mode per day.
 
 export interface DailyReflectionModeProgress {
   step: string;
@@ -42,20 +45,41 @@ export interface DailyReflectionModes {
     generating?: boolean;
     progress?: DailyReflectionModeProgress | null;
   };
+  free: {
+    started: boolean;
+    answered: boolean;
+    kind: FreePageKind | null;
+  };
 }
 
-type View = 'choose' | 'classic' | 'training' | 'pictures';
+type View = 'choose' | 'classic' | 'training' | 'free' | 'pictures';
 
+const MODE_LABELS = {
+  classic: 'Classic',
+  training: 'Training',
+  free: 'Free Page'
+};
+
+// A new member on the same tab starts clean: nothing picked by the last one
+// may reach their page.
 export default function DailyReflectionPage() {
   const userId = useKeyContext((v) => v.myState.userId);
+  return <DailyReflection key={userId || 'guest'} userId={userId} />;
+}
+
+function DailyReflection({ userId }: { userId?: number | null }) {
   const navigate = useNavigate();
+  const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
   const loadDailyReflectionModes = useAppContext(
     (v) => v.requestHelpers.loadDailyReflectionModes
   );
   const rawView = searchParams.get('mode');
   const view: View =
-    rawView === 'classic' || rawView === 'training' || rawView === 'pictures'
+    rawView === 'classic' ||
+    rawView === 'training' ||
+    rawView === 'free' ||
+    rawView === 'pictures'
       ? rawView
       : 'choose';
   const [modes, setModes] = useState<DailyReflectionModes | null>(null);
@@ -63,6 +87,18 @@ export default function DailyReflectionPage() {
   const [modesRetry, setModesRetry] = useState(0);
   // the stat picked on this visit, before Training's question exists
   const [pickedAxis, setPickedAxis] = useState<string | null>(null);
+  // Free Page: the kind picked on this visit, and whether the picker is open
+  // over a page already started
+  const [pickedKind, setPickedKind] = useState<FreePageKind | null>(null);
+  const [switchingKind, setSwitchingKind] = useState(false);
+  // A pick belongs to one visit: "View picture" and the browser's Back open
+  // the page as it is.
+  const [pickedAt, setPickedAt] = useState(location.key);
+  if (pickedAt !== location.key) {
+    setPickedAt(location.key);
+    setPickedKind(null);
+    setSwitchingKind(false);
+  }
   const [compactView, setCompactView] = useState<View | null>(null);
   const isCompactPanel = compactView === view;
 
@@ -79,7 +115,7 @@ export default function DailyReflectionPage() {
       try {
         const data = await loadDailyReflectionModes();
         if (cancelled) return;
-        if (data && !data.error && data.classic && data.training) {
+        if (data && !data.error && data.classic && data.training && data.free) {
           setModes(data);
         } else {
           setModes(null);
@@ -91,8 +127,9 @@ export default function DailyReflectionPage() {
         setModesFailed(true);
       }
     }
+    // location.key: Back to a page started on this visit must know it started
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [userId, view, modesRetry]);
+  }, [userId, view, modesRetry, location.key]);
 
   if (!userId) {
     return <LoggedOutPrompt title="Log in to write your Daily Reflection" />;
@@ -101,6 +138,14 @@ export default function DailyReflectionPage() {
   const trainingAxis = modes?.training.axis || pickedAxis;
   const showTrainingPanel =
     view === 'training' && (modes?.training.started || !!pickedAxis);
+
+  const freeKind = pickedKind || modes?.free.kind || null;
+  const showFreePanel =
+    view === 'free' &&
+    !switchingKind &&
+    (!!pickedKind ||
+      !!modes?.free.started ||
+      !!searchParams.get('picture'));
 
   return (
     <ErrorBoundary componentPath="DailyReflection/Page">
@@ -117,7 +162,7 @@ export default function DailyReflectionPage() {
           </button>
           {view !== 'choose' && (
             <div className={modeTagCls}>
-              {view !== 'pictures' && (view === 'classic' ? 'Classic' : 'Training')}
+              {view !== 'pictures' && MODE_LABELS[view]}
               <PagePin compact />
             </div>
           )}
@@ -138,9 +183,21 @@ export default function DailyReflectionPage() {
             <StatPicker onPick={(axis) => setPickedAxis(axis)} />
           )}
 
-          {view === 'training' && !modes && modesFailed && (
+          {view === 'free' && !showFreePanel && modes && (
+            <FreePagePicker
+              currentKind={freeKind}
+              onPick={(kind) => {
+                setPickedKind(kind);
+                setSwitchingKind(false);
+              }}
+            />
+          )}
+
+          {(view === 'training' || view === 'free') && !modes && modesFailed && (
             <div className={failCls}>
-              <p>We couldn’t load today’s Training. Please try again.</p>
+              <p>
+                We couldn’t load today’s {MODE_LABELS[view]}. Please try again.
+              </p>
               <button
                 type="button"
                 className={paperSecondaryButtonCls}
@@ -151,7 +208,7 @@ export default function DailyReflectionPage() {
             </div>
           )}
 
-          {(view === 'classic' || showTrainingPanel) && (
+          {(view === 'classic' || showTrainingPanel || showFreePanel) && (
             <div
               className={cx(
                 panelWrapCls,
@@ -159,13 +216,19 @@ export default function DailyReflectionPage() {
               )}
             >
               <DailyQuestionContent
-                key={view}
-                mode={view === 'training' ? 'training' : 'classic'}
+                key={view === 'free' ? `free-${pickedKind || 'today'}` : view}
+                mode={
+                  view === 'training' || view === 'free' ? view : 'classic'
+                }
+                freeKind={view === 'free' ? pickedKind : null}
+                onChangeFreeKind={() => setSwitchingKind(true)}
                 trainingAxis={view === 'training' ? trainingAxis : null}
                 initialLoadingProgress={
                   view === 'training'
                     ? modes?.training.progress || null
-                    : modes?.classic.progress || null
+                    : view === 'classic'
+                      ? modes?.classic.progress || null
+                      : null
                 }
                 initialLoadingDayIndex={modes?.dayIndex ?? null}
                 onCompactCardChange={(compact) =>
@@ -182,14 +245,20 @@ export default function DailyReflectionPage() {
     </ErrorBoundary>
   );
 
-  function openMode(mode: 'classic' | 'training') {
-    setPickedAxis(null);
+  function openMode(mode: 'classic' | 'training' | 'free') {
+    clearPicks();
     setSearchParams({ mode });
   }
 
   function goToChooser() {
-    setPickedAxis(null);
+    clearPicks();
     setSearchParams({});
+  }
+
+  function clearPicks() {
+    setPickedAxis(null);
+    setPickedKind(null);
+    setSwitchingKind(false);
   }
 
   function handleBack() {

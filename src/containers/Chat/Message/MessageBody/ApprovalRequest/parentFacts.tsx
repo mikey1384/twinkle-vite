@@ -20,6 +20,20 @@ export interface ParentLinkRequest {
   // null: could not tell
   sharedDevice?: boolean | null;
   stoppedByChild?: boolean;
+  // null: could not tell
+  parentAccounts?: OtherAccounts | null;
+  childAccounts?: OtherAccounts | null;
+  cardCheck?: { passedAt: number | null; asked: boolean };
+}
+
+export interface OtherAccounts {
+  accounts: (NamedMember & {
+    joinedAt: number | null;
+    sameDevice: boolean;
+    sameEmail: boolean;
+  })[];
+  more: number;
+  partial: boolean;
 }
 
 export interface NamedMember {
@@ -46,11 +60,7 @@ export function parentLinkFacts(link: ParentLinkRequest | null): LabeledFact[] {
     ...(parent.email ? [{ name: 'Email', text: parent.email }] : []),
     {
       name: 'Joined',
-      text: parent.joinedAt
-        ? new Date(parent.joinedAt * 1000).toLocaleDateString('en-US', {
-            dateStyle: 'long'
-          })
-        : 'Unknown'
+      text: parent.joinedAt ? dayOf(parent.joinedAt) : 'Unknown'
     },
     {
       name: 'Child’s age',
@@ -75,6 +85,59 @@ export function parentLinkFacts(link: ParentLinkRequest | null): LabeledFact[] {
           : link.sharedDevice
             ? 'Both used the same device'
             : 'No device in common'
+    },
+    ...otherAccountFacts(link.parentAccounts, 'Parent’s other accounts'),
+    ...otherAccountFacts(link.childAccounts, 'Child’s other accounts'),
+    ...(link.cardCheck
+      ? [
+          {
+            name: 'Card check',
+            text: link.cardCheck.passedAt
+              ? `The parent passed one on ${dayOf(link.cardCheck.passedAt)}`
+              : link.cardCheck.asked
+                ? 'You asked for one. This card comes back when the parent has done it.'
+                : 'Not done'
+          }
+        ]
+      : [])
+  ];
+}
+
+const dayOf = (at: number) =>
+  new Date(at * 1000).toLocaleDateString('en-US', { dateStyle: 'long' });
+
+// Who else uses their device or email. Undefined: a server without this yet.
+export function otherAccountFacts(
+  others: OtherAccounts | null | undefined,
+  name = 'Other accounts'
+): LabeledFact[] {
+  if (others === undefined) return [];
+  if (!others) return [{ name, text: 'Couldn’t look' }];
+  const { accounts, more, partial } = others;
+  if (!accounts.length) {
+    return [{ name, text: partial ? 'None found, but we couldn’t check everything' : 'None on their devices or email' }];
+  }
+  return [
+    {
+      name,
+      text: (
+        <>
+          {accounts.map(({ userId, username, joinedAt, sameDevice, sameEmail }) => (
+            <div key={userId}>
+              <Member userId={userId} username={username} />
+              <span style={{ fontWeight: 400 }}>
+                {joinedAt ? ` · made ${dayOf(joinedAt)}` : ''}
+                {sameEmail ? (sameDevice ? ' · same device and email' : ' · same email') : ' · same device'}
+              </span>
+            </div>
+          ))}
+          {more || partial ? (
+            <div style={{ fontWeight: 400 }}>
+              {[more && `and ${more} more`, partial && 'There may be more we couldn’t check'].filter(Boolean).join('. ')}
+            </div>
+          ) : null}
+        </>
+      )
     }
   ];
 }

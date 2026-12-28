@@ -417,13 +417,13 @@ const cardClass = css`
   }
 
   .reward-digest-card__face {
-    margin-right: -0.7rem;
+    margin-right: 0.4rem;
     border: 2px solid #fff;
     border-radius: 50%;
   }
 
   .reward-digest-card__more {
-    margin-left: 1.3rem;
+    margin-left: 0.6rem;
     color: ${Color.darkGray()};
     font-size: max(1.2rem, 12px);
     font-weight: 700;

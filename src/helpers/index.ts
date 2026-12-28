@@ -8,6 +8,8 @@ import {
   isUploadClientRefreshRequired,
   shouldRetryUploadRequest
 } from './uploadRetryPolicy';
+import { planVideoLocationRemoval, sliceWithPatches } from './videoLocation';
+import { reportVideoLocationOutcome } from './videoTelemetry';
 
 import {
   CHAT_ID_BASE_NUMBER,
@@ -717,6 +719,13 @@ export async function attemptUpload({
   emitAdminTelemetry({
     message: `Attempting to upload file ${fileName}`
   });
+  // Phones write where a video was filmed into the file. For a post, comment
+  // or embedded video the tags are blanked as the parts go out; the file keeps
+  // its exact size. Chat and every other upload goes out as it is.
+  const locationPlan = ['feed', 'embed'].includes(context)
+    ? await planVideoLocationRemoval(selectedFile, fileName)
+    : null;
+  if (locationPlan) reportVideoLocationOutcome(locationPlan);
   const { uploadId, urls, key, uploadToken, partByteLengths } =
     await initiateUpload();
   emitAdminTelemetry({
@@ -730,7 +739,12 @@ export async function attemptUpload({
       const expectedPartBytes =
         partByteLengths?.[partNumber] ?? FALLBACK_CHUNK_SIZE;
       const end = Math.min(start + expectedPartBytes, selectedFile.size);
-      const chunk = selectedFile.slice(start, end);
+      const chunk = sliceWithPatches(
+        selectedFile,
+        start,
+        end,
+        locationPlan?.patches || []
+      );
       emitAdminTelemetry({
         message: `Uploading part ${partNumber + 1} of ${
           urls.length

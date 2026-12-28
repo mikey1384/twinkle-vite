@@ -18,6 +18,8 @@ import useOpenDirectMessage from '~/helpers/hooks/useOpenDirectMessage';
 import { saveScrollAnchorForElement } from '~/helpers/hooks/useScrollAnchorRestoration';
 import { borderRadius, Color, mobileMaxWidth } from '~/constants/css';
 import { css } from '@emotion/css';
+import { cardGlowStyle } from '~/components/Avatar/frameArt';
+import { useLook } from '~/components/Avatar/looks';
 import RankBadge from '~/components/RankBadge';
 import PlatinumSurface from '~/components/PlatinumSurface';
 import SocialJoinActions from '~/components/SocialJoinActions';
@@ -289,6 +291,7 @@ export default function UserPopup({
     user.twinkleXP
   ]);
 
+  const look = useLook(user.id);
   const shouldShowMonthlyXP = useMemo(() => {
     return (
       !wordMasterContext &&
@@ -314,6 +317,8 @@ export default function UserPopup({
         borderRadius: '10px',
         overflow: 'hidden',
         boxShadow: '0 2px 10px rgba(0,0,0,0.1)',
+        // The platinum frame's own reward: a lit platinum rim around the card.
+        ...cardGlowStyle(look?.frame),
         opacity: usernameHistoryShown || titleModalShown ? 0 : 1,
         pointerEvents:
           usernameHistoryShown || titleModalShown ? 'none' : undefined
@@ -368,10 +373,14 @@ export default function UserPopup({
             >
               <div
                 className={css`
-                  width: 5rem;
+                  /* Big enough for the drawn XP frame, with room around it. */
+                  width: ${look?.frame ? '7rem' : '6.4rem'};
+                  margin: ${look?.frame ? '2rem 1.8rem 1.2rem 1.2rem' : '0.3rem'};
                   flex-shrink: 0;
                   @media (max-width: ${mobileMaxWidth}) {
-                    width: 3rem;
+                    /* Half a phone wide: the thin ring, and room for the name. */
+                    width: 5rem;
+                    margin: 0.7rem 0.8rem 0.6rem 0.3rem;
                   }
                 `}
               >

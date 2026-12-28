@@ -1,3 +1,4 @@
+import { noticePlanNeeded } from '~/helpers/familyPlanWayIn';
 import {
   BUILD_OWNERSHIP_CHANGED,
   notifyBuildOwnershipChanged
@@ -887,6 +888,8 @@ export default function useBuildSocket() {
       requestLimits,
       lifecycle,
       code,
+      feature,
+      wayIn,
       activeRequestId,
       activeBuildId
     }: {
@@ -897,11 +900,14 @@ export default function useBuildSocket() {
       requestLimits?: any | null;
       lifecycle?: Record<string, any> | null;
       code?: string;
+      feature?: string;
+      wayIn?: boolean;
       activeRequestId?: string | null;
       activeBuildId?: number | null;
     }) {
       const resolvedRun = shouldHandleRun(requestId, buildId);
       if (!resolvedRun.shouldHandle || !requestId) return;
+      if (runMode !== 'greeting') noticePlanNeeded({ code, feature, wayIn });
       ensureBuildRunRegistered({
         requestId,
         buildId: resolvedRun.buildId,

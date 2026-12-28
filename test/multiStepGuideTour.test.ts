@@ -542,19 +542,22 @@ test('WebsiteAgentSpotlight renders tours above modals and keeps single-step spo
   const modalMax = Number(
     /modalMax:\s*([\d_]+)/.exec(zIndexSource)![1].replace(/_/g, '')
   );
-  const guideRing = Number(/GUIDE_RING_Z_INDEX = (\d+)/.exec(source)![1]);
-  const guideCard = Number(/GUIDE_CARD_Z_INDEX = (\d+)/.exec(source)![1]);
-  const agentRing = Number(/AGENT_RING_Z_INDEX = (\d+)/.exec(source)![1]);
-  const agentCard = Number(/AGENT_CARD_Z_INDEX = (\d+)/.exec(source)![1]);
+  const ring = Number(/RING_Z_INDEX = (\d+)/.exec(source)![1]);
+  const card = Number(/CARD_Z_INDEX = (\d+)/.exec(source)![1]);
   const dock = Number(
     /assistantDock:\s*([\d_]+)/.exec(zIndexSource)![1].replace(/_/g, '')
   );
-  assert.ok(guideRing > modalMax && guideCard > modalMax, 'tour sits above every modal');
-  assert.ok(guideCard < dock, 'the Zero/Ciel dock stays tappable above the tour');
-  assert.ok(agentRing > modalMax && agentCard > modalMax, 'agent spotlight sits above every modal');
-  assert.ok(agentCard < dock, 'the Zero/Ciel dock stays undimmed and tappable above agent spotlights');
-  // The dimming ring never takes clicks, so SatchelModal stays usable.
-  assert.match(source, /pointer-events: none;/);
+  assert.ok(ring > modalMax && card > ring, 'every spotlight sits above every modal');
+  assert.ok(card < dock, 'the Zero/Ciel dock stays undimmed and tappable above it');
+  // One look for all of Zero and Ciel's tours and highlights (Mikey 12-25),
+  // and it never takes clicks, so what it lights stays usable.
+  assert.match(read('components/GuideSpotlightRing.tsx'), /pointer-events: none;/);
+  for (const host of ['containers/App/WebsiteAgentSpotlight.tsx', 'containers/App/WelcomeTour/index.tsx']) {
+    assert.match(read(host), /<GuideSpotlightRing/);
+  }
+  for (const file of ['containers/App/WebsiteAgentSpotlight.tsx', 'containers/App/WelcomeTour/styles.ts']) {
+    assert.doesNotMatch(read(file), /9999px/, 'no darkness of its own');
+  }
   // Tours never end on outside taps or a timer; Esc is captured so the modal
   // underneath stays open.
   assert.match(source, /spotlight\.dismissOnOutsideClick && !spotlight\.tour/);

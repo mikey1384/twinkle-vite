@@ -13,8 +13,10 @@ import { parseTeacherRequest } from '~/helpers/teacherRequest';
 import type { SignupReason } from '~/helpers/signupReason';
 import {
   namedMemberFacts,
+  otherAccountFacts,
   parentLinkFacts,
   type NamedMember,
+  type OtherAccounts,
   type ParentLinkRequest
 } from './parentFacts';
 
@@ -43,12 +45,21 @@ export default function Card({
   displayedThemeColor,
   messageId,
   username,
-  item: { type, content, signupReason, accountKind, namedMembers, parentLink },
+  item: {
+    type,
+    content,
+    signupReason,
+    accountKind,
+    namedMembers,
+    otherAccounts,
+    parentLink
+  },
   requestId,
   userId,
   myId,
   status,
-  onSetStatus
+  onSetStatus,
+  onChanged
 }: {
   username: string;
   item: {
@@ -57,6 +68,7 @@ export default function Card({
     signupReason?: SignupReason | null;
     accountKind?: 'parent' | 'waiting' | 'declined' | null;
     namedMembers?: NamedMember[];
+    otherAccounts?: OtherAccounts | null;
     parentLink?: ParentLinkRequest | null;
   };
   requestId: number;
@@ -64,12 +76,17 @@ export default function Card({
   myId: number;
   status: string;
   onSetStatus: (status: string) => void;
+  // reads the request again
+  onChanged: () => void;
   displayedThemeColor: string;
   messageId: number;
 }) {
+  const [undoError, setUndoError] = useState('');
   const [submitting, setSubmitting] = useState<
-    'approve' | 'staff' | 'parent' | 'reject' | 'undo' | null
+    'approve' | 'staff' | 'parent' | 'card' | 'reject' | 'undo' | null
   >(null);
+  const [failed, setFailed] = useState(false);
+  const [askedCard, setAskedCard] = useState(false);
   const approveRequest = useAppContext((v) => v.requestHelpers.approveRequest);
   const revertApproval = useAppContext((v) => v.requestHelpers.revertApproval);
   const makeRequesterParent = useAppContext(
@@ -80,6 +97,9 @@ export default function Card({
   );
   const answerParentRequest = useAppContext(
     (v) => v.requestHelpers.answerParentRequest
+  );
+  const askParentForCard = useAppContext(
+    (v) => v.requestHelpers.askParentForCard
   );
   const onApproveRequest = useManagementContext(
     (v) => v.actions.onApproveRequest
@@ -95,6 +115,13 @@ export default function Card({
   // absent while the server doesn't have parent accounts yet
   const isGrownUp =
     type === 'dob' && accountKind !== undefined && getAge(content) >= ADULT_AGE;
+  // not for one the child stopped: that isn't about who the parent is
+  const canAskForCard =
+    !!parentLink?.cardCheck &&
+    !parentLink.cardCheck.passedAt &&
+    !parentLink.cardCheck.asked &&
+    !askedCard &&
+    !parentLink.stoppedByChild;
   const isNowParent = status === 'settled' && accountKind === 'parent';
   const note = canDecide && status === 'pending' ? getNote() : '';
   const ask = (teacher?.isStaff && STAFF_ASK) ||
@@ -133,6 +160,11 @@ export default function Card({
           <LabeledFacts facts={getFacts()} />
         )}
         {note ? <p className={noteClass}>{note}</p> : null}
+        {failed ? (
+          <p className={noteClass} role="alert">
+            That didn’t go through. Try again.
+          </p>
+        ) : null}
       </BuildMessageCard>
     </ErrorBoundary>
   );
@@ -142,7 +174,7 @@ export default function Card({
     if (type === 'parentLink') {
       return parentLink?.stoppedByChild
         ? 'The child stopped this connection, so the parent sees nothing now. Approve connects them again.'
-        : 'Approve lets this parent see how the child is learning, how often they visit and the apps they publish. Never chats, Zero and Ciel or Daily Reflections.';
+        : `Approve lets this parent see how the child is learning, how often they visit and the apps they publish. Never chats, Zero and Ciel or Daily Reflections.${canAskForCard ? ' A card check shows this is a grown-up with a card of their own. Nothing is charged, and you still decide.' : ''}`;
     }
     if (!isGrownUp) return '';
     return accountKind
@@ -156,7 +188,8 @@ export default function Card({
       return [
         birthdateFact(content),
         ...signupReasonFacts(signupReason),
-        ...namedMemberFacts(namedMembers)
+        ...namedMemberFacts(namedMembers),
+        ...otherAccountFacts(otherAccounts)
       ];
     }
     if (type !== 'mentor') return [];
@@ -175,6 +208,7 @@ export default function Card({
     if (status === 'settled' && !isNowParent) return null;
     if (status !== 'pending') {
       return (
+        <>
         <GameCTAButton
           variant="neutral"
           size="md"
@@ -185,6 +219,12 @@ export default function Card({
         >
           Undo
         </GameCTAButton>
+          {undoError ? (
+            <p role="alert" className={noteClass}>
+              {undoError}
+            </p>
+          ) : null}
+        </>
       );
     }
     const approve = (
@@ -231,6 +271,18 @@ export default function Card({
             Make parent account
           </GameCTAButton>
         ) : null}
+        {canAskForCard ? (
+          <GameCTAButton
+            variant="neutral"
+            size="md"
+            icon="clipboard-check"
+            loading={submitting === 'card'}
+            disabled={!!submitting}
+            onClick={handleAskForCard}
+          >
+            Ask for a card check
+          </GameCTAButton>
+        ) : null}
         <GameCTAButton
           variant="neutral"
           size="md"
@@ -246,6 +298,7 @@ export default function Card({
 
   async function handleDecide(isApproved: boolean) {
     setSubmitting(isApproved ? 'approve' : 'reject');
+    setFailed(false);
     try {
       applyStatus(
         type === 'parentLink'
@@ -286,8 +339,26 @@ export default function Card({
     }
   }
 
+  async function handleAskForCard() {
+    setSubmitting('card');
+    setFailed(false);
+    try {
+      await askParentForCard(requestId);
+      setAskedCard(true);
+      onChanged();
+    } catch (error) {
+      console.error('Could not ask for a card check:', error);
+      setFailed(true);
+    } finally {
+      setSubmitting(null);
+    }
+  }
+
   async function handleUndo() {
     setSubmitting('undo');
+    setUndoError('');
+    // taken back, he can ask again
+    setAskedCard(false);
     try {
       applyStatus(
         type === 'parentLink'
@@ -296,6 +367,11 @@ export default function Card({
       );
     } catch (error) {
       console.error('Could not undo the answer:', error);
+      setUndoError(
+        (error as any)?.status === 409
+          ? (error as any).message
+          : 'Could not undo this. Please try again.'
+      );
     } finally {
       setSubmitting(null);
     }

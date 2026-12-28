@@ -25,9 +25,12 @@ export function teamChatLumineChannel(
   if (
     !state?.link ||
     state.build.projectKind === 'movie' ||
-    !state.permissions.isFounder ||
     !(viewerId > 0) ||
-    Number(state.build.ownerId) !== Number(viewerId)
+    !(
+      state.permissions.isCeo ||
+      (state.permissions.isFounder &&
+        Number(state.build.ownerId) === Number(viewerId))
+    )
   ) {
     return null;
   }
@@ -90,7 +93,10 @@ export function teamChatLumineAccess(
     subchannelId: 0,
     buildId: Number(state.build.id),
     roomLabel: 'Main',
-    ownerUserId: Number(state.build.ownerId)
+    // Whoever asks on Main is who it runs for.
+    ownerUserId: state.permissions.isCeo
+      ? Number(viewerId)
+      : Number(state.build.ownerId)
   };
 }
 

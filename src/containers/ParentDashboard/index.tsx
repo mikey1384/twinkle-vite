@@ -8,6 +8,7 @@ import { isLumineHost, isTwinkleNetworkHost } from '~/constants/siteBrand';
 import { isMikeyOperator } from '~/constants/defaultValues';
 import { useAppContext } from '~/contexts';
 import { useMyState } from '~/helpers/hooks';
+import { handoffToTwinkleOrigin } from '~/helpers/originHandoff';
 import TwinkleLogo from '~/containers/App/Header/TwinkleLogo';
 import AdminChildSwitcher, { type AdminCandidate } from './AdminChildSwitcher';
 import AddChild, {
@@ -21,6 +22,7 @@ import { openSignupAs } from '~/helpers/signupPasses';
 import { chosenParentLang, saveParentLang } from './parentLang';
 import AppCover from './AppCover';
 import CheerDrawer from './CheerDrawer';
+import FeedbackDrawer from './FeedbackDrawer';
 import ExploreShowcase from './ExploreShowcase';
 import GrowthCard from './GrowthCard';
 import MagazineGuide from './MagazineGuide';
@@ -314,8 +316,13 @@ export default function ParentDashboard({
     isMikeyOperator(gate.userId) && !gate.simulateLoggedOut && !session;
   const [linksLoaded, setLinksLoaded] = useState(false);
   const actsAsParent = isParentAccount || (seesAsParent && linksLoaded);
-  // The family plan isn't open yet, and the emails go to emailed-link parents
+  // The plan's extras and its emails are for emailed-link parents. A parent
+  // account sees only the membership card, once the server offers it.
   const familyPlanShown = !actsAsParent;
+  const [feedbackOpen, setFeedbackOpen] = useState(false);
+  const [newReplies, setNewReplies] = useState(0);
+  const openFeedback = useCallback(() => setFeedbackOpen(true), []);
+  const closeFeedback = useCallback(() => setFeedbackOpen(false), []);
   const [links, setLinks] = useState<ParentLink[]>([]);
   const [grown, setGrown] = useState<string[]>([]);
   const [makingChild, setMakingChild] = useState(false);
@@ -325,6 +332,12 @@ export default function ParentDashboard({
   const [madeFirst, setMadeFirst] = useState(false);
   const [kept, setKept] = useState<Record<number, KeptForChild>>({});
   const [joinSkipped, setJoinSkipped] = useState(false);
+  // Stripe's page comes back to /parent?checked=1 (or 0)
+  const checked = new URLSearchParams(location.search).get('checked');
+  const returnedFromCard =
+    checked === '1' ? 'finished' : checked === '0' ? 'left' : null;
+  // the check was for a teen who has an account: it ends under their name
+  const checkedChildId = Number(new URLSearchParams(location.search).get('child')) || 0;
   const makingRef = useRef(false);
   makingRef.current = makingChild;
   const dashboardRef = useRef<DashboardPayload | null>(null);
@@ -336,6 +349,10 @@ export default function ParentDashboard({
 
   const [exchanging, setExchanging] = useState(false);
   const [loadingView, setLoadingView] = useState(false);
+  // their dashboard has been asked for and answered, whatever the answer
+  const [viewSettled, setViewSettled] = useState(false);
+  const settledOnce = useRef(false);
+  settledOnce.current ||= viewSettled;
   const [dashboard, setDashboard] = useState<DashboardPayload | null>(null);
   const [authenticated, setAuthenticated] = useState<boolean>(false);
   const [error, setError] = useState('');
@@ -374,6 +391,11 @@ export default function ParentDashboard({
   } | null>(null);
   const [readBusyKey, setReadBusyKey] = useState<string | null>(null);
   const [linkExchangeError, setLinkExchangeError] = useState('');
+  const openMembershipPage = useAppContext(
+    (v) => v.requestHelpers.openLuminePassParentPage
+  );
+  const [openingPlan, setOpeningPlan] = useState(false);
+  const [planNote, setPlanNote] = useState('');
 
   const mountedRef = useRef(true);
   const fetchSeqRef = useRef(0);
@@ -404,8 +426,19 @@ export default function ParentDashboard({
     setCheerNote('');
     setToast(null);
     setPrefSavedBanner(null);
+    setFeedbackOpen(false);
+    setNewReplies(0);
     if (message) setError(message);
   }, []);
+  const endFeedbackSession = useCallback(
+    () =>
+      retireParentSession(
+        lang === 'ko'
+          ? '로그인 링크가 만료되었습니다. 새 링크를 받아 주세요.'
+          : 'Your sign-in link expired. Please ask for a new one.'
+      ),
+    [lang, retireParentSession]
+  );
 
   const isStage5Origin =
     isTwinkleNetworkHost || isLumineHost || isLocalPreviewHost();
@@ -545,9 +578,12 @@ export default function ParentDashboard({
         setMadeChild(null);
         setKept({});
         setLinksLoaded(false);
+        setViewSettled(false);
         saveStoredSession(null);
         setSession(null);
         setSelectedChildId(null);
+        setFeedbackOpen(false);
+        setNewReplies(0);
         setLinkExchangeError('');
       }
     }
@@ -602,6 +638,7 @@ export default function ParentDashboard({
     } finally {
       if (mountedRef.current && seq === fetchSeqRef.current) {
         setLoadingView(false);
+        setViewSettled(true);
       }
     }
   }, [
@@ -627,17 +664,45 @@ export default function ParentDashboard({
   useEffect(() => {
     if (!isParentAccount && !seesAsParent) return;
     let current = true;
-    const check = () =>
+    let retry = 0;
+    let tries = 0;
+    let loaded = false;
+    let asking = false;
+    let refused = false;
+    const check = () => {
+      if (asking) return;
+      asking = true;
+      window.clearTimeout(retry);
       loadParentLinks()
         .then((res: any) => {
           if (!current || !Array.isArray(res?.links)) return;
           setLinks(res.links);
           setGrown(Array.isArray(res.grown) ? res.grown : []);
+          loaded = true;
           setLinksLoaded(true);
         })
-        .catch(() => {
-          // the page works without the list
+        .catch((err: any) => {
+          // the page works without the list, but someone back from the card page
+          // waits for it: asked again, less and less often
+          if (!current || waitingForChild || loaded) return;
+          // signed out or not theirs: asking again changes nothing
+          if ([401, 403, 404].includes(err?.status)) {
+            refused = true;
+            return;
+          }
+          tries += 1;
+          retry = window.setTimeout(checkIfSeen, Math.min(2000 * tries, 30_000));
+        })
+        .finally(() => {
+          asking = false;
         });
+    };
+    // a hidden page asks once it is looked at again
+    const checkIfSeen = () => {
+      if (!loaded && !refused && !document.hidden) check();
+    };
+    document.addEventListener('visibilitychange', checkIfSeen);
+    window.addEventListener('online', checkIfSeen);
     check();
     const timer = waitingForChild
       ? window.setInterval(() => {
@@ -647,8 +712,15 @@ export default function ParentDashboard({
     return () => {
       current = false;
       window.clearInterval(timer);
+      window.clearTimeout(retry);
+      document.removeEventListener('visibilitychange', checkIfSeen);
+      window.removeEventListener('online', checkIfSeen);
     };
   }, [gate.userId, isParentAccount, seesAsParent, waitingForChild]);
+  useEffect(() => {
+    // their dashboard first, so the form isn't redrawn under them
+    if (returnedFromCard && !checkedChildId && linksLoaded && viewSettled) setMakingChild(true);
+  }, [returnedFromCard, checkedChildId, linksLoaded, viewSettled]);
   const connectedCount = links.filter((link) => link.state === 'active').length;
   const seenConnectedCount = useRef<number | null>(null);
   useEffect(() => {
@@ -722,6 +794,7 @@ export default function ParentDashboard({
     setPrefDraft(null);
     setLoadingView(true);
     setCheerNote('');
+    setPlanNote('');
     setSelectedChildId(childId);
     setActiveCheerBuildId(null);
     setToast(null);
@@ -956,13 +1029,32 @@ export default function ParentDashboard({
     !error;
   const greeting = greetingFor(t, new Date().getHours());
 
+  // a parent account, or a parent here by the emailed link
+  const canGiveFeedback = actsAsParent || Boolean(session?.token && authenticated);
+  const feedbackCard = (
+    <div className="pd-card pd-feedback-card">
+      <div>
+        <h3>{t.feedbackCardTitle}</h3>
+        <p>{t.feedbackCardBody}</p>
+      </div>
+      <button type="button" className="pd-btn pd-btn-blue" onClick={openFeedback}>
+        {t.feedbackOpen}
+      </button>
+    </div>
+  );
   const addChild = (
     <AddChild
       t={t}
+      lang={lang}
+      parentId={Number(gate.userId || 0)}
       links={links}
       key={gate.userId}
       grown={grown}
       making={makingChild}
+      returned={returnedFromCard}
+      ready={settledOnce.current}
+      checkedChildId={checkedChildId}
+      onReturnSeen={() => navigate('/parent', { replace: true })}
       made={madeFirst && dashboard ? null : madeChild}
       kept={kept}
       onKeep={(linkId, next) =>
@@ -997,7 +1089,40 @@ export default function ParentDashboard({
       : appendLangParam(d.plan.billingManageUrl, lang);
   }
 
+  async function handleOpenMembership(childUserId: number) {
+    if (openingPlan) return;
+    setOpeningPlan(true);
+    setPlanNote('');
+    try {
+      if (!isStage5Origin) {
+        // the membership opens on twinkle.network only
+        const nextPath = `/parent?lang=${lang}&childUserId=${childUserId}#pd-membership`;
+        const targetOrigin = 'https://www.twinkle.network';
+        if (!(await handoffToTwinkleOrigin({ targetOrigin, nextPath }))) {
+          window.location.assign(`${targetOrigin}${nextPath}`);
+        }
+        return;
+      }
+      const result = await openMembershipPage({ childUserId, lang });
+      // they moved on to another child or page while it was opening
+      if (!mountedRef.current || activeChildIdRef.current !== childUserId) {
+        return;
+      }
+      if (result?.path) navigate(result.path);
+      else if (result?.alreadyActive) {
+        navigate(`/billing/manage?lang=${lang}&childUserId=${childUserId}`);
+      } else setPlanNote(t.planStartChecking);
+    } catch {
+      if (activeChildIdRef.current === childUserId) {
+        setPlanNote(t.planStartError);
+      }
+    } finally {
+      if (mountedRef.current) setOpeningPlan(false);
+    }
+  }
+
   function renderDashboard(d: DashboardPayload) {
+    const startsPlan = actsAsParent && d.plan.card === 'start';
     const childName = d.child.username;
     const pill = planPill(d.plan, t);
     const lastDay = d.weeklyRhythm.calendar7d[d.weeklyRhythm.calendar7d.length - 1];
@@ -1395,7 +1520,7 @@ export default function ParentDashboard({
               )}
             </article>
 
-            {familyPlanShown ? (
+            {familyPlanShown || d.plan.card ? (
             <article
               id="pd-membership"
               className="pd-card pd-member"
@@ -1412,15 +1537,19 @@ export default function ParentDashboard({
                   </svg>
                 </span>
                 <div>
-                  <h3 id="pd-member-title">{d.plan.statusLabel[lang]}</h3>
+                  <h3 id="pd-member-title">
+                    {startsPlan ? t.planStartTitle : d.plan.statusLabel[lang]}
+                  </h3>
                   <span className={`pd-plan-pill is-${pill.tone}`}>
                     <i aria-hidden="true" />
                     {pill.label}
                   </span>
                 </div>
               </div>
-              <p className="pd-member-intro">{d.plan.summary[lang]}</p>
-              {Array.isArray(d.plan.includedHighlights) &&
+              <p className="pd-member-intro">
+                {startsPlan ? t.planStartSummary : d.plan.summary[lang]}
+              </p>
+              {!startsPlan && Array.isArray(d.plan.includedHighlights) &&
               d.plan.includedHighlights.length > 0 ? (
                 <ul className="pd-pillars">
                   {d.plan.includedHighlights.map((item, idx) => (
@@ -1454,7 +1583,19 @@ export default function ParentDashboard({
                     : `${t.planNextBilling} · ${d.plan.nextBillingDate}`}
                 </p>
               ) : null}
-              {d.plan.kind !== 'academy_enrolled' ? (
+              {startsPlan ? (
+                <div className="pd-member-action">
+                  <button
+                    type="button"
+                    className="pd-btn pd-btn-blue"
+                    disabled={openingPlan}
+                    onClick={() => handleOpenMembership(d.child.userId)}
+                  >
+                    {t.planStartBtn}
+                  </button>
+                  {planNote ? <p role="status">{planNote}</p> : null}
+                </div>
+              ) : d.plan.kind !== 'academy_enrolled' ? (
                 <div className="pd-member-action">
                   <a className="pd-btn pd-btn-blue" href={billingHref(d)}>{t.planManageBtn}</a>
                 </div>
@@ -1471,7 +1612,7 @@ export default function ParentDashboard({
                 </svg>
                 <span>
                   {!isStage5Origin ? `${t.planAcademyOriginNote} ` : ''}
-                  {t.planArenaExclusion}
+                  {startsPlan ? t.planStartArena : t.planArenaExclusion}
                 </span>
               </p>
             </article>
@@ -1664,6 +1805,7 @@ export default function ParentDashboard({
             </div>
 
             {actsAsParent ? addChild : null}
+            {canGiveFeedback ? feedbackCard : null}
 
             {/* Hard Privacy Wall footer */}
             <footer className="pd-priv">
@@ -1745,6 +1887,8 @@ export default function ParentDashboard({
             </nav>
           ) : null
         }
+        newReplies={newReplies}
+        onFeedback={canGiveFeedback ? openFeedback : undefined}
         onSignOut={
           session || onLogout
             ? onLogout || handleSignOutParentSession
@@ -1767,6 +1911,7 @@ export default function ParentDashboard({
           ) : null}
           {addChild}
           <MagazineGuide t={t} lang={lang} />
+          {feedbackCard}
         </main>
       ) : (!authenticated || !dashboard) && showsJoin ? (
         <JoinAsParent
@@ -1876,6 +2021,20 @@ export default function ParentDashboard({
       ) : (
         renderDashboard(dashboard)
       )}
+
+      {canGiveFeedback ? (
+        <FeedbackDrawer
+          // another parent on the same page starts empty
+          key={session?.token || gate.userId}
+          t={t}
+          lang={lang}
+          open={feedbackOpen}
+          sessionToken={session?.token}
+          onNewReplies={setNewReplies}
+          onSessionEnded={endFeedbackSession}
+          onClose={closeFeedback}
+        />
+      ) : null}
 
       <div className={`pd-toast${toast ? ' is-show' : ''}`} role="status" aria-live="polite">
         {toast ? (

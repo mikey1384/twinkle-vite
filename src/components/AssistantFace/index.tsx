@@ -1,4 +1,5 @@
-import React from 'react';
+import React, { useState } from 'react';
+import AiFrame from '~/components/Avatar/AiFrame';
 import { css } from '@emotion/css';
 import {
   CIEL_PFP_URL,
@@ -26,22 +27,23 @@ export default function AssistantFace({
     storedPicture && storedPicture.startsWith('/')
       ? `${cloudFrontURL}${storedPicture}`
       : storedPicture;
-  if (!picture) return null;
+  const [failedPicture, setFailedPicture] = useState('');
+  if (!assistant || !picture || failedPicture === picture) return null;
   return (
-    <img
-      src={picture}
-      alt=""
-      draggable={false}
-      onError={(event) => {
-        event.currentTarget.style.display = 'none';
-      }}
-      className={css`
-        width: ${size};
-        height: ${size};
-        border-radius: 50%;
-        flex-shrink: 0;
-        user-select: none;
-      `}
-    />
+    <AiFrame ai={assistant}>
+      <img
+        src={picture}
+        alt=""
+        draggable={false}
+        onError={() => setFailedPicture(picture)}
+        className={css`
+          width: ${size};
+          height: ${size};
+          border-radius: 50%;
+          flex-shrink: 0;
+          user-select: none;
+        `}
+      />
+    </AiFrame>
   );
 }

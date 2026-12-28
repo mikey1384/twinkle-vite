@@ -22,6 +22,18 @@ export function isLumineProjectChannelMeta(
   );
 }
 
+// Changes whenever Lumine finishes a reply. A proposal that is built or retried
+// keeps its message, so its status and run count too.
+export function finishedLumineRepliesKey(messages: ProjectChannelMessage[]) {
+  return messages
+    .filter(
+      ({ meta }) =>
+        isLumineProjectChannelMeta(meta) && meta?.proposalStatus !== 'building'
+    )
+    .map(({ id, meta }) => [id, meta?.proposalStatus, meta?.runRequestId].join(':'))
+    .join();
+}
+
 export function isLumineReplyTarget(
   target: any,
   projectChannelMessage?: ProjectChannelMessage | null

@@ -11,6 +11,7 @@ import AICard from '~/components/AICard';
 import Icon from '~/components/Icon';
 import { useAppContext, useKeyContext } from '~/contexts';
 import {
+  describeDistillExamples,
   DISTILLED_ESSENCE_GUIDES,
   isDistilledEssenceSlug,
   readSnapshotQuantities
@@ -29,7 +30,31 @@ import {
   getForgeGrantedItem,
   isCatalystRefinementRecipe
 } from './forgeRefinement';
-import type { ForgeRecipe, ForgeStatePayload } from './types';
+import DirectorStampPicker from './DirectorStampPicker';
+import { addStampCost, getStampState, parseStamp } from './directorStamps';
+import {
+  reportForgeNoAnswer,
+  reportForgeOpened,
+  reportNothingToForge,
+  reportStampSet
+} from './forgeTelemetry';
+import {
+  findInterruptedForge,
+  isRefundNews,
+  markRefundSeen
+} from './forgeRefundNotice';
+import {
+  describeMarket,
+  describeSources,
+  describeWhereToGet
+} from './materialGuidance';
+import type {
+  AuctionHouseCommodity,
+  ForgeIngredientDetail,
+  ForgeRecipe,
+  ForgeStatePayload
+} from './types';
+import { useRevealOnChange } from './useRevealOnChange';
 
 const QUALITY_BADGE_MAP: Record<
   string,
@@ -68,44 +93,109 @@ const QUALITY_BADGE_MAP: Record<
 };
 
 
+// What they were making, kept while they look at an ingredient or go to buy it.
+export interface ForgeDraft {
+  recipeSlug: string;
+  word: string;
+  stamp: string;
+}
+
 export default function ForgeBench({
   forgeState,
   initialRecipeSlug,
+  draft,
+  onDraftChange,
   onForged,
   onInspectCard,
   onSelectMaterial,
   onBuyMaterialOnAH,
-  onOpenMyCards
+  commodityBySlug,
+  marketKnown = false,
+  interruptedForge = null,
+  refundNoticeId,
+  onRefundNotice,
+  onOpenMyCards,
+  onOpenExam
 }: {
   forgeState: ForgeStatePayload;
   initialRecipeSlug?: string | null;
+  draft?: ForgeDraft | null;
+  onDraftChange?: (draft: ForgeDraft) => void;
   onForged: () => Promise<void>;
   onInspectCard?: (cardId: number) => void;
   onSelectMaterial?: (itemSlug: string) => void;
-  onBuyMaterialOnAH?: (itemSlug: string, missingQty: number) => void;
+  onBuyMaterialOnAH?: (
+    itemSlug: string,
+    missingQty: number,
+    recipeSlug: string
+  ) => void;
+  // The materials catalog, empty until it arrives. Its stock counts are only
+  // current while `marketKnown`.
+  commodityBySlug?: Record<string, AuctionHouseCommodity>;
+  marketKnown?: boolean;
+  // The refunded forge they may be told about, and the one whose notice is up.
+  interruptedForge?: ReturnType<typeof findInterruptedForge>;
+  refundNoticeId?: number | null;
+  onRefundNotice?: (jobId: number | null) => void;
   onOpenMyCards?: () => void;
+  onOpenExam: (path: string) => void;
 }) {
   const forgeRecipe = useAppContext((v) => v.requestHelpers.forgeRecipe);
   const userId = useKeyContext((v) => v.myState.userId);
   const anvilRef = useRef<HTMLDivElement>(null);
-  // A remount (Satchel reload, load-error Retry) lands on the recipe whose
-  // craft is still unresolved, so its same-ID replay is one tap away.
+  const refundNoticeRef = useRef<HTMLDivElement>(null);
+  const revealRef = useRef<HTMLDivElement>(null);
+  // A remount (Satchel reload, load-error Retry) lands on the recipe they had
+  // open, else one whose craft is still unresolved, so its same-ID replay is
+  // one tap away, else one they can make.
+  const keptDraft =
+    draft && forgeState.recipes.some((r) => r.slug === draft.recipeSlug)
+      ? draft
+      : null;
   const [selectedSlug, setSelectedSlug] = useState<string>(
     () =>
       initialRecipeSlug ||
+      keptDraft?.recipeSlug ||
       getUnresolvedForgeRecipeSlugs(userId).find((slug) =>
         forgeState.recipes.some((recipe) => recipe.slug === slug)
       ) ||
+      forgeState.recipes.find((recipe) => recipe.craftable)?.slug ||
       forgeState.recipes[0]?.slug ||
       ''
   );
-  const [chosenWord, setChosenWord] = useState<string>('');
+  // Only a recipe they chose is worth keeping, not the one shown by default.
+  const pickedRef = useRef(Boolean(initialRecipeSlug || keptDraft));
+  const [chosenWord, setChosenWord] = useState<string>(
+    () => (keptDraft?.recipeSlug === selectedSlug && keptDraft.word) || ''
+  );
+  const [chosenStamp, setChosenStamp] = useState<string>(
+    () => (keptDraft?.recipeSlug === selectedSlug && keptDraft.stamp) || ''
+  );
+  function keepDraft() {
+    pickedRef.current = true;
+    onDraftChange?.({
+      recipeSlug: selectedSlug,
+      word: chosenWord,
+      stamp: chosenStamp
+    });
+  }
+  useEffect(() => {
+    if (!pickedRef.current && !chosenWord && !chosenStamp) return;
+    onDraftChange?.({
+      recipeSlug: selectedSlug,
+      word: chosenWord,
+      stamp: chosenStamp
+    });
+  }, [onDraftChange, selectedSlug, chosenWord, chosenStamp]);
   useSyncExternalStore(
     subscribePendingGrants,
     getPendingGrantsVersion,
     getPendingGrantsVersion
   );
-  const [forging, setForging] = useState(false);
+  // The output type of the craft in flight: they may select another recipe
+  // meanwhile.
+  const [forgingType, setForgingType] = useState('');
+  const forging = Boolean(forgingType);
   const [error, setError] = useState('');
   const [revealResult, setRevealResult] = useState<{
     card?: any;
@@ -120,13 +210,16 @@ export default function ForgeBench({
     };
     recipeName: string;
   } | null>(null);
+  useRevealOnChange(revealRef, revealResult);
 
   useEffect(() => {
     if (initialRecipeSlug) {
+      pickedRef.current = true;
       setSelectedSlug(initialRecipeSlug);
       if (typeof window !== 'undefined' && window.innerWidth <= 860) {
+        // Not past a refund notice, which is told only once.
         requestAnimationFrame(() =>
-          anvilRef.current?.scrollIntoView({
+          (refundNoticeRef.current || anvilRef.current)?.scrollIntoView({
             behavior: 'smooth',
             block: 'start'
           })
@@ -158,8 +251,15 @@ export default function ForgeBench({
       forgeState.recipes.filter(
         (recipe) =>
           recipe.outputType !== 'word_battle_black_card' &&
-          recipe.category !== 'catalyst_transmute'
+          recipe.category !== 'catalyst_transmute' &&
+          recipe.category !== 'avatar_wear'
       ),
+    [forgeState.recipes]
+  );
+
+  const avatarRecipes = useMemo(
+    () =>
+      forgeState.recipes.filter((recipe) => recipe.category === 'avatar_wear'),
     [forgeState.recipes]
   );
 
@@ -193,15 +293,90 @@ export default function ForgeBench({
     }
   }, [chosenWord, eligibleWords]);
 
+  // It waits while any Black Card craft is unconfirmed, because that note
+  // offers to send the same craft again.
+  const noticeWaits =
+    Boolean(revealResult?.card) ||
+    forgingType === 'word_battle_black_card' ||
+    blackCardRecipes.some((recipe) =>
+      getPendingForgeRequest({ userId, recipeSlug: recipe.slug })
+    );
+  const interruptedId = interruptedForge?.id;
+  const refundIsNews =
+    !noticeWaits &&
+    Boolean(interruptedForge && isRefundNews(userId, interruptedForge));
+  const showRefundNotice =
+    refundIsNews ||
+    (!noticeWaits && Boolean(interruptedId) && refundNoticeId === interruptedId);
+  useEffect(() => {
+    if (!refundIsNews || !interruptedId) return;
+    markRefundSeen(userId, interruptedId);
+    onRefundNotice?.(interruptedId);
+  }, [refundIsNews, interruptedId, userId, onRefundNotice]);
+
   const isBlackCardRecipe =
     selectedRecipe?.outputType === 'word_battle_black_card';
-  // An unresolved craft for this recipe (outcome unknown): only a same-ID
-  // replay is offered until the server answers.
-  const unresolvedCraft = Boolean(
-    selectedRecipe &&
-      getPendingForgeRequest({ userId, recipeSlug: selectedRecipe.slug })
-        ?.status === 'unresolved'
+  const { directorStamps } = forgeState;
+  const pendingCraft = selectedRecipe
+    ? getPendingForgeRequest({ userId, recipeSlug: selectedRecipe.slug })
+    : null;
+  // An unresolved craft (outcome unknown): only a same-ID replay is offered
+  // until the server answers.
+  const unresolvedCraft = pendingCraft?.status === 'unresolved';
+  const pickedStamp = isBlackCardRecipe
+    ? parseStamp(chosenStamp, directorStamps)
+    : null;
+  const pickedStampReady = Boolean(
+    pickedStamp &&
+      getStampState(pickedStamp.director, pickedStamp.level) === 'ready'
   );
+  // A sent craft keeps the stamp and word it was sent with, even once the
+  // server has marked that stamp used.
+  const activeStampKey = pendingCraft
+    ? pendingCraft.stamp || ''
+    : pickedStampReady
+      ? chosenStamp
+      : '';
+  const activeStamp = isBlackCardRecipe
+    ? parseStamp(activeStampKey, directorStamps)
+    : null;
+  const shownWord = pendingCraft ? pendingCraft.chosenWord || '' : chosenWord;
+  const ingredients =
+    selectedRecipe && activeStamp && directorStamps
+      ? addStampCost(selectedRecipe, directorStamps.cost)
+      : selectedRecipe?.ingredientsDetailed || [];
+  const distillTip = getDistillTip(ingredients);
+  const stampCostMissing =
+    (activeStamp &&
+      ingredients.find((ing) => ing.itemSlug === directorStamps?.cost.itemSlug)
+        ?.missing) ||
+    0;
+  const craftable = Boolean(selectedRecipe?.craftable) && !stampCostMissing;
+
+  // A choice that was used, or left behind on another kind of recipe, is gone.
+  // It must not come back by itself later.
+  useEffect(() => {
+    if (chosenStamp && !pickedStampReady) setChosenStamp('');
+  }, [chosenStamp, pickedStampReady]);
+
+  // The bench is on screen only while it is mounted.
+  useEffect(() => reportForgeOpened(), []);
+
+  const noRecipe = !blackCardRecipes.length;
+  const stampsHidden = !directorStamps?.directors?.length;
+  useEffect(() => {
+    if (noRecipe) reportNothingToForge('no_recipe');
+    if (stampsHidden) reportNothingToForge('stamps_hidden');
+  }, [noRecipe, stampsHidden]);
+
+  // What stands between a chosen stamp and the Forge button.
+  useEffect(() => {
+    if (chosenStamp && pickedStampReady && selectedRecipe && !pendingCraft) {
+      reportStampSet(craftable, selectedRecipe.slug, ingredients);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [chosenStamp, pickedStampReady, selectedRecipe?.slug, craftable, Boolean(pendingCraft)]);
+
   const qualityKey = String(
     selectedRecipe?.outputConfig?.quality || 'common'
   ).toLowerCase();
@@ -209,6 +384,7 @@ export default function ForgeBench({
     QUALITY_BADGE_MAP[qualityKey] || QUALITY_BADGE_MAP.common;
 
   function selectRecipe(slug: string) {
+    pickedRef.current = true;
     setSelectedSlug(slug);
     setError('');
     if (typeof window !== 'undefined' && window.innerWidth <= 860) {
@@ -230,23 +406,26 @@ export default function ForgeBench({
       userId,
       recipeSlug: selectedRecipe.slug
     });
-    if (!selectedRecipe.craftable && !unresolved) return;
+    if (!craftable && !unresolved) return;
     const recipe = selectedRecipe;
-    setForging(true);
+    setForgingType(recipe.outputType);
     setError('');
     setRevealResult(null);
     try {
       const pending = claimForgeRequest({
         userId,
         recipeSlug: recipe.slug,
-        chosenWord: isBlackCardRecipe ? chosenWord : undefined
+        chosenWord: isBlackCardRecipe ? chosenWord : undefined,
+        stamp: activeStampKey || undefined
       });
       const result = await forgeRecipe({
         recipeSlug: recipe.slug,
         clientRequestId: pending.clientRequestId,
-        chosenWord: pending.chosenWord
+        chosenWord: pending.chosenWord,
+        stamp: pending.stamp
       });
       resolveForgeRequest({ userId, recipeSlug: recipe.slug });
+      setChosenStamp('');
       const grantedItem = getForgeGrantedItem(result);
       if ((result?.card || grantedItem) && !result?.duplicate) {
         trackEvent('trade_action', { action: 'forge' });
@@ -268,6 +447,10 @@ export default function ForgeBench({
     } catch (err: any) {
       // a definite server answer ends this attempt; a lost one keeps its ID
       resolveForgeRequest({ userId, recipeSlug: recipe.slug, error: err ?? null });
+      reportForgeNoAnswer(
+        err,
+        activeStampKey ? 'stamp' : isBlackCardRecipe ? 'card' : 'craft'
+      );
       setError(
         err?.response?.data?.error ||
           err?.message ||
@@ -275,14 +458,34 @@ export default function ForgeBench({
       );
       await onForged().catch(() => {});
     } finally {
-      setForging(false);
+      setForgingType('');
     }
   }
 
   return (
     <div className={benchRootCls}>
+      {showRefundNotice && (
+        <div ref={refundNoticeRef} className={refundNoticeCls} role="status">
+          <span>
+            Your last Black Card forge was interrupted. Everything it used was
+            returned to you.
+          </span>
+          <button
+            type="button"
+            onClick={() => onRefundNotice?.(null)}
+            aria-label="Close refund notice"
+          >
+            ×
+          </button>
+        </div>
+      )}
       {revealResult && (
-        <div className={revealBannerCls} role="status" aria-live="polite">
+        <div
+          ref={revealRef}
+          className={revealBannerCls}
+          role="status"
+          aria-live="polite"
+        >
           <div className="reveal-header">
             <span className="reveal-tag">
               <Icon icon="sparkles" /> FORGE COMPLETE
@@ -316,7 +519,11 @@ export default function ForgeBench({
                 <h4>{revealResult.recipeName}</h4>
                 <p className="reveal-word">
                   Word: <strong>{revealResult.card.word}</strong> · Style:{' '}
-                  <strong>Word Battle</strong>
+                  <strong>
+                    {revealResult.card.style === 'exam director'
+                      ? 'Exam Director'
+                      : 'Word Battle'}
+                  </strong>
                 </p>
                 {revealResult.card.prompt && (
                   <p className="reveal-prompt">“{revealResult.card.prompt}”</p>
@@ -490,14 +697,25 @@ export default function ForgeBench({
             </>
           )}
 
-          {quickCraftRecipes.length > 0 && (
-            <>
+          {[
+            {
+              title: 'Quick Battle Crafts',
+              note: 'Fast Ink Dust brews',
+              recipes: quickCraftRecipes
+            },
+            {
+              title: 'Avatar Clothes',
+              note: 'Wear them in My avatar',
+              recipes: avatarRecipes
+            }
+          ].map(({ title, note, recipes }) => recipes.length > 0 && (
+            <React.Fragment key={title}>
               <div className={sectionHeadCls} style={{ marginTop: '1.2rem' }}>
-                <span className="sec-title">Quick Battle Crafts</span>
-                <span className="sec-sub">Fast Ink Dust brews</span>
+                <span className="sec-title">{title}</span>
+                <span className="sec-sub">{note}</span>
               </div>
               <div className={quickGridCls}>
-                {quickCraftRecipes.map((recipe) => {
+                {recipes.map((recipe) => {
                   const active = selectedRecipe?.slug === recipe.slug;
                   const cap = recipe.outputItemMeta?.stackCap;
                   const held = recipe.outputItemMeta?.owned ?? 0;
@@ -536,8 +754,8 @@ export default function ForgeBench({
                   );
                 })}
               </div>
-            </>
-          )}
+            </React.Fragment>
+          ))}
         </div>
 
         {selectedRecipe && (
@@ -559,10 +777,16 @@ export default function ForgeBench({
               ) : selectedRecipe.category === 'catalyst_transmute' ? (
                 <span className="quality-pill">CATALYST TRANSMUTE</span>
               ) : (
-                <span className="quality-pill">SATCHEL CRAFT</span>
+                <span className="quality-pill">
+                  {selectedRecipe.category === 'avatar_wear'
+                    ? 'AVATAR CLOTHES'
+                    : 'SATCHEL CRAFT'}
+                </span>
               )}
               {isBlackCardRecipe && (
-                <span className="style-pill">Style: Word Battle</span>
+                <span className="style-pill">
+                  Style: {activeStamp?.level === 'gold' ? 'Exam Director' : 'Word Battle'}
+                </span>
               )}
             </div>
 
@@ -578,14 +802,15 @@ export default function ForgeBench({
 
             {isBlackCardRecipe && (
               <div className="anvil-note">
-                Forges a genuine Black AI Card with retro Word Battle pixel art
-                inspired directly by the materials you assemble.
+                {activeStamp?.level === 'gold'
+                  ? `Forges a genuine Black AI Card starring ${activeStamp.director.name}, in pixel art inspired by the materials you assemble.`
+                  : 'Forges a genuine Black AI Card with retro Word Battle pixel art inspired directly by the materials you assemble.'}
               </div>
             )}
 
             <div className="slots-label">Required Materials</div>
             <div className="slots-list">
-              {selectedRecipe.ingredientsDetailed.map((ing) => {
+              {ingredients.map((ing) => {
                 const meta = getSatchelRarityLightMeta(ing.rarity);
                 const met = ing.missing === 0;
                 const craftableRecipeSlug =
@@ -604,19 +829,43 @@ export default function ForgeBench({
                   !met &&
                   Boolean(onBuyMaterialOnAH) &&
                   ing.tradable !== false;
+                const commodity = commodityBySlug?.[ing.itemSlug];
+                const market = describeMarket(
+                  marketKnown ? commodity : undefined
+                );
                 const subHint = distillGuide
                   ? ing.tradable === false
                     ? 'Soulbound · Distill AI Cards or Arena Solo'
                     : craftableRecipeSlug
-                      ? 'Distill AI Cards, refine here, or Trade'
-                      : 'Distill AI Cards, Arena Solo, or Trade'
+                      ? describeSources(
+                          ['Distill AI Cards', 'refine here'],
+                          market
+                        )
+                      : describeSources(
+                          ['Distill AI Cards', 'Arena Solo'],
+                          market
+                        )
                   : craftableRecipeSlug
-                    ? 'Forged Catalyst · craft or buy in Trade'
+                    ? market.shortage
+                      ? `Forged Catalyst · craft it here · ${market.shortage}`
+                      : 'Forged Catalyst · craft or buy in Trade'
                     : ing.itemSlug === 'boss_lexicon_core'
-                      ? 'Word Battles (Lv 3–5), Arena Bosses, or Trade'
+                      ? describeSources(
+                          ['Word Battles (Lv 3–5)', 'Arena Bosses'],
+                          market
+                        )
                       : ing.itemSlug === 'prismatic_lexicon_heart'
-                        ? 'Lv 4–5 Word Battles, Arena Bosses, or Trade'
-                        : null;
+                        ? describeSources(
+                            ['Lv 4–5 Word Battles', 'Arena Bosses'],
+                            market
+                          )
+                        : met
+                          ? null
+                          : describeWhereToGet({
+                              dropSources: commodity?.dropSources,
+                              tradable: ing.tradable,
+                              market
+                            });
                 return (
                   <div
                     key={ing.itemSlug}
@@ -634,6 +883,7 @@ export default function ForgeBench({
                         if (craftableRecipeSlug) {
                           selectRecipe(craftableRecipeSlug);
                         } else {
+                          keepDraft();
                           onSelectMaterial?.(ing.itemSlug);
                         }
                       }}
@@ -674,12 +924,20 @@ export default function ForgeBench({
                     {canBuyOnAH && (
                       <button
                         type="button"
-                        className="slot-ah-btn"
-                        onClick={() =>
-                          onBuyMaterialOnAH?.(ing.itemSlug, ing.missing)
-                        }
+                        className={cx(
+                          'slot-ah-btn',
+                          market.shortage && 'quiet'
+                        )}
+                        onClick={() => {
+                          keepDraft();
+                          onBuyMaterialOnAH?.(
+                            ing.itemSlug,
+                            ing.missing,
+                            selectedRecipe.slug
+                          );
+                        }}
                       >
-                        Buy in Trade
+                        {market.buyLabel}
                       </button>
                     )}
                   </div>
@@ -687,33 +945,23 @@ export default function ForgeBench({
               })}
             </div>
 
-            {(() => {
-              const essenceIng = selectedRecipe.ingredientsDetailed.find(
-                (ing) =>
-                  ing.missing > 0 && isDistilledEssenceSlug(ing.itemSlug)
-              );
-              if (!essenceIng || !isDistilledEssenceSlug(essenceIng.itemSlug)) {
-                return null;
-              }
-              const guide = DISTILLED_ESSENCE_GUIDES[essenceIng.itemSlug];
-              return (
-                <div className="distill-callout">
-                  <div>
-                    <strong>Need {guide.itemName}?</strong> {guide.shortRule}{' '}
-                    (0 Coins, no Burn XP).
-                  </div>
-                  {onOpenMyCards && (
-                    <button
-                      type="button"
-                      className="distill-link-btn"
-                      onClick={onOpenMyCards}
-                    >
-                      My AI Cards →
-                    </button>
-                  )}
+            {distillTip && (
+              <div className="distill-callout">
+                <div>
+                  <strong>Need {distillTip.need}?</strong> {distillTip.rule}.
+                  Distilling uses up the card (0 Coins, no Burn XP).
                 </div>
-              );
-            })()}
+                {onOpenMyCards && (
+                  <button
+                    type="button"
+                    className="distill-link-btn"
+                    onClick={onOpenMyCards}
+                  >
+                    My AI Cards →
+                  </button>
+                )}
+              </div>
+            )}
 
             {isBlackCardRecipe && (
               <div className="word-picker-box">
@@ -722,10 +970,14 @@ export default function ForgeBench({
                 </label>
                 <select
                   id="forge-word-select"
-                  value={chosenWord}
+                  value={shownWord}
                   onChange={(e) => setChosenWord(e.target.value)}
-                  disabled={forging}
+                  disabled={forging || Boolean(pendingCraft)}
                 >
+                  {shownWord &&
+                    !eligibleWords.some((w) => w.word === shownWord) && (
+                      <option value={shownWord}>{shownWord}</option>
+                    )}
                   <option value="">
                     {eligibleWords.length > 0
                       ? `Auto-pick conquered word (Lv ${minWordLevel}+)`
@@ -738,6 +990,17 @@ export default function ForgeBench({
                   ))}
                 </select>
               </div>
+            )}
+
+            {isBlackCardRecipe && Boolean(directorStamps?.directors.length) && (
+              <DirectorStampPicker
+                stamps={directorStamps!}
+                value={activeStamp ? activeStampKey : ''}
+                disabled={forging || Boolean(pendingCraft)}
+                replaying={unresolvedCraft && !forging}
+                onChange={setChosenStamp}
+                onOpenExam={onOpenExam}
+              />
             )}
 
             {error && (
@@ -760,11 +1023,19 @@ export default function ForgeBench({
                 <div className="anvil-hint">{selectedRecipe.blockedReason}</div>
               )}
 
+            {stampCostMissing > 0 && !pendingCraft && (
+              <div className="anvil-hint">
+                With the stamp, you need {stampCostMissing} more{' '}
+                {directorStamps?.cost.name}
+                {stampCostMissing > 1 ? 's' : ''}.
+              </div>
+            )}
+
             <div className="anvil-cta">
               <button
                 type="button"
                 disabled={
-                  (!selectedRecipe.craftable && !unresolvedCraft) || forging
+                  (!craftable && !unresolvedCraft) || forging
                 }
                 onClick={handleForge}
                 className={cx(
@@ -781,7 +1052,7 @@ export default function ForgeBench({
                     : unresolvedCraft
                       ? 'Retry last craft'
                       : isBlackCardRecipe
-                        ? `Forge ${qualityKey.charAt(0).toUpperCase() + qualityKey.slice(1)} Black Card`
+                        ? `Forge ${qualityKey.charAt(0).toUpperCase() + qualityKey.slice(1)} Black Card${activeStamp ? ` with ${activeStamp.label} Stamp` : ''}`
                         : `Craft ${selectedRecipe.name}`}
                 </span>
               </button>
@@ -799,10 +1070,67 @@ export default function ForgeBench({
   );
 }
 
+// One callout at a time: a top catalyst first, then the two common materials,
+// which the same cards give together.
+function getDistillTip(ingredients: ForgeIngredientDetail[]) {
+  const missing = ingredients.filter((ing) => ing.missing > 0);
+  const essence = missing.find((ing) => isDistilledEssenceSlug(ing.itemSlug));
+  if (essence && isDistilledEssenceSlug(essence.itemSlug)) {
+    const guide = DISTILLED_ESSENCE_GUIDES[essence.itemSlug];
+    return { need: guide.itemName, rule: guide.shortRule };
+  }
+  const parchment = missing.find((ing) => ing.itemSlug === 'parchment_essence');
+  const dust = missing.find((ing) => ing.itemSlug === 'ink_dust');
+  const rule = describeDistillExamples(
+    parchment ? 'parchment_essence' : 'ink_dust'
+  );
+  if ((!parchment && !dust) || !rule) return null;
+  return {
+    need: [parchment, dust].flatMap((ing) => ing?.name || []).join(' and '),
+    rule
+  };
+}
+
 const benchRootCls = css`
   display: flex;
   flex-direction: column;
   gap: 1.2rem;
+`;
+
+// The bench's own blue note, with a close button.
+const refundNoticeCls = css`
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 4px 4px 12px;
+  border: 1px solid #bfdbfe;
+  border-radius: 10px;
+  background: #eff6ff;
+  color: #1e40af;
+  font-size: 14px;
+  line-height: 1.4;
+  span {
+    padding: 6px 0;
+  }
+  button {
+    flex-shrink: 0;
+    width: 44px;
+    height: 44px;
+    border: none;
+    border-radius: 8px;
+    background: transparent;
+    color: #1e40af;
+    font-size: 22px;
+    line-height: 1;
+    cursor: pointer;
+    &:hover {
+      background: #dbeafe;
+    }
+    &:focus-visible {
+      outline: 2px solid #2563eb;
+    }
+  }
 `;
 
 const ctaBtnCls = css`
@@ -853,6 +1181,7 @@ const ctaSuccessCls = css`
 `;
 
 const revealBannerCls = css`
+  scroll-margin: 76px 0 96px;
   background: #ffffff;
   border: 2px solid #2563eb;
   border-radius: 14px;
@@ -1001,7 +1330,7 @@ const recipeGridCls = css`
 
 const quickGridCls = css`
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
   gap: 0.65rem;
 `;
 
@@ -1233,6 +1562,13 @@ const anvilPanelCls = css`
       outline-offset: 2px;
     }
   }
+  .slot-ah-btn.quiet {
+    border-color: #cbd5e1;
+    color: #475569;
+    &:hover {
+      background: #f1f5f9;
+    }
+  }
   .slot-icon-box {
     width: 38px;
     height: 38px;
@@ -1263,6 +1599,9 @@ const anvilPanelCls = css`
     font-size: 12px;
     line-height: 1.35;
     color: #64748b;
+    &::first-letter {
+      text-transform: uppercase;
+    }
   }
   .slot-locked {
     font-size: 12px;

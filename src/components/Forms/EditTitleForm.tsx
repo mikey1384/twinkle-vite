@@ -54,6 +54,7 @@ export default function EditTitleForm({
     <div style={style} ref={FormRef}>
       <div style={{ width: '100%', display: 'flex', alignItems: 'center' }}>
         <Input
+          emojiPicker
           style={{
             width: '100%',
             minWidth: 0,
@@ -90,11 +91,6 @@ export default function EditTitleForm({
           gap: '0.6rem'
         }}
       >
-        <WritingPolishButton
-          writing={writing}
-          edit
-          disabled={disabled || savingEdit || !!writing.preview}
-        />
         <small
           style={{
             color: title?.length > maxLength ? 'red' : '',
@@ -104,6 +100,11 @@ export default function EditTitleForm({
         >
           {title?.length}/{maxLength} Characters
         </small>
+        <WritingPolishButton
+          writing={writing}
+          edit
+          disabled={disabled || savingEdit || !!writing.preview}
+        />
       </div>
       {error && <small role="alert">{error}</small>}
     </div>

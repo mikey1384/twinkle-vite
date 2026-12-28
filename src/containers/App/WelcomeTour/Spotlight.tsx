@@ -1,7 +1,15 @@
-import React, { useEffect, useState } from 'react';
+import React, { useLayoutEffect, useState } from 'react';
+import GuideSpotlightRing from '~/components/GuideSpotlightRing';
+import { APP_SHELL_HEADER_SELECTOR } from '~/constants/appShell';
 import { cancelScrollAnchorRestores } from '~/helpers/scrollAnchorRestorationCoordinator';
 import type { WelcomeTourGuide } from './rules';
-import { GUIDE_COLOR, spotlightClass } from './styles';
+import { spotlightLayerClass } from './styles';
+
+export interface PointedAt {
+  box: DOMRect;
+  // a question the page asks on the way to the stop
+  isQuestion: boolean;
+}
 
 // a tour's own mark, or the name Zero and Ciel already use to point at it
 export function targetElements(target: string) {
@@ -24,20 +32,41 @@ export default function Spotlight({
   guide,
   active,
   follow,
+  panel,
   pathname,
-  toTop
+  toTop,
+  onPoint
 }: {
   target: string;
   guide: WelcomeTourGuide;
   active: boolean;
   // the target can go and come back (a word's monster): keep looking
   follow: boolean;
+  // the stop's own place for the panel; unset is the bottom corner
+  panel?: string;
   pathname: string;
   // a tall target goes near the top, with more air inside its ring
   toTop?: boolean;
+  // where it points now, for the panel to stay clear of
+  onPoint?: (at: PointedAt | null) => void;
 }) {
   const [rect, setRect] = useState<DOMRect | null>(null);
-  useEffect(() => {
+  const [isQuestion, setIsQuestion] = useState(false);
+  // a page or a section of one, not a thing to press: the panel stays put
+  const [isPage, setIsPage] = useState(false);
+  // before painting, so the panel never shows in its old place first
+  useLayoutEffect(() => {
+    if (!onPoint) return;
+    const at = rect && !isPage ? { box: rect, isQuestion } : null;
+    if (panel || !at) return onPoint(at);
+    // the page scrolls to it first: the panel moves once, when that is over
+    const timer = window.setTimeout(() => onPoint(at), 300);
+    return () => window.clearTimeout(timer);
+    // the numbers, not the object: it is measured four times a second
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [onPoint, rect?.left, rect?.top, rect?.width, rect?.height, isQuestion, isPage, panel]);
+  useLayoutEffect(() => () => onPoint?.(null), [onPoint]);
+  useLayoutEffect(() => {
     setRect(null);
     if (!active) return;
     // scroll once to each element: a new word brings a new button
@@ -50,7 +79,15 @@ export default function Spotlight({
     let lit: HTMLElement | null = null;
     let lastTop = NaN;
     const measure = (tick = false) => {
-      const el = targetElements(target).find((one) => one.offsetParent !== null);
+      // or a question the page asks on the way there (-also)
+      const pressed = [
+        ...targetElements(target),
+        ...document.querySelectorAll<HTMLElement>(`[data-welcome-tour-also="${target}"]`)
+      ].find((one) => one.offsetParent !== null && getComputedStyle(one).visibility !== 'hidden');
+      const asks = !!pressed && pressed.dataset.welcomeTour !== target && pressed.dataset.welcomeTourAlso === target;
+      setIsQuestion(asks);
+      // lit together with what it belongs to (a monster and its button)
+      const el = pressed?.closest<HTMLElement>('[data-welcome-tour-frame]') || pressed;
       if (!el) {
         setRect(null);
         return;
@@ -66,17 +103,32 @@ export default function Spotlight({
       if (!theirs && (scrolledTo !== el || again)) {
         scrolls = scrolledTo === el ? scrolls + 1 : 0;
         scrolledTo = el;
-        const box = at;
-        if (box.top < 0 || box.top > window.innerHeight * (toTop ? 0.2 : 0.55)) {
+        // a phone on its side has room for it only above the panel
+        const isTight = !toTop && !panel && window.innerHeight <= 520 && window.innerWidth <= 767;
+        const high = toTop || isTight;
+        if (at.top < 0 || at.top > window.innerHeight * (high ? 0.2 : 0.55)) {
           // the page must not go back to where they left it
           cancelScrollAnchorRestores();
-          el.scrollIntoView({ block: toTop ? 'start' : 'center', behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
+          const ownMargin = el.style.scrollMarginTop;
+          if (isTight) el.style.scrollMarginTop = '2.4rem';
+          el.scrollIntoView({ block: high ? 'start' : 'center', behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
+          el.style.scrollMarginTop = ownMargin;
         }
       }
       const box = el.getBoundingClientRect();
+      // (on a short screen a card can be as tall as a page, never as wide)
+      const isPageSized = panel
+        ? box.height > window.innerHeight * 0.7 && box.width > window.innerWidth * 0.5
+        : box.height > window.innerHeight * 0.15;
+      setIsPage(!asks && isPageSized);
       // a page-sized target is pointed at by its visible part only
-      const top = Math.max(box.top, 8);
-      const bottom = Math.min(box.bottom, window.innerHeight - 8);
+      // the site's bar stays dark: on top, or at the bottom of a phone
+      // (a stop with its own panel place may be over it, full screen)
+      const bar = panel ? null : document.querySelector(APP_SHELL_HEADER_SELECTOR)?.getBoundingClientRect();
+      const isBarOnTop = !!bar && bar.top < window.innerHeight / 2;
+      const top = Math.max(box.top, 8, bar && isBarOnTop ? bar.bottom + 6 : 8);
+      const bottom = Math.min(box.bottom, window.innerHeight - 8, bar && !isBarOnTop ? bar.top - 6 : Infinity);
+      const across = Math.min(box.right, window.innerWidth) - Math.max(box.left, 0);
       if (lit !== el) {
         const still = tick && bottom - top >= 24 && Math.abs(box.top - lastTop) < 2;
         if (tick) lastTop = box.top;
@@ -86,7 +138,8 @@ export default function Spotlight({
         }
         lit = el;
       }
-      if (bottom - top < 24) {
+      // off screen, like a phone's closed chat menu: nothing to light
+      if (bottom - top < 24 || across < 24) {
         setRect(null);
         return;
       }
@@ -99,7 +152,14 @@ export default function Spotlight({
       // the page may still be loading: stop only once it has been pointed at
       if (lit && !follow && frames > 40) window.clearInterval(timer);
     }, 250);
-    const onMove = () => measure();
+    // once a frame, however many scroll events come
+    let frame = 0;
+    const onMove = () => {
+      frame ||= window.requestAnimationFrame(() => {
+        frame = 0;
+        measure();
+      });
+    };
     // once they scroll, the page is theirs
     const onTheirs = (event: Event) => {
       const key = (event as KeyboardEvent).key;
@@ -111,25 +171,19 @@ export default function Spotlight({
     window.addEventListener('scroll', onMove, true);
     return () => {
       window.clearInterval(timer);
+      window.cancelAnimationFrame(frame);
       for (const move of moves) window.removeEventListener(move, onTheirs, true);
       window.removeEventListener('resize', onMove);
       window.removeEventListener('scroll', onMove, true);
     };
-  }, [target, active, follow, pathname, toTop]);
+  }, [target, active, follow, panel, pathname, toTop]);
   if (!rect) return null;
   return (
-    <div
-      className={spotlightClass}
+    <GuideSpotlightRing
+      box={rect}
+      guide={guide}
+      className={spotlightLayerClass}
       data-welcome-spotlight=""
-      style={
-        {
-          '--guide': GUIDE_COLOR[guide],
-          top: rect.top,
-          left: rect.left,
-          width: rect.width,
-          height: rect.height
-        } as React.CSSProperties
-      }
     />
   );
 }

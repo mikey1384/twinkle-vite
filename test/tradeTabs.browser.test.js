@@ -35,6 +35,7 @@ const requestHelpers = {
   listAuctionHouseProjectShares: async () => { await new Promise((r) => setTimeout(r, 600)); return {}; },
   createAuctionHouseProjectShareBid: async (a) => {
     s.bidRequests.push(a); await wait();
+    if (s.holdOffer) await new Promise((r) => { s.answerOffer = r; });
     if (s.refuse) throw known('That offer is not allowed.', 400);
     const duplicate = s.seen.includes(a.clientRequestId);
     if (!duplicate) {
@@ -190,8 +191,12 @@ test('Project Shares: an answer is never hidden by closing the form or the lot',
   const page = await open(t, 'project_shares');
   await button(page, /^Sky Garden/).click();
   await button(page, 'Make an offer').click();
+  // The answer waits for this check, however slow the machine is.
+  await page.evaluate(() => { window.server.holdOffer = true; });
   await button(page, 'Post offer').click();
+  await page.waitForFunction(() => window.server.answerOffer);
   assert.equal(await button(page, 'Cancel').last().isEnabled(), false);
+  await page.evaluate(() => { window.server.holdOffer = false; window.server.answerOffer(); });
   await page.getByTestId('ah-receipt').getByText('Offer posted').waitFor();
   // Done works at once, even while the market is still refreshing.
   await button(page, 'Done').click();

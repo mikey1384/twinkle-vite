@@ -1138,7 +1138,7 @@ const companionRowCls = css`
 const companionChipCls = css`
   display: inline-flex;
   align-items: center;
-  gap: 0.4rem;
+  gap: 0.7rem;
   padding: 0.42rem 0.7rem;
   border-radius: 8px;
   border: 2px solid ${ARENA.line};

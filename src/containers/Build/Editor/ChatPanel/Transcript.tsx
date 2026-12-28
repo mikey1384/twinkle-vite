@@ -52,6 +52,8 @@ interface TranscriptProps {
   // The roadmap card that belongs at the end of the chat (proposal,
   // milestone celebration or finished roadmap), already decided upstream.
   roadmapCard?: React.ReactNode;
+  // Lumine's playable ideas: last, so nothing pushes them out of view.
+  ideaCard?: React.ReactNode;
   secretCard?: React.ReactNode;
   onFixRuntimeObservationMessage: (
     message: ChatMessage
@@ -91,6 +93,7 @@ const Transcript = React.memo(function Transcript({
   thumbnailNudgePrompt,
   onThumbnailNudgeSelect,
   roadmapCard,
+  ideaCard,
   secretCard,
   onFixRuntimeObservationMessage,
   onDeleteMessage
@@ -228,6 +231,7 @@ const Transcript = React.memo(function Transcript({
           onSelect={onThumbnailNudgeSelect}
         />
       ) : null}
+      {ideaCard}
       {secretCard}
       <div ref={chatEndRef} />
     </div>

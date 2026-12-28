@@ -86,16 +86,16 @@ export function createDailyQuestionClientRequestId() {
     : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
 }
 
-export type DailyReflectionMode = 'classic' | 'training';
+export type DailyReflectionMode = 'classic' | 'training' | 'free';
 
-// Classic keeps its original key; Training gets its own, so a pending answer
+// Classic keeps its original key; the others get their own, so a pending answer
 // in one mode never clears the other's (one reflection per mode per day).
 function getPendingSubmissionStorageKey(
   userId: number,
   mode: DailyReflectionMode = 'classic'
 ) {
   const base = `${DAILY_QUESTION_PENDING_SUBMISSION_STORAGE_KEY}:${userId}`;
-  return mode === 'training' ? `${base}:training` : base;
+  return mode === 'classic' ? base : `${base}:${mode}`;
 }
 
 function normalizePendingSubmissionRecoveryState(

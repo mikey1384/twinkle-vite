@@ -1,5 +1,6 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { css, keyframes } from '@emotion/css';
+import { ringFrameOnly } from '~/components/Avatar/AvatarFrame';
 import ProfilePic from '~/components/ProfilePic';
 import useUserPopupTrigger from '~/components/UserPopup/useUserPopupTrigger';
 import { useAppContext, useChatContext, useKeyContext } from '~/contexts';
@@ -132,6 +133,7 @@ const layerClass = css`
     height: 34px;
   }
   .social-ring-wrap {
+    ${ringFrameOnly}
     position: relative;
     flex: 0 0 auto;
     width: 42px;
@@ -264,6 +266,7 @@ const layerClass = css`
     font-weight: 700;
   }
   .social-chip-faces {
+    ${ringFrameOnly}
     display: flex;
   }
   .social-chip-faces > * {
@@ -370,6 +373,7 @@ const layerClass = css`
     animation: socialArrival ${SOCIAL_ARRIVAL_MS}ms ease-in-out forwards;
   }
   .social-arrival .social-face {
+    ${ringFrameOnly}
     width: 26px;
     height: 26px;
   }

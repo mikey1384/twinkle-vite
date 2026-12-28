@@ -61,7 +61,7 @@ export default function Ranker({
         >
           <div>
             <ProfilePic
-              style={{ width: '3rem' }}
+              style={{ width: '3rem', marginBottom: '0.4rem' }}
               profilePicUrl={user.profilePicUrl as string}
               userId={user.id}
             />

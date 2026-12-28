@@ -1,5 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import Modal from '~/components/Modal';
+import { AcquisitionLine } from './CardHistory';
+import type { CardAcquisition } from './useCardHistory';
 import LegacyModalLayout from '~/components/Modal/LegacyModalLayout';
 import Button from '~/components/Button';
 import Input from '~/components/Texts/Input';
@@ -13,6 +15,7 @@ import { borderRadius, Color } from '~/constants/css';
 import { SITE_NAME } from '~/constants/siteBrand';
 
 export default function SellModal({
+  acquisition,
   burnXP,
   card,
   displayOfferPrice,
@@ -22,6 +25,7 @@ export default function SellModal({
   onHide,
   priceGuideData
 }: {
+  acquisition?: CardAcquisition | null;
   burnXP?: number | string | null;
   card: any;
   displayOfferPrice: number;
@@ -113,6 +117,9 @@ export default function SellModal({
               />
               )
             </div>
+            {acquisition?.type === 'bought' && (
+              <AcquisitionLine acquisition={acquisition} />
+            )}
             <Input
               onChange={handleAmountChange}
               placeholder="Amount"

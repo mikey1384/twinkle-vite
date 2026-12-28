@@ -30,5 +30,7 @@ export const DAILY_QUESTION_POLISH_UNAVAILABLE_NOTICE =
   "We couldn't finish polishing your answer, so nothing was saved yet. Your words are still here. Please try again in a minute.";
 export const DAILY_QUESTION_DRAFT_RESTORED_NOTICE =
   "We couldn't confirm your previous submission. Your draft is restored. Start again to resubmit.";
+export const DAILY_QUESTION_DRAFT_KEPT_NOTICE =
+  'Your words are still here.';
 export const DAILY_QUESTION_DRAFT_SAVED_NOTICE =
   "We couldn't restore your submission right now. Your draft is saved. Start again when you're ready to resubmit.";

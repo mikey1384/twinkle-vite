@@ -94,7 +94,7 @@ export const PARENTS_TEXT: Record<ParentsLang, ParentsText> = {
     heroSubhead:
       'Of 198 creators who published on Twinkle, 194 had another member play their work. That gives them a real audience for the next version.',
     heroLead:
-      'I’m Mikey (Jong Uk Lee). I’ve looked after this community since 2016. Twinkle is free for current Twinkle Academy students. Alumni and families outside the academy can choose a separate Lumine Pass from Stage5 Tools LLC.',
+      'I’m Mikey (Jong Uk Lee). I’ve looked after this community since 2016. Twinkle is free for current Twinkle Academy students. Alumni and families outside the academy can choose the separate Twinkle Family Membership from Stage5 Tools LLC.',
     ctaLearn: 'See what they learn',
     ctaLoop: 'How you stay in the loop',
     learnTitle: 'What your child learns here',
@@ -194,7 +194,7 @@ export const PARENTS_TEXT: Record<ParentsLang, ParentsText> = {
       },
       {
         title: 'A separate, optional subscription.',
-        body: 'Stage5 Tools LLC offers Lumine Pass on twinkle.network for eligible families. There is no paid checkout on twin-kle.com. Game coins and XP cannot be bought.'
+        body: 'Stage5 Tools LLC offers the Twinkle Family Membership on twinkle.network for eligible families. There is no paid checkout on twin-kle.com. Game coins and XP cannot be bought.'
       }
     ],
     dataTitle: 'Your data.',
@@ -204,7 +204,7 @@ export const PARENTS_TEXT: Record<ParentsLang, ParentsText> = {
     lawTitle: 'When the law requires it.',
     lawBody:
       'We share information with the police or other authorities when the law requires it, or to protect a child from serious harm.',
-    contactLead: 'For questions about Lumine Pass, billing or refunds, contact Stage5 Tools LLC at',
+    contactLead: 'For questions about the Twinkle Family Membership, billing or refunds, contact Stage5 Tools LLC at',
     askTitle: 'Ask an AI about Twinkle',
     askIntro:
       'Not sure a feature is right for your child? Ask an AI, ours or your own.',
@@ -269,7 +269,7 @@ export const PARENTS_TEXT: Record<ParentsLang, ParentsText> = {
     heroSubhead:
       '트윈클닷컴에서 작품을 공개한 198명 중 194명의 작품을 다른 회원이 직접 플레이했습니다. 아이에게는 다음 버전을 기다려 주는 친구가 생기는 거죠.',
     heroLead:
-      '안녕하세요. 2016년부터 이곳을 돌봐 온 놀이터 관리자 이종욱 (Mikey)입니다. 트윈클 어학원 재원생은 무료로 이용합니다. 졸업생과 어학원에 다니지 않는 가족은 Stage5 Tools LLC의 별도 구독 서비스인 Lumine Pass를 선택할 수 있습니다.',
+      '안녕하세요. 2016년부터 이곳을 돌봐 온 놀이터 관리자 이종욱 (Mikey)입니다. 트윈클 어학원 재원생은 무료로 이용합니다. 졸업생과 어학원에 다니지 않는 가족은 Stage5 Tools LLC의 별도 구독 서비스인 트윈클닷컴 가족 멤버십을 선택할 수 있습니다.',
     ctaLearn: '무엇을 배우는지 보기',
     ctaLoop: '부모님이 함께하는 방법',
     learnTitle: '아이가 여기서 배우는 것',
@@ -369,7 +369,7 @@ export const PARENTS_TEXT: Record<ParentsLang, ParentsText> = {
       },
       {
         title: '구독은 별도로 선택합니다.',
-        body: 'Lumine Pass는 Stage5 Tools LLC가 twinkle.network에서 제공하는 선택형 구독입니다. twin-kle.com에는 유료 결제 기능이 없습니다. 게임 코인과 경험치는 구매할 수 없습니다.'
+        body: '트윈클닷컴 가족 멤버십은 Stage5 Tools LLC가 twinkle.network에서 제공하는 선택형 구독입니다. twin-kle.com에는 유료 결제 기능이 없습니다. 게임 코인과 경험치는 구매할 수 없습니다.'
       }
     ],
     dataTitle: '자녀분의 정보.',
@@ -380,7 +380,7 @@ export const PARENTS_TEXT: Record<ParentsLang, ParentsText> = {
     lawBody:
       '법이 요구하거나 아이를 심각한 위험에서 보호해야 할 때에는 경찰 등 관계 기관에 정보를 제공합니다.',
     contactLead:
-      'Lumine Pass 이용·결제·환불 문의는 Stage5 Tools LLC 고객지원으로 보내 주세요.',
+      '트윈클닷컴 가족 멤버십 이용·결제·환불 문의는 Stage5 Tools LLC 고객지원으로 보내 주세요.',
     askTitle: 'Twinkle에 대해 AI에게 물어보세요',
     askIntro:
       '이 기능이 우리 아이에게 맞을지 고민되시나요? 저희 AI에게도, 평소 쓰시는 AI에게도 물어보실 수 있습니다.',

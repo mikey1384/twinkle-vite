@@ -2136,7 +2136,6 @@ export default function RecommendationStatus({
                     }
                   }}
                 />
-                {linePolish.button}
                 <TactileActionButton
                   type="submit"
                   variant="karmaSolid"
@@ -2169,6 +2168,7 @@ export default function RecommendationStatus({
                 >
                   Cancel
                 </TactileActionButton>
+                {linePolish.button}
               </form>
             ) : readShownNote(recommendation) ? (
               <>

@@ -60,6 +60,9 @@ const failedLazyAssetUrls = new Set<string>();
 // the failed file in Safari, whose import error names none (12-25). The value
 // is whether it has been downloaded again since.
 const failedPreloadUrls = new Map<string, boolean>();
+// A file arrived cut off and the browser did not say which (Chrome never does).
+// It can be any file behind the page, and its preload reports success (12-28).
+let hasUnnamedTruncatedFile = false;
 // pages that fail together share one connection recovery
 let connectionRecoveryPromise: Promise<boolean> | null = null;
 watchFailedPreloads();
@@ -72,6 +75,7 @@ let autoRecoveryInFlight = false;
 export function resetLazyImportRecoveryStateForTests() {
   failedLazyAssetUrls.clear();
   failedPreloadUrls.clear();
+  hasUnnamedTruncatedFile = false;
   connectionRecoveryPromise = null;
   manualRecoveryPromise = null;
   manualRecoveryCount = 0;
@@ -298,6 +302,22 @@ function getUnrepairedPreloads() {
     .map(([url]) => url);
 }
 
+// Every built file preloaded for this page's parts, newest first: Vite adds a
+// link for each file a part needs.
+function getPreloadedAssetUrls() {
+  try {
+    return Array.from(
+      document.querySelectorAll<HTMLLinkElement>('link[rel="modulepreload"]')
+    )
+      .map((link) => toOwnLazyAssetUrl(link.href))
+      .filter((url): url is string => !!url)
+      .reverse()
+      .slice(0, MAX_TRACKED_FAILED_PRELOADS);
+  } catch {
+    return [];
+  }
+}
+
 // The `/assets/` paths of the files still broken, newest first, for reports.
 export function describeFailedPreloads() {
   const paths = getUnrepairedPreloads()
@@ -491,10 +511,12 @@ async function revalidateFailedLazyAssets(
       ...Array.from(failedLazyAssetUrls).reverse()
     ].filter((url): url is string => !!url);
     const failedPreloads = getUnrepairedPreloads();
+    const suspects = hasUnnamedTruncatedFile ? getPreloadedAssetUrls() : [];
     let urls = Array.from(
       new Set([
         ...Array.from(new Set(known)).slice(0, MAX_TRACKED_FAILED_LAZY_ASSETS),
-        ...failedPreloads
+        ...failedPreloads,
+        ...suspects
       ])
     );
     if (urls.length === 0) urls = extractOwnEntryScriptUrls();
@@ -528,7 +550,7 @@ async function revalidateFailedLazyAssets(
         result.timedOut = true;
         controller.abort();
         resolve();
-      }, failedPreloads.length
+      }, failedPreloads.length || suspects.length
         ? LAZY_IMPORT_REVALIDATE_PRELOADS_TIMEOUT_MS
         : LAZY_IMPORT_REVALIDATE_TIMEOUT_MS);
     });
@@ -851,6 +873,12 @@ function collectFailedLazyAssetUrls(
   if (isTruncatedScriptError(error) || isChunkExportError(error)) {
     const source = error as { sourceURL?: unknown; fileName?: unknown } | null;
     candidates.push(source?.sourceURL, source?.fileName);
+    if (
+      isTruncatedScriptError(error) &&
+      !candidates.some((url) => toOwnLazyAssetUrl(url))
+    ) {
+      hasUnnamedTruncatedFile = true;
+    }
   }
   const urls = Array.from(
     new Set([

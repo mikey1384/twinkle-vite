@@ -178,7 +178,7 @@ const listCls = css`
   display: flex;
   flex-direction: column;
   gap: 0.5rem;
-  padding: 0.2rem 1.2rem 1.2rem;
+  padding: 0.5rem 1.2rem 1.2rem;
   @media (max-width: ${mobileMaxWidth}) {
     padding: 0.2rem 0.7rem 0.8rem;
   }

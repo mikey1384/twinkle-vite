@@ -1,17 +1,26 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useLayoutEffect } from 'react';
+import EmojiButton from '~/components/Emoji/EmojiButton';
 import FileUploadStatusIndicator from '~/components/FileUploadStatusIndicator';
 import { Color, mobileMaxWidth, borderRadius } from '~/constants/css';
 import { css } from '@emotion/css';
 import { getImageAttachmentIdFromDataTransfer } from '~/helpers/imageAttachmentEmbedHelpers';
+import { attachEmojiField } from '~/helpers/emojiField';
 import useEmbedFileUpload from '~/helpers/hooks/useEmbedFileUpload';
 
 const isIOS =
   typeof navigator !== 'undefined' &&
   /iPad|iPhone|iPod/.test(navigator.userAgent);
 
+// More text than the box can show, whether rows or a CSS max-height cap it.
+// The box is as tall as its text, so its borders alone do not count.
+function needsScroll(el: HTMLTextAreaElement) {
+  return el.scrollHeight > el.offsetHeight + 1;
+}
+
 export default function Textarea({
   className,
   draggedFile,
+  emojiPicker,
   hasError,
   innerRef,
   minRows = 1,
@@ -26,6 +35,8 @@ export default function Textarea({
   ...rest
 }: Omit<React.TextareaHTMLAttributes<HTMLTextAreaElement>, 'onDrop' | 'ref'> & {
   draggedFile?: File;
+  // Shows the emoji keyboard's smiley in the corner of the box.
+  emojiPicker?: boolean;
   hasError?: boolean;
   innerRef?: React.Ref<HTMLTextAreaElement> | ((instance: any) => void);
   minRows?: number;
@@ -111,12 +122,18 @@ export default function Textarea({
         const maxHeight = maxRows ? lineHeight * maxRows + padding : Infinity;
         const nextHeight = Math.min(el.scrollHeight, maxHeight);
         el.style.height = `${nextHeight}px`;
-        el.style.overflowY = el.scrollHeight > maxHeight ? 'auto' : 'hidden';
+        el.style.overflowY = needsScroll(el) ? 'auto' : 'hidden';
       }
       return;
     }
     // Reset allowShrink after using it
     allowShrinkRef.current = false;
+
+    // Measuring collapses the box for a moment. Hold the wrapper at its height
+    // meanwhile, so a page that lays out around it (chat) does not jump.
+    const wrapper = el.parentElement;
+    const wrapperMinHeight = wrapper?.style.minHeight || '';
+    if (wrapper) wrapper.style.minHeight = getComputedStyle(wrapper).height;
 
     // Non-iOS or not focused: use standard measurement
     el.style.minHeight = `${baseMinHeight}px`;
@@ -125,15 +142,13 @@ export default function Textarea({
 
     let nextHeight = Math.max(contentHeight, baseMinHeight);
     if (maxRows) {
-      const maxHeight = lineHeight * maxRows + padding;
-      nextHeight = Math.min(nextHeight, maxHeight);
-      el.style.overflowY = contentHeight > maxHeight ? 'auto' : 'hidden';
-    } else {
-      el.style.overflowY = 'hidden';
+      nextHeight = Math.min(nextHeight, lineHeight * maxRows + padding);
     }
 
     el.style.height = `${nextHeight}px`;
     el.style.minHeight = '';
+    el.style.overflowY = needsScroll(el) ? 'auto' : 'hidden';
+    if (wrapper) wrapper.style.minHeight = wrapperMinHeight;
   };
 
   // Debounced resize for iOS - prevents UI freeze during rapid updates
@@ -169,6 +184,10 @@ export default function Textarea({
 
   // Keep ref in sync so ResizeObserver always uses latest resize logic
   scheduleResizeRef.current = scheduleResize;
+
+  useLayoutEffect(() => {
+    if (textareaRef.current) attachEmojiField(textareaRef.current, !!emojiPicker);
+  }, [emojiPicker]);
 
   useEffect(() => {
     cachedStylesRef.current = null;
@@ -210,6 +229,10 @@ export default function Textarea({
       ro = new ResizeObserver((entries) => {
         const entry = entries[entries.length - 1];
         const nextWidth = Math.round(entry.contentRect.width);
+        // A window that got shorter can cap the box without a key press.
+        if (el.style.height) {
+          el.style.overflowY = needsScroll(el) ? 'auto' : 'hidden';
+        }
         if (nextWidth !== Math.round(lastWidth)) {
           lastWidth = nextWidth;
           cachedStylesRef.current = null;
@@ -355,7 +378,8 @@ export default function Textarea({
               : style?.border,
           pointerEvents: uploading ? 'none' : style?.pointerEvents,
           minHeight: style?.minHeight,
-          height: style?.height
+          height: style?.height,
+          paddingRight: emojiPicker ? 44 : undefined
         }}
         className={`${className} ${css`
           opacity: ${uploading ? 0.2 : 1};
@@ -397,6 +421,12 @@ export default function Textarea({
           }
         `}`}
       />
+      {emojiPicker && (
+        <EmojiButton
+          fieldRef={textareaRef}
+          disabled={rest.disabled || rest.readOnly || uploading}
+        />
+      )}
       {uploading && (
         <div
           className={css`

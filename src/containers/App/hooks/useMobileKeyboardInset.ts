@@ -181,7 +181,7 @@ export function calculateMobileKeyboardInset({
 // read-only for non-owners, while code streams, and when project files are
 // locked; the generated-asset URL field and the chess FEN field exist to be
 // tapped and copied. `disabled` needs no branch — it cannot take focus at all.
-function editableElementIsFocused() {
+export function editableElementIsFocused() {
   const active = document.activeElement as HTMLElement | null;
   if (!active) return false;
   if (active.isContentEditable) return true;

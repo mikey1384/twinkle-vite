@@ -15,7 +15,7 @@ import { lockedFeatureAt, saveMissionGuide } from '~/helpers/featureGates';
 import Greeter from './Greeter';
 import { countPromoStep } from '~/helpers/promoFunnel';
 import TourPanel, { TourPill } from './TourPanel';
-import Spotlight, { targetElements } from './Spotlight';
+import Spotlight, { targetElements, type PointedAt } from './Spotlight';
 import LetterBar, { useLetters } from './LetterBar';
 import {
   clampWelcomeStopIndex,
@@ -115,6 +115,7 @@ export default function WelcomeTourHost() {
   const armed = useRef(true);
   // the member left the mission page with their guide
   const leftMission = useRef(false);
+  const [pointedAt, setPointedAt] = useState<PointedAt | null>(null);
   const [stops, setStops] = useState<WelcomeTourStop[]>([]);
   const [index, setIndex] = useState(0);
   // stops this run has shown (only these get a tick, also at the end)
@@ -515,7 +516,7 @@ export default function WelcomeTourHost() {
         />
       ) : mode === 'tour' && panelShown && stop ? (
         <>
-          <Spotlight target={stop.target} guide={guide} active={!finishing && cheerNext < 0} follow={!!topic} pathname={location.pathname} />
+          <Spotlight target={stop.target} guide={guide} active={!finishing && cheerNext < 0} follow={!!topic} panel={stop.panel} pathname={location.pathname} onPoint={setPointedAt} />
           <TourPanel
             guide={guide}
             stops={stops}
@@ -525,6 +526,7 @@ export default function WelcomeTourHost() {
             replay={replay}
             data={topic ? topicTourData(data, topic, topicDone) : data}
             finishing={finishing}
+            pointedAt={finishing || cheerNext >= 0 ? null : pointedAt}
             making={making}
             makeError={makeError}
             lumine={lumineStopFor(data, projectHint)}

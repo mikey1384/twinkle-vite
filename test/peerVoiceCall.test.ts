@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
+  describePeerVoiceSoundAlert,
   createPeerVoiceCallController,
   PEER_VOICE_DISCONNECT_GRACE_MS,
   tuneVoiceOpusSdp,
@@ -257,6 +258,7 @@ function createFixture(options?: {
   disconnectGraceMs?: number;
   iceRestartDebounceMs?: number;
   maxIceRestarts?: number;
+  extra?: Record<string, unknown>;
 }) {
   const socket = createMockSocket();
   const pcs: Array<ReturnType<typeof createFakePc>> = [];
@@ -353,7 +355,8 @@ function createFixture(options?: {
     iceRestartDebounceMs: options?.iceRestartDebounceMs ?? 2_000,
     maxIceRestarts: options?.maxIceRestarts ?? 2,
     handshakeTimeoutMs: 5_000,
-    errorTtlMs: 0
+    errorTtlMs: 0,
+    ...options?.extra
   });
 
   return {
@@ -1889,4 +1892,182 @@ test('Gate 2 final P2/parity: lagging connState=connected while iceState=checkin
   assert.equal(f2.controller.getSnapshot().error, 'Voice chat unavailable.');
   f.controller.dispose();
   f2.controller.dispose();
+});
+
+test('a callee whose microphone starts late sends on the audio line the offer brought', async () => {
+  const blocked = Object.assign(new Error('denied'), { name: 'NotAllowedError' });
+  const f = createFixture({ micError: blocked });
+  f.socket.trigger('peer_voice_incoming', {
+    callId: 'call-late',
+    from: { userId: 42, username: 'SkyBuilder' },
+    expiresAt: Date.now() + 20_000
+  });
+  assert.equal(await f.controller.acceptIncoming(), true);
+  await flushMicrotasks();
+  const pc: any = f.pcs[0];
+  assert.equal(pc.transceivers.length, 0, 'no line of its own before the offer');
+  assert.equal(f.controller.getSnapshot().mic, 'blocked');
+
+  const sent: any[] = [];
+  const line = {
+    direction: 'recvonly',
+    receiver: { track: { kind: 'audio' } },
+    sender: { replaceTrack: async (track: any) => void sent.push(track) }
+  };
+  pc.getTransceivers = () => [line];
+  f.socket.trigger('peer_voice_signal', {
+    callId: 'call-late', type: 'offer', payload: { type: 'offer', sdp: DIRTY_OFFER_SDP }
+  });
+  await flushMicrotasks();
+  assert.equal(line.direction, 'sendrecv');
+  assert.equal(pc.getAnswerCount(), 1);
+
+  f.setMicError(null);
+  assert.equal(await f.controller.resumeMedia(), true);
+  assert.equal(sent.length, 1);
+  assert.equal(f.controller.getSnapshot().mic, 'on');
+  f.controller.dispose();
+});
+
+async function activeCall(extra: Record<string, unknown>, stats: () => any[]) {
+  const f = createFixture({ extra: { soundCheckMs: 5, ...extra } });
+  await f.controller.requestCall({ userId: 77 });
+  f.socket.trigger('peer_voice_response', {
+    callId: 'call-101', action: 'accept', fromUserId: 77
+  });
+  await flushMicrotasks();
+  const pc: any = f.pcs[0];
+  pc.getStats = async () => stats();
+  pc.iceConnectionState = 'connected';
+  pc.connectionState = 'connected';
+  pc.oniceconnectionstatechange?.();
+  assert.equal(f.controller.getSnapshot().status, 'active');
+  return f;
+}
+const later = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+test('sound paused mid-call is started again, and a refusal shows the button', async () => {
+  let playing = true;
+  let allow = true;
+  let packets = 0;
+  const f = await activeCall(
+    {
+      isRemoteAudioPlaying: () => playing,
+      retryRemoteAudioPlay: async () => (allow ? (playing = true) : false)
+    },
+    () => [{ type: 'inbound-rtp', kind: 'audio', packetsReceived: ++packets, audioLevel: 0.2 }]
+  );
+  await later(30);
+  playing = false;
+  await later(40);
+  assert.equal(playing, true, 'started again by itself');
+  assert.equal(f.controller.getSnapshot().needsAudioGesture, false);
+
+  allow = false;
+  playing = false;
+  await later(60);
+  const snapshot = f.controller.getSnapshot();
+  assert.equal(snapshot.needsAudioGesture, true);
+  assert.match(describePeerVoiceSoundAlert(snapshot, 'Sky') || '', /Your sound is off\. Tap Hear audio/);
+  allow = true;
+  assert.equal(await f.controller.resumeMedia(), true);
+  assert.equal(f.controller.getSnapshot().needsAudioGesture, false);
+  f.controller.dispose();
+});
+
+test('packets without a voice give a soft hint, and unknown loudness gives none', async () => {
+  let packets = 0;
+  let level: number | undefined = 0;
+  const read = () => [
+    { type: 'inbound-rtp', kind: 'audio', packetsReceived: ++packets, audioLevel: level }
+  ];
+  const f = await activeCall({ quietAfterMs: 30 }, read);
+  await later(90);
+  assert.equal(f.controller.getSnapshot().peerQuiet, true);
+  level = 0.3;
+  await later(30);
+  assert.equal(f.controller.getSnapshot().peerQuiet, false);
+  f.controller.dispose();
+
+  level = undefined;
+  const g = await activeCall({ quietAfterMs: 30 }, read);
+  await later(90);
+  assert.equal(g.controller.getSnapshot().peerQuiet, false);
+  g.controller.dispose();
+});
+
+test('answering connects while the browser still asks for the microphone', async () => {
+  let give: (s: any) => void = () => {};
+  const f = createFixture({ getUserMediaImpl: () => new Promise((r) => (give = r)) });
+  f.socket.trigger('peer_voice_incoming', {
+    callId: 'call-ask', from: { userId: 42, username: 'SkyBuilder' }, expiresAt: Date.now() + 20_000
+  });
+  assert.equal(await f.controller.acceptIncoming(), true);
+  await flushMicrotasks();
+  assert.equal(f.pcs.length, 1, 'connecting without waiting for the answer');
+  assert.match(
+    describePeerVoiceSoundAlert(f.controller.getSnapshot(), 'Sky') || '',
+    /Allow the microphone/
+  );
+  give(createFakeStream());
+  await flushMicrotasks();
+  assert.equal(f.controller.getSnapshot().mic, 'on');
+  f.controller.dispose();
+});
+
+test('a blocked microphone and refused sound are both named, with one button', () => {
+  const both: any = {
+    status: 'active', mic: 'blocked', needsMicGesture: true, needsAudioGesture: true
+  };
+  const text = describePeerVoiceSoundAlert(both, 'Sky') || '';
+  assert.match(text, /Your sound is off\. Tap Turn on sound to hear Sky/);
+  assert.match(text, /Sky can't hear you/);
+});
+
+test('refusing a second microphone request does not hide a live microphone', async () => {
+  const asks: { give: (s: any) => void; refuse: (e: any) => void }[] = [];
+  const refused = () => Object.assign(new Error('no'), { name: 'NotAllowedError' });
+  const f = createFixture({
+    getUserMediaImpl: () =>
+      new Promise((give, refuse) => asks.push({ give, refuse }))
+  });
+  f.socket.trigger('peer_voice_incoming', {
+    callId: 'call-two', from: { userId: 42, username: 'SkyBuilder' }, expiresAt: Date.now() + 20_000
+  });
+  await f.controller.acceptIncoming();
+  asks[0].refuse(refused());
+  await flushMicrotasks();
+  assert.equal(f.controller.getSnapshot().mic, 'blocked');
+  void f.controller.resumeMedia();
+  void f.controller.resumeMedia();
+  await flushMicrotasks();
+  assert.equal(asks.length, 3, 'a double tap opens two requests');
+  asks[1].give(createFakeStream());
+  await flushMicrotasks();
+  asks[2].refuse(refused());
+  await flushMicrotasks();
+  assert.equal(f.controller.getSnapshot().mic, 'on');
+  assert.equal(f.controller.getSnapshot().needsMicGesture, false);
+  f.controller.dispose();
+});
+
+test('a new call never reports the numbers of the call before it', async () => {
+  let packets = 500;
+  const f = await activeCall({}, () => [
+    { type: 'inbound-rtp', kind: 'audio', packetsReceived: ++packets, audioLevel: 0.2 }
+  ]);
+  await later(40);
+  await f.controller.hangup();
+  const sent = f.socket.emitted.length;
+  f.socket.trigger('peer_voice_incoming', {
+    callId: 'call-next', from: { userId: 42, username: 'SkyBuilder' }, expiresAt: Date.now() + 20_000
+  });
+  await f.controller.acceptIncoming();
+  await flushMicrotasks();
+  const reports = f.socket.emitted
+    .slice(sent)
+    .filter((e: any) => e.event === 'peer_voice_health');
+  assert.ok(reports.length > 0);
+  for (const r of reports) assert.equal((r as any).payload.health.packetsReceived || 0, 0);
+  f.controller.dispose();
 });

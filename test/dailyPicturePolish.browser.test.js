@@ -63,6 +63,7 @@ async function compile() {
     // Pictures open the standard image viewer since f4b9e41e1; this test
     // never opens it, and the viewer pulls in the whole RichText/embed graph.
     '~/components/Modals/ImageModal': 'export default ()=>null;',
+    '~/components/Modals/ConfirmModal': 'export default ()=>null;',
     './Preferences': 'export default ()=>null;',
     './ReflectionStatsPanel': 'export default ()=>null;'
   };
@@ -188,6 +189,15 @@ for (const [name, engine] of Object.entries({ chromium, webkit })) {
       await page.getByRole('button', { name: 'Zero Share with Zero', exact: true }).click();
       await page.waitForFunction(() => window.aiShares.length === 1);
       assert.equal(await page.evaluate(() => window.aiShares[0].version), 'refined');
+
+      // Sharing pays Coins, except from a Free Page.
+      await page.evaluate(() => window.mount());
+      await page.getByRole('button', { name: 'Share to Feed', exact: true }).waitFor();
+      assert.match(await page.locator('#root').innerText(), /coins/i);
+      await page.evaluate(() => window.mount({ mode: 'free' }));
+      await page.waitForFunction(() => !/coins/i.test(document.getElementById('root').innerText));
+      await page.getByRole('button', { name: 'Share to Feed', exact: true }).waitFor();
+      await page.getByRole('button', { name: 'Zero Share with Zero', exact: true }).waitFor();
       assert.deepEqual(errors, []);
       await context.close();
     } finally {

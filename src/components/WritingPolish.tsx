@@ -1,5 +1,5 @@
 import React from 'react';
-import { css } from '@emotion/css';
+import { css, cx, keyframes } from '@emotion/css';
 import { useAppContext } from '~/contexts';
 import { TactileActionButton } from '~/components/ContentActions';
 import type useWritingProvenance from '~/helpers/hooks/useWritingProvenance';
@@ -15,6 +15,23 @@ interface Props {
 const polishBtnCls = css`
   && {
     gap: calc(5 * var(--px));
+  }
+`;
+const polishAppear = keyframes`
+  from { opacity: 0; }
+`;
+// A Polish button that can't be used yet is not seen, focused or announced,
+// but keeps its space: its arrival never moves Send or changes a row's height.
+export const polishVisibilityCls = css`
+  && {
+    animation: ${polishAppear} 0.18s ease;
+    &[data-polish-idle] {
+      visibility: hidden;
+      animation: none;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      animation: none;
+    }
   }
 `;
 const strip = css`
@@ -60,14 +77,17 @@ export function WritingPolishButton({ writing, disabled, edit }: Props) {
       </TactileActionButton>
     );
   }
+  // Edit forms settle an open suggestion before polishing again.
+  const usable = writing.canPolish && !(edit && writing.preview);
   return (
     <TactileActionButton
       variant="neutral"
-      className={polishBtnCls}
+      className={cx(polishBtnCls, polishVisibilityCls)}
+      data-polish-idle={!usable && !writing.pending ? '' : undefined}
       title="Polish with AI"
       aria-label="Polish with AI"
       loading={writing.pending}
-      disabled={disabled || !writing.canPolish || writing.pending}
+      disabled={disabled || !usable || writing.pending}
       onClick={() => void writing.polish(request)}
     >
       {!writing.pending && <span aria-hidden="true">✨</span>}

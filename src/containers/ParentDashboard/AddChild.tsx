@@ -1,18 +1,20 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useAppContext } from '~/contexts';
-import type { ParentCopy } from './copy';
+import type { ParentCopy, ParentLang } from './copy';
 import ChildTools, { type KeptForChild } from './ChildTools';
 import MakeChild from './MakeChild';
-
-// Making a child's account from here waits for a stronger check that the parent
-// agreed (Korean privacy law, under 14): a ticked box alone is not enough.
-const CAN_MAKE_CHILD = false;
+import { makeChildText } from './makeChildText';
+import { checkedText, openedText } from './OpenTwinkle';
 
 export interface ParentLink {
   id: number;
   state: 'child' | 'review' | 'active';
   // hidden until the child has said yes
   child: { userId: number; username: string } | null;
+  // a teen this parent made: only the learning pages until the card check
+  needsCard?: boolean;
+  // we asked for a card check before connecting them
+  cardAsked?: boolean;
   canSetPassword?: boolean;
   hasOtherParent?: boolean;
   canInviteParent?: boolean;
@@ -38,10 +40,16 @@ export function MadeNotice({ t, made }: { t: ParentCopy; made: MadeChild }) {
 
 export default function AddChild({
   t,
+  lang,
+  parentId,
   links,
   grown,
   email,
   making,
+  returned,
+  ready,
+  checkedChildId,
+  onReturnSeen,
   made,
   kept,
   onKeep,
@@ -50,6 +58,8 @@ export default function AddChild({
   onLinks
 }: {
   t: ParentCopy;
+  lang: ParentLang;
+  parentId: number;
   links: ParentLink[];
   // children whose connection just ended because they are adults
   grown: string[];
@@ -57,6 +67,13 @@ export default function AddChild({
   // making an account, and the one just made: kept by the page, which redraws
   // this section when the first child is connected
   making: boolean;
+  // back from the card check of an account being made
+  returned: 'finished' | 'left' | null;
+  // the page won't redraw this section any more, so an answer isn't lost
+  ready: boolean;
+  // the check was for this child, who has an account
+  checkedChildId: number;
+  onReturnSeen: () => void;
   made: MadeChild | null;
   kept: Record<number, KeptForChild>;
   onKeep: (linkId: number, kept: KeptForChild) => void;
@@ -66,6 +83,14 @@ export default function AddChild({
 }) {
   const connect = useAppContext((v) => v.requestHelpers.connectChildWithCode);
   const stop = useAppContext((v) => v.requestHelpers.stopParentLink);
+  const loadLinks = useAppContext((v) => v.requestHelpers.loadParentLinks);
+  const finishCheck = useAppContext((v) => v.requestHelpers.finishChildCheck);
+  const [opened, setOpened] = useState<string[]>([]);
+  const [checked, setChecked] = useState(false);
+  const [cardError, setCardError] = useState({ childUserId: 0, code: '' });
+  // no answer about their card yet: they can ask again
+  const [unanswered, setUnanswered] = useState<'' | 'unanswered' | 'waitAMinute'>('');
+  const [tries, setTries] = useState(0);
   const [stoppingId, setStoppingId] = useState(0);
   const [stopFailed, setStopFailed] = useState(false);
   const [code, setCode] = useState('');
@@ -73,6 +98,32 @@ export default function AddChild({
   const openRef = useRef<HTMLButtonElement>(null);
   const [error, setError] = useState('');
   const first = !links.some((link) => link.state === 'active');
+
+  useEffect(() => {
+    if (!ready || !returned || !checkedChildId) return;
+    let current = true;
+    let answered = true;
+    setUnanswered('');
+    finishCheck({ returned })
+      .then((done: any) => {
+        if (!current) return;
+        if (done.opened?.length) showOpened(done.opened);
+        if (done.checked?.length) showChecked();
+      })
+      .catch((err: any) => {
+        if (!current || returned !== 'finished') return;
+        answered = Boolean(err?.code) && !['unavailable', 'failed', 'too_many'].includes(err.code);
+        if (!answered) return setUnanswered(err?.code === 'too_many' ? 'waitAMinute' : 'unanswered');
+        setCardError({ childUserId: checkedChildId, code: err.code });
+      })
+      // no answer yet: the address stays, so a reload asks again too
+      .finally(() => current && answered && onReturnSeen());
+    return () => {
+      current = false;
+    };
+    // once, on the way back
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [checkedChildId, ready, tries]);
 
   return (
     <section
@@ -134,7 +185,9 @@ export default function AddChild({
                     ? t.addConnected
                     : link.state === 'child'
                       ? t.addWaitingChild
-                      : t.addWaitingUs}
+                      : link.cardAsked
+                        ? null
+                        : t.addWaitingUs}
               </span>
               {stoppingId === link.id ? (
                 <span className="pd-stop-row">
@@ -154,8 +207,10 @@ export default function AddChild({
               <div hidden={stoppingId === link.id}>
                 <ChildTools
                   t={t}
+                  lang={lang}
                   link={link}
                   kept={kept[link.id] || {}}
+                  cardError={link.child?.userId === cardError.childUserId ? cardError.code : ''}
                   onKeep={(next) => onKeep(link.id, next)}
                 >
                   <button
@@ -184,34 +239,62 @@ export default function AddChild({
             {t.grownUp(username)}
           </p>
         ))}
+        {unanswered ? (
+          <div className="pd-child-tool">
+            <p className="pd-status-err" role="alert">
+              {makeChildText(lang)[unanswered]}
+            </p>
+            <button type="button" className="pd-btn pd-btn-blue" onClick={() => setTries((n) => n + 1)}>
+              {makeChildText(lang).checkAgain}
+            </button>
+          </div>
+        ) : null}
+        {checked ? (
+          <p className="pd-status-ok" role="status">
+            {checkedText(lang)}
+          </p>
+        ) : null}
+        {opened.length ? (
+          <p className="pd-status-ok" role="status">
+            {openedText(lang, opened)}
+          </p>
+        ) : null}
         {made ? <MadeNotice t={t} made={made} /> : null}
-        {!making && (CAN_MAKE_CHILD || email) ? (
+        {!making ? (
           <div className="pd-make-offer">
             <b>{t.makeOffer}</b>
-            {CAN_MAKE_CHILD ? (
-              <button
-                type="button"
-                className="pd-btn pd-btn-soft"
-                ref={openRef}
-                onClick={() => onMaking(true)}
-              >
-                {t.makeOpen}
-              </button>
-            ) : null}
+            <button
+              type="button"
+              className="pd-btn pd-btn-soft"
+              ref={openRef}
+              onClick={() => onMaking(true)}
+            >
+              {t.makeOpen}
+            </button>
             {email ? (
               <p className="pd-card-note">{t.addNoAccount(email)}</p>
             ) : null}
           </div>
         ) : null}
       </div>
-      {CAN_MAKE_CHILD && making ? (
+      {making ? (
         <MakeChild
           t={t}
+          lang={lang}
+          parentId={parentId}
+          email={email}
+          returned={returned}
+          onReturnSeen={onReturnSeen}
           onCancel={() => {
             onMaking(false);
             // back to the button that opened it
             window.setTimeout(() => openRef.current?.focus());
           }}
+          onOpened={(names) => {
+            onMaking(false);
+            showOpened(names);
+          }}
+          onChecked={showChecked}
           onMade={(child, next) => {
             onMaking(false);
             onMade(child);
@@ -221,6 +304,22 @@ export default function AddChild({
       ) : null}
     </section>
   );
+
+  function showOpened(names: string[]) {
+    setOpened(names);
+    reloadLinks();
+  }
+
+  function showChecked() {
+    setChecked(true);
+    reloadLinks();
+  }
+
+  function reloadLinks() {
+    loadLinks()
+      .then(({ links }: any) => onLinks(links))
+      .catch(() => {});
+  }
 
   async function handleStop() {
     setBusy(true);

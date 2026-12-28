@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { homedir } from 'node:os';
 import path from 'node:path';
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
 
@@ -40,7 +40,8 @@ function book() {
   });
 }
 const requestHelpers = {
-  loadForgeState: async () => ({ satchel: { items: [], inkDustBalance: 0 }, recipes: [] }),
+  loadTradeFeed: async (a) => { s.feedReads.push(a); await wait(); if (s.failFeed) throw new Error('down'); return structuredClone(a.cursor ? s.feedMore : s.feed); },
+  loadForgeState: async () => ({ satchel: { items: s.bag || [], inkDustBalance: 0 }, recipes: [] }),
   loadMyListedAICards: async () => ({ cards: [] }), getMyAICardOffers: async () => ({ offers: [] }), getIncomingCardOffers: async () => ({ offers: [] }),
   loadAuctionHouseCommodities: async () => { s.reads++; s.reading++; await wait(); s.reading--; if (s.failReads) throw new Error('Could not reach the market.'); return { commodities: book(), recipes: [], feeRatePercent: 0, listingDurationHours: 48, updatedAt: 1 }; },
   loadMyAuctionHouseActivity: async () => { const uid = window.userId || 7; await wait(); if (s.slowOrders) await new Promise((r) => setTimeout(r, s.slowOrders)); if (uid !== 7) return { activeListings: [], pastListings: [], recentTrades: [], reclaimedItems: [], buyOrders: [] }; return { ...(s.refund ? { coins: s.refund } : {}), activeListings: [], pastListings: [], recentTrades: [], reclaimedItems: [], buyOrders: structuredClone(s.orders) }; },
@@ -59,8 +60,8 @@ const requestHelpers = {
 };
 window.switchUser = (id) => { window.userId = id; bump(); };
 const actions = { onSetUserState: ({ userId, newState }) => { if (userId !== (window.userId || 7)) return; window.coins = newState.twinkleCoins; bump(); } };
-export const useAppContext = (f) => f({ user: { actions }, requestHelpers });
-export const useKeyContext = (f) => { useSyncExternalStore((l) => (listeners.add(l), () => listeners.delete(l)), () => version); return f({ myState: { userId: window.userId || 7, username: 'kid', twinkleCoins: window.coins } }); };
+export const useAppContext = (f) => f({ user: { actions, state: { userObj: {} } }, requestHelpers });
+export const useKeyContext = (f) => { useSyncExternalStore((l) => (listeners.add(l), () => listeners.delete(l)), () => version); return f({ myState: { userId: window.userId || 7, username: 'kid', twinkleCoins: window.coins }, theme: { xpNumber: { color: 'logoGreen' } } }); };
 const blank = (f) => f({ state: { cardObj: {} }, actions: {} });
 export { blank as useChatContext, blank as useViewContext, blank as useNotiContext, blank as useHomeContext, blank as useInputContext, blank as useContentContext, blank as useProfileContext, blank as useMissionContext, blank as useExploreContext, blank as useManagementContext, blank as useBuildContext, blank as useChessContext, blank as useInteractiveContext };
 export const KeyContext = {};
@@ -71,12 +72,12 @@ import React from 'react';
 import { createRoot } from 'react-dom/client';
 import { MemoryRouter, useLocation, useNavigate } from 'react-router-dom';
 import { library } from '@fortawesome/fontawesome-svg-core';
-import { faArrowsRotate, faBolt, faChartLine, faCheck, faChevronDown, faChevronLeft, faChevronUp, faCircleCheck, faCubes, faHandshake, faSpinner, faTag } from '@fortawesome/pro-solid-svg-icons';
+import { faArrowsRotate, faArrowUp, faBolt, faBriefcase, faChartLine, faChartPie, faCheck, faChevronDown, faChevronLeft, faChevronUp, faCircleCheck, faCoins, faCubes, faExchangeAlt, faHandshake, faShoppingBag, faSpinner, faTag } from '@fortawesome/pro-solid-svg-icons';
 import AuctionHousePanel from './src/components/Satchel/AuctionHousePanel';
 import TwinkleTradeWorkspace from './src/components/Satchel/TwinkleTradeWorkspace';
 import { parseTradeSearchParams } from './src/containers/Explore/Trade/queryParams';
 import { useTradeItemRoute } from './src/containers/Explore/Trade/useTradeItemRoute';
-library.add(faArrowsRotate, faBolt, faChartLine, faCheck, faChevronDown, faChevronLeft, faChevronUp, faCircleCheck, faCubes, faHandshake, faSpinner, faTag);
+library.add(faArrowsRotate, faArrowUp, faBolt, faBriefcase, faChartLine, faChartPie, faCheck, faChevronDown, faChevronLeft, faChevronUp, faCircleCheck, faCoins, faCubes, faExchangeAlt, faHandshake, faShoppingBag, faSpinner, faTag);
 const noop = () => {};
 const done = async () => {};
 function Page() {
@@ -91,7 +92,7 @@ function Page() {
   return <AuctionHousePanel category="materials" onChangeCategory={noop} satchelItems={[]} onMutated={done}
     onOpenMyTrades={noop} onInspectCard={noop} onNavigateExternal={noop} {...route} />;
 }
-createRoot(document.getElementById('root')).render(<MemoryRouter initialEntries={['/trade']}><Page /></MemoryRouter>);
+createRoot(document.getElementById('root')).render(<MemoryRouter initialEntries={[window.startAt || '/trade?tab=auction']}><Page /></MemoryRouter>);
 `;
 
 async function compile() {
@@ -122,7 +123,7 @@ async function compile() {
   return result.outputFiles[0].text;
 }
 
-async function open(browser, bundle, width, height, wholePage = false) {
+async function open(browser, bundle, width, height, wholePage = false, setup = null) {
   const page = await browser.newPage({ viewport: { width, height } });
   page.setDefaultTimeout(5000);
   page.errors = [];
@@ -134,14 +135,15 @@ async function open(browser, bundle, width, height, wholePage = false) {
     const names = ['Ink Dust', 'Parchment Essence', 'Bound Ink Ingot', 'Root-Word Amber', 'Syntax Crystal', 'Rare Spark', 'Elite Prism', 'Solar Relic', 'Boss Lexicon Core', 'Prismatic Lexicon Heart'];
     window.coins = 24741965;
     window.server = {
-      delay: 60, coins: 24741965, reads: 0, reading: 0, bids: [], sells: [], cancels: [], orders: [], owned: { ink_dust: 69 },
+      delay: 60, coins: 24741965, reads: 0, reading: 0, bids: [], sells: [], cancels: [], orders: [], feedReads: [], owned: { ink_dust: 69 },
       rivals: { ink_dust: [{ unitPrice: 32, quantity: 7 }, { unitPrice: 30, quantity: 1 }] },
       items: names.map((name) => ({ itemSlug: name.toLowerCase().replace(/[ -]/g, '_'), name, category: 'reagent', rarity: 'common', iconKey: 'ink_dust' }))
     };
   });
   await page.evaluate((v) => { window.wholePage = v; }, wholePage);
+  if (setup) await page.evaluate(setup);
   await page.addScriptTag({ content: bundle });
-  await page.getByRole('button', { name: /^Ink Dust,/ }).waitFor();
+  if (!setup) await page.getByRole('button', { name: /^Ink Dust,/ }).waitFor();
   return page;
 }
 
@@ -247,7 +249,7 @@ test('phone trading: one view at a time, answers where you tapped, no accidental
   await row.click();
   await page.getByRole('button', { name: 'All materials' }).click();
   await row.waitFor();
-  assert.equal(await page.evaluate(() => window.search), '');
+  assert.equal(await page.evaluate(() => window.search), '?tab=auction');
 
   await row.click();
   await post.waitFor();
@@ -263,7 +265,7 @@ test('phone trading: one view at a time, answers where you tapped, no accidental
   assert.equal(await wide.getByRole('button', { name: /^Ink Dust,/ }).isVisible(), true);
   assert.equal(await wide.getByRole('button', { name: /^Post buy order/ }).isVisible(), true);
   assert.equal(await wide.getByRole('button', { name: 'All materials' }).count(), 0);
-  assert.equal(await wide.evaluate(() => window.search), '');
+  assert.equal(await wide.evaluate(() => window.search), '?tab=auction');
   await shot(wide, '4-desktop');
 });
 
@@ -363,7 +365,7 @@ test('Back retraces Trade one step at a time, with no dead presses', { timeout: 
   await page.waitForTimeout(300);
   assert.deepEqual(page.errors, []);
   await tab(/Auction/).click();
-  await at('');
+  await at('?tab=auction');
   await row.waitFor();
 
   // Each press changes what is on screen.
@@ -371,7 +373,7 @@ test('Back retraces Trade one step at a time, with no dead presses', { timeout: 
   await at('?item=ink_dust');
   await post.waitFor();
   await page.evaluate(() => window.goBack());
-  await at('');
+  await at('?tab=auction');
   await row.waitFor();
 
   // Back from My Trades returns to the material it was opened from.
@@ -384,7 +386,7 @@ test('Back retraces Trade one step at a time, with no dead presses', { timeout: 
 
   // The Auction House tab on an open material is the way back to the list.
   await tab(/Auction/).click();
-  await at('');
+  await at('?tab=auction');
   await row.waitFor();
   assert.deepEqual(page.errors, []);
 });
@@ -456,4 +458,149 @@ test('a refused order is reported after leaving, trading waits for the newest pr
   await wide.keyboard.type('Parch');
   assert.equal(await search.inputValue(), 'Parch');
   assert.deepEqual([...page.errors, ...wide.errors], []);
+});
+
+// Runs in the page: Trade opened with no particular item in mind.
+function feedPage() {
+  const ago = (s) => Math.floor(Date.now() / 1000) - s;
+  const m = (id, username) => ({ id, username });
+  const mat = (label, quantity, priceCoins) => ({ label, quantity, priceCoins, itemSlug: label.toLowerCase().replace(/[ -]/g, '_'), iconKey: 'ink_dust', rarity: 'common' });
+  const card = (cardId, label, priceCoins) => ({ label, quantity: 1, priceCoins, aiCard: { cardId, label, priceCoins, quality: 'rare', level: 3, edition: 1, imagePath: null } });
+  const row = (id, kind, category, member, partner, seconds, items, count = items.length) => ({ id, kind, category, member, partner, createdAt: ago(seconds), count, items });
+  window.wholePage = true;
+  window.startAt = window.startAt || '/trade';
+  Object.assign(window.server, {
+    bag: [{ itemSlug: 'elite_prism', name: 'Elite Prism', tradable: true, quantity: 4, availableQuantity: 4, lockedQuantity: 0, category: 'reagent', rarity: 'rare', iconKey: 'elite_prism' }],
+    feed: { nextCursor: '1.2', rows: [
+      row('mw-1', 'wanted', 'materials', m(11, 'sunny_builder'), null, 60, [mat('Elite Prism', 5, 60)]),
+      row('mw-2', 'wanted', 'materials', m(12, 'a_really_long_member_name_here'), null, 400, [mat('Prismatic Lexicon Heart', 1, 1250000)]),
+      row('cs-1', 'sale', 'ai_cards', m(13, 'minji'), m(14, 'leo'), 900, [card(9, 'today', 300)]),
+      row('cw-1', 'wanted', 'ai_cards', m(15, 'haru'), m(7, 'kid'), 1900, [card(10, 'explain', 600)]),
+      row('sl-1', 'listing', 'project_shares', m(16, 'gadget'), null, 7300, [{ label: 'Bread City Run and the very long name', quantity: 20, priceCoins: 40, buildId: 5, thumbnailUrl: null }]),
+      row('ml-1', 'listing', 'materials', m(17, 'yoony'), null, 8000, [mat('Rare Spark', 12, 50), mat('Boss Lexicon Core', 1, 900), mat('Syntax Crystal', 3, 75), mat('Prismatic Lexicon Heart', 1, 1250000)], 30),
+      row('mw-3', 'wanted', 'materials', m(7, 'kid'), null, 90000, [mat('Ink Dust', 9, 32)])
+    ] },
+    feedMore: { nextCursor: null, rows: [row('ms-1', 'sale', 'materials', m(18, 'nari'), m(19, 'joon'), 200000, [mat('Ink Dust', 69, 32)])] }
+  });
+}
+
+test('the site really exposes the feed request', () => {
+  // The page above runs on stand-in requests; the real ones must be listed too.
+  const index = readFileSync(path.join(repo, 'src/contexts/requestHelpers/index.ts'), 'utf8');
+  const block = index.split("registerMethods('inventory'")[1].split(');')[0];
+  assert.match(block, /'loadTradeFeed'/);
+});
+
+test('Trade opens on the feed, and every row leads somewhere', { timeout: 60000 }, async (t) => {
+  const bundle = await compile();
+  const shots = process.env.TRADE_SHOTS;
+  if (shots) mkdirSync(shots, { recursive: true });
+  const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH });
+  t.after(() => browser.close());
+
+  await Promise.all([320, 360, 390, 768, 1280, 1920].map(async (width) => {
+    const page = await open(browser, bundle, width, 800, true, feedPage);
+    await page.getByText('sunny_builder').waitFor();
+    await page.getByRole('button', { name: 'Sell yours' }).waitFor();
+    const box = await page.evaluate(() => ({
+      wide: document.documentElement.scrollWidth - innerWidth,
+      cut: [...document.querySelectorAll('[role=tablist] button, [data-testid=trade-feed] button, [data-testid=trade-feed] nav')]
+        .filter((b) => b.scrollWidth > b.clientWidth + 1 && !b.closest('.items')).map((b) => b.textContent),
+      small: [...document.querySelectorAll('[data-testid=trade-feed] li button')].filter((b) => b.getBoundingClientRect().height < 40).length
+    }));
+    if (shots) await page.screenshot({ path: path.join(shots, `feed-${width}.png`), fullPage: true });
+    assert.deepEqual(box, { wide: 0, cut: [], small: 0 }, `layout at ${width}`);
+    assert.deepEqual(page.errors, []);
+    await page.close();
+  }));
+
+  const page = await open(browser, bundle, 390, 760, true, feedPage);
+  const feed = page.getByTestId('trade-feed');
+  await feed.getByText('sunny_builder').waitFor();
+  assert.equal(await page.evaluate(() => window.search), '');
+  await feed.getByText('You want').waitFor();
+  await feed.getByText('and 26 more').waitFor();
+
+  // Older rows join the end.
+  await feed.getByRole('button', { name: 'Show more' }).click();
+  await feed.getByText('nari').waitFor();
+  assert.equal(await feed.getByRole('button', { name: 'Show more' }).count(), 0);
+
+  // A wanted post for something I own opens its Sell form; Back returns here.
+  await feed.getByRole('button', { name: 'Sell yours' }).click();
+  await page.waitForFunction(() => window.search === '?item=elite_prism');
+  await page.evaluate(() => window.goBack());
+  await feed.getByText('nari').waitFor();
+  assert.equal(await page.evaluate(() => window.search), '');
+
+  // Over to the Auction House and back by its tab leaves nothing extra to undo:
+  // the next Back leaves Trade's feed entry, not a copy of it.
+  await page.getByRole('tab', { name: /Auction/ }).click();
+  await page.waitForFunction(() => window.search === '?tab=auction');
+  await page.getByRole('tab', { name: 'Feed' }).click();
+  await feed.getByText('nari').waitFor();
+  assert.equal(await page.evaluate(() => window.search), '');
+
+  // A filter asks the server for that market only.
+  await feed.getByRole('tab', { name: 'Shares' }).click();
+  await page.waitForFunction(() => window.server.feedReads.at(-1).category === 'project_shares');
+  await feed.getByRole('button', { name: 'See shares' }).waitFor();
+  assert.deepEqual(page.errors, []);
+
+  // A failed load says so and can be retried.
+  await page.evaluate(() => { window.server.failFeed = true; });
+  await feed.getByRole('tab', { name: 'AI Cards' }).click();
+  await feed.getByRole('alert').getByText('Couldn’t load the Trade feed.').waitFor();
+  await page.evaluate(() => { window.server.failFeed = false; });
+  await feed.getByRole('button', { name: 'Try again' }).click();
+  await feed.getByText('sunny_builder').waitFor();
+});
+
+test('In My Bag opens items ready to sell, and leaving it goes back to buying', { timeout: 60000 }, async (t) => {
+  const bundle = await compile();
+  const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH });
+  t.after(() => browser.close());
+
+  await Promise.all([1280, 390].map(async (width) => {
+    const phone = width < 861;
+    const page = await open(browser, bundle, width, 900);
+    await page.evaluate(() => { window.server.owned = { ink_dust: 69, rare_spark: 3, solar_relic: 2 }; });
+    await page.getByRole('button', { name: 'Refresh', exact: true }).click();
+    await page.waitForFunction(() => window.server.reads >= 2 && !window.server.reading);
+    const row = (name) => page.getByRole('button', { name: new RegExp(`^${name},`) });
+    const chip = (name) => page.getByRole('button', { name, exact: true });
+    const sides = page.getByTestId('ah-action-card').locator('nav');
+    const side = (name) => sides.and(page.locator('[aria-selected=true]')).filter({ hasText: new RegExp(`^${name}`) });
+    const look = async (name) => { if (phone) await page.getByRole('button', { name: 'All materials' }).click(); await row(name).click(); };
+
+    await row('Elite Prism').click(); // not owned
+    await side('Buy').waitFor();
+    if (phone) await page.getByRole('button', { name: 'All materials' }).click();
+    await chip('In My Bag').click();
+    if (phone) await row('Rare Spark').click();
+    await side('Sell').waitFor();
+    await look('Solar Relic');
+    await side('Sell').waitFor();
+
+    // Choosing Buy holds for the rest of the bag.
+    await sides.filter({ hasText: /^Buy/ }).click();
+    await side('Buy').waitFor();
+    await look('Ink Dust');
+    await side('Buy').waitFor();
+
+    // Leaving resets it; coming back starts on Sell again.
+    if (phone) await page.getByRole('button', { name: 'All materials' }).click();
+    await chip('All').click();
+    await row('Rare Spark').click();
+    await side('Buy').waitFor();
+    if (phone) await page.getByRole('button', { name: 'All materials' }).click();
+    await chip('In My Bag').click();
+    if (phone) await row('Rare Spark').click();
+    await side('Sell').waitFor();
+    if (process.env.TRADE_SHOTS) {
+      await page.waitForTimeout(500); // colours settle
+      await page.screenshot({ path: path.join(process.env.TRADE_SHOTS, `bag-${width}.png`) });
+    }
+    assert.deepEqual(page.errors, []);
+  }));
 });

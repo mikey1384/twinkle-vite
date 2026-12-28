@@ -16,7 +16,9 @@ export interface ResolvedAskSendRunner {
   targetAgentId: number | null;
   queueDraft: boolean;
   label: string;
+  // Spoken and tooltip text; replyNote is its short form in the input bar.
   statusHint: string;
+  replyNote: string;
   canChooseRunner: boolean;
 }
 
@@ -26,6 +28,7 @@ export interface PendingArmedSubmit {
   envelope: TeamChatAskIntentEnvelope;
   channelId: number;
   subchannelId: number;
+  saveFailed?: boolean;
 }
 
 export interface FailedAskDispatchState {
@@ -91,6 +94,32 @@ export function isReplyTargetLumineMessage(
   return Boolean(replyTarget?.isLumineSender);
 }
 
+function describeAskRunner(
+  name: string,
+  mode: 'now' | 'wait' | 'queue',
+  roomLabel: string
+) {
+  if (mode === 'queue') {
+    return {
+      label: name,
+      statusHint: `Queue with ${name} once · Reply visible in ${roomLabel}`,
+      replyNote: `Queued · one reply in ${roomLabel}`
+    };
+  }
+  if (mode === 'wait') {
+    return {
+      label: name,
+      statusHint: `Wait for ${name} · Reply visible in ${roomLabel}`,
+      replyNote: `Waits · one reply in ${roomLabel}`
+    };
+  }
+  return {
+    label: name,
+    statusHint: `Ask ${name} once · Reply visible in ${roomLabel}`,
+    replyNote: `One reply in ${roomLabel}`
+  };
+}
+
 export function resolveTeamChatArmedRunner({
   cliDuty,
   askQueue,
@@ -111,8 +140,7 @@ export function resolveTeamChatArmedRunner({
       runnerKind: 'cli',
       targetAgentId: queueAgent.id,
       queueDraft: true,
-      label: queueAgent.agentName,
-      statusHint: `Queue with ${queueAgent.agentName} once · Reply visible in ${roomLabel}`,
+      ...describeAskRunner(queueAgent.agentName, 'queue', roomLabel),
       canChooseRunner: false
     };
   }
@@ -123,8 +151,7 @@ export function resolveTeamChatArmedRunner({
       runnerKind: 'builtin',
       targetAgentId: null,
       queueDraft: false,
-      label: 'Built-in Lumine',
-      statusHint: `Ask Built-in Lumine once · Reply visible in ${roomLabel}`,
+      ...describeAskRunner('Built-in Lumine', 'now', roomLabel),
       canChooseRunner: enabledAgents.length > 0
     };
   }
@@ -135,10 +162,11 @@ export function resolveTeamChatArmedRunner({
         runnerKind: 'cli',
         targetAgentId: picked.id,
         queueDraft: false,
-        label: picked.agentName,
-        statusHint: picked.isOnline
-          ? `Ask ${picked.agentName} once · Reply visible in ${roomLabel}`
-          : `Wait for ${picked.agentName} · Reply visible in ${roomLabel}`,
+        ...describeAskRunner(
+          picked.agentName,
+          picked.isOnline ? 'now' : 'wait',
+          roomLabel
+        ),
         canChooseRunner: enabledAgents.length > 0
       };
     }
@@ -154,10 +182,11 @@ export function resolveTeamChatArmedRunner({
       runnerKind: 'cli',
       targetAgentId: defaultAgent.id,
       queueDraft: false,
-      label: defaultAgent.agentName,
-      statusHint: defaultAgent.isOnline
-        ? `Ask ${defaultAgent.agentName} once · Reply visible in ${roomLabel}`
-        : `Wait for ${defaultAgent.agentName} · Reply visible in ${roomLabel}`,
+      ...describeAskRunner(
+        defaultAgent.agentName,
+        defaultAgent.isOnline ? 'now' : 'wait',
+        roomLabel
+      ),
       canChooseRunner: enabledAgents.length > 0
     };
   }
@@ -166,8 +195,7 @@ export function resolveTeamChatArmedRunner({
     runnerKind: 'builtin',
     targetAgentId: null,
     queueDraft: false,
-    label: 'Built-in Lumine',
-    statusHint: `Ask Built-in Lumine once · Reply visible in ${roomLabel}`,
+    ...describeAskRunner('Built-in Lumine', 'now', roomLabel),
     canChooseRunner: enabledAgents.length > 0
   };
 }
@@ -184,6 +212,18 @@ export function toggleArmedState(
     armed: !state.armed,
     postFailureNotice: ''
   };
+}
+
+// Another runner makes a new client nonce, so changing it while a send is on
+// its way, or before retrying the same draft, could post the message twice.
+export function isAskRunnerLocked(
+  state: TeamChatAskSendState,
+  draft: string
+): boolean {
+  if (state.postFailureNotice || state.failedDispatch) return true;
+  const pending = state.pendingSubmit;
+  if (!pending) return false;
+  return !pending.saveFailed || pending.text === draft.trim();
 }
 
 export function beginArmedSendSubmit({
@@ -313,6 +353,7 @@ export function applyAskSendPostFailure({
   }
   return {
     ...state,
+    pendingSubmit: { ...state.pendingSubmit, saveFailed: true },
     // Keep armed ON and keep pendingSubmit (with same clientNonce) so retry
     // or lost-ack reconciliation never reposts!
     armed: true,

@@ -81,7 +81,7 @@ export default function GradingResult({
   initialPaidCurrentFocusSelections?: string[];
   initialReusableCurrentFocusSelection?: string | null;
   isAdultUser?: boolean;
-  mode?: 'classic' | 'training';
+  mode?: 'classic' | 'training' | 'free';
   onPictureChange?: (change: {
     picturePath: string;
     pictureStyle: string;
@@ -489,9 +489,12 @@ export default function GradingResult({
   const currentFocusPrice = priceTable.dailyQuestionCurrentFocus;
   const availableTwinkleCoins = twinkleCoins || 0;
   const isFollowUpSelected = (nextCategory || 'default') === 'follow_up';
-  const shareCoinsReward = grade === 'Masterpiece' ? 10000 : 1000;
+  // sharing a Free Page pays no coins
+  const shareCoinsReward =
+    mode === 'free' ? 0 : grade === 'Masterpiece' ? 10000 : 1000;
   const alreadySharedWithAnyAI = sharedWithZero || sharedWithCiel;
-  const canGetAIShareCoins = grade !== 'Fail' && !alreadySharedWithAnyAI;
+  const canGetAIShareCoins =
+    shareCoinsReward > 0 && grade !== 'Fail' && !alreadySharedWithAnyAI;
 
   return (
     <div

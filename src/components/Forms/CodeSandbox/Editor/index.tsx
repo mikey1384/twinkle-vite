@@ -152,6 +152,7 @@ export default function Editor({
         }}
       />
       <SimpleEditor
+        data-plain-text
         value={valueOnTextEditor}
         onValueChange={onChange}
         style={{

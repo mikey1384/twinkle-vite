@@ -43,7 +43,7 @@ export default function Spoiler({ content = '' }: { content: string }) {
             borderRadius: '2px'
           }}
         >
-          <RichText className={chatTextClass} lineHeight={CHAT_TEXT_LINE_HEIGHT}>
+          <RichText contentType="chat" className={chatTextClass} lineHeight={CHAT_TEXT_LINE_HEIGHT}>
             {finalText}
           </RichText>
         </div>

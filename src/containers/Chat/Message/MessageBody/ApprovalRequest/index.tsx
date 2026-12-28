@@ -1,10 +1,13 @@
 import React, { useEffect, useState } from 'react';
 import Card from './Card';
+import ParentReplyCard, { type ParentReply } from './ParentReplyCard';
+import ParentFeedbackCard, { type ParentFeedback } from './ParentFeedbackCard';
+import ParentHagwonCard, { type ParentHagwon } from './ParentHagwonCard';
 import Loading from '~/components/Loading';
 import { useAppContext, useChatContext, useKeyContext } from '~/contexts';
 import { socket } from '~/constants/sockets/api';
 import type { SignupReason } from '~/helpers/signupReason';
-import type { NamedMember, ParentLinkRequest } from './parentFacts';
+import type { NamedMember, OtherAccounts, ParentLinkRequest } from './parentFacts';
 
 interface RequestItem {
   type: string;
@@ -14,7 +17,11 @@ interface RequestItem {
   // for Mikey only: where a grown-up stands, and who they named
   accountKind?: 'parent' | 'waiting' | 'declined' | null;
   namedMembers?: NamedMember[];
+  otherAccounts?: OtherAccounts | null;
   parentLink?: ParentLinkRequest | null;
+  parentReply?: ParentReply | null;
+  parentFeedback?: ParentFeedback | null;
+  parentHagwon?: ParentHagwon | null;
 }
 
 export default function ApprovalRequest({
@@ -106,6 +113,49 @@ export default function ApprovalRequest({
 
   if (!item?.content) return <Loading />;
 
+  if (item.type === 'parentReply') {
+    return item.parentReply ? (
+      <ParentReplyCard
+        reply={item.parentReply}
+        requestId={requestId}
+        status={status}
+        onAnswered={(nextStatus) => {
+          handleConfirmedStatus(nextStatus);
+          setUpdates((count) => count + 1);
+        }}
+      />
+    ) : null;
+  }
+
+  if (item.type === 'parentHagwon') {
+    return item.parentHagwon ? (
+      <ParentHagwonCard
+        hagwon={item.parentHagwon}
+        requestId={requestId}
+        status={status}
+        onChanged={() => setUpdates((count) => count + 1)}
+        onAnswered={(nextStatus) => {
+          handleConfirmedStatus(nextStatus);
+          setUpdates((count) => count + 1);
+        }}
+      />
+    ) : null;
+  }
+
+  if (item.type === 'parentFeedback') {
+    return item.parentFeedback ? (
+      <ParentFeedbackCard
+        feedback={item.parentFeedback}
+        requestId={requestId}
+        status={status}
+        onAnswered={(nextStatus) => {
+          handleConfirmedStatus(nextStatus);
+          setUpdates((count) => count + 1);
+        }}
+      />
+    ) : null;
+  }
+
   return (
     <Card
       item={item}
@@ -117,6 +167,7 @@ export default function ApprovalRequest({
       username={username}
       status={(item.type !== 'parentLink' && confirmedStatus) || status}
       onSetStatus={handleConfirmedStatus}
+      onChanged={() => setUpdates((count) => count + 1)}
     />
   );
 

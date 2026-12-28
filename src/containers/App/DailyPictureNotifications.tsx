@@ -94,15 +94,15 @@ export default function DailyPictureNotifications() {
             : 'Your picture needs another try',
         message:
           job.status === 'ready'
-            ? 'Saved in your Picture Day.'
-            : job.error || 'Open Picture Day to try again.',
+            ? 'Saved in My pictures.'
+            : job.error || 'Open it to try again.',
         imageSrc: job.path ? `${cloudFrontURL}/${job.path}` : undefined,
         actionLabel:
-          job.status === 'ready' ? 'View picture' : 'Open Picture Day',
+          job.status === 'ready' ? 'View picture' : 'Open it',
         linkTo:
           job.isToday === false
             ? `/daily-reflection?mode=pictures&picture=${encodeURIComponent(job.path || '')}`
-            : `/daily-reflection?mode=classic&picture=${encodeURIComponent(job.path || '')}`,
+            : `/daily-reflection?mode=free&picture=${encodeURIComponent(job.path || '')}`,
         duration: 12000,
         onClick: async () => {
           if (dailyPictureJobs.getSnapshot().userId !== Number(userId)) return;
@@ -111,7 +111,7 @@ export default function DailyPictureNotifications() {
           const fresh = await loadDailyPicture(job.questionId);
           if (dailyPictureJobs.getSnapshot().userId !== Number(userId)) return;
           navigate(
-            `/daily-reflection?mode=${fresh.isToday ? 'classic' : 'pictures'}&picture=${encodeURIComponent(job.path || '')}`
+            `/daily-reflection?mode=${fresh.isToday ? fresh.openIn || 'classic' : 'pictures'}&picture=${encodeURIComponent(job.path || '')}`
           );
         },
         onShown: () => {

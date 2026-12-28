@@ -83,6 +83,7 @@ export default function FileInfo({
         </div>
         <div>
           <Textarea
+            emojiPicker
             autoFocus
             draggedFile={draggedFile}
             placeholder="Add a caption..."

@@ -1,5 +1,5 @@
 import { canHover, hoverQuery, noHoverQuery } from '~/styles/hover';
-import React, { memo, useRef, useState } from 'react';
+import React, { memo, useEffect, useRef, useState } from 'react';
 import { css, cx } from '@emotion/css';
 import Icon from '~/components/Icon';
 import { Color } from '~/constants/css';
@@ -38,11 +38,120 @@ const controlButtonClass = css`
   }
 `;
 
+// && outranks the bar's own padding.
+const timeAboveBar = `
+  && {
+    padding-top: 2rem;
+  }
+  .video-controls__row {
+    justify-content: space-between;
+  }
+  .video-controls__time {
+    position: absolute;
+    top: 0.3rem;
+    left: 0.8rem;
+  }
+  .video-controls__space {
+    display: none;
+  }
+`;
+
+const touchSizedClass = css`
+  a:focus-visible,
+  button:focus-visible,
+  [role='slider']:focus-visible {
+    outline: 2px solid #fff;
+    outline-offset: -2px;
+    border-radius: 0.5rem;
+  }
+  /* In px: a rem is only 8px on a phone, and a finger is not smaller there. */
+  @media ${noHoverQuery} {
+    && {
+      padding: 2px 5px;
+    }
+    button,
+    a {
+      flex: 0 1 44px;
+      width: 44px;
+      min-width: 0;
+      height: 44px;
+    }
+    > [role='slider'] {
+      height: 2.8rem;
+    }
+    .video-controls__row {
+      flex-wrap: nowrap;
+      gap: 0;
+      margin-top: 0;
+    }
+    .video-controls__volume-slider {
+      display: none;
+    }
+  }
+  /* A narrow frame (a reply on a small phone, a small window) keeps every
+     button: they move closer, then the time moves above the bar. */
+  @container (max-width: 500px) {
+    @media ${hoverQuery} {
+      .video-controls__row {
+        gap: 0.2rem;
+      }
+      .video-controls__volume-slider {
+        display: none;
+      }
+    }
+  }
+  @container (max-width: 360px) {
+    @media ${hoverQuery} {
+      ${timeAboveBar}
+    }
+  }
+  @container (max-width: 310px) {
+    @media ${noHoverQuery} {
+      ${timeAboveBar}
+    }
+  }
+`;
+
+// One row across the player: a column of six would not fit in a short frame.
+const speedRowClass = css`
+  position: absolute;
+  right: 0.6rem;
+  bottom: 3.8rem;
+  z-index: 1;
+  display: flex;
+  width: 36rem;
+  max-width: calc(100% - 1.2rem);
+  border-radius: 0.6rem;
+  background: rgba(0, 0, 0, 0.92);
+  && button {
+    flex: 1 1 0;
+    width: auto;
+    min-width: 0;
+    height: 44px;
+    padding: 0;
+    text-align: center;
+  }
+  @media ${noHoverQuery} {
+    bottom: 48px;
+  }
+`;
+
+const speedColumnClass = css`
+  position: absolute;
+  bottom: 3.4rem;
+  right: 0;
+  background: rgba(0, 0, 0, 0.9);
+  border-radius: 0.6rem;
+  padding: 0.4rem 0;
+  min-width: 6rem;
+  box-shadow: 0 0.4rem 1.2rem rgba(0, 0, 0, 0.5);
+`;
+
 function clamp(value: number, min: number, max: number) {
   return Math.min(max, Math.max(min, value));
 }
 
-function formatTime(totalSeconds: number) {
+export function formatTime(totalSeconds: number) {
   if (!isFinite(totalSeconds) || totalSeconds < 0) totalSeconds = 0;
   const seconds = Math.floor(totalSeconds % 60);
   const minutes = Math.floor((totalSeconds / 60) % 60);
@@ -68,7 +177,10 @@ function VideoControls({
   onSetCinemaLevel,
   showFullscreen,
   onToggleFullscreen,
-  accentColor = Color.logoBlue()
+  onActivity,
+  accentColor = Color.logoBlue(),
+  downloadUrl,
+  touchSized = false
 }: {
   controller: PlayerController;
   playing: boolean;
@@ -85,8 +197,17 @@ function VideoControls({
   onSetCinemaLevel?: (level: CinemaLevel) => void;
   showFullscreen?: boolean;
   onToggleFullscreen?: () => void;
+  // any press or drag here, so the controls don't hide under a finger
+  onActivity?: () => void;
   accentColor?: string;
+  // a way to keep the file itself, where nothing else links to it
+  downloadUrl?: string;
+  // finger-sized buttons on a touch screen, and no volume slider there (phones
+  // ignore it: the side buttons set the volume)
+  touchSized?: boolean;
 }) {
+  const controlsRef = useRef<HTMLDivElement>(null);
+  const speedRef = useRef<HTMLDivElement>(null);
   const trackRef = useRef<HTMLDivElement>(null);
   const [scrubbing, setScrubbing] = useState(false);
   const [scrubFraction, setScrubFraction] = useState(0);
@@ -101,6 +222,30 @@ function VideoControls({
       : 0;
   const bufferedFraction = duration ? clamp(buffered / duration, 0, 1) : 0;
   const effectiveVolume = muted ? 0 : volume;
+  const shown = visible || speedOpen || scrubbing;
+
+  // A press anywhere else closes the speeds. On the video itself that is all it
+  // does: it must not pause as well.
+  useEffect(() => {
+    if (!speedOpen) return;
+    function handlePress(event: Event) {
+      const target = event.target as Node;
+      if (speedRef.current?.contains(target)) return;
+      const onVideo =
+        !controlsRef.current?.contains(target) &&
+        controlsRef.current?.parentElement?.contains(target);
+      if (event.type === 'click' && onVideo) event.stopPropagation();
+      // Its click is still to come; closing now would let it through.
+      if (event.type === 'pointerdown' && onVideo) return;
+      setSpeedOpen(false);
+    }
+    document.addEventListener('pointerdown', handlePress, true);
+    document.addEventListener('click', handlePress, true);
+    return () => {
+      document.removeEventListener('pointerdown', handlePress, true);
+      document.removeEventListener('click', handlePress, true);
+    };
+  }, [speedOpen]);
 
   return (
     <div
@@ -113,14 +258,26 @@ function VideoControls({
         padding: 0.4rem 1rem 0.6rem;
         background: rgba(0, 0, 0, 0.55);
         color: #fff;
-        opacity: ${visible || speedOpen ? 1 : 0};
-        transform: translateY(${visible || speedOpen ? '0' : '0.4rem'});
+        opacity: ${shown ? 1 : 0};
+        transform: translateY(${shown ? '0' : '0.4rem'});
         transition: opacity 0.18s ease, transform 0.18s ease;
-        pointer-events: ${visible || speedOpen ? 'auto' : 'none'};
+        pointer-events: ${shown ? 'auto' : 'none'};
         user-select: none;
-      `}`}
+        &:has(:focus-visible) {
+          opacity: 1;
+          transform: none;
+          pointer-events: auto;
+        }
+        @media (prefers-reduced-motion: reduce) {
+          transition: none;
+        }
+      `} ${touchSized ? touchSizedClass : ''}`}
+      ref={controlsRef}
       onClick={(e) => e.stopPropagation()}
       onDoubleClick={(e) => e.stopPropagation()}
+      onPointerDown={onActivity}
+      onPointerMove={onActivity}
+      onPointerUp={onActivity}
     >
       <div
         ref={trackRef}
@@ -135,7 +292,17 @@ function VideoControls({
         onPointerDown={handleScrubPointerDown}
         onPointerMove={handleScrubPointerMove}
         onPointerUp={handleScrubPointerUp}
+        onPointerCancel={() => setScrubbing(false)}
         onPointerLeave={() => setHoverFraction(null)}
+        role="slider"
+        tabIndex={0}
+        aria-label="Video position"
+        aria-valuemin={0}
+        aria-valuemax={Math.round(duration) || 0}
+        aria-valuenow={Math.round(playedFraction * duration) || 0}
+        aria-valuetext={`${formatTime(
+          playedFraction * duration
+        )} of ${formatTime(duration)}`}
       >
         <div
           className={css`
@@ -148,7 +315,11 @@ function VideoControls({
           `}
         >
           <div
-            style={{ width: `${bufferedFraction * 100}%` }}
+            style={{
+              width: `${bufferedFraction * 100}%`,
+              // A pale theme colour (platinum, black) has to stand out from it.
+              ...(touchSized ? { background: 'rgba(255, 255, 255, 0.18)' } : {})
+            }}
             className={css`
               position: absolute;
               top: 0;
@@ -201,7 +372,7 @@ function VideoControls({
       </div>
 
       <div
-        className={css`
+        className={`video-controls__row ${css`
           display: flex;
           align-items: center;
           gap: 1.2rem;
@@ -210,7 +381,7 @@ function VideoControls({
             flex-wrap: wrap;
             gap: 0.5rem;
           }
-        `}
+        `}`}
       >
         <button
           type="button"
@@ -295,11 +466,11 @@ function VideoControls({
         </div>
 
         <div
-          className={css`
+          className={`video-controls__time ${css`
             font-size: 1.1rem;
             font-variant-numeric: tabular-nums;
             white-space: nowrap;
-          `}
+          `}`}
         >
           {formatTime(scrubbing ? scrubFraction * duration : currentTime)}
           <span
@@ -313,15 +484,23 @@ function VideoControls({
         </div>
 
         <div
-          className={css`
+          className={`video-controls__space ${css`
             flex: 1;
-          `}
+          `}`}
         />
 
         <div
-          className={css`
-            position: relative;
-          `}
+          ref={speedRef}
+          className={
+            touchSized
+              ? css`
+                  display: flex;
+                  min-width: 0;
+                `
+              : css`
+                  position: relative;
+                `
+          }
         >
           <button
             type="button"
@@ -341,16 +520,7 @@ function VideoControls({
           </button>
           {speedOpen && (
             <div
-              className={css`
-                position: absolute;
-                bottom: 3.4rem;
-                right: 0;
-                background: rgba(0, 0, 0, 0.9);
-                border-radius: 0.6rem;
-                padding: 0.4rem 0;
-                min-width: 6rem;
-                box-shadow: 0 0.4rem 1.2rem rgba(0, 0, 0, 0.5);
-              `}
+              className={touchSized ? speedRowClass : speedColumnClass}
             >
               {PLAYBACK_RATES.map((rate) => (
                 <button
@@ -376,7 +546,7 @@ function VideoControls({
                     setSpeedOpen(false);
                   }}
                 >
-                  {rate === 1 ? 'Normal' : `${rate}×`}
+                  {rate === 1 && !touchSized ? 'Normal' : `${rate}×`}
                 </button>
               ))}
             </div>
@@ -401,6 +571,20 @@ function VideoControls({
               <Icon icon={toggle.icon} />
             </button>
           ))}
+
+        {downloadUrl && (
+          <a
+            href={downloadUrl}
+            download
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label="Download the video"
+            title="Download"
+            className={controlButtonClass}
+          >
+            <Icon icon="download" />
+          </a>
+        )}
 
         {showFullscreen && (
           <button

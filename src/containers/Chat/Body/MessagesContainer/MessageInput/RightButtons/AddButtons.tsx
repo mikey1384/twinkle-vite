@@ -5,6 +5,7 @@ import Icon from '~/components/Icon';
 import UploadButton from '~/components/Buttons/UploadButton';
 import { useAppContext } from '~/contexts';
 import {
+  composerAskLumineGroupClass,
   composerAskLumineSwitchTrackClass,
   composerAskLumineToggleClass,
   composerChatWandButtonClass,
@@ -13,9 +14,16 @@ import {
   composerSrOnlyClass
 } from '../composerStyles';
 
+// The runner beside the switch: disabled with it, and its hint describes it.
+export type RenderAskRunner = (switchState: {
+  disabled: boolean;
+  hintId: string;
+}) => React.ReactNode;
+
 export default function AddButtons({
   askLumineArmed = false,
   askLumineDisabled = false,
+  askLumineRunnerPicker,
   askLumineToggleShown = false,
   channelId,
   currentTransactionId,
@@ -26,6 +34,7 @@ export default function AddButtons({
   myId,
   onFileSelect,
   onFilesSelect,
+  filesToShare,
   onSelectVideoButtonClick,
   onSetTransactionModalShown,
   onToggleAskLumine,
@@ -35,6 +44,7 @@ export default function AddButtons({
 }: {
   askLumineArmed?: boolean;
   askLumineDisabled?: boolean;
+  askLumineRunnerPicker?: RenderAskRunner;
   askLumineToggleShown?: boolean;
   channelId: number;
   currentTransactionId: number;
@@ -45,6 +55,7 @@ export default function AddButtons({
   myId: number;
   onFileSelect: (file: File) => void;
   onFilesSelect: (files: File[]) => void;
+  filesToShare: (files: File[]) => File[];
   onSelectVideoButtonClick: () => any;
   onSetTransactionModalShown: (v: boolean) => any;
   onToggleAskLumine?: () => void;
@@ -55,6 +66,7 @@ export default function AddButtons({
   const [transactionButtonIsGlowing, setTransactionButtonIsGlowing] =
     useState(false);
   const tradeOfferDescId = useId();
+  const askLumineHintId = useId();
 
   const loadPendingTransaction = useAppContext(
     (v) => v.requestHelpers.loadPendingTransaction
@@ -86,6 +98,8 @@ export default function AddButtons({
       data-composer-area="right"
       style={{
         display: 'flex',
+        // A long runner name shortens instead of pushing past the row
+        maxWidth: '100%',
         margin: '0.2rem 0 0.2rem 0',
         alignItems: 'center'
       }}
@@ -120,25 +134,35 @@ export default function AddButtons({
         </>
       )}
       {showAskLumineToggle && (
-        <button
-          type="button"
-          role="switch"
-          aria-checked={askLumineArmed}
-          aria-label="Ask Lumine on this message"
-          data-testid="composer-ask-lumine-switch"
-          title="Ask Lumine on this message"
-          disabled={disabled || askLumineDisabled}
-          onClick={onToggleAskLumine}
-          className={cx(composerAskLumineToggleClass, 'unselectable')}
+        <div
+          className={composerAskLumineGroupClass}
+          data-armed={askLumineArmed ? 'true' : 'false'}
           style={{ marginLeft: showTradeButton ? '0.5rem' : 0 }}
         >
-          <span
-            aria-hidden="true"
-            data-checked={askLumineArmed ? 'true' : 'false'}
-            className={composerAskLumineSwitchTrackClass}
-          />
-          <span>Ask Lumine</span>
-        </button>
+          {askLumineRunnerPicker?.({
+            disabled: disabled || askLumineDisabled,
+            hintId: askLumineHintId
+          })}
+          <button
+            type="button"
+            role="switch"
+            aria-checked={askLumineArmed}
+            aria-label="Ask Lumine on this message"
+            aria-describedby={askLumineArmed ? askLumineHintId : undefined}
+            data-testid="composer-ask-lumine-switch"
+            title="Ask Lumine on this message"
+            disabled={disabled || askLumineDisabled}
+            onClick={onToggleAskLumine}
+            className={cx(composerAskLumineToggleClass, 'unselectable')}
+          >
+            <span
+              aria-hidden="true"
+              data-checked={askLumineArmed ? 'true' : 'false'}
+              className={composerAskLumineSwitchTrackClass}
+            />
+            <span>Ask Lumine</span>
+          </button>
+        </div>
       )}
       {showOpenWandButton && (
         <button
@@ -166,6 +190,7 @@ export default function AddButtons({
         disabled={disabled}
         onFileSelect={onFileSelect}
         onFilesSelect={onFilesSelect}
+        filesToShare={filesToShare}
         multiple
         color="neutral"
         buttonProps={{ variant: 'outline', tone: 'flat' }}

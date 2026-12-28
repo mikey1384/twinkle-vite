@@ -14,7 +14,7 @@ import { PAGE } from './theme';
 import type { DailyReflectionModes } from './index';
 import type { GalleryDay } from './PictureGallery';
 
-// The two Daily Reflection modes as painted covers (Mikey 2026-10-12), with
+// The Daily Reflection modes as painted covers (Mikey 2026-10-12), with
 // today's status for each and the member's stats shape underneath.
 const MODES = [
   {
@@ -28,12 +28,17 @@ const MODES = [
     cover: '/img/daily-reflection/cover-training.jpg',
     title: 'Training',
     line: 'Pick a stat to level up. Today’s question is written to train it.'
+  },
+  {
+    mode: 'free' as const,
+    cover: '/img/daily-reflection/cover-free-page.jpg',
+    title: 'Free Page',
+    line: 'Write or paint anything. No grade, no XP, and it keeps your streak.'
   }
 ];
 
-// On a Word Day, Advice Day or Picture Day the Classic card wears that day's
-// cover, so members who now head straight for Training still notice it (Mikey
-// 10-24, 11-01).
+// A Word Day, Advice Day or Picture Day that Classic already started before
+// Free Page took them over (12-26) keeps its own cover until the day ends.
 const CLASSIC_DAYS = {
   keyword: {
     cover: '/img/daily-reflection/cover-word-day.jpg',
@@ -58,7 +63,7 @@ export default function ModeChooser({
   onOpenPictures
 }: {
   modes: DailyReflectionModes | null;
-  onPick: (mode: 'classic' | 'training') => void;
+  onPick: (mode: 'classic' | 'training' | 'free') => void;
   onOpenPictures: () => void;
 }) {
   const loadReflectionStats = useAppContext(
@@ -107,14 +112,15 @@ export default function ModeChooser({
     <div className={wrapCls}>
       <header className={headerCls}>
         <h1>Daily Reflection<PagePin /></h1>
-        <p>One Classic and one Training reflection, every day.</p>
+        <p>Three ways to write, every day.</p>
       </header>
 
       <div className={cardsCls}>
         {MODES.map((base) => {
           const dayType = base.mode === 'classic' ? modes?.classic.dayType : null;
           const item = dayType ? { ...base, ...CLASSIC_DAYS[dayType] } : base;
-          const status = modes?.[item.mode];
+          const status: DailyReflectionModes['classic'] | undefined =
+            modes?.[item.mode];
           const trainingAxis =
             item.mode === 'training' ? modes?.training.axis : null;
           return (
@@ -183,8 +189,7 @@ export default function ModeChooser({
           <div className={picturesTextCls}>
             <h2>My pictures</h2>
             <p>
-              <Icon icon="lock" /> Every picture you made on Picture Day, just
-              for you.
+              <Icon icon="lock" /> Every picture you made here, just for you.
             </p>
           </div>
           <span className={openCls}>
@@ -202,7 +207,7 @@ export default function ModeChooser({
           <div className={statsTextCls}>
             <h2>Your stats</h2>
             <p>
-              Every reflection grows your shape. Classic grows whichever stat
+              Classic and Training grow your shape. Classic grows whichever stat
               your answer used most, a little. Training grows the stat you pick,
               more, and even more when your answer is about something you really
               did on Twinkle.
@@ -247,8 +252,8 @@ const headerCls = css`
 
 const cardsCls = css`
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 2rem;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1.6rem;
   @media (max-width: ${mobileMaxWidth}) {
     grid-template-columns: 1fr;
     gap: 1.2rem;

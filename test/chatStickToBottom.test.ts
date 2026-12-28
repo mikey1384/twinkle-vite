@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { resolveChatStickToBottom } from '../src/containers/Build/Editor/helpers/chatStickToBottom';
+import { resolveChatStickToBottom } from '../src/helpers/chatStickToBottom';
 
 const view = { scrollHeight: 2000, clientHeight: 500 };
 

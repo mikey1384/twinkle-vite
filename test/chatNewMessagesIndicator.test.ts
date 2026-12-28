@@ -21,9 +21,13 @@ test('isNewMessage is stamped on the receiving client, never trusted from the wi
       /case 'RECEIVE_MESSAGE':[\s\S]*?(?=\n    case 'RECEIVE_FIRST_MSG')/
     )?.[0] || '';
   assert.equal(
-    receiveMessageCase.match(/isNewMessage: !action\.isMyMessage/g)?.length,
+    receiveMessageCase.match(/isNewMessage: isArrival/g)?.length,
     2,
     'both the main-scope and subchannel writes must stamp isNewMessage'
+  );
+  assert.match(
+    receiveMessageCase,
+    /const isArrival =\s*!action\.isMyMessage \|\| !!action\.message\.isLumineSender;/
   );
 
   // No client should stamp the flag onto outgoing socket payloads anymore —
@@ -78,10 +82,10 @@ test('unseen count is diffed from the newest edge and reset at exact UI scopes',
   // newest message id and must ignore my own and non-realtime messages.
   const countEffect =
     displayedMessagesSource.match(
-      /const prevNewestMessageIdRef[\s\S]*?\[entries, unseenMessageScopeKey, userId\]\);/
+      /const prevNewestMessageIdRef[\s\S]*?\[MessagesRef, entries, unseenMessageScopeKey, userId\]\);/
     )?.[0] || '';
   assert.match(countEffect, /countConfirmedRealtimeMessageArrivals/);
-  assert.match(countEffect, /scrolledToBottomRef\.current\) return;/);
+  assert.match(countEffect, /isFollowingChatBottom\(MessagesRef\.current\)\) return;/);
   assert.match(
     countEffect,
     /setUnseenMessageCount\(\(count\) => count \+ arrivedCount\)/
@@ -100,10 +104,10 @@ test('unseen count is diffed from the newest edge and reset at exact UI scopes',
   );
   assert.match(countEffect, /setUnseenMessageCount\(0\)/);
 
-  // Reaching the bottom clears the indicator.
+  // Coming back to the bottom clears the indicator.
   assert.match(
     displayedMessagesSource,
-    /if \(scrollTop >= unseenButtonThreshold\) \{\s*setUnseenMessageCount\(0\);/
+    /createChatFollower\(MessagesRef\.current, \(\) =>\s*setUnseenMessageCount\(0\)/
   );
 });
 
@@ -118,4 +122,17 @@ test('indicator button takes precedence over go-to-bottom and scrolls on click',
     buttonBlock,
     /setUnseenMessageCount\(0\);\s*onScrollToBottom\(\);/
   );
+});
+
+test("Lumine's team chat reply is an arrival for the owner it is stored under", () => {
+  const lumine = { id: 12, userId: 5, isNewMessage: true, isLumineSender: true };
+  const count = (messages: any[]) =>
+    countConfirmedRealtimeMessageArrivals({
+      messages: [...messages, { id: 10, userId: 61 }],
+      previousNewestMessageId: 10,
+      viewerUserId: 5
+    });
+  assert.equal(count([lumine, { id: 11, userId: 5, isNewMessage: true }]), 1);
+  // Loaded history never counts, whoever wrote it.
+  assert.equal(count([{ ...lumine, isNewMessage: false }]), 0);
 });

@@ -1,4 +1,6 @@
 import React, { useMemo, useState } from 'react';
+import AiFrame from '~/components/Avatar/AiFrame';
+import { noBorderInAiFrame } from '~/components/Avatar/AvatarFrame';
 import MemberListItem from './MemberListItem';
 import {
   useAppContext,
@@ -49,6 +51,11 @@ const lumineMemberAvatarWrapClass = css`
   }
 `;
 
+const lumineMemberFrameClass = css`
+  width: 100%;
+  height: 100%;
+`;
+
 const lumineMemberAvatarCircleClass = css`
   width: 100%;
   height: 100%;
@@ -56,6 +63,7 @@ const lumineMemberAvatarCircleClass = css`
   overflow: hidden;
   background-color: #1c2541;
   border: 1px solid rgba(28, 37, 65, 0.22);
+  ${noBorderInAiFrame}
 `;
 
 const lumineMemberAvatarImgClass = css`
@@ -318,16 +326,18 @@ export function LuminePinnedMemberRow({
       data-testid="chat-members-lumine-row"
     >
       <div className={lumineMemberAvatarWrapClass}>
-        <div className={lumineMemberAvatarCircleClass}>
-          <img
-            src={LUMINE_AVATAR_URL}
-            alt="Lumine"
-            loading="eager"
-            decoding="async"
-            onError={handleLumineAvatarError}
-            className={lumineMemberAvatarImgClass}
-          />
-        </div>
+        <AiFrame ai="Lumine" className={lumineMemberFrameClass}>
+          <div className={lumineMemberAvatarCircleClass}>
+            <img
+              src={LUMINE_AVATAR_URL}
+              alt="Lumine"
+              loading="eager"
+              decoding="async"
+              onError={handleLumineAvatarError}
+              className={lumineMemberAvatarImgClass}
+            />
+          </div>
+        </AiFrame>
         <span
           className={lumineOnlineDotClass}
           data-online={badgeState.isOnline}

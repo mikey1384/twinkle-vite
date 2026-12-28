@@ -1,6 +1,8 @@
-import React, { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import React, { lazy, Suspense, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { css } from '@emotion/css';
 import ChatReactionEmoji from '~/components/ChatReactionEmoji';
+import Loading from '~/components/Loading';
+import { importWithRecovery } from '~/helpers/lazyImportHelpers';
 import {
   chatReactionOptions,
   getChatReaction,
@@ -15,7 +17,9 @@ import {
 } from '~/helpers/quickChatReactions';
 import { getReactionPickerBounds, positionReactionPickerBeside } from './reactionPickerLayout';
 
-type Page = 'quick' | 'all' | 'customize';
+const EmojiPanel = lazy(() => importWithRecovery(() => import('~/components/Emoji/EmojiPanel')));
+
+type Page = 'quick' | 'all' | 'customize' | 'earned';
 
 export default function ReactionPicker({
   id, userId, anchorRef, onReact, onDismiss
@@ -57,7 +61,7 @@ export default function ReactionPicker({
     function updatePosition() {
       if (!panel || !anchor) return;
       const bounds = getReactionPickerBounds(anchor);
-      const width = Math.max(58, Math.min(224, bounds.right - bounds.left - 8));
+      const width = Math.max(58, Math.min(page === 'earned' ? 320 : 224, bounds.right - bounds.left - 8));
       const next = {
         ...positionReactionPickerBeside(anchor.getBoundingClientRect(), bounds, {
           width, height: panel.scrollHeight + 2
@@ -120,13 +124,18 @@ export default function ReactionPicker({
               <span aria-hidden="true">←</span>
             </button>}
             <h3 ref={headingRef} id={titleId} tabIndex={-1}>
-              {customizing ? 'Your quick picks' : page === 'all' ? 'All reactions' : 'Quick reactions'}
+              {customizing ? 'Your quick picks' : page === 'all' ? 'All reactions' : page === 'earned' ? 'My emoji' : 'Quick reactions'}
             </h3>
           </header>
           <p id={helpId} role="status" className={helpClass}
             style={{ display: customizing || notice ? undefined : 'none' }}>
             {notice || (customizing ? `Choose 1–${QUICK_REACTION_LIMIT}. New picks go last. Saved on this browser.` : '')}
           </p>
+          {page === 'earned' ? (
+            <Suspense fallback={<Loading style={{ height: 264 }} />}>
+              <EmojiPanel mode="earned" onPick={onReact} />
+            </Suspense>
+          ) : <>
           <div className={gridClass} role="group" aria-labelledby={titleId}
             aria-describedby={customizing ? helpId : undefined}>
             {options.map(({ key, label }) => {
@@ -167,7 +176,10 @@ export default function ReactionPicker({
               if (page === 'all') { setDraft([...quick]); setPage('customize'); }
               else setPage('all');
             }}>{page === 'quick' ? 'More reactions' : 'Customize quick reactions'}</button>}
+            {page === 'quick' && !!userId && <button type="button" className={textButtonClass}
+              onClick={() => { setNotice(''); setPage('earned'); }}>My emoji</button>}
           </footer>
+          </>}
         </div>
       </div>
     </div>

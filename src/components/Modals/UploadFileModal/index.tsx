@@ -533,6 +533,7 @@ function UploadFileModal({
                   reorderDisabled={isModalInteractionLocked}
                 />
                 <Textarea
+                  emojiPicker
                   autoFocus
                   placeholder="Add a caption..."
                   hasError={!!captionExceedsCharLimit}
@@ -591,6 +592,7 @@ function UploadFileModal({
                   </div>
                 </div>
                 <Textarea
+                  emojiPicker
                   autoFocus
                   placeholder="Add a caption..."
                   hasError={!!captionExceedsCharLimit}
@@ -645,6 +647,7 @@ function UploadFileModal({
             )}
             {!isMultiImageMode && videoSrc && (
               <ExtractedThumb
+                hasChoices
                 isHidden
                 src={videoSrc}
                 onThumbnailLoad={handleThumbnailLoad}

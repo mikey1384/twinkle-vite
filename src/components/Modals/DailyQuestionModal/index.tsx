@@ -4,6 +4,7 @@ import AIDisabledNotice from '~/components/AIDisabledNotice';
 import { paperPrimaryButtonCls } from './paperTheme';
 import { useAppContext, useNotiContext, useViewContext } from '~/contexts';
 import DailyQuestionPanel from './DailyQuestionPanel';
+import type { FreePageKind } from './DailyQuestionPanel/types';
 
 // The reflection itself, rendered by the full-screen Daily Reflection page
 // (Mikey 2026-10-12; it replaced the old modal): the panel, or the
@@ -13,13 +14,17 @@ export function DailyQuestionContent({
   onCompactCardChange,
   mode = 'classic',
   trainingAxis = null,
+  freeKind = null,
+  onChangeFreeKind,
   initialLoadingProgress = null,
   initialLoadingDayIndex = null
 }: {
   onHide: () => void;
   onCompactCardChange?: (compact: boolean) => void;
-  mode?: 'classic' | 'training';
+  mode?: 'classic' | 'training' | 'free';
   trainingAxis?: string | null;
+  freeKind?: FreePageKind | null;
+  onChangeFreeKind?: () => void;
   initialLoadingProgress?: { step: string; progress: number } | null;
   initialLoadingDayIndex?: number | null;
 }) {
@@ -80,6 +85,8 @@ export function DailyQuestionContent({
           onCompactCardChange={onCompactCardChange}
           mode={mode}
           trainingAxis={trainingAxis}
+          freeKind={freeKind}
+          onChangeFreeKind={onChangeFreeKind}
           initialLoadingProgress={initialLoadingProgress}
           initialLoadingDayIndex={initialLoadingDayIndex}
         />

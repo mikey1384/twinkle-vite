@@ -56,19 +56,6 @@ export function createOwnerLumineReviewAction({
   };
 }
 
-export function isBuildContributionOwnerReview({
-  rootBuildUserId,
-  userId
-}: {
-  rootBuildUserId?: number | null;
-  userId?: number | null;
-}) {
-  return Boolean(
-    Number(rootBuildUserId || 0) > 0 &&
-      Number(rootBuildUserId || 0) === Number(userId || 0)
-  );
-}
-
 export function getBuildVersionLoadRouteState({
   openPeoplePanel = false
 }: {
@@ -174,11 +161,23 @@ export function markBuildContributionWorkspaceEdited(build: Build): Build {
   };
 }
 
+// The app's owner, or the CEO they chose, decides what goes into Main.
+export function runsRootApp(
+  build: Pick<Build, 'rootBuildUserId' | 'viewerIsRootCeo'>,
+  userId?: number | null
+) {
+  return (
+    Number(userId || 0) > 0 &&
+    (Number(build.rootBuildUserId || 0) === Number(userId) ||
+      Boolean(build.viewerIsRootCeo))
+  );
+}
+
 export function canMergeBuildBranch(build: Build, userId?: number | null) {
   const status = build.contributionStatus || 'none';
   return (
     isBuildContributionFork(build) &&
-    Number(build.rootBuildUserId || 0) === Number(userId || 0) &&
+    runsRootApp(build, userId) &&
     status === 'draft'
   );
 }
@@ -187,7 +186,7 @@ export function canReplaceBuildBranchMain(build: Build, userId?: number | null) 
   const status = build.contributionStatus || 'none';
   return (
     isBuildContributionFork(build) &&
-    Number(build.rootBuildUserId || 0) === Number(userId || 0) &&
+    runsRootApp(build, userId) &&
     (status === 'draft' || status === 'merged')
   );
 }

@@ -13,14 +13,14 @@ function createScrollControls() {
   };
   const shouldAutoScrollRef = { current: true };
   const helpers = compile(
-    'src/containers/Build/Editor/helpers/chatStickToBottom.ts',
+    'src/helpers/chatStickToBottom.ts',
     {}
   );
   const useChatScrollControls = compile(
     'src/containers/Build/Editor/hooks/useChatScrollControls.ts',
     {
       react: { useRef: (current) => ({ current }) },
-      '../helpers/chatStickToBottom': helpers
+      '~/helpers/chatStickToBottom': helpers
     },
     {
       requestAnimationFrame: (callback) => {

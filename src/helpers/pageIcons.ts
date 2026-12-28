@@ -8,16 +8,13 @@ const icons: Record<string, string> = {
   // its Explore icon is the Chat tab's, right beside it in the nav
   subjects: 'bolt',
   'daily-reflections': 'book-open',
-  // cards, not Explore's sparkles: in the nav a spark means Lumine
-  'ai-cards': 'cards-blank',
   'ai-card-summons': 'cards-blank',
   'ai-stories': 'book-open',
   playlists: 'film',
   pictures: 'image',
   moments: 'star',
   comments: 'comment-alt',
-  // the Missions tab's own flag
-  missions: 'tasks',
+  missions: 'clipboard-check',
   'mission-passes': 'check-circle',
   'daily-rewards': 'check-circle',
   'achievement-unlocks': 'trophy',

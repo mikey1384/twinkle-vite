@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import AiFrame from '~/components/Avatar/AiFrame';
 import { css } from '@emotion/css';
 import DropdownList from '~/components/DropdownList';
 import Icon from '~/components/Icon';
@@ -113,18 +114,20 @@ export default function CallPartnerChooser({
                   }
                 `}
               >
-                <img
-                  src={assistant === 'Zero' ? zeroFace : cielFace}
-                  alt=""
-                  aria-hidden="true"
-                  style={{
-                    width: '2.8rem',
-                    height: '2.8rem',
-                    flexShrink: 0,
-                    borderRadius: '50%',
-                    objectFit: 'cover'
-                  }}
-                />
+                <AiFrame ai={assistant}>
+                  <img
+                    src={assistant === 'Zero' ? zeroFace : cielFace}
+                    alt=""
+                    aria-hidden="true"
+                    style={{
+                      width: '2.8rem',
+                      height: '2.8rem',
+                      flexShrink: 0,
+                      borderRadius: '50%',
+                      objectFit: 'cover'
+                    }}
+                  />
+                </AiFrame>
                 <span style={{ flex: 1 }}>{assistant}</span>
                 {assistant === value && <Icon icon="check" />}
               </button>

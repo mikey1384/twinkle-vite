@@ -13,10 +13,13 @@ import { isLuminePreviewCaptureContext } from '~/helpers/luminePreviewCapture';
 import Header from './Header';
 import FeatureGate from './FeatureGate';
 import LimitedAccount from './LimitedAccount';
+import ChildLimitPage, { ChatOffPage, ChildLimitNote } from './ChildLimit';
+import { useChildLimit } from './ChildLimit/useChildLimit';
 import SocketManager, { CaptureSocketIdentity } from './SocketManager';
 import DailyPictureNotifications from './DailyPictureNotifications';
 import PostedLinkGuard from '~/components/PostedLinkGuard';
 import KarmaGainNotifications from './KarmaGainNotifications';
+import UnplayableVideoPrompt from './UnplayableVideoPrompt';
 import LumineRunNotifications from './LumineRunNotifications';
 import OnboardingNavTracker from './OnboardingNavTracker';
 import InvalidPage from '~/components/InvalidPage';
@@ -67,12 +70,12 @@ import {
   endAiVoiceCall,
   resetVoiceDeliveries
 } from '~/helpers/aiVoiceCall';
-import { resetPeerVoiceCallForAccountChange } from '~/helpers/peerVoiceCall';
+import { getPeerVoiceSnapshot, hangupPeerVoiceCall, resetPeerVoiceCallForAccountChange } from '~/helpers/peerVoiceCall';
 import MinecraftVouchLink from './MinecraftVouchLink';
 import { stripClientUpdateReloadParam } from '~/helpers/clientUpdate';
 import { css } from '@emotion/css';
 import { Global } from '@emotion/react';
-import { socket } from '~/constants/sockets/api';
+import { pauseSocket, socket } from '~/constants/sockets/api';
 import { emitLatestState } from '~/helpers/socketStateEmit';
 import { relayChatMessage } from '~/helpers/chatMessageSend';
 import { addEvent, removeEvent } from '~/helpers/listenerHelpers';
@@ -117,12 +120,12 @@ import {
   buildTodayStatsFromResponse,
   buildTodayStatsForNextDay,
   getSectionFromPathname,
-  toValidNextDayTimeStamp,
-  returnImageFileFromUrl
+  toValidNextDayTimeStamp
 } from '~/helpers';
 import {
   chatPushAutoEnrollEligible,
-  setupChatPushBestEffort
+  setupChatPushBestEffort,
+  setChatNotificationsOff
 } from '~/helpers/desktopNotifications';
 import { v1 as uuidv1 } from 'uuid';
 import type { UploadCompletionMeta } from '~/types';
@@ -144,7 +147,7 @@ import {
 import { useToast } from '~/contexts/Toast';
 import { restoreFailedPost } from '~/containers/Home/TopMenu/InputPanel/restoreFailedPost';
 import { startNewPostDraft } from '~/containers/Home/TopMenu/InputPanel/InputModal/SubjectInput/usePostDrafts';
-import { extractVideoThumbnail } from '~/helpers/videoHelpers';
+import { uploadPostThumbnail } from '~/helpers/videoHelpers';
 import { useRootTheme } from '~/theme/RootThemeProvider';
 import useOrientationReflow from './hooks/useOrientationReflow';
 import useAppShellHeaderOffset from './hooks/useAppShellHeaderOffset';
@@ -204,7 +207,7 @@ const LuminePassSuccess = lazyWithRetry(
 const BillingManage = lazyWithRetry(
   () => import('~/containers/LuminePass/BillingManage')
 );
-const TermPass = lazyWithRetry(() => import('~/containers/LuminePass/TermPass'));
+const HagwonBranchPage = lazyWithRetry(() => import('~/containers/LuminePass/HagwonBranchPage'));
 const ParentDashboard = lazyWithRetry(
   () => import('~/containers/ParentDashboard')
 );
@@ -268,6 +271,9 @@ const BridgeStoryReveal = lazyWithRetry(
 );
 const Explore = lazyWithRetry(() => import('~/containers/Explore'));
 const Home = lazyWithRetry(() => import('~/containers/Home'));
+const FamilyPlanWayIn = lazyWithRetry(
+  () => import('~/containers/App/FamilyPlanWayIn')
+);
 const WelcomeTourHost = lazyWithRetry(
   () => import('~/containers/App/WelcomeTour')
 );
@@ -531,6 +537,13 @@ export default function App() {
   // null for a grown-up outside the community, who gets none of what a member's
   // page loads (server: auth/limitedAccounts.ts refuses it)
   const memberId = limitedAccountKind ? null : userId;
+  // a parent's daily time or bedtime (server: auth/childLimitGate.ts)
+  const childLimit = useChildLimit(memberId || null);
+  const childStopped = childLimit?.state.phase === 'stopped';
+  const chatOff = childLimit?.chat === 'off';
+  const recordLogout = useAppContext((v) => v.requestHelpers.recordLogout);
+  const requestAuth = useAppContext((v) => v.requestHelpers.auth);
+  const onForgetMe = useAppContext((v) => v.user.actions.onLogout);
   useOwnerTraceRoute(Number(userId || 0));
   useAccountAssistantSync();
   const [sessionCredentialUnavailable, setSessionCredentialUnavailable] =
@@ -584,6 +597,24 @@ export default function App() {
   );
   const thinkHardState = useChatContext((v) => v.state.thinkHard);
   const channelOnCall = useChatContext((v) => v.state.channelOnCall);
+  useEffect(() => setChatNotificationsOff(chatOff), [chatOff]);
+  // a call under way ends when a parent's setting closes chats or Twinkle; a
+  // fresh page lets go of the microphone and the other side's voice
+  const inChatCall = Boolean(
+    channelOnCall.imCalling || channelOnCall.outgoingShown || channelOnCall.incomingShown
+  );
+  const chatRule = childLimit?.chat || '';
+  const chatRuleRef = useRef(chatRule);
+  useEffect(() => {
+    // Friends only: the server knows who is a friend, so a call from before the
+    // change ends once and a friend can be called again
+    const narrowed = !chatRuleRef.current && chatRule === 'friends';
+    chatRuleRef.current = chatRule;
+    if (!childStopped && !chatOff && !narrowed) return;
+    const talking = getPeerVoiceSnapshot().status !== 'idle';
+    if (talking) hangupPeerVoiceCall();
+    if (talking || inChatCall) window.location.reload();
+  }, [childStopped, chatOff, chatRule, inChatCall]);
   const channelsObj = useChatContext((v) => v.state.channelsObj);
   const onOpenNewChatTab = useChatContext((v) => v.actions.onOpenNewChatTab);
   const onUpdateSelectedChannelId = useChatContext(
@@ -1423,12 +1454,41 @@ export default function App() {
     socket.disconnect();
   }, [limitedAccountKind]);
 
-  // let in as a member, or logged out: the parent page is not theirs any more
+  // closed for the day: no live connection; open again: a fresh page
+  const stoppedMemberRef = useRef<number | null>(null);
+  useEffect(() => {
+    pauseSocket(childStopped);
+    if (childStopped) {
+      stoppedMemberRef.current = memberId || null;
+    } else if (stoppedMemberRef.current && memberId !== stoppedMemberRef.current) {
+      stoppedMemberRef.current = null;
+      // the next member's connection may have been turned away a moment ago
+      if (
+        memberId &&
+        !sessionInterruption &&
+        readAuthToken().token &&
+        !hasExplicitAuthLogoutMarker() &&
+        !hasRejectedAuthSessionMarker() &&
+        !browserReportsOffline() &&
+        !isLuminePreviewCaptureContext(window.location, readAuthToken().token)
+      ) {
+        socket.connect();
+      }
+    } else if (memberId && childLimit && stoppedMemberRef.current) {
+      window.location.reload();
+    }
+  }, [childStopped, childLimit, memberId]);
+
+  // let in as a member, or logged out: these pages are not theirs any more
   const prevLimitedKindRef = useRef(limitedAccountKind);
   useEffect(() => {
     const left = prevLimitedKindRef.current && !limitedAccountKind;
     prevLimitedKindRef.current = limitedAccountKind;
-    if (left && isParentDashboardPagePath(location.pathname)) {
+    if (
+      left &&
+      (isParentDashboardPagePath(location.pathname) ||
+        location.pathname.startsWith('/learn/'))
+    ) {
       navigate('/', { replace: true });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1753,10 +1813,23 @@ export default function App() {
     <>
       <Route path="/app-secrets/parent" element={<AppSecretsParent />} />
       <Route path="/domain/parent" element={<DomainParentConsent />} />
+      <Route path="/domains/manage" element={<DomainManage />} />
       <Route
         path="/lumine-pass/parent"
         element={
           <LuminePassParent onAuthorizedChange={setLuminePassAuthorized} />
+        }
+      />
+      <Route
+        path="/lumine-pass/success"
+        element={
+          <LuminePassSuccess onAuthorizedChange={setLuminePassAuthorized} />
+        }
+      />
+      <Route
+        path="/billing/manage"
+        element={
+          <BillingManage onAuthorizedChange={setLuminePassAuthorized} />
         }
       />
       <Route path="/reset/*" element={<ResetPassword />} />
@@ -1797,6 +1870,22 @@ export default function App() {
     );
   }
 
+  if (childStopped && childLimit) {
+    return (
+      <ErrorBoundary componentPath="App/ChildLimit">
+        <KeyContext.Provider value={keyContextValue}>
+          <ChildLimitPage
+            now={childLimit}
+            onLogout={() => {
+              void recordLogout(requestAuth());
+              onForgetMe();
+            }}
+          />
+        </KeyContext.Provider>
+      </ErrorBoundary>
+    );
+  }
+
   return (
     <ErrorBoundary
       componentPath="App/index"
@@ -1829,7 +1918,9 @@ export default function App() {
           <KarmaGainNotifications />
         )}
         <PostedLinkGuard />
+        <UnplayableVideoPrompt />
         <OnboardingNavTracker />
+        {childLimit ? <ChildLimitNote now={childLimit} /> : null}
         {mobileMenuShown && !sessionAccessBlocked && (
           <Suspense fallback={null}>
             <MobileMenu onClose={() => setMobileMenuShown(false)} />
@@ -1844,7 +1935,7 @@ export default function App() {
         )}
         {!suppressHeader &&
           (sessionAccessBlocked ? null : (
-            <Header onMobileMenuOpen={() => setMobileMenuShown(true)} />
+            <Header chatOff={chatOff} onMobileMenuOpen={() => setMobileMenuShown(true)} />
           ))}
         {awaitingCanonicalSession ? <SessionRecovery /> : null}
         <div
@@ -1985,7 +2076,6 @@ export default function App() {
                 />
                 <Route path="/auth/handoff" element={<OriginHandoff />} />
                 {emailedPages}
-                <Route path="/domains/manage" element={<DomainManage />} />
                 <Route
                   path="/showcase"
                   element={<Showcase onAuthorizedChange={setShowcaseAuthorized} />}
@@ -2019,24 +2109,19 @@ export default function App() {
                   element={<LuminePass onAuthorizedChange={setLuminePassAuthorized} />}
                 />
                 <Route
-                  path="/lumine-pass/success"
-                  element={
-                    <LuminePassSuccess onAuthorizedChange={setLuminePassAuthorized} />
-                  }
-                />
-                <Route
-                  path="/billing/manage"
-                  element={
-                    <BillingManage onAuthorizedChange={setLuminePassAuthorized} />
-                  }
-                />
-                <Route
                   path="/term-pass"
-                  element={<TermPass onAuthorizedChange={setLuminePassAuthorized} />}
+                  element={<HagwonBranchPage onAuthorizedChange={setLuminePassAuthorized} />}
                 />
                 <Route
                   path="/chat/*"
-                  element={<Chat onFileUpload={handleFileUploadOnChat} />}
+                  element={
+                    // Word Master and AI cards live here too and stay open
+                    chatOff && childLimit && !/^\/chat\/(vocabulary|ai-cards)(\/|$)/.test(location.pathname) ? (
+                      <ChatOffPage now={childLimit} />
+                    ) : (
+                      <Chat chatOff={chatOff} onFileUpload={handleFileUploadOnChat} />
+                    )
+                  }
                 />
                 <Route path="/management/*" element={<Management />} />
                 <Route path="/magazine/:issue?" element={<Magazine />} />
@@ -2065,6 +2150,8 @@ export default function App() {
                   element={<BridgeBuilderEmails />}
                 />
                 <Route path="/friends" element={<Friends />} />
+                {/* a Learner's pages, for someone let in since */}
+                <Route path="/learn/*" element={<Navigate to="/" replace />} />
                 <Route path="/grammarbles" element={<Grammarbles />} />
                 <Route path="/arena" element={<Arena />} />
                 <Route path="/daily-reflection" element={<DailyReflection />} />
@@ -2285,6 +2372,11 @@ export default function App() {
         )}
         {!!userId && !sessionAccessBlocked && !suppressShowcaseChrome && (
           <QuickAskHost key={userId} />
+        )}
+        {!!userId && !sessionAccessBlocked && (
+          <Suspense fallback={null}>
+            <FamilyPlanWayIn key={userId} />
+          </Suspense>
         )}
         {!!userId && !sessionAccessBlocked && !suppressShowcaseChrome && (
           // the welcome greeter and guided tour (Mikey 11-25)
@@ -3016,37 +3108,7 @@ export default function App() {
     thumbnail: string;
     file?: File;
   }) {
-    if (!thumbnail) {
-      if (file?.type?.startsWith('video/')) {
-        try {
-          const videoUrl = URL.createObjectURL(file);
-          const extractedThumbnail = await extractVideoThumbnail(videoUrl);
-          if (extractedThumbnail) {
-            const thumbnailFile = returnImageFileFromUrl({
-              imageUrl: extractedThumbnail
-            });
-            return await uploadThumb({
-              file: thumbnailFile,
-              path: uuidv1()
-            });
-          }
-        } catch (error) {
-          console.error('Video thumbnail extraction failed:', error);
-        }
-      }
-      return '';
-    }
-
-    try {
-      const file = returnImageFileFromUrl({ imageUrl: thumbnail });
-      return await uploadThumb({
-        file,
-        path: uuidv1()
-      });
-    } catch (error) {
-      console.error('Thumbnail upload failed:', error);
-      return '';
-    }
+    return uploadPostThumbnail({ thumbnail, file, uploadThumb });
   }
 
   async function handleFileUpload({

@@ -46,6 +46,14 @@ export function markSocketAuthReady(userId?: number | null) {
   );
 }
 
+// Runs each time the server has put this tab back in its chat rooms. A read
+// started any earlier can miss an update sent before the rooms were joined.
+export function onSocketAuthReady(listener: () => void) {
+  window.addEventListener(TWINKLE_SOCKET_AUTH_READY_EVENT, listener);
+  return () =>
+    window.removeEventListener(TWINKLE_SOCKET_AUTH_READY_EVENT, listener);
+}
+
 export function clearSocketAuthReady() {
   socketAuthReadyState = {
     socketId: null,

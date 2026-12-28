@@ -1516,11 +1516,11 @@ const companionFaceClass = css`
   border-radius: 50%;
   display: grid;
   place-items: center;
-  box-shadow: 0 0 0 3px #fff, 0 4px 12px rgba(20, 20, 40, 0.14);
+  box-shadow: 0 4px 12px rgba(20, 20, 40, 0.14);
   background: #f1f2f7;
-  overflow: hidden;
 `;
 const companionMarkClass = css`
+  box-shadow: 0 0 0 3px #fff, 0 4px 12px rgba(20, 20, 40, 0.14);
   background: ${T.violet};
   color: #fff;
 `;

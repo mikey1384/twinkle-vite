@@ -1,4 +1,5 @@
 import React from 'react';
+import AiFrame from '~/components/Avatar/AiFrame';
 import Icon from '~/components/Icon';
 import {
   handleLumineAvatarError,
@@ -12,6 +13,7 @@ import {
 import {
   lumineAvatarImgClass,
   quotedReplyAvatarClass,
+  quotedReplyFrameClass,
   studioReplyBarBodyClass,
   studioReplyBarClass,
   studioReplyBarCloseBtnClass,
@@ -52,16 +54,18 @@ export default function StudioReplyBar({
       <div className={studioReplyBarBodyClass}>
         <div className={studioReplyBarHeaderClass}>
           {isLumine ? (
-            <span className={quotedReplyAvatarClass}>
-              <img
-                src={LUMINE_AVATAR_URL}
-                alt="Lumine"
-                loading="eager"
-                decoding="async"
-                onError={handleLumineAvatarError}
-                className={lumineAvatarImgClass}
-              />
-            </span>
+            <AiFrame ai="Lumine" className={quotedReplyFrameClass}>
+              <span className={quotedReplyAvatarClass}>
+                <img
+                  src={LUMINE_AVATAR_URL}
+                  alt="Lumine"
+                  loading="eager"
+                  decoding="async"
+                  onError={handleLumineAvatarError}
+                  className={lumineAvatarImgClass}
+                />
+              </span>
+            </AiFrame>
           ) : (
             <Icon
               icon="reply"

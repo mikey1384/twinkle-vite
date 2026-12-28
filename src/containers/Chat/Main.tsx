@@ -18,9 +18,16 @@ import LocalContext from './Context';
 import LoadingBackground from './LoadingBackground';
 import AICardModal from '~/components/Modals/AICardModal';
 import queryString from 'query-string';
+import {
+  isNewerLive,
+  noteLiveUpdate,
+  olderSuggestionCursor,
+  suggestionCardUpdates
+} from '~/components/Build/ProjectChannel/channelMessages';
 import { isMobile, isTablet, parseChannelPath } from '~/helpers';
 import {
   SOCKET_BIND_ACK_TIMEOUT_MS,
+  onSocketAuthReady,
   waitForSocketAuthReady
 } from '~/helpers/socketAuthReady';
 import { recordChatBootstrapEvent } from '~/helpers/chatBootstrapDebug';
@@ -60,6 +67,7 @@ import { enterRoutedTopic } from './topicRoute';
 import { shareInFlight } from './inFlightRequests';
 import { getChatTopicProjectionIds } from '~/helpers/chatTopicProjection';
 import { SITE_NAME } from '~/constants/siteBrand';
+import { followChatBottom } from './Body/MessagesContainer/helpers/followChatBottom';
 import { ProjectChannelChatProvider } from '~/components/Build/ProjectChannel/ChatContext';
 import type { ProjectChannelState } from '~/components/Build/ProjectChannel/types';
 import { useAgentScreenState } from '~/helpers/websiteAgentScreenState';
@@ -76,9 +84,12 @@ interface ChatSubchannel {
 }
 
 export default function Main({
+  chatOff,
   currentPathId = '',
   onFileUpload
 }: {
+  // a parent turned chats off: Word Master and AI Cards without the chat list
+  chatOff?: boolean;
   currentPathId?: number | string;
   onFileUpload: (file: File) => void;
 }) {
@@ -204,6 +215,11 @@ export default function Main({
   const omokModalShown = useChatContext((v) => v.state.omokModalShown);
   const aiCallChannelId = useChatContext((v) => v.state.aiCallChannelId);
   const channelsObj = useChatContext((v) => v.state.channelsObj);
+  const onUpdateMessageSettings = useChatContext(
+    (v) => v.actions.onUpdateMessageSettings
+  );
+  const channelsObjRef = useRef(channelsObj);
+  channelsObjRef.current = channelsObj;
   const channelPathIdHash = useChatContext((v) => v.state.channelPathIdHash);
   const lastSubchannelPaths = useChatContext(
     (v) => v.state.lastSubchannelPaths
@@ -434,29 +450,76 @@ export default function Main({
     if (!canHaveProjectChannel || !loadProjectChannelByChatId) {
       return;
     }
-    loadProjectChannelByChatId({
-      channelId: currentChannelIdForProject,
-      subchannelId: currentSubchannelIdForProject
-    })
-      .then((data: any) => {
-        if (cancelled) return;
-        if (data && data.link && data.build) {
-          setLinkedProjectChannel(data as ProjectChannelState);
-        } else {
-          setLinkedProjectChannel(null);
+    let lastTurn = 0;
+    let shownTurn = 0;
+    const live = new Map<number, number>();
+    const noteLive = (payload: any) => noteLiveUpdate(live, payload, lastTurn);
+    const load = async (reconnecting: boolean, retriesLeft = 2) => {
+      const turn = ++lastTurn;
+      const target = {
+        channelId: currentChannelIdForProject,
+        subchannelId: currentSubchannelIdForProject
+      };
+      let next: ProjectChannelState | null = null;
+      const cards: ProjectChannelState['messages'] = [];
+      try {
+        const data = await loadProjectChannelByChatId(target);
+        if (data?.link && data.build) next = data;
+        if (cancelled || turn < shownTurn) return;
+        // This replaces what the socket already showed, so an answer that was
+        // overtaken on its way is asked for again.
+        if (
+          reconnecting &&
+          retriesLeft > 0 &&
+          next?.messages.some((message) => isNewerLive(live, message.id, turn))
+        ) {
+          void load(true, retriesLeft - 1);
+          return;
         }
-      })
-      .catch(() => {
-        if (!cancelled) setLinkedProjectChannel(null);
-      });
+        shownTurn = turn;
+        setLinkedProjectChannel(next);
+        cards.push(...(next?.messages || []));
+        // Suggested changes are only in Main.
+        const beforeMessageId =
+          reconnecting && next && !target.subchannelId
+            ? olderSuggestionCursor(
+                next.messages,
+                channelsObjRef.current[target.channelId]?.messagesObj
+              )
+            : 0;
+        if (next && beforeMessageId) {
+          const older = await loadProjectChannelByChatId({
+            ...target,
+            beforeMessageId,
+            limit: 80
+          }).catch(() => null);
+          cards.push(...(older?.messages || []));
+        }
+      } catch {
+        return;
+      }
+      // An older answer that comes back late must not undo a newer one.
+      if (cancelled || turn < shownTurn) return;
+      suggestionCardUpdates(
+        target.channelId,
+        cards.filter((card) => !isNewerLive(live, card.id, turn))
+      ).forEach(onUpdateMessageSettings);
+    };
+    socket.on('project_channel_message_updated', noteLive);
+    void load(false);
+    // Replies that finished while this tab was offline sent no update here.
+    const stopListening = onSocketAuthReady(() => void load(true));
     return () => {
       cancelled = true;
+      socket.off('project_channel_message_updated', noteLive);
+      stopListening();
     };
   }, [
     canHaveProjectChannel,
     currentChannelIdForProject,
     currentSubchannelIdForProject,
-    loadProjectChannelByChatId
+    loadProjectChannelByChatId,
+    onUpdateMessageSettings
   ]);
 
   const matchingLinkedProjectChannel =
@@ -1309,7 +1372,7 @@ export default function Main({
                     onDone={handleCreateNewChannel}
                   />
                 )}
-                <LeftMenu
+                {chatOff ? null : <LeftMenu
                   aiPersona={
                     partner?.id === CIEL_TWINKLE_ID
                       ? 'ciel'
@@ -1330,7 +1393,7 @@ export default function Main({
                   subchannelObj={currentChannel.subchannelObj}
                   subchannelPath={subchannelPath}
                   onSetTopicSelectorModalShown={setTopicSelectorModalShown}
-                />
+                />}
                 {hideConversation ? (
                   <div
                     data-chat-panel="conversation"
@@ -1739,6 +1802,9 @@ export default function Main({
 
   async function handleScrollToBottom() {
     if (MessagesRef.current) {
+      // Now, not on the scroll event: a message sent with this scroll renders
+      // before that event arrives.
+      followChatBottom(MessagesRef.current);
       if (deviceIsMobile || deviceIsTablet) {
         (MessagesRef.current || {}).scrollTop = 0;
         (MessagesRef.current || {}).scrollTop = 1000;

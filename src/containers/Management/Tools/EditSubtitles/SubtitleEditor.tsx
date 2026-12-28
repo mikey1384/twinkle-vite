@@ -139,6 +139,7 @@ function SubtitleEditor({
 
       <div>
         <textarea
+          data-plain-text
           value={text}
           onChange={handleTextChange}
           style={textInputStyles}

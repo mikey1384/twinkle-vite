@@ -187,13 +187,14 @@ const composerShellClass = css`
   }
 
   /* Polished state: "✨ AI-polished · Revert" drops its status prefix to
-     "✨ Revert" first, while unpolished "✨ Polish" stays fully readable. */
+     "✨ Revert" first, while unpolished "✨ Polish" stays fully readable. Only
+     narrow composers that also hold Attach / Wand drop the word "Polish". */
   @container composer (max-width: 440px) {
     [data-polish-status] { display: none; }
   }
 
   @container composer (max-width: 320px) {
-    [data-polish-label] { display: none; }
+    &[data-has-attachment='false'] [data-input-toolbar-tools] ~ button [data-polish-label] { display: none; }
 
     [data-input-toolbar-tools] [data-wand-trigger] {
       padding: 0;
@@ -243,7 +244,7 @@ const composerShellClass = css`
     }
 
     @container composer (max-width: 32rem) {
-      [data-polish-label] { display: none; }
+      &[data-has-attachment='false'] [data-input-toolbar-tools] ~ button [data-polish-label] { display: none; }
 
       [data-input-toolbar-tools] [data-wand-trigger] {
         padding: 0;
@@ -1058,6 +1059,8 @@ function Composer({
       if (!isExpanded && target?.closest('[data-input-inline-tools]')) {
         return;
       }
+      // The emoji keyboard sits outside this box: using it must not open the box.
+      if (!isExpanded && target && !event.currentTarget.contains(target)) return;
       if (!disableReason) {
         setIsFocused(true);
       }
@@ -1133,6 +1136,7 @@ function Composer({
               <Textarea
                 data-input-composer-textarea="true"
                 disableFocusGlow
+                emojiPicker={!quickReply}
                 disabled={!!disableReason}
                 readOnly={submitting}
                 draggedFile={draggedFile}
@@ -1288,6 +1292,9 @@ function Composer({
           onHide={() => setUploadModalOpen(false)}
           onFileSelect={handleUploadButtonFileSelect}
           onFilesSelect={handleUploadButtonFilesSelect}
+          filesToShare={(files) =>
+            files.length === 1 && files[0].size <= maxSize ? files : []
+          }
           multiple
           // Let the generic device picker multi-select too; all-image
           // selections open the photo modal and mixed selections get the

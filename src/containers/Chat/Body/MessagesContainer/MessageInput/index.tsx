@@ -18,6 +18,7 @@ import { loadAskStarters } from '~/containers/App/QuickAsk/askSuggestions';
 import AiEnergyCard from '~/components/AiEnergyCard';
 import Button from '~/components/Button';
 import Icon from '~/components/Icon';
+import AskRunnerPicker from './AskRunnerPicker';
 import InputArea from './InputArea';
 import TargetMessagePreview from '../TargetMessagePreview';
 import TargetSubjectPreview from '../TargetSubjectPreview';
@@ -73,8 +74,6 @@ import {
   composerAskLumineBannerClass,
   composerAskLumineBannerTextClass,
   composerAskLumineDismissBtnClass,
-  composerAskRunnerMenuClass,
-  composerAskRunnerMenuItemClass,
   composerRowClass,
   composerRowContainerClass
 } from './composerStyles';
@@ -84,6 +83,7 @@ import {
   applyAskSendServerAck,
   beginArmedSendSubmit,
   createInitialTeamChatAskSendState,
+  isAskRunnerLocked,
   isReplyTargetLumineMessage,
   resolveTeamChatArmedRunner,
   toggleArmedState,
@@ -170,13 +170,10 @@ export default function MessageInput({
   onChessButtonClick,
   onOmokButtonClick,
   onWordleButtonClick,
-  onHeightChange,
-  onReplyTargetHeightChange,
   onMessageSubmit,
   onScrollToBottom,
   onSelectVideoButtonClick,
   onSetTransactionModalShown,
-  onSetTextAreaHeight,
   chessTarget,
   replyTarget,
   recipientId,
@@ -187,8 +184,7 @@ export default function MessageInput({
   legacyTopicObj,
   onRegisterSetText = () => null,
   onRegisterAiUsagePolicyUpdate = () => null,
-  onRegisterAiMessageSaveError = () => null,
-  onAiUsagePolicyHeightChange = () => null
+  onRegisterAiMessageSaveError = () => null
 }: {
   currentTransactionId: number;
   selectedChannelId: number;
@@ -215,12 +211,9 @@ export default function MessageInput({
   onChessButtonClick: () => any;
   onOmokButtonClick: () => any;
   onWordleButtonClick: () => any;
-  onHeightChange: (v: number) => any;
-  onReplyTargetHeightChange: (height: number) => void;
   onMessageSubmit: (v: any) => any;
   onScrollToBottom: () => any;
   onSelectVideoButtonClick: () => any;
-  onSetTextAreaHeight: (v: number) => any;
   onSetTransactionModalShown: (v: boolean) => any;
   chessTarget: any;
   replyTarget: any;
@@ -247,7 +240,6 @@ export default function MessageInput({
         }) => void)
       | null
   ) => void;
-  onAiUsagePolicyHeightChange?: (height: number) => void;
 }) {
   const AI_FEATURES_DISABLED = useViewContext(
     (v) => v.state.aiFeaturesDisabled
@@ -306,8 +298,6 @@ export default function MessageInput({
   const [askSendState, setAskSendState] = useState<TeamChatAskSendState>(() =>
     createInitialTeamChatAskSendState()
   );
-  const [askRunnerMenuOpen, setAskRunnerMenuOpen] = useState(false);
-  const askRunnerMenuRef = useRef<HTMLDivElement | null>(null);
   const [retryingAskIntent, setRetryingAskIntent] = useState(false);
   const [checkingDelivery, setCheckingDelivery] = useState(false);
   const askSendStateRef = useRef(askSendState);
@@ -323,7 +313,6 @@ export default function MessageInput({
   // Reset armed toggle & transient Ask state on actor/room/access change
   useEffect(() => {
     setAskSendState(createInitialTeamChatAskSendState());
-    setAskRunnerMenuOpen(false);
     setRetryingAskIntent(false);
     setCheckingDelivery(false);
   }, [myId, selectedChannelId, subchannelId, canAskTeamLumine]);
@@ -332,31 +321,8 @@ export default function MessageInput({
   useEffect(() => {
     if (isDirectReplyToLumine && askSendStateRef.current.armed) {
       setAskSendState((prev) => (prev.armed ? { ...prev, armed: false } : prev));
-      setAskRunnerMenuOpen(false);
     }
   }, [isDirectReplyToLumine]);
-
-  // Dismiss armed runner picker on outside tap/click or Escape
-  useEffect(() => {
-    if (!askRunnerMenuOpen) return;
-    function handleOutside(event: PointerEvent) {
-      if (
-        askRunnerMenuRef.current &&
-        !askRunnerMenuRef.current.contains(event.target as Node)
-      ) {
-        setAskRunnerMenuOpen(false);
-      }
-    }
-    function handleEsc(event: KeyboardEvent) {
-      if (event.key === 'Escape') setAskRunnerMenuOpen(false);
-    }
-    document.addEventListener('pointerdown', handleOutside);
-    document.addEventListener('keydown', handleEsc);
-    return () => {
-      document.removeEventListener('pointerdown', handleOutside);
-      document.removeEventListener('keydown', handleEsc);
-    };
-  }, [askRunnerMenuOpen]);
 
   // Consume armed toggle ONLY on confirmed server ack for matching clientNonce;
   // restore draft & keep armed switch on definite post failure!
@@ -375,7 +341,6 @@ export default function MessageInput({
           });
           return nextState;
         });
-        setAskRunnerMenuOpen(false);
       },
       onSaveFailed: ({
         clientNonce,
@@ -528,11 +493,6 @@ export default function MessageInput({
   const [aiUsagePolicyLoadFailed, setAiUsagePolicyLoadFailed] = useState(false);
   const [aiUsageResetLoading, setAiUsageResetLoading] = useState(false);
   const aiUsagePolicyRef = useRef<AiUsagePolicy | null>(null);
-  // The suggestion row sits with the AI Energy card and is measured with it,
-  // so the message list leaves room for both.
-  const agentSuggestionsRowRef = useRef<HTMLDivElement>(null);
-  const aiUsagePolicyCardRef = useRef<HTMLDivElement | null>(null);
-  const aiUsagePolicyHeightRef = useRef(0);
   const isAIChannelRef = useRef(false);
   const showEnergyRef = useRef(showEnergy);
   const isMountedRef = useRef(true);
@@ -605,14 +565,6 @@ export default function MessageInput({
   }, [textForThisChannel]);
 
   useEffect(() => {
-    const inputHeight = innerRef.current?.clientHeight;
-    if (!loading) {
-      onHeightChange(inputHeight);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [innerRef, loading]);
-
-  useEffect(() => {
     if (!deviceIsMobileOS) {
       innerRef.current?.focus();
     }
@@ -638,56 +590,6 @@ export default function MessageInput({
     applyConfirmedAiUsagePolicy(globalAiUsagePolicy);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [globalAiUsagePolicy, showEnergy]);
-
-  useEffect(() => {
-    let animationFrame: number | null = null;
-    const reportHeight = () => {
-      animationFrame = null;
-      reportAiUsagePolicyHeight();
-    };
-    const scheduleHeightReport = () => {
-      if (typeof requestAnimationFrame === 'function') {
-        if (animationFrame !== null) {
-          cancelAnimationFrame(animationFrame);
-        }
-        animationFrame = requestAnimationFrame(reportHeight);
-        return;
-      }
-      reportHeight();
-    };
-
-    scheduleHeightReport();
-
-    const policyCard = aiUsagePolicyCardRef.current;
-    let observer: ResizeObserver | null = null;
-    const suggestionsRow = agentSuggestionsRowRef.current;
-    if (
-      (policyCard || suggestionsRow) &&
-      typeof ResizeObserver !== 'undefined'
-    ) {
-      observer = new ResizeObserver(scheduleHeightReport);
-      if (policyCard) observer.observe(policyCard);
-      if (suggestionsRow) observer.observe(suggestionsRow);
-    }
-
-    return () => {
-      if (
-        animationFrame !== null &&
-        typeof cancelAnimationFrame === 'function'
-      ) {
-        cancelAnimationFrame(animationFrame);
-      }
-      observer?.disconnect();
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [
-    aiUsagePolicy,
-    aiUsagePolicyLoadFailed,
-    aiUsagePolicyLoading,
-    aiUsageResetLoading,
-    showEnergy,
-    isAIChannel
-  ]);
 
   const messageLengthError = useMemo(
     () => getChatMessageLengthError(inputText),
@@ -785,7 +687,6 @@ export default function MessageInput({
           ) {
             if (textRef.current === messageText) {
               handleSetText('');
-              onSetTextAreaHeight(0);
             }
           } else {
             const draftKey =
@@ -882,7 +783,6 @@ export default function MessageInput({
         });
         askSendStateRef.current = prepared.nextState;
         setAskSendState(prepared.nextState);
-        setAskRunnerMenuOpen(false);
         lumineAskIntentEnvelope = prepared.envelope;
       }
       try {
@@ -905,7 +805,6 @@ export default function MessageInput({
         ) {
           handleSetText('');
           clearTimeout(timerRef2.current);
-          onSetTextAreaHeight(0);
         }
         onEnterComment({
           contentType: 'chat',
@@ -992,9 +891,12 @@ export default function MessageInput({
       loading,
       onEnterComment,
       onMessageSubmit,
-      onSetTextAreaHeight,
       socketConnected,
-      inputText
+      inputText,
+      // Enter right after picking who answers must send with that pick
+      resolvedArmedRunner,
+      askLumineToggleShown,
+      isDirectReplyToLumine
     ]
   );
 
@@ -1229,7 +1131,6 @@ export default function MessageInput({
         });
         if (textRef.current.trim() === pending.text) {
           handleSetText('');
-          onSetTextAreaHeight(0);
         }
       } else {
         setAskSendState((prev) => ({
@@ -1245,6 +1146,9 @@ export default function MessageInput({
 
   return (
     <div
+      data-tall-reply={
+        (!isRespondingToSubject && !!(replyTarget || chessTarget)) || undefined
+      }
       style={{
         display: 'flex',
         flexDirection: 'column'
@@ -1264,7 +1168,6 @@ export default function MessageInput({
       ) : replyTarget ? (
         <TargetMessagePreview
           replyTarget={replyTarget}
-          onHeightChange={onReplyTargetHeightChange}
           onClose={() =>
             onSetReplyTarget({
               channelId: selectedChannelId,
@@ -1290,8 +1193,7 @@ export default function MessageInput({
       {renderAiUsagePolicy()}
       {canAskTeamLumine && (askSendState.postFailureNotice ||
         askSendState.failedDispatch ||
-        isDirectReplyToLumine ||
-        (askLumineToggleShown && askSendState.armed)) && (
+        isDirectReplyToLumine) && (
         <div
           role="status"
           data-testid="composer-ask-lumine-banner"
@@ -1307,9 +1209,7 @@ export default function MessageInput({
               ? askSendState.postFailureNotice
               : askSendState.failedDispatch
                 ? askSendState.failedDispatch.failureMessage
-                : isDirectReplyToLumine
-                  ? `A direct reply already asks Lumine in ${askLumineRoomLabel}.`
-                  : resolvedArmedRunner.statusHint}
+                : `A direct reply already asks Lumine in ${askLumineRoomLabel}.`}
           </span>
           {askSendState.postFailureNotice && askSendState.pendingSubmit ? (
             <button
@@ -1362,90 +1262,6 @@ export default function MessageInput({
               </button>
             </div>
           ) : null}
-          {!askSendState.postFailureNotice &&
-            !askSendState.failedDispatch &&
-            askLumineToggleShown &&
-            askSendState.armed &&
-            resolvedArmedRunner.canChooseRunner && (
-              <div ref={askRunnerMenuRef} style={{ position: 'relative' }}>
-                <button
-                  type="button"
-                  className={composerAskLumineActionBtnClass}
-                  aria-haspopup="menu"
-                  aria-expanded={askRunnerMenuOpen}
-                  onClick={() => setAskRunnerMenuOpen((prev) => !prev)}
-                  data-testid="composer-ask-runner-picker"
-                >
-                  <span>{resolvedArmedRunner.label}</span>
-                  <Icon icon="chevron-down" />
-                </button>
-                {askRunnerMenuOpen && (
-                  <div
-                    role="menu"
-                    className={composerAskRunnerMenuClass}
-                  >
-                    <button
-                      type="button"
-                      role="menuitem"
-                      className={composerAskRunnerMenuItemClass}
-                      data-selected={
-                        resolvedArmedRunner.runnerKind === 'builtin'
-                          ? 'true'
-                          : 'false'
-                      }
-                      onClick={() => {
-                        setAskSendState((prev) => ({
-                          ...prev,
-                          selectedRunner: {
-                            runnerKind: 'builtin',
-                            targetAgentId: null
-                          }
-                        }));
-                        setAskRunnerMenuOpen(false);
-                      }}
-                    >
-                      <span>Built-in Lumine</span>
-                      {resolvedArmedRunner.runnerKind === 'builtin' && (
-                        <Icon icon="check" />
-                      )}
-                    </button>
-                    {enabledCliAgents.map((agent) => (
-                      <button
-                        key={agent.id}
-                        type="button"
-                        role="menuitem"
-                        className={composerAskRunnerMenuItemClass}
-                        data-selected={
-                          resolvedArmedRunner.runnerKind === 'cli' &&
-                          resolvedArmedRunner.targetAgentId === agent.id
-                            ? 'true'
-                            : 'false'
-                        }
-                        onClick={() => {
-                          setAskSendState((prev) => ({
-                            ...prev,
-                            selectedRunner: {
-                              runnerKind: 'cli',
-                              targetAgentId: agent.id
-                            }
-                          }));
-                          setAskRunnerMenuOpen(false);
-                        }}
-                      >
-                        <span>
-                          {agent.agentName}
-                          {agent.isOnline ? '' : ' (Offline)'}
-                        </span>
-                        {resolvedArmedRunner.runnerKind === 'cli' &&
-                          resolvedArmedRunner.targetAgentId === agent.id && (
-                            <Icon icon="check" />
-                          )}
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </div>
-            )}
         </div>
       )}
       {attachedConceptLab && (
@@ -1509,31 +1325,29 @@ export default function MessageInput({
           </span>
         </div>
       )}
-      <div ref={agentSuggestionsRowRef}>
-        {suggestionsShown ? (
-          <div
-            style={textIsEmpty ? undefined : { visibility: 'hidden' }}
-            aria-hidden={textIsEmpty ? undefined : true}
-          >
-            <AgentSuggestions
-              ideas={
-                replyIdeas?.length
-                  ? replyIdeas
-                  : chatIsQuiet && !isCrewChannel
-                    ? starterIdeas
-                    : []
-              }
-              onPick={(idea) =>
-                handleSendMsg(
-                  isCrewChannel && latestReplyAssistant
-                    ? `@${latestReplyAssistant} ${idea}`
-                    : idea
-                )
-              }
-            />
-          </div>
-        ) : null}
-      </div>
+      {suggestionsShown ? (
+        <div
+          style={textIsEmpty ? undefined : { visibility: 'hidden' }}
+          aria-hidden={textIsEmpty ? undefined : true}
+        >
+          <AgentSuggestions
+            ideas={
+              replyIdeas?.length
+                ? replyIdeas
+                : chatIsQuiet && !isCrewChannel
+                  ? starterIdeas
+                  : []
+            }
+            onPick={(idea) =>
+              handleSendMsg(
+                isCrewChannel && latestReplyAssistant
+                  ? `@${latestReplyAssistant} ${idea}`
+                  : idea
+              )
+            }
+          />
+        </div>
+      ) : null}
       <div className={composerRowContainerClass} data-welcome-tour="chat-input">
         <div
           className={composerRowClass}
@@ -1596,7 +1410,6 @@ export default function MessageInput({
           loading={loading}
           maxRows={isNarrowViewport ? 4 : 20}
           onSendMsg={handleSendMsg}
-          onHeightChange={onHeightChange}
           onSetText={handleSetText}
           lengthError={messageLengthError}
           lengthNotice={messageLengthError || overrideLengthError}
@@ -1636,6 +1449,19 @@ export default function MessageInput({
           <RightButtons
             askLumineArmed={askLumineToggleShown && askSendState.armed}
             askLumineDisabled={isAskLumineBusy || checkingDelivery}
+            askLumineRunnerPicker={(switchState) => (
+              <AskRunnerPicker
+                {...switchState}
+                agents={enabledCliAgents}
+                armed={askSendState.armed}
+                locked={isAskRunnerLocked(askSendState, inputText)}
+                roomLabel={askLumineRoomLabel}
+                runner={resolvedArmedRunner}
+                onSelect={(selectedRunner) =>
+                  setAskSendState((prev) => ({ ...prev, selectedRunner }))
+                }
+              />
+            )}
             askLumineToggleShown={askLumineToggleShown}
             buttonColor={buttonColorKey}
             currentTransactionId={currentTransactionId}
@@ -1725,12 +1551,6 @@ export default function MessageInput({
           onEmbed={(text: string) => {
             setUploadModalShown(false);
             handleSetText(text);
-            setTimeout(() => {
-              onHeightChange(innerRef.current?.clientHeight);
-            }, 0);
-            setTimeout(() => {
-              onHeightChange(innerRef.current?.clientHeight);
-            }, 10);
           }}
           onScrollToBottom={onScrollToBottom}
           onAiUsagePolicyUpdate={applyConfirmedAiUsagePolicy}
@@ -1738,7 +1558,6 @@ export default function MessageInput({
           onTextMessageSubmit={handleUploadModalTextMessageSubmit}
           onUpload={() => {
             handleSetText('');
-            onSetTextAreaHeight(0);
             setUploadModalShown(false);
           }}
           replyTarget={replyTarget}
@@ -1839,7 +1658,7 @@ export default function MessageInput({
     if (!aiUsagePolicy) {
       if (!aiUsagePolicyLoadFailed) return null;
       return (
-        <div ref={aiUsagePolicyCardRef} className={aiUsagePolicyRetryCls}>
+        <div className={aiUsagePolicyRetryCls}>
           <div className={aiUsagePolicyRetryTextCls}>
             <b>AI Energy did not load.</b>
             {isAIChannel && <span>Try again before sending a message.</span>}
@@ -1881,7 +1700,6 @@ export default function MessageInput({
     return (
       <AiEnergyCard
         variant="inline"
-        cardRef={aiUsagePolicyCardRef}
         className={css`
           margin: 0 0 0.7rem;
           @media (max-width: ${mobileMaxWidth}) {
@@ -2074,9 +1892,6 @@ export default function MessageInput({
           targetKey: originSubchannelId,
           text: draftText
         });
-        setTimeout(() => {
-          onHeightChange(innerRef.current?.clientHeight);
-        }, 0);
       },
       onFallbackAlert: ({ title, content }) => {
         setAlertModalTitle(title);
@@ -2103,33 +1918,6 @@ export default function MessageInput({
 
   async function handleUploadModalTextMessageSubmit(params: any) {
     return onMessageSubmit(params);
-  }
-
-  function reportAiUsagePolicyHeight() {
-    const policyCard = aiUsagePolicyCardRef.current;
-    let height = 0;
-    if (showEnergy && policyCard) {
-      const { marginBottom, marginTop } = window.getComputedStyle(policyCard);
-      height = Math.ceil(
-        policyCard.getBoundingClientRect().height +
-          getPixelValue(marginTop) +
-          getPixelValue(marginBottom)
-      );
-    }
-    if (isAIChannel && agentSuggestionsRowRef.current) {
-      height += Math.ceil(
-        agentSuggestionsRowRef.current.getBoundingClientRect().height
-      );
-    }
-    if (height !== aiUsagePolicyHeightRef.current) {
-      aiUsagePolicyHeightRef.current = height;
-      onAiUsagePolicyHeightChange(height);
-    }
-  }
-
-  function getPixelValue(value: string) {
-    const parsedValue = parseFloat(value);
-    return Number.isFinite(parsedValue) ? parsedValue : 0;
   }
 
   function handleSetText(newText: string) {

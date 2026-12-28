@@ -513,6 +513,7 @@ function SubjectInput({
             }
           >
             <Input
+              emojiPicker
               autoFocus={inputModalType === 'subject'}
               aria-label={postSubjectPlaceholder}
               placeholder={postSubjectPlaceholder}
@@ -557,6 +558,7 @@ function SubjectInput({
             {descriptionFieldShown && (
               <div className={composerBodyCls}>
                 <Textarea
+                  emojiPicker
                   draggedFile={draggedFile}
                   onDrop={handleDrop}
                   disableFocusGlow

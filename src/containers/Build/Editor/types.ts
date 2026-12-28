@@ -1,3 +1,4 @@
+import type { BuildCeo } from '~/helpers/buildCeo';
 import type { BuildContributionAccess } from '~/helpers/buildProjectHelpers';
 import type {
   BuildLumineChatVisibility,
@@ -129,6 +130,11 @@ export interface Build {
   lumineChatVisibilitySetAt?: number | null;
   lumineFixReviewRequired?: boolean | number;
   rootBuildUserId?: number | null;
+  // The teammate the owner lets run the main app, if any.
+  ceo?: BuildCeo | null;
+  viewerIsCeo?: boolean;
+  // On a branch: the viewer is the CEO of the app it belongs to.
+  viewerIsRootCeo?: boolean;
   rootBuildUsername?: string | null;
   rootBuildProfilePicUrl?: string | null;
   rootBuildSourceBuildId?: number | null;
@@ -565,6 +571,8 @@ export interface BuildEditorProps {
   initialDraft?: string;
   initialNotice?: string;
   seedGreeting?: boolean;
+  // This member's role on Main changed: load the workspace afresh.
+  onMainRoleChanged: () => void;
   onUpdateBuild: (build: Build) => void;
   onUpdateChatMessages: (messages: ChatMessage[]) => void;
   onUpdateCopilotPolicy: (policy: BuildCopilotPolicy | null) => void;

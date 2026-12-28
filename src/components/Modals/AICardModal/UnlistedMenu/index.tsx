@@ -18,7 +18,7 @@ export default function UnlistedMenu({
   onSetSellModalShown,
   cardLevel,
   cardQuality,
-  craftBadge = null,
+  craftBadges = [],
   distillationYield = null,
   myId,
   myOffer,
@@ -33,7 +33,7 @@ export default function UnlistedMenu({
   cardIsBurning?: boolean;
   cardLevel: number;
   cardQuality: string;
-  craftBadge?: CardCraftBadge | null;
+  craftBadges?: CardCraftBadge[];
   distillationYield?: unknown;
   myId: number;
   myOffer: any;
@@ -86,7 +86,7 @@ export default function UnlistedMenu({
           xpNumberColor={xpNumberColor}
           cardLevel={cardLevel}
           cardQuality={cardQuality}
-          craftBadge={craftBadge}
+          craftBadges={craftBadges}
           distillationYield={distillationYield}
           onSetSellModalShown={onSetSellModalShown}
           onBurnConfirm={handleBurn}

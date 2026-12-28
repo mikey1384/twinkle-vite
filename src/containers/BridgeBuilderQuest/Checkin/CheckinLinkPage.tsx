@@ -222,6 +222,8 @@ function Outcome({
           userId={outcome.partner.userId}
           profilePicUrl={outcome.partner.profilePicUrl || ''}
           size="9rem"
+          simpleFrame
+          style={{ margin: '1.6rem 0 0.6rem' }}
         />
         <h1 className={titleClass}>
           Checked in with {outcome.partner.username}!

@@ -3,7 +3,7 @@ import { useAppContext } from '~/contexts';
 import { trackEvent } from '~/helpers/analytics';
 import AppCover from '~/containers/ParentDashboard/AppCover';
 import type { PortfolioApp } from '~/containers/ParentDashboard/types';
-import type { PassLang, PassTierKey } from './copy';
+import { PASS_COPY, type PassLang, type PassTierKey } from './copy';
 
 interface Snapshot {
   portfolio: PortfolioApp[];
@@ -12,12 +12,14 @@ interface Snapshot {
 
 export default function CreatorHandoff({
   enrolled,
+  branchWaiting,
   returning,
   audience,
   lang,
   priceTier
 }: {
   enrolled: boolean;
+  branchWaiting: boolean;
   returning: boolean;
   audience: 'public' | 'beta';
   lang: PassLang;
@@ -75,9 +77,14 @@ export default function CreatorHandoff({
           )}
           <p>Parent Home shows your published apps, activity and progress. Your Zero and Ciel chats, DMs, diaries and drafts stay private.</p>
         </div>
-        <form className="lp-form-grid" onSubmit={handleSubmit}>
+        {branchWaiting && !returning ? (
+          <div className="lp-banner" role="status">
+            <strong>{PASS_COPY.en.branchWaitingTitle}</strong>
+            <div>{PASS_COPY.en.branchWaitingBody}</div>
+          </div>
+        ) : <form className="lp-form-grid" onSubmit={handleSubmit}>
           <strong>
-            {enrolled ? 'Free with Twinkle Academy' : returning ? 'Send a membership link' : 'Ask a parent to sponsor Lumine Pass'}
+            {enrolled ? 'Free with Twinkle Academy' : returning ? 'Send a membership link' : 'Ask a parent to join the Twinkle Family Membership'}
           </strong>
           <p>
             {enrolled
@@ -103,7 +110,7 @@ export default function CreatorHandoff({
           <p>Email language · {lang === 'ko' ? 'Korean' : 'English'}</p>
           {message ? <div className="lp-banner" role="status">{message}</div> : null}
           {error ? <div className="lp-banner lp-banner-error" role="alert">{error}</div> : null}
-        </form>
+        </form>}
       </div>
     </section>
   );

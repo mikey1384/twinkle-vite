@@ -352,6 +352,7 @@ function ContentInput({ onModalHide }: { onModalHide: () => void }) {
               <ErrorBoundary componentPath="Home/Stories/InputPanel/ContentInput/TitleField">
                 <span className={fieldLabelCls}>Title</span>
                 <Input
+                  emojiPicker
                   value={title}
                   onChange={handleSetTitle}
                   placeholder={`${enterTitleHereLabel}...`}
@@ -374,6 +375,7 @@ function ContentInput({ onModalHide }: { onModalHide: () => void }) {
             {descriptionFieldShown && (
               <ErrorBoundary componentPath="Home/Stories/InputPanel/ContentInput/Textarea">
                 <Textarea
+                  emojiPicker
                   value={description}
                   minRows={4}
                   placeholder={enterDescriptionOptionalLabel}

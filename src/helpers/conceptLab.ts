@@ -422,6 +422,18 @@ export function buildSandboxedConceptLabSrcDoc({
     configurable: false
   });
 
+  // Tells the host once that someone really used the page.
+  function reportTouch(event) {
+    if (!event.isTrusted) return;
+    window.removeEventListener('pointerdown', reportTouch, true);
+    window.removeEventListener('keydown', reportTouch, true);
+    try {
+      nativePostMessage({ source: 'twinkle_concept_lab', token: OUT_TOKEN, type: 'lab_touched' }, '*');
+    } catch (e) {}
+  }
+  window.addEventListener('pointerdown', reportTouch, true);
+  window.addEventListener('keydown', reportTouch, true);
+
   window.addEventListener('message', function(event) {
     if (event.source !== window.parent) return;
     var data = event && event.data;

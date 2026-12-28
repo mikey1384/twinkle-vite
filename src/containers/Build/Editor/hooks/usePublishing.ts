@@ -15,6 +15,7 @@ interface UseBuildEditorPublishingOptions {
   applyBuildUpdate: (build: Build) => void;
   build: Build;
   canEditCurrentBuildMetadata: boolean;
+  managesRewards: boolean;
   ensureBuildThumbnailBeforePublish: () => Promise<Build>;
   getLatestBuild: () => Build;
   ensureProjectFilesPersistedBeforePublish: () => Promise<boolean>;
@@ -28,6 +29,7 @@ export default function usePublishing({
   applyBuildUpdate,
   build,
   canEditCurrentBuildMetadata,
+  managesRewards,
   ensureBuildThumbnailBeforePublish,
   getLatestBuild,
   ensureProjectFilesPersistedBeforePublish,
@@ -42,11 +44,13 @@ export default function usePublishing({
     enabled:
       canEditCurrentBuildMetadata &&
       (!build.contributionStatus || build.contributionStatus === 'none'),
+    managesRewards,
     isPublic: Boolean(build.isPublic),
     hasUnpublishedChanges: build.releaseStatus?.hasUnpublishedChanges,
     hasUnsavedChanges,
     busy: unpublishing,
-    changeKey: `${build.currentArtifactVersionId}:${build.projectFilesHash}:${build.isPublic}`,
+    // The CEO is part of it: ending the role closes the review they sent.
+    changeKey: `${build.currentArtifactVersionId}:${build.projectFilesHash}:${build.isPublic}:${build.ceo?.userId || 0}`,
     save: async () => {
       if (unpublishing) return false;
       if (!(await ensureProjectFilesPersistedBeforePublish())) return false;

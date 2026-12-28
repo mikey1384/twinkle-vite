@@ -1,7 +1,10 @@
-import React from 'react';
-import TabIcon from './TabIcon';
+import React, { useMemo } from 'react';
+import Icon from '~/components/Icon';
 import { Color, desktopMinWidth, mobileMaxWidth } from '~/constants/css';
 import { css } from '@emotion/css';
+import { useRoleColor } from '~/theme/hooks/useRoleColor';
+import { useKeyContext } from '~/contexts';
+import { DEFAULT_PROFILE_THEME } from '~/constants/defaultValues';
 
 export default function MobileSideMenuNav({
   alert,
@@ -10,6 +13,21 @@ export default function MobileSideMenuNav({
   alert: boolean;
   onClick: () => void;
 }) {
+  const viewerTheme =
+    useKeyContext((v) => v.myState.profileTheme) || DEFAULT_PROFILE_THEME;
+  const alertRole = useRoleColor('alert', {
+    fallback: 'gold',
+    themeName: viewerTheme
+  });
+  const alertHue = useMemo(
+    () => alertRole.getColor() || Color.gold(),
+    [alertRole]
+  );
+  const highlightColor = useMemo(
+    () => (alert ? alertHue : Color.darkGray()),
+    [alert, alertHue]
+  );
+
   return (
     <div
       onClick={onClick}
@@ -31,18 +49,18 @@ export default function MobileSideMenuNav({
           line-height: 1;
         }
         > nav.active {
-          color: ${Color.darkGray()}!important;
+          color: ${highlightColor}!important;
           > svg {
-            color: ${Color.darkGray()}!important;
+            color: ${highlightColor}!important;
           }
         }
         @media (min-width: ${desktopMinWidth}) {
           &:hover {
             > nav {
               > svg {
-                color: ${Color.darkGray()};
+                color: ${highlightColor};
               }
-              color: ${Color.darkGray()};
+              color: ${highlightColor};
             }
           }
         }
@@ -59,7 +77,7 @@ export default function MobileSideMenuNav({
           }
           > nav.active {
             > svg {
-              color: ${Color.darkGray()};
+              color: ${highlightColor};
             }
           }
         }
@@ -68,10 +86,11 @@ export default function MobileSideMenuNav({
       <nav
         style={{
           display: 'flex',
-          alignItems: 'center'
+          alignItems: 'center',
+          ...(alert ? { color: alertHue } : {})
         }}
       >
-        <TabIcon icon="bars" dot={!!alert} />
+        <Icon icon="bars" />
       </nav>
     </div>
   );

@@ -241,7 +241,7 @@ export default function AICards({
   }
 
   function handleOpenTrade() {
-    navigate(`/chat/${TRADE_CHAT_TYPE}?category=ai_cards`);
+    navigate(`/chat/${TRADE_CHAT_TYPE}`);
   }
 
   async function loadAiUsagePolicy({

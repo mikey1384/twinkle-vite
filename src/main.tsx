@@ -24,6 +24,7 @@ import { startMemberTrace } from './helpers/memberTrace';
 import { installNavigationPopGuard } from './helpers/navigationPopGuard';
 import { markAppScrollOwnershipTaken } from './helpers/scrollAnchorRestorationCoordinator';
 import installDomMutationGuard from './helpers/installDomMutationGuard';
+import { installEmojiFields } from './helpers/emojiField';
 import { installHostTrustedInputWatcher } from './helpers/hostTrustedInput';
 import { startPageDeathTracker } from './helpers/pageDeathTracker';
 import { registerChatPushServiceWorkerIfEnabled } from './helpers/desktopNotifications';
@@ -204,6 +205,9 @@ import { faSpellCheck } from '@fortawesome/pro-solid-svg-icons/faSpellCheck';
 import { faSpinner } from '@fortawesome/pro-solid-svg-icons/faSpinner';
 import { faStar } from '@fortawesome/pro-solid-svg-icons/faStar';
 import { faStarHalfAlt } from '@fortawesome/pro-solid-svg-icons/faStarHalfAlt';
+import { faDeleteLeft as farDeleteLeft } from '@fortawesome/pro-regular-svg-icons/faDeleteLeft';
+import { faKeyboard as farKeyboard } from '@fortawesome/pro-regular-svg-icons/faKeyboard';
+import { faSmile as farSmile } from '@fortawesome/pro-regular-svg-icons/faSmile';
 import { faStar as farStar } from '@fortawesome/pro-regular-svg-icons/faStar';
 import { faStarHalfAlt as farStarHalfAlt } from '@fortawesome/pro-regular-svg-icons/faStarHalfAlt';
 import { faStop } from '@fortawesome/pro-solid-svg-icons/faStop';
@@ -472,6 +476,9 @@ library.add(
   faStar,
   faStarHalfAlt,
   faStop,
+  farDeleteLeft,
+  farKeyboard,
+  farSmile,
   farStar,
   farStarHalfAlt,
   faSurprise,
@@ -606,6 +613,7 @@ library.add(
   }
   installHoverGuard();
   installDomMutationGuard();
+  installEmojiFields();
   installHostTrustedInputWatcher();
   startPageDeathTracker();
   registerChatPushServiceWorkerIfEnabled();

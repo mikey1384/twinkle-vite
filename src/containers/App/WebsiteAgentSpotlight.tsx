@@ -19,6 +19,7 @@ import {
   readWebsiteAgentPage
 } from '~/helpers/websiteAgentPage';
 import AssistantFace from '~/components/AssistantFace';
+import GuideSpotlightRing from '~/components/GuideSpotlightRing';
 import {
   ASSISTANT_DOCK_NARROW_MAX_WIDTH,
   getAssistantDockLayoutRevision,
@@ -717,11 +718,6 @@ function spotlightElement({
   });
 }
 
-const pulse = keyframes`
-  0% { box-shadow: 0 0 0 0 rgba(65, 140, 235, 0.55); }
-  70% { box-shadow: 0 0 0 14px rgba(65, 140, 235, 0); }
-  100% { box-shadow: 0 0 0 0 rgba(65, 140, 235, 0); }
-`;
 const appear = keyframes`
   from { opacity: 0; transform: translateY(6px) scale(0.98); }
   to { opacity: 1; transform: none; }
@@ -1593,33 +1589,18 @@ function SpotlightLayer() {
   return createPortal(
     <div {...{ [WEBSITE_AGENT_UI_ATTRIBUTE]: '' }}>
       {rect ? (
-        <div
+        <GuideSpotlightRing
           data-twinkle-spotlight-ring={spotlight.guideTarget || 'agent'}
-          style={{
+          box={{
             top: rect.top - pad,
             left: rect.left - pad,
             width: rect.width + pad * 2,
-            height: rect.height + pad * 2,
-            opacity: spotlight.tourMoving ? 0.35 : 1
+            height: rect.height + pad * 2
           }}
+          guide={spotlight.assistant === 'Ciel' ? 'ciel' : 'zero'}
+          moving={spotlight.tourMoving}
           className={css`
-            position: fixed;
-            z-index: ${spotlight.guideTarget
-              ? GUIDE_RING_Z_INDEX
-              : AGENT_RING_Z_INDEX};
-            pointer-events: none;
-            border-radius: ${borderRadius};
-            border: ${spotlight.guideTarget ? '3px' : '2px'} solid ${accent};
-            outline: ${spotlight.guideTarget
-              ? '9999px solid rgba(15, 23, 42, 0.22)'
-              : '9999px solid rgba(15, 23, 42, 0.38)'};
-            animation: ${pulse} 1.8s ease-out infinite;
-            transition:
-              top 0.25s ease,
-              left 0.25s ease,
-              width 0.25s ease,
-              height 0.25s ease,
-              opacity 0.2s ease;
+            z-index: ${RING_Z_INDEX};
           `}
         />
       ) : null}
@@ -1634,9 +1615,7 @@ function SpotlightLayer() {
         }
         className={css`
           position: fixed;
-          z-index: ${spotlight.guideTarget
-            ? GUIDE_CARD_Z_INDEX
-            : AGENT_CARD_Z_INDEX};
+          z-index: ${CARD_Z_INDEX};
           width: min(${CARD_WIDTH}px, calc(100vw - ${GUTTER * 2}px));
           padding: 1.1rem 1.2rem;
           border-radius: ${borderRadius};
@@ -1744,10 +1723,8 @@ function SpotlightLayer() {
 // Z_INDEX.modalMax) yet cleanly below the floating Zero/Ciel dock, so the dock
 // stays undimmed and tappable beside both guided tours and highlight
 // walkthroughs. The ring never takes clicks; only the caption card does.
-const GUIDE_RING_Z_INDEX = 2147482990;
-const GUIDE_CARD_Z_INDEX = 2147482991;
-const AGENT_RING_Z_INDEX = 2147482990;
-const AGENT_CARD_Z_INDEX = 2147482991;
+const RING_Z_INDEX = 2147482990;
+const CARD_Z_INDEX = 2147482991;
 
 // "Step 2 of 4" with progress dots, and a quiet close button.
 function TourCardHeader({

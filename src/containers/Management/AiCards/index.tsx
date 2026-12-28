@@ -284,6 +284,9 @@ const containerClass = css`
   width: 100%;
   font-size: 1.1rem;
   padding-bottom: 5rem;
+  @media (max-width: ${mobileMaxWidth}) {
+    padding: 0 1.4rem 5rem;
+  }
 `;
 
 const headerClass = css`

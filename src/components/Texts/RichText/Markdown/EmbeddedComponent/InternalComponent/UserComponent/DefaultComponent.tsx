@@ -134,6 +134,9 @@ export default function DefaultComponent({
         <div
           className={`profile-attachment__avatar ${css`
             width: 30%;
+            /* Room for the XP frame, which reaches past the picture. Kept for
+               everyone: the frame arrives after the page, and nothing may move. */
+            margin: 8% 0 4% 2%;
           `}`}
         >
           <ProfilePic
@@ -143,13 +146,14 @@ export default function DefaultComponent({
             online={chatStatus[profile.id]?.isOnline}
             statusShown
             statusSize={isChat ? 'dot' : undefined}
+            simpleFrame
             large
           />
         </div>
         <div
           className={`profile-attachment__details ${css`
             margin-left: 3rem;
-            width: CALC(75% - 3rem);
+            width: CALC(73% - 3rem);
           `}`}
         >
           <UserDetails
@@ -184,7 +188,7 @@ const chatProfileClass = css`
       align-items: center;
       gap: 12px;
     }
-    .profile-attachment__avatar { width: 64px; flex-shrink: 0; }
+    .profile-attachment__avatar { width: 64px; margin: 6px 0 0; flex-shrink: 0; }
     .profile-attachment__details { min-width: 0; width: 100%; margin-left: 0; }
     &:focus-visible { outline: 2px solid #334155; outline-offset: 3px; }
     @media (max-width: 1512px) { @container chatProfileAttachment (min-width: 360px) {

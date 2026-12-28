@@ -59,6 +59,7 @@ function loadSpotlightModule(dockState: any, extraDeps: Record<string, any> = {}
       readWebsiteAgentPage: () => ({})
     },
     '~/components/AssistantFace': () => null,
+    '~/components/GuideSpotlightRing': () => null,
     './AssistantDock/dockState': dockState,
     '~/helpers/scrollAnchorRestorationCoordinator': {
       releaseScrollAnchorTopPin: noop

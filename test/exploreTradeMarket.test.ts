@@ -15,7 +15,8 @@ import { validateEvent } from '../src/helpers/analyticsEvents';
 import { getBasePageTitle } from '../src/helpers/pageTitles';
 import {
   buildTradeSearchParams,
-  parseTradeSearchParams
+  parseTradeSearchParams,
+  tradeTargetPath
 } from '../src/containers/Explore/Trade/queryParams';
 import { topBidFromOthers } from '../src/components/Satchel/auctionHouseMarket';
 import { shouldSyncExternalTradeProps } from '../src/components/Satchel/tradeRouteSync';
@@ -49,10 +50,16 @@ test('Explore Trade tab is placed right beside AI Cards and resolves /trade clea
 });
 
 test('Trade query params parse and serialize deep-links cleanly', () => {
+  // A bare /trade is the feed; naming a category or item is the Auction House.
   assert.deepEqual(parseTradeSearchParams(''), {
-    tab: 'auction',
+    tab: 'feed',
     category: 'materials'
   });
+  assert.equal(parseTradeSearchParams('?category=materials').tab, 'auction');
+  assert.equal(
+    buildTradeSearchParams({ tab: 'feed', category: 'ai_cards' }).toString(),
+    ''
+  );
   assert.deepEqual(parseTradeSearchParams('?category=project_shares'), {
     tab: 'auction',
     category: 'project_shares'
@@ -72,7 +79,7 @@ test('Trade query params parse and serialize deep-links cleanly', () => {
 
   assert.equal(
     buildTradeSearchParams({ tab: 'auction', category: 'materials' }).toString(),
-    ''
+    'tab=auction'
   );
   assert.equal(
     buildTradeSearchParams({
@@ -508,5 +515,28 @@ test('discoverSnapshot loads tradeMarketSummary alongside newspaper, rejects mal
       tab: 'trade',
       entry_surface: 'market_report'
     }
+  );
+});
+
+test('a sale on Discover opens the thing that was sold', () => {
+  const item = tradeTargetPath({ category: 'materials', targetId: 'ink_dust' });
+  assert.equal(parseTradeSearchParams(item.split('?')[1]).item, 'ink_dust');
+  assert.equal(
+    tradeTargetPath({ category: 'ai_cards', targetId: 42 }),
+    '/ai-cards/?cardId=42'
+  );
+  const shares = tradeTargetPath({ category: 'project_shares', targetId: 9 });
+  assert.deepEqual(parseTradeSearchParams(shares.split('?')[1]), {
+    tab: 'auction',
+    category: 'project_shares',
+    project: 9
+  });
+  assert.equal(
+    tradeTargetPath({ category: 'ai_cards' }),
+    '/trade?category=ai_cards'
+  );
+  assert.equal(
+    parseTradeSearchParams('category=project_shares&project=x').project,
+    undefined
   );
 });

@@ -90,6 +90,7 @@ export default function Message({
         <div>
           <div className={MessageStyle.messageWrapper}>
             <RichText
+              contentType="chat"
               className={chatTextClass}
               lineHeight={CHAT_TEXT_LINE_HEIGHT}
               style={{

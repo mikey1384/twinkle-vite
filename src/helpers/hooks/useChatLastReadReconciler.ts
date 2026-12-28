@@ -93,6 +93,22 @@ export default function useChatLastReadReconciler() {
     });
   }
 
+  // Clears only Lumine's finished reply, so teammates' unread messages in the
+  // same chat stay unread.
+  function reconcileSeenLumineReply(channelId: number) {
+    return reconcileLastRead({
+      request: () =>
+        updateChatLastRead({
+          channelId,
+          lastReadMessageId: 0,
+          lumineReplyOnly: true,
+          readSource: 'visible_channel_reconciler'
+        }),
+      channelId,
+      subchannelId: 0
+    });
+  }
+
   function reconcileSubchannelLastRead({
     channelId,
     subchannelId
@@ -158,7 +174,7 @@ export default function useChatLastReadReconciler() {
     subchannelId: number;
   }) {
     const requestUserId = Number(userIdRef.current || 0);
-    if (requestUserId <= 0 || !(channelId > 0)) return;
+    if (requestUserId <= 0 || !(channelId > 0)) return false;
     // The write changes the canonical read watermark. Invalidate snapshots
     // that were already in flight before starting it, then use the advanced
     // revision to validate this write's own canonical response.
@@ -166,6 +182,8 @@ export default function useChatLastReadReconciler() {
     const expectedActivityRevision = getChatUnreadActivityRevision();
     try {
       const unreadState = await request();
+      // A failed write can still resolve with a fresh, unread snapshot.
+      const nothingUnread = !Number(unreadState?.channel?.numUnreads || 0);
       const activityRaced =
         getChatUnreadActivityRevision() !== expectedActivityRevision;
       // Invalidate global unread reads that began after this mutation started
@@ -178,9 +196,10 @@ export default function useChatLastReadReconciler() {
         // older snapshot would silently erase that activity's unread state, so
         // re-read the writer instead.
         await applyFreshUnreadState({ requestUserId, channelId, subchannelId });
-        return;
+        return nothingUnread;
       }
       applyUnreadState({ requestUserId, channelId, unreadState });
+      return nothingUnread;
     } catch (error) {
       // The transport outcome is unknown, so invalidate global reads that may
       // have started while the write was in flight before re-reading either
@@ -196,6 +215,7 @@ export default function useChatLastReadReconciler() {
         // source of truth.
         console.error('Failed to re-read chat unread state:', readError);
       }
+      return false;
     }
   }
 
@@ -265,6 +285,7 @@ export default function useChatLastReadReconciler() {
 
   return {
     reconcileChannelLastRead,
+    reconcileSeenLumineReply,
     reconcileSubchannelLastRead,
     reconcileChannelUnreadActivity
   };

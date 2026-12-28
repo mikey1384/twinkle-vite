@@ -1458,6 +1458,7 @@ export default function CodeWorkspacePane({
                 </div>
               )}
               <textarea
+                data-plain-text
                 value={activeFile.content}
                 onChange={(e) => onActiveFileContentChange(e.target.value)}
                 readOnly={

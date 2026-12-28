@@ -445,6 +445,7 @@ export default function DeletedPost({
                 fileSize={fileSize}
                 thumbUrl={thumbUrl}
                 videoHeight="100%"
+                videoMaxHeight="15rem"
                 style={{
                   marginTop: '5rem',
                   display: 'flex',

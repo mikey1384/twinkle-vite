@@ -80,7 +80,8 @@ export default function SpellLayout({
           className={css`
             width: 60px;
             height: 60px;
-            margin-bottom: 0.4rem;
+            /* Room for the XP frame's top and bottom. */
+            margin: 0.5rem 0 0.9rem;
 
             @media (max-width: ${mobileMaxWidth}) {
               width: 50px;

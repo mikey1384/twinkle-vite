@@ -49,6 +49,7 @@ import { css } from '@emotion/css';
 import { SITE_NAME } from '~/constants/siteBrand';
 import useLinkPreviewBlocked from '~/components/PostedLinkGuard/useLinkPreviewBlocked';
 import { LumineAppHostResolver } from '~/components/Texts/RichText/Markdown/EmbeddedComponent/LumineAppHostEmbed';
+import { noRingAroundFrame } from '~/components/Avatar/AvatarFrame';
 
 interface CompactCommentEmbedPreviewProps {
   className?: string;
@@ -1172,7 +1173,6 @@ const compactCommentEmbedPreviewClass = css`
     grid-column: 1;
     width: 6rem;
     height: 6rem;
-    overflow: hidden;
     border: 2px solid #fff;
     border-radius: 999px;
     box-shadow: 0 0 0 1px
@@ -1181,6 +1181,7 @@ const compactCommentEmbedPreviewClass = css`
         var(--home-feed-target-accent, ${Color.logoBlue()}) 48%,
         #ffffff
       );
+    ${noRingAroundFrame}
   }
   &.compact-comment-embed--target-root.compact-comment-embed--has-media
     > .compact-comment-embed__avatar,
@@ -1877,7 +1878,7 @@ const compactCommentEmbedPreviewClass = css`
     align-items: center;
     align-content: center;
     gap: 0.6rem 0.7rem;
-    padding: 0.6rem;
+    padding: 1.1rem 0.6rem 0.6rem;
   }
   .home-feed-card__body
     &.compact-comment-embed--has-media:not(
@@ -1944,14 +1945,14 @@ const compactCommentEmbedPreviewClass = css`
     gap: 0.6rem;
     height: 100%;
     min-height: 0;
-    padding: 1rem 0.9rem;
+    padding: 1.6rem 0.9rem 1rem;
     border: 0;
     border-radius: inherit;
   }
   &.compact-comment-embed--column.compact-comment-embed--has-media,
   &.compact-comment-embed--column.compact-comment-embed--media-only {
     grid-template-columns: minmax(0, 1fr);
-    padding: 1rem 0.9rem;
+    padding: 1.6rem 0.9rem 1rem;
   }
   &.compact-comment-embed--column > .compact-comment-embed__avatar {
     grid-column: 1;
@@ -1962,7 +1963,7 @@ const compactCommentEmbedPreviewClass = css`
   }
   &.compact-comment-embed--column.compact-comment-embed--with-reference {
     gap: 0.4rem;
-    padding-block: 0.8rem;
+    padding-block: 1.3rem 0.8rem;
   }
   &.compact-comment-embed--column.compact-comment-embed--with-reference
     > .compact-comment-embed__copy {

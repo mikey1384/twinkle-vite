@@ -7,6 +7,7 @@ import {
   convertVideoForUpload,
   needsVideoUploadConversion
 } from '~/helpers/videoUploadConversion';
+import { confirmUnplayableVideo } from '~/helpers/unplayableVideo';
 import UploadModalContent from './Content';
 
 const useThisImageButtonStyle = {
@@ -24,6 +25,9 @@ interface UploadModalProps {
   onHide: () => void;
   onFileSelect: (file: File) => void;
   onFilesSelect?: (files: File[]) => void;
+  // Which picked files people will be able to download, where that is what this
+  // picker is for. A video no browser plays is asked about first.
+  filesToShare?: (files: File[]) => File[];
   accept?: string;
   multiple?: boolean;
   allowMultipleGenericFileSelection?: boolean;
@@ -35,6 +39,7 @@ export default function UploadModal({
   onHide,
   onFileSelect,
   onFilesSelect,
+  filesToShare,
   accept,
   multiple = false,
   allowMultipleGenericFileSelection = false,
@@ -210,6 +215,9 @@ export default function UploadModal({
   }
 
   function handleChangeOption(option: 'select' | 'upload' | 'generate') {
+    // Leaving a step also drops the file that was being looked at.
+    conversionSessionRef.current?.controller?.abort();
+    conversionSessionRef.current = null;
     resetUseImageState();
     setSelectedOption(option);
   }
@@ -245,14 +253,22 @@ export default function UploadModal({
     handleClose();
   }
 
-  // Resolves to null when the modal was closed while converting.
+  // Resolves to null when the modal was closed while converting, or the member
+  // would rather save the video as MP4 first; this modal then stays open.
   async function prepareFilesForUpload(files: File[]) {
     const previous = conversionSessionRef.current;
     conversionSessionRef.current = null;
     previous?.controller?.abort();
-    if (!files.some(needsVideoUploadConversion)) return files;
-    const session: { controller: AbortController | null } = { controller: null };
+    const asking = new AbortController();
+    const session = { controller: asking };
     conversionSessionRef.current = session;
+    for (const file of filesToShare?.(files) || []) {
+      const answer = confirmUnplayableVideo(file, asking.signal, {
+        isAttachment: true
+      });
+      if (answer !== true && !(await answer)) return null;
+    }
+    if (!files.some(needsVideoUploadConversion)) return files;
     const prepared: File[] = [];
     try {
       for (const file of files) {

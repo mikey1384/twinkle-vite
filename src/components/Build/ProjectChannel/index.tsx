@@ -1,9 +1,12 @@
+import AiFrame from '~/components/Avatar/AiFrame';
 import { mergeReply, queueMessages, resolveAskQueue } from './askQueue';
 import { useAgentPresence } from './useAgentPresence';
 import {
   buildAskLumineRequest,
   normalizeChannelMessage,
-  type NativeChatEvent
+  type NativeChatEvent,
+  isNewerLive,
+  noteLiveUpdate
 } from './channelMessages';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -13,8 +16,18 @@ import {
   LUMINE_AVATAR_URL
 } from '~/components/ZeroPic/lumineAvatar';
 import { socket } from '~/constants/sockets/api';
-import { useAppContext, useChatContext, useKeyContext } from '~/contexts';
+import { onSocketAuthReady } from '~/helpers/socketAuthReady';
+import {
+  useAppContext,
+  useChatContext,
+  useKeyContext,
+  useViewContext
+} from '~/contexts';
+import { trackTeamChatPanel } from '~/helpers/watchedTeamChats';
+import useChatLastReadReconciler from '~/helpers/hooks/useChatLastReadReconciler';
+import ChoiceMenu from '../ChoiceMenu';
 import CliGuideModal from './CliGuideModal';
+import { finishedLumineRepliesKey } from './lumineReplyHelpers';
 import ProjectMessageRow from './ProjectMessageRow';
 import ProjectMessageList from './ProjectMessageList';
 import ProjectStrip from './ProjectStrip';
@@ -36,7 +49,6 @@ import {
   activationRequestNoteInputClass,
   activationRequestWrapClass,
   activationSecondaryBtnClass,
-  activationSelectClass,
   activationSubLabelClass,
   activationTitleClass,
   composerInputClass,
@@ -192,6 +204,8 @@ export default function ProjectChannel({
   );
   const [sending, setSending] = useState(false);
   const composerInputRef = useRef<HTMLInputElement | null>(null);
+  const panelRef = useRef<HTMLDivElement | null>(null);
+  const [panelShown, setPanelShown] = useState(false);
   const [dutySaving, setDutySaving] = useState(false);
   const [cliDutyBusy, setCliDutyBusy] = useState(false);
   const [actionBusyId, setActionBusyId] = useState('');
@@ -205,11 +219,26 @@ export default function ProjectChannel({
   }>({ open: false, agentLabel: null });
   const studioBridgeRef = useRef(studioBridge);
   studioBridgeRef.current = studioBridge;
+  const askingRef = useRef(new Set<number>());
+  const refreshRef = useRef({
+    target: '',
+    last: 0,
+    shown: 0,
+    live: new Map<number, number>()
+  });
 
-  const refreshState = useCallback(async () => {
+  const refreshState = useCallback(async (quiet = false) => {
     if (!buildId && !channelId) return;
-    setLoading(true);
-    setError('');
+    const refresh = refreshRef.current;
+    const target = [surface, buildId, channelId].join();
+    const turn = ++refresh.last;
+    refresh.target = target;
+    // Late answers must not undo a newer one or land on another project.
+    const isLate = () => refresh.target !== target || turn < refresh.shown;
+    if (!quiet) {
+      setLoading(true);
+      setError('');
+    }
     try {
       const data =
         surface === 'chat' && channelId
@@ -217,29 +246,51 @@ export default function ProjectChannel({
           : buildId
             ? await loadProjectChannel({ buildId })
             : null;
+      if (isLate()) return;
+      refresh.shown = turn;
       if (data && data.build) {
-        setState(data);
+        setState((prev) => {
+          if (!prev || prev.link?.channelId !== data.link?.channelId) return data;
+          const known = new Map(queueMessages(prev).map((row) => [row.id, row]));
+          const keepNewer = (row: ProjectChannelMessage) =>
+            (isNewerLive(refresh.live, row.id, turn) && known.get(row.id)) || row;
+          return {
+            ...data,
+            messages: data.messages.map(keepNewer),
+            ...(data.activeReplies
+              ? { activeReplies: data.activeReplies.map(keepNewer) }
+              : {})
+          };
+        });
         if (
           !data.link &&
           Array.isArray(data.eligibleGroups) &&
           data.eligibleGroups.length > 0
         ) {
-          setSelectedGroupId(data.eligibleGroups[0].channelId);
+          setSelectedGroupId(keepChosenGroup(data.eligibleGroups));
         }
       } else {
         setState(null);
       }
     } catch (err: any) {
+      if (quiet || isLate()) return;
       setError(
         err?.response?.data?.error ||
           err?.message ||
           'Failed to load Project Channel'
       );
     } finally {
-      setLoading(false);
+      if (!quiet && refresh.target === target) setLoading(false);
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps -- stable context helpers
   }, [buildId, channelId, surface]);
+
+  // Replies that finished while this tab was offline sent no update here.
+  const isLinked = Boolean(state?.link);
+  useEffect(() => {
+    if (!isLinked) return;
+    return onSocketAuthReady(() => void refreshState(true));
+  }, [refreshState, isLinked]);
 
   const activeBuildIdForReset = state?.build?.id || buildId || 0;
   const activeChannelIdForReset = state?.link?.channelId || channelId || 0;
@@ -247,6 +298,75 @@ export default function ProjectChannel({
     setReplyTarget(null);
     setRequestNote('');
   }, [activeBuildIdForReset, activeChannelIdForReset]);
+
+  const linkedChannelId = Number(state?.link?.channelId || 0);
+  useEffect(() => {
+    if (surface !== 'studio' || loading || !linkedChannelId) return;
+    const panel = panelRef.current;
+    if (!panel) return;
+    let untrack: (() => void) | null = null;
+    const observer = new IntersectionObserver((entries) => {
+      const shown = entries[entries.length - 1].isIntersecting;
+      untrack?.();
+      untrack = shown ? trackTeamChatPanel(linkedChannelId, panel) : null;
+      setPanelShown(shown);
+    });
+    observer.observe(panel);
+    return () => {
+      untrack?.();
+      observer.disconnect();
+      setPanelShown(false);
+    };
+  }, [linkedChannelId, loading, surface]);
+
+  // A reply that finished while the owner was away is read once they see it in
+  // this panel. The chat's own unread state can't say so alone: the chat may not
+  // be loaded, or a teammate's message may keep it unread.
+  const pageVisible = useViewContext((v) => v.state.pageVisible);
+  const linkedChatIsUnread = useChatContext(
+    (v) => Number(v.state.channelsObj?.[linkedChannelId]?.numUnreads || 0) > 0
+  );
+  const { reconcileSeenLumineReply } = useChatLastReadReconciler();
+  const isOwner = Boolean(state?.permissions?.isFounder);
+  const finishedReplies = finishedLumineRepliesKey(state?.messages || []);
+  const seenRepliesRef = useRef('');
+  useEffect(() => {
+    if (!isOwner || !panelShown || !pageVisible || !finishedReplies) return;
+    const seenReplies = `${linkedChannelId}:${finishedReplies}`;
+    if (!linkedChatIsUnread && seenRepliesRef.current === seenReplies) return;
+    seenRepliesRef.current = seenReplies;
+    void reconcileSeenLumineReply(linkedChannelId).then((cleared) => {
+      // Try again the next time the panel comes into view.
+      if (!cleared && seenRepliesRef.current === seenReplies) {
+        seenRepliesRef.current = '';
+      }
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- unstable helper
+  }, [
+    finishedReplies,
+    isOwner,
+    linkedChannelId,
+    linkedChatIsUnread,
+    pageVisible,
+    panelShown
+  ]);
+
+  // Gaining or losing the CEO role changes who may ask Lumine here. The owner
+  // made the change, perhaps in a window opened from here: keep it on screen.
+  const viewerIsFounder = Boolean(state?.permissions?.isFounder);
+  useEffect(() => {
+    const targetBuildId = Number(state?.build?.id || 0);
+    if (!targetBuildId) return;
+    function handleCeoUpdated(update: { buildId?: number }) {
+      if (Number(update?.buildId || 0) === targetBuildId) {
+        void refreshState(viewerIsFounder);
+      }
+    }
+    socket.on('build_ceo_updated', handleCeoUpdated);
+    return () => {
+      socket.off('build_ceo_updated', handleCeoUpdated);
+    };
+  }, [refreshState, state?.build?.id, viewerIsFounder]);
 
   // Keep an unlinked collaborator card synced when the founder turns on Team
   // Chat or decides the request from DM/Studio.
@@ -314,7 +434,7 @@ export default function ProjectChannel({
         Array.isArray(initialState.eligibleGroups) &&
         initialState.eligibleGroups.length > 0
       ) {
-        setSelectedGroupId(initialState.eligibleGroups[0].channelId);
+        setSelectedGroupId(keepChosenGroup(initialState.eligibleGroups));
       }
       return;
     }
@@ -342,6 +462,7 @@ export default function ProjectChannel({
         return;
       }
       const incoming = payload.message;
+      noteLiveUpdate(refreshRef.current.live, payload, refreshRef.current.last);
       setState((prev) => {
         if (!prev) return prev;
         // An update to a message older than the loaded history belongs to a
@@ -728,7 +849,9 @@ export default function ProjectChannel({
     messageId: number,
     target?: AskLumineTargetOptions
   ) {
-    if (!state?.build.id) return;
+    // A second tap can land before the button turns off.
+    if (!state?.build.id || askingRef.current.has(messageId)) return;
+    askingRef.current.add(messageId);
     setActionBusyId(`ask-${messageId}`);
     setError('');
     try {
@@ -750,6 +873,7 @@ export default function ProjectChannel({
           'Could not ask Lumine on this message'
       );
     } finally {
+      askingRef.current.delete(messageId);
       setActionBusyId('');
     }
   }
@@ -1227,16 +1351,18 @@ export default function ProjectChannel({
           data-testid="project-channel-opt-in-card"
         >
           <div className={activationHeaderClass}>
-            <div className={activationAvatarClass}>
-              <img
-                src={LUMINE_AVATAR_URL}
-                alt="Lumine"
-                loading="eager"
-                decoding="async"
-                onError={handleLumineAvatarError}
-                className={lumineAvatarImgClass}
-              />
-            </div>
+            <AiFrame ai="Lumine">
+              <div className={activationAvatarClass}>
+                <img
+                  src={LUMINE_AVATAR_URL}
+                  alt="Lumine"
+                  loading="eager"
+                  decoding="async"
+                  onError={handleLumineAvatarError}
+                  className={lumineAvatarImgClass}
+                />
+              </div>
+            </AiFrame>
             <div style={{ minWidth: 0 }}>
               <div className={activationTitleClass}>Team Channel</div>
               <div className={activationSubLabelClass}>
@@ -1278,20 +1404,21 @@ export default function ProjectChannel({
                   >
                     Or link an existing Twinkle Chat group
                   </label>
-                  <select
+                  <ChoiceMenu
                     id={`pc-link-group-${state.build.id}`}
-                    aria-label="Choose a Twinkle Chat Group to link"
-                    className={activationSelectClass}
+                    label="Choose a Twinkle Chat group to link"
+                    placeholder="Choose a group"
                     value={selectedGroupId}
-                    onChange={(e) => setSelectedGroupId(Number(e.target.value))}
-                  >
-                    {state.eligibleGroups.map((g) => (
-                      <option key={g.channelId} value={g.channelId}>
-                        {g.channelName} ({g.memberCount}{' '}
-                        {g.memberCount === 1 ? 'member' : 'members'})
-                      </option>
-                    ))}
-                  </select>
+                    disabled={actionBusyId === 'link-group'}
+                    choices={state.eligibleGroups.map((g) => ({
+                      value: g.channelId,
+                      label: g.channelName,
+                      detail: `${g.memberCount} ${
+                        g.memberCount === 1 ? 'member' : 'members'
+                      }`
+                    }))}
+                    onChange={setSelectedGroupId}
+                  />
                   <button
                     type="button"
                     className={activationSecondaryBtnClass}
@@ -1410,6 +1537,7 @@ export default function ProjectChannel({
 
   return (
     <div
+      ref={panelRef}
       className={`${projectChannelRootClass}${className ? ` ${className}` : ''}`}
       data-project-channel-surface={surface}
     >
@@ -1489,6 +1617,7 @@ export default function ProjectChannel({
               ownerUserId={state.build.ownerId}
               ownerUsername={state.build.ownerUsername}
               isFounder={state.permissions.isFounder}
+              isCeo={state.permissions.isCeo}
               viewerUserId={myUserId}
               shareholderAsk={state.shareholderAsk}
               onCreateShareholderAsk={handleCreateShareholderAsk}
@@ -1502,7 +1631,8 @@ export default function ProjectChannel({
               }
               actionBusyId={actionBusyId}
               onAskLumine={
-                state.permissions.isFounder && !isMovie
+                (state.permissions.isFounder || state.permissions.isCeo) &&
+                !isMovie
                   ? handleAskLumine
                   : undefined
               }
@@ -1539,7 +1669,9 @@ export default function ProjectChannel({
           {replyTarget ? (
             <StudioReplyBar
               replyTarget={replyTarget}
-              isFounder={state.permissions.isFounder}
+              isFounder={Boolean(
+                state.permissions.isFounder || state.permissions.isCeo
+              )}
               cliDuty={state.permissions.isFounder ? state.cliDuty : null}
               onClear={() => setReplyTarget(null)}
             />
@@ -1577,4 +1709,12 @@ export default function ProjectChannel({
       />
     </div>
   );
+}
+
+// A refresh in the background leaves the group somebody picked alone.
+function keepChosenGroup(groups: { channelId: number }[]) {
+  return (chosenId: number) =>
+    groups.some(({ channelId }) => channelId === chosenId)
+      ? chosenId
+      : groups[0].channelId;
 }

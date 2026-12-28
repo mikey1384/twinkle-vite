@@ -73,7 +73,7 @@ test('project metadata and legacy branch suggestions survive both event formats'
   assert.equal(project?.targetMessage, null);
 });
 
-test('Ask preserves default, built-in and queued CLI targets without copying private review flags', () => {
+test('Ask preserves default, built-in and queued CLI targets without copying a review flag from an older page', () => {
   const ids = { buildId: 1, messageId: 8 };
   assert.deepEqual(buildAskLumineRequest(1, 8), ids);
   assert.deepEqual(

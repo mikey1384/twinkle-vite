@@ -12,16 +12,20 @@ import {
   type PassLang,
   type PassTierKey
 } from './copy';
+import HagwonQuestion, { type HagwonAnswer } from './HagwonQuestion';
 import PassBetaBar from './PassBetaBar';
 import PassHeader from './PassHeader';
+import { planPrice, sellableTiers, type OfferPlan } from './planPrice';
 import { useOffenseBetaGate } from '~/helpers/hooks/useOffenseBetaGate';
 import './luminePass.css';
 
 interface ParentPreviewData {
   enrolled: boolean;
   returning: boolean;
+  branchWaiting: boolean;
   trialDays: number;
   foundingRemaining: number;
+  plans?: OfferPlan[];
   child: {
     userId: number;
     username: string;
@@ -93,6 +97,7 @@ export default function LuminePassParent({
   const [loadingPreview, setLoadingPreview] = useState(false);
   const [payerName, setPayerName] = useState('');
   const [selectedTier, setSelectedTier] = useState<PassTierKey>('founding_50');
+  const [hagwonBranch, setHagwonBranch] = useState<HagwonAnswer>(undefined);
   const [consentAccepted, setConsentAccepted] = useState(false);
   const [needsLink, setNeedsLink] = useState(false);
   const enrolled = preview?.enrolled === true;
@@ -102,6 +107,11 @@ export default function LuminePassParent({
       : 'I am the guardian of this child and agree to link this email to their published work and progress in Parent Home.'
     : PASS_COPY[lang].consentCheckbox;
   const [busy, setBusy] = useState(false);
+  const namesBranch = !enrolled && typeof hagwonBranch === 'string';
+  const canSubmit = Boolean(
+    token && !busy && preview &&
+      (namesBranch ? hagwonBranch : consentAccepted && (enrolled || hagwonBranch === null))
+  );
   const [error, setError] = useState('');
   const [declined, setDeclined] = useState(false);
 
@@ -135,6 +145,7 @@ export default function LuminePassParent({
       setNeedsLink(false);
       setConsentAccepted(false);
       setPayerName('');
+      setHagwonBranch(undefined);
       setPreview(null);
       setError('');
       setToken(nextTok);
@@ -215,7 +226,7 @@ export default function LuminePassParent({
 
   async function handleStartTrial(e: React.FormEvent) {
     e.preventDefault();
-    if (!token || busy || !preview || !consentAccepted) return;
+    if (!canSubmit) return;
     setBusy(true);
     setError('');
     try {
@@ -226,11 +237,16 @@ export default function LuminePassParent({
         priceTier: selectedTier,
         consentAccepted,
         freeLink: enrolled,
+        hagwonBranch: enrolled ? undefined : hagwonBranch,
         consentCheckboxText: consentText,
         simulateLoggedOut: gate.simulateLoggedOut
       });
+      if (res?.branchWaiting) {
+        setPreview({ ...preview!, branchWaiting: true });
+        return;
+      }
       const session = guardianSessionFromResponse(res);
-      if (session.childUserId !== preview.child.userId) {
+      if (session.childUserId !== preview!.child.userId) {
         throw new Error(lang === 'ko' ? '자녀 계정을 다시 확인해 주세요.' : 'Please check the child account.');
       }
       if (!enrolled && res.idempotent === false && res.subscription) {
@@ -275,6 +291,17 @@ export default function LuminePassParent({
   const subStatus = preview?.subscription?.status || '';
   const isAwaitingParent = subStatus === 'awaiting_parent';
   const returning = needsLink || ['active', 'past_due', 'trial_active', 'trial_ended', 'checkout'].includes(subStatus);
+  const firstTier = sellableTiers(preview?.plans, preview?.foundingRemaining ?? null)[0];
+  const cost = planPrice(preview?.plans, firstTier, lang);
+  const afterTrial =
+    preview && !enrolled && !namesBranch && cost.price
+      ? t.parentAfterTrial(
+          preview.trialDays,
+          cost.price,
+          cost.fine,
+          firstTier === 'founding_50' ? cost.monthly : ''
+        )
+      : '';
   const parentHome = lang === 'ko' ? '학부모 홈' : 'Parent Home';
 
   return (
@@ -335,8 +362,17 @@ export default function LuminePassParent({
                 <div>{t.parentBuildsCount(preview.child.publishedBuildsCount)}</div>
               </div>
 
-              {isAwaitingParent ? (
+              {isAwaitingParent && preview.branchWaiting ? (
+                <div className="lp-banner" role="status">
+                  <strong>{t.branchWaitingTitle}</strong>
+                  <div>{t.branchWaitingBody}</div>
+                </div>
+              ) : isAwaitingParent ? (
                 <form className="lp-form-grid" onSubmit={handleStartTrial}>
+                  {!enrolled ? (
+                    <HagwonQuestion lang={lang} value={hagwonBranch} onChange={setHagwonBranch} />
+                  ) : null}
+                  {!namesBranch ? <>
                   <div className="lp-field">
                     <label htmlFor="lp-guardian-name">{t.labelParentName}</label>
                     <input
@@ -356,13 +392,15 @@ export default function LuminePassParent({
                     />
                     <span>{consentText}</span>
                   </label>
+                  </> : null}
+                  {afterTrial ? <p className="lp-lead" style={{ marginBottom: 0 }}>{afterTrial}</p> : null}
                   <div className="lp-hero-actions">
                     <button
                       type="submit"
                       className="lp-btn-primary"
-                      disabled={busy || !consentAccepted}
+                      disabled={!canSubmit}
                     >
-                      {busy ? t.btnSending : enrolled ? parentHome : t.parentStartTrialBtn}
+                      {busy ? t.btnSending : namesBranch ? t.branchSend : enrolled ? parentHome : t.parentStartTrialBtn}
                     </button>
                     <button
                       type="button"

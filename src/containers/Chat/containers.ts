@@ -1,5 +1,5 @@
 import { css } from '@emotion/css';
-import { mobileMaxWidth } from '~/constants/css';
+import { enlargedWindowShorterThan, mobileMaxWidth } from '~/constants/css';
 
 // Shared by the live chat and the isolated design preview. Keep these surfaces
 // independent of message state, scrolling, and each panel's width allocation.
@@ -76,13 +76,13 @@ export const chatHeaderClass = css`
 `;
 
 export const chatComposerClass = css`
+  flex: 0 0 auto;
   padding: 1rem;
   background: var(--chat-side-bg, #f8fafc);
   border-top: 1px solid var(--chat-panel-border, #e2e8f0);
   border-radius: 0 0 var(--chat-panel-radius, 14px)
     var(--chat-panel-radius, 14px);
   @media (max-width: 900px) {
-    flex: 0 0 auto;
     padding: 0.8rem 1rem;
   }
   @media (max-width: ${mobileMaxWidth}) and (max-height: 500px) {
@@ -108,6 +108,34 @@ export const chatComposerInputClass = css`
     &::placeholder,
     &:focus::placeholder {
       color: var(--tw-faint, #94a3b8);
+    }
+    /* In a short window a long draft scrolls inside its box, leaving room for
+       the header, a reply and some messages. Phones stop at four rows. */
+    @media (min-width: 767.02px) and (max-height: 800px),
+      ${enlargedWindowShorterThan(800)} {
+      max-height: max(6.5rem, calc(100vh - 38rem));
+    }
+    /* A message or chess reply (up to 30rem, a topic is 8) and a call screen
+       (30% of the panel) sit above the draft too. The draft keeps three lines,
+       or in a very short window what the rule above gives it. */
+    @media (min-width: 767.02px) {
+      [data-tall-reply] &,
+      [data-on-call] & {
+        max-height: max(
+          6.5rem,
+          min(8.4rem, calc(100vh - 38rem)),
+          var(--draft-room)
+        );
+      }
+      [data-tall-reply] & {
+        --draft-room: calc(100vh - 54rem);
+      }
+      [data-on-call] & {
+        --draft-room: calc(70vh - 36rem);
+      }
+      [data-on-call] [data-tall-reply] & {
+        --draft-room: calc(70vh - 52rem);
+      }
     }
   }
 `;

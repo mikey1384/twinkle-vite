@@ -2735,6 +2735,163 @@
   padding-top: 6px;
 }
 
+/* ---------- Ideas and feedback ---------- */
+.pd-feedback-open {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 40px;
+  padding: 8px 13px;
+  border: 0;
+  border-radius: 12px;
+  background-color: var(--pd-blue-tint);
+  color: var(--pd-blue-ink);
+  font-size: 13.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.pd-feedback-open:hover {
+  box-shadow: inset 0 0 0 1px currentColor;
+}
+
+.pd-feedback-open .is-short {
+  display: none;
+}
+
+.pd-feedback-open i {
+  position: absolute;
+  top: -3px;
+  right: -3px;
+  width: 12px;
+  height: 12px;
+  border: 2px solid #ffffff;
+  border-radius: 50%;
+  background-color: var(--pd-orange);
+}
+
+.pd-feedback-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  margin-top: 24px;
+  padding: 22px 24px;
+}
+
+.pd-feedback-card p {
+  margin-top: 4px;
+  color: var(--pd-muted);
+}
+
+.pd-feedback-card .pd-btn {
+  flex: none;
+}
+
+.pd-feedback-form,
+.pd-feedback-thanks {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.pd-feedback-text {
+  min-height: 150px;
+  font-size: 16px;
+}
+
+.pd-feedback-text:focus {
+  border-color: var(--pd-blue);
+  box-shadow: 0 0 0 3px rgba(65, 140, 235, 0.18);
+}
+
+.pd-feedback-form .pd-quick button {
+  min-height: 44px;
+}
+
+.pd-feedback-form .pd-quick button[aria-pressed='true'] {
+  background-color: var(--pd-blue-tint);
+  box-shadow: inset 0 0 0 1.5px var(--pd-blue);
+}
+
+.pd-feedback-send {
+  width: 100%;
+}
+
+.pd-feedback-thanks {
+  align-items: flex-start;
+  padding: 18px;
+  border-radius: 16px;
+  background-color: var(--pd-blue-tint);
+}
+
+.pd-feedback-thanks b {
+  font-size: 17px;
+  color: var(--pd-ink);
+}
+
+.pd-feedback-sent h4 {
+  font-size: 14.5px;
+}
+
+.pd-feedback-sent ul {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pd-feedback-sent li {
+  padding: 14px 0;
+  border-top: 1px solid var(--pd-line);
+}
+
+.pd-feedback-sent li p,
+.pd-feedback-sent blockquote {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.pd-feedback-when {
+  font-size: 13px;
+  color: var(--pd-muted);
+}
+
+.pd-feedback-sent blockquote {
+  margin: 10px 0 0;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background-color: var(--pd-blue-tint);
+  color: var(--pd-ink);
+}
+
+.pd-feedback-sent blockquote b {
+  display: block;
+  font-size: 13px;
+  color: var(--pd-blue-ink);
+}
+
+@media (max-width: 640px) {
+  .pd-feedback-open {
+    padding: 8px 10px;
+  }
+
+  .pd-feedback-open .is-long {
+    display: none;
+  }
+
+  .pd-feedback-open .is-short {
+    display: inline;
+  }
+
+  .pd-feedback-card {
+    flex-direction: column;
+    align-items: stretch;
+    padding: 20px 18px;
+  }
+}
+
 /* ---------- Toast ---------- */
 .pd-toast {
   position: fixed;
@@ -2836,11 +2993,22 @@
   border: 1px solid var(--pd-line);
   border-radius: 13px;
   padding: 0 14px;
-  font-size: 15px;
+  /* under 16px, an iPhone zooms in when the box is tapped */
+  font-size: 16px;
   background-color: var(--pd-well);
   color: var(--pd-ink);
   outline: none;
   transition: border-color 0.2s, box-shadow 0.2s, background-color 0.2s;
+}
+
+/* Safari ignores min-height on its own select, so we draw the arrow */
+select.pd-signin-input {
+  -webkit-appearance: none;
+  appearance: none;
+  padding-right: 38px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='%2364748b' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m1 1.5 5 5 5-5'/%3E%3C/svg%3E");
+  background-position: right 14px center;
+  background-repeat: no-repeat;
 }
 
 .pd-signin-input:focus {
@@ -3016,6 +3184,14 @@
   min-width: 0;
 }
 
+.pd-child-hagwon > p {
+  margin: 4px 0 0;
+}
+
+.pd-child-hagwon .pd-card-note {
+  display: block;
+}
+
 .pd-invite-code {
   font-size: 24px;
   font-weight: 800;
@@ -3043,7 +3219,16 @@
   border-top: 1px solid var(--pd-line);
 }
 
+.pd-make-wrap {
+  grid-column: 1 / -1;
+  min-width: 0;
+  scroll-margin-top: 90px;
+}
+
 .pd-make-head,
+.pd-make-agree,
+.pd-make-card,
+.pd-make-who,
 .pd-make-consent,
 .pd-make-actions,
 .pd-make > .pd-status-err {
@@ -3061,6 +3246,102 @@
 .pd-make-head p {
   margin-top: 6px;
   color: var(--pd-body);
+}
+
+.pd-make-head .pd-make-step {
+  margin: 0 0 4px;
+  color: var(--pd-muted);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.pd-make h4 {
+  color: var(--pd-ink);
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.pd-make-agree {
+  display: grid;
+  gap: 12px;
+  color: var(--pd-body);
+}
+
+.pd-make-agree dl {
+  display: grid;
+  gap: 12px;
+  padding: 18px 20px;
+  border-radius: var(--pd-r-md);
+  background-color: var(--pd-well);
+}
+
+.pd-make-agree dl > div {
+  display: grid;
+  grid-template-columns: 128px minmax(0, 1fr);
+  gap: 4px 16px;
+}
+
+.pd-make-agree dt {
+  color: var(--pd-ink);
+  font-weight: 700;
+}
+
+.pd-make-agree a {
+  justify-self: start;
+  color: var(--pd-blue-ink);
+  font-weight: 700;
+}
+
+.pd-make-consent {
+  display: grid;
+  gap: 14px;
+}
+
+.pd-make-card,
+.pd-make-who {
+  display: grid;
+  gap: 10px;
+  padding: 18px 20px;
+  border: 1px solid var(--pd-line);
+  border-radius: var(--pd-r-md);
+  color: var(--pd-body);
+}
+
+.pd-make-who {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+}
+
+.pd-make-who span {
+  display: block;
+  color: var(--pd-green-ink);
+  font-weight: 700;
+}
+
+.pd-make-who b {
+  color: var(--pd-ink);
+  overflow-wrap: anywhere;
+}
+
+.pd-make-change {
+  min-height: 40px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--pd-blue-ink);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.pd-make-actions .pd-card-note {
+  align-self: center;
+}
+
+@media (max-width: 600px) {
+  .pd-make-agree dl > div {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 .pd-make-field {
@@ -3651,4 +3932,102 @@
     animation: none !important;
     transition: none !important;
   }
+}
+
+/* a child's time: the last week, then the daily time and bedtime */
+.pd-limits h4 {
+  margin: 0;
+  font-size: 15px;
+  color: var(--pd-ink);
+}
+
+.pd-limit-days {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pd-page .pd-limits .pd-limit-days li {
+  align-content: start;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  font-size: 12px;
+  line-height: 1.3;
+  text-align: center;
+  color: var(--pd-muted);
+}
+
+.pd-limit-days b span {
+  display: block;
+  white-space: nowrap;
+}
+
+.pd-limit-days b {
+  color: var(--pd-ink);
+}
+
+.pd-limit-bar {
+  display: flex;
+  align-items: flex-end;
+  width: 100%;
+  max-width: 36px;
+  height: 64px;
+  border-radius: 6px;
+  background-color: var(--pd-well2);
+  overflow: hidden;
+}
+
+.pd-limit-bar i {
+  width: 100%;
+  background-color: var(--pd-blue);
+}
+
+.pd-limit-times {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 8px;
+}
+
+.pd-limit-teen,
+.pd-limit-other {
+  margin: 0;
+  color: var(--pd-body);
+}
+
+.pd-limits .pd-btn {
+  justify-self: start;
+}
+
+.pd-settings fieldset {
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+.pd-settings legend {
+  padding: 0;
+  margin-bottom: 0.5rem;
+  font-weight: 700;
+}
+.pd-settings label {
+  display: flex;
+  gap: 0.7rem;
+  align-items: flex-start;
+  padding: 0.6rem 0;
+  cursor: pointer;
+}
+.pd-settings label input {
+  margin: 0.25em 0 0;
+  flex: none;
+}
+.pd-settings label b {
+  display: block;
 }

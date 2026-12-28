@@ -1,3 +1,4 @@
+import AiFrame from '~/components/Avatar/AiFrame';
 import { useCanAskTeamLumine } from '~/components/Build/ProjectChannel/teamChatLumineAccess';
 import TeamBranchSuggestion, {readTeamSuggestion} from '~/components/Build/ProjectChannel/TeamBranchSuggestion';
 import React, {
@@ -139,7 +140,6 @@ function MessageBody({
     isAbort,
     isDraw,
     isDrawOffer,
-    isNewMessage,
     isReloadedSubject,
     isSubject,
     moveViewTimeStamp,
@@ -166,7 +166,6 @@ function MessageBody({
   onChessSpoilerClick,
   onOmokBoardClick,
   onOmokSpoilerClick,
-  onReceiveNewMessage,
   onAiUsagePolicyUpdate,
   onOptimisticAiMessageSaveError,
   onReplyClick,
@@ -223,7 +222,7 @@ function MessageBody({
     projectChannelChat && Number(messageId || 0) > 0
       ? projectChannelChat.messagesById.get(Number(messageId)) || null
       : null;
-  const teamSuggestion = projectChannelMsg?.branchSuggestion || readTeamSuggestion(message || {});
+  const teamSuggestion = readTeamSuggestion(message || {}) || projectChannelMsg?.branchSuggestion;
   const projectChannelMeta = projectChannelMsg?.meta || null;
   const isProjectChannelLumine = Boolean(
     message?.isLumineSender || isLumineProjectChannelMeta(projectChannelMeta)
@@ -305,13 +304,6 @@ function MessageBody({
     (genericActionsAllowed ||
       message?.rootType === SPONSORED_HELP_ROOT_TYPE ||
       message?.rootType === SPONSORED_HELP_GROUP_ROOT_TYPE);
-
-  useEffect(() => {
-    if (isLastMsg && isNewMessage && !userIsUploader) {
-      onReceiveNewMessage();
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isLastMsg, isNewMessage, userIsUploader]);
 
   useEffect(() => {
     const pendingReactionIndicatorTimers =
@@ -1102,16 +1094,18 @@ function MessageBody({
         >
           <div className={MessageStyle.profilePic}>
             {isProjectChannelLumine ? (
-              <div className={lumineChatAvatarClass}>
-                <img
-                  src={LUMINE_AVATAR_URL}
-                  alt="Lumine"
-                  loading="eager"
-                  decoding="async"
-                  onError={handleLumineAvatarError}
-                  className={lumineAvatarImgClass}
-                />
-              </div>
+              <AiFrame ai="Lumine">
+                <div className={lumineChatAvatarClass}>
+                  <img
+                    src={LUMINE_AVATAR_URL}
+                    alt="Lumine"
+                    loading="eager"
+                    decoding="async"
+                    onError={handleLumineAvatarError}
+                    className={lumineAvatarImgClass}
+                  />
+                </div>
+              </AiFrame>
             ) : isGrouped ? (
               <span
                 title={displayedTimeStamp}
@@ -1248,17 +1242,24 @@ function MessageBody({
                     projectChannelChat?.state?.build?.ownerUsername || ''
                   }
                   isFounder={Boolean(
-                    projectChannelChat?.state?.permissions?.isFounder
+                    projectChannelChat?.state?.permissions?.isFounder ||
+                      projectChannelChat?.state?.permissions?.isCeo
                   )}
                   actionBusyId={projectChannelChat?.actionBusyId || ''}
                   onApproveProposal={projectChannelChat?.onApproveProposal}
                   onDismissProposal={projectChannelChat?.onDismissProposal}
+                  onReply={projectChannelChat?.onReply}
                   onFallbackCliTask={
-                    projectChannelChat && projectChannelChat.askQueue.count === 1
+                    projectChannelChat?.state?.permissions?.isFounder &&
+                    projectChannelChat.askQueue.count === 1
                       ? projectChannelChat.onFallbackCliTask
                       : undefined
                   }
-                  onCancelCliTask={projectChannelChat?.onCancelCliTask}
+                  onCancelCliTask={
+                    projectChannelChat?.state?.permissions?.isFounder
+                      ? projectChannelChat.onCancelCliTask
+                      : undefined
+                  }
                   onWatchLumineCode={projectChannelChat?.onWatchLumineCode}
                   onTryOptionB={projectChannelChat?.onTryOptionB}
                   onHandToCli={projectChannelChat?.onHandToCli}
@@ -1360,7 +1361,14 @@ function MessageBody({
                 suggestion={teamSuggestion}
                 messageId={Number(messageId)}
                 isFounder={canManageMainSuggestion}
-                busy={!!projectChannelChat?.hasActiveLumineRun}
+                viewerUserId={myId}
+                batteryOffers={projectChannelChat?.state.batteryOffers}
+                asking={projectChannelChat?.actionBusyId === `ask-${messageId}`}
+                running={!!projectChannelChat?.hasActiveLumineRun}
+                testIdPrefix="chat-ask-lumine-btn"
+                onAskLumine={
+                  canAskTeamLumine ? projectChannelChat?.onAskLumine : undefined
+                }
               />
             )}
             {projectChannelChat &&

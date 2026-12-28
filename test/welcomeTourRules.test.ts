@@ -13,6 +13,7 @@ import {
   missionGuideStops,
   missionStopReached,
   nextMissionStop,
+  tourPanelPlace,
   welcomeBannerReady,
   welcomeGreetingLine,
   isBuildEditorPath,
@@ -334,4 +335,16 @@ test('the letter bar counts like the server, and says what is left', () => {
   assert.equal(letterHint(12, 20), '8 more letters');
   assert.equal(letterHint(19, 20), '1 more letter');
   assert.equal(letterHint(20, 20), 'Ready to post!');
+});
+
+test('the tour panel leaves what it points at, and slims over a question when moving would not uncover it', () => {
+  const box = (left: number, top: number, right: number, bottom: number) => ({ left, top, right, bottom });
+  const usual = box(24, 60, 464, 321);
+  const other = box(24, 516, 464, 776);
+  assert.equal(tourPanelPlace(box(190, 145, 710, 433), usual, other, true), 'other');
+  assert.equal(tourPanelPlace(box(600, 189, 868, 253), usual, other, false), 'usual');
+  // a phone on its side: neither place is clear
+  const sideways = [box(162, 60, 578, 317), box(8, 8, 732, 194), box(8, 172, 732, 367)] as const;
+  assert.equal(tourPanelPlace(...sideways, false), 'usual');
+  assert.equal(tourPanelPlace(...sideways, true), 'slim');
 });

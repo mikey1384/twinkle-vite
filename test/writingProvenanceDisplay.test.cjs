@@ -1,7 +1,7 @@
 const { assert, test, compile, driver, find, nodes, css, source } = require('./helpers/chatDialogHarness.cjs');
 const { renderToStaticMarkup } = require('react-dom/server');
 
-const emotion = { css: () => 'metadata', cx: (...names) => names.filter(Boolean).join(' ') };
+const emotion = { css: () => 'metadata', keyframes: () => 'fade', cx: (...names) => names.filter(Boolean).join(' ') };
 const colors = { Color: { darkerGray: () => '#333', logoBlue: () => '#418ceb' } };
 const AiPolishedBadge = compile('src/components/AiPolishedBadge.tsx', {
   react: require('react'),
@@ -123,11 +123,13 @@ test('comment composer toolbar wraps instead of clipping Submit and narrows poli
   assert.match(submit, /flex-shrink: 0;/);
   assert.match(submit, /margin-left: auto;/);
   assert.match(form, /@container composer \(max-width: 440px\) \{\s*\[data-polish-status\] \{ display: none; \}\s*\}/);
-  assert.match(form, /@container composer \(max-width: 320px\) \{\s*\[data-polish-label\] \{ display: none; \}/);
+  assert.match(form, /@container composer \(max-width: 320px\) \{\s*&\[data-has-attachment='false'\] \[data-input-toolbar-tools\] ~ button \[data-polish-label\] \{ display: none; \}/);
   assert.match(form, /@media \(width > 1512px\) \{\s*@container composer \(max-width: 44rem\) \{\s*\[data-polish-status\] \{ display: none; \}\s*\}/);
-  assert.match(form, /@container composer \(max-width: 32rem\) \{\s*\[data-polish-label\] \{ display: none; \}/);
+  assert.match(form, /@container composer \(max-width: 32rem\) \{\s*&\[data-has-attachment='false'\] \[data-input-toolbar-tools\] ~ button \[data-polish-label\] \{ display: none; \}/);
   const prompt = source('src/containers/MissionPage/SystemPromptShared/SharedPromptCard.tsx');
-  assert.match(prompt, /style=\{\{ flex: 1, minWidth: 0 \}\}/);
+  // Polish sits inside the comment field, whose own width decides what it shows.
+  assert.match(prompt, /container-type: inline-size;/);
+  assert.match(prompt, /@container \(max-width: 44rem\) \{/);
   assert.match(prompt, /\[data-polish-status\] \{\s*display: none;/);
 });
 

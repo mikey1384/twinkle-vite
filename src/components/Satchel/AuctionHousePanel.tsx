@@ -12,6 +12,7 @@ import { useAppContext, useChatContext, useKeyContext } from '~/contexts';
 import { addCommasToNumber } from '~/helpers/stringHelpers';
 import { useRoleColor } from '~/theme/hooks/useRoleColor';
 import {
+  computeAffordableQuantity,
   computeCommodityBuyQuote,
   computeSellerProceeds,
   DEFAULT_AH_FEE_RATE_PERCENT
@@ -59,7 +60,9 @@ import type {
   MyAuctionHousePayload,
   SatchelItem
 } from './types';
-import ProjectSharesAuctionTab from './ProjectSharesAuctionTab';
+import ProjectSharesAuctionTab, {
+  type FocusProject
+} from './ProjectSharesAuctionTab';
 import MarketPriceChart from '~/components/Market/MarketPriceChart';
 import MarketPriceGuide, {
   isOverAskPrice
@@ -70,6 +73,18 @@ import { useMarketPriceHistory } from '~/components/Market/useMarketPriceHistory
 
 export type AuctionCategory = 'materials' | 'ai_cards' | 'project_shares';
 type RarityFilter = MarketFilter;
+
+// Where a member was looking, for when they come back from another tab. Never
+// an amount, a price or a half-filled order.
+export interface AuctionHousePlace {
+  userId: number;
+  search: string;
+  rarityFilter: RarityFilter;
+  selectedSlug: string | null;
+  cardSearch: string;
+  cardColor: CardColorFilter;
+  cardQuality: CardQualityFilter;
+}
 type CardColorFilter =
   | 'all'
   | 'blue'
@@ -277,7 +292,7 @@ function readOpenFolds(): Partial<Record<FoldKey, boolean>> {
   }
 }
 
-function isPhoneLayout() {
+export function isPhoneLayout() {
   return (
     typeof window !== 'undefined' && window.innerWidth <= PHONE_LAYOUT_MAX_WIDTH
   );
@@ -396,7 +411,14 @@ interface AuctionHousePanelProps {
   initialSellSlug?: string | null;
   onClearInitialIntent?: () => void;
   onMutated: () => Promise<void>;
-  onOpenMyTrades: () => void;
+  onOpenMyTrades: (showPastTrades?: boolean) => void;
+  // Set when the Forge sent them here to buy this ingredient.
+  forgeReturnSlug?: string | null;
+  onBackToRecipe?: () => void;
+  lastPlace?: AuctionHousePlace | null;
+  onPlaceChange?: (place: AuctionHousePlace) => void;
+  focusProject?: FocusProject | null;
+  onProjectFocused?: () => void;
   onInspectCard: (cardId: number) => void;
   onNavigateExternal: (path: string) => void;
   // canonical Satchel snapshot returned by an Instant Sell
@@ -423,6 +445,12 @@ function MemberAuctionHousePanel({
   onClearInitialIntent,
   onMutated,
   onOpenMyTrades,
+  forgeReturnSlug,
+  onBackToRecipe,
+  lastPlace,
+  onPlaceChange,
+  focusProject,
+  onProjectFocused,
   onInspectCard,
   onNavigateExternal,
   onSatchelUpdated,
@@ -481,6 +509,7 @@ function MemberAuctionHousePanel({
     (v) => v.requestHelpers.cancelAuctionHouseListing
   );
   const cardObj = useChatContext((v) => v.state.cardObj);
+  const place = lastPlace?.userId === userId ? lastPlace : null;
 
   const rootRef = useRef<HTMLDivElement>(null);
   const actionCardRef = useRef<HTMLElement>(null);
@@ -514,10 +543,12 @@ function MemberAuctionHousePanel({
   const [raritiesShown, setRaritiesShown] = useState(false);
   const [cancellingKey, setCancellingKey] = useState('');
   const [bookError, setBookError] = useState('');
-  const [search, setSearch] = useState('');
-  const [rarityFilter, setRarityFilter] = useState<RarityFilter>('all');
+  const [search, setSearch] = useState(place?.search ?? '');
+  const [rarityFilter, setRarityFilter] = useState<RarityFilter>(
+    place?.rarityFilter ?? 'all'
+  );
   const [selectedSlug, setSelectedSlug] = useState<string | null>(
-    initialFocusSlug || null
+    initialFocusSlug || place?.selectedSlug || null
   );
   const [localOpenItemSlug, setLocalOpenItemSlug] = useState<string | null>(
     null
@@ -526,8 +557,10 @@ function MemberAuctionHousePanel({
     ? (routedOpenItemSlug ?? null)
     : localOpenItemSlug;
   const [panelMode, setPanelMode] = useState<'buy' | 'sell'>(
-    initialSellSlug ? 'sell' : 'buy'
+    initialSellSlug || place?.rarityFilter === 'in_bag' ? 'sell' : 'buy'
   );
+  // Which side items open on in "In My Bag": Sell, until the member picks Buy.
+  const bagSideRef = useRef<'buy' | 'sell'>('sell');
   const [buyQty, setBuyQty] = useState<number>(initialFocusQty || 1);
   const [buying, setBuying] = useState(false);
 
@@ -541,6 +574,8 @@ function MemberAuctionHousePanel({
   const [bidQty, setBidQty] = useState<number>(1);
   const [bidUnitPrice, setBidUnitPrice] = useState<string>('');
   const [bidding, setBidding] = useState(false);
+  // How many of an ingredient the Forge still needs, for either way of buying.
+  const wantedRef = useRef<{ slug: string; qty: number } | null>(null);
   const bidAttempt = useRef(0);
   const [quotedBid, setQuotedBid] = useState<(AskAvailableDetails & {
     attempt: number;
@@ -567,11 +602,37 @@ function MemberAuctionHousePanel({
   const [cardsLoadingMore, setCardsLoadingMore] = useState(false);
   const [cardsLoadMoreShown, setCardsLoadMoreShown] = useState(false);
   const [cardsError, setCardsError] = useState('');
-  const [cardSearch, setCardSearch] = useState('');
-  const [debouncedCardSearch, setDebouncedCardSearch] = useState('');
+  const [cardSearch, setCardSearch] = useState(place?.cardSearch ?? '');
+  const [debouncedCardSearch, setDebouncedCardSearch] = useState(
+    place?.cardSearch ?? ''
+  );
   const cardFindRowRef = useRef<HTMLDivElement>(null);
-  const [cardColor, setCardColor] = useState<CardColorFilter>('all');
-  const [cardQuality, setCardQuality] = useState<CardQualityFilter>('all');
+  const [cardColor, setCardColor] = useState<CardColorFilter>(
+    place?.cardColor ?? 'all'
+  );
+  const [cardQuality, setCardQuality] = useState<CardQualityFilter>(
+    place?.cardQuality ?? 'all'
+  );
+  useEffect(() => {
+    onPlaceChange?.({
+      userId,
+      search,
+      rarityFilter,
+      selectedSlug,
+      cardSearch,
+      cardColor,
+      cardQuality
+    });
+  }, [
+    onPlaceChange,
+    userId,
+    search,
+    rarityFilter,
+    selectedSlug,
+    cardSearch,
+    cardColor,
+    cardQuality
+  ]);
   const [materialChartWindow, setMaterialChartWindow] =
     useState<MarketHistoryWindow>('30d');
   const [cardChartWindow, setCardChartWindow] =
@@ -774,6 +835,12 @@ function MemberAuctionHousePanel({
         setSelectedSlug(initialSellSlug);
         setSearch('');
         setRarityFilter('all');
+      } else {
+        // Nothing named: show what they own and let them choose.
+        bagSideRef.current = 'sell';
+        setSelectedSlug(null);
+        setSearch('');
+        setRarityFilter('in_bag');
       }
       setPanelMode('sell');
       setSellQty(1);
@@ -795,7 +862,10 @@ function MemberAuctionHousePanel({
       setSelectedSlug(initialFocusSlug);
       setSearch('');
       setRarityFilter('all');
-      setBuyQty(Math.max(1, initialFocusQty || 1));
+      const wanted = Math.max(1, initialFocusQty || 1);
+      wantedRef.current = { slug: initialFocusSlug, qty: wanted };
+      setBuyQty(wanted);
+      setBidQty(wanted);
       setOpenFolds((prev) => ({ ...prev, recipes: true }));
       setActionError('');
       setReceipt(null);
@@ -923,7 +993,10 @@ function MemberAuctionHousePanel({
     result: { duplicate?: boolean } | null | undefined,
     next: TradeReceiptInfo
   ) {
-    showReceipt(slug, result?.duplicate ? REPEATED_TRADE_RECEIPT : next);
+    showReceipt(
+      slug,
+      result?.duplicate ? { ...next, ...REPEATED_TRADE_RECEIPT } : next
+    );
   }
 
   function showReceipt(slug: string, next: TradeReceiptInfo) {
@@ -942,6 +1015,14 @@ function MemberAuctionHousePanel({
       : `${message} We can’t tell if it went through. Check your balance and My Trades before trying again.`;
   }
 
+  // What was bought no longer needs ordering.
+  function noteBought(slug: string, quantity: number) {
+    const wanted = wantedRef.current;
+    if (wanted?.slug !== slug) return;
+    wanted.qty = Math.max(1, wanted.qty - quantity);
+    if (isViewing(slug)) setBidQty(wanted.qty);
+  }
+
   const [showAllDepth, setShowAllDepth] = useState(false);
 
   const maxBuyableFromBook = useMemo(() => {
@@ -952,6 +1033,12 @@ function MemberAuctionHousePanel({
     );
     return Math.min(9999, sumLevels);
   }, [selectedCommodity]);
+
+  const maxAffordable = computeAffordableQuantity(
+    selectedCommodity?.priceLevels || [],
+    twinkleCoins
+  );
+  const maxBuyQty = Math.min(maxBuyableFromBook, maxAffordable);
 
   // Clamp buyQty when stock changes
   useEffect(() => {
@@ -1083,7 +1170,9 @@ function MemberAuctionHousePanel({
       bidPrefillSlugRef.current = null;
       bidTouchedRef.current = false;
       setBidUnitPrice('');
-      setBidQty(1);
+      setBidQty(
+        wantedRef.current?.slug === slug ? wantedRef.current.qty : 1
+      );
     }
     if (bidPrefillSlugRef.current === slug) return;
     // With an offer of ours on the book, wait to learn which offers aren't.
@@ -1195,6 +1284,7 @@ function MemberAuctionHousePanel({
               order?.escrowedCoins ?? escrow.totalCoins
             )} Coins are held until it fills, you cancel, or it expires.`
       });
+      if (wantedRef.current?.slug === slug) wantedRef.current = null;
       if (isViewing(slug)) setBidQty(1);
       await refreshMarket(true);
     } catch (err: any) {
@@ -1259,6 +1349,7 @@ function MemberAuctionHousePanel({
         if (remaining > 0) setBidQty(remaining);
       }
       showTradeReceipt(offer.itemSlug, result, {
+        traded: true,
         title: 'Purchase complete',
         message: `Bought ${bought}× ${result?.itemName || ''} for ${addCommasToNumber(
           Number(result?.totalCoinsPaid) || 0
@@ -1319,6 +1410,8 @@ function MemberAuctionHousePanel({
       }
       const leftover = Math.max(0, instantQty - filled);
       showTradeReceipt(slug, result, {
+        traded: true,
+        soldOut: filled >= maxSellableQty,
         title: 'Sold',
         message: `Sold ${filled}× ${itemName} instantly for ${addCommasToNumber(
           Number(result?.totalCoinsEarned) || 0
@@ -1468,7 +1561,54 @@ function MemberAuctionHousePanel({
     });
   }
 
+  // Looking through your own things means selling; anywhere else, buying.
+  function handleFilter(next: RarityFilter) {
+    if (next === rarityFilter) return;
+    setRarityFilter(next);
+    if (next === 'in_bag') {
+      bagSideRef.current = 'sell';
+      if (!selectedCommodity?.myAvailableQuantity) {
+        const [mine] = filterCommodities(commodities, {
+          filter: 'in_bag',
+          search
+        });
+        if (!mine) return;
+        setSelectedSlug(mine.itemSlug);
+        // Nothing typed for the last material follows to this one.
+        setBuyQty(1);
+        setBuyMode('now');
+        setSellMode('now');
+      }
+      changePanelMode('sell');
+    } else if (rarityFilter === 'in_bag') {
+      changePanelMode('buy');
+    }
+  }
+
+  // After the last one is sold there is nothing more to do here, and the form
+  // underneath would offer to buy it back. Go on to the next thing to sell.
+  function finishReceipt() {
+    const soldOut = receipt?.soldOut;
+    setReceipt(null);
+    if (soldOut && openItemSlug && isPhoneLayout()) {
+      closeItem();
+      return;
+    }
+    if (soldOut) {
+      const canSell = (c: AuctionHouseCommodity) =>
+        c.itemSlug !== selectionSlug && (c.myAvailableQuantity || 0) > 0;
+      const next =
+        filteredCommodities.find(canSell) || commodities.find(canSell);
+      if (next) {
+        selectCommodity(next.itemSlug);
+        setPanelMode('sell');
+      }
+    }
+    actionCardRef.current?.focus({ preventScroll: true });
+  }
+
   function selectCommodity(slug: string) {
+    if (rarityFilter === 'in_bag') setPanelMode(bagSideRef.current);
     setSelectedSlug(slug);
     setSettledNote('');
     setAwayError('');
@@ -1483,6 +1623,11 @@ function MemberAuctionHousePanel({
 
   function switchPanelMode(next: 'buy' | 'sell') {
     if (next === 'sell' && maxSellableQty <= 0) return;
+    bagSideRef.current = next;
+    changePanelMode(next);
+  }
+
+  function changePanelMode(next: 'buy' | 'sell') {
     setPanelMode(next);
     setActionError('');
     setReceipt(null);
@@ -1522,7 +1667,9 @@ function MemberAuctionHousePanel({
       request.settle();
       applyCoins(result?.coins);
       if (result.quantityBought > 0 && !result.duplicate) trackEvent('trade_action', {action:'buy'});
+      if (!result.duplicate) noteBought(slug, Number(result.quantityBought) || 0);
       showTradeReceipt(slug, result, {
+        traded: true,
         title: 'Purchase complete',
         message: `Bought ${result.quantityBought}× ${result.itemName} for ${addCommasToNumber(
           result.totalCoinsPaid
@@ -1573,6 +1720,7 @@ function MemberAuctionHousePanel({
         trackEvent('trade_action', { action: 'list' });
       }
       showTradeReceipt(slug, result, {
+        soldOut: sellQty >= maxSellableQty,
         title: 'Listed for sale',
         message: `Listed ${result.listing.quantityTotal}× ${result.listing.itemName} at ${addCommasToNumber(
           result.listing.unitPriceCoins
@@ -1815,7 +1963,10 @@ function MemberAuctionHousePanel({
       )}
 
       {category === 'project_shares' ? (
-        <ProjectSharesAuctionTab />
+        <ProjectSharesAuctionTab
+          focusProject={focusProject}
+          onProjectFocused={onProjectFocused}
+        />
       ) : category === 'materials' ? (
         bookLoading ? (
           <div className={loadingWrapCls}>
@@ -1885,7 +2036,7 @@ function MemberAuctionHousePanel({
                         isActive && filterChipActiveCls,
                         !['all', 'in_bag'].includes(f.key) && 'rarity-chip'
                       )}
-                      onClick={() => setRarityFilter(f.key)}
+                      onClick={() => handleFilter(f.key)}
                     >
                       {f.label}
                     </Button>
@@ -1925,7 +2076,24 @@ function MemberAuctionHousePanel({
               <div className={cx(bookColCls, 'ah-list-part')}>
                 {filteredCommodities.length === 0 ? (
                   <div className={emptyCardCls}>
-                    No tradable materials match your filter.
+                    {rarityFilter === 'in_bag' && !search.trim() ? (
+                      <>
+                        <p className="empty-copy">
+                          Nothing in your bag to sell right now.
+                        </p>
+                        <Button
+                          variant="outline"
+                          color="darkerGray"
+                          tone="flat"
+                          uppercase={false}
+                          onClick={() => handleFilter('all')}
+                        >
+                          Browse materials
+                        </Button>
+                      </>
+                    ) : (
+                      'No tradable materials match your filter.'
+                    )}
                   </div>
                 ) : (
                   <div className={bookListCls}>
@@ -2275,13 +2443,15 @@ function MemberAuctionHousePanel({
                             <TradeReceipt
                               receipt={receipt}
                               coins={twinkleCoins}
-                              onDone={() => {
-                                setReceipt(null);
-                                actionCardRef.current?.focus({
-                                  preventScroll: true
-                                });
-                              }}
-                              onOpenMyTrades={onOpenMyTrades}
+                              onDone={finishReceipt}
+                              onBackToRecipe={
+                                forgeReturnSlug === selectionSlug
+                                  ? onBackToRecipe
+                                  : undefined
+                              }
+                              onOpenMyTrades={() =>
+                                onOpenMyTrades(receipt.traded)
+                              }
                             />
                           )}
 
@@ -3047,7 +3217,7 @@ function MemberAuctionHousePanel({
                                         />
                                         {maxBuyableFromBook > 1 && (
                                           <div className={quickQtyRowCls}>
-                                            {[1, 5, 10, maxBuyableFromBook]
+                                            {[1, 5, 10, Math.max(1, maxBuyQty)]
                                               .filter(
                                                 (n, idx, arr) =>
                                                   n <= maxBuyableFromBook &&
@@ -3056,8 +3226,7 @@ function MemberAuctionHousePanel({
                                               .map((n) => {
                                                 const isSelected = buyQty === n;
                                                 const isMax =
-                                                  n === maxBuyableFromBook &&
-                                                  maxBuyableFromBook > 1;
+                                                  n === maxBuyQty && n > 1;
                                                 return (
                                                   <Button
                                                     key={n}
@@ -3521,7 +3690,7 @@ function MemberAuctionHousePanel({
                                       <button
                                         type="button"
                                         className="manage-link"
-                                        onClick={onOpenMyTrades}
+                                        onClick={() => onOpenMyTrades()}
                                       >
                                         Manage in My Trades &amp; Bids
                                       </button>
@@ -4054,7 +4223,7 @@ const subNavRowCls = css`
   flex-wrap: wrap;
 `;
 
-const categoryFilterBarCls = css`
+export const categoryFilterBarCls = css`
   && {
     border: 1px solid rgba(15, 23, 42, 0.08);
     border-radius: 11px;
@@ -4146,7 +4315,7 @@ const categoryFilterBarCls = css`
   }
 `;
 
-const marketCategoryBarMobileCls = css`
+export const marketCategoryBarMobileCls = css`
   @media (max-width: 600px) {
     && {
       padding: 4px;

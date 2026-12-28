@@ -4,8 +4,12 @@ const path = require('node:path');
 const test = require('node:test');
 const React = require('react');
 const { transformSync } = require('esbuild');
+const source = file => transformSync(readFileSync(path.resolve(__dirname, file), 'utf8'), {loader:'ts',format:'cjs'}).code;
+const cast = { exports: {} }, twinkleEmoji = { exports: {} };
+new Function('module', 'exports', source('../src/helpers/redSquareCast.ts'))(cast, cast.exports);
+new Function('require', 'module', 'exports', source('../src/helpers/twinkleEmoji.ts'))(() => cast.exports, twinkleEmoji, twinkleEmoji.exports);
 const registry = { exports: {} };
-new Function('module', 'exports', transformSync(readFileSync(path.resolve(__dirname, '../src/constants/chatReactions.ts'), 'utf8'), {loader:'ts',format:'cjs'}).code)(registry,registry.exports);
+new Function('require', 'module', 'exports', transformSync(readFileSync(path.resolve(__dirname, '../src/constants/chatReactions.ts'), 'utf8'), {loader:'ts',format:'cjs'}).code)(() => twinkleEmoji.exports, registry,registry.exports);
 
 function loadModule(file, deps) {
   const mod = { exports: {} };

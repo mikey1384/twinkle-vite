@@ -50,12 +50,14 @@ const STYLE_SUGGESTIONS = [
   'Clay',
   'Oil painting'
 ];
-const PROMPT_MAX = 1000;
+export const PICTURE_DAY_PROMPT_MAX = 1000;
 const STYLE_MAX = 120;
 
 export default function PictureDayScreen({
   questionId,
   question,
+  eyebrow = 'Picture Day',
+  onChangeKind,
   initialPicture,
   submitting,
   submitError,
@@ -65,6 +67,9 @@ export default function PictureDayScreen({
 }: {
   questionId: number;
   question: string;
+  eyebrow?: string;
+  // Free Page: back to the picker, with the words written so far
+  onChangeKind?: (words: string) => void;
   initialPicture: PictureDayState;
   submitting: boolean;
   submitError?: string | null;
@@ -194,7 +199,7 @@ export default function PictureDayScreen({
   return (
     <ErrorBoundary componentPath="DailyQuestionPanel/PictureDay">
       <div className={containerCls}>
-        <div className={eyebrowCls}>Picture Day</div>
+        <div className={eyebrowCls}>{eyebrow}</div>
         {generating && job ? (
           <PictureDayProgress
             job={job}
@@ -292,7 +297,7 @@ export default function PictureDayScreen({
                 className={promptAreaCls}
                 placeholder="A fox reading a book under a giant mushroom at sunset..."
                 value={prompt}
-                maxLength={PROMPT_MAX}
+                maxLength={PICTURE_DAY_PROMPT_MAX}
                 disabled={busy}
                 onChange={(e) => setPrompt(e.target.value)}
               />
@@ -430,6 +435,18 @@ export default function PictureDayScreen({
                   ? 'Finish with my words only, no picture'
                   : 'Finish with my words only'}
               </button>
+              {onChangeKind && (
+                <button
+                  type="button"
+                  className={paperTextButtonCls}
+                  style={{ alignSelf: 'center' }}
+                  disabled={busy}
+                  onClick={() => onChangeKind(prompt)}
+                >
+                  <Icon icon="arrow-left" />
+                  Pick another page
+                </button>
+              )}
             </div>
           </>
         )}

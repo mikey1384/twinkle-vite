@@ -1177,6 +1177,59 @@ export default function managementRequestHelpers({
         return handleError(error);
       }
     },
+    // the parent confirms with a card before Mikey answers
+    async askParentForCard(itemId: number) {
+      try {
+        await request.put(
+          `${URL}/management/approval/parentLink/card`,
+          { itemId },
+          auth()
+        );
+      } catch (error) {
+        return handleError(error);
+      }
+    },
+    // a parent's emailed reply; `answer` null takes back "not yet"
+    async answerParentReply(answer: {
+      itemId: number;
+      answer: 'approve' | 'answer' | 'decline' | 'wait' | null;
+      text?: string;
+    }) {
+      try {
+        const {
+          data: { status }
+        } = await request.put(
+          `${URL}/management/approval/parentReply`,
+          answer,
+          auth()
+        );
+        return status;
+      } catch (error) {
+        return handleError(error);
+      }
+    },
+    // a parent's idea or feedback: write back, or mark it read
+    async answerParentFeedback(answer: { itemId: number; answer: 'reply' | 'read'; text?: string }) {
+      try {
+        const {
+          data: { status }
+        } = await request.put(`${URL}/management/approval/parentFeedback`, answer, auth());
+        return status;
+      } catch (error) {
+        return handleError(error);
+      }
+    },
+    // a parent named their child's hagwon branch: yes enrolls the child
+    async answerParentHagwon(answer: { itemId: number; yes: boolean }) {
+      try {
+        const {
+          data: { status }
+        } = await request.put(`${URL}/management/approval/parentHagwon`, answer, auth());
+        return status;
+      } catch (error) {
+        return handleError(error);
+      }
+    },
     async loadApprovalItemById(approvalId: number) {
       try {
         const { data: approvalItem } = await request.get(

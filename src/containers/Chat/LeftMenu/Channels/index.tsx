@@ -183,7 +183,7 @@ export default function Channels({
           min-height: 0;
           overscroll-behavior-y: contain;
           scrollbar-width: thin;
-          touch-action: pan-y;
+          touch-action: pan-x pan-y;
           -webkit-overflow-scrolling: touch;
           @media (max-width: ${mobileMaxWidth}) {
             -webkit-overflow-scrolling: auto;

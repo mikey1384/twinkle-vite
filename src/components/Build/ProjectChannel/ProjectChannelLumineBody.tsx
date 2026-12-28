@@ -1,6 +1,7 @@
 import React from 'react';
 import { css } from '@emotion/css';
 import { getTactileActionClass } from '~/components/ContentActions';
+import ReplyShow from '../ReplyShow';
 import ProjectChannelScreenshot from './ProjectChannelScreenshot';
 import Icon from '~/components/Icon';
 import RichText from '~/components/Texts/RichText';
@@ -72,7 +73,8 @@ export default function ProjectChannelLumineBody({
   onHandToCli,
   onInspectPreview,
   onInspectDiff,
-  onToggleVote
+  onToggleVote,
+  onReply
 }: {
   surface?: 'chat' | 'studio';
   messageId: number;
@@ -95,6 +97,7 @@ export default function ProjectChannelLumineBody({
   onInspectPreview?: (artifactVersionId: number) => void;
   onInspectDiff?: (messageId: number, paths: string[]) => void;
   onToggleVote?: (messageId: number, voteKind: ProjectChannelVoteKind) => void;
+  onReply?: (text: string, targetMessageId: number) => Promise<void>;
 }) {
   const meta = projectMessage?.meta || null;
   const isViaLumineCli = meta?.origin === 'lumine_cli';
@@ -109,20 +112,25 @@ export default function ProjectChannelLumineBody({
     isViaLumineCli,
     hasHandler: Boolean(onWatchLumineCode)
   });
+  // Only the owner may cancel a helper's task; others get no handler for it.
+  const canCancel =
+    isViaLumineCli && cliTaskId > 0
+      ? Boolean(onCancelCliTask)
+      : Boolean(onDismissProposal);
   const showBuildingCancel = shouldShowBuildingCancelButton({
     isBuilding,
     isFounder,
     isViaLumineCli,
-    hasDismissHandler: Boolean(onDismissProposal),
-    cliTaskId
+    hasDismissHandler: canCancel,
+    cliTaskId: canCancel ? cliTaskId : 0
   });
   const showBuildingActions = shouldShowBuildingActionRow({
     isBuilding,
     isFounder,
     isViaLumineCli,
     hasWatchHandler: Boolean(onWatchLumineCode),
-    hasDismissHandler: Boolean(onDismissProposal),
-    cliTaskId
+    hasDismissHandler: canCancel,
+    cliTaskId: canCancel ? cliTaskId : 0
   });
   const hasPreview = Boolean(meta?.artifactVersionId);
   const publishedState = resolvePublishedMessageState({
@@ -159,8 +167,10 @@ export default function ProjectChannelLumineBody({
             liveRun={liveRun || projectMessage?.liveRun}
             surface={surface}
             messageId={messageId}
+            note={
+              meta?.cliMeta?.draftOnly ? 'Replies and draft changes only' : ''
+            }
           />
-          {meta?.cliMeta?.draftOnly && <div>Replies and draft changes only</div>}
           {showBuildingActions ? (
             <div className={voteRowClass}>
               {showWatchLumineCode && onWatchLumineCode ? (
@@ -310,6 +320,15 @@ export default function ProjectChannelLumineBody({
           buildId={buildId}
           messageId={messageId}
           artifactVersionId={meta.artifactVersionId}
+        />
+      ) : null}
+      {!isBuilding && buildId && diff?.showId ? (
+        <ReplyShow
+          key={diff.showId}
+          buildId={buildId}
+          showId={diff.showId}
+          canChoose={isFounder}
+          onSend={onReply ? (text) => onReply(text, messageId) : undefined}
         />
       ) : null}
       {hasPreview || (diff && diff.filesChanged > 0) ? (

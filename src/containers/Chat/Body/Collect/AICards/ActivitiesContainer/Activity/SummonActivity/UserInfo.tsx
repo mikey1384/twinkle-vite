@@ -29,6 +29,7 @@ export default function UserInfo({
         `}
       >
         <ProfilePic
+          simpleFrame
           style={{ width: '100%' }}
           profilePicUrl={user.profilePicUrl}
           userId={user.id}
@@ -36,7 +37,7 @@ export default function UserInfo({
       </div>
       <div
         style={{
-          marginTop: '1rem',
+          marginTop: '1.2rem',
           display: 'flex',
           flexDirection: 'column',
           justifyContent: 'center',

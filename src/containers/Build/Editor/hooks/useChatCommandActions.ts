@@ -1,5 +1,6 @@
 import { scanBuildSecret } from '~/helpers/buildSecretScan';
 import { socket } from '~/constants/sockets/api';
+import { runsRootApp } from '../helpers/branches';
 import { LUMINE_MESSAGE_MAX_CHARS } from '../helpers/chatUploads';
 import {
   CURRENT_THREE_VENDOR_PREFIX,
@@ -194,7 +195,7 @@ export default function useChatCommandActions({
     const requesterOwnsRootBuild =
       currentBuildIsContributionFork &&
       rootBuildId > 0 &&
-      Number(build.rootBuildUserId || 0) === Number(userId || 0);
+      runsRootApp(build, userId);
     const normalizedPaths = Array.from(
       new Set(
         (Array.isArray(paths) ? paths : [])

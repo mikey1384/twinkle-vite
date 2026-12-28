@@ -6,7 +6,10 @@ import Icon from '~/components/Icon';
 import { useAppContext } from '~/contexts';
 import { Color } from '~/constants/css';
 import { useRoleColor } from '~/theme/hooks/useRoleColor';
+import { LoadTeamError } from './AppPeopleRow';
+import BuildCeoCard from './BuildCeoCard';
 import ContributorInvitePicker from './ContributorInvitePicker';
+import type { BuildCeo } from '~/helpers/buildCeo';
 import {
   normalizeBuildCollaborationMode,
   teamJoinPolicy,
@@ -26,6 +29,7 @@ interface BuildLike {
   contributionAccess?: BuildContributionAccess;
   lumineChatVisibility?: BuildLumineChatVisibility | 'public';
   lumineFixReviewRequired?: boolean | number;
+  ceo?: BuildCeo | null;
 }
 
 interface BuildContributorInvite {
@@ -38,7 +42,7 @@ interface BuildContributorInvite {
 interface CollaborationSettingsModalProps {
   build: BuildLike;
   canShowLumineChatVisibilitySetting: boolean;
-  onBuildPatch: (patch: Record<string, any>) => void;
+  onBuildPatch: (patch: Record<string, any>, onlyForBuildId?: number) => void;
   onHide: () => void;
 }
 
@@ -306,6 +310,7 @@ export default function CollaborationSettingsModal({
   const [savingSettings, setSavingSettings] = useState(false);
   const [settingsError, setSettingsError] = useState('');
   const [loadingContributors, setLoadingContributors] = useState(false);
+  const [contributorsFailed, setContributorsFailed] = useState(false);
   const modalMountedRef = useRef(false);
   const activeBuildIdRef = useRef(Number(build.id || 0));
   const contributorLoadSequenceRef = useRef(0);
@@ -483,6 +488,9 @@ export default function CollaborationSettingsModal({
                 <span className={mutedTextClass}>Loading...</span>
               ) : null}
             </div>
+            {contributorsFailed ? (
+              <LoadTeamError onRetry={reloadContributors} />
+            ) : null}
             {contributorsReady ? (
               <ContributorInvitePicker
                 buildId={build.id}
@@ -494,6 +502,23 @@ export default function CollaborationSettingsModal({
               />
             ) : null}
           </div>
+        ) : null}
+        {contributorsReady ? (
+          <BuildCeoCard
+            key={build.id}
+            buildId={Number(build.id)}
+            ceo={build.ceo || null}
+            teammates={contributors.filter(
+              (contributor) => Number(contributor.acceptedAt || 0) > 0
+            )}
+            invitedCount={
+              contributors.filter(
+                (contributor) => Number(contributor.acceptedAt || 0) <= 0
+              ).length
+            }
+            disabled={savingSettings}
+            onChange={(ceo) => onBuildPatch({ ceo }, Number(build.id))}
+          />
         ) : null}
         {settingsError ? (
           <span className={errorClass}>{settingsError}</span>
@@ -565,8 +590,11 @@ export default function CollaborationSettingsModal({
     if (!buildId) return;
     const loadSequence = ++contributorLoadSequenceRef.current;
     setLoadingContributors(true);
+    setContributorsFailed(false);
     try {
-      const result = await loadBuildContributors(buildId);
+      const result = await loadBuildContributors(buildId, {
+        collapseKey: null
+      });
       if (
         !modalMountedRef.current ||
         activeBuildIdRef.current !== buildId ||
@@ -580,6 +608,9 @@ export default function CollaborationSettingsModal({
       setContributorsBuildId(buildId);
     } catch (error) {
       console.error('Failed to load build contributors:', error);
+      if (loadSequence === contributorLoadSequenceRef.current) {
+        setContributorsFailed(true);
+      }
     } finally {
       if (
         modalMountedRef.current &&

@@ -5,6 +5,7 @@ import URL from '~/constants/URL';
 import { setFeatureHealthTransport } from '~/helpers/featureHealthBeacon';
 
 type RequestHelperModuleName =
+  | 'avatar'
   | 'build'
   | 'chat'
   | 'chess'
@@ -46,6 +47,7 @@ const helperModuleLoaders: Record<
   RequestHelperModuleName,
   () => Promise<RequestHelperModule>
 > = {
+  avatar: () => import('./avatar'),
   build: () => import('./build'),
   chat: () => import('./chat'),
   chess: () => import('./chess'),
@@ -72,7 +74,18 @@ function registerMethods(
   }
 }
 
+registerMethods('avatar', [
+  'loadMyAvatar',
+  'saveMyAvatar',
+  'saveAvatarFrame',
+  'saveAvatarShown'
+]);
+
 registerMethods('inventory', [
+  'loadEmojiKeyboard',
+  'loadEmojiMonsters',
+  'loadEmojiCraftCards',
+  'craftCardEmoji',
   'loadSatchel',
   'disenchantMaterial',
   'loadForgeState',
@@ -81,6 +94,7 @@ registerMethods('inventory', [
   'loadTradeMaterials',
   'loadAuctionHouseCommodities',
   'loadTradeMarketSummary',
+  'loadTradeFeed',
   'loadMarketPriceHistory',
   'loadAICardBenchmarks',
   'listAuctionHouseItem',
@@ -105,6 +119,9 @@ registerMethods('build', [
   'movieRequest',
   'loadProjectChannel',
   'loadProjectChannelScreenshot',
+  'loadBuildReplyShow',
+  'loadLatestBuildReplyShow',
+  'recordBuildReplyShowEvent',
   'loadProjectChannelByChatId',
   'activateStudioProjectChannel',
   'requestBuildTeamChat',
@@ -329,6 +346,9 @@ registerMethods('build', [
   'loadPublicBuilds',
   'generateBuildTags',
   'forkBuild',
+  'setBuildCeo',
+  'endBuildCeo',
+  'loadBuildGiftChoices',
   'updateBuildCollaboration',
   'updateBuildLumineChatVisibility',
   'updateBuildLumineModelPreference',
@@ -501,6 +521,8 @@ registerMethods('build', [
   'loadOffenseBetaOgPreview',
   'loadLuminePassOffer',
   'requestLuminePassParentApproval',
+  'loadFamilyPlanWayIn',
+  'openLuminePassParentPage',
   'loadLuminePassParentPreview',
   'startLuminePassZeroCardTrial',
   'declineLuminePassParentRequest',
@@ -737,6 +759,7 @@ registerMethods('content', [
   'setDailyQuestionNextCategory',
   'setDailyQuestionCurrentFocus',
   'getDailyTrainingQuestion',
+  'getDailyFreePage',
   'loadDailyReflectionModes',
   'generateDailyPicture',
   'loadDailyPicture',
@@ -870,6 +893,10 @@ registerMethods('management', [
   'approveRequesterAsStaff',
   'makeRequesterParent',
   'answerParentRequest',
+  'askParentForCard',
+  'answerParentReply',
+  'answerParentFeedback',
+  'answerParentHagwon',
   'submitDobForApproval',
   'updateBanStatus',
   'loadAICardForImageRegeneration',
@@ -1002,6 +1029,7 @@ registerMethods('chat', [
   'generateAICardImage',
   'loadAICardImageStatus',
   'getOffersForCard',
+  'loadAICardHistory',
   'getOffersForCardByPrice',
   'getIncomingCardOffers',
   'getMyAICardOffers',
@@ -1104,7 +1132,6 @@ registerMethods('chat', [
   'continueWordBattle',
   'loadWordBattleAudio',
   'captureWordBattle',
-  'readWordBattle',
   'loadWordBattleDen',
   'loadWordBattleLog',
   'loadWordBattleRankings',
@@ -1393,12 +1420,38 @@ registerMethods('user', [
   'sendParentDashboardCheer',
   'markParentConciergeNoteRead',
   'loadParentDashboardAdminCandidates',
+  'loadParentFeedback',
+  'sendParentFeedback',
+  'markParentFeedbackSeen',
   'loadParentLinks',
   'connectChildWithCode',
   'loadMyParentLinks',
+  'loadSignupHagwonAnswer',
+  'loadChildHagwon',
+  'saveChildHagwon',
+  'loadChildAccounts',
+  'askAboutChildAccount',
+  'loadChildLimitsForParent',
+  'saveChildLimit',
+  'loadChildSettingsForParent',
+  'saveChildSetting',
+  'loadMyLimits',
+  'countMyTime',
+  'answerMyLimit',
+  'answerMySetting',
+  'loadMyHelpers',
+  'writeToHelper',
   'makeParentCode',
   'setChildPassword',
   'makeOtherParentCode',
+  'startChildCheck',
+  'finishChildCheck',
+  'startMadeChildCheck',
+  'loadLearnerHome',
+  'loadLearnerStories',
+  'loadLearnerExams',
+  'startLearnerRound',
+  'answerLearnerRound',
   'createChildAccount',
   'answerParentLink',
   'stopParentLink',

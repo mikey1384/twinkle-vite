@@ -79,6 +79,7 @@ const initialUserState = {
   profiles: [],
   profilesLoaded: false,
   searchedProfiles: [],
+  searchedProfilesFor: '',
   sessionInterruption:
     null as ReturnType<typeof createSessionInterruption> | null,
   signinModalShown: false,

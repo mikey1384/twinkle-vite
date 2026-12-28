@@ -2,14 +2,12 @@ import { Z_INDEX } from '~/constants/zIndex';
 import { css, keyframes } from '@emotion/css';
 import { mobileMaxWidth } from '~/constants/css';
 import { APP_SHELL_FIXED_BOTTOM_OFFSET_STYLE } from '~/constants/appShell';
+import { GUIDE_COLOR } from '~/components/GuideSpotlightRing';
 import type { WelcomeTourGuide } from './rules';
 
 // One look for the greeter and the tour: a visual-novel dialogue box in deep
 // navy with the guide's colour as its accent (solid colours only).
-export const GUIDE_COLOR: Record<WelcomeTourGuide, string> = {
-  zero: 'rgb(65, 140, 235)',
-  ciel: 'rgb(255, 105, 180)'
-};
+export { GUIDE_COLOR };
 export const GUIDE_SOFT: Record<WelcomeTourGuide, string> = {
   zero: 'rgba(65, 140, 235, 0.18)',
   ciel: 'rgba(255, 105, 180, 0.18)'
@@ -273,9 +271,21 @@ export const closeClass = css`
 `;
 
 // ---- the tour panel --------------------------------------------------------
+// The tour darkens the whole screen, site header and phone bar too. The bar's
+// long-press menu lives inside the header: while it is open the tour goes back
+// under both. The panel comes after the spotlight in the page, so it wins at
+// the same level.
+const TOUR_Z = Z_INDEX.mobileNav;
+const underPhoneMenu = `
+  body:has([data-long-press-menu]) & {
+    z-index: ${WELCOME_Z};
+  }
+`;
+
 export const tourDockClass = css`
   position: fixed;
-  z-index: ${WELCOME_Z};
+  z-index: ${TOUR_Z};
+  ${underPhoneMenu}
   ${overGrammarbles(2)}
   right: 2.4rem;
   bottom: 2.4rem;
@@ -291,9 +301,19 @@ export const tourDockClass = css`
     top: 6rem;
     bottom: auto;
   }
-  &[data-panel='top-left'] {
+  &[data-panel$='-left'] {
     right: auto;
     left: 2.4rem;
+  }
+  @media (min-height: 521px) {
+    &[data-panel$='-left'] {
+      /* about half the window: what it points at is on the right */
+      width: clamp(38rem, calc(50vw - 3.6rem), 44rem);
+    }
+  }
+  &[data-panel='top-narrow-left'] {
+    /* the same on a wide, short screen */
+    width: clamp(34rem, calc(50vw - 3.6rem), 44rem);
   }
   @media (max-width: ${mobileMaxWidth}) {
     left: 1rem;
@@ -308,12 +328,19 @@ export const tourDockClass = css`
     &[data-folded='true'][data-panel^='top'] {
       top: 6.8rem;
     }
-    &[data-panel='top-left'] {
+    &[data-panel$='-left'] {
+      width: auto;
       left: 1rem;
       right: 1rem;
     }
     &[data-beside-dock='true'] {
       left: 1rem;
+    }
+  }
+  /* a phone on its side: from the top edge, so its buttons stay on screen */
+  @media (max-height: 520px) {
+    &[data-panel^='top'] {
+      top: 1rem;
     }
   }
 `;
@@ -358,6 +385,24 @@ export const tourPanelClass = css`
   border-radius: 1.6rem;
   box-shadow: 0 1.6rem 4rem rgba(5, 8, 24, 0.45);
   padding: 1.2rem 1.6rem 1.4rem;
+  /* the stops and Skip tour only */
+  [data-slim] & {
+    margin-top: 0;
+    padding: 0.4rem 1rem 0;
+    > :not(nav, button, :has(nav)) {
+      /* still there for focus and screen readers */
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      min-height: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+    > :last-child {
+      display: none;
+    }
+  }
   animation: ${slideUp} 0.4s cubic-bezier(0.2, 0.8, 0.2, 1) both;
   /* reduced motion: still, placed at once (review 11-26 #9) */
   @media (prefers-reduced-motion: reduce) {
@@ -370,6 +415,9 @@ export const tourPanelClass = css`
 `;
 
 export const tourSpriteClass = css`
+  [data-slim] & {
+    display: none;
+  }
   position: absolute;
   left: 0.8rem;
   bottom: calc(100% - 5.4rem);
@@ -395,6 +443,9 @@ export const tourHeadClass = css`
   /* room for Skip tour in the corner */
   padding-right: 7.6rem;
   min-height: 4.4rem;
+  [data-slim] & {
+    padding-left: 0;
+  }
   @media (max-width: ${mobileMaxWidth}) {
     padding-left: 7rem;
     min-height: 3.6rem;
@@ -517,8 +568,13 @@ export const extraClass = css`
 
 export const actionsClass = css`
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 0.8rem;
+  /* Next keeps its corner when the row wraps */
+  > :last-child {
+    margin-left: auto;
+  }
   .spacer {
     flex: 1;
   }
@@ -672,18 +728,11 @@ export const skipButtonClass = css`
   }
 `;
 
-export const spotlightClass = css`
-  position: fixed;
-  z-index: ${WELCOME_Z - 1};
+// the layer only: the look is GuideSpotlightRing's
+export const spotlightLayerClass = css`
+  z-index: ${TOUR_Z};
+  ${underPhoneMenu}
   ${overGrammarbles(1)}
-  pointer-events: none;
-  border-radius: 1.2rem;
-  box-shadow: 0 0 0 3px var(--guide), 0 0 0 9999px rgba(6, 9, 26, 0.42);
-  transition: top 0.25s ease, left 0.25s ease, width 0.25s ease, height 0.25s ease;
-  /* reduced motion: still, placed at once (review 11-26 #9) */
-  @media (prefers-reduced-motion: reduce) {
-    transition: none;
-  }
 `;
 
 // small cards and chips inside the panel

@@ -1,4 +1,4 @@
-import { hoverQuery } from '~/styles/hover';
+import { canHover, hoverQuery } from '~/styles/hover';
 import React, {
   useEffect,
   useMemo,
@@ -13,6 +13,7 @@ import PlayButton, { PLAYER_PLAY_BUTTON_SIZE } from '~/components/PlayButton';
 import VideoControls, { PlayerController } from './VideoControls';
 import UnsupportedVideoNotice from './UnsupportedVideoNotice';
 import { CinemaLevel, getCinemaToggles } from '~/components/CinemaMode';
+import useConvertedVideo from '~/helpers/hooks/useConvertedVideo';
 
 declare global {
   interface Window {
@@ -78,6 +79,10 @@ type WebKitFullscreenElement = Element & {
   webkitRequestFullscreen?: () => Promise<void> | void;
 };
 
+type WebKitFullscreenVideo = HTMLVideoElement & {
+  webkitEnterFullscreen?: () => void;
+};
+
 function getFullscreenElement() {
   const fullscreenDocument = document as WebKitFullscreenDocument;
   return (
@@ -87,12 +92,26 @@ function getFullscreenElement() {
   );
 }
 
-function requestFullscreen(element: Element) {
-  if (element.requestFullscreen) {
-    void element.requestFullscreen();
-    return;
+// A browser may refuse full screen (an embedded page, a lost tap). The video
+// just stays where it is.
+async function requestFullscreen(element: Element) {
+  try {
+    if (element.requestFullscreen) await element.requestFullscreen();
+    else await (element as WebKitFullscreenElement).webkitRequestFullscreen?.();
+  } catch {
+    // refused
   }
-  void (element as WebKitFullscreenElement).webkitRequestFullscreen?.();
+}
+
+// iPhones can only open the video itself full screen, and throw before its
+// details have loaded or when it has no picture.
+function openVideoFullscreen(video: WebKitFullscreenVideo) {
+  if (video.readyState < HTMLMediaElement.HAVE_METADATA) return;
+  try {
+    video.webkitEnterFullscreen?.();
+  } catch {
+    // refused
+  }
 }
 
 function exitFullscreen() {
@@ -129,6 +148,16 @@ const VideoPlayer = memo(
       showCinema?: boolean;
       cinemaLevel?: CinemaLevel;
       onSetCinemaLevel?: (level: CinemaLevel) => void;
+      accentColor?: string;
+      downloadUrl?: string;
+      // Playing inside a VideoFrame, which draws the picture behind the video,
+      // the first play button and its own "can't play" message.
+      framed?: boolean;
+      onMetadata?: (details: {
+        duration: number;
+        width: number;
+        height: number;
+      }) => void;
     }
   >((props, ref) => {
     const internalRef = useRef<
@@ -176,7 +205,12 @@ const VideoPlayer = memo(
     const [playerError, setPlayerError] = useState(false);
     // A file video the browser refused outright (MKV on iOS, AVI anywhere). The
     // player is replaced by a notice instead of a play button that does nothing.
-    const [unsupportedSource, setUnsupportedSource] = useState(false);
+    // A framed player's owner decides what shows when the file can't play.
+    const converted = useConvertedVideo(
+      props?.fileType === 'video' && !props?.framed ? props?.src : ''
+    );
+    const { refusedSrc, setRefusedSrc } = converted;
+    const fileSrc = converted.src || props?.src;
 
     // For YouTube the click layer is pointer-events:none (so YouTube's own UI —
     // skip-ad, watch-on-YouTube, prompts — stays clickable), which means nothing
@@ -208,7 +242,6 @@ const VideoPlayer = memo(
     };
 
     useEffect(() => {
-      setUnsupportedSource(false);
       if (props?.fileType === 'youtube') {
         setPlayerError(false);
         initYouTubePlayer();
@@ -220,6 +253,9 @@ const VideoPlayer = memo(
       const player = playerRef.current;
       if (!player) return;
 
+      // Another file starts out paused, and no `pause` need say so.
+      setIsPlaying(false);
+      setBuffering(false);
       const mediaPlayer = player as HTMLMediaElement;
       mediaPlayer.currentTime = props?.initialTime || 0;
       mediaPlayer.addEventListener('timeupdate', handleTimeUpdate);
@@ -240,7 +276,7 @@ const VideoPlayer = memo(
         mediaPlayer.removeEventListener('loadedmetadata', syncSnapshot);
       };
       // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [props?.fileType, props?.src]);
+    }, [props?.fileType, fileSrc]);
 
     useEffect(() => {
       const player = playerRef.current;
@@ -529,21 +565,39 @@ const VideoPlayer = memo(
     // pointer sits over the cross-origin iframe, which controls its own cursor.
     const hideCursor = useIdleChrome && !controlsVisible;
 
-    if (unsupportedSource && props?.fileType === 'video') {
-      return <UnsupportedVideoNotice src={props?.src} style={commonProps.style} />;
+    if (
+      refusedSrc &&
+      refusedSrc === fileSrc &&
+      !props?.framed &&
+      !converted.isChecking
+    ) {
+      return (
+        <UnsupportedVideoNotice
+          isConverting={converted.isConverting}
+          src={props?.src}
+          style={commonProps.style}
+        />
+      );
     }
 
     if (useCustom) {
       return (
         <div
           ref={rootRef}
-          className={cx(rootClass, hideCursor && hideCursorClass)}
+          className={cx(
+            rootClass,
+            hideCursor && hideCursorClass,
+            props?.framed && framedRootClass
+          )}
           style={{
             ...props?.style,
             width: props?.width,
             height: props?.height
           }}
           tabIndex={0}
+          {...(props?.framed
+            ? { role: 'group', 'aria-label': 'Video player' }
+            : {})}
           onMouseMove={revealControls}
           onMouseLeave={handleRootLeave}
         >
@@ -552,10 +606,11 @@ const VideoPlayer = memo(
           ) : (
             <video
               className={mediaFillClass}
-              src={props?.src}
+              src={fileSrc}
               onError={handleNativeMediaError}
               playsInline={props?.playsInline !== false}
               preload={props?.preload}
+              onLoadedMetadata={handleMetadata}
               ref={playerRef as React.RefObject<HTMLVideoElement>}
             />
           )}
@@ -583,7 +638,10 @@ const VideoPlayer = memo(
             onDoubleClick={handleLayerDoubleClick}
           />
           <div
-            className={pauseOverlayClass}
+            className={cx(
+              pauseOverlayClass,
+              props?.framed && framedPauseOverlayClass
+            )}
             style={{
               opacity: !playerError && !isPlaying && !buffering ? 1 : 0,
               pointerEvents:
@@ -619,6 +677,10 @@ const VideoPlayer = memo(
               onSetCinemaLevel={props?.onSetCinemaLevel}
               showFullscreen
               onToggleFullscreen={toggleFullscreen}
+              onActivity={revealControls}
+              accentColor={props?.accentColor}
+              downloadUrl={props?.downloadUrl}
+              touchSized={props?.framed}
             />
           )}
         </div>
@@ -708,7 +770,7 @@ const VideoPlayer = memo(
       <video
         {...commonProps}
         controls
-        src={props?.src}
+        src={fileSrc}
         onError={handleNativeMediaError}
         ref={playerRef as React.RefObject<HTMLVideoElement>}
       />
@@ -716,7 +778,7 @@ const VideoPlayer = memo(
       <audio
         {...commonProps}
         controls
-        src={props?.src}
+        src={fileSrc}
         onError={handleNativeMediaError}
         ref={playerRef as React.RefObject<HTMLAudioElement>}
       />
@@ -847,6 +909,12 @@ const VideoPlayer = memo(
       }
       clickTimerRef.current = setTimeout(() => {
         clickTimerRef.current = null;
+        // A finger has no hover, so the first tap brings the controls back and
+        // the next one pauses.
+        if (props?.framed && !canHover() && isPlaying && !controlsVisible) {
+          revealControls();
+          return;
+        }
         handleTogglePlay();
       }, 250);
     }
@@ -865,8 +933,25 @@ const VideoPlayer = memo(
       if (getFullscreenElement()) {
         exitFullscreen();
       } else {
-        requestFullscreen(el);
+        const video = playerRef.current as WebKitFullscreenVideo | null;
+        const canFullscreenElement =
+          !!el.requestFullscreen ||
+          !!(el as WebKitFullscreenElement).webkitRequestFullscreen;
+        if (!canFullscreenElement && video?.webkitEnterFullscreen) {
+          openVideoFullscreen(video);
+          return;
+        }
+        void requestFullscreen(el);
       }
+    }
+
+    function handleMetadata(event: React.SyntheticEvent<HTMLVideoElement>) {
+      const { duration, videoWidth, videoHeight } = event.currentTarget;
+      props?.onMetadata?.({
+        duration,
+        width: videoWidth,
+        height: videoHeight
+      });
     }
 
     function handleMediaPlay() {
@@ -908,7 +993,7 @@ const VideoPlayer = memo(
         event.currentTarget.error?.code ===
           MediaError.MEDIA_ERR_SRC_NOT_SUPPORTED
       ) {
-        setUnsupportedSource(true);
+        setRefusedSrc(fileSrc);
       }
       props?.onError?.(event);
     }
@@ -1044,6 +1129,29 @@ const rootClass = css`
     height: 100% !important;
     border: 0;
   }
+`;
+
+// The frame's own blurred picture shows beside a tall video.
+const framedRootClass = css`
+  background: transparent;
+  container-type: inline-size;
+  &:fullscreen {
+    background: #000;
+  }
+  &:focus-visible {
+    outline: 3px solid rgba(255, 255, 255, 0.9);
+    outline-offset: -3px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before {
+      transition: none !important;
+    }
+  }
+`;
+
+const framedPauseOverlayClass = css`
+  background: rgba(0, 0, 0, 0.18);
 `;
 
 // In theater / fullscreen, hide the cursor together with the idle controls.

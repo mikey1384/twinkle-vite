@@ -54,17 +54,15 @@ export function canSkipWakeGate({
   ready,
   stage,
   failed,
-  unavailable,
-  pastLimit
+  unavailable
 }: {
   hasState: boolean;
   ready: boolean;
   stage: WakeStage;
   failed: boolean;
   unavailable: boolean;
-  pastLimit: boolean;
 }): boolean {
-  if (!hasState || failed || unavailable || pastLimit) return false;
+  if (!hasState || failed || unavailable) return false;
   if (stage === 'wake' || stage === 'awake') return false;
   // Before the battle is ready, advance() stops at 'peek' (one cracked eye),
   // so never show or wire a dead "tap to skip" affordance there.

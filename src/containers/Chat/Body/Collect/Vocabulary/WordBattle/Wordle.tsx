@@ -27,8 +27,8 @@ export interface WordleBattleResult {
 }
 
 // The popup behind a General Chat Wordle result. Not battled: the gate.
-// Beaten: the definition. Past the day's battles: Capture / Just read it (the
-// gate's own choices). Today's answer of someone else before the member has
+// Beaten: the definition. Past the day's full-pay battles: half pay or Capture
+// (the gate's own choices). Today's answer of someone else before the member has
 // finished their own Wordle: "Finish today's Wordle first", with nothing
 // about the word.
 export function WordleWordPopup({

@@ -2,6 +2,7 @@ import React from 'react';
 import AICard from '~/components/AICard';
 import AICardPreview from '~/components/AICardPreview';
 import Icon from '~/components/Icon';
+import GiftAppSettings from '~/components/Build/GiftAppSettings';
 import TradeBuilds from '~/components/Build/TradeBuilds';
 import SelectedGroupItem from '../SelectedGroupItem';
 import { useChatContext } from '~/contexts';
@@ -29,7 +30,8 @@ export default function AssetList({
   timeZone,
   showOwnership = true,
   settled = false,
-  cancelled = false
+  cancelled = false,
+  gift
 }: {
   bundle: TradeBundle;
   groupObjs: Record<number, any>;
@@ -47,6 +49,7 @@ export default function AssetList({
   showOwnership?: boolean;
   settled?: boolean;
   cancelled?: boolean;
+  gift?: { partnerName: string; viewerIsRecipient: boolean };
 }) {
   const inReply = useReplyCardPresentation();
   const cardObj = useChatContext((v) => v.state.cardObj);
@@ -170,6 +173,14 @@ export default function AssetList({
                   : 'transfers'}{' '}
               · workspace included
             </div>
+          )}
+          {gift && settled && build.giftState && (
+            <GiftAppSettings
+              buildId={Number(build.id)}
+              state={build.giftState}
+              partnerName={gift.partnerName}
+              viewerIsRecipient={gift.viewerIsRecipient}
+            />
           )}
         </div>
       ))}

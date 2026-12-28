@@ -59,7 +59,7 @@ const wrapCls = css`
 `;
 const choicesCls = css`display: flex; flex-wrap: wrap; gap: 0.7rem; margin-top: 0.8rem;`;
 const choiceCls = css`
-  display: inline-flex; align-items: center; justify-content: center; gap: 0.6rem;
+  display: inline-flex; align-items: center; justify-content: center; gap: 0.9rem;
   flex: 1 1 14rem; min-width: 0; padding: 0.8rem;
   border: 2px solid ${ARENA.line}; border-radius: 6px;
   background: #fff; color: ${ARENA.ink}; font: inherit; font-weight: 700;

@@ -1,5 +1,6 @@
 import type { CSSProperties } from 'react';
 import { css } from '@emotion/css';
+import { ringFrameOnly } from '~/components/Avatar/AvatarFrame';
 import { Color } from '~/constants/css';
 import { COMPACT_CONTROLS_MEDIA_QUERY } from '../../constants/layout';
 import { NARROW_CONTROLS_INSET, narrowChannelsPanel } from '../styles';
@@ -10,6 +11,15 @@ import { NARROW_CONTROLS_INSET, narrowChannelsPanel } from '../styles';
 export const MAX_GRID_FACES = 7;
 export const MAX_TINY_GRID_FACES = 5;
 const TINY_PANEL = '@container chat-channels (max-width: 127.9px)';
+// Below this the circles stand 2 to 6px apart: an XP frame's wings would lie on
+// the next face, so the frame is a ring inside the face's own circle. Past
+// 1512px the page scales with rem, so the same width is also asked in rem.
+const ringPanel = `
+  @container chat-channels (max-width: 149.9px) { ${ringFrameOnly} }
+  @media (width > 1512px) {
+    @container chat-channels (max-width: 14.99rem) { ${ringFrameOnly} }
+  }
+`;
 
 export function getQuickAccessGridVars(faceCount: number) {
   const total = faceCount + 1;
@@ -31,12 +41,14 @@ const scrollingFaces = `
     grid-auto-columns: var(--circle);
     gap: 0 var(--circle-gap);
     max-width: none;
-    margin: 0;
-    padding: 0;
+    /* The scroller would cut the XP frames, which reach past the circles. This
+       room is smaller than the gap to New Group, so it covers nothing. */
+    margin: calc(var(--circle) * -0.1) calc(var(--circle) * -0.11) 0;
+    padding: calc(var(--circle) * 0.1) calc(var(--circle) * 0.11) 0;
     overflow-x: auto;
     overflow-y: hidden;
     scroll-snap-type: x mandatory;
-    scroll-padding-inline: 0;
+    scroll-padding-inline: calc(var(--circle) * 0.11);
     scrollbar-width: none;
     &::-webkit-scrollbar { display: none; }
   }
@@ -65,21 +77,22 @@ export const quickAccessClass = css`
     flex: 1;
     /* Room for whole faces only, so none is cut in half. */
     max-width: calc(
-      round(down, 100cqi - 2.2rem - var(--gear), var(--face) + 0.7rem) - 0.4rem
+      round(down, 100cqi - 2.75rem - var(--gear), var(--face) + 0.7rem) + 0.2rem
     );
-    margin-inline: auto;
+    /* The top padding is room for the XP frames, which this row would cut. */
+    margin: -0.6rem auto 0;
     display: flex;
     align-items: center;
     justify-content: safe center;
     gap: 0.7rem;
     overflow-x: auto;
     overflow-y: hidden;
-    padding: 0.3rem 0.15rem 0.45rem;
+    padding: 0.9rem 0.45rem 0.45rem;
     touch-action: pan-x pan-y;
     scrollbar-width: thin;
     overscroll-behavior-x: contain;
     scroll-snap-type: x mandatory;
-    scroll-padding-inline: 0.15rem;
+    scroll-padding-inline: 0.45rem;
     > button {
       width: var(--face);
       scroll-snap-align: start;
@@ -92,7 +105,7 @@ export const quickAccessClass = css`
       }
     }
     @media ${COMPACT_CONTROLS_MEDIA_QUERY} {
-      padding: 0.2rem 0.15rem;
+      padding: 0.8rem 0.45rem 0.2rem;
     }
   }
   .quick-access-more {
@@ -139,8 +152,9 @@ export const quickAccessClass = css`
     .quick-access-gear {
       width: 100%;
       min-width: 0;
-      /* on wide screens the circles outgrow 44px */
-      height: max(44px, calc(var(--circle) + 6px));
+      /* on wide screens the circles outgrow 44px; the extra keeps an XP
+         frame's top off the face above */
+      height: max(44px, calc(var(--circle) * 1.4));
     }
     .quick-access-gear {
       grid-column: -2;
@@ -152,6 +166,7 @@ export const quickAccessClass = css`
     }
     &[data-scrolls='true'] { ${scrollingFaces} }
   `)}
+  ${ringPanel}
   ${TINY_PANEL} {
     --columns: var(--tiny-columns);
     &[data-scrolls-tiny='true'] {

@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import { useAppContext, useKeyContext } from '~/contexts';
 import { v1 as uuidv1 } from 'uuid';
 import {
@@ -11,6 +12,7 @@ import {
   needsImageConversion,
   convertToWebFriendlyFormat
 } from '~/helpers/imageHelpers';
+import { confirmUnplayableVideo } from '~/helpers/unplayableVideo';
 import type { UploadCompletionMeta } from '~/types';
 
 // Single source of truth for uploading a file as an inline embed and getting
@@ -29,6 +31,15 @@ export default function useEmbedFileUpload() {
   const [uploadErrorType, setUploadErrorType] = useState('');
   const [uploading, setUploading] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
+  const { pathname } = useLocation();
+  // One per page and account. A batch started on another one stops there, also
+  // when the composer stays mounted, as the Build forum does.
+  const owner = useMemo(
+    () => new AbortController(),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [pathname, userId]
+  );
+  useEffect(() => () => owner.abort(), [owner]);
 
   const normalizedProgress = useMemo(() => {
     if (!Number.isFinite(uploadProgress) || uploadProgress <= 0) return 0;
@@ -64,12 +75,21 @@ export default function useEmbedFileUpload() {
     errorModalContent
   };
 
-  async function uploadForEmbed(file: File): Promise<string | undefined> {
+  // Resolves to the URL, to null when the member chose not to share this file,
+  // and to undefined when it could not be uploaded.
+  async function uploadForEmbed(
+    file: File
+  ): Promise<string | null | undefined> {
     if (uploadErrorType) setUploadErrorType('');
-    if (!file || !maxSize || !userId) return undefined;
+    const { signal } = owner;
+    if (!file || !maxSize || !userId || signal.aborted) return undefined;
     if (file.size > maxSize) {
       setUploadErrorType('size');
       return undefined;
+    }
+    const answer = confirmUnplayableVideo(file, signal);
+    if (answer !== true && !(await answer)) {
+      return signal.aborted ? undefined : null;
     }
     setUploading(true);
 

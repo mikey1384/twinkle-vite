@@ -45,7 +45,7 @@ export default function Layout({
           @media (max-width: ${mobileMaxWidth}) {
             width: 35vw;
             flex-shrink: 1;
-            touch-action: pan-y;
+            touch-action: pan-x pan-y;
           }
 
           @media ${SPLIT_NAVIGATION_MEDIA_QUERY} {

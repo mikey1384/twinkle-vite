@@ -1,7 +1,14 @@
 import React, { useState } from 'react';
 import { useAppContext } from '~/contexts';
 import type { ParentLink } from './AddChild';
-import type { ParentCopy } from './copy';
+import ChildAccounts from './ChildAccounts';
+import ChildHagwon from './ChildHagwon';
+import ChildLimits from './ChildLimits';
+import ChildSettings from './ChildSettings';
+import type { ParentCopy, ParentLang } from './copy';
+import { LIMIT_COPY } from './limitCopy';
+import OpenTwinkle from './OpenTwinkle';
+import { SETTING_COPY } from './settingCopy';
 
 // The only copy of a password just set, and a code already made. The page keeps
 // them, since it redraws when the parent looks at another child.
@@ -13,14 +20,19 @@ export interface KeptForChild {
 // What a parent can do for one connected child, under their name.
 export default function ChildTools({
   t,
+  lang,
   link,
   kept,
+  cardError,
   onKeep,
   children
 }: {
   t: ParentCopy;
+  lang: ParentLang;
   link: ParentLink;
   kept: KeptForChild;
+  // why the card check they came back from didn't pass
+  cardError: string;
   onKeep: (kept: KeptForChild) => void;
   // the button that ends the connection, last in the row
   children: React.ReactNode;
@@ -29,7 +41,7 @@ export default function ChildTools({
     (v) => v.requestHelpers.setChildPassword
   );
   const makeCode = useAppContext((v) => v.requestHelpers.makeOtherParentCode);
-  const [open, setOpen] = useState<'' | 'password' | 'invite'>('');
+  const [open, setOpen] = useState<'' | 'limits' | 'chat' | 'pause' | 'password' | 'invite'>('');
   const [password, setPassword] = useState('');
   const { code = '', password: done = '' } = kept;
   const [busy, setBusy] = useState(false);
@@ -38,7 +50,29 @@ export default function ChildTools({
   return (
     <>
       {link.hasOtherParent ? <span>{t.inviteOther}</span> : null}
+      {(link.needsCard || link.cardAsked) && link.child ? (
+        <OpenTwinkle asked={Boolean(link.cardAsked)} lang={lang} childUserId={link.child.userId} cardError={cardError} />
+      ) : null}
+      {link.state === 'active' ? <ChildHagwon lang={lang} linkId={link.id} /> : null}
+      {link.state === 'active' ? <ChildAccounts lang={lang} linkId={link.id} /> : null}
       <span className="pd-stop-row">
+        {link.state === 'active' ? (
+          <button
+            type="button"
+            aria-expanded={open === 'limits'}
+            disabled={busy}
+            onClick={() => toggle('limits')}
+          >
+            {LIMIT_COPY[lang].open}
+          </button>
+        ) : null}
+        {link.state === 'active'
+          ? (['chat', 'pause'] as const).map((kind) => (
+              <button key={kind} type="button" aria-expanded={open === kind} disabled={busy} onClick={() => toggle(kind)}>
+                {kind === 'chat' ? SETTING_COPY[lang].openChat : SETTING_COPY[lang].pause}
+              </button>
+            ))
+          : null}
         {link.canSetPassword ? (
           <button
             type="button"
@@ -61,6 +95,8 @@ export default function ChildTools({
         ) : null}
         {children}
       </span>
+      {open === 'limits' && link.state === 'active' ? <ChildLimits t={t} lang={lang} linkId={link.id} /> : null}
+      {(open === 'chat' || open === 'pause') && link.state === 'active' ? <ChildSettings key={open} t={t} lang={lang} linkId={link.id} kind={open} /> : null}
       {open === 'password' && link.canSetPassword ? (
         <form className="pd-child-tool" onSubmit={handlePassword}>
           <label className="pd-field-label" htmlFor={`pd-pass-${link.id}`}>
@@ -119,7 +155,7 @@ export default function ChildTools({
     </>
   );
 
-  function toggle(next: 'password' | 'invite') {
+  function toggle(next: 'limits' | 'chat' | 'pause' | 'password' | 'invite') {
     setError('');
     setOpen(open === next ? '' : next);
   }

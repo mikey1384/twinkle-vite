@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { resolveAskQueue, mergeReply, queueMessages } from '../src/components/Build/ProjectChannel/askQueue';
+import { isAddedReply, resolveAskQueue, mergeReply, queueMessages } from '../src/components/Build/ProjectChannel/askQueue';
 import type { ProjectChannelMessage, ProjectChannelCliDutySummary } from '../src/components/Build/ProjectChannel/types';
 
 test('queue follows active assignment across hydration and fanout, ignoring stale initial responses', () => {
@@ -67,4 +67,22 @@ test('queue sees distant active replies without shifting cursors or reviving old
   assert.deepEqual(page.messages.map((m) => m.id), [99, 100]);
   page.messages.unshift({...active, meta: {...active.meta!, proposalStatus: 'failed'}});
   assert.equal(resolveAskQueue(queueMessages(page), new Map()).count, 0);
+});
+
+test('a message added to a task is marked only while that task runs', () => {
+  const reply = (id: number, meta: object) =>
+    ({ id, meta: { origin: 'lumine_cli', ...meta } }) as unknown as ProjectChannelMessage;
+  const added = reply(40, {
+    proposalStatus: 'preview_ready', sourceMessageId: 39, cliMeta: { taskId: 2, addedToTaskId: 1 }
+  });
+  const parent = (proposalStatus: string) =>
+    reply(30, { proposalStatus, sourceMessageId: 28, cliMeta: { taskId: 1 } });
+  const addedIds = (status: string) =>
+    [...resolveAskQueue([parent(status), added], new Map()).addedIds];
+  assert.deepEqual(addedIds('building'), [39]);
+  for (const status of ['failed', 'dismissed', 'preview_ready']) {
+    assert.deepEqual(addedIds(status), []);
+  }
+  assert.equal(isAddedReply(added.meta), true);
+  assert.equal(isAddedReply({ ...added.meta!, artifactVersionId: 9 }), false);
 });

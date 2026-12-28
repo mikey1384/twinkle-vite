@@ -75,6 +75,7 @@ export default function ProfileEmbedCard({
             profilePicUrl={profile?.profilePicUrl || ''}
             online={online ?? profile?.online}
             statusShown
+            simpleFrame
           />
         </div>
         <div className="profile-embed-card__details">
@@ -231,6 +232,9 @@ const profileEmbedCardClass = css`
     justify-content: center;
     width: 4.8rem;
     min-width: 0;
+    /* Room for the XP frame around the picture, which the card would cut. Kept
+       for everyone: the frame arrives after the page, and nothing may move. */
+    margin-top: 0.8rem;
   }
   .profile-embed-card__avatar {
     width: 100%;
@@ -469,6 +473,7 @@ const profileEmbedCardClass = css`
     }
     .profile-embed-card__avatar-wrap {
       width: 10rem;
+      margin: 1.8rem 0 0.8rem;
     }
     .profile-embed-card__username {
       font-size: 2.2rem;
@@ -505,7 +510,7 @@ const chatProfileEmbedClass = css`
       align-items: start;
       text-align: left;
     }
-    .profile-embed-card__avatar-wrap { grid-area: avatar; width: 56px; }
+    .profile-embed-card__avatar-wrap { grid-area: avatar; width: 56px; margin: 0.8rem 0 0; }
     .profile-embed-card__details { grid-area: details; align-items: flex-start; gap: 6px; text-align: left; }
     .profile-embed-card__username { font-size: calc(17 * var(--px)); line-height: 1.4; white-space: normal; overflow-wrap: anywhere; }
     .profile-embed-card__title-row { justify-content: flex-start; line-height: 1.5; }

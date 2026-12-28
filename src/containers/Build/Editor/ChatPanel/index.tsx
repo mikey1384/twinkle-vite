@@ -1,3 +1,4 @@
+import LatestReplyShow from './LatestReplyShow';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { css } from '@emotion/css';
 import SegmentedToggle from '~/components/Buttons/SegmentedToggle';
@@ -26,7 +27,8 @@ import {
   BUILD_WORKSPACE_COMPACT_LANDSCAPE_MEDIA_QUERY,
   BUILD_WORKSPACE_COMPACT_MEDIA_QUERY
 } from '../constants';
-import { resolveChatStickToBottom } from '../helpers/chatStickToBottom';
+import { resolveChatStickToBottom } from '~/helpers/chatStickToBottom';
+import { ideaCardReplacesFollowUp } from '../helpers/ideaCard';
 import { LUMINE_MODE_LABELS } from '../helpers/lumineModelSelection';
 import { resolveLumineEnergyPreflight } from '../helpers/lumineEnergySteps';
 import { type ChatPanelCommunicationMode, type ChatPanelProps } from './types';
@@ -175,6 +177,7 @@ const mainUpdateNoticePlacementClass = css`
 
 type CommunicationMode = ChatPanelCommunicationMode;
 const LUMINE_BOTTOM_SCROLL_THRESHOLD = 120;
+const IDEA_CARD_TOP_GAP = 12;
 // Persisted in place of a px scrollTop when the user was at the bottom, so a
 // later restore can target the *current* bottom; saved px positions go stale
 // whenever layout reflows (font loads, message clamping, resized panel).
@@ -326,6 +329,13 @@ export default function ChatPanel({
   } | null>(null);
   const lumineStickToBottomRef = useRef(true);
   const lastLumineScrollTopRef = useRef<number | null>(null);
+  // Set while the view is held at the top of an idea card that arrived with
+  // the member at the bottom; scrollTop is where the hold last put them.
+  const ideaCardHoldRef = useRef<{
+    card: HTMLElement;
+    scrollTop: number | null;
+  } | null>(null);
+  const [ideaCardMessageId, setIdeaCardMessageId] = useState(0);
   communicationScrollTopsRef.current = communicationScrollTops;
   onCommunicationScrollChangeRef.current = onCommunicationScrollChange;
   const hasPeoplePanel = Boolean(peoplePanel);
@@ -612,12 +622,25 @@ export default function ChatPanel({
   const showGenericFollowUpQuickReplies =
     isOwner &&
     !roadmapHidesFollowUp(executionPlan, followUpPrompt) &&
+    !ideaCardReplacesFollowUp(ideaCardMessageId, followUpPrompt) &&
     runMode === 'user' &&
     !showScopedPlanQuickReplies &&
     !generating &&
     !draftMessage.trim() &&
     Boolean(normalizedFollowUpQuestion) &&
     Boolean(normalizedFollowUpSuggestedMessage);
+  const replyShow =
+    isOwner && buildId && runMode === 'user' && !generating ? (
+      <LatestReplyShow
+        buildId={buildId}
+        latestUserMessageId={messages.reduce(
+          (latest, { id, role }) => (role === 'user' && id > latest ? id : latest),
+          0
+        )}
+        onSend={onSendMessage}
+        onShownChange={handleIdeaCardShownChange}
+      />
+    ) : null;
   const [manualSecretBuild, setManualSecretBuild] = useState<number | null>(null);
   const [dismissedSecretRequest, setDismissedSecretRequest] = useState('');
   const secretRequest = useMemo(
@@ -786,6 +809,7 @@ export default function ChatPanel({
       return;
     }
     const observer = new ResizeObserver(() => {
+      if (holdIdeaCardInView(container)) return;
       if (!lumineStickToBottomRef.current) return;
       container.scrollTop = container.scrollHeight;
     });
@@ -861,10 +885,55 @@ export default function ChatPanel({
     onCommunicationModeChange?.(nextMode);
   }
 
+  // Never moves a member who scrolled up or has started typing.
+  function handleIdeaCardShownChange(
+    card: HTMLElement | null,
+    messageId: number
+  ) {
+    setIdeaCardMessageId(card ? messageId : 0);
+    ideaCardHoldRef.current = null;
+    const container = chatScrollRef.current;
+    if (container) container.style.overflowAnchor = '';
+    if (!card || !lumineStickToBottomRef.current) return;
+    if (draftMessage.trim()) {
+      lumineStickToBottomRef.current = false;
+      // Typing hid the follow-up question. With room again below, Chrome
+      // would scroll back to where the text was before that.
+      if (container) container.style.overflowAnchor = 'none';
+      return;
+    }
+    ideaCardHoldRef.current = { card, scrollTop: null };
+  }
+
+  // The card grows as its pages load, so its top is held in view until the
+  // member scrolls or something else moves the chat further down.
+  function holdIdeaCardInView(container: HTMLElement) {
+    const hold = ideaCardHoldRef.current;
+    if (!hold) return false;
+    if (hold.scrollTop !== null && container.scrollTop > hold.scrollTop + 1) {
+      ideaCardHoldRef.current = null;
+      return false;
+    }
+    container.scrollTop +=
+      hold.card.getBoundingClientRect().top -
+      container.getBoundingClientRect().top -
+      IDEA_CARD_TOP_GAP;
+    hold.scrollTop = container.scrollTop;
+    return true;
+  }
+
   function handleLumineScroll() {
     onChatScroll();
     const container = chatScrollRef.current;
     if (!container) return;
+    const hold = ideaCardHoldRef.current;
+    if (
+      hold &&
+      hold.scrollTop !== null &&
+      Math.abs(container.scrollTop - hold.scrollTop) > 1
+    ) {
+      ideaCardHoldRef.current = null;
+    }
     const stickToBottom = resolveChatStickToBottom({
       scrollTop: container.scrollTop,
       scrollHeight: container.scrollHeight,
@@ -1259,6 +1328,7 @@ export default function ChatPanel({
                     roadmap.transcriptNode
                   )
                 }
+                ideaCard={replyShow}
                 onFixRuntimeObservationMessage={onFixRuntimeObservationMessage}
                 onDeleteMessage={onDeleteMessage}
               />

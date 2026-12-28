@@ -48,11 +48,14 @@ function isBuildAppRuntimePathname(pathname: string) {
 }
 
 interface HeaderProps {
+  // a parent turned chats off: nothing to count
+  chatOff?: boolean;
   onMobileMenuOpen: any;
   style?: React.CSSProperties;
 }
 
 export default function Header({
+  chatOff,
   onMobileMenuOpen,
   style = {}
 }: HeaderProps) {
@@ -74,7 +77,8 @@ export default function Header({
   });
   const headerColor = headerRole.getColor() || Color.white();
   const chatType = useChatContext((v) => v.state.chatType);
-  const numUnreads = useChatContext((v) => v.state.numUnreads);
+  const unreads = useChatContext((v) => v.state.numUnreads);
+  const numUnreads = chatOff ? 0 : unreads;
   const numNewNotis = useNotiContext((v) => v.state.numNewNotis);
   const numNewPosts = useNotiContext((v) => v.state.numNewPosts);
   const myRewardStats = useNotiContext((v) =>
@@ -296,6 +300,7 @@ export default function Header({
         >
           <TwinkleLogo style={{ marginLeft: '3rem', flexShrink: 0 }} />
           <MainNavs
+            chatOff={chatOff}
             isAIChat={isAIChat}
             loggedIn={loggedIn}
             numChatUnreads={numUnreads}

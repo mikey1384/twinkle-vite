@@ -1,3 +1,4 @@
+import { supportsTwinkleEmoji } from '~/helpers/twinkleEmoji';
 import type useEditPolish from '~/helpers/hooks/useEditPolish';
 import { WritingPolishButton, WritingPolishPreview } from '~/components/WritingPolish';
 import React, { useEffect, useRef, useState } from 'react';
@@ -96,6 +97,7 @@ export default function TextEditSection({
         <>
           <Input
             readOnly={disabled}
+            emojiPicker
             autoFocus={autoFocusTitle}
             onChange={onTitleChange}
             onKeyUp={onTitleKeyUp}
@@ -116,6 +118,7 @@ export default function TextEditSection({
         }}
       >
         <Textarea
+          emojiPicker={supportsTwinkleEmoji(contentType)}
           readOnly={disabled}
           minRows={4}
           onChange={onTextAreaChange}
@@ -141,6 +144,7 @@ export default function TextEditSection({
           <FieldPolish writing={bodyWriting} disabled={disabled} />
           <div style={{ marginTop: '1rem', fontWeight: 'bold' }}>Secret Message</div>
           <Textarea
+            emojiPicker
             readOnly={disabled}
             minRows={4}
             onChange={onSecretAnswerChange}

@@ -1,6 +1,7 @@
 import type { AuctionCategory } from './AuctionHousePanel';
 
 export type SatchelModalInitialTab =
+  | 'feed'
   | 'auction'
   | 'satchel'
   | 'forge'
@@ -9,6 +10,8 @@ export type SatchelModalInitialTab =
 export interface TradeRouteState {
   tab: SatchelModalInitialTab;
   category: AuctionCategory;
+  // A material to open on arrival, on phones, where it is a page of its own.
+  item?: string;
 }
 
 /**

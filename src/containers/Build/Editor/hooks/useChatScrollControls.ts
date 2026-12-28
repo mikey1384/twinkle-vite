@@ -1,5 +1,5 @@
 import { useRef, type RefObject } from 'react';
-import { resolveChatStickToBottom } from '../helpers/chatStickToBottom';
+import { resolveChatStickToBottom } from '~/helpers/chatStickToBottom';
 
 interface UseChatScrollControlsOptions {
   chatEndRef: RefObject<HTMLDivElement | null>;

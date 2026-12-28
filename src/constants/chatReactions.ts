@@ -1,3 +1,5 @@
+import { emojiName, parseEmojiToken } from '~/helpers/twinkleEmoji';
+
 // Stable storage keys: changing the artwork must never change saved reactions.
 // The API's 2.2.12 client floor excludes old sprite-only clients; admitted older
 // bundles render future keys safely until a refresh loads their new artwork.
@@ -25,5 +27,7 @@ export const chatReactionOptions = [
 export type ChatReactionKey = (typeof chatReactionOptions)[number]['key'];
 
 export function getChatReaction(reaction: string) {
+  const earned = parseEmojiToken(reaction);
+  if (earned) return { key: reaction as ChatReactionKey, label: emojiName(earned), fallback: '⭐' };
   return chatReactionOptions.find(({ key }) => key === reaction);
 }

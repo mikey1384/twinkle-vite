@@ -9,7 +9,7 @@ import {
   nextPreparePollDecision
 } from '../src/containers/Chat/Body/Collect/Vocabulary/WordBattle/wake';
 
-test('canSkipWakeGate hides skip affordance at !ready && peek, unavailable, failed, pastLimit, and awake', () => {
+test('canSkipWakeGate hides skip affordance at !ready && peek, unavailable, failed, and awake', () => {
   // While preparing (not ready), sleep and stir advance to the next stage, so skip works.
   assert.equal(
     canSkipWakeGate({
@@ -17,8 +17,7 @@ test('canSkipWakeGate hides skip affordance at !ready && peek, unavailable, fail
       ready: false,
       stage: 'sleep',
       failed: false,
-      unavailable: false,
-      pastLimit: false
+      unavailable: false
     }),
     true
   );
@@ -28,8 +27,7 @@ test('canSkipWakeGate hides skip affordance at !ready && peek, unavailable, fail
       ready: false,
       stage: 'stir',
       failed: false,
-      unavailable: false,
-      pastLimit: false
+      unavailable: false
     }),
     true
   );
@@ -40,8 +38,7 @@ test('canSkipWakeGate hides skip affordance at !ready && peek, unavailable, fail
       ready: false,
       stage: 'peek',
       failed: false,
-      unavailable: false,
-      pastLimit: false
+      unavailable: false
     }),
     false
   );
@@ -52,8 +49,7 @@ test('canSkipWakeGate hides skip affordance at !ready && peek, unavailable, fail
       ready: true,
       stage: 'peek',
       failed: false,
-      unavailable: false,
-      pastLimit: false
+      unavailable: false
     }),
     true
   );
@@ -63,20 +59,18 @@ test('canSkipWakeGate hides skip affordance at !ready && peek, unavailable, fail
       ready: true,
       stage: 'yawn',
       failed: false,
-      unavailable: false,
-      pastLimit: false
+      unavailable: false
     }),
     true
   );
-  // Unavailable, failed, pastLimit, missing state, or awake are never skippable.
+  // Unavailable, failed, missing state, or awake are never skippable.
   assert.equal(
     canSkipWakeGate({
       hasState: true,
       ready: false,
       stage: 'sleep',
       failed: false,
-      unavailable: true,
-      pastLimit: false
+      unavailable: true
     }),
     false
   );
@@ -86,8 +80,7 @@ test('canSkipWakeGate hides skip affordance at !ready && peek, unavailable, fail
       ready: false,
       stage: 'sleep',
       failed: true,
-      unavailable: false,
-      pastLimit: false
+      unavailable: false
     }),
     false
   );
@@ -97,8 +90,7 @@ test('canSkipWakeGate hides skip affordance at !ready && peek, unavailable, fail
       ready: false,
       stage: 'sleep',
       failed: false,
-      unavailable: false,
-      pastLimit: false
+      unavailable: false
     }),
     false
   );
@@ -108,19 +100,7 @@ test('canSkipWakeGate hides skip affordance at !ready && peek, unavailable, fail
       ready: true,
       stage: 'awake',
       failed: false,
-      unavailable: false,
-      pastLimit: false
-    }),
-    false
-  );
-  assert.equal(
-    canSkipWakeGate({
-      hasState: true,
-      ready: true,
-      stage: 'sleep',
-      failed: false,
-      unavailable: false,
-      pastLimit: true
+      unavailable: false
     }),
     false
   );

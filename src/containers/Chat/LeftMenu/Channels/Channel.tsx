@@ -9,6 +9,7 @@ import {
   TRADE_CHAT_TYPE
 } from '~/constants/defaultValues';
 import ChatReactionEmoji from '~/components/ChatReactionEmoji';
+import { emojiTokensToText } from '~/helpers/twinkleEmoji';
 import { getChatReaction } from '~/constants/chatReactions';
 import { Link, useNavigate } from 'react-router-dom';
 import LocalContext from '../../Context';
@@ -566,7 +567,7 @@ export default function Channel({
         const truncatedContent =
           content.startsWith('/spoiler ') || content.startsWith('/secret ')
             ? 'Secret Message'
-            : content.slice(0, 100);
+            : emojiTokensToText(content).slice(0, 100);
         return <span>{`${messageSender}: ${truncatedContent}`}</span>;
       }
       // The note on a submission is optional, and the card carries the message

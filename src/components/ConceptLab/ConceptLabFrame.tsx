@@ -33,6 +33,7 @@ interface ConceptLabFrameProps {
   initialState?: Record<string, unknown> | null;
   fill?: boolean;
   onStateChange?: (next: ConceptLabLiveStateEvent) => void;
+  onTouched?: () => void;
 }
 
 const ConceptLabFrame = React.forwardRef<
@@ -47,13 +48,16 @@ const ConceptLabFrame = React.forwardRef<
     maxHeight = 760,
     initialState = null,
     fill = false,
-    onStateChange
+    onStateChange,
+    onTouched
   },
   ref
 ) {
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
   const onStateChangeRef = useRef(onStateChange);
   onStateChangeRef.current = onStateChange;
+  const onTouchedRef = useRef(onTouched);
+  onTouchedRef.current = onTouched;
   const pendingInitialStateRef = useRef<Record<string, unknown> | null>(
     initialState
   );
@@ -112,6 +116,8 @@ const ConceptLabFrame = React.forwardRef<
           Math.max(minHeight, clampConceptLabHeight(data.height))
         );
         setHeight((prev) => (Math.abs(prev - clamped) >= 2 ? clamped : prev));
+      } else if (data.type === 'lab_touched') {
+        onTouchedRef.current?.();
       } else if (data.type === 'lab_state') {
         if (pendingInitialStateRef.current) {
           const toRestore = pendingInitialStateRef.current;

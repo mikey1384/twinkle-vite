@@ -35,7 +35,7 @@ export default function ParentBetaBar({
       busy={busy}
       navLinks={[
         { label: 'Showcase', to: `/showcase?lang=${lang}` },
-        { label: 'Lumine Pass', to: `/lumine-pass?lang=${lang}` },
+        { label: 'Membership', to: `/lumine-pass?lang=${lang}` },
         { label: 'Billing', to: `/billing/manage?lang=${lang}` },
         { label: 'Twinkle Home', to: '/' }
       ]}
