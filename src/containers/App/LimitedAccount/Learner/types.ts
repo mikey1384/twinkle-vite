@@ -15,21 +15,40 @@ export interface LearnerHome {
 
 export type LearnerNoteKind = 'parent' | 'teacher' | 'build' | 'other';
 
-// how their one app stands (server: helpers/learnerApp.ts)
+// how their apps stand (server: helpers/learnerApp.ts)
 export interface LearnerAppState {
   open: boolean;
   // Mikey closed building for this person
   closed?: boolean;
+  // of the free battery, or of today's for one who pays
   batteryLeft?: number;
+  pays?: boolean;
+  apps?: { id: number; title: string }[];
+  mayAdd?: boolean;
   app?: {
+    id: number;
     title: string;
     versionId: number | null;
     playUrl: string | null;
     // Mikey has this version
     shown: boolean;
+    // and was asked for a public link to it
+    linkAsked: boolean;
+    // the public page he opened, perhaps of an older version
+    link: { path: string; thisVersion: boolean } | null;
     run: { working: boolean; stopped: boolean; failed: boolean } | null;
     messages: { id: number; from: 'me' | 'lumine'; text: string }[];
   } | null;
+}
+
+// paying for Lumine; `here`: payments are taken on this site
+export interface LearnerPlan {
+  pays: boolean;
+  amountCents: number;
+  here: boolean;
+  paidUntil?: number;
+  ending?: boolean;
+  late?: boolean;
 }
 
 export interface LearnerNotes {

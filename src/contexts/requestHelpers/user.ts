@@ -4249,19 +4249,9 @@ export default function userRequestHelpers({
       return parentLinkRequest('get', '/learner/home');
     },
     async loadLearnerStories(level: number) {
-      try {
-        const { data } = await request.get(
-          `${URL}/learner/stories?level=${level}`,
-          auth()
-        );
-        return data;
-      } catch (error: any) {
-        const { data, status } = error?.response || {};
-        throw Object.assign(new Error(data?.error || 'Something went wrong.'), {
-          status: Number(status || 0),
-          code: data?.code
-        });
-      }
+      return answerOf(
+        request.get(`${URL}/learner/stories?level=${level}`, auth())
+      );
     },
     async loadLearnerExams() {
       return parentLinkRequest('get', '/learner/exams');
@@ -4280,21 +4270,46 @@ export default function userRequestHelpers({
     async sendLearnerNote(note: { kind: string; text: string }) {
       return parentLinkRequest('post', '/learner/note', note);
     },
-    // the one app a Learner builds alone
-    async loadLearnerApp() {
-      return parentLinkRequest('get', '/learner/app');
+    // the apps a Learner builds alone; without an id, the newest
+    async loadLearnerApp(app?: number) {
+      return answerOf(
+        request.get(`${URL}/learner/app?app=${app || ''}`, auth())
+      );
     },
-    async loadLearnerAppFiles() {
-      return parentLinkRequest('get', '/learner/app/files');
+    async loadLearnerAppFiles(app?: number) {
+      return answerOf(
+        request.get(`${URL}/learner/app/files?app=${app || ''}`, auth())
+      );
     },
-    async askLearnerLumine(ask: { message: string; title?: string }) {
+    async askLearnerLumine(ask: {
+      message: string;
+      title?: string;
+      app?: number;
+      another?: boolean;
+    }) {
       return parentLinkRequest('post', '/learner/app/ask', ask);
     },
-    async stopLearnerLumine() {
-      return parentLinkRequest('post', '/learner/app/stop', {});
+    async stopLearnerLumine(app?: number) {
+      return parentLinkRequest('post', '/learner/app/stop', { app });
     },
-    async showLearnerApp(note: string) {
-      return parentLinkRequest('post', '/learner/app/show', { note });
+    async showLearnerApp(shown: { note: string; app?: number; link?: boolean }) {
+      return parentLinkRequest('post', '/learner/app/show', shown);
+    },
+    // paying for Lumine
+    async loadLearnerPlan() {
+      return parentLinkRequest('get', '/learner/plan');
+    },
+    async startLearnerPlan(order: { email: string; agreed: boolean }) {
+      return parentLinkRequest('post', '/learner/plan/start', order);
+    },
+    async manageLearnerPlan() {
+      return parentLinkRequest('post', '/learner/plan/manage', {});
+    },
+    // an app Mikey gave a public link, for anyone who has it
+    async loadMadeApp(key: string) {
+      return answerOf(
+        request.get(`${URL}/learner/made/${encodeURIComponent(key)}`, auth())
+      );
     },
     async markLearnerNotesSeen() {
       return parentLinkRequest('post', '/learner/note/seen', {});
@@ -4363,12 +4378,17 @@ export default function userRequestHelpers({
     body?: Record<string, unknown>
   ) {
     const url = `${URL}${path.startsWith('/') ? path : `/parent-dashboard/${path}`}`;
+    return answerOf(
+      method === 'get'
+        ? request.get(url, auth())
+        : request.post(url, body, auth())
+    );
+  }
+
+  // the answer, or the server's own words for what went wrong
+  async function answerOf(asked: Promise<{ data: any }>) {
     try {
-      const { data } =
-        method === 'get'
-          ? await request.get(url, auth())
-          : await request.post(url, body, auth());
-      return data;
+      return (await asked).data;
     } catch (error: any) {
       const { data, status } = error?.response || {};
       throw Object.assign(new Error(data?.error || 'Something went wrong.'), {

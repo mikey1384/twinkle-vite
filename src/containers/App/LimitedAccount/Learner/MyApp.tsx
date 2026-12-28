@@ -8,11 +8,13 @@ import Textarea from '~/components/Texts/Textarea';
 import { mobileMaxWidth } from '~/constants/css';
 import { useAppContext } from '~/contexts';
 import { Head, messageOf } from './shared';
+import Plan from './Plan';
 import type { LearnerAppState } from './types';
 
 const LOOK_AGAIN_MS = 4000;
 
-// The one app they build alone with Lumine (server: helpers/learnerApp.ts).
+// The apps they build alone with Lumine (server: helpers/learnerApp.ts): one for
+// free, more while they pay.
 // There is no live connection for these accounts, so the page asks how it is
 // going while Lumine works. Nothing here is public: "Show Mikey" sends him this
 // version to play.
@@ -23,20 +25,25 @@ export default function MyApp() {
   const [message, setMessage] = useState('');
   const [note, setNote] = useState('');
   const [showing, setShowing] = useState(false);
-  const [busy, setBusy] = useState<'ask' | 'stop' | 'show' | 'files' | null>(
-    null
-  );
+  const [busy, setBusy] = useState<
+    'ask' | 'stop' | 'show' | 'pick' | 'files' | null
+  >(null);
   const [failed, setFailed] = useState('');
   // the version on screen stays while they play, until a newer one is saved
   const [playing, setPlaying] = useState<{ id: number; url: string } | null>(
     null
   );
+  // a new one, beside the apps they have
+  const [adding, setAdding] = useState(false);
+  const [wantsLink, setWantsLink] = useState(false);
   const end = useRef<HTMLDivElement>(null);
   // the newest answer wins
   const turn = useRef(0);
 
   const show = useCallback((next: LearnerAppState) => {
     setState(next);
+    if (current.current !== next.app?.id) setPlaying(null);
+    current.current = next.app?.id;
     const { versionId, playUrl } = next.app || {};
     if (versionId && playUrl) {
       setPlaying((now) =>
@@ -45,9 +52,11 @@ export default function MyApp() {
     }
   }, []);
 
+  // the app on screen; null for the newest
+  const current = useRef<number | undefined>(undefined);
   const load = useCallback(async () => {
     const mine = ++turn.current;
-    const next = await requests.loadLearnerApp();
+    const next = await requests.loadLearnerApp(current.current);
     if (mine === turn.current) show(next);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [show]);
@@ -84,25 +93,64 @@ export default function MyApp() {
       <>
         <Head title="Your app" />
         <p>Building isn’t open right now.</p>
+        <Plan onPaid={() => {}} />
       </>
     );
   }
 
   const empty = !state.batteryLeft;
+  // he has this version, unless it is only now asked to be public
+  const canShow = !app?.shown || Boolean(state.pays && !app.linkAsked && !app.link?.thisVersion);
   return (
     <div className={page}>
-      <Head title={app?.title || 'Make your own app'} />
-      {!app && !state.closed ? renderStart() : renderApp()}
+      <Head title={(!adding && app?.title) || 'Make your own app'} />
+      {(state.apps?.length || 0) > 1 || state.pays ? renderApps() : null}
+      {adding || (!app && !state.closed) ? renderStart() : renderApp()}
+      {/* not beside a closed account's apps, unless there is a plan to end */}
+      {(!state.closed || state.pays) && (
+        <Plan onPaid={() => void load().catch(() => {})} />
+      )}
     </div>
   );
+
+  function renderApps() {
+    return (
+      <nav className="apps" aria-label="Your apps">
+        {state?.apps?.map(({ id, title }) => (
+          <button
+            key={id}
+            type="button"
+            aria-pressed={!adding && id === app?.id}
+            disabled={Boolean(busy)}
+            onClick={() => void handlePick(id)}
+          >
+            {title}
+          </button>
+        ))}
+        {state?.mayAdd && (
+          <button
+            type="button"
+            aria-pressed={adding}
+            disabled={Boolean(busy)}
+            onClick={() => {
+              setFailed('');
+              setAdding(true);
+            }}
+          >
+            + New app
+          </button>
+        )}
+      </nav>
+    );
+  }
 
   function renderStart() {
     return (
       <form className="start" onSubmit={handleAsk}>
         <p>
           Describe a game, a tool or anything else, and Lumine builds it for
-          you. You get one app and one free battery for it. Only you can see
-          it, until you show it to Mikey.
+          you. {!state?.pays && 'You get one app and one free battery for it. '}
+          Only you can see it, until you show it to Mikey.
         </p>
         <label htmlFor="app-title">What’s it called?</label>
         <input
@@ -153,7 +201,15 @@ export default function MyApp() {
               </Button>
             )}
           </div>
-          {showing && !app?.shown && (
+          {app?.link && (
+            <p className="link">
+              Public link{app.link.thisVersion ? '' : ' (an earlier version)'}:{' '}
+              <a href={app.link.path} target="_blank" rel="noreferrer">
+                {window.location.host + app.link.path}
+              </a>
+            </p>
+          )}
+          {showing && canShow && (
             <div className="showing">
               <label htmlFor="app-note">Who is it for, and what do you like about it?</label>
               <Textarea
@@ -166,8 +222,18 @@ export default function MyApp() {
               />
               <p>
                 Mikey gets the app exactly as it is now. We check it first. It
-                doesn’t become public.
+                doesn’t become public{state?.pays && ' unless you ask and he says yes'}.
               </p>
+              {state?.pays && (
+                <label className="ask-link">
+                  <input
+                    type="checkbox"
+                    checked={wantsLink}
+                    onChange={(event) => setWantsLink(event.target.checked)}
+                  />
+                  <span>Ask for a public link, so I can share this version.</span>
+                </label>
+              )}
               <Button
                 color="logoBlue"
                 variant="solid"
@@ -200,18 +266,24 @@ export default function MyApp() {
           {state?.closed ? (
             <p>Building is closed for this account. You can still play your app and keep its files.</p>
           ) : empty && !working ? (
-            <p>You’ve used all the free battery. Your app stays here, and you can still show it to Mikey.</p>
+            <p>
+              {state?.pays
+                ? 'You’ve used today’s battery. It fills up again tomorrow.'
+                : 'You’ve used all the free battery. Your app stays here, and you can still show it to Mikey.'}
+            </p>
           ) : (
             <form onSubmit={handleAsk}>
               {renderBox('What should change?')}
               <div className="row">
-                <small>Battery left: {state?.batteryLeft}%</small>
+                <small>
+                  Battery left{state?.pays && ' today'}: {state?.batteryLeft}%
+                </small>
                 {working ? (
                   <Button
                     variant="soft"
                     loading={busy === 'stop'}
                     disabled={Boolean(busy)}
-                    onClick={() => handle('stop', () => requests.stopLearnerLumine())}
+                    onClick={() => handle('stop', () => requests.stopLearnerLumine(app?.id))}
                   >
                     Stop
                   </Button>
@@ -235,7 +307,16 @@ export default function MyApp() {
   }
 
   function renderShow() {
-    if (app?.shown) return <span role="status">Mikey has this version.</span>;
+    if (!canShow) {
+      return (
+        <span role="status">
+          Mikey has this version
+          {app?.linkAsked && !app.link?.thisVersion
+            ? ', and knows you’d like a public link.'
+            : '.'}
+        </span>
+      );
+    }
     return (
       <Button
         color="logoBlue"
@@ -245,7 +326,7 @@ export default function MyApp() {
         disabled={working || Boolean(busy)}
         onClick={() => setShowing((now) => !now)}
       >
-        Show Mikey
+        {app?.shown ? 'Ask for a public link' : 'Show Mikey'}
       </Button>
     );
   }
@@ -270,7 +351,7 @@ export default function MyApp() {
     return failed ? <p role="alert">{failed}</p> : null;
   }
 
-  async function handle(what: 'ask' | 'stop' | 'show', work: () => Promise<any>) {
+  async function handle(what: 'ask' | 'stop' | 'show' | 'pick', work: () => Promise<any>) {
     setBusy(what);
     setFailed('');
     const mine = ++turn.current;
@@ -290,23 +371,45 @@ export default function MyApp() {
     event.preventDefault();
     if (busy || working || !message.trim()) return;
     // what they wrote stays in the box if it didn't go through
-    if (await handle('ask', () => requests.askLearnerLumine({ message, title }))) {
+    if (await handle('ask', () => 
+        requests.askLearnerLumine(
+          adding ? { message, title, another: true } : { message, title, app: app?.id }
+        )
+      )
+    ) {
       setMessage('');
+      setTitle('');
+      setAdding(false);
     }
   }
 
   async function handleShow() {
-    if (await handle('show', () => requests.showLearnerApp(note))) {
+    if (await handle('show', () => 
+        requests.showLearnerApp({
+          note,
+          app: app?.id,
+          // asking about a version he has can only be about the link
+          link: Boolean(state?.pays && (wantsLink || app?.shown))
+        })
+      )
+    ) {
       setShowing(false);
+      setWantsLink(false);
       setNote('');
     }
+  }
+
+  async function handlePick(id: number) {
+    setAdding(false);
+    setShowing(false);
+    if (id !== app?.id) await handle('pick', () => requests.loadLearnerApp(id));
   }
 
   async function handleFiles() {
     setBusy('files');
     setFailed('');
     try {
-      const { files } = await requests.loadLearnerAppFiles();
+      const { files } = await requests.loadLearnerAppFiles(app?.id);
       for (const { path, content } of files) {
         const link = document.createElement('a');
         link.href = URL.createObjectURL(new Blob([content]));
@@ -377,6 +480,41 @@ const page = css`
       font-size: 1.4rem;
       color: #5b6b7f;
     }
+  }
+  .apps {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.8rem;
+    margin-bottom: 1.6rem;
+    button {
+      max-width: 24rem;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      padding: 0.7rem 1.4rem;
+      border: 1px solid var(--ui-border);
+      border-radius: 999px;
+      background: #fff;
+      font-size: 1.5rem;
+      cursor: pointer;
+      &[aria-pressed='true'] {
+        background: #e7f1fd;
+        border-color: #418cEB;
+        font-weight: 700;
+      }
+    }
+  }
+  .link {
+    margin: 1rem 0 0;
+    font-size: 1.5rem;
+    overflow-wrap: anywhere;
+  }
+  .ask-link {
+    display: flex;
+    gap: 0.8rem;
+    align-items: flex-start;
+    margin-bottom: 1.2rem;
+    font-size: 1.5rem;
   }
   .showing {
     margin-top: 1rem;

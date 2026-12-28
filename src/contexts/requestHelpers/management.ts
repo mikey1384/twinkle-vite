@@ -1208,8 +1208,14 @@ export default function managementRequestHelpers({
         return handleError(error);
       }
     },
-    // stop one Learner from building, or let them go on
-    async setLearnerAppClosed(choice: { itemId: number; closed: boolean }) {
+    // stop one Learner from building (`refund` ends their plan too), let them go
+    // on, or open and close the public link of the version on the card
+    async setLearnerAppClosed(
+      choice: { itemId: number } & (
+        | { closed: boolean; refund?: boolean }
+        | { link: boolean }
+      )
+    ) {
       try {
         const { data } = await request.put(`${URL}/management/approval/learnerApp`, choice, auth());
         return data;

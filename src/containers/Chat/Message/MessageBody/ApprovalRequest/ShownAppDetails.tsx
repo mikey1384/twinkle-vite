@@ -17,6 +17,12 @@ export interface ShownApp {
     read: boolean;
   } | null;
   closed: boolean;
+  // they asked for a public link to this version
+  linkAsked: boolean;
+  // the public page, while it is open
+  link: string | null;
+  // they pay for Lumine
+  plan: { amountCents: number; paidUntil: number } | null;
 }
 
 export default function ShownAppDetails({
@@ -31,6 +37,10 @@ export default function ShownAppDetails({
   );
   const [playing, setPlaying] = useState(false);
   const [closed, setClosed] = useState(app.closed);
+  const [link, setLink] = useState(app.link);
+  const [pays, setPays] = useState(Boolean(app.plan));
+  const [refunding, setRefunding] = useState(false);
+  const [done, setDone] = useState('');
   const [saving, setSaving] = useState(false);
   const [failed, setFailed] = useState('');
   const { report } = app;
@@ -73,15 +83,89 @@ export default function ShownAppDetails({
           size="md"
           loading={saving}
           disabled={saving}
-          onClick={handleClosed}
+          onClick={() => save({ closed: !closed })}
         >
           {closed ? 'Let them build again' : 'Stop them from building'}
         </GameCTAButton>
+        {(app.linkAsked || link) && (
+          <GameCTAButton
+            variant={link ? 'neutral' : 'success'}
+            size="md"
+            loading={saving}
+            // the check comes first
+            disabled={saving || closed || (!link && !report)}
+            onClick={() => save({ link: !link })}
+          >
+            {link ? 'Take the public link away' : 'Give it a public link'}
+          </GameCTAButton>
+        )}
+        {pays && !refunding && (
+          <GameCTAButton
+            variant="neutral"
+            size="md"
+            disabled={saving}
+            onClick={() => setRefunding(true)}
+          >
+            Stop them and refund…
+          </GameCTAButton>
+        )}
       </div>
-      <p>
-        {closed ? 'Building is closed for them. ' : ''}Answering doesn’t make
-        the app public.
-      </p>
+      {refunding && pays && app.plan ? (
+        <>
+          <p>
+            This closes building and their public links, ends their plan today,
+            and gives back their last payment ($
+            {(app.plan.amountCents / 100).toFixed(2)}).
+          </p>
+          <div>
+            <GameCTAButton
+              variant="orange"
+              size="md"
+              loading={saving}
+              disabled={saving}
+              onClick={() => save({ closed: true, refund: true })}
+            >
+              Yes, stop and refund
+            </GameCTAButton>
+            <GameCTAButton
+              variant="neutral"
+              size="md"
+              disabled={saving}
+              onClick={() => setRefunding(false)}
+            >
+              Go back
+            </GameCTAButton>
+          </div>
+        </>
+      ) : null}
+      {link ? (
+        <p>
+          Anyone with{' '}
+          <a
+            href={`https://www.lumine.network${link}`}
+            target="_blank"
+            rel="noreferrer"
+          >
+            this link
+          </a>{' '}
+          can play this version. It isn’t listed anywhere, and a changed version
+          needs a new yes.
+        </p>
+      ) : (
+        <p>
+          {app.linkAsked ? 'They’d like a public link to this version. ' : ''}
+          Answering doesn’t make the app public.
+        </p>
+      )}
+      {closed || pays ? (
+        <p>
+          {closed ? 'Building is closed for them. ' : ''}
+          {pays
+            ? `They pay for Lumine every month${closed ? ', and still will until you refund them' : ''}.`
+            : ''}
+        </p>
+      ) : null}
+      {done ? <p role="status">{done}</p> : null}
       {failed ? <p role="alert">{failed}</p> : null}
       <Modal
         modalKey="ShownApp"
@@ -107,15 +191,25 @@ export default function ShownAppDetails({
     );
   }
 
-  async function handleClosed() {
+  async function save(
+    choice: { closed: boolean; refund?: boolean } | { link: boolean }
+  ) {
     setSaving(true);
     setFailed('');
     try {
       const result = await setLearnerAppClosed({
         itemId: requestId,
-        closed: !closed
+        ...choice
       });
+      if ('link' in choice) return setLink(result.link);
       setClosed(result.closed);
+      if (result.stopped) {
+        setPays(false);
+        setRefunding(false);
+        setDone(
+          `Their plan ended, and $${(result.refundedCents / 100).toFixed(2)} went back to their card.`
+        );
+      }
     } catch (error: any) {
       setFailed(error?.message || 'That didn’t go through. Try again.');
     } finally {

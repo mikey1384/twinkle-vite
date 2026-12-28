@@ -189,6 +189,7 @@ const LumineMcpConnections = lazyWithRetry(
   () => import('~/containers/LumineMcp/Connections')
 );
 const LumineAppSignIn = lazyWithRetry(() => import('~/containers/LumineAppSignIn'));
+const MadeApp = lazyWithRetry(() => import('~/containers/MadeApp'));
 const OriginHandoff = lazyWithRetry(() => import('~/containers/OriginHandoff'));
 const DomainManage = lazyWithRetry(() => import('~/containers/DomainManage'));
 const AppSecretsParent = lazyWithRetry(
@@ -1840,6 +1841,7 @@ export default function App() {
         element={<GuardianConsentPage />}
       />
       <Route path="/privacy" element={<Privacy />} />
+      <Route path="/made/:key" element={<MadeApp />} />
       <Route path="/lumine-app/signin" element={<LumineAppSignIn />} />
       <Route
         path="/exam-report"
