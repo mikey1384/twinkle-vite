@@ -13,6 +13,8 @@ interface Student {
   userId: number;
   username: string;
   claimedAt: number;
+  // in already, on Mikey's word; the branch can still say no
+  enrolledAt?: number | null;
   // the name on the hagwon's own list; null until the family gives it
   studentName: string | null;
   firstName: string | null;
@@ -87,7 +89,7 @@ export default function HagwonStudents() {
     <ErrorBoundary componentPath="Management/HagwonStudents">
       <p className={messageClass} role="status">
         {done ||
-          'Confirm the students you know. Anyone you leave alone keeps waiting.'}
+          'Confirm the students you know. If Mikey let someone in who isn’t yours, press “Actually, no”.'}
       </p>
       {waiting.map((branch) => (
         <BranchPanel
@@ -136,7 +138,7 @@ function BranchPanel({
         <span className="count" role={failed ? 'alert' : undefined}>
           {failed
             ? 'That didn’t save. Please try again.'
-            : `${students.length} waiting`}
+            : `${students.length} to check`}
         </span>
         <Button
           variant="ghost"
@@ -177,8 +179,11 @@ function BranchPanel({
               />
               <span>
                 <b>{student.studentName || student.username}</b>
+                {student.enrolledAt ? (
+                  <small className="in">Mikey said yes for now</small>
+                ) : null}
                 <small>{describe(student)}</small>
-                {student.studentName ? null : (
+                {student.studentName || student.enrolledAt ? null : (
                   <small className="ask">
                     No Korean name yet. We ask the family for it on their page.
                   </small>
@@ -201,7 +206,7 @@ function BranchPanel({
                   disabled={busy}
                   onClick={() => handleAnswer([student.userId], false)}
                 >
-                  Not our student
+                  {student.enrolledAt ? 'Take it back' : 'Not our student'}
                 </Button>
               </span>
             ) : (
@@ -211,7 +216,7 @@ function BranchPanel({
                 disabled={busy}
                 onClick={() => setNotOurs(student.userId)}
               >
-                Not ours
+                {student.enrolledAt ? 'Actually, no' : 'Not ours'}
               </Button>
             )}
           </li>
@@ -236,7 +241,7 @@ function BranchPanel({
         count
           ? yes
             ? `${count} confirmed.`
-            : 'Marked as not your student.'
+            : 'Marked as not your student. They no longer count as a hagwon student.'
           : '',
         data.changed.length
           ? `${data.changed.length} already answered or changed.`
@@ -346,6 +351,10 @@ const listClass = css`
   }
   .ask {
     color: #92400e;
+  }
+  .in {
+    font-weight: 700;
+    color: #15803d;
   }
   .sure {
     display: flex;

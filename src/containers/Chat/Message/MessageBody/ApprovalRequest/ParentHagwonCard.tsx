@@ -59,7 +59,7 @@ export default function ParentHagwonCard({
                 disabled={!!submitting}
                 onClick={() => handleAnswer(true)}
               >
-                Yes, enroll
+                Yes for now
               </GameCTAButton>
               <GameCTAButton
                 variant="neutral"
@@ -84,7 +84,7 @@ export default function ParentHagwonCard({
               The other parent, {other.username}, {other.branch ? `said ${other.branch}` : 'said they don’t go to one'}.
             </p>
           ))}
-          {waiting ? <p>Yes gives {hagwon.child} the free full version and stops any family plan charges.</p> : null}
+          {waiting ? <p>Yes gives {hagwon.child} the free full version now and stops any family plan charges. The branch can still say no later.</p> : null}
           {failed ? <p role="alert">{failed}</p> : null}
         </div>
       </BuildMessageCard>
