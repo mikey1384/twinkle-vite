@@ -277,6 +277,10 @@ export default function Vocabulary({
     if (maskWordMasterStatus) {
       return 'Break active';
     }
+    // said yes while typing, then the check on submit refused it: say so
+    if (searchedWord?.refusedByCheck) {
+      return 'This word didn’t pass our check for the public game';
+    }
     if (isPrivateDictionaryFlow) {
       return 'Not collectible · Dictionary only';
     }
