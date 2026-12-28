@@ -355,7 +355,9 @@ function DropSlot({
                   }}
                 >
                   {drop.recipeHint.ready
-                    ? `${drop.recipeHint.owned}/${drop.recipeHint.required} · Ready for ${drop.recipeHint.recipeName}`
+                    ? `Ready to make: ${drop.recipeHint.recipeName}`
+                    : drop.recipeHint.needs
+                    ? `${drop.recipeHint.needs} ${drop.recipeHint.owned}/${drop.recipeHint.required} for ${drop.recipeHint.recipeName}`
                     : `${drop.recipeHint.owned}/${drop.recipeHint.required} toward ${drop.recipeHint.recipeName}`}
                 </button>
               )}

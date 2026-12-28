@@ -263,6 +263,11 @@ export default function ForgeBench({
     [forgeState.recipes]
   );
 
+  const readyRecipes = useMemo(
+    () => forgeState.recipes.filter((recipe) => recipe.craftable),
+    [forgeState.recipes]
+  );
+
   const recipeSlugByOutputItem = useMemo(() => {
     const map = new Map<string, string>();
     for (const r of forgeState.recipes) {
@@ -573,6 +578,46 @@ export default function ForgeBench({
 
       <div className={benchLayoutCls}>
         <div className={recipeListColCls}>
+          {readyRecipes.length > 0 && (
+            <div
+              role="group"
+              aria-label="Ready to make now"
+              style={{ marginBottom: '1.2rem' }}
+            >
+              <div className={sectionHeadCls} style={{ marginBottom: '0.7rem' }}>
+                <span className="sec-title">Ready to make now</span>
+              </div>
+              <div className={quickGridCls}>
+                {readyRecipes.map((recipe) => {
+                  const active = selectedRecipe?.slug === recipe.slug;
+                  return (
+                    <button
+                      key={recipe.slug}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => selectRecipe(recipe.slug)}
+                      className={cx(
+                        recipeCardCls,
+                        active && recipeCardActiveCls
+                      )}
+                    >
+                      <div className="rc-top">
+                        {recipe.outputItemMeta?.iconKey && (
+                          <img
+                            src={getSatchelIconUri(recipe.outputItemMeta.iconKey)}
+                            alt=""
+                            className="rc-quick-icon"
+                          />
+                        )}
+                        <span className="rc-ready">READY</span>
+                      </div>
+                      <div className="rc-name">{recipe.name}</div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
           <div className={sectionHeadCls}>
             <span className="sec-title">Word Battle Black AI Cards</span>
             <span className="sec-pill">Forge-Exclusive Style</span>
