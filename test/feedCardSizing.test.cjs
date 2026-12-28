@@ -1899,7 +1899,7 @@ test('uses layout-aware answer lines for daily reflection previews', () => {
   assert.equal(sizing.card.desktopHeight, 'calc(max(45.9rem, 459px) + 2px)');
   assert.equal(sizing.card.mobileHeight, 'calc(max(43.75rem, 437.5px) + 2px)');
   assert.equal(sizing.card.placeholderHeight, sizing.card.desktopHeight);
-  assert.equal(sizing.main.reflectionAnswerMaxLines, 13);
+  assert.equal(sizing.main.reflectionAnswerMaxLines, 11);
   assert.equal(
     getDailyReflectionAnswerPreviewMaxLines({
       axis: 'desktop',
@@ -1907,7 +1907,7 @@ test('uses layout-aware answer lines for daily reflection previews', () => {
       maxLines: sizing.main.reflectionAnswerMaxLines,
       size: sizing.main.size
     }),
-    7
+    8
   );
   assert.equal(
     getDailyReflectionAnswerPreviewMaxLines({
@@ -1916,7 +1916,7 @@ test('uses layout-aware answer lines for daily reflection previews', () => {
       maxLines: sizing.main.reflectionAnswerMaxLines,
       size: sizing.main.size
     }),
-    7
+    8
   );
 });
 
@@ -2062,7 +2062,7 @@ test('keeps long-question reflection previews inside the fixed panel', () => {
       maxLines: sizing.main.reflectionAnswerMaxLines,
       size: sizing.main.size
     }),
-    2
+    3
   );
   assert.equal(
     getDailyReflectionAnswerPreviewMaxLines({
@@ -2071,7 +2071,7 @@ test('keeps long-question reflection previews inside the fixed panel', () => {
       maxLines: sizing.main.reflectionAnswerMaxLines,
       size: sizing.main.size
     }),
-    2
+    3
   );
 });
 

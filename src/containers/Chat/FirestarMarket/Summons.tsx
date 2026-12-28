@@ -68,7 +68,7 @@ export default function Summons({ userId, channelId }: Scope) {
       try {
         const result = await search({
           channelId,
-          searchText: encodeURIComponent(query)
+          searchText: query
         });
         if (cancelled) return;
         const players = result.filter(

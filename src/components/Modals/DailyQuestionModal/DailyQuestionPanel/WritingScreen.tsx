@@ -8,6 +8,7 @@ import {
   paperPrimaryButtonCls,
   paperTextButtonCls
 } from '../paperTheme';
+import TopicField from './TopicField';
 import {
   containerCls,
   pulseAnimation,
@@ -35,6 +36,7 @@ export default function WritingScreen({
   restoredDraftNeedsFreshTyping,
   textareaRef,
   timeWarning,
+  topic = '',
   wordCount,
   onBeforeInput,
   onChangeKind,
@@ -46,7 +48,8 @@ export default function WritingScreen({
   onInput,
   onKeyDown,
   onPaste,
-  onSubmitKeywordDay
+  onSubmitKeywordDay,
+  onTopicChange
 }: {
   canSubmitKeywordDay?: boolean;
   inactivityTimer: number;
@@ -65,6 +68,7 @@ export default function WritingScreen({
   restoredDraftNeedsFreshTyping: boolean;
   textareaRef: React.RefObject<HTMLTextAreaElement | null>;
   timeWarning: boolean;
+  topic?: string;
   wordCount: number;
   onBeforeInput: (e: React.FormEvent<HTMLTextAreaElement>) => void;
   // Free Page: back to the picker
@@ -78,6 +82,8 @@ export default function WritingScreen({
   onKeyDown: (e: React.KeyboardEvent<HTMLTextAreaElement>) => void;
   onPaste: (e: React.ClipboardEvent<HTMLTextAreaElement>) => void;
   onSubmitKeywordDay?: () => void;
+  // Free Page: the line above the writing is the member's to change
+  onTopicChange?: (topic: string) => void;
 }) {
   return (
     <ErrorBoundary componentPath="DailyQuestionPanel/Writing">
@@ -125,7 +131,11 @@ export default function WritingScreen({
           </div>
         )}
 
-        <p className={questionTextSmallCls}>{question}</p>
+        {onTopicChange ? (
+          <TopicField topic={topic} onChange={onTopicChange} />
+        ) : (
+          <p className={questionTextSmallCls}>{question}</p>
+        )}
 
         <textarea
           ref={textareaRef}

@@ -1,7 +1,11 @@
-import React, { useMemo, useState } from 'react';
+import React, { useLayoutEffect, useMemo, useRef, useState } from 'react';
+import Loading from '~/components/Loading';
+import Button from '~/components/Button';
+import SearchInput from '~/components/Texts/SearchInput';
 import AiFrame from '~/components/Avatar/AiFrame';
 import { noBorderInAiFrame } from '~/components/Avatar/AvatarFrame';
 import MemberListItem from './MemberListItem';
+import useMemberSearch from './useMemberSearch';
 import {
   useAppContext,
   useChatContext,
@@ -213,6 +217,62 @@ const lumineCliBtnClass = css`
   &:disabled {
     opacity: 0.65;
     cursor: default;
+  }
+`;
+
+// Smaller groups fit on the screen, so they need no search.
+const SEARCH_FROM_MEMBERS = 10;
+
+const searchBarClass = css`
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  padding: 0.8rem 1rem;
+  background: var(--chat-side-bg, #f8fafc);
+  container: member-search / inline-size;
+  && button::after {
+    content: '';
+    position: absolute;
+    inset: min(0px, calc((100% - 44px) / 2));
+  }
+  @media (max-width: ${mobileMaxWidth}) {
+    padding: 0.6rem;
+  }
+`;
+
+// The panel is about 112-140px wide on phones and small tablets. The icon makes
+// room for the name being typed.
+const searchInputClass = css`
+  @container member-search (max-width: 180px) {
+    && .search-input__icon {
+      font-size: 1.5rem;
+      left: 0.9rem;
+    }
+    && input {
+      padding-left: 3rem !important;
+    }
+    &&:has(input:not(:placeholder-shown)) .search-input__icon {
+      display: none;
+    }
+    && input:not(:placeholder-shown) {
+      padding-left: 1rem !important;
+    }
+  }
+`;
+
+const searchNoteClass = css`
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.8rem;
+  padding: 1.6rem 1rem;
+  text-align: center;
+  font-size: 1.4rem;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  color: var(--chat-secondary-text, #334155);
+  @media (max-width: ${mobileMaxWidth}) {
+    font-size: 1.3rem;
   }
 `;
 
@@ -549,15 +609,76 @@ export default function Members({
     channelId,
     generalChatId: GENERAL_CHAT_ID
   });
+  const searchable =
+    !isTwoPeople &&
+    !isAIChat &&
+    channelId !== GENERAL_CHAT_ID &&
+    (allMemberIds?.length || 0) >= SEARCH_FROM_MEMBERS;
+  const search = useMemberSearch(channelId, members);
+  const searchActive = searchable && Boolean(search.text);
+  const listRef = useRef<HTMLDivElement | null>(null);
+  const restoreRef = useRef<number | null>(null);
+  const [panelHeight, setPanelHeight] = useState(0);
+
+  // The box stays where it is while the list under it gets shorter. On phones
+  // it moves to the top first, so the keyboard doesn't cover the names. Clearing
+  // it puts the list back where it was.
+  useLayoutEffect(() => {
+    const panel = listRef.current?.closest<HTMLElement>('[data-chat-panel]');
+    if (!panel || !listRef.current) return;
+    if (searchActive) {
+      const top =
+        listRef.current.getBoundingClientRect().top -
+        panel.getBoundingClientRect().top +
+        panel.scrollTop;
+      if ((restoreRef.current || 0) > top || window.innerWidth < 768) {
+        panel.scrollTop = top;
+      }
+    } else if (restoreRef.current !== null) {
+      panel.scrollTop = restoreRef.current;
+      restoreRef.current = null;
+    }
+  }, [searchActive]);
+
+  function handleSearchChange(text: string) {
+    const panel = listRef.current?.closest<HTMLElement>('[data-chat-panel]');
+    // remembered before the list gets shorter and the browser scrolls it up
+    if (panel && text.trim() && !searchActive) {
+      restoreRef.current = panel.scrollTop;
+      setPanelHeight(panel.clientHeight);
+    }
+    search.setQuery(text);
+  }
+
   return (
     <ErrorBoundary componentPath="Chat/RightMenu/ChatInfo/Members/index">
       <div
+        ref={listRef}
         style={{
+          // Not shrinking keeps the box in view past the first screen of names.
+          ...(searchActive ? { minHeight: panelHeight, flexShrink: 0 } : {}),
           width: '100%',
           paddingBottom: loadMoreMembersShown ? 0 : '10rem',
           ...(isAIChat ? { height: '15rem' } : {})
         }}
       >
+        {searchable && (
+          <div
+            className={searchBarClass}
+            role="search"
+            aria-label="Find a member"
+          >
+            <SearchInput
+              className={searchInputClass}
+              inputHeight="max(44px, 4.4rem)"
+              placeholder={window.innerWidth < 1024 ? 'Search' : 'Find a member'}
+              value={search.query}
+              onChange={handleSearchChange}
+            />
+          </div>
+        )}
+        {searchActive ? renderResults() : (
+          <>
         {callIsOnGoing && (
           <div
             style={{
@@ -633,9 +754,66 @@ export default function Members({
           />
         )}
         {footer}
+          </>
+        )}
       </div>
     </ErrorBoundary>
   );
+
+  function renderResults() {
+    const lumineFound =
+      showPinnedLumine && 'lumine'.includes(search.text.toLowerCase());
+    return (
+      <div aria-live="polite">
+        {search.found.map((member) => (
+          <MemberListItem
+            key={`found-${member.id}`}
+            creatorId={creatorId}
+            onlineMemberObj={onlineMemberObj}
+            member={member}
+            stacked
+            realName={
+              member.username
+                ?.toLowerCase()
+                .includes(search.text.toLowerCase())
+                ? undefined
+                : member.realName
+            }
+          />
+        ))}
+        {lumineFound ? <LuminePinnedMemberRow {...pinnedLumineRowProps} /> : null}
+        {search.searching ? (
+          <Loading style={{ height: '6rem' }} />
+        ) : search.failed ? (
+          <div className={searchNoteClass} role="alert">
+            Couldn’t search everyone.
+            <Button variant="ghost" uppercase={false} onClick={search.retry}>
+              Try again
+            </Button>
+          </div>
+        ) : !search.found.length && !lumineFound ? (
+          <div className={searchNoteClass}>
+            No one in this group matches “{search.text}”.
+          </div>
+        ) : null}
+        {search.loadMoreFailed ? (
+          <div className={searchNoteClass} role="alert">
+            Couldn’t load more.
+          </div>
+        ) : null}
+        {search.loadMoreShown ? (
+          <div style={{ padding: '1rem' }}>
+            <LoadMoreButton
+              stretch
+              theme={theme}
+              loading={search.loadingMore}
+              onClick={search.loadMore}
+            />
+          </div>
+        ) : null}
+      </div>
+    );
+  }
 
   async function handleLoadMore() {
     if (loadingMore || nextMemberCursor === null) return;

@@ -154,6 +154,7 @@ const MUTATING_PREVIEW_REQUEST_TYPES = new Set([
   'shared-db:claim-entry',
   'shared-db:create-topic',
   'shared-db:delete-entry',
+  'shared-db:report-entry',
   'shared-db:delete-entries',
   'shared-db:kv-delete',
   'shared-db:kv-set',

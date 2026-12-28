@@ -245,7 +245,7 @@ export function WheelCardHeader({ firstDiscoverer }: { firstDiscoverer: boolean 
         <span className={wheelTitleCls}>
           {firstDiscoverer ? 'First-Discoverer Bonus Chance' : 'Bonus Chance'}
         </span>
-        <span className={wheelSubCls}>One spin, fixed odds. Land on a prize and keep it.</span>
+        <span className={wheelSubCls}>One spin. Land on a prize and keep it.</span>
       </span>
       <span className={wagerTagCls}>
         Wager <CoinGlyph size={14} /> 500

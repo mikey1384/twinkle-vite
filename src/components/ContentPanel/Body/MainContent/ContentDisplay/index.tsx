@@ -131,6 +131,11 @@ export default function ContentDisplay({
                   : 0
             }}
               title={title}
+              topic={
+                contentType === 'dailyReflection' && contentObj?.canEditTopic
+                  ? contentObj.question || ''
+                  : undefined
+              }
               contentType={contentType}
             />
           </>
@@ -167,18 +172,29 @@ export default function ContentDisplay({
     </ErrorBoundary>
   );
 
-  async function handleEditContent(params: { editedDescription?: string; polishOriginal?: string }) {
+  async function handleEditContent(params: {
+    editedDescription?: string;
+    editedTopic?: string;
+    polishOriginal?: string;
+  }) {
     if (contentType === 'dailyReflection') {
       // Reflections have their own author-only edit route; the canonical
       // response carries the saved text and its Edited state.
-      const { description, editedAt, isEdited, isRefined } =
+      const { description, editedAt, isEdited, isRefined, question, reflectionKind } =
         await editDailyReflection({
           responseId: contentId,
           text: params.editedDescription || '',
+          topic: params.editedTopic,
           polishOriginal: params.polishOriginal
         });
       onEditContent({
-        data: { description, editedAt, isEdited, isRefined },
+        data: {
+          description,
+          editedAt,
+          isEdited,
+          isRefined,
+          ...(reflectionKind ? { question, reflectionKind } : {})
+        },
         contentType,
         contentId
       });

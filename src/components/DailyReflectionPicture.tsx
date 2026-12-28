@@ -1,5 +1,6 @@
 import React from 'react';
 import Icon from '~/components/Icon';
+import { PAPER } from '~/components/Modals/DailyQuestionModal/paperTheme';
 import { useDailyPicture } from '~/components/DailyPictureViewer';
 import { borderRadius, Color } from '~/constants/css';
 import { cloudFrontURL } from '~/constants/defaultValues';
@@ -15,6 +16,7 @@ export default function DailyReflectionPicture({
   maxWidth = '72rem',
   picturePath,
   pictureStyle,
+  topic,
   responseId,
   ownerId,
   viewable = true,
@@ -24,6 +26,8 @@ export default function DailyReflectionPicture({
   maxWidth?: string;
   picturePath: string;
   pictureStyle?: string | null;
+  // the author's own title, when they gave it one
+  topic?: string | null;
   // the reflection (daily_question_responses id) and its author
   responseId?: number | null;
   ownerId?: number | null;
@@ -100,7 +104,7 @@ export default function DailyReflectionPicture({
         }}
       >
         <Icon icon="palette" />
-        Picture Day
+        Picture
         {shownStyle ? (
           <span
             style={{
@@ -138,6 +142,21 @@ export default function DailyReflectionPicture({
           </button>
         )}
       </div>
+      {topic ? (
+        <div
+          style={{
+            marginTop: '0.4rem',
+            color: PAPER.ink,
+            fontFamily: PAPER.serif,
+            fontSize: 'max(1.9rem, 19px)',
+            fontWeight: 600,
+            lineHeight: 1.28,
+            overflowWrap: 'anywhere'
+          }}
+        >
+          {topic}
+        </div>
+      ) : null}
       {restoreError && (
         <p
           role="alert"

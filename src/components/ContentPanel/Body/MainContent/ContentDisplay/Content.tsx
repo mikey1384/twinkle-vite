@@ -10,6 +10,7 @@ import BountyContent from '~/components/BountyContent';
 import React, { useMemo, useState } from 'react';
 import { assistantVoiceForUserId } from '~/helpers/assistantVoice';
 import { borderRadius, Color } from '~/constants/css';
+import ReflectionLead from '~/components/ReflectionLead';
 import DailyReflectionPicture from '~/components/DailyReflectionPicture';
 import {
   cardLevelHash,
@@ -555,31 +556,18 @@ export default function Content({
                 alt={description}
                 picturePath={contentObj.picturePath}
                 pictureStyle={contentObj.pictureStyle}
+                topic={contentObj.question}
                 responseId={contentId}
                 ownerId={uploader?.id}
                 style={{ marginBottom: '1rem' }}
               />
-            ) : contentObj?.question && (
-              <div
-                style={{
-                  marginBottom: '1rem',
-                  padding: '1rem',
-                  borderRadius,
-                  border: `1px solid ${Color.borderGray()}`,
-                  background: Color.wellGray()
-                }}
-              >
-                <div
-                  style={{
-                    fontWeight: 'bold',
-                    marginBottom: '0.5rem',
-                    color: Color.darkerGray()
-                  }}
-                >
-                  Question:
-                </div>
-                <div style={{ fontStyle: 'italic' }}>{contentObj.question}</div>
-              </div>
+            ) : (
+              <ReflectionLead
+                kind={contentObj?.reflectionKind}
+                topic={contentObj?.question}
+                trainingStat={contentObj?.trainingStat}
+                style={{ marginBottom: '1.2rem' }}
+              />
             )}
             <RichText
               contentId={contentId}

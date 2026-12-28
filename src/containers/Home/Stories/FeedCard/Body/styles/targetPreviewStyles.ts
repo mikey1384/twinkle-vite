@@ -1,3 +1,4 @@
+import { PAPER } from '~/components/Modals/DailyQuestionModal/paperTheme';
 import {
   embedBuildCopy,
   embedInset,
@@ -101,36 +102,10 @@ export const targetPreviewStyles = `
       flex-direction: column;
       justify-content: center;
       overflow: hidden;
-      padding: 0.62rem 0.7rem;
-      border: 1px solid ${Color.borderGray()};
-      border-radius: 0.7rem;
-      background: ${Color.wellGray()};
     }
     .home-feed-card__target-daily-reflection--question-only .home-feed-card__target-daily-reflection-question {
       grid-column: 1;
       grid-row: 1;
-    }
-    .home-feed-card__target-daily-reflection-question > span {
-      display: inline-flex;
-      align-items: center;
-      gap: 0.36rem;
-      margin-bottom: 0.3rem;
-      color: ${Color.darkGray()};
-      font-size: 1rem;
-      font-weight: 850;
-      line-height: 1.1;
-    }
-    .home-feed-card__target-daily-reflection-question h4 {
-      margin: 0;
-      color: ${Color.darkerGray()};
-      font-size: 1.12rem;
-      font-style: italic;
-      font-weight: 850;
-      line-height: 1.18;
-      overflow: hidden;
-      display: -webkit-box;
-      -webkit-box-orient: vertical;
-      -webkit-line-clamp: 4;
     }
     .home-feed-card__target-daily-reflection-answer {
       grid-column: 2;
@@ -182,6 +157,18 @@ export const targetPreviewStyles = `
       font-size: 1rem;
       font-weight: 850;
       line-height: 1.1;
+      white-space: nowrap;
+    }
+    .home-feed-card__target-daily-reflection-picture-title {
+      max-width: 100%;
+      margin-bottom: 0.2rem;
+      overflow: hidden;
+      color: ${PAPER.ink};
+      font-family: ${PAPER.serif};
+      font-size: 1.5rem;
+      font-weight: 600;
+      line-height: 1.25;
+      text-overflow: ellipsis;
       white-space: nowrap;
     }
     .home-feed-card__target-daily-reflection-picture-label .style {

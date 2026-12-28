@@ -36,7 +36,8 @@ function ContentEditor({
   onEditContent,
   secretAnswer = '',
   style,
-  title = ''
+  title = '',
+  topic
 }: {
   disabled?: boolean;
   autoFocusTitle?: boolean;
@@ -51,6 +52,8 @@ function ContentEditor({
   secretAnswer?: string;
   style?: React.CSSProperties;
   title?: string;
+  // a reflection's topic; left out when it isn't the author's to change
+  topic?: string;
 }) {
   const [isEditing, setIsEditing] = useState(false);
   const [submitError, setSubmitError] = useState('');
@@ -62,6 +65,7 @@ function ContentEditor({
       editedDescription: replaceFakeAtSymbol(description || ''),
       editedSecretAnswer: replaceFakeAtSymbol(secretAnswer || ''),
       editedTitle: title || '',
+      editedTopic: topic || '',
       editedUrl:
         contentType === 'video'
           ? `https://www.youtube.com/watch?v=${content}`
@@ -69,7 +73,7 @@ function ContentEditor({
           ? content
           : ''
     }),
-    [comment, content, contentType, description, secretAnswer, title]
+    [comment, content, contentType, description, secretAnswer, title, topic]
   );
   const prevInputState = useInputContext(
     (v) => v.state['edit' + contentType + contentId]
@@ -87,8 +91,11 @@ function ContentEditor({
     editedDescription = '',
     editedSecretAnswer = '',
     editedTitle = '',
+    editedTopic = topic || '',
     editedUrl = ''
   } = editForm;
+  const topicChanged =
+    topic !== undefined && editedTopic.trim() !== topic.trim();
   const editedUrlIsEmpty = useMemo(() => stringIsEmpty(editedUrl), [editedUrl]);
   const editedTitleIsEmpty = useMemo(
     () => stringIsEmpty(editedTitle),
@@ -180,7 +187,8 @@ function ContentEditor({
         return false;
       case 'dailyReflection':
         return (
-          stringIsEmpty(editedDescription) || editedDescription === description
+          stringIsEmpty(editedDescription) ||
+          (editedDescription === description && !topicChanged)
         );
       case 'subject':
         if (
@@ -214,6 +222,7 @@ function ContentEditor({
     secretAnswerExceedsCharLimit,
     title,
     titleExceedsCharLimit,
+    topicChanged,
     urlExceedsCharLimit
   ]);
 
@@ -259,9 +268,15 @@ function ContentEditor({
         contentType,
         editedComment: finalizeEmoji(editedComment),
         editedContent: finalizeEmoji(editedContent),
-        editedDescription: finalizeEmoji(editedDescription),
+        // words nobody touched go back exactly as they were, so changing only
+        // the topic doesn't count as rewriting them
+        editedDescription:
+          editedDescription === defaultInputState.editedDescription
+            ? description
+            : finalizeEmoji(editedDescription),
         editedSecretAnswer: finalizeEmoji(editedSecretAnswer),
-        editedTitle: finalizeEmoji(editedTitle)
+        editedTitle: finalizeEmoji(editedTitle),
+        editedTopic: topicChanged ? editedTopic : undefined
       });
       handleDismiss();
     } catch (error: any) {
@@ -306,6 +321,10 @@ function ContentEditor({
         editedSecretAnswer={editedSecretAnswer}
         editedUrl={editedUrl}
         editedTitle={editedTitle}
+        editedTopic={topic === undefined ? undefined : editedTopic}
+        onTopicChange={(text) =>
+          handleSetInputState({ ...editForm, editedTopic: text })
+        }
         contentType={contentType}
         descriptionExceedsCharLimit={descriptionExceedsCharLimit}
         urlExceedsCharLimit={urlExceedsCharLimit}

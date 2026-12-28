@@ -21,6 +21,7 @@ type ExtraPopupProps = Pick<
   | 'wordMasterLabel'
   | 'activityContext'
   | 'activityPoints'
+  | 'focusOnOpen'
 >;
 
 // The site's profile card for a member: hover (desktop, after a short pause)
@@ -178,7 +179,9 @@ export default function useUserPopupTrigger<T extends HTMLElement>({
     }
   }
 
-  async function handleClick(event: React.MouseEvent<HTMLElement>) {
+  async function handleClick(
+    event: React.MouseEvent<HTMLElement> | React.KeyboardEvent<HTMLElement>
+  ) {
     event.stopPropagation();
     if (!user.username) return;
     const context = anchorRect();

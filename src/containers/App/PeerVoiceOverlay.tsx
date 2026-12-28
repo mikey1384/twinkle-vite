@@ -19,6 +19,8 @@ import {
   declineIncomingPeerVoiceCall,
   getPeerVoiceSnapshot,
   hangupPeerVoiceCall,
+  describePeerVoiceSoundAlert,
+  getPeerVoiceGestureLabel,
   resumePeerVoiceMedia,
   setPeerVoiceIceServersFetcher,
   subscribePeerVoice,
@@ -106,6 +108,11 @@ const dragWrapperClass = css`
 
   &[data-card-kind='invite'] {
     width: min(372px, 100%);
+  }
+
+  /* The wrapper is the touch area, so it must never be wider than the bar. */
+  &[data-card-kind='pill'] {
+    max-width: min(480px, 100%);
   }
 
   @media (max-width: 520px) {
@@ -229,7 +236,7 @@ const pillClass = css`
   flex-wrap: wrap;
   justify-content: center;
   gap: 8px;
-  max-width: min(480px, 100%);
+  max-width: 100%;
   padding: 6px 8px 6px 8px;
   border-radius: 999px;
   background: rgba(11, 17, 30, 0.94);
@@ -296,6 +303,21 @@ const pillClass = css`
     font-weight: 500;
     color: #94a3b8;
     white-space: nowrap;
+  }
+
+  .pv-pill-alert {
+    flex: 1 1 100%;
+    margin: 0;
+    padding: 4px 8px 2px;
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1.35;
+    text-align: center;
+    color: #fde68a;
+  }
+
+  &[data-alert='true'] {
+    border-radius: 20px;
   }
 
   .pv-pill-controls {
@@ -1105,7 +1127,7 @@ export function PeerVoiceHud({
                   onClick={onResumeMedia}
                 >
                   <MicIcon />
-                  <span>Tap to start mic</span>
+                  <span>Start mic</span>
                 </button>
               )}
               <button
@@ -1130,17 +1152,21 @@ export function PeerVoiceHud({
   const isPeerReconnecting = Boolean(snapshot.peerReconnecting);
   const needsMediaGesture =
     snapshot.needsMicGesture || snapshot.needsAudioGesture;
-  const gestureLabel = snapshot.needsMicGesture
-    ? 'Tap to start mic'
-    : 'Tap to hear audio';
-  const dotState = isPeerReconnecting ? 'reconnecting' : snapshot.status;
+  const gestureLabel = getPeerVoiceGestureLabel(snapshot);
+  const soundAlert = isPeerReconnecting
+    ? null
+    : describePeerVoiceSoundAlert(snapshot, peerName);
+  const dotState =
+    isPeerReconnecting || soundAlert ? 'reconnecting' : snapshot.status;
   const statusMetaText = isPeerReconnecting
     ? 'Reconnecting…'
     : isConnecting
       ? 'Connecting…'
       : snapshot.muted
         ? 'Muted'
-        : 'Voice live';
+        : soundAlert
+          ? 'Connected'
+          : 'Voice live';
 
   return (
     <div
@@ -1160,7 +1186,7 @@ export function PeerVoiceHud({
         onPointerDown={handlePointerDown}
         onClickCapture={handleClickCapture}
       >
-        <div className={pillClass}>
+        <div className={pillClass} data-alert={soundAlert ? 'true' : 'false'}>
           <div className="pv-pill-peer">
             <DragGrip />
             <span
@@ -1211,6 +1237,11 @@ export function PeerVoiceHud({
               <span>End</span>
             </button>
           </div>
+          {soundAlert && (
+            <p className="pv-pill-alert" role="status">
+              {soundAlert}
+            </p>
+          )}
         </div>
       </div>
     </div>

@@ -87,7 +87,8 @@ export default function UserPopup({
   wordMasterPoints,
   wordMasterLabel,
   activityContext,
-  activityPoints
+  activityPoints,
+  focusOnOpen
 }: {
   isLoading?: boolean;
   bio?: string;
@@ -110,6 +111,8 @@ export default function UserPopup({
   wordMasterLabel?: string;
   activityContext?: string;
   activityPoints?: number;
+  // opened with a key: Tab continues inside the card
+  focusOnOpen?: boolean;
 }) {
   const openDirectMessage = useOpenDirectMessage('components/UserPopup/index');
   const authLevel = useAppContext(
@@ -309,6 +312,7 @@ export default function UserPopup({
       popupContext={popupContext}
       triggerRef={triggerRef}
       onHideMenu={handleHide}
+      focusLabel={focusOnOpen ? `${user.username}’s profile card` : undefined}
       onMouseEnter={onMouseEnter}
       onMouseLeave={onMouseLeave}
       style={{

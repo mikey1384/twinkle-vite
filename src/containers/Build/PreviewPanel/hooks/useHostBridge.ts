@@ -6631,12 +6631,16 @@ export function useHostBridge({
             break;
           }
 
-          // Twinkle.chat.reportMessage / Twinkle.minecraft.reportChat: opens
-          // the website's report window and answers at once. Only the
+          // Twinkle.chat.reportMessage / Twinkle.minecraft.reportChat /
+          // Twinkle.sharedDb.reportEntry: opens the website's report window and answers at once. Only the
           // member's own press on Send there files the report, and the app is
           // never told whether one was sent.
-          case 'chat:report-message': {
-            const target = parseAppChatReportTarget(payload);
+          case 'chat:report-message':
+          case 'shared-db:report-entry': {
+            const target = parseAppChatReportTarget(
+              payload,
+              type === 'shared-db:report-entry'
+            );
             // Only from the member's own tap, never during a capture or while
             // an AI helper drives the app, and never over another window.
             if (
@@ -6651,7 +6655,9 @@ export function useHostBridge({
             }
             if (isGuestViewerActive(previewAuth)) {
               triggerGuestRestriction(previewAuth, {
-                message: 'Sign in to report a message'
+                message: `Sign in to report a ${
+                  target.source === 'entry' ? target.kind : 'message'
+                }`
               });
             }
             const buildId = activeBuild.id;
@@ -6659,6 +6665,7 @@ export function useHostBridge({
             response = {
               opened: Boolean(
                 requestAppChatReportRef?.current?.({
+                  noun: target.source === 'entry' ? target.kind : 'message',
                   username: String(payload?.username || '').slice(0, 40),
                   text: String(payload?.text || '').slice(0, 300),
                   screenshot,
@@ -6667,7 +6674,9 @@ export function useHostBridge({
                       [
                         target.source === 'minecraft'
                           ? 'content:read'
-                          : 'chat:read'
+                          : target.source === 'entry'
+                            ? 'sharedDb:read'
+                            : 'chat:read'
                       ],
                       previewAuth
                     );

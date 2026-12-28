@@ -2,6 +2,7 @@ import { embedCard } from '~/components/embedCardStyles';
 import React, { useCallback, useMemo } from 'react';
 import { assistantVoiceForUserId } from '~/helpers/assistantVoice';
 import { BuildMiniCard } from '~/components/Build/Cards';
+import ReflectionLead from '~/components/ReflectionLead';
 import DailyReflectionPicture from '~/components/DailyReflectionPicture';
 import ProfilePic from '~/components/ProfilePic';
 import LoginToViewContent from '~/components/LoginToViewContent';
@@ -42,6 +43,8 @@ export default function ContentPreview({
     description?: string;
     story?: string;
     question?: string;
+    reflectionKind?: string;
+    trainingStat?: string;
     fileName?: string;
     filePath?: string;
     fileSize?: number;
@@ -65,7 +68,6 @@ export default function ContentPreview({
     content = '',
     description = '',
     story,
-    question,
     fileName = '',
     filePath,
     fileSize,
@@ -91,6 +93,11 @@ export default function ContentPreview({
     typeof storedReflection?.pictureStyle === 'string'
       ? storedReflection.pictureStyle
       : pictureStyle;
+  // the author may have changed the topic or the words since this snapshot
+  const reflection =
+    typeof storedReflection?.reflectionKind === 'string'
+      ? storedReflection
+      : contentObj;
   const navigate = useNavigate();
   const { cardVars } = useThemedCardVars({ role: 'sectionPanel' });
   const filterRole = useRoleColor('filter', { fallback: 'logoBlue' });
@@ -364,22 +371,18 @@ export default function ContentPreview({
               maxWidth="48rem"
               picturePath={resolvedPicturePath}
               pictureStyle={resolvedPictureStyle}
+              topic={reflection.question}
               responseId={contentType === 'dailyReflection' ? contentId : null}
               ownerId={uploader?.id}
               viewable={!disableImageModal}
             />
-          ) : question && (
-            <div
-              className={css`
-                font-size: 1.5rem;
-                font-weight: 600;
-                color: ${Color.darkerGray()};
-                font-style: italic;
-                line-height: 1.4;
-              `}
-            >
-              {question}
-            </div>
+          ) : (
+            <ReflectionLead
+              kind={reflection.reflectionKind}
+              maxLines={3}
+              topic={reflection.question}
+              trainingStat={reflection.trainingStat}
+            />
           )}
           <RichText
             isPreview
@@ -391,7 +394,7 @@ export default function ContentPreview({
             subjectPreviewVariant="fullWidth"
             style={{ color: Color.black() }}
           >
-            {description || content || ''}
+            {reflection.description || description || content || ''}
           </RichText>
         </div>
       );
