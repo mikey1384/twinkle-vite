@@ -19,6 +19,7 @@ const NotableUserDetail = lazyWithRetry(
 );
 const AiCosts = lazyWithRetry(() => import('./AiCosts'));
 const UserBuckets = lazyWithRetry(() => import('./UserBuckets'));
+const Letters = lazyWithRetry(() => import('./Letters'));
 const Payment = lazyWithRetry(() => import('./Payment'));
 const HomeFeedPerformance = lazyWithRetry(
   () => import('./HomeFeedPerformance')
@@ -77,6 +78,7 @@ export default function ManagementRoutes({ className }: { className: string }) {
             />
             <Route path="ai-costs" element={<AiCosts />} />
             <Route path="user-buckets" element={<UserBuckets />} />
+            <Route path="letters" element={<Letters />} />
             <Route path="payment" element={<Payment />} />
             <Route
               path="home-feed-performance"

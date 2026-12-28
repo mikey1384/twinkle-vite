@@ -1480,6 +1480,51 @@ export default function managementRequestHelpers({
       );
       return data;
     },
+    // Mikey's own letter drafts (Mikey only; nothing is sent from here)
+    async loadLetters() {
+      try {
+        const { data } = await request.get(`${URL}/management/letters`, auth());
+        return data;
+      } catch (error) {
+        return handleError(error);
+      }
+    },
+    async addLetter(letter: Record<string, unknown>) {
+      try {
+        const { data } = await request.post(
+          `${URL}/management/letters`,
+          letter,
+          auth()
+        );
+        return data;
+      } catch (error) {
+        return handleError(error);
+      }
+    },
+    async saveLetter(letterId: number, letter: Record<string, unknown>) {
+      try {
+        const { data } = await request.put(
+          `${URL}/management/letters/${letterId}`,
+          letter,
+          auth()
+        );
+        return data;
+      } catch (error) {
+        return handleError(error);
+      }
+    },
+    async setLetterDeleted(letterId: number, deleted: boolean) {
+      try {
+        const { data } = await request.put(
+          `${URL}/management/letters/${letterId}/deleted`,
+          { deleted },
+          auth()
+        );
+        return data;
+      } catch (error) {
+        return handleError(error);
+      }
+    },
     // Mikey's Apprentice applications (Mikey only; read-only)
     async loadApprenticeApplications() {
       try {

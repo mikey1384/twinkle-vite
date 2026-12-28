@@ -42,6 +42,7 @@ export default function Management() {
   const [checksHagwon, setChecksHagwon] = useState(false);
   const canViewAiCosts = managementLevel >= ADMIN_MANAGEMENT_LEVEL;
   const canViewNotableUsers = managementLevel >= ADMIN_MANAGEMENT_LEVEL;
+  const canViewLetters = userId === ADMIN_USER_ID;
   const canViewPayment = userId === ADMIN_USER_ID;
   const canViewHomeFeedPerformance = userId === ADMIN_USER_ID;
   const canViewDiagnostics = userId === ADMIN_USER_ID;
@@ -143,6 +144,15 @@ export default function Management() {
           >
             <Icon icon="ban" />
             <span style={{ marginLeft: '1.1rem' }}>User Buckets</span>
+          </NavLink>
+        )}
+        {canViewLetters && (
+          <NavLink
+            to="/management/letters"
+            className={(navData) => (navData.isActive ? 'active' : '')}
+          >
+            <Icon icon="envelope" />
+            <span style={{ marginLeft: '1.1rem' }}>Letters</span>
           </NavLink>
         )}
         {canViewPayment && (
@@ -265,6 +275,16 @@ export default function Management() {
             onClick={() => navigate('/management/user-buckets')}
           >
             User Buckets
+          </nav>
+        )}
+        {canViewLetters && (
+          <nav
+            className={
+              location.pathname === `/management/letters` ? 'active' : ''
+            }
+            onClick={() => navigate('/management/letters')}
+          >
+            Letters
           </nav>
         )}
         {canViewPayment && (
