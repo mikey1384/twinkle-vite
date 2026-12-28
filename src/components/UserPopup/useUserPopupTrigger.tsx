@@ -7,6 +7,9 @@ import UserPopup from './index';
 
 const deviceIsMobile = isMobile(navigator);
 const HOVER_DELAY_MS = 500;
+// A pointer only crossing a name asks for nothing. Well under HOVER_DELAY_MS,
+// so the card still opens when it always did.
+const HOVER_LOAD_DELAY_MS = 150;
 
 interface PopupContext {
   x: number;
@@ -33,8 +36,10 @@ type ExtraPopupProps = Pick<
 // to, `onMouseEnter` and `onClick` on the clickable part (often the same
 // element), and render `popup` inside the anchor. A trigger whose tap must keep
 // its own action (switching chats) wires hover only and calls `hide` on tap.
+// A name whose member id is unknown (an @mention) is looked up on that same
+// hover or tap; a name nobody has opens no card.
 export default function useUserPopupTrigger<T extends HTMLElement>({
-  user,
+  user: givenUser,
   onShownChange,
   popupProps
 }: {
@@ -43,6 +48,14 @@ export default function useUserPopupTrigger<T extends HTMLElement>({
   popupProps?: ExtraPopupProps;
 }) {
   const [loading, setLoading] = useState(false);
+  const [found, setFound] = useState<{
+    name: string;
+    user: User | null;
+  } | null>(null);
+  const lookup =
+    !givenUser.id && found?.name === givenUser.username ? found : null;
+  const user = lookup?.user || givenUser;
+  const nobodyHasName = !!lookup && !lookup.user;
   const cachedLoaded = useAppContext(
     (v) => v.user.state.userObj[user.id]?.loaded
   );
@@ -62,10 +75,16 @@ export default function useUserPopupTrigger<T extends HTMLElement>({
     (v) => v.user.state.userObj[user.id]?.chessMaxLevelUnlocked
   );
   const loadProfile = useAppContext((v) => v.requestHelpers.loadProfile);
+  const loadProfileViaUsername = useAppContext(
+    (v) => v.requestHelpers.loadProfileViaUsername
+  );
   const onSetUserState = useAppContext((v) => v.user.actions.onSetUserState);
   const myId = useKeyContext((v) => v.myState.userId);
 
   const triggerRef = useRef<T | null>(null);
+  const loadTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(
+    undefined
+  );
   const showTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(
     undefined
   );
@@ -77,7 +96,7 @@ export default function useUserPopupTrigger<T extends HTMLElement>({
   );
   const mouseEntered = useRef(false);
   const [popupContext, setPopupContext] = useState<PopupContext | null>(null);
-  const shown = !!popupContext;
+  const shown = !!popupContext && !!user.id;
   const shownRef = useRef(false);
   const onShownChangeRef = useRef(onShownChange);
   onShownChangeRef.current = onShownChange;
@@ -89,6 +108,7 @@ export default function useUserPopupTrigger<T extends HTMLElement>({
 
   useEffect(
     () => () => {
+      clearTimeout(loadTimerRef.current);
       clearTimeout(showTimerRef.current);
       clearTimeout(hideTimerRef.current);
       clearTimeout(hideTimerRef2.current);
@@ -96,7 +116,7 @@ export default function useUserPopupTrigger<T extends HTMLElement>({
     []
   );
 
-  const popup = popupContext ? (
+  const popup = popupContext && user.id ? (
     <UserPopup
       isLoading={loading}
       triggerRef={triggerRef}
@@ -120,7 +140,7 @@ export default function useUserPopupTrigger<T extends HTMLElement>({
 
   return {
     triggerRef,
-    shown: !!popupContext,
+    shown,
     popup,
     onMouseEnter: handleMouseEnter,
     onMouseLeave: deviceIsMobile ? undefined : handleMouseLeave,
@@ -132,6 +152,7 @@ export default function useUserPopupTrigger<T extends HTMLElement>({
   // something else (a chat-switch portrait).
   function hide() {
     mouseEntered.current = false;
+    clearTimeout(loadTimerRef.current);
     clearTimeout(showTimerRef.current);
     setPopupContext(null);
   }
@@ -158,33 +179,33 @@ export default function useUserPopupTrigger<T extends HTMLElement>({
     );
   }
 
-  async function handleMouseEnter() {
+  function handleMouseEnter() {
     mouseEntered.current = true;
-    if (!user.username || deviceIsMobile) return;
+    if (!user.username || nobodyHasName || deviceIsMobile) return;
     const context = anchorRect();
     clearTimeout(hideTimerRef.current);
     clearTimeout(hideTimerRef2.current);
+    clearTimeout(loadTimerRef.current);
     clearTimeout(showTimerRef.current);
     if (shouldLoadProfile()) {
-      setLoading(!cachedLoaded);
-      showTimerRef.current = setTimeout(() => {
-        if (mouseEntered.current) setPopupContext(context);
-      }, HOVER_DELAY_MS);
-      await refreshProfile();
-    } else {
-      showTimerRef.current = setTimeout(
-        () => setPopupContext(context),
-        HOVER_DELAY_MS
-      );
+      loadTimerRef.current = setTimeout(() => {
+        setLoading(!cachedLoaded);
+        refreshProfile();
+      }, HOVER_LOAD_DELAY_MS);
     }
+    showTimerRef.current = setTimeout(
+      () => setPopupContext(context),
+      HOVER_DELAY_MS
+    );
   }
 
   async function handleClick(
     event: React.MouseEvent<HTMLElement> | React.KeyboardEvent<HTMLElement>
   ) {
     event.stopPropagation();
-    if (!user.username) return;
+    if (!user.username || nobodyHasName) return;
     const context = anchorRect();
+    clearTimeout(loadTimerRef.current);
     if (shouldLoadProfile() && !shownRef.current) {
       setLoading(!cachedLoaded);
       setPopupContext(context);
@@ -196,23 +217,43 @@ export default function useUserPopupTrigger<T extends HTMLElement>({
 
   async function refreshProfile() {
     try {
-      const data = await loadProfile(user.id);
-      if (data?.id === user.id) {
-        onSetUserState({
-          userId: user.id,
-          newState: { ...data, loaded: true }
+      if (user.id) {
+        const data = await loadProfile(user.id);
+        if (data?.id === user.id) keepProfile(data);
+      } else {
+        const { user: data } = await loadProfileViaUsername(user.username);
+        if (data?.id) keepProfile(data);
+        else setPopupContext(null);
+        setFound({
+          name: user.username,
+          user: data?.id
+            ? {
+                id: data.id,
+                username: data.username,
+                profilePicUrl: data.profilePicUrl
+              }
+            : null
         });
       }
     } catch {
       // The request helper reports the error. Keep the available identity
       // usable, clear the spinner, and let the next interaction retry.
+      if (!user.id) setPopupContext(null);
     } finally {
       setLoading(false);
     }
   }
 
+  function keepProfile(data: any) {
+    onSetUserState({
+      userId: data.id,
+      newState: { ...data, loaded: true }
+    });
+  }
+
   function handleMouseLeave() {
     mouseEntered.current = false;
+    clearTimeout(loadTimerRef.current);
     clearTimeout(showTimerRef.current);
     hideTimerRef.current = setTimeout(() => {
       setPopupContext(null);

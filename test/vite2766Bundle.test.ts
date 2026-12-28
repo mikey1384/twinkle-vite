@@ -592,7 +592,7 @@ test('milestone moments get their badge and their own grouped rows', () => {
   assert.match(source, /data-tone=\{isMilestone \? 'milestone' : undefined\}/);
   assert.match(source, /const groupHeader = isMilestone \? 'More milestones'/);
   assert.match(source, /<ActorStack actors=\{pulse\.actors\} \/>/);
-  assert.match(source, /by \{pulse\.creator\}/);
+  assert.match(source, /by \{uploaderName\}/);
   // the meta row stays one line: every text piece ellipsizes
   for (const cls of ['pulseLineClass', 'creatorCaptionClass']) {
     assert.match(source, new RegExp(`const ${cls} = css\`[\\s\\S]*?text-overflow: ellipsis;`));

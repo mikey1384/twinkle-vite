@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import UsernameText from '~/components/Texts/UsernameText';
 import { css, cx } from '@emotion/css';
 import Button from '~/components/Button';
 import FavoriteButton from '~/components/Build/FavoriteButton';
@@ -78,12 +79,16 @@ export default function TopPickCard({
         <div className={byClass}>
           by{' '}
           {app.ownerUsername ? (
-            <Link
-              to={`/users/${app.ownerUsername}`}
-              style={{ fontWeight: 700 }}
+            <UsernameText
+              user={{ id: app.ownerId, username: app.ownerUsername }}
             >
-              {app.ownerUsername}
-            </Link>
+              <Link
+                to={`/users/${app.ownerUsername}`}
+                style={{ fontWeight: 700 }}
+              >
+                {app.ownerUsername}
+              </Link>
+            </UsernameText>
           ) : (
             <b>a {SITE_NAME} member</b>
           )}

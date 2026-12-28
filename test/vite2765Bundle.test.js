@@ -22,6 +22,9 @@ import {
   isPublicGroupSpotlight,
   publicGroupBadgeLabel
 } from '../src/containers/Home/Stories/Featured/spotlightHighlights.ts';
+import usernameText from './helpers/usernameText.cjs';
+
+const { UsernameText } = usernameText;
 
 const { assert, compile, css, deferred, driver, find, nodes, React, settle } = harness;
 const test = globalThis.test ?? harness.test;
@@ -1086,6 +1089,7 @@ function loadGroupCard(navigate) {
     '~/components/Button': ButtonStub,
     '~/components/Icon': noop,
     '~/components/ProfilePic': noop,
+    '~/components/Texts/UsernameText': UsernameText,
     '~/constants/css': { Color: new Proxy({}, { get: () => () => '#000' }), mobileMaxWidth: '767px' },
     '~/constants/defaultValues': { cloudFrontURL: 'https://cdn.test' },
     '~/helpers/timeStampHelpers': { timeSince: () => '3 minutes ago' },

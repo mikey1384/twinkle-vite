@@ -107,7 +107,9 @@ async function compile() {
       'export const needsImageConversion=()=>false,convertToWebFriendlyFormat=()=>{};',
     '~/components/SponsoredHelp/CommentWandButton':
       'export const useCommentOpenWand=()=>({}),CommentWandTrigger=()=>null,CommentWandModal=()=>null;',
-    '~/components/ErrorBoundary': 'export default ({children})=>children;'
+    '~/components/ErrorBoundary': 'export default ({children})=>children;',
+    '~/components/Texts/UsernameText':
+      'export default ({user,children})=>children||user.username;'
   };
   for (const name of [
     '../TopMenu',

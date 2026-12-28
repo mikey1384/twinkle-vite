@@ -12,6 +12,9 @@ const keyboardNameClass = css`
   }
 `;
 
+// The site's one member name: hover or tap opens the profile card. A name that
+// already does something when pressed (a link, or text in a linked row) goes in
+// as `children`: its press stays, and the card opens on hover only.
 export default function UsernameText({
   className,
   color,
@@ -30,6 +33,8 @@ export default function UsernameText({
     xpThisMonth: 0
   },
   wordBreakEnabled,
+  children,
+  plain,
   displayedName,
   wordMasterContext,
   wordMasterPoints,
@@ -46,6 +51,9 @@ export default function UsernameText({
   textStyle?: React.CSSProperties;
   user?: User;
   wordBreakEnabled?: boolean;
+  children?: React.ReactNode;
+  // takes the color and weight of the text around it
+  plain?: boolean;
   displayedName?: string;
   wordMasterContext?: boolean;
   wordMasterPoints?: number;
@@ -74,6 +82,22 @@ export default function UsernameText({
       focusOnOpen: openedByKeyboard
     }
   });
+
+  if (children) {
+    return (
+      <span
+        ref={UsernameTextRef as React.RefObject<any>}
+        className={className}
+        style={style}
+        onMouseLeave={onMouseLeave}
+      >
+        <span onMouseEnter={onMouseEnter} onClickCapture={hide}>
+          {children}
+        </span>
+        {popup}
+      </span>
+    );
+  }
 
   return (
     <div
@@ -109,12 +133,14 @@ export default function UsernameText({
           style={{
             display: 'inline',
             cursor: 'pointer',
-            fontWeight: 'bold',
+            fontWeight: plain ? 'inherit' : 'bold',
             touchAction: 'manipulation',
             ...(wordBreakEnabled
               ? { overflowWrap: 'break-word', wordBreak: 'break-word' }
               : {}),
-            color: user.username
+            color: plain
+              ? 'inherit'
+              : user.username
               ? color || Color.darkerGray()
               : Color.lighterGray(),
             ...textStyle

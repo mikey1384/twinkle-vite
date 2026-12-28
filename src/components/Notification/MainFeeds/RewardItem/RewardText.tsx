@@ -1,4 +1,5 @@
 import React, { useMemo } from 'react';
+import UsernameText from '~/components/Texts/UsernameText';
 import ContentLink from '~/components/ContentLink';
 import { Color } from '~/constants/css';
 import { truncateText } from '~/helpers/stringHelpers';
@@ -68,14 +69,19 @@ export default function RewardText({
     } ${target}`;
   }, [isTask, rootTargetType, rootType, targetObj?.user?.username]);
   const rewardContentLabel = getRewardContentLabel();
+  const rewarderName = (
+    <UsernameText user={{ id: rewarderId, username: rewarderUsername }}>
+      <ContentLink
+        contentType="user"
+        content={{ id: rewarderId, username: rewarderUsername, byUser: true }}
+      />
+    </UsernameText>
+  );
 
   if (rewardType === 'Twinkle') {
     return (
       <>
-        <ContentLink
-          contentType="user"
-          content={{ id: rewarderId, username: rewarderUsername, byUser: true }}
-        />{' '}
+        {rewarderName}{' '}
         <span
           style={{
             color:
@@ -105,10 +111,7 @@ export default function RewardText({
   }
   return (
     <>
-      <ContentLink
-        contentType="user"
-        content={{ id: rewarderId, username: rewarderUsername, byUser: true }}
-      />{' '}
+      {rewarderName}{' '}
       <b style={{ color: rewardColorValue }}>also recommended</b>{' '}
       {rootType === 'xpChange' ? (
         <b

@@ -7,6 +7,7 @@ const {
   nodes,
   deferred
 } = require('./helpers/chatDialogHarness.cjs');
+const { UsernameText } = require('./helpers/usernameText.cjs');
 
 const authTokenIdentity = compile('src/helpers/authTokenIdentity.ts', {});
 const rewardRoyalties = compile('src/helpers/rewardRoyalties.ts', {});
@@ -485,6 +486,7 @@ test('a reveal link opened in a new tab keeps the one-time reveal open', () => {
     '~/components/Icon': () => null,
     'react-router-dom': { Link: RouterLink },
     '~/components/ProfilePic': () => null,
+    '~/components/Texts/UsernameText': UsernameText,
     '~/components/ClampedText': () => null,
     '~/components/SubjectPrestigeBadge': () => null,
     '~/components/RecommendationResponse': () => null,
@@ -588,6 +590,7 @@ test('peer Rewards render the recommender, linked target, note and unread label'
   const labels = compile('src/components/Notification/notificationLabels.ts', {});
   const RewardText = compile('src/components/Notification/MainFeeds/RewardItem/RewardText.tsx', {
     react: React, '~/components/ContentLink': ContentLink, '../../notificationLabels': labels,
+    '~/components/Texts/UsernameText': UsernameText,
     '~/theme/resolveColor': { resolveColorValue: () => 'blue' },
     '~/constants/css': { Color: {} }, '~/constants/siteBrand': {SITE_NAME:'Twinkle'},
     '~/helpers/stringHelpers': { truncateText: ({text}) => text }
@@ -596,6 +599,7 @@ test('peer Rewards render the recommender, linked target, note and unread label'
     react: React, '@emotion/css': { css }, '~/components/ContentLink': ContentLink,
     '~/helpers/timeStampHelpers': { timeSince: () => 'today' }, '../../Styles': {},
     './RewardText': RewardText, '~/components/Icon': () => null,
+    '~/components/Texts/UsernameText': UsernameText,
     './RewardRecommendationResponse': () => null,
     '~/components/SubjectPrestigeBadge': ({ level }) => React.createElement('span', null, `Spark Lv.${level}`),
     '~/helpers/profileGalleryPicture': compile('src/helpers/profileGalleryPicture.ts', {

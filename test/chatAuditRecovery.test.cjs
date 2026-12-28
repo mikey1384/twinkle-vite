@@ -8,6 +8,7 @@ const {
   deferred,
   settle
 } = require('./helpers/chatDialogHarness.cjs');
+const { UsernameText } = require('./helpers/usernameText.cjs');
 const leaf = () => null;
 const colors = new Proxy({}, { get: () => () => '#345' });
 const timeout = (fn) => Promise.resolve().then(fn);
@@ -456,6 +457,7 @@ test('user-list chat actions are named, deduplicated, retryable and ignore close
     '~/components/RoundList': leaf,
     '~/components/Icon': leaf,
     '~/components/ProfilePic': leaf,
+    '~/components/Texts/UsernameText': UsernameText,
     '~/components/Loading': leaf,
     '~/components/Buttons/LoadMoreButton': leaf,
     '~/constants/css': { Color: colors },

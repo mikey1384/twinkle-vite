@@ -33,6 +33,7 @@ function Fixture() {
   const [revision, setRevision] = useState(0);
   window.setCase = next => {
     window.profileFetches = 0;
+    window.nameLookups = 0;
     window.failNextProfile = !!next.fail;
     const cache = next.cache ? {
       ...next.cache, unlockedAchievementIds:ids,
@@ -60,6 +61,12 @@ function Fixture() {
         if(window.failNextProfile) { window.failNextProfile=false; throw Error('Synthetic profile failure'); }
         return withLoadedProfileAppearance(response, requestedAt);
       },
+      loadProfileViaUsername:async name => {
+        const requestedAt = Date.now();
+        window.nameLookups++;
+        if(name !== config.response?.username) return {pageNotExists:true};
+        return {user:withLoadedProfileAppearance(structuredClone(config.response), requestedAt)};
+      },
       updateProfileCoverSettings:() => new Promise((resolve,reject) => {window.finishCoverSave=resolve;window.failCoverSave=reject;}),
       loadFriendStatus:async () => ({eligible:true,state:'friends'}),
       addFriend:async () => {throw Error('Fixture forbids writes');},
@@ -75,6 +82,8 @@ function Fixture() {
       {config.direct
         ? <UserPopup myId={1} user={config.user} popupContext={{x:32,y:120,width:180,height:24}}
             onHide={()=>{}} onMouseEnter={()=>{}} onMouseLeave={()=>{}} onSetPopupContext={()=>{}} />
+        : config.linked
+        ? <div data-trigger><UsernameText user={config.user}><a href="#opened">{config.user.username}</a></UsernameText></div>
         : <div data-trigger><UsernameText user={config.user} /> started a subject</div>}
     </div>}
   </main></MemoryRouter></FixtureProvider>;

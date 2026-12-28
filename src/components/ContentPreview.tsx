@@ -1,4 +1,5 @@
 import { embedCard } from '~/components/embedCardStyles';
+import UsernameText from '~/components/Texts/UsernameText';
 import React, { useCallback, useMemo } from 'react';
 import { assistantVoiceForUserId } from '~/helpers/assistantVoice';
 import { BuildMiniCard } from '~/components/Build/Cards';
@@ -480,7 +481,7 @@ export default function ContentPreview({
             {uploader.username && (
               <div className={uploaderRowClass}>
                 <span className={uploaderLabelClass}>
-                  by {uploader.username}
+                  by <UsernameText plain user={uploader} />
                 </span>
               </div>
             )}

@@ -1,4 +1,5 @@
 import React, { memo, useState } from 'react';
+import UsernameText from '~/components/Texts/UsernameText';
 import { css } from '@emotion/css';
 import { useNavigate } from 'react-router-dom';
 import Button from '~/components/Button';
@@ -70,7 +71,16 @@ function PublicGroupCard({
           profilePicUrl={feed.uploaderProfilePicUrl || undefined}
         />
         <div className="public-group-card__byline">
-          <b className="public-group-card__creator">{feed.uploaderName}</b>
+          <b className="public-group-card__creator">
+            <UsernameText
+              plain
+              user={{
+                id: feed.uploaderId,
+                username: feed.uploaderName,
+                profilePicUrl: feed.uploaderProfilePicUrl || undefined
+              }}
+            />
+          </b>
           <span className="public-group-card__when">
             opened a public group
             {timeStamp ? ` · ${timeSince(timeStamp)}` : ''}

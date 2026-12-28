@@ -1,4 +1,5 @@
 import { recommendationResult } from '~/helpers/analyticsEvents';
+import UsernameText from '~/components/Texts/UsernameText';
 import { trackEvent } from '~/helpers/analytics';
 import useRecommendationPolish from './RecommendationResponse/useRecommendationPolish';
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
@@ -1610,7 +1611,13 @@ export default function RecommendationStatus({
             <span>
               {snapshotOnly && (
                 <span>
-                  Friend pick from <b>{friendPick.username}</b>
+                  Friend pick from{' '}
+                  <b>
+                    <UsernameText
+                      plain
+                      user={{ id: friendPick.userId, username: friendPick.username }}
+                    />
+                  </b>
                   {friendNote && (
                     <>
                       : <RecommendationNoteText text={friendNote} />
@@ -1627,7 +1634,14 @@ export default function RecommendationStatus({
               )}
               {showTopPick && topPick && (
                 <span data-top-pick="">
-                  Top pick from <b>{topPick.username}</b>:{' '}
+                  Top pick from{' '}
+                  <b>
+                    <UsernameText
+                      plain
+                      user={{ id: topPick.userId, username: topPick.username }}
+                    />
+                  </b>
+                  :{' '}
                   <RecommendationNoteText text={topPickNote || ''} />
                   <PublicAuthorReply
                     row={topPick}
@@ -2031,7 +2045,19 @@ export default function RecommendationStatus({
     return (
       <div key={recommendation.userId} className={noteRowCss}>
         <div className={noteMetaCss}>
-          <b>{isMine ? 'Your note' : recommendation.username}</b>
+          <b>
+            {isMine ? (
+              'Your note'
+            ) : (
+              <UsernameText
+                plain
+                user={{
+                  id: recommendation.userId,
+                  username: recommendation.username
+                }}
+              />
+            )}
+          </b>
           {weight > 1 && (
             <span
               className={weightPillCss}

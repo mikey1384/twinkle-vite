@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import UsernameText from '~/components/Texts/UsernameText';
 import { Link } from 'react-router-dom';
 import { css } from '@emotion/css';
 import { TactileActionButton } from '~/components/ContentActions';
@@ -138,7 +139,9 @@ export function CommunityItem({
           profilePicUrl={author.profilePicUrl}
         />
         <div>
-          <strong>{author.username}</strong>
+          <strong>
+            <UsernameText plain user={author} />
+          </strong>
           <span className={section === 'subject' ? chipClass : undefined}>
             {context}
           </span>

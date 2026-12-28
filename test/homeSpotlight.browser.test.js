@@ -34,6 +34,7 @@ async function bundleCarousel() {
       }});`,
     '~/components/ErrorBoundary': 'export default ({children}) => children;',
     '~/components/Icon': 'export default () => null;',
+    '~/components/Texts/UsernameText': 'export default ({ user, children }) => children || user.username;',
     '~/components/Modals/AICardModal': `
       import React from 'react';
       export default ({cardId, onHide}) =>

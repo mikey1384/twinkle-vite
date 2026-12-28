@@ -208,3 +208,59 @@ for(const [engine,browserType] of Object.entries({chromium,webkit})) {
     } finally {await browser.close();}
   });
 }
+
+test('a name that is a link keeps its press, and a passing pointer asks for nothing',{timeout:60000},async()=>{
+  const script=await compileFixture();
+  const browser=await chromium.launch();
+  const popup=page=>page.locator('[data-portal="user-popup"]');
+  const count=(page,key)=>page.evaluate(key=>window[key],key);
+  try {
+    for(const width of [1280,360]) {
+      const page=await browser.newPage({viewport:{width,height:900}});
+      page.setDefaultTimeout(7000);
+      await page.route('**/*',route=>route.request().url()==='http://localhost:3000/'
+        ? route.fulfill({contentType:'text/html',body:'<!doctype html><body><div id="root"></div><div id="outer-layer"></div></body>'})
+        : route.abort());
+      await page.goto('http://localhost:3000/');
+      await page.addScriptTag({content:script});
+      await page.waitForFunction(()=>typeof window.setCase==='function');
+      const link=page.locator('[data-trigger] a');
+
+      if(width<768) {
+        await setCase(page,{name:'linked-tap',linked:true,user:compact,response:full});
+        await link.click();
+        assert.equal(await page.evaluate(()=>location.hash),'#opened');
+        await page.waitForTimeout(700);
+        assert.equal(await popup(page).count(),0,'a tap follows the link and opens no card');
+        await page.close();
+        continue;
+      }
+
+      await setCase(page,{name:'pointer-crosses',user:compact,response:full});
+      await page.locator('[data-trigger]').getByText(base.username,{exact:true}).hover();
+      await page.mouse.move(1,890);
+      await page.waitForTimeout(700);
+      assert.equal(await count(page,'profileFetches'),0);
+      assert.equal(await popup(page).count(),0);
+
+      await setCase(page,{name:'linked-by-name',linked:true,user:{id:0,username:base.username},response:full});
+      await link.hover();
+      await popup(page).locator('a').first().waitFor();
+      assert.equal(await count(page,'nameLookups'),1);
+      assert.equal(await count(page,'profileFetches'),0,'the lookup already holds the profile');
+      await link.click();
+      assert.equal(await page.evaluate(()=>location.hash),'#opened');
+      assert.equal(await popup(page).count(),0);
+
+      await setCase(page,{name:'nobody-has-it',linked:true,user:{id:0,username:'nobody'},response:full});
+      for(let visit=0;visit<2;visit++) {
+        await link.hover();
+        await page.waitForTimeout(800);
+        assert.equal(await popup(page).count(),0);
+        await page.mouse.move(1,890);
+      }
+      assert.equal(await count(page,'nameLookups'),1,'a missing name is looked up once');
+      await page.close();
+    }
+  } finally {await browser.close();}
+});

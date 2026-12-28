@@ -2,6 +2,9 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { Link, MemoryRouter } from 'react-router-dom';
 import harness from './helpers/chatDialogHarness.cjs';
 import statusHarness from './helpers/recommendationStatus.cjs';
+import usernameText from './helpers/usernameText.cjs';
+
+const { UsernameText } = usernameText;
 
 const { assert, compile, driver, find, React, test } = harness;
 const stub = () => null;
@@ -24,6 +27,7 @@ test('one recommender opens an accessible list with weight and note beside their
     '~/components/Button': stub, '~/components/Modal': React.Fragment,
     '~/components/Modal/LegacyModalLayout': 'section', '~/components/RoundList': 'div',
     '~/components/ProfilePic': stub, '~/components/Icon': stub, '~/components/Loading': stub,
+    '~/components/Texts/UsernameText': UsernameText,
     '~/components/Buttons/LoadMoreButton': stub, '~/helpers/readWithTimeout': stub,
     '~/constants/css': { Color: { green: () => 'green' } }
   }).default;
@@ -33,6 +37,7 @@ test('one recommender opens an accessible list with weight and note beside their
     '~/helpers/featureHealthBeacon': { featureHealthErrorCode: stub, reportFeatureHealth: stub },
     react: view.hooks, '~/contexts': contexts, 'react-router-dom': router,
     '@emotion/css': { css: () => 'test-style' }, '~/components/Icon': stub,
+    '~/components/Texts/UsernameText': UsernameText,
     '~/constants/css': { mobileMaxWidth: '767px' },
     '~/constants/defaultValues': { RECOMMENDATION_BOOST_MULTIPLIERS: [1, 2, 3, 5] },
     './RecommendationResponse/useRecommendationPolish': statusHarness.loadPolish(view),

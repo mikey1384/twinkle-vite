@@ -1,4 +1,5 @@
 import React, { useMemo } from 'react';
+import UsernameText from '~/components/Texts/UsernameText';
 import ProfilePic from '~/components/ProfilePic';
 import { Color, mobileMaxWidth } from '~/constants/css';
 import { css } from '@emotion/css';
@@ -85,20 +86,23 @@ export default function TopRanker({
       </div>
       <div className={footerZoneClass}>
         <RankBadge rank={rank} style={{ margin: '0 auto' }} />
-        <Link
+        <UsernameText
+          user={{ id: userId, username, profilePicUrl }}
           style={{
             width: '100%',
-            fontWeight: 700,
             fontSize: '1.3rem',
-            color: rankColor,
             overflow: 'hidden',
             textOverflow: 'ellipsis',
             whiteSpace: 'nowrap'
           }}
-          to={`/users/${username}`}
         >
-          {username}
-        </Link>
+          <Link
+            style={{ fontWeight: 700, color: rankColor }}
+            to={`/users/${username}`}
+          >
+            {username}
+          </Link>
+        </UsernameText>
       </div>
     </div>
   );

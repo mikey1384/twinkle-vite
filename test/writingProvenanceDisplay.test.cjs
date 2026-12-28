@@ -1,3 +1,4 @@
+const { UsernameText } = require('./helpers/usernameText.cjs');
 const { assert, test, compile, driver, find, nodes, css, source } = require('./helpers/chatDialogHarness.cjs');
 const { renderToStaticMarkup } = require('react-dom/server');
 
@@ -214,6 +215,7 @@ test('recommendation notifications show the stored award above the target and no
     '~/helpers/timeStampHelpers': { timeSince: () => 'just now' },
     '../../Styles': { notiFeedListItem: '' },
     './RewardText': leaf,
+    '~/components/Texts/UsernameText': UsernameText,
     './RewardRecommendationResponse': leaf,
     '~/components/Icon': leaf,
     '~/components/SubjectPrestigeBadge': leaf,

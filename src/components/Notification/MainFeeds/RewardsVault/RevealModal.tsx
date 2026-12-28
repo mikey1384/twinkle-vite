@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import UsernameText from '~/components/Texts/UsernameText';
 import { css, keyframes } from '@emotion/css';
 import Modal from '~/components/Modal';
 import Button from '~/components/Button';
@@ -582,7 +583,12 @@ function RevealItem({
           )}
           <div className={itemTitleClass}>
             {recommender ? (
-              <span className={noteAuthorClass}>{recommender.username}</span>
+              <span className={noteAuthorClass}>
+              <UsernameText
+                plain
+                user={{ id: recommender.id, username: recommender.username }}
+              />
+            </span>
             ) : (
               'Someone'
             )}{' '}
@@ -681,7 +687,12 @@ function NoteList({
             activityBadgeShown={false}
           />
           <div className={extraNoteBodyClass}>
-            <span className={noteAuthorClass}>{note.username}</span>
+            <span className={noteAuthorClass}>
+              <UsernameText
+                plain
+                user={{ id: note.userId, username: note.username }}
+              />
+            </span>
             <ClampedText text={note.noteText.trim()} lines={3} quoted />
             {onRecommendationResponse && (
               <AuthorRecommendationResponse

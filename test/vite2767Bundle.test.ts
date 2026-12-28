@@ -369,6 +369,7 @@ function loadRewardItem() {
     '~/helpers/profileGalleryPicture': {},
     '~/components/ContentLink': leaf,
     '~/components/Icon': leaf,
+    '~/components/Texts/UsernameText': leaf,
     '~/components/SubjectPrestigeBadge': leaf,
     '~/constants/css': { Color: { darkerGray: () => '#333' } },
     '~/helpers/stringHelpers': { addCommasToNumber: (n: number) => n.toLocaleString('en-US'), truncateText: ({ text }: any) => text },

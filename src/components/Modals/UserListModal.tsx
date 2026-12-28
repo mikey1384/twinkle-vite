@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import UsernameText from '~/components/Texts/UsernameText';
 import readWithTimeout from '~/helpers/readWithTimeout';
 import Modal from '~/components/Modal';
 import LegacyModalLayout from '~/components/Modal/LegacyModalLayout';
@@ -176,7 +177,7 @@ export default function UserListModal({
                           minWidth: 0
                         }}
                       >
-                        <b>{user.username}</b>{' '}
+                        <UsernameText plain textStyle={{ fontWeight: 'bold' }} user={user} />{' '}
                         {user.usernameDetail}
                         <span
                           style={{

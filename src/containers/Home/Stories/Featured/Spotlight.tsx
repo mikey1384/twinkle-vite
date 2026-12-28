@@ -7,6 +7,7 @@ import {
   isAnalyticsUserRecentlyActive
 } from '~/helpers/analyticsActivity';
 import { readSpotlightCache, type SpotlightCache } from './spotlightCache';
+import UsernameText from '~/components/Texts/UsernameText';
 import { countBand } from '~/helpers/analyticsEvents';
 import { observeForeground } from '~/helpers/analyticsExposure';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
@@ -1300,6 +1301,17 @@ function SpotlightCarousel({
       extraHighlights.length
     : 0;
   const pulse = getSpotlightPulse(activeItem);
+  const { id: uploaderId, username: uploaderUsername } =
+    activeItem.uploader || {};
+  const uploaderName =
+    uploaderId && uploaderUsername ? (
+      <UsernameText
+        plain
+        user={{ id: uploaderId, username: uploaderUsername }}
+      />
+    ) : (
+      uploaderUsername
+    );
   const groupLabel = activeItem.appTitle || badgeLabel;
   const groupHeader = isMilestone ? 'More milestones' : `Also in ${groupLabel}`;
   const loadingNext =
@@ -1506,14 +1518,14 @@ function SpotlightCarousel({
                     ) : null}
                   </span>
                   <span className={creatorCaptionClass}>
-                    by {pulse.creator}
+                    by {uploaderName}
                   </span>
                 </>
               ) : (
                 <>
                   <ActorStack actors={pulse.actors} />
                   <span className={authorClass}>
-                    {activeItem.uploader?.username}
+                    {uploaderName}
                   </span>
                   {activeItem.uploader?.username && pulse.line && (
                     <span aria-hidden="true">·</span>

@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import UsernameText from '~/components/Texts/UsernameText';
 import { css } from '@emotion/css';
 import ErrorBoundary from '~/components/ErrorBoundary';
 import FilterBar from '~/components/FilterBar';
@@ -169,9 +170,11 @@ function Row({
       <span className={rankClass}>#{row.rank}</span>
       <span className={whoClass}>
         {row.username ? (
-          <Link to={`/users/${row.username}`} style={{ fontWeight: 700 }}>
-            {row.username}
-          </Link>
+          <UsernameText user={{ id: row.userId, username: row.username }}>
+            <Link to={`/users/${row.username}`} style={{ fontWeight: 700 }}>
+              {row.username}
+            </Link>
+          </UsernameText>
         ) : (
           <b>member</b>
         )}

@@ -1,4 +1,5 @@
 import React, { memo } from 'react';
+import UsernameText from '~/components/Texts/UsernameText';
 import { Link } from 'react-router-dom';
 import { royaltyAppPath } from '~/helpers/rewardRoyalties';
 import { timeSince } from '~/helpers/timeStampHelpers';
@@ -242,10 +243,12 @@ function RewardItem({
           </div>
         )}
         <div className={autoTargetLineClass}>
-          <ContentLink
-            contentType="user"
-            content={{ username: rewarderUsername, byUser: true }}
-          />
+          <UsernameText user={{ id: rewarderId, username: rewarderUsername }}>
+            <ContentLink
+              contentType="user"
+              content={{ username: rewarderUsername, byUser: true }}
+            />
+          </UsernameText>
           {' recommended your '}
           {contentType === 'picture' && pictureSrc && (
             <img alt="" src={galleryPictureUrl(pictureSrc)} width={32} height={32}

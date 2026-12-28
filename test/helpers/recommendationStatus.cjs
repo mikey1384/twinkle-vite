@@ -1,3 +1,4 @@
+const { UsernameText } = require('./usernameText.cjs');
 const { bundleSource: bundle } = require('./bundleSource.cjs');
 const { compile, css } = require('./chatDialogHarness.cjs');
 
@@ -44,6 +45,7 @@ function loadStatus(view, saveNote = noop, loadRecommendationNoteStatus = noop, 
     'react-router-dom': { Link: 'a' },
     '~/contexts': context(account, { recommendContent: saveNote, editRecommendationNote: saveNote, loadRecommendationNoteStatus, classifyRecommendationNoteAudience: async () => ({ audience: null }), ...extraHelpers }, { onSetUserState }),
     '~/components/Icon': noop,
+    '~/components/Texts/UsernameText': UsernameText,
     './RecommendationResponse/useRecommendationPolish': loadPolish(view, extraHelpers),
     '~/components/Modals/UserListModal': Modal,
     '~/components/RecommendationNoteText': RecommendationNoteText,
