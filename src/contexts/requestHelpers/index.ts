@@ -903,6 +903,8 @@ registerMethods('management', [
   'updateBanStatus',
   'loadAICardForImageRegeneration',
   'regenerateAICardImage',
+  'loadHagwonStudents',
+  'answerHagwonStudents',
   'loadApprenticeApplications',
   'loadApprenticeApplicationDetail'
 ]);

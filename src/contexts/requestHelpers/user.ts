@@ -2955,6 +2955,7 @@ export default function userRequestHelpers({
       birthDate,
       signupReason,
       hagwonBranch,
+      hagwonName,
       guardianConsent,
       referralBuildId,
       userType,
@@ -2979,6 +2980,7 @@ export default function userRequestHelpers({
       birthDate?: string;
       signupReason?: SignupReason;
       hagwonBranch?: string | null;
+      hagwonName?: string;
       guardianConsent?: { consentId: number; secret: string };
       referralBuildId?: number;
       userType: string;
@@ -3021,6 +3023,7 @@ export default function userRequestHelpers({
             signupReason,
             // the hagwon branch a member under 18 says they go to
             hagwonBranch,
+            hagwonName,
             guardianConsentId: guardianConsent?.consentId,
             guardianConsentSecret: guardianConsent?.secret,
             password,
@@ -3209,10 +3212,10 @@ export default function userRequestHelpers({
       const { data } = await request.get(`${URL}/user/hagwon-branch`, auth());
       return data;
     },
-    async saveHagwonBranch(branchKey: string | null) {
+    async saveHagwonBranch(branchKey: string | null, studentName?: string) {
       const { data } = await request.put(
         `${URL}/user/hagwon-branch`,
-        { branchKey },
+        { branchKey, studentName },
         auth()
       );
       return data;
@@ -4144,7 +4147,7 @@ export default function userRequestHelpers({
     async loadChildHagwon(linkId: number) {
       return parentLinkRequest('post', 'links/hagwon', { linkId });
     },
-    async saveChildHagwon(answer: { linkId: number; branchKey: string | null }) {
+    async saveChildHagwon(answer: { linkId: number; branchKey: string | null; studentName?: string }) {
       return parentLinkRequest('post', 'links/hagwon/save', answer);
     },
     // the child's other accounts, which share their parent's limits
@@ -4253,7 +4256,7 @@ export default function userRequestHelpers({
     },
     // under 14 the approval says who the child is
     async createChildAccount(
-      child: { username: string; password: string; hagwonBranch?: string | null } & (
+      child: { username: string; password: string; hagwonBranch?: string | null; hagwonName?: string } & (
         | { approvalId: number }
         | {
             firstname: string;

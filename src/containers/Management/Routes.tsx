@@ -12,6 +12,7 @@ import { useKeyContext } from '~/contexts';
 const Main = lazyWithRetry(() => import('./Main'));
 const Tools = lazyWithRetry(() => import('./Tools'));
 const ModActivities = lazyWithRetry(() => import('./ModActivities'));
+const HagwonStudents = lazyWithRetry(() => import('./HagwonStudents'));
 const NotableUsers = lazyWithRetry(() => import('./NotableUsers'));
 const NotableUserDetail = lazyWithRetry(
   () => import('./NotableUsers/UserDetail')
@@ -67,6 +68,8 @@ export default function ManagementRoutes({ className }: { className: string }) {
                 )
               }
             />
+            {/* the server decides whose branch it is */}
+            <Route path="hagwon-students" element={<HagwonStudents />} />
             <Route path="notable-users" element={<NotableUsers />} />
             <Route
               path="notable-users/:userId"

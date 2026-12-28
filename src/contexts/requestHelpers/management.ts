@@ -1460,6 +1460,26 @@ export default function managementRequestHelpers({
         return handleError(error);
       }
     },
+    // a hagwon branch's own waiting students (errors go to the page)
+    async loadHagwonStudents() {
+      const { data } = await request.get(
+        `${URL}/management/hagwon-students`,
+        auth()
+      );
+      return data;
+    },
+    async answerHagwonStudents(answer: {
+      branchKey: string;
+      userIds: number[];
+      yes: boolean;
+    }) {
+      const { data } = await request.post(
+        `${URL}/management/hagwon-students/answer`,
+        answer,
+        auth()
+      );
+      return data;
+    },
     // Mikey's Apprentice applications (Mikey only; read-only)
     async loadApprenticeApplications() {
       try {

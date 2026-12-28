@@ -4,6 +4,10 @@ export const HAGWON_COPY = {
   ko: {
     ask: '자녀가 트윈클 학원에 다니나요?',
     askNote: '학원에 다니는 학생은 무료로 이용합니다. 지점을 알려 주시면 확인해 드립니다.',
+    name: '학원에 등록된 자녀의 한글 이름',
+    namePlaceholder: '예: 김민지',
+    nameNote: '지점에서 학생을 확인하는 데만 사용합니다. 해당 지점 담당자와 트윈클닷컴만 볼 수 있고, 확인되면 지워집니다.',
+    nameMissing: (branch: string) => `${branch}에서 확인할 수 있도록 자녀의 한글 이름을 알려 주세요.`,
     label: '트윈클 학원',
     pick: '지점을 선택해 주세요',
     none: '트윈클 학원에 다니지 않습니다',
@@ -22,6 +26,10 @@ export const HAGWON_COPY = {
   en: {
     ask: 'Does your child go to a Twinkle hagwon?',
     askNote: 'Hagwon students use Twinkle for free. Tell us which branch and we’ll check.',
+    name: 'Your child’s Korean name at the hagwon',
+    namePlaceholder: '예: 김민지',
+    nameNote: 'Only used to check with the branch. Only that branch’s staff and Twinkle can see it, and it’s deleted once they confirm.',
+    nameMissing: (branch: string) => `Tell us your child’s Korean name so ${branch} can check.`,
     label: 'Twinkle hagwon',
     pick: 'Pick a branch',
     none: 'My child doesn’t go to one',

@@ -27,7 +27,7 @@ export default function HagwonQuestion({
   saidYes: boolean;
   onYes: () => void;
   // null: they don't go to one; undefined: not answered
-  onAnswer: (branchKey: string | null | undefined) => void;
+  onAnswer: (branchKey: string | null | undefined, studentName?: string) => void;
 }) {
   const loadHagwonBranches = useAppContext(
     (v) => v.requestHelpers.loadHagwonBranches
@@ -36,6 +36,9 @@ export default function HagwonQuestion({
     { branchKey: string; name: string }[] | null
   >(null);
   const [failed, setFailed] = useState(false);
+  // a parent is asked for the name with the child's own account
+  const [branch, setBranch] = useState('');
+  const [name, setName] = useState('');
   const text = korean ? KOREAN : forChild ? PARENT : STUDENT;
 
   useEffect(() => {
@@ -65,6 +68,38 @@ export default function HagwonQuestion({
           <ChoiceRow icon="rocket" title={text.no} onClick={() => onAnswer(null)} />
         </div>
       </div>
+    );
+  }
+  if (branch) {
+    return (
+      <form
+        className={stepClass}
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (name.trim().length > 1) onAnswer(branch, name.trim());
+        }}
+      >
+        <StepHeading title="What’s your Korean name?">
+          The name on your hagwon’s list, so your branch can find you. Only your branch and Twinkle see it, and it’s
+          deleted once they confirm.
+        </StepHeading>
+        <input
+          className={nameClass}
+          aria-label="Your Korean name"
+          value={name}
+          maxLength={40}
+          autoComplete="off"
+          autoFocus
+          placeholder="예: 김민지"
+          onChange={(event) => setName(event.target.value)}
+        />
+        <Button type="submit" size="lg" stretch disabled={name.trim().length < 2}>
+          Continue
+        </Button>
+        <Button variant="ghost" color="theme" onClick={() => setBranch('')}>
+          Pick another branch
+        </Button>
+      </form>
     );
   }
   if (failed) {
@@ -98,7 +133,7 @@ export default function HagwonQuestion({
               tone="raised"
               size="lg"
               stretch
-              onClick={() => onAnswer(b.branchKey)}
+              onClick={() => (forChild ? onAnswer(b.branchKey) : setBranch(b.branchKey))}
             >
               {b.name}
             </Button>
@@ -146,6 +181,17 @@ const KOREAN = {
   none: '트윈클 학원에 다니지 않습니다'
 };
 
+const nameClass = css`
+  width: 100%;
+  min-height: 48px;
+  padding: calc(10 * var(--px)) calc(14 * var(--px));
+  border: 1px solid #94a3b8;
+  border-radius: 10px;
+  background: #fff;
+  color: inherit;
+  font: inherit;
+  font-size: max(16px, calc(17 * var(--px)));
+`;
 const gridClass = css`
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

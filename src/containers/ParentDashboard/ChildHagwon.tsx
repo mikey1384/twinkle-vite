@@ -13,6 +13,8 @@ interface ChildBranch {
   answered: boolean;
   confirmed: string | null;
   waiting: string | null;
+  // null while waiting: the branch has no name to look up yet
+  studentName?: string | null;
   saysLeft: boolean;
   notFound: string | null;
   suggested: string | null;
@@ -45,6 +47,43 @@ export function BranchSelect({
   );
 }
 
+/** The name on the hagwon's own list: a parent's typed first name may be anything. */
+export function StudentName({
+  id,
+  lang,
+  value,
+  onChange
+}: {
+  id: string;
+  lang: ParentLang;
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  const text = HAGWON_COPY[lang];
+  return (
+    <>
+      <label className="pd-field-label" htmlFor={id}>
+        {text.name}
+      </label>
+      <input
+        id={id}
+        className="pd-signin-input"
+        value={value}
+        maxLength={40}
+        autoComplete="off"
+        placeholder={text.namePlaceholder}
+        aria-describedby={`${id}-note`}
+        onChange={(e) => onChange(e.target.value)}
+      />
+      <p id={`${id}-note`} className="pd-card-note">
+        {text.nameNote}
+      </p>
+    </>
+  );
+}
+
+export const isStudentName = (value: string) => value.trim().length > 1;
+
 /** What the server is told: undefined when nothing was picked. */
 export const readBranch = (value: string) => (value === NONE ? null : value || undefined);
 
@@ -66,6 +105,7 @@ export default function ChildHagwon({
   const [now, setNow] = useState<ChildBranch | null>(null);
   const [editing, setEditing] = useState(false);
   const [picked, setPicked] = useState('');
+  const [name, setName] = useState('');
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
 
@@ -75,7 +115,8 @@ export default function ChildHagwon({
       .then((data: ChildBranch) => {
         if (!current || !data?.branches?.length) return;
         setNow(data);
-        setPicked(data.suggested || '');
+        setPicked(data.waiting || data.suggested || '');
+        setName(data.studentName || '');
       })
       // the rest of the page doesn't need it
       .catch(() => {});
@@ -87,7 +128,10 @@ export default function ChildHagwon({
 
   if (!now) return null;
   const nameOf = (key: string | null) => now.branches.find((b) => b.branchKey === key)?.name || '';
-  const asking = !now.answered;
+  const nameMissing = Boolean(now.waiting && now.studentName === null);
+  const asking = !now.answered || nameMissing;
+  // nothing to check where they are confirmed already
+  const needsName = Boolean(readBranch(picked)) && picked !== now.confirmed;
   const status = now.waiting
     ? text.waiting(nameOf(now.waiting))
     : now.saysLeft
@@ -106,7 +150,7 @@ export default function ChildHagwon({
           <label className="pd-field-label" htmlFor={id}>
             {text.ask}
           </label>
-          <p className="pd-card-note">{text.askNote}</p>
+          <p className="pd-card-note">{nameMissing && !editing ? text.nameMissing(nameOf(now.waiting)) : text.askNote}</p>
           <div className="pd-code-row">
             <BranchSelect
               id={id}
@@ -118,15 +162,22 @@ export default function ChildHagwon({
                 setFailed(false);
               }}
             />
-            <button type="submit" className="pd-btn pd-btn-blue" disabled={busy || !picked}>
-              {text.save}
-            </button>
-            {editing ? (
-              <button type="button" className="pd-btn pd-btn-soft" disabled={busy} onClick={() => setEditing(false)}>
-                {text.cancel}
-              </button>
-            ) : null}
+            {needsName ? null : renderButtons()}
           </div>
+          {needsName ? (
+            <>
+              <StudentName
+                id={`${id}-name`}
+                lang={lang}
+                value={name}
+                onChange={(value) => {
+                  setName(value);
+                  setFailed(false);
+                }}
+              />
+              <div className="pd-code-row">{renderButtons()}</div>
+            </>
+          ) : null}
           {failed ? (
             <p className="pd-status-err" role="alert">
               {text.failed}
@@ -147,8 +198,24 @@ export default function ChildHagwon({
     </div>
   );
 
+  function renderButtons() {
+    return (
+      <>
+        <button type="submit" className="pd-btn pd-btn-blue" disabled={busy || !picked || (needsName && !isStudentName(name))}>
+          {text.save}
+        </button>
+        {editing ? (
+          <button type="button" className="pd-btn pd-btn-soft" disabled={busy} onClick={() => setEditing(false)}>
+            {text.cancel}
+          </button>
+        ) : null}
+      </>
+    );
+  }
+
   function handleEdit() {
     setPicked(now?.waiting || (now?.saysLeft ? NONE : now?.confirmed) || now?.notFound || NONE);
+    setName(now?.studentName || '');
     setFailed(false);
     setEditing(true);
   }
@@ -156,11 +223,11 @@ export default function ChildHagwon({
   async function handleSave(event: React.FormEvent) {
     event.preventDefault();
     const branchKey = readBranch(picked);
-    if (busy || branchKey === undefined) return;
+    if (busy || branchKey === undefined || (needsName && !isStudentName(name))) return;
     setBusy(true);
     setFailed(false);
     try {
-      setNow(await save({ linkId, branchKey }));
+      setNow(await save({ linkId, branchKey, studentName: needsName ? name.trim() : undefined }));
       setEditing(false);
     } catch {
       setFailed(true);

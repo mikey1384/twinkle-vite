@@ -9,6 +9,7 @@ interface OwnBranch {
   answered: boolean;
   confirmed: string | null;
   waiting: string | null;
+  studentName?: string | null;
   saysLeft: boolean;
   suggested: string | null;
 }
@@ -26,6 +27,7 @@ export default function HagwonBranch() {
   );
   const [own, setOwn] = useState<OwnBranch | null>(null);
   const [picked, setPicked] = useState('');
+  const [name, setName] = useState('');
   const [editing, setEditing] = useState(false);
   const [saving, setSaving] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -49,15 +51,20 @@ export default function HagwonBranch() {
   if (!own) return null;
   const nameOf = (key: string | null) =>
     own.branches.find((b) => b.branchKey === key)?.name || '';
-  const status = own.waiting
-    ? `${nameOf(own.waiting)}. We're checking with the branch.`
-    : own.saysLeft
-      ? `${nameOf(own.confirmed)}. You said you don't go anymore. We're checking.`
-      : own.confirmed
-        ? `${nameOf(own.confirmed)}. Confirmed.`
-        : own.answered
-          ? "You don't go to one."
-          : 'Do you go to a Twinkle hagwon? Tell us which branch.';
+  const nameMissing = !!own.waiting && own.studentName === null;
+  // nothing to check where they are confirmed already
+  const needsName = !!picked && picked !== NONE && picked !== own.confirmed;
+  const status = nameMissing
+    ? `Add your Korean name so ${nameOf(own.waiting)} can find you on their list.`
+    : own.waiting
+      ? `${nameOf(own.waiting)}. We're checking with the branch.`
+      : own.saysLeft
+        ? `${nameOf(own.confirmed)}. You said you don't go anymore. We're checking.`
+        : own.confirmed
+          ? `${nameOf(own.confirmed)}. Confirmed.`
+          : own.answered
+            ? "You don't go to one."
+            : 'Do you go to a Twinkle hagwon? Tell us which branch.';
 
   return (
     <section className={cardClass} aria-label="My hagwon branch">
@@ -65,11 +72,11 @@ export default function HagwonBranch() {
         <div>
           <h3>My hagwon branch</h3>
           <p>{status}</p>
-          <p className="private">Only you can see this.</p>
+          <p className="private">Only you and your branch can see this.</p>
         </div>
         {!editing && (
           <Button variant="soft" onClick={handleEdit}>
-            {own.answered ? 'Change' : 'Choose'}
+            {nameMissing ? 'Add name' : own.answered ? 'Change' : 'Choose'}
           </Button>
         )}
       </div>
@@ -92,6 +99,22 @@ export default function HagwonBranch() {
             ))}
             <option value={NONE}>I don't go to a Twinkle hagwon</option>
           </select>
+          {needsName && (
+            <>
+              <label htmlFor="hagwon-name">Your Korean name</label>
+              <input
+                id="hagwon-name"
+                value={name}
+                maxLength={40}
+                autoComplete="off"
+                placeholder="예: 김민지"
+                onChange={(event) => setName(event.target.value)}
+              />
+              <p className="private">
+                The name on your hagwon’s list. It’s deleted once they confirm.
+              </p>
+            </>
+          )}
           {failed && (
             <p role="alert" className="error">
               That didn't save. Please try again.
@@ -103,7 +126,9 @@ export default function HagwonBranch() {
             </Button>
             <Button
               color="logoBlue"
-              disabled={!picked || saving}
+              disabled={
+                !picked || saving || (needsName && name.trim().length < 2)
+              }
               loading={saving}
               onClick={handleSave}
             >
@@ -122,16 +147,22 @@ export default function HagwonBranch() {
         (own.saysLeft ? NONE : own.confirmed) ||
         (own.answered ? NONE : own.suggested || '')
     );
+    setName(own.studentName || '');
     setFailed(false);
     setEditing(true);
   }
 
   async function handleSave() {
-    if (saving || !picked) return;
+    if (saving || !picked || (needsName && name.trim().length < 2)) return;
     setSaving(true);
     setFailed(false);
     try {
-      setOwn(await saveHagwonBranch(picked === NONE ? null : picked));
+      setOwn(
+        await saveHagwonBranch(
+          picked === NONE ? null : picked,
+          needsName ? name.trim() : undefined
+        )
+      );
       setEditing(false);
     } catch {
       setFailed(true);
@@ -170,7 +201,8 @@ const cardClass = css`
     font-size: 1.4rem;
     font-weight: 700;
   }
-  select {
+  select,
+  input {
     width: 100%;
     max-width: 36rem;
     min-height: 44px;

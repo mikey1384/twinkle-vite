@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import InvalidPage from '~/components/InvalidPage';
 import FilterBar from '~/components/FilterBar';
 import ManagementRoutes from './Routes';
@@ -12,7 +12,11 @@ import {
   ADMIN_USER_ID
 } from '~/constants/defaultValues';
 import { NavLink, useNavigate, useLocation } from 'react-router-dom';
-import { useManagementContext, useKeyContext } from '~/contexts';
+import {
+  useAppContext,
+  useManagementContext,
+  useKeyContext
+} from '~/contexts';
 import { useScrollAnchorRestoration } from '~/helpers/hooks/useScrollAnchorRestoration';
 
 export default function Management() {
@@ -31,6 +35,11 @@ export default function Management() {
   const canViewModActivities = !!useKeyContext(
     (v) => v.myState.canAccessSensitiveManagement
   );
+  const loadHagwonStudents = useAppContext(
+    (v) => v.requestHelpers.loadHagwonStudents
+  );
+  // only the people who check a hagwon branch, and Mikey, get the link
+  const [checksHagwon, setChecksHagwon] = useState(false);
   const canViewAiCosts = managementLevel >= ADMIN_MANAGEMENT_LEVEL;
   const canViewNotableUsers = managementLevel >= ADMIN_MANAGEMENT_LEVEL;
   const canViewPayment = userId === ADMIN_USER_ID;
@@ -46,6 +55,22 @@ export default function Management() {
     onLoadManagement();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [managementLevel]);
+
+  useEffect(() => {
+    setChecksHagwon(false);
+    if (!canViewModActivities) return;
+    let canceled = false;
+    loadHagwonStudents()
+      .then((data: { branches?: unknown[] }) => {
+        if (!canceled) setChecksHagwon(!!data?.branches?.length);
+      })
+      // the page itself says what went wrong
+      .catch(() => {});
+    return () => {
+      canceled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [canViewModActivities, userId]);
 
   useScrollAnchorRestoration({
     anchorKey: `management:${location.pathname}`,
@@ -82,6 +107,15 @@ export default function Management() {
           >
             <Icon icon="clipboard-check" />
             <span style={{ marginLeft: '1.1rem' }}>Moderation</span>
+          </NavLink>
+        )}
+        {checksHagwon && (
+          <NavLink
+            to="/management/hagwon-students"
+            className={(navData) => (navData.isActive ? 'active' : '')}
+          >
+            <Icon icon="school" />
+            <span style={{ marginLeft: '1.1rem' }}>Hagwon Students</span>
           </NavLink>
         )}
         {canViewNotableUsers && (
@@ -187,6 +221,18 @@ export default function Management() {
             onClick={() => navigate('/management/mod-activities')}
           >
             Mod Activities
+          </nav>
+        )}
+        {checksHagwon && (
+          <nav
+            className={
+              location.pathname === `/management/hagwon-students`
+                ? 'active'
+                : ''
+            }
+            onClick={() => navigate('/management/hagwon-students')}
+          >
+            Hagwon Students
           </nav>
         )}
         {canViewNotableUsers && (

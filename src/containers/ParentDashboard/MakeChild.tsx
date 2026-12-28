@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useAppContext } from '~/contexts';
 import type { MadeChild, ParentLink } from './AddChild';
-import { BranchSelect, readBranch, type Branch } from './ChildHagwon';
+import { BranchSelect, isStudentName, readBranch, StudentName, type Branch } from './ChildHagwon';
 import { HAGWON_COPY } from './hagwonCopy';
 import type { ParentCopy, ParentLang } from './copy';
 import { PARENT_AGREEMENT_VERSION, makeChildText } from './makeChildText';
@@ -116,6 +116,7 @@ export default function MakeChild({
   // what they said while signing up, changeable for each child
   const [branches, setBranches] = useState<Branch[]>([]);
   const [branch, setBranch] = useState('');
+  const [hagwonName, setHagwonName] = useState('');
   const [busy, setBusy] = useState(false);
   // set at once, so a double press can't ask twice
   const asking = useRef(false);
@@ -436,6 +437,9 @@ export default function MakeChild({
               onChange={(value) => change(setBranch, value)}
             />
             <p className="pd-card-note">{HAGWON_COPY[lang].askNote}</p>
+            {readBranch(branch) ? (
+              <StudentName id="pd-make-hagwon-name" lang={lang} value={hagwonName} onChange={(value) => change(setHagwonName, value)} />
+            ) : null}
           </div>
         ) : null}
         {renderError()}
@@ -541,6 +545,8 @@ export default function MakeChild({
         username: name,
         password,
         hagwonBranch: readBranch(branch),
+        // left empty it never stops the account: their page asks again
+        hagwonName: readBranch(branch) && isStudentName(hagwonName) ? hagwonName.trim() : undefined,
         ...(child.approvalId
           ? { approvalId: child.approvalId }
           : {
