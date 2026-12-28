@@ -68,7 +68,6 @@ export default function ContentPreview({
     content = '',
     description = '',
     story,
-    question,
     fileName = '',
     filePath,
     fileSize,
