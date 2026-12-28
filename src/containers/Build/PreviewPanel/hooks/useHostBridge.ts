@@ -2720,7 +2720,23 @@ export function useHostBridge({
       eventName: string,
       payload: Record<string, any>,
       timeoutMs?: number
-    ) {
+    ): Promise<any> {
+      const captureWorld = captureScratchRef.current?.world;
+      if (captureWorld) {
+        const viewer = getViewerInfo(previewAuth);
+        return Promise.resolve().then(() =>
+          captureWorld.request(
+            eventName,
+            payload,
+            {
+              userId: Number(viewer?.id) || null,
+              username: viewer?.username ?? null,
+              profilePicUrl: viewer?.profilePicUrl ?? null
+            },
+            handleBuildRuntimeWorldEvent
+          )
+        );
+      }
       return emitBuildRuntimeWorldSocketRequest({
         socket,
         eventName,
@@ -6722,7 +6738,7 @@ export function useHostBridge({
             const watchVisit = isSocialAvailable() && viewer.isLoggedIn
               ? socialWalkupStore.get(activeBuild.id).visit
               : null;
-            if (viewer.isLoggedIn) {
+            if (viewer.isLoggedIn && !captureScratchStore) {
               await waitForSocketAuthReady(Number(viewer.id || 0));
             }
             // Twinkle.land: only the published app's grant earns credit.

@@ -320,3 +320,42 @@ test('a session cannot grow without bound, however an app loops', async () => {
   }
   assert.match(String(refused?.message), /saved 32 MB already\. Restart the preview/);
 });
+
+// Twinkle.world in a capture: the read-only pass can't join a real room.
+test('a shared world opens at once with the viewer alone in it', () => {
+  const { world } = createPreviewCaptureScratch();
+  const events: any[] = [];
+  const ask = (name: string, payload: any) => world.request(name, payload, viewer, (event) => events.push(event));
+  const joined = ask('build_app_world_join', { buildId: 1744, worldKey: 'overworld', roomKey: 'main', instanceId: 'main', presence: { x: 1 }, player: { name: 'ignored' } });
+  assert.equal(joined.ok, true);
+  assert.deepEqual(joined.players.map((p: any) => [p.userId, p.username, p.presence]), [[7, 'owner', { x: 1 }]]);
+  assert.equal(joined.room.playerCount, 1);
+  assert.equal(joined.session.worldKey, 'overworld');
+  const { sessionId } = joined.session;
+
+  const slim = ask('build_app_world_update_presence', { sessionId, presence: { y: 2 }, slimPresenceAck: true });
+  assert.equal('player' in slim.event, false, 'a slim reply leaves the player out');
+  assert.equal(events.length, 0, 'and has no echo');
+  assert.deepEqual(ask('build_app_world_heartbeat', { sessionId }).players[0].presence, { x: 1, y: 2 });
+
+  const sent = ask('build_app_world_send', { sessionId, action: { type: 'dig', data: { at: 3 }, clientEventId: 'c1' } });
+  assert.deepEqual(sent.event.action, { type: 'dig', data: { at: 3 }, clientEventId: 'c1' });
+  assert.equal(events.length, 1, 'your own action comes back, as it does live');
+  assert.deepEqual([events[0].buildId, events[0].worldKey, events[0].roomKey, events[0].instanceId], [1744, 'overworld', 'main', 'main']);
+  ask('build_app_world_send', { sessionId, action: { type: 'dig', data: { excludeSelf: true } } });
+  assert.equal(ask('build_app_world_send', { sessionId, action: { type: 'hi', data: { targetSessionId: 'someone' } } }).delivered, false);
+  assert.equal(events.length, 1);
+
+  assert.throws(() => ask('build_app_world_rtc_signal', { sessionId }), { code: 'WORLD_PREVIEW_ONLY' });
+  assert.throws(() => ask('build_app_world_send', { sessionId, action: { type: 'big', data: { text: 'x'.repeat(5000) } } }), /4096 bytes/);
+  const again = ask('build_app_world_join', { buildId: 1744, worldKey: 'overworld' });
+  assert.throws(() => ask('build_app_world_heartbeat', { sessionId }), { code: 'WORLD_SESSION_NOT_FOUND' }, 'a rejoin replaces the first session');
+  assert.deepEqual(ask('build_app_world_leave', { sessionId: again.session.sessionId }), { ok: true });
+});
+
+test('a capture never sends a world request to the socket', () => {
+  const bridge = readFileSync(new URL('../src/containers/Build/PreviewPanel/hooks/useHostBridge.ts', import.meta.url), 'utf8');
+  const send = bridge.slice(bridge.indexOf('function emitBuildRuntimeWorldRequest('), bridge.indexOf('function trackWorldSession('));
+  assert.ok(send.indexOf('captureScratchRef.current?.world') > 0 && send.indexOf('captureScratchRef.current?.world') < send.indexOf('emitBuildRuntimeWorldSocketRequest('));
+  assert.match(bridge, /if \(viewer\.isLoggedIn && !captureScratchStore\) \{\s*await waitForSocketAuthReady/);
+});

@@ -14,6 +14,10 @@ import {
   PREVIEW_CAPTURE_VIEWER_DB_TYPES,
   type PreviewCaptureViewerDbType
 } from './previewCaptureScratchViewerDb';
+import {
+  createScratchWorld,
+  type PreviewCaptureScratchWorld
+} from './previewCaptureScratchWorld';
 
 // Throwaway storage for a read-only capture: a Lumine preview capture
 // (view_preview, run_preview_test, lumine preview/test) or a thumbnail
@@ -29,7 +33,8 @@ import {
 // It covers every app save: Twinkle.privateDb, Twinkle.sharedDb key-value
 // storage and entries (previewCaptureScratchEntries.ts), the per-viewer SQL
 // database Twinkle.db (previewCaptureScratchViewerDb.ts, on sql.js) and
-// Twinkle.app.lifecycle snapshots, with the real stores' validation, limits
+// Twinkle.app.lifecycle snapshots, and it plays Twinkle.world alone
+// (previewCaptureScratchWorld.ts), with the real stores' validation, limits
 // and error text (twinkle-api privateDb.ts, sharedDbKvValidation.ts,
 // sharedDb.ts, viewerDatabase.ts, buildAppLifecycle.ts). Entry claims and
 // notifications stay with the real server.
@@ -125,6 +130,8 @@ export type PreviewCaptureRealRead = (
 export type { ScratchViewer };
 
 export interface PreviewCaptureScratch {
+  // Twinkle.world played alone, never in the real room
+  world: PreviewCaptureScratchWorld;
   handle(
     type: PreviewCaptureScratchType,
     payload: any,
@@ -242,6 +249,7 @@ export function createPreviewCaptureScratch({
       ensureRoom(isNew);
     }
   });
+  const world = createScratchWorld();
   const viewerDb = createScratchViewerDb({ loadSqlJs, ...(now ? { now } : {}) });
   let nextId = SCRATCH_BASE;
   let nextSeq = SCRATCH_BASE;
@@ -548,6 +556,7 @@ export function createPreviewCaptureScratch({
 
   return {
     handle,
+    world,
     saveLifecycle({ state, reason, work }) {
       const kept = normalizeAppLifecycleState(state);
       if (!kept) return false;
@@ -576,6 +585,7 @@ export function createPreviewCaptureScratch({
     },
     dispose() {
       viewerDb.close();
+      world.dispose();
     }
   };
 }
