@@ -23,6 +23,7 @@ import UnplayableVideoPrompt from './UnplayableVideoPrompt';
 import LumineRunNotifications from './LumineRunNotifications';
 import OnboardingNavTracker from './OnboardingNavTracker';
 import InvalidPage from '~/components/InvalidPage';
+import ConnectParentNext from './ConnectParentNext';
 import LazyModalFallback from '~/components/Modals/LazyModalFallback';
 import { LazyDailyRewardModal } from '~/components/Modals/DailyRewardModal/lazy';
 import Loading from '~/components/Loading';
@@ -2326,6 +2327,9 @@ export default function App() {
               <SigninModal onHide={onCloseSigninModal} />
             </Suspense>
           )}
+        {!!memberId && !sessionAccessBlocked && (
+          <ConnectParentNext key={memberId} />
+        )}
         {!!userId && !sessionAccessBlocked && <MinecraftVouchLink />}
         {!!userId && !sessionAccessBlocked && (
           <Suspense fallback={null}>

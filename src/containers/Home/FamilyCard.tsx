@@ -2,11 +2,14 @@ import React, { useEffect, useState } from 'react';
 import { css } from '@emotion/css';
 import { useAppContext } from '~/contexts';
 import { useMyState } from '~/helpers/hooks';
+import ParentInviteCard from './ParentInviteCard';
 import type { DashboardPayload } from '~/containers/ParentDashboard/types';
 
 interface Inbox {
   eligible: boolean;
   muted: boolean;
+  // suggest connecting a parent, or a parent waits for their yes
+  invite?: 'ask' | 'answer' | null;
   cheers: DashboardPayload['controls']['recentCheers'];
 }
 
@@ -33,6 +36,15 @@ function PrivateInbox() {
     return () => { current = false; };
   }, []);
 
+  if (inbox?.invite) {
+    return (
+      <ParentInviteCard
+        kind={inbox.invite}
+        className={panel}
+        onDone={() => setInbox({ ...inbox, invite: null })}
+      />
+    );
+  }
   if (!inbox?.eligible) return null;
   const cheer = !inbox.muted && inbox.cheers[0];
   if (!cheer) return null;
@@ -73,7 +85,7 @@ function PrivateInbox() {
     setError(false);
     try {
       const result = await update(action);
-      setInbox(result);
+      setInbox({ ...result, invite: null });
       setOpen(false);
     } catch {
       setError(true);

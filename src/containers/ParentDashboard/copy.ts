@@ -24,6 +24,11 @@ export const PARENT_COPY = {
     langLabel: '언어',
     privacyPill: '비공개 AI 대화·DM·일기·초안은 공개되지 않습니다',
 
+    finishTitle: '자녀가 계정을 만들고 있습니다',
+    finishLead: (names: string): string =>
+      `자녀(${names})가 가입을 마치면 이 화면에 바로 나타납니다. 따로 하실 일은 없습니다.`,
+    inviteLinkOld: '자녀가 보낸 링크가 만료되었거나 이미 사용되었습니다. 자녀에게 새 링크를 보내 달라고 말씀해 주세요.',
+    invitedByChild: '자녀가 보낸 초대입니다. 학부모 계정을 만들거나 로그인하시면 자녀와 연결됩니다.',
     startTitle: '자녀 계정부터 만들어 주세요',
     startLead: '지금 로그인하신 계정은 학부모 전용입니다. 트윈클닷컴은 자녀가 자기 계정으로 이용합니다.',
     startHasAccount: '자녀가 이미 트윈클닷컴을 이용하고 있나요?',
@@ -365,6 +370,11 @@ export const PARENT_COPY = {
     langLabel: 'Language',
     privacyPill: 'Private chats, diaries and drafts stay private',
 
+    finishTitle: 'Your child is making their account',
+    finishLead: (names: string): string =>
+      `As soon as your child (${names}) finishes signing up, they appear here. There is nothing you need to do.`,
+    inviteLinkOld: 'Your child’s link has run out or was already used. Please ask them to send a new one.',
+    invitedByChild: 'Your child invited you. Make a parent account or log in, and you’ll be connected.',
     startTitle: 'Start with your child’s account',
     startLead: 'The account you’re logged in to is only for parents. Your child uses Twinkle with their own account.',
     startHasAccount: 'Does your child already use Twinkle?',

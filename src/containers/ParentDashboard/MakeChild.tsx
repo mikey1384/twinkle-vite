@@ -6,6 +6,7 @@ import { HAGWON_COPY } from './hagwonCopy';
 import type { ParentCopy, ParentLang } from './copy';
 import { PARENT_AGREEMENT_VERSION, makeChildText } from './makeChildText';
 import { saveParentLang } from './parentLang';
+import { keepChildToMake, readChildToMake } from '~/helpers/parentInvite';
 
 const thisYear = new Date().getFullYear();
 const years = Array.from({ length: 19 }, (_, i) => thisYear - i);
@@ -105,7 +106,15 @@ export default function MakeChild({
   // would ask for a card they may have given already.
   const [unanswered, setUnanswered] = useState(false);
   const [child, setChild] = useState<Child | null>(null);
-  const [draft] = useState(() => readDraft(parentId));
+  const [draft] = useState(() => {
+    const kept = readDraft(parentId);
+    // what the child said of their birthday before handing this over
+    const said = readChildToMake();
+    return said && !kept.year
+      ? { ...kept, year: String(said.year), month: String(said.month) }
+      : kept;
+  });
+  useEffect(() => keepChildToMake(null), []);
   const [firstname, setFirstname] = useState(draft.firstname);
   const [year, setYear] = useState(draft.year);
   const [month, setMonth] = useState(draft.month);

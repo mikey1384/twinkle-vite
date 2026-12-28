@@ -46,6 +46,8 @@ export default function AddChild({
   parentId,
   links,
   grown,
+  finishing,
+  inviteError,
   email,
   making,
   returned,
@@ -66,6 +68,10 @@ export default function AddChild({
   links: ParentLink[];
   // children whose connection just ended because they are adults
   grown: string[];
+  // approved, and still making their account: they appear here by themselves
+  finishing: string[];
+  // why the link their child sent didn't work
+  inviteError: string;
   email: string;
   // making an account, and the one just made: kept by the page, which redraws
   // this section when the first child is connected
@@ -141,16 +147,35 @@ export default function AddChild({
     >
       <div>
         <h2 id="pd-addchild-title">
-          {starting ? t.startTitle : first ? t.addTitle : t.addAnotherTitle}
+          {starting
+            ? finishing.length
+              ? t.finishTitle
+              : t.startTitle
+            : first ? t.addTitle : t.addAnotherTitle}
         </h2>
         {starting ? (
           <>
-            <p>{t.startLead}</p>
-            {making ? null : renderMake('pd-btn-blue')}
+            <p>
+              {finishing.length
+                ? t.finishLead(finishing.join(', '))
+                : t.startLead}
+            </p>
+            {making || finishing.length ? null : renderMake('pd-btn-blue')}
           </>
         ) : (
           <p>{t.nameLead}</p>
         )}
+        {inviteError ? (
+          <p className="pd-status-err" role="alert">
+            {inviteError === 'too_many_children'
+              ? t.addTooManyChildren
+              : inviteError === 'has_both_parents'
+                ? t.inviteFull
+                : inviteError === 'wrong_code'
+                  ? t.inviteLinkOld
+                  : t.addFailed}
+          </p>
+        ) : null}
       </div>
       <div>
         {starting ? (

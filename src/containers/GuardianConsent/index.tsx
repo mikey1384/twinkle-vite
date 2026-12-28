@@ -9,6 +9,7 @@ import {
 } from '~/containers/ParentDashboard/parentLang';
 import { useAppContext } from '~/contexts';
 import { forgetReturn, keepForReturn, takeReturn } from './cardCheck';
+import ParentAccountStep from './ParentAccountStep';
 import { CONSENT_TEXT, type ConsentSource } from './text';
 import '~/containers/ParentDashboard/parentDashboard.css';
 import './guardianConsent.css';
@@ -184,13 +185,20 @@ export default function GuardianConsentPage() {
           <h1>{title}</h1>
           <p>{body}</p>
           {approved && consent.inviteSource !== 'app-account' && (
-            <button
-              type="button"
-              className="pd-btn pd-btn-soft"
-              onClick={() => navigate(`/parent?lang=${lang}`)}
-            >
-              {t.parentPage}
-            </button>
+            <ParentAccountStep
+              token={token}
+              lang={lang}
+              childFinished={consent.status === 'used'}
+              fallback={
+                <button
+                  type="button"
+                  className="pd-btn pd-btn-soft"
+                  onClick={() => navigate(`/parent?lang=${lang}`)}
+                >
+                  {t.parentPage}
+                </button>
+              }
+            />
           )}
         </div>
       );

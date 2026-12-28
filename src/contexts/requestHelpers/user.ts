@@ -3762,6 +3762,25 @@ export default function userRequestHelpers({
         return handleError(error);
       }
     },
+    // right after approving: is there a parent account to make, and making it
+    async loadParentOffer(token: string) {
+      return parentLinkRequest(
+        'post',
+        '/user/signup/guardian-consent/parent/offer',
+        { token }
+      );
+    },
+    async makeApprovedParentAccount(account: {
+      token: string;
+      username: string;
+      password: string;
+    }) {
+      return parentLinkRequest(
+        'post',
+        '/user/signup/guardian-consent/parent/account',
+        account
+      );
+    },
     // Mikey's Apprentice application (/apprentice; twinkle-api
     // controllers/user/routes/apprentice.ts). The server's answer is the
     // canonical application every time.
@@ -4131,8 +4150,11 @@ export default function userRequestHelpers({
     async loadMyParentLinks() {
       return parentLinkRequest('get', 'child/links');
     },
-    async makeParentCode() {
-      return parentLinkRequest('post', 'child/code', {});
+    async makeParentCode({ asLink = false }: { asLink?: boolean } = {}) {
+      return parentLinkRequest('post', 'child/code', { asLink });
+    },
+    async hideParentInvite() {
+      return parentLinkRequest('post', 'invite/later', {});
     },
     async answerParentLink(answer: { linkId: number; yes: boolean }) {
       return parentLinkRequest('post', 'child/answer', answer);

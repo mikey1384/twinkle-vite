@@ -7,7 +7,9 @@ import MainForm from './MainForm';
 import SecretPassPhrase from './SecretPassPhrase';
 import InvitePass from './InvitePass';
 import AgeCheck, { type BirthAnswer } from './AgeCheck';
+import ParentHere from './ParentHere';
 import UnderFourteen from './UnderFourteen';
+import { keepChildToMake } from '~/helpers/parentInvite';
 import WhatBringsYou from './WhatBringsYou';
 import { KnowsUs, WhatDoYouDo, WhoAreYou } from './WhoAreYou';
 import { ParentIntro, TooYoungForParent } from './ParentIntro';
@@ -176,6 +178,8 @@ export default function SignUpForm({
   const [youngPath, setYoungPath] = useState<'' | 'student' | 'parent'>(
     resumed ? (resumed.asStudent ? 'student' : 'parent') : ''
   );
+  // a Twinkle student under 14 does it without a parent next to them
+  const [asksByEmail, setAsksByEmail] = useState(!!resumed);
   const [serverSaysYoung, setServerSaysYoung] = useState(false);
   const [guardianConsent, setGuardianConsent] = useState<{
     consentId: number;
@@ -215,6 +219,7 @@ export default function SignUpForm({
             });
             setBirthAnswered(true);
             setYoungPath(consent.asStudent ? 'student' : 'parent');
+            setAsksByEmail(true);
             setInviteAccepted(true);
           }
         } else if (!unavailable) clearSignupInvite(); // used or expired
@@ -382,6 +387,15 @@ export default function SignUpForm({
                 setHagwonAnswered(true);
               }}
             />
+          ) : !isParent &&
+            who !== 'work' &&
+            birthAnswered &&
+            youngPath === 'student' &&
+            !asksByEmail ? (
+            <ParentHere
+              onParent={handleParentHere}
+              onAlone={() => setAsksByEmail(true)}
+            />
           ) : isTeacher ||
             (!isParent &&
               birthAnswered &&
@@ -505,8 +519,25 @@ export default function SignUpForm({
 
   function handleYoungPath(path: 'student' | 'parent') {
     // Each new request gets its own key: an approval works once.
-    if (!getGuardianConsent(directKey)) setDirectKey(createDirectSignupKey());
+    const asked = getGuardianConsent(directKey);
+    if (!asked) setDirectKey(createDirectSignupKey());
+    // a request already sent goes on where it was
+    setAsksByEmail(!!asked);
     setYoungPath(path);
+  }
+
+  // the parent takes over: their own account first, then the child's
+  function handleParentHere() {
+    if (birth) {
+      keepChildToMake({ year: birth.birthYear, month: birth.birthMonth });
+    }
+    clearHagwon();
+    setYoungPath('');
+    setBirth(null);
+    setBirthAnswered(false);
+    // a Twinkle student's parent knows us
+    setIntroStep('done');
+    setWho('parent');
   }
 
   function clearHagwon() {

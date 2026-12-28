@@ -10,12 +10,15 @@ import { PARENT_INTRO } from './parentIntro';
 export default function JoinAsParent({
   t,
   lang,
+  invited,
   onJoin,
   onLogIn,
   onUseEmailLink
 }: {
   t: ParentCopy;
   lang: ParentLang;
+  // they opened the link their child sent
+  invited: boolean;
   onJoin: () => void;
   onLogIn: () => void;
   onUseEmailLink: () => void;
@@ -25,6 +28,9 @@ export default function JoinAsParent({
     <main className="pd-shell pd-family">
       <section className="pd-card pd-join" aria-labelledby="pd-join-title">
         <div className="pd-join-ask">
+          {invited ? (
+            <p className="pd-status-ok pd-join-invited">{t.invitedByChild}</p>
+          ) : null}
           <h1 id="pd-join-title">{intro.title}</h1>
           <p>{intro.lead}</p>
           <div className="pd-join-actions">

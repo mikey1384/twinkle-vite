@@ -117,7 +117,61 @@
   color: var(--pd-green-ink);
 }
 
+/* the parent's own account, offered after the yes */
+.gc-parent {
+  display: grid;
+  gap: 12px;
+  width: 100%;
+  margin-top: 12px;
+  padding: 24px;
+  border: 1px solid var(--pd-line);
+  border-radius: var(--pd-r-md);
+  text-align: left;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+.gc-parent h2 {
+  margin: 0;
+}
+
+.gc-parent-form {
+  display: grid;
+  gap: 8px;
+}
+
+.gc-parent-form .pd-btn {
+  margin-top: 8px;
+}
+
+.gc-parent-form .pd-card-note {
+  margin: 0;
+}
+
+.gc-parent-form label:not(:first-of-type) {
+  margin-top: 8px;
+}
+
+.gc-parent-email {
+  color: var(--pd-ink);
+  font-weight: 700;
+}
+
+.gc-parent-skip {
+  min-height: 44px;
+  border: 0;
+  background: none;
+  color: var(--pd-muted);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
 @media (max-width: 600px) {
+  .gc-parent {
+    padding: 18px;
+  }
+
   .gc-main {
     padding: 16px 12px 0;
   }

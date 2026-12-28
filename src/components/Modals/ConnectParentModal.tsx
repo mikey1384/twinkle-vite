@@ -5,9 +5,14 @@ import Loading from '~/components/Loading';
 import Modal from '~/components/Modal';
 import { useAppContext } from '~/contexts';
 import { childLimitChanged } from '~/containers/App/ChildLimit/useChildLimit';
+import { parentInviteUrl } from '~/helpers/parentInvite';
 import MyLimits from './MyLimits';
 
 const CODE_MS = 30 * 60 * 1000;
+const canShare =
+  typeof navigator !== 'undefined' &&
+  typeof navigator.share === 'function' &&
+  window.matchMedia('(pointer: coarse)').matches;
 
 interface Link {
   id: number;
@@ -27,6 +32,9 @@ export default function ConnectParentModal({ onHide }: { onHide: () => void }) {
   const [stoppingId, setStoppingId] = useState(0);
   const [links, setLinks] = useState<Link[] | null>(null);
   const [code, setCode] = useState('');
+  // sent to a parent who isn't here; it works for three days
+  const [link, setLink] = useState('');
+  const [copied, setCopied] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
@@ -177,6 +185,23 @@ export default function ConnectParentModal({ onHide }: { onHide: () => void }) {
                   asked to say yes. The code works for 30 minutes.
                 </p>
               </>
+            ) : link ? (
+              <>
+                <h3>Send this link to your parent</h3>
+                <output className="link">{link}</output>
+                <div className="row">
+                  <Button color="logoBlue" variant="solid" onClick={handleSend}>
+                    {copied ? 'Copied' : canShare ? 'Send it' : 'Copy link'}
+                  </Button>
+                  <Button variant="soft" onClick={() => setLink('')}>
+                    Back
+                  </Button>
+                </div>
+                <p className="note">
+                  It works for 3 days. When they use it, we’ll message you, and
+                  you say yes. Send it only to your own parent or guardian.
+                </p>
+              </>
             ) : (
               <>
                 <p>
@@ -185,19 +210,34 @@ export default function ConnectParentModal({ onHide }: { onHide: () => void }) {
                   your talks with Zero and Ciel, or what you write in your Daily
                   Reflection.
                 </p>
-                <Button
-                  color="logoBlue"
-                  variant="solid"
-                  disabled={busy}
-                  onClick={() =>
-                    run(async () => {
-                      const made = await makeCode();
-                      setCode(made.code);
-                    })
-                  }
-                >
-                  Get a code
-                </Button>
+                <div className="row">
+                  <Button
+                    color="logoBlue"
+                    variant="solid"
+                    disabled={busy}
+                    onClick={() =>
+                      run(async () => {
+                        const made = await makeCode({ asLink: true });
+                        setCopied(false);
+                        setLink(parentInviteUrl(made.code));
+                      })
+                    }
+                  >
+                    Send a link
+                  </Button>
+                  <Button
+                    variant="soft"
+                    disabled={busy}
+                    onClick={() =>
+                      run(async () => {
+                        const made = await makeCode();
+                        setCode(made.code);
+                      })
+                    }
+                  >
+                    My parent is here
+                  </Button>
+                </div>
                 <p className="note">
                   Never share a code with someone you only know online.
                 </p>
@@ -208,6 +248,23 @@ export default function ConnectParentModal({ onHide }: { onHide: () => void }) {
       </div>
     </Modal>
   );
+
+  async function handleSend() {
+    // the words are for the parent to read
+    const text = '트윈클닷컴에서 제가 배우고 만든 것을 보실 수 있습니다.';
+    try {
+      if (canShare) await navigator.share({ text, url: link });
+      else {
+        await navigator.clipboard.writeText(link);
+        setCopied(true);
+      }
+    } catch (err: any) {
+      // they closed the share window
+      if (err?.name !== 'AbortError') {
+        setError('That didn’t work. Press and hold the link to copy it.');
+      }
+    }
+  }
 
   async function run(act: () => Promise<any>) {
     if (busy) return;
@@ -266,6 +323,15 @@ const body = css`
     border: 1px solid var(--ui-border);
     border-radius: 1.2rem;
     padding: 1.6rem 0.8rem;
+    margin-bottom: 1.6rem;
+    user-select: all;
+  }
+  .link {
+    display: block;
+    overflow-wrap: anywhere;
+    border: 1px solid var(--ui-border);
+    border-radius: 1.2rem;
+    padding: 1.4rem;
     margin-bottom: 1.6rem;
     user-select: all;
   }

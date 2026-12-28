@@ -43,9 +43,11 @@ import { setAnalyticsUser, trackEvent } from '~/helpers/analytics';
 import { borderRadius } from '~/constants/css';
 import {
   clearGuardianConsent,
-  clearSignupInvite
+  clearSignupInvite,
+  needsGuardianConsent
 } from '~/helpers/signupPasses';
-import type { SignupReason } from '~/helpers/signupReason';
+import { connectParentNext } from '~/helpers/parentInvite';
+import { asksSignupReason, type SignupReason } from '~/helpers/signupReason';
 import {
   clearAmbassadorAttribution,
   getStoredAmbassadorAttribution,
@@ -186,6 +188,15 @@ export default function MainForm({
     isGoogleSignup && verifiedEmail ? 'google_finish' : 'choose_method'
   );
   const [errorMessage, setErrorMessage] = useSaidError();
+  // 14 to 17: nobody has to say yes, so a parent is only suggested
+  const isTeen =
+    audience === 'player' &&
+    userType !== 'mentor' &&
+    Boolean(birthYear && birthMonth && birthDate) &&
+    !guardianConsent &&
+    !needsGuardianConsent(Number(birthYear), Number(birthMonth)) &&
+    !asksSignupReason(birthDate);
+  const [wantsParent, setWantsParent] = useState(false);
   const [verifyingGoogle, setVerifyingGoogle] = useState(false);
   const [signingUp, setSigningUp] = useState(false);
   const [storedAttribution] = useState(() => getStoredAmbassadorAttribution());
@@ -574,6 +585,20 @@ export default function MainForm({
           )}
         </div>
       )}
+      {isTeen && isOnFinalPage && (
+        <label className={parentLineClass}>
+          <input
+            type="checkbox"
+            checked={wantsParent}
+            disabled={signingUp}
+            onChange={(e) => setWantsParent(e.target.checked)}
+          />
+          <span>
+            Connect a parent next (optional)
+            <small>They can see what you learn and make, never your chats.</small>
+          </span>
+        </label>
+      )}
       {errorMessage && (
         <p role="alert" className={errorClass}>
           {errorMessage}
@@ -753,6 +778,7 @@ export default function MainForm({
       clearAmbassadorAttribution();
       // their page opens in the language they signed up in
       if (audience === 'parent') saveParentLang(lang);
+      if (isTeen && wantsParent) connectParentNext();
       const { twinkleWorld, ...account } = data;
       onSignup(account);
       onSetUserState({ userId: account.id, newState: account });
@@ -773,6 +799,14 @@ export default function MainForm({
         user_type: userType || 'student'
       });
     } catch (error: any) {
+      if (error?.code === 'guardian_consent' && audience === 'parent') {
+        // a child asked for a parent's yes on this device in the last days
+        setErrorMessage(
+          'A child was signing up on this device. Please open the approval email we sent you: you can make your parent account there. Or sign up on your own phone.',
+          '이 기기에서 자녀가 가입하고 있었습니다. 받으신 가입 승인 이메일을 열어 주세요. 그곳에서 학부모 계정을 만드실 수 있습니다. 이메일이 없으면 본인 휴대전화에서 가입해 주세요.'
+        );
+        return;
+      }
       if (error?.code === 'guardian_consent' && !guardianConsent) {
         onNeedsGuardian();
         return;
@@ -792,6 +826,30 @@ export default function MainForm({
     }
   }
 }
+
+const parentLineClass = css`
+  display: flex;
+  align-items: flex-start;
+  gap: calc(10 * var(--px));
+  margin-top: calc(18 * var(--px));
+  padding: calc(12 * var(--px));
+  border: 1px solid var(--ui-border);
+  border-radius: ${borderRadius};
+  font-size: 1.5rem;
+  line-height: 1.5;
+  cursor: pointer;
+  input {
+    flex: none;
+    width: 1.8rem;
+    height: 1.8rem;
+    margin: 0.2rem 0 0;
+  }
+  small {
+    display: block;
+    color: #64748b;
+    font-size: 1.3rem;
+  }
+`;
 
 const fullNameClass = css`
   display: flex;

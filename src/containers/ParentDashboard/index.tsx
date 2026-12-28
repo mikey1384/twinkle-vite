@@ -19,6 +19,12 @@ import AddChild, {
 import type { KeptForChild } from './ChildTools';
 import JoinAsParent from './JoinAsParent';
 import { openLoginAsChild, openSignupAs } from '~/helpers/signupPasses';
+import {
+  forgetParentInvite,
+  keepParentInvite,
+  readChildToMake,
+  readParentInvite
+} from '~/helpers/parentInvite';
 import { chosenParentLang, saveParentLang } from './parentLang';
 import AppCover from './AppCover';
 import ChildActivity from './ChildActivity';
@@ -327,6 +333,18 @@ export default function ParentDashboard({
   const closeFeedback = useCallback(() => setFeedbackOpen(false), []);
   const [links, setLinks] = useState<ParentLink[]>([]);
   const [grown, setGrown] = useState<string[]>([]);
+  // approved children who are still making their account
+  const [finishing, setFinishing] = useState<string[]>([]);
+  // the link their child sent them
+  const connectWithCode = useAppContext(
+    (v) => v.requestHelpers.connectChildWithCode
+  );
+  const [inviteCode, setInviteCode] = useState(() => {
+    keepParentInvite(location.hash);
+    return readParentInvite();
+  });
+  const [inviteError, setInviteError] = useState('');
+  const usingInvite = useRef(false);
   const [makingChild, setMakingChild] = useState(false);
   const [madeChild, setMadeChild] = useState<MadeChild | null>(null);
   // the first child's account: the page changes to their dashboard under the
@@ -584,6 +602,8 @@ export default function ParentDashboard({
         setLang((current) => chosenParentLang() || current);
         setLinks([]);
         setGrown([]);
+        setFinishing([]);
+        setInviteError('');
         setMakingChild(false);
         setMadeChild(null);
         setKept({});
@@ -670,7 +690,8 @@ export default function ParentDashboard({
 
   // Who is connected, and who still has to say yes. Checked again while someone
   // is waiting; the dashboard opens by itself once a child is connected.
-  const waitingForChild = links.some((link) => link.state === 'child');
+  const waitingForChild =
+    finishing.length > 0 || links.some((link) => link.state === 'child');
   useEffect(() => {
     if (!isParentAccount && !seesAsParent) return;
     let current = true;
@@ -688,6 +709,7 @@ export default function ParentDashboard({
           if (!current || !Array.isArray(res?.links)) return;
           setLinks(res.links);
           setGrown(Array.isArray(res.grown) ? res.grown : []);
+          setFinishing(Array.isArray(res.finishing) ? res.finishing : []);
           loaded = true;
           setLinksLoaded(true);
         })
@@ -731,6 +753,43 @@ export default function ParentDashboard({
     // their dashboard first, so the form isn't redrawn under them
     if (returnedFromCard && !checkedChildId && linksLoaded && viewSettled) setMakingChild(true);
   }, [returnedFromCard, checkedChildId, linksLoaded, viewSettled]);
+  // a child under 14 handed their parent the sign-up: their account comes next
+  useEffect(() => {
+    if (isParentAccount && linksLoaded && !links.length && readChildToMake()) {
+      setMakingChild(true);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isParentAccount, linksLoaded]);
+  // the code leaves the address bar, and a link opened later counts too
+  useEffect(() => {
+    if (!keepParentInvite(location.hash)) return;
+    setInviteCode(readParentInvite());
+    setInviteError('');
+    navigate(`${location.pathname}${location.search}`, { replace: true });
+  }, [location.hash, location.pathname, location.search, navigate]);
+  useEffect(() => {
+    if (!isParentAccount || !linksLoaded || !inviteCode || usingInvite.current)
+      return;
+    usingInvite.current = true;
+    connectWithCode({ code: inviteCode })
+      .then((res: any) => {
+        done();
+        if (mountedRef.current) setLinks(res.links);
+      })
+      .catch((err: any) => {
+        // no answer: the link still works, so the next visit tries again
+        if (!err?.code || err.code === 'too_many_tries') return;
+        done();
+        if (mountedRef.current) setInviteError(err.code);
+      })
+      .finally(() => {
+        usingInvite.current = false;
+      });
+    function done() {
+      forgetParentInvite();
+      if (mountedRef.current) setInviteCode('');
+    }
+  }, [isParentAccount, linksLoaded, inviteCode, connectWithCode]);
   const connectedCount = links.filter((link) => link.state === 'active').length;
   const seenConnectedCount = useRef<number | null>(null);
   useEffect(() => {
@@ -1060,6 +1119,8 @@ export default function ParentDashboard({
       links={links}
       key={gate.userId}
       grown={grown}
+      finishing={finishing}
+      inviteError={inviteError}
       making={makingChild}
       returned={returnedFromCard}
       ready={settledOnce.current}
@@ -1945,6 +2006,7 @@ export default function ParentDashboard({
         <JoinAsParent
           t={t}
           lang={lang}
+          invited={Boolean(inviteCode)}
           onJoin={() => {
             handleJoin('parent');
           }}
