@@ -46,6 +46,7 @@ const sectionTitles = new Map([
   ['grammarbles', 'Grammarbles'],
   ['groups', 'Groups'],
   ['join', 'Class Codes'],
+  ['learn', 'Learn'],
   ['links', 'Links'],
   ['management', 'Management'],
   ['missions', 'Missions'],
