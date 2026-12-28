@@ -81,24 +81,21 @@ const API_ODDS = {
 
 // Pillar 1 · honest roulette ------------------------------------------------
 
-test('odds render as bps / 100 (materials are never multiplied by 8% again)', () => {
+test('the canonical odds match the API and their labels carry no percentages', () => {
   const odds = roulette.normalizeVocabRouletteOdds(API_ODDS);
   assert.deepEqual(odds, roulette.CANONICAL_VOCAB_ROULETTE_ODDS);
   assert.deepEqual(
-    roulette.getOutcomeOddsPills(odds).map((p) => `${p.label} ${p.percent}`),
-    ['Too Bad 34%', '500 Coins 22%', '1,000 Coins 18%', 'Ink Dust (12–20) 16%', 'Forge Materials 8%', 'Black AI Card 2%']
+    roulette.getOutcomeOddsPills(odds).map((p) => p.label),
+    ['Too Bad', '500 Coins', '1,000 Coins', 'Ink Dust (12–20)', 'Forge Materials', 'Black AI Card']
   );
   const rows = roulette.getMaterialDropRows(odds);
   assert.equal(rows.length, 12);
-  assert.deepEqual(rows[0], { itemSlug: 'parchment_essence', name: 'Parchment Essence', rarity: 'common', quantity: 2, percent: '2.50%' });
+  assert.deepEqual(rows[0], { itemSlug: 'parchment_essence', name: 'Parchment Essence', rarity: 'common', quantity: 2 });
   const bySlug = Object.fromEntries(rows.map((r) => [r.itemSlug, r]));
-  assert.equal(bySlug.prismatic_lexicon_heart.percent, '0.05%');
-  assert.equal(bySlug.solar_relic.percent, '0.03%');
   assert.equal(bySlug.solar_relic.rarity, 'legendary');
   assert.equal(bySlug.boss_lexicon_core.rarity, 'epic');
   // the twelve entries fill exactly the 800 bps material wedge
   assert.equal(odds.materials.reduce((sum, m) => sum + m.bps, 0), odds.outcomesBps.material);
-  assert.equal(roulette.getBlackCardQualityLine(odds), 'Common 68% · Superior 25% · Rare 6% · Elite 1%');
 });
 
 test('a malformed or pre-v2 odds body falls back to the canonical table', () => {
@@ -275,12 +272,13 @@ test('the odds panel shows six pills and a one-tap Drop Table with all twelve ma
 
   const open = renderToStaticMarkup(React.createElement(Panel, { defaultOpen: true }));
   assert.equal((open.match(/data-drop="/g) || []).length, 12);
-  assert.match(open, /Prismatic Lexicon Heart[\s\S]*?×1[\s\S]*?0\.05%/);
-  assert.match(open, /Solar Relic[\s\S]*?×1[\s\S]*?0\.03%/);
-  assert.match(open, /Parchment Essence[\s\S]*?×2[\s\S]*?2\.50%/);
-  assert.match(open, /12–20, every amount equally/);
-  assert.match(open, /Common 68% · Superior 25% · Rare 6% · Elite 1%/);
-  assert.match(open, /Fixed honest odds on every spin — no hidden caps\./);
+  assert.match(open, /Prismatic Lexicon Heart[\s\S]*?×1/);
+  assert.match(open, /Solar Relic[\s\S]*?×1/);
+  assert.match(open, /Parchment Essence[\s\S]*?×2/);
+  assert.match(open, /12–20/);
+  const text = open.replace(/<style[\s\S]*?<\/style>/g, '').replace(/<[^>]+>/g, ' ');
+  assert.match(text, /Black AI Card/);
+  assert.doesNotMatch(text, /%|odds|per spin|equally/i, 'no percentages or odds promises on the page');
 });
 
 test('refused spins explain themselves and leave the wheel unspun', () => {

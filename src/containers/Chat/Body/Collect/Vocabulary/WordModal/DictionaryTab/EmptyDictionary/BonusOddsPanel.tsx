@@ -7,16 +7,14 @@ import {
 import {
   CANONICAL_VOCAB_ROULETTE_ODDS,
   formatInkDustRange,
-  formatOutcomePercent,
-  getBlackCardQualityLine,
   getMaterialDropRows,
   getOutcomeOddsPills,
   type VocabRouletteOdds
 } from '~/helpers/vocabRouletteOdds';
 
-// The honest odds under the Bonus Chance wheel: six outcome pills straight
-// from GET /chat/vocabulary/bonus/odds, and a one-tap Drop Table with every
-// Forge Material's exact per-spin chance.
+// The prizes under the Bonus Chance wheel: six outcome pills and a one-tap
+// Drop Table with every Forge Material. It shows no percentages (Mikey, 12-28),
+// so the odds can change without a promise on the page.
 export default function BonusOddsPanel({
   odds = CANONICAL_VOCAB_ROULETTE_ODDS,
   defaultOpen = false
@@ -31,7 +29,7 @@ export default function BonusOddsPanel({
 
   return (
     <div className={panelCls} data-bonus-odds="">
-      <ul className={pillsCls} aria-label="Odds per spin">
+      <ul className={pillsCls} aria-label="Prizes">
         {pills.map((pill) => (
           <li key={pill.key} className={pillCls} data-odds={pill.key}>
             <i
@@ -40,7 +38,6 @@ export default function BonusOddsPanel({
               style={{ background: pill.color }}
             />
             <span>{pill.label}</span>
-            <b>{pill.percent}</b>
           </li>
         ))}
       </ul>
@@ -57,9 +54,6 @@ export default function BonusOddsPanel({
         <div id={drawerId} className={drawerCls} data-drop-table="">
           <div className={drawerHeadCls}>
             <span>Forge Materials</span>
-            <span>
-              {formatOutcomePercent(odds.outcomesBps.material)} per spin
-            </span>
           </div>
           <ul className={rowsCls}>
             {rows.map((row) => {
@@ -79,20 +73,15 @@ export default function BonusOddsPanel({
                     </span>
                   </span>
                   <span className={qtyCls}>×{row.quantity}</span>
-                  <b className={percentCls}>{row.percent}</b>
                 </li>
               );
             })}
           </ul>
           <p className={noteCls}>
-            <b>Ink Dust</b> {formatInkDustRange(odds)}, every amount equally
-            likely.
+            <b>Ink Dust</b> {formatInkDustRange(odds)}
           </p>
           <p className={noteCls}>
-            <b>Black AI Card</b> quality: {getBlackCardQualityLine(odds)}
-          </p>
-          <p className={honestCls}>
-            Fixed honest odds on every spin — no hidden caps.
+            <b>Black AI Card</b> quality: Common, Superior, Rare or Elite
           </p>
         </div>
       )}
@@ -129,11 +118,6 @@ const pillCls = css`
   font-size: 1.2rem;
   color: #475569;
   white-space: nowrap;
-  b {
-    color: #0f172a;
-    font-weight: 800;
-    font-variant-numeric: tabular-nums;
-  }
 `;
 
 const swatchCls = css`
@@ -204,9 +188,6 @@ const drawerHeadCls = css`
   letter-spacing: 0.06em;
   text-transform: uppercase;
   color: #047857;
-  > span:last-child {
-    color: #64748b;
-  }
 `;
 
 const rowsCls = css`
@@ -219,7 +200,7 @@ const rowsCls = css`
 
 const rowCls = css`
   display: grid;
-  grid-template-columns: 2.8rem minmax(0, 1fr) auto 5.4rem;
+  grid-template-columns: 2.8rem minmax(0, 1fr) auto;
   align-items: center;
   gap: 0.8rem;
   padding: 0.35rem 0;
@@ -271,14 +252,6 @@ const qtyCls = css`
   font-variant-numeric: tabular-nums;
 `;
 
-const percentCls = css`
-  text-align: right;
-  font-size: 1.3rem;
-  font-weight: 800;
-  color: #0f172a;
-  font-variant-numeric: tabular-nums;
-`;
-
 const noteCls = css`
   margin: 0;
   font-size: 1.2rem;
@@ -287,11 +260,4 @@ const noteCls = css`
   b {
     color: #0f172a;
   }
-`;
-
-const honestCls = css`
-  margin: 0;
-  font-size: 1.2rem;
-  font-weight: 700;
-  color: #047857;
 `;
