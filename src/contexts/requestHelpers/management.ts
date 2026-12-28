@@ -1208,6 +1208,15 @@ export default function managementRequestHelpers({
         return handleError(error);
       }
     },
+    // stop one Learner from building, or let them go on
+    async setLearnerAppClosed(choice: { itemId: number; closed: boolean }) {
+      try {
+        const { data } = await request.put(`${URL}/management/approval/learnerApp`, choice, auth());
+        return data;
+      } catch (error) {
+        return handleError(error);
+      }
+    },
     // a parent's idea or feedback: write back, or mark it read
     async answerParentFeedback(answer: { itemId: number; answer: 'reply' | 'read'; text?: string }) {
       try {

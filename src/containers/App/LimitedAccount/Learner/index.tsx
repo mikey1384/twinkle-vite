@@ -15,6 +15,7 @@ import { messageOf } from './shared';
 import type { LearnerHome, Part } from './types';
 
 const Exams = lazyWithRetry(() => import('./Exams'));
+const MyApp = lazyWithRetry(() => import('./MyApp'));
 
 const PARTS: { part: Part; to: string; icon: string; title: string; about: string }[] = [
   {
@@ -97,6 +98,7 @@ export default function Learner({
           <Route path="/learn/grammar" element={<Grammar />} />
           <Route path="/learn/stories" element={<Stories />} />
           <Route path="/learn/exams" element={<Exams />} />
+          <Route path="/learn/app" element={<MyApp />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </main>
@@ -124,7 +126,14 @@ export default function Learner({
           />
         )}
         {home && (
-          <nav className={tiles} aria-label="Things to learn">
+          <nav className={tiles} aria-label="Things to do">
+            {home.app && (
+              <Link to="/learn/app">
+                <Icon icon="wand-magic-sparkles" />
+                <b>Your app</b>
+                <span>Tell Lumine what you want to make, and it builds it.</span>
+              </Link>
+            )}
             {PARTS.filter(({ part }) => home.parts[part]).map(
               ({ part, to, icon, title, about }) => {
                 const done = home.progress[part];

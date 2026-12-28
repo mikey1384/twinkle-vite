@@ -7,6 +7,7 @@ import { useAppContext } from '~/contexts';
 import { birthdateFact, signupReasonFacts } from '~/helpers/approvalFacts';
 import type { SignupReason } from '~/helpers/signupReason';
 import { bodyClass, when } from './ParentReplyCard';
+import ShownAppDetails, { type ShownApp } from './ShownAppDetails';
 
 // An idea or feedback a parent sent from the parent page (twinkle-api
 // controllers/user/services/parentFeedback.ts). What Mikey writes here shows on
@@ -14,7 +15,7 @@ import { bodyClass, when } from './ParentReplyCard';
 // their learning page, to say why they are here.
 export interface ParentFeedback {
   from: string;
-  kind: 'idea' | 'problem' | 'other' | 'parent' | 'teacher' | 'build';
+  kind: 'idea' | 'problem' | 'other' | 'parent' | 'teacher' | 'build' | 'app';
   text: string;
   sentAt: number;
   answer: 'reply' | 'read' | '';
@@ -29,6 +30,8 @@ export interface ParentFeedback {
     birthday: string;
     signupReason: SignupReason | null;
   } | null;
+  // the app they show with this note
+  app?: ShownApp | null;
 }
 
 const LEVELS: Record<string, string> = {
@@ -43,6 +46,7 @@ const LEARNER_TITLES: Record<string, string> = {
   parent: 'Says they’re a parent',
   teacher: 'Says they’re a teacher',
   build: 'Wants to build',
+  app: 'Made an app to show you',
   other: 'Told us why they’re here'
 };
 
@@ -112,6 +116,9 @@ export default function ParentFeedbackCard({
             {feedback.from} · {when(feedback.sentAt)}
           </p>
           <blockquote>{feedback.text}</blockquote>
+          {feedback.app ? (
+            <ShownAppDetails app={feedback.app} requestId={requestId} />
+          ) : null}
           {learner ? (
             <div>
               {learnerFacts(learner).map(({ name, text }) => (

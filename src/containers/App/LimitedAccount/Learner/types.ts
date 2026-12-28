@@ -7,11 +7,30 @@ export interface LearnerHome {
   >;
   // a teen whose parent made the account and hasn't passed the card check
   waitsForParent: boolean;
+  // may they build an app of their own
+  app?: boolean;
   // why they are here and what Mikey answered; null when they aren't asked
   notes?: LearnerNotes | null;
 }
 
 export type LearnerNoteKind = 'parent' | 'teacher' | 'build' | 'other';
+
+// how their one app stands (server: helpers/learnerApp.ts)
+export interface LearnerAppState {
+  open: boolean;
+  // Mikey closed building for this person
+  closed?: boolean;
+  batteryLeft?: number;
+  app?: {
+    title: string;
+    versionId: number | null;
+    playUrl: string | null;
+    // Mikey has this version
+    shown: boolean;
+    run: { working: boolean; stopped: boolean; failed: boolean } | null;
+    messages: { id: number; from: 'me' | 'lumine'; text: string }[];
+  } | null;
+}
 
 export interface LearnerNotes {
   items: {

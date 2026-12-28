@@ -4280,6 +4280,22 @@ export default function userRequestHelpers({
     async sendLearnerNote(note: { kind: string; text: string }) {
       return parentLinkRequest('post', '/learner/note', note);
     },
+    // the one app a Learner builds alone
+    async loadLearnerApp() {
+      return parentLinkRequest('get', '/learner/app');
+    },
+    async loadLearnerAppFiles() {
+      return parentLinkRequest('get', '/learner/app/files');
+    },
+    async askLearnerLumine(ask: { message: string; title?: string }) {
+      return parentLinkRequest('post', '/learner/app/ask', ask);
+    },
+    async stopLearnerLumine() {
+      return parentLinkRequest('post', '/learner/app/stop', {});
+    },
+    async showLearnerApp(note: string) {
+      return parentLinkRequest('post', '/learner/app/show', { note });
+    },
     async markLearnerNotesSeen() {
       return parentLinkRequest('post', '/learner/note/seen', {});
     },
