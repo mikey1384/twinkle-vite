@@ -64,6 +64,7 @@ export default function PictureDayScreen({
   submitError,
   onDone,
   onPictureChange,
+  onWordsChange,
   topic = '',
   onTopicChange,
   onClose
@@ -79,6 +80,8 @@ export default function PictureDayScreen({
   onDone: (args: { picturePath: string; prompt: string }) => void;
   // keeps the panel's copy current (the screen remounts from it)
   onPictureChange?: (picture: PictureDayState) => void;
+  // Free Page: the description as it is typed, so leaving keeps it
+  onWordsChange?: (words: string) => void;
   topic?: string;
   // Free Page: a title of the member's own
   onTopicChange?: (topic: string) => void;
@@ -312,7 +315,10 @@ export default function PictureDayScreen({
                 value={prompt}
                 maxLength={PICTURE_DAY_PROMPT_MAX}
                 disabled={busy}
-                onChange={(e) => setPrompt(e.target.value)}
+                onChange={(e) => {
+                  setPrompt(e.target.value);
+                  onWordsChange?.(e.target.value);
+                }}
               />
 
               <div className={labelCls}>Style</div>

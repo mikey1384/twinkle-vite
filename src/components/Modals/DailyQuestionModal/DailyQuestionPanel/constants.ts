@@ -28,6 +28,14 @@ export const DAILY_QUESTION_POLISH_UNAVAILABLE_CODE =
   'daily_question_polish_unavailable';
 export const DAILY_QUESTION_POLISH_UNAVAILABLE_NOTICE =
   "We couldn't finish polishing your answer, so nothing was saved yet. Your words are still here. Please try again in a minute.";
+// A new day begins at 9:00 in the morning, Korea time
+export const DAILY_QUESTION_EXPIRED_CODE = 'daily_question_expired';
+export const DAILY_QUESTION_EXPIRED_MESSAGE =
+  'A new day started while you were writing, so this answer could not be sent. Your words are still here. Copy them if you want to keep them.';
+export const FREE_PAGE_EXPIRED_MESSAGE =
+  "A new day started while you were writing. Your words will move to today's page.";
+export const DAILY_QUESTION_STILL_READING_MESSAGE =
+  'This is taking longer than usual. Your words are safe here. Check again in a minute.';
 export const DAILY_QUESTION_DRAFT_RESTORED_NOTICE =
   "We couldn't confirm your previous submission. Your draft is restored. Start again to resubmit.";
 export const DAILY_QUESTION_DRAFT_KEPT_NOTICE =

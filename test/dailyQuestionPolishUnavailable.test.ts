@@ -28,7 +28,7 @@ test('an unavailable grader or polisher returns to the kept draft before recover
     "console.error('Failed to submit response:', err);"
   );
   assert.ok(catchStart > 0);
-  const branch = panelSource.slice(catchStart, catchStart + 2000);
+  const branch = panelSource.slice(catchStart, catchStart + 3500);
   const gradingCheck = branch.indexOf(
     'err?.code === DAILY_QUESTION_GRADING_UNAVAILABLE_CODE'
   );

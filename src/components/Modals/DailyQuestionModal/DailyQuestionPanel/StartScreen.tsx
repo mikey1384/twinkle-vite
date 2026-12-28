@@ -21,6 +21,7 @@ import {
 // Daily Reflection's start screen in the page's paper-and-ink style (Mikey
 // 2026-10-12: no traces of the old modal look). Same behaviour as before.
 export default function StartScreen({
+  blockedUntilTomorrow = false,
   currentStreak,
   dayAdvicePrompt,
   dayKeyword,
@@ -34,6 +35,8 @@ export default function StartScreen({
   purchasingRepair,
   question,
   recoveryNotice,
+  simplifyFailed = false,
+  streakCountedToday = false,
   streakAtRisk,
   streakBroken,
   streakRepairAvailable,
@@ -49,6 +52,8 @@ export default function StartScreen({
   onSimplify,
   onStart
 }: {
+  // flagged earlier today: said before anything is written, not after
+  blockedUntilTomorrow?: boolean;
   currentStreak: number;
   // Advice Day's line, tailored to the member like Word Day's word
   dayAdvicePrompt?: string;
@@ -67,6 +72,9 @@ export default function StartScreen({
   purchasingRepair: boolean;
   question: string;
   recoveryNotice: string | null;
+  simplifyFailed?: boolean;
+  // another page already counted today, so this one adds no XP step
+  streakCountedToday?: boolean;
   streakAtRisk: boolean;
   streakBroken: boolean;
   streakRepairAvailable: boolean;
@@ -100,6 +108,16 @@ export default function StartScreen({
           </div>
         )}
 
+        {blockedUntilTomorrow && (
+          <div className={noticeCls(PAPER.warn, PAPER.warnSoft)}>
+            <strong>This page opens again tomorrow</strong>
+            <p>
+              Something looked unusual in an answer earlier today, so graded
+              pages are closed until then. Your Free Page is still open.
+            </p>
+          </div>
+        )}
+
         <div className={metaRowCls}>
           {trainingLabel && (
             <span className={metaChipCls}>
@@ -128,7 +146,7 @@ export default function StartScreen({
               <span className={streakSubCls}>
                 {isCompactDay
                   ? 'write anything to keep it'
-                  : `x${Math.min(currentStreak + 1, 10)} XP today`}
+                  : `x${Math.min(currentStreak + (streakCountedToday ? 0 : 1), 10)} XP today`}
               </span>
             </span>
           )}
@@ -260,14 +278,16 @@ export default function StartScreen({
               ? 'Show the original question'
               : isSimplifying
                 ? 'Making it easier...'
-                : 'Make it easier to understand'}
+                : simplifyFailed
+                  ? 'That didn’t work. Try again'
+                  : 'Make it easier to understand'}
             {(isSimplifying) && (
               <Icon icon="spinner" pulse style={{ marginLeft: '0.7rem' }} />
             )}
           </button>
         )}
 
-        {!isCompactDay && (
+        {!isCompactDay && !blockedUntilTomorrow && (
           <div className={rulesCls}>
             <div className={rulesTitleCls}>How it works</div>
             <ul>
@@ -311,14 +331,16 @@ export default function StartScreen({
           >
             {onChangeKind ? 'Pick another page' : 'Not now'}
           </button>
-          <button
-            type="button"
-            className={paperPrimaryButtonCls}
-            onClick={onStart}
-          >
-            {isPictureDay ? 'Describe my picture' : 'Start writing'}
-            <Icon icon="arrow-right" />
-          </button>
+          {!blockedUntilTomorrow && (
+            <button
+              type="button"
+              className={paperPrimaryButtonCls}
+              onClick={onStart}
+            >
+              {isPictureDay ? 'Describe my picture' : 'Start writing'}
+              <Icon icon="arrow-right" />
+            </button>
+          )}
         </div>
       </div>
     </ErrorBoundary>

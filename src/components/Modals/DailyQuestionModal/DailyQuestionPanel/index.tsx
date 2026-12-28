@@ -13,11 +13,6 @@ import {
   REFLECTION_STAT_LABELS,
   type ReflectionStatAxis
 } from '~/components/ReflectionStatShape';
-import {
-  PAPER,
-  paperPrimaryButtonCls,
-  paperSecondaryButtonCls
-} from '../paperTheme';
 import { useAppContext, useKeyContext, useNotiContext } from '~/contexts';
 import { socket } from '~/constants/sockets/api';
 import { useAgentScreenState } from '~/helpers/websiteAgentScreenState';
@@ -25,6 +20,8 @@ import {
   DAILY_QUESTION_DRAFT_KEPT_NOTICE,
   DAILY_QUESTION_DRAFT_RESTORED_NOTICE,
   DAILY_QUESTION_DRAFT_SAVED_NOTICE,
+  DAILY_QUESTION_EXPIRED_CODE,
+  DAILY_QUESTION_EXPIRED_MESSAGE,
   DAILY_QUESTION_GRADING_UNAVAILABLE_CODE,
   DAILY_QUESTION_GRADING_UNAVAILABLE_NOTICE,
   DAILY_QUESTION_POLISH_UNAVAILABLE_CODE,
@@ -37,7 +34,9 @@ import {
   DAILY_QUESTION_SLOW_LOAD_ACTION_DELAY_MS,
   DAILY_QUESTION_STATUS_INITIAL_SYNC_DELAY_MS,
   DAILY_QUESTION_STATUS_POLL_INTERVAL_MS,
+  DAILY_QUESTION_STILL_READING_MESSAGE,
   DAILY_QUESTION_ZERO_PROGRESS_ACTION_DELAY_MS,
+  FREE_PAGE_EXPIRED_MESSAGE,
   INACTIVITY_LIMIT,
   MAX_RESPONSE_LENGTH,
   MIN_RESPONSE_LENGTH
@@ -76,7 +75,7 @@ import {
   normalizeTypingMetadata,
   savePendingDailyQuestionSubmission
 } from './helpers/storage';
-import { centeredContainerCls } from './styles';
+import UnsentAnswer from './UnsentAnswer';
 import type {
   DailyQuestionGradingResultState,
   DailyQuestionSubmitResult,
@@ -364,6 +363,14 @@ export default function DailyQuestionPanel({
   const [restoredDraftNeedsFreshTyping, setRestoredDraftNeedsFreshTyping] =
     useState(false);
   const [error, setError] = useState<string | null>(null);
+  // words the server didn't take, shown with the error until they move on
+  const [unsent, setUnsent] = useState<{
+    words: string;
+    actionLabel?: string;
+  } | null>(null);
+  const [blockedUntilTomorrow, setBlockedUntilTomorrow] = useState(false);
+  const [streakCountedToday, setStreakCountedToday] = useState(false);
+  const [simplifyFailed, setSimplifyFailed] = useState(false);
   const responseTooLong = isResponseOverMaxLength(response);
   const isCompactStartCard =
     !error && screen === 'start' && (isKeywordDay || isPictureDay);
@@ -587,6 +594,7 @@ export default function DailyQuestionPanel({
     clearDailyQuestionLoadingProgress(userIdRef.current, modeRef.current);
     loadingStartedAtRef.current = Date.now();
     setError(null);
+    setUnsent(null);
     setShowSlowLoadAction(false);
     setLoadAttempt((attempt) => attempt + 1);
   }, []);
@@ -898,11 +906,12 @@ export default function DailyQuestionPanel({
         return;
       }
 
-      clearPendingSubmission();
+      // Still being read. The saved copy stays, so checking again (or coming
+      // back) picks the same submission up.
+      clearRecoveryPoll();
       isSubmittingRef.current = false;
-      setError(
-        'Failed to recover your submission. Please try again from a new question screen.'
-      );
+      setUnsent({ words: responseText, actionLabel: 'Check again' });
+      setError(DAILY_QUESTION_STILL_READING_MESSAGE);
     } catch (err: any) {
       if (!isMountedRef.current) return;
 
@@ -1090,6 +1099,9 @@ export default function DailyQuestionPanel({
         setCurrentStreak(data.currentStreak || 0);
         setTodayVibe(data.todayVibe || null);
         setTodayCurrentFocus(data.todayCurrentFocus || null);
+        setStreakCountedToday(!!data.streakCountedToday);
+        setBlockedUntilTomorrow(!!data.blockedUntilTomorrow);
+        setSimplifyFailed(false);
         setStreakRepairAvailable(!!data.streakRepairAvailable);
         setStreakAtRisk(!!data.streakAtRisk);
         setStreakBroken(!!data.streakBroken);
@@ -1124,10 +1136,25 @@ export default function DailyQuestionPanel({
         setDayPicture(normalizedPicture);
         setPictureSubmitError(null);
 
-        const pendingSubmission = loadPendingDailyQuestionSubmission(
+        let pendingSubmission = loadPendingDailyQuestionSubmission(
           userId,
           mode
         );
+        // A Free Page left open past the day's end: its words move to today's
+        // page. Its title stays behind, it could be yesterday's word.
+        if (
+          mode === 'free' &&
+          pendingSubmission?.recoveryState === 'draft' &&
+          pendingSubmission.questionId !== data.questionId
+        ) {
+          pendingSubmission = {
+            ...pendingSubmission,
+            questionId: Number(data.questionId),
+            topic: undefined,
+            topicKind: undefined
+          };
+          savePendingDailyQuestionSubmission(pendingSubmission, mode);
+        }
         // Words written before switching a Free Page wait for a kind that is
         // written; a picture page only starts its description from them.
         const keptForLater =
@@ -1139,7 +1166,9 @@ export default function DailyQuestionPanel({
         if (
           keptForLater &&
           normalizedPicture &&
-          !normalizedPicture.prompt &&
+          // typed on this very page: newer than the last painted words
+          (!normalizedPicture.prompt ||
+            pendingSubmission.topicKind === 'picture') &&
           pendingSubmission.response.length <= PICTURE_DAY_PROMPT_MAX
         ) {
           normalizedPicture.prompt = pendingSubmission.response;
@@ -1230,6 +1259,7 @@ export default function DailyQuestionPanel({
           const pictureWork = dailyPictureJobs.getSnapshot();
           setScreen(
             data.isPictureDay &&
+              !data.blockedUntilTomorrow &&
               (data.picture?.candidates?.length > 0 ||
                 (pictureWork.userId === Number(userId) &&
                   pictureWork.jobs.some((job) => job.questionId === data.questionId)))
@@ -1428,6 +1458,61 @@ export default function DailyQuestionPanel({
     responseTooLong
   ]);
 
+  // A Free Page has no timer, so leaving halfway is normal: keep the words as
+  // they are typed. Classic and Training say that leaving cancels the answer.
+  const freeWordsRef = useRef<string | null>(null);
+  const saveFreeWordsRef = useRef<() => void>(() => {});
+  const freeSaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  saveFreeWordsRef.current = () => {
+    if (freeSaveTimerRef.current) {
+      clearTimeout(freeSaveTimerRef.current);
+      freeSaveTimerRef.current = null;
+    }
+    const words = freeWordsRef.current;
+    if (
+      mode !== 'free' ||
+      words === null ||
+      !userId ||
+      !questionId ||
+      screenRef.current !== 'writing' ||
+      isSubmittingRef.current ||
+      draftWaitingRef.current
+    ) {
+      return;
+    }
+    freeWordsRef.current = null;
+    if (!words.trim()) {
+      clearPendingDailyQuestionSubmission(userId, mode);
+      return;
+    }
+    saveDraftOnlyPendingSubmission({
+      questionId,
+      clientRequestId: createDailyQuestionClientRequestId(),
+      responseText: words,
+      topic: topicRef.current,
+      typingMetadata: typingMetadataRef.current
+    });
+  };
+  function keepFreeWords(words: string) {
+    freeWordsRef.current = words;
+    if (freeSaveTimerRef.current) clearTimeout(freeSaveTimerRef.current);
+    freeSaveTimerRef.current = setTimeout(() => saveFreeWordsRef.current(), 400);
+  }
+
+  useEffect(() => {
+    if (mode !== 'free' || screen !== 'writing' || isPictureDay) return;
+    keepFreeWords(response);
+  }, [mode, screen, isPictureDay, response, topic]);
+
+  useEffect(() => {
+    const save = () => saveFreeWordsRef.current();
+    window.addEventListener('pagehide', save);
+    return () => {
+      window.removeEventListener('pagehide', save);
+      save();
+    };
+  }, []);
+
   function handleStart() {
     setRecoveryNotice(null);
     hasStartedRef.current = true;
@@ -1442,7 +1527,13 @@ export default function DailyQuestionPanel({
     }
     setScreen('writing');
     setTimeout(() => {
-      textareaRef.current?.focus();
+      const box = textareaRef.current;
+      if (!box) return;
+      box.focus();
+      // kept words: carry on after them, not in front of them
+      if (box.value === response) {
+        box.setSelectionRange(box.value.length, box.value.length);
+      }
     }, 100);
   }
 
@@ -1456,8 +1547,12 @@ export default function DailyQuestionPanel({
       if (result.simplifiedQuestion) {
         setQuestion(result.simplifiedQuestion);
         setIsSimplified(true);
+        setSimplifyFailed(false);
+      } else {
+        setSimplifyFailed(true);
       }
     } catch (err) {
+      setSimplifyFailed(true);
       console.error('Failed to simplify question:', err);
     } finally {
       setIsSimplifying(false);
@@ -1467,6 +1562,8 @@ export default function DailyQuestionPanel({
   // Back to the Free Page picker. What was typed comes along.
   function handleChangeFreeKind(words = response) {
     if (isSubmittingRef.current) return;
+    // saved below without its title, which belongs to this kind of page
+    freeWordsRef.current = null;
     if (draftWaitingRef.current) {
       // a longer piece is waiting already: a picture's description never
       // replaces it
@@ -1918,6 +2015,7 @@ export default function DailyQuestionPanel({
 
       if (result.error) {
         stopGradingAnimation();
+        setUnsent({ words: response.trim() });
         setError(result.error);
         clearPendingSubmission();
         isSubmittingRef.current = false;
@@ -1951,15 +2049,37 @@ export default function DailyQuestionPanel({
       if (err?.status && err.status < 500 && err.status !== 409) {
         stopGradingAnimation();
         clearPendingSubmission();
-        // switched in another tab: the words wait on the page as it is now
-        if (err?.code === 'free_page_switched') {
+        const expired = err?.code === DAILY_QUESTION_EXPIRED_CODE;
+        // switched in another tab, or a new day: the words wait on the page
+        // as it is now
+        if (
+          response.trim() &&
+          (err?.code === 'free_page_switched' || (expired && mode === 'free'))
+        ) {
           saveDraftOnlyPendingSubmission({
             questionId,
             clientRequestId,
             responseText: trimmedResponse
           });
         }
-        setError(err?.message || 'Failed to submit. Please try again.');
+        setUnsent({
+          words: response.trim(),
+          ...(expired
+            ? {
+                actionLabel:
+                  mode === 'free'
+                    ? "Open today's page"
+                    : "Open today's question"
+              }
+            : {})
+        });
+        setError(
+          expired
+            ? mode === 'free'
+              ? FREE_PAGE_EXPIRED_MESSAGE
+              : DAILY_QUESTION_EXPIRED_MESSAGE
+            : err?.message || 'Failed to submit. Please try again.'
+        );
         isSubmittingRef.current = false;
         return;
       }
@@ -2034,43 +2154,13 @@ export default function DailyQuestionPanel({
 
   if (error) {
     return (
-      <div className={centeredContainerCls}>
-        <p
-          style={{
-            color: PAPER.ink,
-            fontFamily: PAPER.serif,
-            fontSize: '1.9rem',
-            textAlign: 'center',
-            margin: '0 0 1.4rem'
-          }}
-        >
-          <span>{error}</span>
-        </p>
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            gap: '0.9rem',
-            flexWrap: 'wrap'
-          }}
-        >
-          <button
-            type="button"
-            className={paperPrimaryButtonCls}
-            onClick={handleRetryLoad}
-          >
-            <span>Try again</span>
-          </button>
-          <button
-            type="button"
-            className={paperSecondaryButtonCls}
-            onClick={onClose}
-          >
-            <span>Back</span>
-          </button>
-        </div>
-      </div>
+      <UnsentAnswer
+        message={error}
+        words={unsent?.words || ''}
+        actionLabel={unsent?.actionLabel || 'Try again'}
+        onAction={handleRetryLoad}
+        onClose={onClose}
+      />
     );
   }
 
@@ -2106,6 +2196,7 @@ export default function DailyQuestionPanel({
         submitError={pictureSubmitError}
         onDone={handlePictureDone}
         onPictureChange={setDayPicture}
+        onWordsChange={mode === 'free' ? keepFreeWords : undefined}
         topic={topic}
         onTopicChange={mode === 'free' ? setTopic : undefined}
         onClose={onClose}
@@ -2116,6 +2207,9 @@ export default function DailyQuestionPanel({
   if (screen === 'start') {
     return (
       <StartScreen
+        blockedUntilTomorrow={blockedUntilTomorrow}
+        streakCountedToday={streakCountedToday}
+        simplifyFailed={simplifyFailed}
         currentStreak={currentStreak}
         dayKeyword={dayKeyword}
         isAdviceDay={isAdviceDay}
