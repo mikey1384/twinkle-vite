@@ -86,6 +86,7 @@ export default function AddChild({
   onLinks: (links: ParentLink[]) => void;
 }) {
   const connect = useAppContext((v) => v.requestHelpers.connectChildWithCode);
+  const askByName = useAppContext((v) => v.requestHelpers.connectChildByName);
   const stop = useAppContext((v) => v.requestHelpers.stopParentLink);
   const loadLinks = useAppContext((v) => v.requestHelpers.loadParentLinks);
   const finishCheck = useAppContext((v) => v.requestHelpers.finishChildCheck);
@@ -98,6 +99,8 @@ export default function AddChild({
   const [stoppingId, setStoppingId] = useState(0);
   const [stopFailed, setStopFailed] = useState(false);
   const [code, setCode] = useState('');
+  const [name, setName] = useState('');
+  const [nameError, setNameError] = useState('');
   const [busy, setBusy] = useState(false);
   const openRef = useRef<HTMLButtonElement>(null);
   const [error, setError] = useState('');
@@ -146,51 +149,92 @@ export default function AddChild({
             {making ? null : renderMake('pd-btn-blue')}
           </>
         ) : (
-          renderSteps()
+          <p>{t.nameLead}</p>
         )}
       </div>
       <div>
         {starting ? (
           <>
             <h3>{t.startHasAccount}</h3>
-            {renderSteps()}
           </>
         ) : null}
-        <form className="pd-signin-form" onSubmit={submit}>
-          <label className="pd-field-label" htmlFor="pd-child-code">
-            {t.addCodeLabel}
+        <form className="pd-signin-form" onSubmit={submitName}>
+          <label className="pd-field-label" htmlFor="pd-child-name">
+            {t.nameLabel}
           </label>
           <div className="pd-code-row">
             <input
-              id="pd-child-code"
-              className="pd-signin-input pd-code-input"
-              value={code}
-              maxLength={12}
+              id="pd-child-name"
+              className="pd-signin-input"
+              value={name}
+              maxLength={60}
               autoComplete="off"
-              autoCapitalize="characters"
+              autoCapitalize="none"
               spellCheck={false}
-              placeholder="ABCD-2345"
-              aria-invalid={Boolean(error)}
-              aria-describedby={error ? 'pd-child-code-error' : undefined}
+              aria-invalid={Boolean(nameError)}
+              aria-describedby="pd-child-name-note"
               onChange={(e) => {
-                setCode(e.target.value);
-                setError('');
+                setName(e.target.value);
+                setNameError('');
               }}
             />
             <button
               type="submit"
               className="pd-btn pd-btn-blue"
-              disabled={busy || !code.trim()}
+              disabled={busy || !name.trim()}
             >
-              {busy ? t.addBusy : t.addSubmit}
+              {t.nameSubmit}
             </button>
           </div>
-          {error ? (
-            <p id="pd-child-code-error" className="pd-status-err" role="alert">
-              {error}
+          {nameError ? (
+            <p id="pd-child-name-note" className="pd-status-err" role="alert">
+              {nameError}
             </p>
-          ) : null}
+          ) : (
+            <p id="pd-child-name-note" className="pd-card-note">
+              {t.nameNote}
+            </p>
+          )}
         </form>
+        <details className="pd-by-code">
+          <summary>{t.codeInstead}</summary>
+          {renderSteps()}
+          <form className="pd-signin-form" onSubmit={submit}>
+            <label className="pd-field-label" htmlFor="pd-child-code">
+              {t.addCodeLabel}
+            </label>
+            <div className="pd-code-row">
+              <input
+                id="pd-child-code"
+                className="pd-signin-input pd-code-input"
+                value={code}
+                maxLength={12}
+                autoComplete="off"
+                autoCapitalize="characters"
+                spellCheck={false}
+                placeholder="ABCD-2345"
+                aria-invalid={Boolean(error)}
+                aria-describedby={error ? 'pd-child-code-error' : undefined}
+                onChange={(e) => {
+                  setCode(e.target.value);
+                  setError('');
+                }}
+              />
+              <button
+                type="submit"
+                className="pd-btn pd-btn-blue"
+                disabled={busy || !code.trim()}
+              >
+                {busy ? t.addBusy : t.addSubmit}
+              </button>
+            </div>
+            {error ? (
+              <p id="pd-child-code-error" className="pd-status-err" role="alert">
+                {error}
+              </p>
+            ) : null}
+          </form>
+        </details>
         <ul className="pd-waiting">
           {links.map((link) => (
             <li key={link.id}>
@@ -366,6 +410,28 @@ export default function AddChild({
       setStopFailed(true);
     } finally {
       setStoppingId(0);
+      setBusy(false);
+    }
+  }
+
+  async function submitName(event: React.FormEvent) {
+    event.preventDefault();
+    if (busy || !name.trim()) return;
+    setBusy(true);
+    setNameError('');
+    try {
+      const { links } = await askByName({ name });
+      onLinks(links);
+      setName('');
+    } catch (err: any) {
+      const known: Record<string, string> = {
+        wrong_name: t.nameWrong,
+        said_no: t.nameSaidNo,
+        too_many_tries: t.addTooMany,
+        too_many_children: t.addTooManyChildren
+      };
+      setNameError(known[err?.code] || t.addFailed);
+    } finally {
       setBusy(false);
     }
   }

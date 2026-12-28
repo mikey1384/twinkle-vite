@@ -4122,6 +4122,9 @@ export default function userRequestHelpers({
     async connectChildWithCode({ code }: { code: string }) {
       return parentLinkRequest('post', 'links/code', { code });
     },
+    async connectChildByName({ name }: { name: string }) {
+      return parentLinkRequest('post', 'links/name', { name });
+    },
     async loadMyParentLinks() {
       return parentLinkRequest('get', 'child/links');
     },

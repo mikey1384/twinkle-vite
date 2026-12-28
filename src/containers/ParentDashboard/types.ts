@@ -64,6 +64,8 @@ export interface DashboardPayload {
     card?: 'start' | 'manage' | null;
     arenaExcludedFromPaidOffer: true;
   };
+  // missing before the server sends it; newest day first
+  activity?: Array<{ date: string; kinds: Array<{ kind: string; count: number | null }> }>;
   portfolio: Array<{
     buildId: number;
     title: string;

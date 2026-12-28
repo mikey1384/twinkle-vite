@@ -20,6 +20,9 @@ export interface ParentLinkRequest {
   // null: could not tell
   sharedDevice?: boolean | null;
   stoppedByChild?: boolean;
+  // the parent typed the child's username, and the child hasn't been asked
+  byName?: boolean;
+  childSaidNoBefore?: boolean;
   // null: could not tell
   parentAccounts?: OtherAccounts | null;
   childAccounts?: OtherAccounts | null;
@@ -62,6 +65,14 @@ export function parentLinkFacts(link: ParentLinkRequest | null): LabeledFact[] {
       name: 'Joined',
       text: parent.joinedAt ? dayOf(parent.joinedAt) : 'Unknown'
     },
+    ...(link.byName
+      ? [
+          {
+            name: 'How',
+            text: `The parent typed this username. The child hasn’t been asked${link.childSaidNoBefore ? ', and ended this connection once before' : ''}.`
+          }
+        ]
+      : []),
     {
       name: 'Child’s age',
       text:

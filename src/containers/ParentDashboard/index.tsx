@@ -21,6 +21,7 @@ import JoinAsParent from './JoinAsParent';
 import { openLoginAsChild, openSignupAs } from '~/helpers/signupPasses';
 import { chosenParentLang, saveParentLang } from './parentLang';
 import AppCover from './AppCover';
+import ChildActivity from './ChildActivity';
 import ChildSignIn from './ChildSignIn';
 import CheerDrawer from './CheerDrawer';
 import FeedbackDrawer from './FeedbackDrawer';
@@ -1241,7 +1242,11 @@ export default function ParentDashboard({
                 <span className="pd-hero-name">{childName}</span>
                 {hasApps ? t.heroTitlePost : t.heroTitleEmptyPost}
               </h1>
-              <p className="pd-hero-sub">{t.heroLead}</p>
+              {d.activity ? (
+                <ChildActivity lang={lang} dashboard={d} />
+              ) : (
+                <p className="pd-hero-sub">{t.heroLead}</p>
+              )}
 
               <div className="pd-stats">
                 <div className="pd-stat">

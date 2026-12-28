@@ -1427,6 +1427,7 @@ registerMethods('user', [
   'markParentFeedbackSeen',
   'loadParentLinks',
   'connectChildWithCode',
+  'connectChildByName',
   'loadMyParentLinks',
   'loadSignupHagwonAnswer',
   'loadChildHagwon',
