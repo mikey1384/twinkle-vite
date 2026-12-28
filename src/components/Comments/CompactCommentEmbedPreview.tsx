@@ -6,6 +6,8 @@ import {
   embedMediaRadius
 } from '~/components/embedCardStyles';
 import BookEmbed from '~/components/Books/BookEmbed';
+import LandEmbed from '~/components/LandEmbed';
+import { parseLandLink } from '~/helpers/landLinks';
 import { embedStandalonePreviewLinks } from '~/helpers/openWandLinks';
 import { parseBookLink } from '~/helpers/bookEmbedHelpers';
 import React, { useEffect, useMemo, useState } from 'react';
@@ -408,6 +410,18 @@ function CommentMediaPreview({
     const book = parseBookLink(item.embed.src);
     if (book) return <BookEmbed subjectId={book.subjectId} path={book.path} compact />;
 
+    const land = parseLandLink(item.embed.src);
+    if (land)
+      return (
+        <LandEmbed
+          land={land}
+          compact
+          appCard={
+            <MarkdownBuildPreview contentId={land.buildId} label="Lumine App" />
+          }
+        />
+      );
+
     if (
       item.embed.internalInfo?.kind === 'aiCard' &&
       item.embed.internalInfo.cardId
@@ -498,6 +512,7 @@ function isTileEmbed({
     kind === 'build' ||
     kind === 'video' ||
     kind === 'book' ||
+    kind === 'land' ||
     kind === 'wand'
   ) {
     return true;

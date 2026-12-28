@@ -996,7 +996,9 @@ function getSubjectTargetSize(subject: any): FeedCardTargetSize {
   const { contentEmbed } = getSubjectTargetDescriptionEmbeds(subject);
   if (!contentEmbed) return 'standard';
   return contentEmbed.type === 'internal' &&
-    getInternalEmbedPreviewInfo(contentEmbed.src)?.kind === 'book'
+    ['book', 'land'].includes(
+      getInternalEmbedPreviewInfo(contentEmbed.src)?.kind || ''
+    )
     ? 'subject-book'
     : 'subject-embed';
 }
@@ -1319,7 +1321,7 @@ function estimateCommentEmbedBodyHeight(
     // wrapped titles can grow independently of this minimum, like covers.
     embedKind === 'link'
       ? 6.8
-      : embedKind === 'book' || embedKind === 'magazine'
+      : embedKind === 'book' || embedKind === 'land' || embedKind === 'magazine'
       ? BOOK_EMBED_PREVIEW_HEIGHT_REM[axis]
       : embedKind === 'aiStory'
       ? AI_STORY_EMBED_PREVIEW_HEIGHT_REM[axis]
@@ -1624,6 +1626,7 @@ function getSubjectContentSizedEmbedKind(
   | 'file'
   | 'subject'
   | 'book'
+  | 'land'
   | 'magazine'
   | 'link'
   | null {
@@ -1643,7 +1646,7 @@ function getSubjectContentSizedEmbedKind(
     return 'aiCardCollection';
   }
   const kind = info?.kind;
-  return kind === 'comment' || kind === 'aiStory' || kind === 'subject' || kind === 'book'
+  return kind === 'comment' || kind === 'aiStory' || kind === 'subject' || kind === 'book' || kind === 'land'
     ? kind
     : null;
 }

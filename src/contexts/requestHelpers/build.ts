@@ -1971,7 +1971,7 @@ export default function buildRequestHelpers({
       guestToken
     }: {
       buildId: number;
-      operation: 'cells' | 'plots' | 'entities' | 'edit' | 'history';
+      operation: 'cells' | 'plots' | 'entities' | 'edit' | 'history' | 'card' | 'visit';
       payload: unknown;
       guestToken?: string | null;
     }) {

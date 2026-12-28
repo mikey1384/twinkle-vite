@@ -114,6 +114,7 @@ import useProjectAssets from './hooks/useProjectAssets';
 import useVersionHistory from './hooks/useVersionHistory';
 import { BUILD_WORKSPACE_COMPACT_MEDIA_QUERY } from '../Editor/constants';
 import { getAppInfoRelease } from '~/helpers/buildAppInfo';
+import { isLandVisitTarget } from '~/helpers/landLinks';
 import { getBuildPreviewCodeSignature } from '../helpers/previewVersion';
 import useLumineWorkSignals from './LumineAtWork/useLumineWorkSignals';
 import {
@@ -2269,7 +2270,11 @@ const PreviewPanel = React.forwardRef<PreviewPanelHandle, PreviewPanelProps>(
           )}
         </div>
         <GuestRestrictionBanner
-          visible={guestRestrictionBannerVisible && effectivePreviewHostVisible}
+          visible={
+            guestRestrictionBannerVisible &&
+            effectivePreviewHostVisible &&
+            !isLandVisitTarget(build?.id, launchTarget)
+          }
           userId={resolvedUserId}
           message={GUEST_RESTRICTION_BANNER_TEXT}
           onOpenSigninModal={onOpenSigninModal}

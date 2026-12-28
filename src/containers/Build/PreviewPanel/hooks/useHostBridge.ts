@@ -4789,7 +4789,9 @@ export function useHostBridge({
               await (type === 'auth:sign-up' ? liteAuth.signUp() : liteAuth.signIn());
               response = { opened: true };
             } else {
-              // twin-kle.com: the website's own sign-in box
+              // twin-kle.com: the website's own sign-in box (it asks first
+              // whether they have an account), with the mouse let go
+              releasePointerLockSafely();
               onOpenSigninModalRef.current?.();
               response = { opened: true };
             }
@@ -9000,6 +9002,14 @@ export function useHostBridge({
           case 'land:undo-construction':
           case 'land:place-entity':
           case 'land:remove-entity':
+          case 'land:card':
+          case 'land:visitors':
+          case 'land:visit':
+          case 'land:visit-settings':
+          case 'land:visit-note':
+          case 'land:set-picture':
+          case 'land:invite-entity':
+          case 'land:end-invite':
           case 'land:set-rules':
           case 'land:check':
           case 'land:plan':
