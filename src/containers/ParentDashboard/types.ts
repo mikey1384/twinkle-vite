@@ -66,6 +66,8 @@ export interface DashboardPayload {
   };
   // missing before the server sends it; newest day first
   activity?: Array<{ date: string; kinds: Array<{ kind: string; count: number | null }> }>;
+  // null until the new-member missions launch
+  missions?: Array<{ key: string; done: number; total: number }> | null;
   portfolio: Array<{
     buildId: number;
     title: string;

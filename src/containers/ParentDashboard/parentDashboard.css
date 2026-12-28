@@ -4115,6 +4115,29 @@ select.pd-signin-input {
   font-size: 14px;
   font-weight: 700;
 }
+.pd-activity-missions ul {
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.pd-activity-missions li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  padding: 8px 0;
+}
+.pd-activity-missions li b {
+  flex: 1 1 100%;
+}
+.pd-activity-missions li.is-now b {
+  color: var(--pd-green-ink);
+}
+.pd-activity-missions progress {
+  flex: 1;
+  height: 10px;
+  accent-color: var(--pd-green);
+}
 .pd-activity-starts li {
   padding: 10px 0;
   border-top: 1px solid var(--pd-line);

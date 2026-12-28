@@ -15,6 +15,9 @@ const TEXT = {
     none: '아직 기록된 활동이 없습니다. 아래에서 하나를 골라 자녀와 함께 시작해 보세요. 활동하면 바로 이곳에 나타납니다.',
     begin: '여기서 시작해 보세요',
     next: '다음에 해 볼 만한 활동',
+    missions: '미션 진행',
+    missionNames: { basics: '컴퓨터 기초 (Computer Basics)', explore: '트윈클 둘러보기 (Explore Twinkle)', karma: '좋은 카르마 (Good Karma)', lumine: '앱 하나 완성하기 (Take One App All the Way)' } as Record<string, string>,
+    missionCount: (done: number, total: number) => (done === total ? '완료' : `${total}단계 중 ${done}단계`),
     where: '자녀가 자기 계정으로 로그인하면 할 수 있습니다.',
     kinds: {
       words: '단어 모으기', wordle: '워들', grammar: '영어 문법', stories: 'AI 스토리 읽기', chess: '체스 퍼즐',
@@ -37,6 +40,9 @@ const TEXT = {
     none: 'Nothing here yet. Pick one of these and start it together. It shows up here as soon as they do it.',
     begin: 'Where to begin',
     next: 'Worth trying next',
+    missions: 'Missions',
+    missionNames: { basics: 'Computer Basics', explore: 'Explore Twinkle', karma: 'Good Karma', lumine: 'Take One App All the Way' } as Record<string, string>,
+    missionCount: (done: number, total: number) => (done === total ? 'Done' : `${done} of ${total}`),
     where: 'Your child does these signed in to their own account.',
     kinds: {
       words: 'Collected words', wordle: 'Wordle', grammar: 'English grammar', stories: 'Read AI Stories', chess: 'Chess puzzles',
@@ -57,12 +63,17 @@ const TEXT = {
 // The first thing a parent wants to know: what has my child been doing? With
 // nothing to show yet, where to begin.
 export default function ChildActivity({ lang, dashboard }: { lang: ParentLang; dashboard: DashboardPayload }) {
-  const { activity, child, portfolio, generatedAt } = dashboard;
+  const { activity, child, missions, portfolio, generatedAt } = dashboard;
   // absent while the server doesn't send it yet
   if (!activity) return null;
   const text = TEXT[lang];
   const done = new Set(activity.flatMap(({ kinds }) => kinds.map(({ kind }) => kind)));
   if (portfolio.length) done.add('apps');
+  // the first unfinished mission is the one to do now
+  const now = missions?.find(({ done, total }) => done < total);
+  const started = missions?.some(({ done }) => done > 0);
+  // while there is one, it is the suggestion
+  if (now && started) done.add('missions');
   const starts = STARTS.filter((kind) => !done.has(kind)).slice(0, activity.length ? 1 : 3);
 
   return (
@@ -87,6 +98,20 @@ export default function ChildActivity({ lang, dashboard }: { lang: ParentLang; d
       ) : (
         <p>{text.none}</p>
       )}
+      {missions && started ? (
+        <div className="pd-activity-missions">
+          <h3>{text.missions}</h3>
+          <ul>
+            {missions.map(({ key, done, total }) => (
+              <li key={key} className={key === now?.key ? 'is-now' : undefined}>
+                <b>{text.missionNames[key] || key}</b>
+                <progress max={total} value={done} aria-label={text.missionNames[key] || key} />
+                <span>{text.missionCount(done, total)}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
       {starts.length ? (
         <>
           <h3>{activity.length ? text.next : text.begin}</h3>
