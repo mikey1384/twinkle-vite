@@ -133,6 +133,8 @@ export default function Main({
     anchorKey: 'missions',
     containerRef: listRef,
     initialScroll: { type: 'top' },
+    // one move, not back to the old place and then on
+    ignoreSavedAnchor: !keepsPlace,
     itemsReady: shown.length > 0
   });
 

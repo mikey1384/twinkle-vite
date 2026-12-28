@@ -250,7 +250,7 @@ function draw(
     }
   }
   for (let n = 0; n < (awake ? 20 : 9); n++) {
-    const a = t * (0.3 + rnd(n) * 0.4) + n * 9;
+    const a = (calm ? 0 : t) * (0.3 + rnd(n) * 0.4) + n * 9;
     if (Math.sin(a * 3) <= -0.3) continue;
     R(rnd(n + 4) * W + Math.sin(a) * 12, 20 + rnd(n + 9) * 85 + Math.cos(a * 1.3) * 8, 2, 2, awake ? '#fff3a0' : '#6fd9b0');
   }

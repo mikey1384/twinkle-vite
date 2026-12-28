@@ -9,7 +9,7 @@ export default function FillBar({ label, value, max, color }: { label: string; v
       aria-valuemin={0}
       aria-valuemax={max}
       aria-valuenow={Math.min(value, max)}
-      style={{ flex: 1, height: '1.2rem', borderRadius: 999, overflow: 'hidden', background: '#dfe4ec' }}
+      style={{ flex: 1, minWidth: '8rem', height: '1.2rem', borderRadius: 999, overflow: 'hidden', background: '#dfe4ec' }}
     >
       <div
         className={css`

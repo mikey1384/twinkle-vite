@@ -159,7 +159,7 @@ export default function MemberMission({ mission }: { mission: any }) {
   return (
     <ErrorBoundary componentPath="MissionModule/MemberMission">
       <div>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '1rem' }}>
+        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '1rem' }}>
           <p style={{ flex: 'none', margin: 0, fontSize: '1.6rem', fontWeight: 'bold', color: SOFT }}>
             {doneCount} of {state.chapters.length} done
           </p>

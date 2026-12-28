@@ -346,6 +346,10 @@ export const tourDockClass = css`
 `;
 
 export const tourPillClass = css`
+  [data-beside-dock='true'] &,
+  [data-panel$='-left'] & {
+    margin-left: 0;
+  }
   pointer-events: auto;
   display: flex;
   align-items: center;

@@ -97,6 +97,9 @@ export default function Spotlight({
         frames = 0;
       }
       const at = el.getBoundingClientRect();
+      const header = panel ? null : document.querySelector(APP_SHELL_HEADER_SELECTOR)?.getBoundingClientRect();
+      const isHeaderOnTop = !!header && header.top < window.innerHeight / 2;
+      const under = header && isHeaderOnTop ? header.bottom : 0;
       // a page that opens where it was left moves after the first scroll
       const lost = at.bottom < 24 || at.top > window.innerHeight - 24;
       const again = lost && scrolls < 4 && frames > 0 && frames % 5 === 0 && frames <= 20;
@@ -106,11 +109,13 @@ export default function Spotlight({
         // a phone on its side has room for it only above the panel
         const isTight = !toTop && !panel && window.innerHeight <= 520 && window.innerWidth <= 767;
         const high = toTop || isTight;
-        if (at.top < 0 || at.top > window.innerHeight * (high ? 0.2 : 0.55)) {
+        if (at.top < under || at.top > window.innerHeight * (high ? 0.2 : 0.55)) {
           // the page must not go back to where they left it
           cancelScrollAnchorRestores();
           const ownMargin = el.style.scrollMarginTop;
           if (isTight) el.style.scrollMarginTop = '2.4rem';
+          // clear of the site's bar, with room for the ring
+          else if (high) el.style.scrollMarginTop = `max(${ownMargin || getComputedStyle(el).scrollMarginTop}, ${under + 24}px)`;
           el.scrollIntoView({ block: high ? 'start' : 'center', behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
           el.style.scrollMarginTop = ownMargin;
         }
@@ -124,10 +129,9 @@ export default function Spotlight({
       // a page-sized target is pointed at by its visible part only
       // the site's bar stays dark: on top, or at the bottom of a phone
       // (a stop with its own panel place may be over it, full screen)
-      const bar = panel ? null : document.querySelector(APP_SHELL_HEADER_SELECTOR)?.getBoundingClientRect();
-      const isBarOnTop = !!bar && bar.top < window.innerHeight / 2;
-      const top = Math.max(box.top, 8, bar && isBarOnTop ? bar.bottom + 6 : 8);
-      const bottom = Math.min(box.bottom, window.innerHeight - 8, bar && !isBarOnTop ? bar.top - 6 : Infinity);
+      const room = toTop && window.innerWidth > 800 ? 14 : 6;
+      const top = Math.max(box.top, 8, header && isHeaderOnTop ? header.bottom + room : 8);
+      const bottom = Math.min(box.bottom, window.innerHeight - 8, header && !isHeaderOnTop ? header.top - room : Infinity);
       const across = Math.min(box.right, window.innerWidth) - Math.max(box.left, 0);
       if (lit !== el) {
         const still = tick && bottom - top >= 24 && Math.abs(box.top - lastTop) < 2;
@@ -143,7 +147,6 @@ export default function Spotlight({
         setRect(null);
         return;
       }
-      const room = toTop && window.innerWidth > 800 ? 14 : 6;
       setRect(new DOMRect(box.left - room, top - room, box.width + room * 2, bottom - top + room * 2));
     };
     const timer = window.setInterval(() => {
