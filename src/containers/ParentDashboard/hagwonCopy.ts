@@ -1,5 +1,21 @@
 import type { ParentLang } from './copy';
 
+// the branches as families know them; the same names as the check email
+// (twinkle-api helpers/user/branchCheckEmail.ts)
+const KOREAN_BRANCHES: Record<string, string> = {
+  bundang: '분당점',
+  daechi: '대치점',
+  haeundae: '해운대점',
+  ilsan: '일산점',
+  littlestar: '리틀스타',
+  mapo: '마포점',
+  mokdong: '목동점',
+  songdo: '송도점',
+  twinkleu: '트윈클유'
+};
+export const branchName = (name: string, lang: ParentLang) =>
+  (lang === 'ko' && KOREAN_BRANCHES[name.toLowerCase().replace(/[^a-z]/g, '')]) || name;
+
 export const HAGWON_COPY = {
   ko: {
     ask: '자녀가 트윈클 학원에 다니나요?',

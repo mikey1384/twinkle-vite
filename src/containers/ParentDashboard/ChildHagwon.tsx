@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useAppContext } from '~/contexts';
 import type { ParentLang } from './copy';
-import { HAGWON_COPY } from './hagwonCopy';
+import { branchName, HAGWON_COPY } from './hagwonCopy';
 
 const NONE = 'none';
 export interface Branch {
@@ -39,7 +39,7 @@ export function BranchSelect({
       <option value="">{text.pick}</option>
       {branches.map((branch) => (
         <option key={branch.branchKey} value={branch.branchKey}>
-          {branch.name}
+          {branchName(branch.name, lang)}
         </option>
       ))}
       <option value={NONE}>{text.none}</option>
@@ -127,7 +127,7 @@ export default function ChildHagwon({
   }, [linkId]);
 
   if (!now) return null;
-  const nameOf = (key: string | null) => now.branches.find((b) => b.branchKey === key)?.name || '';
+  const nameOf = (key: string | null) => branchName(now.branches.find((b) => b.branchKey === key)?.name || '', lang);
   const nameMissing = Boolean(now.waiting && now.studentName === null);
   const asking = !now.answered || nameMissing;
   // nothing to check where they are confirmed already
