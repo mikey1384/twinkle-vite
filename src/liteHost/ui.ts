@@ -638,7 +638,7 @@ export function mountBadge({
   // A sheet taking over: the menu goes; the sheet owns focus from here.
   const dismiss = () => closeMenu({ restoreFocus: false });
 
-  // After a sheet opened from the menu (sign-in, report) goes away, focus
+  // After a sheet opened from the menu (sign-in) goes away, focus
   // goes back to the app (or the ✦) instead of being lost on the page.
   function returnFocusAfterSheet() {
     sheetObserver?.disconnect();
@@ -888,8 +888,8 @@ export function mountBadge({
       ]);
       reportBtn.addEventListener('click', () => {
         closeMenu({ restoreFocus: false });
+        // it opens in #modal, which frameFocus.ts watches
         onReport();
-        returnFocusAfterSheet();
       });
       footItems.push(reportBtn);
 

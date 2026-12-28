@@ -261,7 +261,7 @@ function createMockDom() {
 
 const nextTick = () => new Promise((resolve) => setTimeout(resolve, 10));
 
-const { installFrameFocusKeeper } = await import('../src/liteHost/frameFocus.ts');
+const { installFrameFocusKeeper, setHostOverlayComing } = await import('../src/liteHost/frameFocus.ts');
 
 test('window focus, tab return, and iframe load never steal focus from a host button, but refocus when focus is lost', async () => {
   const dom = createMockDom();
@@ -563,6 +563,30 @@ test('closing AppAccountSheet inside #lumine-host-root and inert closing menus r
     assert.equal(frame.focusCalls, callsBefore + 1);
     assert.equal(dom.document.activeElement, frame);
   } finally {
+    keeper.dispose();
+    dom.teardown();
+  }
+});
+
+test('a window of ours that is on its way keeps focus from bouncing through the app', async () => {
+  const dom = createMockDom();
+  const frame = new dom.MockElement('iframe', { id: 'lumine-app-frame' });
+  dom.document.body.appendChild(frame);
+  const keeper = installFrameFocusKeeper(frame as unknown as HTMLIFrameElement, {
+    isTouchOnly: () => false
+  });
+  try {
+    setHostOverlayComing(true);
+    dom.document.setActiveElement(dom.document.body);
+    dom.window.dispatch('focus');
+    keeper.focusApp();
+    await nextTick();
+    assert.equal(frame.focusCalls, 0);
+    setHostOverlayComing(false);
+    keeper.focusApp();
+    assert.equal(frame.focusCalls, 1);
+  } finally {
+    setHostOverlayComing(false);
     keeper.dispose();
     dom.teardown();
   }

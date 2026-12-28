@@ -144,7 +144,6 @@ export function createShownAppItems() {
   }
 
   return {
-    clear: () => items.clear(),
     /** An answer Twinkle is about to give the app. */
     record({ type, payload, response, buildId }: { type: string; payload: any; response: any; buildId: number }) {
       quietly(() => {

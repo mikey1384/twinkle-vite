@@ -189,12 +189,12 @@ export default function ReportMessageModal({
                 />
                 <img
                   src={appReport.screenshot}
-                  alt="Your game screen"
+                  alt={t.screenshotAlt}
                   onError={() => setScreenshotBroken(true)}
                 />
                 <span>
-                  <span className="label">Send this screenshot too</span>
-                  <span className="hint">Only our safety team can see it.</span>
+                  <span className="label">{t.sendScreenshot}</span>
+                  <span className="hint">{t.screenshotHint}</span>
                 </span>
               </label>
             )}

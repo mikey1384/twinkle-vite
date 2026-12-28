@@ -509,8 +509,9 @@ export default function useHostConfirmations({
     () => () => {
       appChatReportOpenRef.current = false;
       setAppChatReport(null);
-      // another app, or another player on this device
-      appReportHostRef.current?.shown.clear();
+      // Another app, or another player on this device. A new list, so an answer
+      // still on its way for the last one can't land in it.
+      if (appReportHostRef.current) appReportHostRef.current.shown = createShownAppItems();
       setTwinkleReport(null);
     },
     [build.id, keyUserId]
@@ -529,7 +530,7 @@ export default function useHostConfirmations({
     ) : null}
     {twinkleReport?.step === 'pick' ? (
       <AppReportPicker
-        appTitle={String(build.title || '') || 'this app'}
+        appTitle={String(build.title || '')}
         shown={twinkleReport.shown}
         lang={reportLang}
         onPickItem={(item) => pickAppItem(item, { target: item.target })}

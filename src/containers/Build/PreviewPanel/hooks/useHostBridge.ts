@@ -3501,6 +3501,8 @@ export function useHostBridge({
       const activeBuild = previewAuth.buildRef.current;
       const activeBuildId = activeBuild?.id ?? null;
       if (!activeBuildId) return;
+      // this app's and this player's list, even if either changes before the answer
+      const shownToPlayer = appReportHost?.shown;
       const targetMeta = frameMeta[targetFrame];
       const alternateMeta = frameMeta[alternateFrame];
       const alternateHasSource = Boolean(
@@ -9571,7 +9573,6 @@ export function useHostBridge({
         }
 
         const iframeResponse = sanitizeBuildAppAiUsagePolicyPayload(response);
-        appReportHost?.shown.record({ type, payload, response, buildId: Number(previewAuth.buildRef.current?.id) });
         sourceWindow.postMessage(
           {
             source: 'twinkle-parent',
@@ -9581,6 +9582,7 @@ export function useHostBridge({
           },
           previewMessageTargetOrigin
         );
+        shownToPlayer?.record({ type, payload, response, buildId: Number(activeBuildId) });
         if (pendingWorldModalRequest) {
           const modalRequestToDispatch = pendingWorldModalRequest;
           window.setTimeout(() => {

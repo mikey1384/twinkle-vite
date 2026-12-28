@@ -29,6 +29,8 @@ const KO_NOUNS: Record<ReportSubject, string> = {
   notice: '알림'
 };
 
+const KO_SOMEONE = '이 사람';
+
 const en = {
   title: (subject: ReportSubject) => `Report this ${subject}`,
   whatIsWrong: (subject: ReportSubject) => `What’s wrong with this ${subject}?`,
@@ -62,6 +64,11 @@ const en = {
   empty: (canReportApp: boolean) =>
     `There’s nothing from other people here yet.${canReportApp ? ' You can still report the whole app.' : ''}`,
   noPosts: 'No posts or messages here yet.',
+  noPeople: 'We can’t show any names here. Pick a post or message instead.',
+  thisApp: 'this app',
+  screenshotAlt: 'Your game screen',
+  sendScreenshot: 'Send this screenshot too',
+  screenshotHint: 'Only our safety team can see it.',
   signInFirst: 'Sign in to report a post, a message or a person. You can report the whole app without signing in.',
   signIn: 'Sign in',
   inThisApp: 'In this app',
@@ -71,11 +78,11 @@ const en = {
 const ko: typeof en = {
   title: (subject) => `이 ${KO_NOUNS[subject]} 신고하기`,
   whatIsWrong: () => '무엇이 문제인가요?',
-  someone: '이 사람',
+  someone: KO_SOMEONE,
   wontBeTold: (subject, name) =>
     subject === 'app'
       ? '누가 신고했는지 앱을 만든 사람에게 알리지 않아요.'
-      : `누가 신고했는지 ${name}님에게 알리지 않아요.`,
+      : `누가 신고했는지 ${name === KO_SOMEONE ? name : `${name}님`}에게 알리지 않아요.`,
   addNote: '자세히 알려 주세요 (선택)',
   notePlaceholder: '더 알려 줄 것이 있나요?',
   cancel: '취소',
@@ -101,6 +108,11 @@ const ko: typeof en = {
   empty: (canReportApp) =>
     `아직 다른 사람이 올린 것이 없어요.${canReportApp ? ' 앱 전체를 신고할 수는 있어요.' : ''}`,
   noPosts: '아직 글이나 메시지가 없어요.',
+  noPeople: '여기에는 보여 줄 이름이 없어요. 대신 글이나 메시지를 골라 주세요.',
+  thisApp: '이 앱',
+  screenshotAlt: '내 게임 화면',
+  sendScreenshot: '이 화면 사진도 보내기',
+  screenshotHint: '트윈클 안전팀만 볼 수 있어요.',
   signInFirst: '글, 메시지, 사람을 신고하려면 로그인해 주세요. 앱 전체는 로그인하지 않아도 신고할 수 있어요.',
   signIn: '로그인',
   inThisApp: '이 앱에 있어요',

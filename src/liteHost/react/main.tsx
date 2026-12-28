@@ -13,7 +13,13 @@ import { cache } from '@emotion/css';
 import { installHoverGuard } from '~/styles/hover';
 import '../host.css';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
+import { library } from '@fortawesome/fontawesome-svg-core';
+import { faChevronRight } from '@fortawesome/pro-solid-svg-icons/faChevronRight';
+import { faFlag } from '@fortawesome/pro-solid-svg-icons/faFlag';
+import { faSpinner } from '@fortawesome/pro-solid-svg-icons/faSpinner';
+import { faTimes } from '@fortawesome/pro-solid-svg-icons/faTimes';
 import requestHelpersFactory from '~/contexts/requestHelpers';
 import {
   getStoredItem,
@@ -41,7 +47,7 @@ import {
 } from '../ui';
 import AppAccountSheet from './AppAccountSheet';
 import { createGuestStore } from '../guestStore';
-import { installFrameFocusKeeper } from '../frameFocus';
+import { installFrameFocusKeeper, setHostOverlayComing } from '../frameFocus';
 import { createLiteHostTelemetry } from '../telemetry';
 import { captureLiteHostAmbassadorAttribution } from '../ambassadorAttribution';
 import { LITE_HOST_TEXT, liteHostLang } from '../text';
@@ -58,6 +64,9 @@ import LiteChildLimit from './LiteChildLimit';
 import useLitePresenceReporting from './useLitePresenceReporting';
 import { clearAppLifecycleFrameBackup } from '~/helpers/buildAppLifecycle';
 import type { PreviewFrameRetiredHandler } from '~/containers/Build/PreviewPanel/types';
+
+// The icons in the report windows.
+library.add(faChevronRight, faFlag, faSpinner, faTimes);
 
 declare global {
   interface Window {
@@ -240,9 +249,17 @@ async function start() {
     captureLiteHostAmbassadorAttribution(config);
   }
 
-  const requestHelpers = requestHelpersFactory((error) =>
+  const siteRequestHelpers = requestHelpersFactory((error) =>
     Promise.reject(normalizeHttpRequestError(error))
   );
+  const requestHelpers = {
+    ...siteRequestHelpers,
+    // A pass that ran out while the tab slept would send it as a signed-out report.
+    reportWholeApp: async (report: Parameters<typeof siteRequestHelpers.reportWholeApp>[0]) => {
+      if (session.get()) await session.accessToken();
+      return siteRequestHelpers.reportWholeApp(report);
+    }
+  };
   const socketBinder = createLiteSocketBinder();
   const metaRef = createLiteFrameMetaRef(config.buildId);
   const retiredRef: { current: PreviewFrameRetiredHandler | null } = {
@@ -495,6 +512,11 @@ async function start() {
   // before the page is ready, it opens as soon as it is.
   let openReport: (() => void) | null = null;
   let reportWaiting = false;
+  function showReport() {
+    reportWaiting = false;
+    if (openReport) flushSync(openReport);
+    setHostOverlayComing(false);
+  }
 
   function Root() {
     const [current, setCurrent] = useState<AppSession | null>(session.get());
@@ -687,8 +709,8 @@ async function start() {
             onReady={replayEarlyMessages}
             onReportReady={(open) => {
               openReport = open;
-              if (reportWaiting) open();
-              reportWaiting = false;
+              // this runs inside a React effect, where flushSync can't
+              if (reportWaiting) queueMicrotask(showReport);
             }}
             onRuntimeObservation={telemetry.recordRuntimeObservation}
           />
@@ -790,7 +812,8 @@ async function start() {
     },
     viewerPicture: () => viewerPictureRef.current,
     onReport: () => {
-      if (openReport) openReport();
+      setHostOverlayComing(true);
+      if (openReport) showReport();
       else reportWaiting = true;
     }
   });

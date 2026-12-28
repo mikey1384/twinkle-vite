@@ -69,8 +69,17 @@ export function isHostTextEntry(node: Element | null | undefined) {
   );
 }
 
+let overlayComing = false;
+
+/** A window of ours was asked for and isn't on the page yet: the app must not
+ * be handed focus only to lose it again. */
+export function setHostOverlayComing(coming: boolean) {
+  overlayComing = coming;
+}
+
 /** One of our overlays owns keys and focus right now. */
 export function hostOverlayOpen(doc: Document = document) {
+  if (overlayComing) return true;
   if (doc.querySelector('.lh-backdrop, .lh-pop-layer:not([inert])')) return true;
   const modal = doc.getElementById('modal');
   return Boolean(modal && modal.childElementCount > 0);

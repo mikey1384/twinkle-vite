@@ -70,7 +70,7 @@ export default function AppReportPicker({
           <p>{t.empty(Boolean(onPickApp))}</p>
         ) : (
           <>
-            <p>{t.pickNote(appTitle)}</p>
+            <p>{t.pickNote(appTitle || t.thisApp)}</p>
             <div className="tabs">
               {(['posts', 'people'] as const).map((name) => (
                 <Button
@@ -89,6 +89,7 @@ export default function AppReportPicker({
               ))}
             </div>
             {tab === 'posts' && !items.length && <p>{t.noPosts}</p>}
+            {tab === 'people' && !people.length && <p>{t.noPeople}</p>}
             <ul>
               {tab === 'posts'
                 ? items.slice(0, limit).map((item) => (

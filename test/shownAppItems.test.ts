@@ -73,8 +73,6 @@ test('app chat and Twinkle World chat, live messages and removals', () => {
   assert.deepEqual(list.list(ME).people.map((p) => p.userId), [42]);
   list.recordChatEvent({ type: 'message.deleted', messageId: 10 });
   assert.equal(list.list(ME).items.length, 2);
-  list.clear();
-  assert.equal(list.list(ME).items.length, 0);
 });
 
 test('odd answers never break the app’s own request, and the list stays small', () => {
