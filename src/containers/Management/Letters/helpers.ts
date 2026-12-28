@@ -53,7 +53,7 @@ const draftKey = (id: number) => `management-letter-draft:${id || 'new'}`;
 export function readDraft(id: number): LetterDraft | null {
   try {
     const draft = JSON.parse(localStorage.getItem(draftKey(id)) || 'null');
-    return typeof draft?.body === 'string' ? draft : null;
+    return ['title', 'note', 'subject', 'body'].every((part) => typeof draft?.[part] === 'string') ? draft : null;
   } catch {
     return null;
   }

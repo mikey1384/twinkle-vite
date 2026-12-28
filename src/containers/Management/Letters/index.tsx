@@ -23,6 +23,7 @@ export default function Letters() {
   // What he fills in is about one parent, so it is never saved anywhere.
   const [values, setValues] = useState<Record<string, string>>({});
   const [removed, setRemoved] = useState<Letter | null>(null);
+  const [undoing, setUndoing] = useState(false);
   const [undoError, setUndoError] = useState(false);
 
   useEffect(() => {
@@ -81,6 +82,7 @@ export default function Letters() {
             size="sm"
             variant="outline"
             color="neutral"
+            disabled={undoing}
             onClick={handleUndo}
           >
             Undo
@@ -147,13 +149,16 @@ export default function Letters() {
   }
 
   async function handleUndo() {
-    if (!removed) return;
+    if (!removed || undoing) return;
+    setUndoing(true);
     try {
       const { letter } = await setLetterDeleted(removed.id, false);
       replace(letter);
       setRemoved(null);
     } catch {
       setUndoError(true);
+    } finally {
+      setUndoing(false);
     }
   }
 }

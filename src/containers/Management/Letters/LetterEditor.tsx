@@ -86,7 +86,7 @@ export default function LetterEditor({
         </p>
       )}
       <div className="actions">
-        <Button variant="ghost" color="neutral" onClick={handleCancel}>
+        <Button variant="ghost" color="neutral" disabled={saving} onClick={handleCancel}>
           Cancel
         </Button>
         <Button
@@ -131,7 +131,7 @@ export default function LetterEditor({
       keepDraft(letterId, null);
     } catch (err: any) {
       setError(
-        err?.response?.data?.error ||
+        (!err?.isTransportError && err?.message) ||
           'It didn’t save. Your words are still here. Please try again.'
       );
       setSaving(false);

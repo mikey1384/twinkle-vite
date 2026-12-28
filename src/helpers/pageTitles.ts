@@ -61,6 +61,7 @@ const sectionTitles = new Map([
   ['showcase', 'Showcase'], ['domain', 'Domain'], ['domains', 'Domains'],
   ['parents', 'Parents'], ['parent', 'Parents'], ['billing', 'Billing'],
   ['lumine-pass', 'Twinkle Family Membership'], ['pass', 'Twinkle Family Membership'],
+  ['made', 'Made with Lumine'],
   ['term-pass', 'Hagwon Branch'], ['wand', 'Open Wand'],
   ['signup', 'Guardian Consent'],
   // a parent approving an app's secret keys (link from the parent email)

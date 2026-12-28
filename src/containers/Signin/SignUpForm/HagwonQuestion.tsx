@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { css } from '@emotion/css';
 import Button from '~/components/Button';
 import Loading from '~/components/Loading';
+import { branchName } from '~/containers/ParentDashboard/hagwonCopy';
 import { useAppContext } from '~/contexts';
 import ChoiceRow from '../ChoiceRow';
 import focusOnMount from '../focusOnMount';
@@ -16,7 +17,9 @@ export default function HagwonQuestion({
   forChild,
   korean,
   saidYes,
+  branch,
   onYes,
+  onBranch,
   onAnswer
 }: {
   // already said they are a Twinkle student: only the branch is asked
@@ -25,7 +28,11 @@ export default function HagwonQuestion({
   forChild?: boolean;
   korean?: boolean;
   saidYes: boolean;
+  // picked, and their Korean name comes next. A parent gives the name with the
+  // child's own account.
+  branch: string;
   onYes: () => void;
+  onBranch: (branchKey: string) => void;
   // null: they don't go to one; undefined: not answered
   onAnswer: (branchKey: string | null | undefined, studentName?: string) => void;
 }) {
@@ -36,8 +43,6 @@ export default function HagwonQuestion({
     { branchKey: string; name: string }[] | null
   >(null);
   const [failed, setFailed] = useState(false);
-  // a parent is asked for the name with the child's own account
-  const [branch, setBranch] = useState('');
   const [name, setName] = useState('');
   const text = korean ? KOREAN : forChild ? PARENT : STUDENT;
 
@@ -96,7 +101,7 @@ export default function HagwonQuestion({
         <Button type="submit" size="lg" stretch disabled={name.trim().length < 2}>
           Continue
         </Button>
-        <Button variant="ghost" color="theme" onClick={() => setBranch('')}>
+        <Button variant="ghost" color="theme" onClick={() => onBranch('')}>
           Pick another branch
         </Button>
       </form>
@@ -133,9 +138,9 @@ export default function HagwonQuestion({
               tone="raised"
               size="lg"
               stretch
-              onClick={() => (forChild ? onAnswer(b.branchKey) : setBranch(b.branchKey))}
+              onClick={() => (forChild ? onAnswer(b.branchKey) : onBranch(b.branchKey))}
             >
-              {b.name}
+              {branchName(b.name, korean ? 'ko' : 'en')}
             </Button>
           ))}
         </div>
@@ -176,7 +181,7 @@ const KOREAN = {
   yes: '네, 다닙니다',
   no: '아니요',
   which: '어느 지점인가요?',
-  failed: '지점 목록을 불러오지 못했습니다. 나중에 보호자 페이지에서 알려 주셔도 됩니다.',
+  failed: '지점 목록을 불러오지 못했습니다. 나중에 학부모 페이지에서 알려 주셔도 됩니다.',
   next: '계속하기',
   none: '트윈클 학원에 다니지 않습니다'
 };

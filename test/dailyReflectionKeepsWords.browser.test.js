@@ -154,6 +154,10 @@ test('Daily Reflection keeps what a member wrote', { timeout: 60000 }, async (t)
   await page.getByText('Copied').waitFor();
   assert.equal(await page.evaluate(() => navigator.clipboard.readText()), answer);
   await shot('expired');
+  await page.evaluate((d) => { window.page = d; }, { ...classic, questionId: 8 });
+  await page.getByRole('button', { name: "Open today's question" }).click();
+  await start.click();
+  assert.equal(await words.inputValue(), '', 'today starts empty');
 
   // grading that outlasts the checks keeps the same submission to check again
   await page.clock.install();
@@ -166,9 +170,38 @@ test('Daily Reflection keeps what a member wrote', { timeout: 60000 }, async (t)
   await page.getByText(answer, { exact: true }).waitFor();
   await shot('still-reading');
   await page.evaluate(() => { window.recover = () => ({ status: 'completed', submitResult: { isThoughtful: true, grade: 'Pass', responseId: 9 } }); });
+  // the day may change meanwhile: it asks about the answer that was sent
+  await page.evaluate((d) => { window.page = d; }, { ...classic, questionId: 8 });
   await page.getByRole('button', { name: 'Check again' }).click();
   await page.clock.runFor(1500);
   await page.getByText('RESULT').waitFor();
+
+  // refused: the words are still on the page when they try again
+  await open(classic, { mode: 'classic' });
+  await start.click();
+  await words.pressSequentially(answer);
+  await page.evaluate(() => { window.submit = () => { throw Object.assign(new Error('Too many tries.'), { status: 429 }); }; });
+  await page.clock.runFor(11000);
+  await page.getByText('Too many tries.').waitFor();
+  await page.getByRole('button', { name: 'Try again' }).click();
+  await page.getByText('Your words are still here.').waitFor();
+
+  // closed for today, then a new day: shown to take along, then today's page
+  await open({ ...classic, blockedUntilTomorrow: true }, { mode: 'classic' });
+  await page.getByText('so your answer was not sent', { exact: false }).waitFor();
+  await page.getByText(answer, { exact: true }).waitFor();
+  assert.equal(await page.getByRole('button', { name: /Try again|Open today/ }).count(), 0);
+  await open({ ...classic, questionId: 8 }, { mode: 'classic' });
+  await page.getByText('These are your words from an earlier page.', { exact: false }).waitFor();
+  await page.getByText(answer, { exact: true }).waitFor();
+  await page.getByRole('button', { name: "Open today's question" }).click();
+  await start.waitFor();
+  await open({ ...classic, questionId: 8 }, { mode: 'classic' });
+  await start.waitFor();
+
+  // closed before today's Training question was written
+  await open({ needsAxis: true, blockedUntilTomorrow: true }, { mode: 'training', trainingAxis: 'thinker' });
+  await page.getByText('This page opens again tomorrow').waitFor();
 
   // flagged earlier today: said before writing, and there is nothing to start
   await open({ ...classic, blockedUntilTomorrow: true }, { mode: 'classic' });

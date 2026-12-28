@@ -7,11 +7,14 @@ import { useAppContext } from '~/contexts';
 export default function ParentInviteCard({
   kind,
   className,
-  onDone
+  onDone,
+  onLooked
 }: {
   kind: 'ask' | 'answer';
   className: string;
   onDone: () => void;
+  // back from the window: perhaps a parent is connected now
+  onLooked: () => void;
 }) {
   const hide = useAppContext((v) => v.requestHelpers.hideParentInvite);
   const [open, setOpen] = useState(false);
@@ -46,7 +49,8 @@ export default function ParentInviteCard({
           onHide={() => {
             setOpen(false);
             // answered, or looked at: it comes back if they are still waiting
-            if (!asks) onDone();
+            if (asks) onLooked();
+            else onDone();
           }}
         />
       ) : null}

@@ -39,6 +39,8 @@ export default function MyApp() {
   const end = useRef<HTMLDivElement>(null);
   // the newest answer wins
   const turn = useRef(0);
+  // what they just pressed is not overtaken by a look at how it is going
+  const asking = useRef(false);
 
   const show = useCallback((next: LearnerAppState) => {
     setState(next);
@@ -55,6 +57,7 @@ export default function MyApp() {
   // the app on screen; null for the newest
   const current = useRef<number | undefined>(undefined);
   const load = useCallback(async () => {
+    if (asking.current) return;
     const mine = ++turn.current;
     const next = await requests.loadLearnerApp(current.current);
     if (mine === turn.current) show(next);
@@ -134,6 +137,7 @@ export default function MyApp() {
             disabled={Boolean(busy)}
             onClick={() => {
               setFailed('');
+              setTitle('');
               setAdding(true);
             }}
           >
@@ -224,7 +228,8 @@ export default function MyApp() {
                 Mikey gets the app exactly as it is now. We check it first. It
                 doesn’t become public{state?.pays && ' unless you ask and he says yes'}.
               </p>
-              {state?.pays && (
+              {/* he has this version already: this can only be about the link */}
+              {state?.pays && !app?.shown && (
                 <label className="ask-link">
                   <input
                     type="checkbox"
@@ -352,6 +357,7 @@ export default function MyApp() {
   }
 
   async function handle(what: 'ask' | 'stop' | 'show' | 'pick', work: () => Promise<any>) {
+    asking.current = true;
     setBusy(what);
     setFailed('');
     const mine = ++turn.current;
@@ -363,6 +369,7 @@ export default function MyApp() {
       setFailed(messageOf(error));
       return false;
     } finally {
+      asking.current = false;
       setBusy(null);
     }
   }
@@ -373,7 +380,7 @@ export default function MyApp() {
     // what they wrote stays in the box if it didn't go through
     if (await handle('ask', () => 
         requests.askLearnerLumine(
-          adding ? { message, title, another: true } : { message, title, app: app?.id }
+          adding ? { message, title, another: true } : app ? { message, app: app.id } : { message, title }
         )
       )
     ) {

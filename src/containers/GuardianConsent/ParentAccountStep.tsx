@@ -1,9 +1,10 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { saveParentLang } from '~/containers/ParentDashboard/parentLang';
 import { useAppContext } from '~/contexts';
 import { setAnalyticsUser, trackEvent } from '~/helpers/analytics';
-import { getDirectGuardianConsent, openSignupAs } from '~/helpers/signupPasses';
+import { isGuardianConsentHere, openSignupAs } from '~/helpers/signupPasses';
+import { useMyState } from '~/helpers/hooks';
 import { validateUsername } from '~/helpers/stringHelpers';
 import { PARENT_STEP_TEXT } from './parentStepText';
 
@@ -29,22 +30,29 @@ export default function ParentAccountStep({
   );
   const onSignup = useAppContext((v) => v.user.actions.onSignup);
   const onSetUserState = useAppContext((v) => v.user.actions.onSetUserState);
+  const auth = useAppContext((v) => v.requestHelpers.auth);
+  const recordLogout = useAppContext((v) => v.requestHelpers.recordLogout);
+  const onLogout = useAppContext((v) => v.user.actions.onLogout);
+  const { userId, username: signedInAs } = useMyState();
   const onOpenSigninModal = useAppContext(
     (v) => v.user.actions.onOpenSigninModal
   );
   const [offer, setOffer] = useState<{
     email: string;
     username: string | null;
+    consentId: number;
   } | null>();
   const [open, setOpen] = useState(false);
   const [later, setLater] = useState(false);
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
+  // set at once, so a double press can't ask twice
+  const asking = useRef(false);
   const [error, setError] = useState('');
   const t = PARENT_STEP_TEXT[lang];
   // the child is signing up in this very browser: one person at a time
-  const childIsHere = !childFinished && Boolean(getDirectGuardianConsent());
+  const childIsHere = !childFinished && Boolean(offer && isGuardianConsentHere(offer.consentId));
 
   useEffect(() => {
     let current = true;
@@ -162,17 +170,24 @@ export default function ParentAccountStep({
   function handleLogIn() {
     saveParentLang(lang);
     navigate('/parent');
+    if (userId && signedInAs === offer?.username) return;
+    // someone else is signed in here, perhaps the child
+    if (userId) {
+      void recordLogout(auth());
+      onLogout();
+    }
     openSignupAs('parentLogin');
     onOpenSigninModal();
   }
 
   async function handleSubmit(event: React.FormEvent) {
     event.preventDefault();
-    if (busy) return;
+    if (asking.current) return;
     if (!validateUsername(username.trim()).isValid) {
       setError('bad_username');
       return;
     }
+    asking.current = true;
     setBusy(true);
     setError('');
     try {
@@ -195,6 +210,7 @@ export default function ParentAccountStep({
           .then((data: any) => setOffer(data?.offer || null))
           .catch(() => setError('failed'));
       } else setError(err?.code || 'failed');
+      asking.current = false;
       setBusy(false);
     }
   }

@@ -32,6 +32,13 @@ export const DAILY_QUESTION_POLISH_UNAVAILABLE_NOTICE =
 export const DAILY_QUESTION_EXPIRED_CODE = 'daily_question_expired';
 export const DAILY_QUESTION_EXPIRED_MESSAGE =
   'A new day started while you were writing, so this answer could not be sent. Your words are still here. Copy them if you want to keep them.';
+// saved on this device for a page that is over; perhaps it was sent, perhaps not
+export const DAILY_QUESTION_EARLIER_WORDS_MESSAGE =
+  'These are your words from an earlier page. Copy them if you want to keep them.';
+export const DAILY_QUESTION_BLOCKED_CODE =
+  'daily_question_blocked_until_tomorrow';
+export const DAILY_QUESTION_BLOCKED_MESSAGE =
+  'This page opens again tomorrow, so your answer was not sent. Your words are still here. Copy them if you want to keep them. Your Free Page is still open.';
 export const FREE_PAGE_EXPIRED_MESSAGE =
   "A new day started while you were writing. Your words will move to today's page.";
 export const DAILY_QUESTION_STILL_READING_MESSAGE =

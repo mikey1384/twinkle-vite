@@ -123,7 +123,7 @@ function BranchPanel({
   // nothing is ticked at the start: a yes opens a teen's whole account
   const [picked, setPicked] = useState<number[]>([]);
   const [notOurs, setNotOurs] = useState(0);
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState<'' | 'yes' | 'no'>('');
   const asking = useRef(false);
   const [failed, setFailed] = useState(false);
   const { students } = branch;
@@ -142,7 +142,7 @@ function BranchPanel({
         </span>
         <Button
           variant="ghost"
-          disabled={busy}
+          disabled={Boolean(busy)}
           onClick={() =>
             setPicked(all ? [] : students.map(({ userId }) => userId))
           }
@@ -152,8 +152,8 @@ function BranchPanel({
         <Button
           color="green"
           variant="solid"
-          disabled={busy || !chosen.length}
-          loading={busy && !notOurs}
+          disabled={Boolean(busy) || !chosen.length}
+          loading={busy === 'yes'}
           onClick={() => handleAnswer(chosen, true)}
         >
           {chosen.length
@@ -168,7 +168,7 @@ function BranchPanel({
               <input
                 type="checkbox"
                 checked={chosen.includes(student.userId)}
-                disabled={busy}
+                disabled={Boolean(busy)}
                 onChange={() =>
                   setPicked((ids) =>
                     ids.includes(student.userId)
@@ -194,7 +194,7 @@ function BranchPanel({
               <span className="sure">
                 <Button
                   variant="ghost"
-                  disabled={busy}
+                  disabled={Boolean(busy)}
                   onClick={() => setNotOurs(0)}
                 >
                   Cancel
@@ -202,8 +202,8 @@ function BranchPanel({
                 <Button
                   color="rose"
                   variant="solid"
-                  loading={busy}
-                  disabled={busy}
+                  loading={busy === 'no'}
+                  disabled={Boolean(busy)}
                   onClick={() => handleAnswer([student.userId], false)}
                 >
                   {student.enrolledAt ? 'Take it back' : 'Not our student'}
@@ -213,7 +213,7 @@ function BranchPanel({
               <Button
                 variant="ghost"
                 color="darkerGray"
-                disabled={busy}
+                disabled={Boolean(busy)}
                 onClick={() => setNotOurs(student.userId)}
               >
                 {student.enrolledAt ? 'Actually, no' : 'Not ours'}
@@ -228,7 +228,7 @@ function BranchPanel({
   async function handleAnswer(userIds: number[], yes: boolean) {
     if (asking.current || !userIds.length) return;
     asking.current = true;
-    setBusy(true);
+    setBusy(yes ? 'yes' : 'no');
     setFailed(false);
     try {
       const data: Answered = await answerHagwonStudents({
@@ -250,14 +250,15 @@ function BranchPanel({
           ? `${data.failed.length} didn’t save. Please try again.`
           : ''
       ];
-      setPicked([]);
+      // the others they ticked stay ticked, and so do those to try again
+      setPicked((ids) => ids.filter((id) => !userIds.includes(id) || data.failed.includes(id)));
       onAnswered(data.branches, parts.filter(Boolean).join(' '));
     } catch {
       setFailed(true);
     } finally {
       asking.current = false;
       setNotOurs(0);
-      setBusy(false);
+      setBusy('');
     }
   }
 }

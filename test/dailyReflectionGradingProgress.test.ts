@@ -338,9 +338,9 @@ test('DailyQuestionPanel centralizes grading progress mutations behind monotonic
     panelSource,
     /gradingCompleteRef\.current = true;\s*setGradingProgressFloor\(100\);\s*setGradingMessage\('All set!'\);/
   );
-  // All 4 recovery sites use setGradingProgressFloor(95).
+  // All 5 recovery sites use setGradingProgressFloor(95).
   const floor95Matches = panelSource.match(/setGradingProgressFloor\(95\)/g) ?? [];
-  assert.equal(floor95Matches.length, 4);
+  assert.equal(floor95Matches.length, 5);
   // No raw setGradingProgress(...) calls bypass the monotonic helpers.
   assert.doesNotMatch(panelSource, /\bsetGradingProgress\(/);
 });

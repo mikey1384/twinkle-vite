@@ -87,13 +87,13 @@ export default function ShownAppDetails({
         >
           {closed ? 'Let them build again' : 'Stop them from building'}
         </GameCTAButton>
-        {(app.linkAsked || link) && (
+        {!closed && (app.linkAsked || link) && (
           <GameCTAButton
             variant={link ? 'neutral' : 'success'}
             size="md"
             loading={saving}
             // the check comes first
-            disabled={saving || closed || (!link && !report)}
+            disabled={saving || (!link && !report)}
             onClick={() => save({ link: !link })}
           >
             {link ? 'Take the public link away' : 'Give it a public link'}
@@ -138,7 +138,9 @@ export default function ShownAppDetails({
           </div>
         </>
       ) : null}
-      {link ? (
+      {link && closed ? (
+        <p>Their public link doesn’t open while building is closed.</p>
+      ) : link ? (
         <p>
           Anyone with{' '}
           <a

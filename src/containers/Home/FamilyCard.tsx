@@ -42,6 +42,7 @@ function PrivateInbox() {
         kind={inbox.invite}
         className={cx(panel, invitePanel)}
         onDone={() => setInbox({ ...inbox, invite: null })}
+        onLooked={() => void load().then(setInbox).catch(() => {})}
       />
     );
   }

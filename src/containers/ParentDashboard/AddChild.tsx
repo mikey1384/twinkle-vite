@@ -40,6 +40,17 @@ export function MadeNotice({ t, made }: { t: ParentCopy; made: MadeChild }) {
   );
 }
 
+// a parent's link from their child didn't work
+export function inviteErrorText(t: ParentCopy, code: string) {
+  const known: Record<string, string> = {
+    too_many_children: t.addTooManyChildren,
+    has_both_parents: t.inviteFull,
+    wrong_code: t.inviteLinkOld,
+    too_many_tries: t.addTooMany
+  };
+  return known[code] || t.addFailed;
+}
+
 export default function AddChild({
   t,
   lang,
@@ -167,13 +178,7 @@ export default function AddChild({
         )}
         {inviteError ? (
           <p className="pd-status-err" role="alert">
-            {inviteError === 'too_many_children'
-              ? t.addTooManyChildren
-              : inviteError === 'has_both_parents'
-                ? t.inviteFull
-                : inviteError === 'wrong_code'
-                  ? t.inviteLinkOld
-                  : t.addFailed}
+            {inviteErrorText(t, inviteError)}
           </p>
         ) : null}
       </div>
@@ -453,7 +458,8 @@ export default function AddChild({
         wrong_name: t.nameWrong,
         said_no: t.nameSaidNo,
         too_many_tries: t.addTooMany,
-        too_many_children: t.addTooManyChildren
+        too_many_children: t.addTooManyChildren,
+        has_both_parents: t.inviteFull
       };
       setNameError(known[err?.code] || t.addFailed);
     } finally {

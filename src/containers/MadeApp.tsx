@@ -21,7 +21,10 @@ export default function MadeApp() {
     setApp(null);
     setFailed('');
     loadMadeApp(key)
-      .then((made: any) => !gone && setApp(made))
+      .then((made: any) => {
+        if (!made?.playUrl) throw new Error('nothing to play');
+        if (!gone) setApp(made);
+      })
       .catch(
         (error: any) =>
           !gone &&

@@ -3775,11 +3775,13 @@ export default function userRequestHelpers({
       username: string;
       password: string;
     }) {
-      return parentLinkRequest(
+      const data = await parentLinkRequest(
         'post',
         '/user/signup/guardian-consent/parent/account',
         account
       );
+      persistReturnedSessionToken(data.token);
+      return data;
     },
     // Mikey's Apprentice application (/apprentice; twinkle-api
     // controllers/user/routes/apprentice.ts). The server's answer is the
@@ -4308,7 +4310,7 @@ export default function userRequestHelpers({
     // an app Mikey gave a public link, for anyone who has it
     async loadMadeApp(key: string) {
       return answerOf(
-        request.get(`${URL}/learner/made/${encodeURIComponent(key)}`, auth())
+        request.get(`${URL}/learner/made/${encodeURIComponent(key)}`)
       );
     },
     async markLearnerNotesSeen() {

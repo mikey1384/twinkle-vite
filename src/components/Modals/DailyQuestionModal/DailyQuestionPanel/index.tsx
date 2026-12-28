@@ -19,7 +19,10 @@ import { useAgentScreenState } from '~/helpers/websiteAgentScreenState';
 import {
   DAILY_QUESTION_DRAFT_KEPT_NOTICE,
   DAILY_QUESTION_DRAFT_RESTORED_NOTICE,
+  DAILY_QUESTION_BLOCKED_CODE,
+  DAILY_QUESTION_BLOCKED_MESSAGE,
   DAILY_QUESTION_DRAFT_SAVED_NOTICE,
+  DAILY_QUESTION_EARLIER_WORDS_MESSAGE,
   DAILY_QUESTION_EXPIRED_CODE,
   DAILY_QUESTION_EXPIRED_MESSAGE,
   DAILY_QUESTION_GRADING_UNAVAILABLE_CODE,
@@ -367,8 +370,15 @@ export default function DailyQuestionPanel({
   const [unsent, setUnsent] = useState<{
     words: string;
     actionLabel?: string;
+    // sent and still being read: ask about that same submission again
+    sent?: { questionId: number; clientRequestId: string };
+    // for a page that is over: they go once the member moves on
+    over?: boolean;
+    // nothing more can be sent here today
+    closed?: boolean;
   } | null>(null);
   const [blockedUntilTomorrow, setBlockedUntilTomorrow] = useState(false);
+  const blockedRef = useRef(false);
   const [streakCountedToday, setStreakCountedToday] = useState(false);
   const [simplifyFailed, setSimplifyFailed] = useState(false);
   const responseTooLong = isResponseOverMaxLength(response);
@@ -703,6 +713,13 @@ export default function DailyQuestionPanel({
       : createEmptyTypingMetadata();
     setGradingResult(null);
     setError(null);
+    // no page to go back to: their words, to take along
+    if (blockedRef.current && responseText.trim()) {
+      setUnsent({ words: responseText.trim(), closed: true });
+      setError(DAILY_QUESTION_BLOCKED_MESSAGE);
+      isSubmittingRef.current = false;
+      return;
+    }
     setRecoveryNotice(notice);
     setRestoredDraftNeedsFreshTyping(
       !isKeywordDayRef.current &&
@@ -910,7 +927,11 @@ export default function DailyQuestionPanel({
       // back) picks the same submission up.
       clearRecoveryPoll();
       isSubmittingRef.current = false;
-      setUnsent({ words: responseText, actionLabel: 'Check again' });
+      setUnsent({
+        words: responseText,
+        actionLabel: 'Check again',
+        sent: { questionId, clientRequestId }
+      });
       setError(DAILY_QUESTION_STILL_READING_MESSAGE);
     } catch (err: any) {
       if (!isMountedRef.current) return;
@@ -1088,13 +1109,19 @@ export default function DailyQuestionPanel({
           pickAppliedRef.current = true;
           pageKindRef.current = data.freeKind || undefined;
         }
+        blockedRef.current = !!data.blockedUntilTomorrow;
+        // closed before today's question was written: nothing saved is touched
+        if (!(Number(data.questionId) > 0) && !data.blockedUntilTomorrow) {
+          setError('Failed to load daily question. Please try again.');
+          return;
+        }
         autoRecoveredReadyRef.current = false;
         setShowSlowLoadAction(false);
         loadingProgressRef.current = 100;
         setLoadingProgress(100);
-        setQuestionId(data.questionId);
-        setQuestion(data.question);
-        setOriginalQuestion(data.question);
+        setQuestionId(data.questionId || null);
+        setQuestion(data.question || '');
+        setOriginalQuestion(data.question || '');
         setTopic(data.topic || '');
         setCurrentStreak(data.currentStreak || 0);
         setTodayVibe(data.todayVibe || null);
@@ -1177,8 +1204,19 @@ export default function DailyQuestionPanel({
         }
         if (
           pendingSubmission &&
+          data.questionId &&
           pendingSubmission.questionId !== data.questionId
         ) {
+          if (pendingSubmission.response.trim()) {
+            setUnsent({
+              words: pendingSubmission.response.trim(),
+              actionLabel:
+                mode === 'free' ? "Open today's page" : "Open today's question",
+              over: true
+            });
+            setError(DAILY_QUESTION_EARLIER_WORDS_MESSAGE);
+            return;
+          }
           clearPendingDailyQuestionSubmission(userId, mode);
         }
 
@@ -1225,10 +1263,7 @@ export default function DailyQuestionPanel({
           if (pendingSubmission.recoveryState === 'draft') {
             returnToDraftStartScreenRef.current({
               responseText: pendingSubmission.response || '',
-              notice:
-                mode === 'free'
-                  ? DAILY_QUESTION_DRAFT_KEPT_NOTICE
-                  : DAILY_QUESTION_DRAFT_SAVED_NOTICE,
+              notice: DAILY_QUESTION_DRAFT_KEPT_NOTICE,
               typingMetadata: pendingSubmission.typingMetadata
             });
           } else {
@@ -1253,7 +1288,7 @@ export default function DailyQuestionPanel({
             });
           }
         } else {
-          if (!keptForLater) clearPendingSubmissionRef.current();
+          if (!keptForLater && data.questionId) clearPendingSubmissionRef.current();
           committedResponseRef.current = '';
           setResponse('');
           setGradingResult(null);
@@ -1934,6 +1969,14 @@ export default function DailyQuestionPanel({
       );
       applyCompletedSubmitResult({ result, fallbackOriginalResponse: prompt });
     } catch (err: any) {
+      if (err?.code === DAILY_QUESTION_EXPIRED_CODE) {
+        showExpired({
+          questionId,
+          clientRequestId: createDailyQuestionClientRequestId(),
+          words: prompt
+        });
+        return;
+      }
       setPictureSubmitError(
         err?.message || "Couldn't save your picture. Please try again."
       );
@@ -1941,6 +1984,53 @@ export default function DailyQuestionPanel({
     } finally {
       setPictureSubmitting(false);
     }
+  }
+
+  // A new day: a Free Page's words move to today's page, a graded page's are
+  // shown to take along.
+  function showExpired({
+    questionId,
+    clientRequestId,
+    words
+  }: {
+    questionId: number;
+    clientRequestId: string;
+    words: string;
+  }) {
+    const isFree = mode === 'free';
+    if (words.trim()) {
+      persistDraftRecovery({
+        questionId,
+        clientRequestId,
+        responseText: words.trim(),
+        typingMetadata: typingMetadataRef.current
+      });
+    }
+    setUnsent({
+      words: words.trim(),
+      actionLabel: isFree ? "Open today's page" : "Open today's question",
+      over: !isFree
+    });
+    setError(isFree ? FREE_PAGE_EXPIRED_MESSAGE : DAILY_QUESTION_EXPIRED_MESSAGE);
+    isSubmittingRef.current = false;
+  }
+
+  function handleUnsentAction() {
+    if (unsent?.sent) {
+      const { sent, words } = unsent;
+      setError(null);
+      setUnsent(null);
+      gradingCompleteRef.current = false;
+      isSubmittingRef.current = true;
+      screenRef.current = 'grading';
+      setScreen('grading');
+      setGradingMessage('Restoring your result...');
+      setGradingProgressFloor(95);
+      void recoverPendingSubmission({ ...sent, responseText: words });
+      return;
+    }
+    if (unsent?.over) clearPendingSubmission();
+    handleRetryLoad();
   }
 
   const handleSubmit = useCallback(async () => {
@@ -1992,6 +2082,17 @@ export default function DailyQuestionPanel({
       );
     }
 
+    // not taken: the words wait on this page to be sent again
+    const keepWords = () => {
+      clearPendingSubmission();
+      if (!response.trim()) return;
+      persistDraftRecovery({
+        questionId,
+        clientRequestId,
+        responseText: trimmedResponse,
+        typingMetadata: typingMetadataRef.current
+      });
+    };
     const typingCadenceSummary = getTypingCadenceSummary(timestamps);
 
     resetGradingProgress();
@@ -2016,9 +2117,9 @@ export default function DailyQuestionPanel({
 
       if (result.error) {
         stopGradingAnimation();
+        keepWords();
         setUnsent({ words: response.trim() });
         setError(result.error);
-        clearPendingSubmission();
         isSubmittingRef.current = false;
         return;
       }
@@ -2049,36 +2150,18 @@ export default function DailyQuestionPanel({
       }
       if (err?.status && err.status < 500 && err.status !== 409) {
         stopGradingAnimation();
-        clearPendingSubmission();
-        const expired = err?.code === DAILY_QUESTION_EXPIRED_CODE;
-        // switched in another tab, or a new day: the words wait on the page
-        // as it is now
-        if (
-          response.trim() &&
-          (err?.code === 'free_page_switched' || (expired && mode === 'free'))
-        ) {
-          saveDraftOnlyPendingSubmission({
-            questionId,
-            clientRequestId,
-            responseText: trimmedResponse
-          });
+        if (err?.code === DAILY_QUESTION_EXPIRED_CODE) {
+          clearPendingSubmission();
+          showExpired({ questionId, clientRequestId, words: response });
+          return;
         }
-        setUnsent({
-          words: response.trim(),
-          ...(expired
-            ? {
-                actionLabel:
-                  mode === 'free'
-                    ? "Open today's page"
-                    : "Open today's question"
-              }
-            : {})
-        });
+        keepWords();
+        const closed = err?.code === DAILY_QUESTION_BLOCKED_CODE;
+        if (closed) blockedRef.current = true;
+        setUnsent({ words: response.trim(), closed });
         setError(
-          expired
-            ? mode === 'free'
-              ? FREE_PAGE_EXPIRED_MESSAGE
-              : DAILY_QUESTION_EXPIRED_MESSAGE
+          closed
+            ? DAILY_QUESTION_BLOCKED_MESSAGE
             : err?.message || 'Failed to submit. Please try again.'
         );
         isSubmittingRef.current = false;
@@ -2159,7 +2242,7 @@ export default function DailyQuestionPanel({
         message={error}
         words={unsent?.words || ''}
         actionLabel={unsent?.actionLabel || 'Try again'}
-        onAction={handleRetryLoad}
+        onAction={unsent?.closed ? undefined : handleUnsentAction}
         onClose={onClose}
       />
     );

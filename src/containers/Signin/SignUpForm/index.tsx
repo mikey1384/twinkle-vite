@@ -172,6 +172,7 @@ export default function SignUpForm({
   const [hagwonBranch, setHagwonBranch] = useState<string | null>();
   const [hagwonName, setHagwonName] = useState<string>();
   const [hagwonAnswered, setHagwonAnswered] = useState(false);
+  const [hagwonPick, setHagwonPick] = useState('');
   const [hagwonYes, setHagwonYes] = useState(false);
   // under 14: a parent or guardian approves; a Twinkle student answers the
   // students' question first
@@ -269,9 +270,11 @@ export default function SignUpForm({
   const userType = needsHagwon ? '' : readyType;
   // the way back from the steps that share this window's footer
   const stepBack = needsHagwon
-    ? hagwonYes
-      ? () => setHagwonYes(false)
-      : leaveLastStep
+    ? hagwonPick
+      ? () => setHagwonPick('')
+      : hagwonYes
+        ? () => setHagwonYes(false)
+        : leaveLastStep
     : isTeacher || (!isParent && birthAnswered && youngPath)
       ? handleLeaveQuestion
       : isParent && introStep === 'read'
@@ -288,6 +291,11 @@ export default function SignUpForm({
               : invite && inviteAccepted
                 ? () => setInviteAccepted(false)
                 : null;
+
+  // the child said their birthday for a parent who then didn't go on
+  useEffect(() => {
+    if (!isParent) keepChildToMake(null);
+  }, [isParent]);
 
   useEffect(() => {
     onSetTitle(korean ? '계정 만들기' : 'Create your account');
@@ -380,6 +388,8 @@ export default function SignUpForm({
               korean={korean}
               isStudent={!isParent && isYoung && youngPath === 'student'}
               saidYes={hagwonYes}
+              branch={hagwonPick}
+              onBranch={setHagwonPick}
               onYes={() => setHagwonYes(true)}
               onAnswer={(branch, name) => {
                 setHagwonBranch(branch);
@@ -543,6 +553,7 @@ export default function SignUpForm({
   function clearHagwon() {
     setHagwonAnswered(false);
     setHagwonYes(false);
+    setHagwonPick('');
     setHagwonBranch(undefined);
     setHagwonName(undefined);
   }

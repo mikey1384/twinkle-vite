@@ -170,7 +170,7 @@ export default function Plan({ onPaid }: { onPaid: () => void }) {
 
   function handleSubmit(event: React.FormEvent) {
     event.preventDefault();
-    if (!busy) void go(() => requests.startLearnerPlan({ email, agreed }));
+    if (!busy && agreed && email.trim()) void go(() => requests.startLearnerPlan({ email, agreed }));
   }
 
   // to a page of Stripe's; the button stays busy while it opens
@@ -178,7 +178,9 @@ export default function Plan({ onPaid }: { onPaid: () => void }) {
     setBusy(true);
     setFailed('');
     try {
-      window.location.assign((await ask()).url);
+      const { url } = await ask();
+      if (!url) throw new Error('That didn’t open. Please try again.');
+      window.location.assign(url);
     } catch (error) {
       setFailed(messageOf(error));
       setBusy(false);

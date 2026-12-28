@@ -14,6 +14,7 @@ import AdminChildSwitcher, { type AdminCandidate } from './AdminChildSwitcher';
 import AddChild, {
   MadeNotice,
   type MadeChild,
+  inviteErrorText,
   type ParentLink
 } from './AddChild';
 import type { KeptForChild } from './ChildTools';
@@ -755,10 +756,9 @@ export default function ParentDashboard({
   }, [returnedFromCard, checkedChildId, linksLoaded, viewSettled]);
   // a child under 14 handed their parent the sign-up: their account comes next
   useEffect(() => {
-    if (isParentAccount && linksLoaded && !links.length && readChildToMake()) {
+    if (isParentAccount && linksLoaded && readChildToMake()) {
       setMakingChild(true);
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isParentAccount, linksLoaded]);
   // the code leaves the address bar, and a link opened later counts too
   useEffect(() => {
@@ -777,10 +777,10 @@ export default function ParentDashboard({
         if (mountedRef.current) setLinks(res.links);
       })
       .catch((err: any) => {
+        if (mountedRef.current) setInviteError(err?.code || 'failed');
         // no answer: the link still works, so the next visit tries again
         if (!err?.code || err.code === 'too_many_tries') return;
         done();
-        if (mountedRef.current) setInviteError(err.code);
       })
       .finally(() => {
         usingInvite.current = false;
@@ -1120,7 +1120,8 @@ export default function ParentDashboard({
       key={gate.userId}
       grown={grown}
       finishing={finishing}
-      inviteError={inviteError}
+      // on a full page it stands at the top
+      inviteError={dashboard ? '' : inviteError}
       making={makingChild}
       returned={returnedFromCard}
       ready={settledOnce.current}
@@ -1211,10 +1212,10 @@ export default function ParentDashboard({
 
     return (
       <main className="pd-main">
-        {error ? (
+        {error || inviteError ? (
           <div className="pd-shell">
             <div className="pd-status-err" role="alert">
-              {error}
+              {error || inviteErrorText(t, inviteError)}
             </div>
           </div>
         ) : null}

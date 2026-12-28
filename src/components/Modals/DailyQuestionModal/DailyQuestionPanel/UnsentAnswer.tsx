@@ -21,7 +21,8 @@ export default function UnsentAnswer({
   message: string;
   words: string;
   actionLabel: string;
-  onAction: () => void;
+  // none when there is nothing to do but take the words along
+  onAction?: () => void;
   onClose: () => void;
 }) {
   const [copied, setCopied] = useState<'yes' | 'failed' | null>(null);
@@ -66,13 +67,15 @@ export default function UnsentAnswer({
         </div>
       )}
       <div className={buttonsCls}>
-        <button
-          type="button"
-          className={paperPrimaryButtonCls}
-          onClick={onAction}
-        >
-          <span>{actionLabel}</span>
-        </button>
+        {onAction && (
+          <button
+            type="button"
+            className={paperPrimaryButtonCls}
+            onClick={onAction}
+          >
+            <span>{actionLabel}</span>
+          </button>
+        )}
         <button
           type="button"
           className={paperSecondaryButtonCls}

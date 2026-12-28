@@ -72,8 +72,8 @@ export default function ChildActivity({ lang, dashboard }: { lang: ParentLang; d
   // the first unfinished mission is the one to do now
   const now = missions?.find(({ done, total }) => done < total);
   const started = missions?.some(({ done }) => done > 0);
-  // while there is one, it is the suggestion
-  if (now && started) done.add('missions');
+  // shown above already, finished or not
+  if (started) done.add('missions');
   const starts = STARTS.filter((kind) => !done.has(kind)).slice(0, activity.length ? 1 : 3);
 
   return (

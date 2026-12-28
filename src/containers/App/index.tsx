@@ -562,9 +562,12 @@ export default function App() {
     '/magazine/:issue/:story',
     '/magazine/:issue/ko/:story'
   ].some((path) => routeMatches(path, location.pathname));
+  // an app with a link of its own fills the page, for members too
+  const onMadeAppPath = routeMatches('/made/:key', location.pathname);
   const sessionRecoveryRouteAllowed = Boolean(
     sessionInterruption &&
     (onMagazinePath ||
+      onMadeAppPath ||
       location.pathname === '/reset' ||
       location.pathname.startsWith('/reset/') ||
       location.pathname === '/verify' ||
@@ -1006,6 +1009,7 @@ export default function App() {
     usingFullBuildAppRuntime && isPhoneLandscape;
   const suppressShowcaseChrome =
     onMagazinePath ||
+    onMadeAppPath ||
     (onShowcasePath && showcaseAuthorized) ||
     (onLuminePassPath && luminePassAuthorized) ||
     // Mikey's own accounts open it from the top nav and keep the nav

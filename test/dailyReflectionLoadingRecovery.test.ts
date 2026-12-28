@@ -153,7 +153,8 @@ test('Daily Reflection client disables collapseGet, aborts stale loads, guards s
   assert.match(panelSource, /getDailyQuestionGenerationStatusRef\.current/);
   assert.match(panelSource, /status\.status === 'ready'/);
   assert.match(panelSource, /onSlowAction=\{handleRetryLoad\}/);
-  assert.match(panelSource, /onAction=\{handleRetryLoad\}/);
+  assert.match(panelSource, /onAction=\{unsent\?\.closed \? undefined : handleUnsentAction\}/);
+  assert.match(panelSource, /clearPendingSubmission\(\);\s*handleRetryLoad\(\);/);
 
   // DailyReflectionPage handles loadDailyReflectionModes rejections cleanly.
   assert.match(pageSource, /try \{\s*const data = await loadDailyReflectionModes\(\)/);

@@ -106,6 +106,11 @@ export function getDirectGuardianConsent() {
   return consent?.inviteToken?.startsWith(DIRECT_KEY_PREFIX) ? consent : null;
 }
 
+/** Is the child who sent this request signing up in this browser? */
+export function isGuardianConsentHere(consentId: number) {
+  return Number(readGuardianConsent()?.consentId) === consentId;
+}
+
 /** The stored request for this invite or direct key, if any. */
 export function getGuardianConsent(
   inviteToken: string

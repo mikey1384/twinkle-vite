@@ -30,6 +30,7 @@ export default function LetterCard({
 }) {
   // unsaved words from before open again by themselves
   const [draft, setDraft] = useState(() => readDraft(letter.id));
+  const [removing, setRemoving] = useState(false);
   const [copied, setCopied] = useState('');
   const [error, setError] = useState('');
   const timerRef = useRef<any>(null);
@@ -72,6 +73,7 @@ export default function LetterCard({
                 variant="ghost"
                 color="neutral"
                 aria-label={`Remove ${letter.title}`}
+                disabled={removing}
                 onClick={handleDelete}
               >
                 Remove
@@ -136,9 +138,11 @@ export default function LetterCard({
   }
 
   async function handleDelete() {
+    setRemoving(true);
     try {
       await onDelete();
     } catch {
+      setRemoving(false);
       setError('It wasn’t removed. Please try again.');
     }
   }
