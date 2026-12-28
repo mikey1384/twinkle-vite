@@ -252,10 +252,10 @@ async function start() {
   const siteRequestHelpers = requestHelpersFactory((error) =>
     Promise.reject(normalizeHttpRequestError(error))
   );
-  const requestHelpers = {
+  const requestHelpers: Record<string, any> = {
     ...siteRequestHelpers,
     // A pass that ran out while the tab slept would send it as a signed-out report.
-    reportWholeApp: async (report: Parameters<typeof siteRequestHelpers.reportWholeApp>[0]) => {
+    reportWholeApp: async (report: { buildId: number; reason: string; note?: string }) => {
       if (session.get()) await session.accessToken();
       return siteRequestHelpers.reportWholeApp(report);
     }
