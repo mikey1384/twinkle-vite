@@ -1165,6 +1165,7 @@ export default function DailyQuestionPanel({
         draftWaitingRef.current = keptForLater;
         if (
           keptForLater &&
+          pendingSubmission &&
           normalizedPicture &&
           // typed on this very page: newer than the last painted words
           (!normalizedPicture.prompt ||
