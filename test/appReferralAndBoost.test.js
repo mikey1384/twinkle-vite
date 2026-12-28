@@ -11,7 +11,7 @@ function userHelpers(request) {
     '~/helpers/signupPasses': { getEmailTicket: noop, rememberEmailTicket: noop },
     '~/helpers/twinkleWorldEmail': {}, '~/helpers/aiImageModels': {},
     '~/helpers/featureHealthBeacon': {}, '~/contexts/User/directoryPagination': {},
-    '~/helpers/authTokenIdentity': {}
+    '~/helpers/authTokenIdentity': {}, '~/helpers/promoArrival': { readPromoArrival: noop }
   }).default({ auth: () => ({}), handleError: error => { throw error; } });
 }
 
