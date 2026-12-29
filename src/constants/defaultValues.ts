@@ -118,11 +118,6 @@ export const charLimit: {
     name: 200
   },
   comment: 10000,
-  interactive: {
-    heading: 150,
-    description: 5000,
-    youtube: 300
-  },
   playlist: {
     title: 200,
     description: 5000

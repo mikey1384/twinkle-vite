@@ -1,8 +1,10 @@
 import React, { useMemo } from 'react';
 import BookEmbed from '~/components/Books/BookEmbed';
+import LandEmbed from '~/components/LandEmbed';
 import { isMagazineIssuePath } from '~/containers/Magazine/issue';
 import { isNewspaperPath } from '~/helpers/newspaperLinks';
 import { parseBookLink } from '~/helpers/bookEmbedHelpers';
+import { parseLandLink } from '~/helpers/landLinks';
 import ErrorBoundary from '~/components/ErrorBoundary';
 import MainContentComponent, { LazyProfileAppEmbed } from './MainContentComponent';
 import MissionComponent from './MissionComponent';
@@ -113,6 +115,7 @@ export default function InternalComponent({
     const linkSubType = urlParts[2];
     const contentId = linkSubType?.split(/[?#]/)?.[0];
     const book = parseBookLink(src);
+    const land = parseLandLink(src);
     const mainContentTypes = [
       'videos',
       'links',
@@ -129,6 +132,7 @@ export default function InternalComponent({
       if (
         showProfileApps &&
         !book &&
+        !land &&
         ['app', 'apps', 'build', 'builds'].includes(linkType) &&
         contentId
       ) {
@@ -141,6 +145,7 @@ export default function InternalComponent({
           />
         );
       }
+      if (land && showProfileApps) return <LandEmbed land={land} compact />;
       return (
         <DefaultComponent linkType={linkType} src={src} />
       );
@@ -167,7 +172,7 @@ export default function InternalComponent({
       );
     }
     if (['app', 'apps', 'build', 'builds'].includes(linkType) && contentId) {
-      return (
+      const appCard = (
         <MainContentComponent
           appAddress={appAddress}
           appPath={embeddedAppPath(src)}
@@ -178,6 +183,19 @@ export default function InternalComponent({
           showCompactCommentTypeLabel={showCompactCommentTypeLabel}
           theme={theme}
         />
+      );
+      return land ? (
+        <LandEmbed
+          land={land}
+          appCard={appCard}
+          compact={
+            buildPreviewVariant === 'compact' ||
+            embedPreviewMode === 'compactComment' ||
+            embedPreviewMode === 'thumbnail'
+          }
+        />
+      ) : (
+        appCard
       );
     }
     if (mainContentTypes.includes(linkType) && contentId) {

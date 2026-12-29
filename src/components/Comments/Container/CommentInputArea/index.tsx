@@ -89,7 +89,7 @@ export default function CommentInputArea({
   });
 
   return (
-    <div style={{ ...style, position: 'relative' }} ref={InputFormRef}>
+    <div style={{ ...style, position: 'relative' }} ref={InputFormRef} data-welcome-tour="comment-box">
       {uploadingFile ? (
         <FileUploadStatusIndicator
           compactMode={compactMode}

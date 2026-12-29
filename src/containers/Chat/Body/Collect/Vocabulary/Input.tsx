@@ -12,6 +12,7 @@ import { useChatContext, useInputContext } from '~/contexts';
 import { VOCAB_CHAT_TYPE } from '~/constants/defaultValues';
 import { useRoleColor } from '~/theme/hooks/useRoleColor';
 import { Color, mobileMaxWidth } from '~/constants/css';
+import Starman, { starmanText } from './Starman';
 
 const deviceIsMobile = isMobile(navigator);
 const typeWordLabel = 'Type a word...';
@@ -22,6 +23,7 @@ export default function Input({
   onInput,
   onSubmit,
   lookupLabel,
+  undiscovered,
   isPrivateLookup,
   registerButtonShown,
   isSubmitting
@@ -31,6 +33,8 @@ export default function Input({
   onInput: () => void;
   onSubmit: (text: string) => void;
   lookupLabel?: string;
+  // nobody has found the word yet
+  undiscovered?: boolean;
   isPrivateLookup?: boolean;
   registerButtonShown: boolean;
   isSubmitting: boolean;
@@ -52,18 +56,25 @@ export default function Input({
   const privateSlate = '#475569';
   const privateSlateSoft = 'rgba(71, 85, 105, 0.16)';
   const privateSlateBorder = 'rgba(71, 85, 105, 0.38)';
+  const lit = !!undiscovered && registerButtonShown && !isPrivateLookup;
   const accentColor = isPrivateLookup
     ? privateSlate
+    : lit
+    ? '#d99400'
     : registerButtonShown
       ? successRole.getColor()
       : searchRole.getColor();
   const accentSoft = isPrivateLookup
     ? privateSlateSoft
+    : lit
+    ? 'rgba(217, 148, 0, 0.25)'
     : registerButtonShown
       ? successRole.getColor(0.18)
       : searchRole.getColor(0.18);
   const accentBorder = isPrivateLookup
     ? privateSlateBorder
+    : lit
+    ? 'rgba(217, 148, 0, 0.6)'
     : registerButtonShown
       ? successRole.getColor(0.35)
       : searchRole.getColor(0.3);
@@ -219,6 +230,17 @@ export default function Input({
               align-items: center;
               justify-content: center;
               flex-shrink: 0;
+              ${lit
+                ? `
+                  position: relative;
+                  && {
+                    border-color: transparent;
+                    box-shadow: 0 3px 0 #4a1a78;
+                    font-size: 1.4rem;
+                    padding: 0 1.4rem;
+                  }
+                `
+                : ''}
               ${isPrivateLookup
                 ? `
                   background: #f1f5f9;
@@ -236,7 +258,14 @@ export default function Input({
               }
             `}
           >
-            {lookupLabel || <Icon icon="arrow-up" />}
+            {lit ? (
+              <>
+                <Starman />
+                <span className={starmanText}>{lookupLabel}</span>
+              </>
+            ) : (
+              lookupLabel || <Icon icon="arrow-up" />
+            )}
           </Button>
         )}
       </div>

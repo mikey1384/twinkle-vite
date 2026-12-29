@@ -1,3 +1,4 @@
+import { FEATURE_LOCKED_EVENT } from '~/helpers/featureGates';
 import React, { useReducer, ReactNode, useCallback, useMemo } from 'react';
 import axios from 'axios';
 import { createContext } from './selectableContext';
@@ -11,7 +12,6 @@ import { ContentContextProvider } from './Content';
 import { ExploreContextProvider } from './Explore';
 import { HomeContextProvider } from './Home';
 import { InputContextProvider } from './Input';
-import { InteractiveContextProvider } from './Interactive';
 import { ManagementContextProvider } from './Management';
 import { NotiContextProvider } from './Notification';
 import { ProfileContextProvider } from './Profile';
@@ -199,6 +199,14 @@ export function AppContextProvider({ children }: { children: ReactNode }) {
           );
         }
 
+        if (data?.code === 'feature_locked') {
+          window.dispatchEvent(
+            new CustomEvent(FEATURE_LOCKED_EVENT, {
+              detail: { feature: data.feature, title: data.chapterTitle }
+            })
+          );
+        }
+
         // A transport failure has no HTTP response and can never reach this
         // branch. Conversely, an actual 401 is canonical server evidence even
         // when Safari's navigator.onLine hint is stale, so do not let that hint
@@ -300,17 +308,15 @@ export function AppContextProvider({ children }: { children: ReactNode }) {
                 <HomeContextProvider>
                   <InputContextProvider>
                     <ContentContextProvider>
-                      <InteractiveContextProvider>
-                        <AppContext.Provider value={contextValue}>
-                          <BuildContextProvider>
-                            <ChessContextProvider>
-                              <ChatContextProvider>
-                                {children}
-                              </ChatContextProvider>
-                            </ChessContextProvider>
-                          </BuildContextProvider>
-                        </AppContext.Provider>
-                      </InteractiveContextProvider>
+                      <AppContext.Provider value={contextValue}>
+                        <BuildContextProvider>
+                          <ChessContextProvider>
+                            <ChatContextProvider>
+                              {children}
+                            </ChatContextProvider>
+                          </ChessContextProvider>
+                        </BuildContextProvider>
+                      </AppContext.Provider>
                     </ContentContextProvider>
                   </InputContextProvider>
                 </HomeContextProvider>

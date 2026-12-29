@@ -16,7 +16,6 @@ export default function ExerciseContainer({
   exerciseKey,
   index,
   prevExerciseKey,
-  onOpenTutorial,
   onSetCode,
   prevUserId,
   style,
@@ -28,7 +27,6 @@ export default function ExerciseContainer({
   index: number;
   prevExerciseKey: string;
   prevUserId: number;
-  onOpenTutorial: () => void;
   onSetCode: (v: { code: string; exerciseLabel: string }) => void;
   style?: React.CSSProperties;
   taskType: string;
@@ -144,21 +142,6 @@ export default function ExerciseContainer({
             <SuccessMessage onNextClick={exercise?.onNextClick} />
           )}
           {errorMsg && <FailMessage message={errorMsg} />}
-          {errorMsg && (
-            <div style={{ marginTop: '1rem', fontSize: '1.7rem' }}>
-              Need help?{' '}
-              <a
-                style={{
-                  fontWeight: 'bold',
-                  cursor: 'pointer',
-                  color: Color.logoBlue()
-                }}
-                onClick={onOpenTutorial}
-              >
-                Read the tutorial for {`"${exercise?.title}"`}
-              </a>
-            </div>
-          )}
         </div>
       </div>
     </ErrorBoundary>

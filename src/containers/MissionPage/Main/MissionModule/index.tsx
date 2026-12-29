@@ -14,6 +14,7 @@ import WriteItYourself from './WriteItYourself';
 import LaunchTheWebsite from './LaunchTheWebsite';
 import SystemPromptMission from './SystemPrompt';
 import BuildMission from './Build';
+import MemberMission from './MemberMission';
 import LegacyMissionBanner from './components/LegacyMissionBanner';
 import { useAgentScreenState } from '~/helpers/websiteAgentScreenState';
 
@@ -65,6 +66,9 @@ export default function MissionModule({
           onSetMissionState={onSetMissionState}
         />
       )}
+      {!isLegacyMission && ['basics', 'explore', 'karma', 'lumine'].includes(mission.missionType) && (
+        <MemberMission key={mission.missionType} mission={mission} />
+      )}
       {mission.missionType === 'build' && <BuildMission mission={mission} />}
       {mission.missionType === 'copy-and-paste' && (
         <CopyAndPaste
@@ -77,10 +81,10 @@ export default function MissionModule({
       )}
       {mission.missionType === 'email' && <Email taskId={mission.id} />}
       {mission.missionType === 'github' && (
-        <GitHub task={mission} onSetMissionState={onSetMissionState} />
+        <GitHub task={mission} />
       )}
       {mission.missionType === 'replit' && (
-        <Replit task={mission} onSetMissionState={onSetMissionState} />
+        <Replit task={mission} />
       )}
       {mission.missionType === 'hello-world' && (
         <HelloWorld task={mission} onSetMissionState={onSetMissionState} />
@@ -98,7 +102,6 @@ export default function MissionModule({
         <LaunchTheWebsite
           isDeprecated={false}
           task={mission}
-          onSetMissionState={onSetMissionState}
         />
       )}
     </>

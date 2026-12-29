@@ -1,29 +1,22 @@
 import React, { useEffect, useMemo } from 'react';
 import MissionModule from '../MissionModule';
 import ErrorBoundary from '~/components/ErrorBoundary';
-import RichText from '~/components/Texts/RichText';
-import RewardText from '~/components/Texts/RewardText';
 import ApprovedStatus from '../ApprovedStatus';
 import PendingStatus from '../PendingStatus';
 import { useAppContext, useMissionContext, useViewContext } from '~/contexts';
-import { mobileMaxWidth } from '~/constants/css';
-import { returnMissionThumb } from '~/constants/defaultValues';
-import { css } from '@emotion/css';
-import { panel } from '../../Styles';
+import MissionCover from '../MissionCover';
+import { missionBody } from '../../Styles';
 import GoToNextTask from './GoToNextTask';
+import { chestIsOpen } from '../MissionModule/components/openChests';
 
 export default function Task({
   task,
   task: {
     id: taskId,
-    description,
     title,
-    subtitle,
-    objective,
     xpReward,
     coinReward,
-    retryable,
-    missionType
+    retryable
   },
   onSetMissionState,
   style,
@@ -67,18 +60,16 @@ export default function Task({
       (myAttempt?.status === 'fail' && myAttempt?.tryingAgain),
     [myAttempt?.status, myAttempt?.tryingAgain, retryable]
   );
-  const taskThumb = useMemo(
-    () => (missionType ? returnMissionThumb(missionType) : null),
-    [missionType]
-  );
   useEffect(() => {
     if (pageVisible) {
       handleCheckMissionStatus();
     }
 
     async function handleCheckMissionStatus() {
+      if (chestIsOpen(taskId)) return;
       const { filePath, feedback, status, reviewTimeStamp, reviewer } =
         await checkMissionStatus(taskId);
+      if (chestIsOpen(taskId)) return;
       if (status && !(status === 'fail' && myAttempt?.tryingAgain)) {
         onUpdateMissionAttempt({
           missionId: taskId,
@@ -99,94 +90,19 @@ export default function Task({
   return (
     <ErrorBoundary
       componentPath="TaskContainer/Task"
-      className={panel}
-      style={{
-        paddingBottom: '2.5rem',
-        ...style
-      }}
+      className={missionBody}
+      style={style}
     >
-      <div
-        style={{
-          display: 'flex',
-          justifyContent: 'space-between',
-          width: '100%'
-        }}
-      >
-        <div style={{ width: 'CALC(80% - 1rem)', height: '100%' }}>
-          <h1
-            className={css`
-              @media (max-width: ${mobileMaxWidth}) {
-                font-size: 2.3rem;
-              }
-            `}
-          >
-            {title}
-          </h1>
-          <p
-            className={css`
-              font-size: 1.7rem;
-              @media (max-width: ${mobileMaxWidth}) {
-                font-size: 1.5rem;
-              }
-            `}
-          >
-            {subtitle}
-          </p>
-        </div>
-        <div style={{ width: '20%', height: '100%' }}>
-          {taskThumb && (
-            <img
-              loading="lazy"
-              style={{ width: '100%', height: '100%', objectFit: 'cover' }}
-              src={taskThumb}
-            />
-          )}
-        </div>
-      </div>
-      <RichText style={{ fontSize: '1.5rem' }}>{description}</RichText>
-      {myAttempt?.status !== 'pending' && (
-        <div
-          style={{
-            marginTop: '3rem'
-          }}
-        >
-          <div>
-            <p
-              className={css`
-                font-weight: bold;
-                font-size: 2rem;
-              `}
-            >
-              Objective:
-            </p>
-            <RichText
-              className={css`
-                font-size: 1.7rem;
-                margin-top: 0.5rem;
-                @media (max-width: ${mobileMaxWidth}) {
-                  font-size: 1.5rem;
-                }
-              `}
-            >
-              {objective}
-            </RichText>
-          </div>
-          <RewardText
-            style={{ marginTop: '2rem' }}
-            xpReward={xpReward}
-            coinReward={coinReward}
-          />
-        </div>
-      )}
+      <MissionCover mission={task} status={myAttempt?.status} />
       {missionModuleShown && (
         <MissionModule
           mission={task}
           onSetMissionState={onSetMissionState}
-          style={{ marginTop: '4.5rem' }}
+          style={{ marginTop: '2.4rem' }}
         />
       )}
       {myAttempt?.status === 'pending' ? (
-        <PendingStatus style={{ marginTop: '7rem' }} />
+        <PendingStatus style={{ marginTop: '3rem' }} />
       ) : approvedStatusShown ? (
         <ApprovedStatus
           isTask
@@ -194,7 +110,7 @@ export default function Task({
           xpReward={xpReward}
           coinReward={coinReward}
           myAttempt={myAttempt}
-          style={{ marginTop: myAttempt?.status ? '7rem' : '3rem' }}
+          style={{ marginTop: '3rem' }}
         />
       ) : null}
       {myAttempt?.status === 'pass' && (

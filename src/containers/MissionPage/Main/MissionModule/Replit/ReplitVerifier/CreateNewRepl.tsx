@@ -18,13 +18,7 @@ export default function CreateNewRepl({
       index={index}
       title={
         <>
-          Create a <span style={{ color: Color.orange() }}>ReactJS Repl</span>{' '}
-          after reading the{' '}
-          <span style={{ color: Color.orange() }}>tutorial</span>
-          <p style={{ color: Color.cranberry() }}>
-            Make sure you read the tutorial for this step. Otherwise, you will
-            get stuck later
-          </p>
+          Create a <span style={{ color: Color.orange() }}>ReactJS Repl</span>
         </>
       }
     >

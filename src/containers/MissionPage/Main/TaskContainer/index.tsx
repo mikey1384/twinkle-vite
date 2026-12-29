@@ -1,15 +1,11 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import GoBack from '~/components/GoBack';
 import Task from './Task';
-import Tutorial from '../Tutorial';
 import InvalidPage from '~/components/InvalidPage';
 import Loading from '~/components/Loading';
-import { css } from '@emotion/css';
 import { useParams } from 'react-router-dom';
-import { mobileMaxWidth } from '~/constants/css';
 import { useAppContext, useMissionContext, useKeyContext } from '~/contexts';
 import NotUnlocked from './NotUnlocked';
-import TutorialModal from '../TutorialModal';
 
 export default function TaskContainer({ mission }: { mission: any }) {
   const { taskType } = useParams();
@@ -20,7 +16,6 @@ export default function TaskContainer({ mission }: { mission: any }) {
     if (!taskType) return null;
     return missionTypeIdHash?.[taskType];
   }, [missionTypeIdHash, taskType]);
-  const TutorialRef = useRef(null);
   const isManager = useMemo(() => managementLevel >= 2, [managementLevel]);
   const loadMission = useAppContext((v) => v.requestHelpers.loadMission);
   const loadMissionTypeIdHash = useAppContext(
@@ -155,62 +150,23 @@ export default function TaskContainer({ mission }: { mission: any }) {
         <Loading />
       ) : (
         <>
-          <GoBack isAtTop={!isManager} bordered to=".." text={mission.title} />
+          <GoBack to=".." text={mission.title} />
           <div
             data-scroll-anchor-id={`mission-task:${task.id || taskType}:task`}
             data-scroll-anchor-content-key={`mission-task:${task.missionType || taskType}:task`}
           >
             <Task
-              style={{ width: '100%', marginTop: '2rem' }}
+              style={{ width: '100%', marginTop: '1rem' }}
               task={task}
               onSetMissionState={onSetMissionState}
               nextTaskType={nextTask}
             />
           </div>
           <GoBack
-            isAtTop={false}
             style={{ marginTop: '2rem' }}
-            bordered
             to=".."
             text={mission.title}
           />
-          <div
-            data-scroll-anchor-id={`mission-task:${task.id || taskType}:tutorial`}
-            data-scroll-anchor-content-key={`mission-task:${task.missionType || taskType}:tutorial`}
-          >
-            <Tutorial
-              mission={task}
-              innerRef={TutorialRef}
-              className={css`
-                margin-top: 5rem;
-                margin-bottom: 1rem;
-                width: 100%;
-                @media (max-width: ${mobileMaxWidth}) {
-                  margin-top: 2rem;
-                }
-              `}
-              onSetMissionState={onSetMissionState}
-            />
-          </div>
-          {task.tutorialStarted && (
-            <TutorialModal
-              missionTitle={task.title}
-              tutorialId={task.tutorialId}
-              tutorialSlideId={task.tutorialSlideId}
-              onCurrentSlideIdChange={(slideId) =>
-                onSetMissionState({
-                  missionId: task.id,
-                  newState: { tutorialSlideId: slideId }
-                })
-              }
-              onHide={() =>
-                onSetMissionState({
-                  missionId: task.id,
-                  newState: { tutorialStarted: false }
-                })
-              }
-            />
-          )}
         </>
       )}
     </div>

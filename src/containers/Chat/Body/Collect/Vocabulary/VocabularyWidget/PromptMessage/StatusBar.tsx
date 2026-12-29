@@ -1,16 +1,27 @@
-import { css } from '@emotion/css';
+import { css, keyframes } from '@emotion/css';
 import React from 'react';
 import { mobileMaxWidth } from '~/constants/css';
+import Starman, { starmanText } from '../../Starman';
+
+const pop = keyframes`
+  0% { transform: scale(0.6); }
+  60% { transform: scale(1.1); }
+  100% { transform: scale(1); }
+`;
 
 interface StatusBarProps {
   message: string;
   background: string | { [key: string]: string | undefined };
+  // nobody has found this word yet
+  discovery?: boolean;
 }
 
-export default function StatusBar({ message, background }: StatusBarProps) {
+export default function StatusBar({ message, background, discovery }: StatusBarProps) {
   return (
     <div
       className={css`
+        position: relative;
+        flex-shrink: 0;
         width: 100%;
         font-size: 2rem;
         font-weight: bold;
@@ -35,7 +46,26 @@ export default function StatusBar({ message, background }: StatusBarProps) {
         ...(typeof background === 'string' ? { background } : background)
       }}
     >
-      {message}
+      {discovery ? (
+        <>
+          <Starman stars />
+          <span
+            className={`${starmanText} ${css`
+              padding: 0 2rem;
+              font-size: 1.2em;
+              overflow-wrap: anywhere;
+              animation: ${pop} 0.45s ease-out;
+              @media (prefers-reduced-motion: reduce) {
+                animation: none;
+              }
+            `}`}
+          >
+            {message}
+          </span>
+        </>
+      ) : (
+        message
+      )}
     </div>
   );
 }

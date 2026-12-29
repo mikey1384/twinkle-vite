@@ -552,7 +552,7 @@ test('WebsiteAgentSpotlight renders tours above modals and keeps single-step spo
   // One look for all of Zero and Ciel's tours and highlights (Mikey 12-25),
   // and it never takes clicks, so what it lights stays usable.
   assert.match(read('components/GuideSpotlightRing.tsx'), /pointer-events: none;/);
-  for (const host of ['containers/App/WebsiteAgentSpotlight.tsx', 'containers/App/WelcomeTour/index.tsx']) {
+  for (const host of ['containers/App/WebsiteAgentSpotlight.tsx', 'containers/App/WelcomeTour/Spotlight.tsx']) {
     assert.match(read(host), /<GuideSpotlightRing/);
   }
   for (const file of ['containers/App/WebsiteAgentSpotlight.tsx', 'containers/App/WelcomeTour/styles.ts']) {

@@ -11,6 +11,7 @@ import Icon from '~/components/Icon';
 import { useKeyContext } from '~/contexts';
 import { trackEvent } from '~/helpers/analytics';
 import { captureMagazineLaunch } from '~/helpers/twinkleWorld';
+import { rememberMagazineLaunch } from '~/helpers/promoArrival';
 import { LaunchArt, ReaderCaptions, Preview } from './LaunchArt';
 import { onlineText } from './issue01';
 import { Brand, Download, Editions } from './Header';
@@ -465,6 +466,8 @@ function Sheet({
                     height: h + '%'
                   }}
                   onClick={(e) => {
+                    // also when it opens in a new tab
+                    if (page === null && !limited && href.startsWith('/')) rememberMagazineLaunch(target);
                     if (
                       e.defaultPrevented ||
                       e.metaKey ||

@@ -324,6 +324,10 @@ export const tourDockClass = css`
     &[data-panel^='top'] {
       top: 1rem;
     }
+    /* folded away: below the page's own top buttons */
+    &[data-folded='true'][data-panel^='top'] {
+      top: 6.8rem;
+    }
     &[data-panel$='-left'] {
       width: auto;
       left: 1rem;
@@ -338,6 +342,39 @@ export const tourDockClass = css`
     &[data-panel^='top'] {
       top: 1rem;
     }
+  }
+`;
+
+export const tourPillClass = css`
+  [data-beside-dock='true'] &,
+  [data-panel$='-left'] & {
+    margin-left: 0;
+  }
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  margin-left: auto;
+  padding: 0.4rem 1.4rem 0.4rem 0.5rem;
+  border: 2px solid var(--guide);
+  border-radius: 999px;
+  background: ${PANEL};
+  color: ${INK};
+  font-size: 1.4rem;
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow: 0 0.6rem 1.6rem rgba(5, 8, 24, 0.35);
+  img {
+    width: 3.4rem;
+    height: 3.4rem;
+    border-radius: 50%;
+    object-fit: cover;
+    object-position: 50% 6%;
+    background: ${PANEL_RAISED};
+  }
+  &:focus-visible {
+    outline: 3px solid ${INK};
+    outline-offset: 2px;
   }
 `;
 

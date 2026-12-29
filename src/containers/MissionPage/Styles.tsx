@@ -14,3 +14,9 @@ export const panel = css`
     border-right: 0;
   }
 `;
+
+// everything on a mission's own page, straight on the page's background
+export const missionBody = css`
+  width: 100%;
+  padding-bottom: 2.5rem;
+`;

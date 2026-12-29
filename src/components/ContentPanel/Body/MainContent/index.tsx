@@ -56,7 +56,8 @@ export default function MainContent({
     isNotification,
     rootContent,
     rootObj,
-    uploader,
+    // missing when the owner's account no longer exists
+    uploader = {},
     rewardLevel,
     rootId,
     rootType,

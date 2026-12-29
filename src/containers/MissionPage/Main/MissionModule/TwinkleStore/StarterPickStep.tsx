@@ -17,9 +17,11 @@ import { Color, borderRadius, mobileMaxWidth } from '~/constants/css';
 
 function StarterPickCard({
   post,
+  onNoteSaved,
   onRecommendationsUpdated
 }: {
   post: any;
+  onNoteSaved?: () => void;
   onRecommendationsUpdated: (post: any, recommendations: any[]) => void;
 }) {
   // the store's copy: socket refetches and note saves update it
@@ -79,7 +81,10 @@ function StarterPickCard({
           justRecommended={recommendAction.justRecommended}
           welcomeKarma={recommendAction.welcomeKarma}
           waitForRecommendation={recommendAction.waitForRecommendation}
-          onNoteSaved={recommendAction.handleNoteSaved}
+          onNoteSaved={(...saved) => {
+            recommendAction.handleNoteSaved(...saved);
+            onNoteSaved?.();
+          }}
           onDismissNote={recommendAction.dismissNote}
           style={{ marginTop: 0, marginBottom: 0 }}
         />
@@ -88,19 +93,8 @@ function StarterPickCard({
   );
 }
 
-// Username mission onboarding: make one real 1-click recommendation on a
-// recent post by another member. The first recommendation earns Karma
-// (plus +100 KP for a thoughtful optional note), enough to unlock the
-// username item in Settings.
-export default function StarterPickStep({
-  karmaPoints,
-  requiredKarmaPoints,
-  unlockProgress
-}: {
-  karmaPoints: number;
-  requiredKarmaPoints: number;
-  unlockProgress: number;
-}) {
+// Up to three recent posts by other members, each with its real Recommend button
+export function StarterPicks({ onNoteSaved }: { onNoteSaved?: () => void }) {
   const loadStarterPicks = useAppContext(
     (v) => v.requestHelpers.loadStarterPicks
   );
@@ -137,6 +131,48 @@ export default function StarterPickStep({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  return loading ? (
+    <Loading style={{ height: '16rem' }} />
+  ) : posts.length === 0 ? (
+    <div className={emptyClass}>
+      No posts to show right now. Open Home and recommend a post you like.
+    </div>
+  ) : (
+    <div className={listClass}>
+      {posts.map((post) => (
+        <StarterPickCard
+          key={`${post.contentType}-${post.id}`}
+          post={post}
+          onNoteSaved={onNoteSaved}
+          onRecommendationsUpdated={(targetPost, recommendations) => {
+            setPosts((prev) =>
+              prev.map((item) =>
+                item.id === targetPost.id &&
+                item.contentType === targetPost.contentType
+                  ? { ...item, recommendations }
+                  : item
+              )
+            );
+          }}
+        />
+      ))}
+    </div>
+  );
+}
+
+// Username mission onboarding: make one real 1-click recommendation on a
+// recent post by another member. The first recommendation earns Karma
+// (plus +100 KP for a thoughtful optional note), enough to unlock the
+// username item in Settings.
+export default function StarterPickStep({
+  karmaPoints,
+  requiredKarmaPoints,
+  unlockProgress
+}: {
+  karmaPoints: number;
+  requiredKarmaPoints: number;
+  unlockProgress: number;
+}) {
   const needed = Math.max(0, requiredKarmaPoints - karmaPoints);
 
   return (
@@ -175,32 +211,7 @@ export default function StarterPickStep({
           {needed > 0 ? ` · ${addCommasToNumber(needed)} to go` : ''}
         </p>
       </div>
-      {loading ? (
-        <Loading style={{ height: '16rem' }} />
-      ) : posts.length === 0 ? (
-        <div className={emptyClass}>
-          No posts to show right now. Open Home and recommend a post you like.
-        </div>
-      ) : (
-        <div className={listClass}>
-          {posts.map((post) => (
-            <StarterPickCard
-              key={`${post.contentType}-${post.id}`}
-              post={post}
-              onRecommendationsUpdated={(targetPost, recommendations) => {
-                setPosts((prev) =>
-                  prev.map((item) =>
-                    item.id === targetPost.id &&
-                    item.contentType === targetPost.contentType
-                      ? { ...item, recommendations }
-                      : item
-                  )
-                );
-              }}
-            />
-          ))}
-        </div>
-      )}
+      <StarterPicks />
     </div>
   );
 }

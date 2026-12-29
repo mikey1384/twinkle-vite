@@ -152,7 +152,7 @@ export default function Definition({
             {(wordObj.isNew || wordObj.canCollect) && !wordObj.id
               ? wordObj.collectOnly
                 ? 'Collect this phrase to unlock its meaning.'
-                : 'Submit this word to unlock its meaning.'
+                : 'Discover it to unlock its meaning.'
               : unavailableDefinition}
           </p>
         ) : (

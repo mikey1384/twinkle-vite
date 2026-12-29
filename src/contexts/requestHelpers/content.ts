@@ -1,3 +1,4 @@
+import type { LandCard, LandLink } from '~/helpers/landLinks';
 import type { DailyKind } from '~/helpers/homeDailyStacks';
 import type { WritingProvenance } from '~/helpers/hooks/useWritingProvenance';
 import {
@@ -175,6 +176,26 @@ export default function contentRequestHelpers({
     async loadBookPreview(subjectId: number): Promise<{ book: BookPreview | null }> {
       const { data } = await request.get(`${URL}/content/books/${subjectId}/preview`);
       return data;
+    },
+    // A shared Twinkle Explorers land. card null: that claim has ended. A server
+    // from before land cards has no such address: undefined, and the app's own
+    // card is shown instead.
+    async loadLandCard({
+      buildId,
+      region,
+      receiptId
+    }: Pick<LandLink, 'buildId' | 'region' | 'receiptId'>): Promise<{
+      card: LandCard | null | undefined;
+    }> {
+      try {
+        const { data } = await request.get(
+          `${URL}/build/${buildId}/land-card/${region}/${receiptId}`
+        );
+        return data;
+      } catch (error: any) {
+        if (error?.response?.status === 404) return { card: undefined };
+        throw error;
+      }
     },
     // "Ask about Twinkle" on /parents: no account needed. Limit and busy
     // replies come back as { error } so the page can explain them.

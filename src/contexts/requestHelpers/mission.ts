@@ -45,29 +45,6 @@ export default function missionRequestHelpers({
         return handleError(error);
       }
     },
-    async attachMissionTutorial({
-      missionId,
-      missionTitle
-    }: {
-      missionId: number;
-      missionTitle: string;
-    }) {
-      try {
-        const {
-          data: { tutorialId }
-        } = await request.post(
-          `${URL}/mission/tutorial`,
-          {
-            missionId,
-            missionTitle
-          },
-          auth()
-        );
-        return Promise.resolve(tutorialId);
-      } catch (error) {
-        return handleError(error);
-      }
-    },
     async checkMissionStatus(missionId: number) {
       try {
         const {
@@ -400,6 +377,47 @@ export default function missionRequestHelpers({
         return handleError(error);
       }
     },
+    async loadLockedFeatures() {
+      try {
+        const { data } = await request.get(`${URL}/mission/locked-features`, auth());
+        return data;
+      } catch (error) {
+        return handleError(error);
+      }
+    },
+    async openPromo(promo: string) {
+      try {
+        const { data } = await request.post(`${URL}/mission/promo`, { promo }, auth());
+        return data;
+      } catch (error) {
+        return handleError(error);
+      }
+    },
+    async loadMemberMission(missionType: string) {
+      try {
+        const { data } = await request.get(`${URL}/mission/chapters/${missionType}`, auth());
+        return data;
+      } catch (error) {
+        return handleError(error);
+      }
+    },
+    async startMemberChapter({ missionType, key }: { missionType: string; key: string }) {
+      try {
+        const { data } = await request.post(`${URL}/mission/chapters/${missionType}/${key}/start`, {}, auth());
+        return data;
+      } catch (error) {
+        return handleError(error);
+      }
+    },
+    async finishMemberChapter({ missionType, key, answer }: { missionType: string; key: string; answer: any }) {
+      try {
+        const { data } = await request.post(`${URL}/mission/chapters/${missionType}/${key}/finish`, { answer }, auth());
+        return data;
+      } catch (error: any) {
+        const { wrong, hints, odd, tasks } = error?.response?.data || {};
+        return handleError(error).catch((e: any) => Promise.reject({ ...e, wrong, hints, odd, tasks }));
+      }
+    },
     async loadMissionList() {
       try {
         const { data } = await request.get(`${URL}/mission`, auth());
@@ -453,28 +471,6 @@ export default function missionRequestHelpers({
           auth()
         );
         return Promise.resolve();
-      } catch (error) {
-        return handleError(error);
-      }
-    },
-    async updateTutorialPrompt({
-      missionId,
-      tutorialPrompt,
-      buttonLabel
-    }: {
-      missionId: number;
-      tutorialPrompt: string;
-      buttonLabel: string;
-    }) {
-      try {
-        const {
-          data: { success }
-        } = await request.put(
-          `${URL}/mission/tutorial/prompt`,
-          { missionId, tutorialPrompt, buttonLabel },
-          auth()
-        );
-        return Promise.resolve(success);
       } catch (error) {
         return handleError(error);
       }

@@ -1,31 +1,23 @@
-import React, { useMemo, useState } from 'react';
+import React, { useState } from 'react';
 import usePendingAction from '~/helpers/hooks/usePendingAction';
 import StepSlide from '../components/StepSlide';
 import Button from '~/components/Button';
 import { useAppContext } from '~/contexts';
-import { Color, mobileMaxWidth } from '~/constants/css';
+import { mobileMaxWidth } from '~/constants/css';
 import { css } from '@emotion/css';
-import { useRoleColor } from '~/theme/hooks/useRoleColor';
 
 export default function ConnectReplToGitHub({
   index,
   innerRef,
   okayPressed,
-  onOpenTutorial,
   taskType
 }: {
   index?: number;
   innerRef?: React.RefObject<any>;
   okayPressed: boolean;
-  onOpenTutorial: () => void;
   taskType: string;
 }) {
   const { pendingAction, runAction } = usePendingAction();
-  const linkRole = useRoleColor('link', { fallback: 'logoBlue' });
-  const linkColor = useMemo(
-    () => linkRole.getColor() || Color.logoBlue(),
-    [linkRole]
-  );
   const updateMissionStatus = useAppContext(
     (v) => v.requestHelpers.updateMissionStatus
   );
@@ -46,20 +38,7 @@ export default function ConnectReplToGitHub({
           textAlign: 'center'
         }}
       >
-        <p>
-          Follow the instructions in the{' '}
-          <a
-            onClick={onOpenTutorial}
-            style={{
-              color: linkColor,
-              cursor: 'pointer',
-              fontWeight: 'bold'
-            }}
-          >
-            tutorial
-          </a>{' '}
-          to connect your Repl to your GitHub.
-        </p>
+        <p>Connect your Repl to your GitHub.</p>
         {okayPressed && (
           <div
             style={{
@@ -98,9 +77,9 @@ export default function ConnectReplToGitHub({
                     `}
                   >
                     This probably means you either skipped or {`didn't`} follow
-                    the tutorial instructions properly for previous steps. Try
+                    the instructions properly for previous steps. Try
                     starting over from step one and make sure you read and
-                    follow the tutorial instructions carefully this time
+                    follow the instructions carefully this time
                   </p>
                   <div style={{ textAlign: 'center', marginTop: '3rem' }}>
                     <Button

@@ -29,12 +29,6 @@ export default function UpdateYourRepl({
             Replace that code with the code below ({`it's`} the one you wrote
             for your website)
           </span>
-          <br />
-          <span>
-            by following the intructions in the{' '}
-            <b style={{ color: Color.brownOrange() }}>tutorial</b> (very
-            important!)
-          </span>
         </>
       }
       index={index}
@@ -105,14 +99,7 @@ export default function UpdateYourRepl({
           }}
         >
           <h1>
-            Did you carefully follow the instructions in the{' '}
-            <b style={{ color: Color.brownOrange() }}>tutorial</b>
-            <br />
-            after pressing the{' '}
-            <b
-              style={{ color: Color.logoBlue() }}
-            >{`Replacing the Repl Code`}</b>{' '}
-            button?
+            Did you carefully follow the instructions?
           </h1>
         </div>
       </div>

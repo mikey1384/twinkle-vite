@@ -63,12 +63,6 @@ export default function FixingBugs({
               newState: { codeObj: { ...codeObj, [exerciseLabel]: code } }
             })
           }
-          onOpenTutorial={() =>
-            onSetMissionState({
-              missionId: task.id,
-              newState: { tutorialStarted: true }
-            })
-          }
           taskType={task.missionType}
           prevUserId={task.prevUserId}
           style={{ marginTop: index === 0 ? 0 : '10rem' }}

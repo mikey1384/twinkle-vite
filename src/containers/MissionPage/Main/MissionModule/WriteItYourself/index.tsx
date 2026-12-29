@@ -51,12 +51,6 @@ export default function WriteItYourself({
           exerciseKey={exerciseKey}
           prevExerciseKey={index === 0 ? '' : exerciseKeys[index - 1]}
           codeObj={codeObj}
-          onOpenTutorial={() =>
-            onSetMissionState({
-              missionId: task.id,
-              newState: { tutorialStarted: true }
-            })
-          }
           onSetCode={({ code, exerciseLabel }) =>
             onSetMissionState({
               missionId: task.id,

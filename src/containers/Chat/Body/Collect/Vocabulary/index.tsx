@@ -194,6 +194,7 @@ export default function Vocabulary({
       }
       const shouldTriggerStrikeAnimation = Boolean(
         word?.wordMasterBreak &&
+          !word?.missionWord &&
           word?.content &&
           word.content === text.current &&
           !word?.isNew &&
@@ -249,6 +250,8 @@ export default function Vocabulary({
     () => searchedWord?.isNew === true && !isCollectOnlyPhrase,
     [searchedWord, isCollectOnlyPhrase]
   );
+  // the dictionary knows it and no member has found it: a real discovery
+  const undiscovered = isNewWord || (pendingCollection && !isCollectOnlyPhrase);
   const canHit = useMemo(
     () => searchedWord?.canHit === true || isCollectOnlyPhrase,
     [searchedWord, isCollectOnlyPhrase]
@@ -286,14 +289,12 @@ export default function Vocabulary({
       typeof searchedWord?.formOf?.lemma === 'string'
         ? searchedWord.formOf.lemma
         : '';
-    if (pendingCollection && !isCollectOnlyPhrase) return baseWord ? `Look up “${baseWord}”` : 'Look up this word';
-    if (isNewWord) {
-      return baseWord ? `Submit as “${baseWord}”` : 'Submit this word';
-    }
+    if (undiscovered) return baseWord ? `No one has found “${baseWord}” yet!` : 'No one has found this word yet!';
     if (isCollectOnlyPhrase) return 'You can collect this phrase';
     if (canHit) {
       return baseWord ? `You'll collect: ${baseWord}` : 'You can collect this word';
     }
+    if (wordIsAlreadyDiscovered && searchedWord?.missionWord) return 'Someone has this one already. It still counts for your mission!';
     if (wordIsAlreadyDiscovered)
       return baseWord
         ? `Counts as "${baseWord}", already collected this year`
@@ -303,8 +304,7 @@ export default function Vocabulary({
     searchedWord,
     inputText,
     isPrivateDictionaryFlow,
-    pendingCollection,
-    isNewWord,
+    undiscovered,
     isCollectOnlyPhrase,
     canHit,
     wordIsAlreadyDiscovered,
@@ -485,6 +485,8 @@ export default function Vocabulary({
         statusMessage={statusMessage}
         canHit={canHit}
         isNewWord={isNewWord}
+        undiscovered={undiscovered}
+        missionWord={!!searchedWord?.missionWord}
         isCensored={isCensored}
         isPrivateLookup={privateLookup}
         onWordMasterBreak={handleWordMasterBreakUpdate}
@@ -533,10 +535,11 @@ export default function Vocabulary({
           lookupLabel={
             privateLookup
               ? 'Look up privately'
-              : pendingCollection && !isCollectOnlyPhrase
-                ? 'Look up'
+              : undiscovered
+                ? 'Discover!'
                 : undefined
           }
+          undiscovered={undiscovered}
           isPrivateLookup={isPrivateDictionaryFlow}
           registerButtonShown={
             (isNewWord || canHit || pendingCollection || privateLookup) && !isCensored && !wordMasterBlocked
@@ -670,7 +673,7 @@ export default function Vocabulary({
 
     if (discovery?.phase === 'working' || isSubmitting) return;
     onSetVocabErrorMessage('');
-    if ((isNewWord || (pendingCollection && !isCollectOnlyPhrase)) && searchedWord.content) {
+    if (undiscovered && searchedWord.content) {
       return handleDiscover();
     }
     if (privateLookup || canHit) {

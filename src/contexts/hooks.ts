@@ -7,7 +7,6 @@ import { ContentContext } from './Content';
 import { ExploreContext } from './Explore';
 import { HomeContext } from './Home';
 import { InputContext } from './Input';
-import { InteractiveContext } from './Interactive';
 import { ManagementContext } from './Management';
 import { NotiContext } from './Notification';
 import { ProfileContext } from './Profile';
@@ -38,9 +37,6 @@ export function useHomeContext(fn: (value: any) => any) {
 }
 export function useInputContext(fn: (value: any) => any) {
   return useContextSelector(InputContext, fn);
-}
-export function useInteractiveContext(fn: (value: any) => any) {
-  return useContextSelector(InteractiveContext, fn);
 }
 export function useManagementContext(fn: (value: any) => any) {
   return useContextSelector(ManagementContext, fn);

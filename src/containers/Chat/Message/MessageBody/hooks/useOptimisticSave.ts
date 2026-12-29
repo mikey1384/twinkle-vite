@@ -240,7 +240,9 @@ export default function useOptimisticSave({
               saveFailed: true,
               ...(error?.code === 'chat_accept_first'
                 ? { saveFailedReason: 'chat_accept_first' }
-                : {})
+                : error?.code === 'feature_locked'
+                  ? { saveFailedReason: 'feature_locked' }
+                  : {})
             }
           }
         });

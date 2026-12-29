@@ -17,9 +17,7 @@ export default function NotUnlocked({
         This task has not been unlocked, yet
       </EmptyStateMessage>
       <GoBack
-        isAtTop={false}
         style={{ marginTop: '5rem' }}
-        bordered
         to=".."
         text={missionTitle}
       />

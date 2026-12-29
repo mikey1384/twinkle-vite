@@ -323,6 +323,7 @@ export default function Battles({
                             key={option.length}
                             type="button"
                             className={lengthCls}
+                            data-welcome-tour={option.length === 'short' && !exam.access ? 'arena-short' : undefined}
                             disabled={!!starting || !!exam.access || option.rewards?.[modes[exam.key] || 'normal']?.nextPaperAvailable === false || !!option.rewards?.[modes[exam.key] || 'normal']?.mastery?.pending}
                             onClick={() =>
                               setCover({

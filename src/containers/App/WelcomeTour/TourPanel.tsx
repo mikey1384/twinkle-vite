@@ -2,6 +2,7 @@ import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import Icon from '~/components/Icon';
 import { GUIDE_PICTURE } from './Greeter';
 import MakeChoice from './MakeChoice';
+import TourLine from './TourLine';
 import { TourApps, TourArenaExams } from './StopExtras';
 import {
   clampWelcomeStopIndex,
@@ -22,7 +23,6 @@ import {
   celebrateClass,
   extraClass,
   mutedTextClass,
-  srOnlyClass,
   freeBadgeClass,
   ghostButtonClass,
   primaryButtonClass,
@@ -33,13 +33,11 @@ import {
   stripClass,
   tourDockClass,
   tourHeadClass,
-  tourLineClass,
   tourPanelClass,
+  tourPillClass,
   tourSpriteClass,
   tourTitleRowClass
 } from './styles';
-
-const TYPE_MS_PER_CHAR = 22;
 
 // One tour stop: the guide on the panel's corner, the stop strip (jump to any
 // stop, seen or not), "2 of 3", the guide's line typed out, the stop's extra
@@ -68,7 +66,8 @@ export default function TourPanel({
   onOpenApp,
   visited,
   lumine,
-  besideDock = false
+  besideDock = false,
+  mission
 }: {
   guide: WelcomeTourGuide;
   stops: WelcomeTourStop[];
@@ -97,21 +96,25 @@ export default function TourPanel({
   onOpenApp: (buildId: number) => void;
   // the guide's chat window is open: the panel moves to the other side
   besideDock?: boolean;
+  // a chapter's guide: its own button ('' when the stop has one), and "that counts" between two tasks
+  mission?: { primary: string; cheer?: { title: string; line: string }; hideAsk: boolean };
 }) {
+  const cheer = mission?.cheer;
   const safeIndex = clampWelcomeStopIndex(index, stops.length);
   const stop = stops[safeIndex];
   const allSeen = stops.every((item) => visited.includes(item.key));
   // a full finish says so; with stops skipped, the chips are the way back
-  const line = finishing
+  const line = cheer
+    ? cheer.line
+    : finishing
     ? (allSeen ? null : data.tour.greeting.partialFinishLine?.[guide]) || data.tour.greeting.finishLine[guide]
     : stop?.lines[guide] || '';
-  const [typed, setTyped] = useState(0);
   const [makeOpen, setMakeOpen] = useState(false);
   const stripRef = useRef<HTMLDivElement | null>(null);
   const dockRef = useRef<HTMLDivElement | null>(null);
   const [place, setPlace] = useState<ReturnType<typeof tourPanelPlace>>('usual');
   const [windowSize, setWindowSize] = useState('');
-  const lineDone = typed >= line.length;
+  const [lineDone, setLineDone] = useState(false);
   // unset is the bottom corner
   const usualPlace = stop?.panel || 'bottom';
   // on a wide, short screen it fills the height: only the other side is clear,
@@ -119,29 +122,9 @@ export default function TourPanel({
   const isShort = window.innerHeight <= 520 && window.innerWidth > 767;
   const otherPlace = { bottom: isShort ? 'bottom-left' : 'top', top: 'bottom', 'top-left': isShort ? 'top-narrow-left' : 'bottom-left' }[usualPlace];
   const headingRef = useRef<HTMLHeadingElement | null>(null);
-  const reduceMotion =
-    typeof window !== 'undefined' &&
-    window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
 
-  // a new stop (or a replay, or Skip mid-line) restarts the narration cleanly
-  useEffect(() => {
-    setMakeOpen(false);
-    if (reduceMotion) {
-      setTyped(line.length);
-      return;
-    }
-    setTyped(0);
-    const timer = window.setInterval(() => {
-      setTyped((count) => {
-        if (count >= line.length) {
-          window.clearInterval(timer);
-          return count;
-        }
-        return count + 1;
-      });
-    }, TYPE_MS_PER_CHAR);
-    return () => window.clearInterval(timer);
-  }, [line, reduceMotion]);
+  // a new stop starts with its extra folded
+  useEffect(() => setMakeOpen(false), [line]);
 
   useEffect(() => {
     const onResize = () => setWindowSize(`${window.innerWidth}x${window.innerHeight}`);
@@ -181,10 +164,9 @@ export default function TourPanel({
   useEffect(() => {
     if (document.activeElement?.matches('input, textarea, [contenteditable="true"]')) return;
     headingRef.current?.focus({ preventScroll: true });
-  }, [safeIndex, finishing]);
+  }, [safeIndex, finishing, !!cheer]);
 
   if (!stop) return null;
-  const typing = typed < line.length;
   const isLast = safeIndex === stops.length - 1;
   return (
     <div
@@ -208,13 +190,13 @@ export default function TourPanel({
       >
         <img className={tourSpriteClass} src={GUIDE_PICTURE[guide]} alt={GUIDE_NAME[guide]} />
         <button type="button" className={skipTourClass} onClick={onSkipTour}>
-          {finishing ? 'Close' : 'Skip tour'}
+          {finishing || mission ? 'Close' : 'Skip tour'}
         </button>
         <div className={tourHeadClass}>
           <nav className={stripClass} ref={stripRef} aria-label="Tour stops">
             {stops.map((item, i) => {
               // at the end only the stops this run showed are ticked
-              const mark = finishing ? (visited.includes(item.key) ? 'done' : 'upcoming') : marks[i];
+              const mark = cheer && i === safeIndex ? 'done' : finishing ? (visited.includes(item.key) ? 'done' : 'upcoming') : marks[i];
               return (
                 <button
                   key={item.key}
@@ -232,40 +214,28 @@ export default function TourPanel({
           </nav>
         </div>
         <div className={tourTitleRowClass}>
-          {finishing ? (
+          {finishing || cheer ? (
             <span className={celebrateClass} aria-hidden>
               <Icon icon="party-horn" />
             </span>
           ) : null}
           <h3 ref={headingRef} tabIndex={-1}>
-            {finishing ? data.tour.greeting.finishTitle || (allSeen ? 'You’ve seen it all!' : 'That’s the tour!') : stop.title}
+            {cheer ? cheer.title : finishing ? data.tour.greeting.finishTitle || (allSeen ? 'You’ve seen it all!' : 'That’s the tour!') : stop.title}
           </h3>
-          {replay && !finishing ? (
+          {replay && !finishing && !mission ? (
             <span className={badgeClass}>
               <Icon icon="undo" /> Seen before
             </span>
           ) : null}
           <span style={{ flex: 1 }} />
-          {finishing ? null : (
+          {finishing || cheer ? null : (
             <span className={badgeClass} aria-label={`Stop ${safeIndex + 1} of ${stops.length}`}>
               {safeIndex + 1} of {stops.length}
             </span>
           )}
         </div>
-        {/* the typed line is for the eyes; screen readers get the whole line
-            once (review 11-26 #8) */}
-        <p
-          className={tourLineClass}
-          data-typing={typing ? 'true' : undefined}
-          onClick={() => setTyped(line.length)}
-          aria-hidden
-        >
-          {line.slice(0, typed)}
-        </p>
-        <p className={srOnlyClass} aria-live="polite">
-          {line}
-        </p>
-        {!finishing && stop.extra ? (
+        <TourLine line={line} onTyped={setLineDone} />
+        {!finishing && !cheer && stop.extra ? (
           <div className={extraClass}>
             {stop.extra === 'make' ? renderLumine() : stop.extra === 'apps' ? (
               <TourApps
@@ -279,7 +249,7 @@ export default function TourPanel({
           </div>
         ) : null}
         <div className={actionsClass}>
-          {!finishing ? (
+          {!finishing && !mission?.hideAsk ? (
             <button type="button" className={ghostButtonClass} onClick={onAsk}>
               <Icon icon="comment" /> Ask {GUIDE_NAME[guide]}
               {data.free.talk === 'free' ? (
@@ -292,15 +262,17 @@ export default function TourPanel({
             </button>
           ) : null}
           <span className="spacer" />
-          {!finishing && safeIndex > 0 ? (
+          {!finishing && !mission && safeIndex > 0 ? (
             <button type="button" className={skipButtonClass} onClick={onBack}>
               <Icon icon="arrow-left" /> Back
             </button>
           ) : null}
+          {mission && !mission.primary ? null : (
           <button type="button" className={primaryButtonClass} onClick={onNext}>
-            {finishing ? 'Done' : isLast ? 'Finish' : 'Next'}
-            {!finishing && !isLast ? <Icon icon="arrow-right" /> : null}
+            {mission ? mission.primary : finishing ? 'Done' : isLast ? 'Finish' : 'Next'}
+            {!mission && !finishing && !isLast ? <Icon icon="arrow-right" /> : null}
           </button>
+          )}
         </div>
       </div>
     </div>
@@ -368,4 +340,42 @@ export default function TourPanel({
       </div>
     );
   }
+}
+
+// The guide folded away while the member does the task; a press brings the
+// words back.
+export function TourPill({
+  guide,
+  stop,
+  hint,
+  besideDock,
+  onOpen
+}: {
+  guide: WelcomeTourGuide;
+  stop: WelcomeTourStop;
+  // what the task still needs, once they have begun
+  hint?: string;
+  besideDock: boolean;
+  onOpen: () => void;
+}) {
+  return (
+    <div
+      className={tourDockClass}
+      data-welcome-tour-panel=""
+      data-beside-dock={besideDock ? 'true' : undefined}
+      data-panel={stop.panel}
+      data-folded="true"
+    >
+      <button
+        type="button"
+        className={tourPillClass}
+        style={{ '--guide': GUIDE_COLOR[guide] } as React.CSSProperties}
+        aria-label={`Show ${GUIDE_NAME[guide]}’s help: ${stop.title}`}
+        onClick={onOpen}
+      >
+        <img src={GUIDE_PICTURE[guide]} alt="" />
+        {hint || stop.title}
+      </button>
+    </div>
+  );
 }

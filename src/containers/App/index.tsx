@@ -11,6 +11,7 @@ import React, {
 import { buildPreviewFrameSrc } from '~/helpers/buildPreviewOriginHelpers';
 import { isLuminePreviewCaptureContext } from '~/helpers/luminePreviewCapture';
 import Header from './Header';
+import FeatureGate from './FeatureGate';
 import LimitedAccount from './LimitedAccount';
 import ChildLimitPage, { ChatOffPage, ChildLimitNote } from './ChildLimit';
 import { useChildLimit } from './ChildLimit/useChildLimit';
@@ -1953,6 +1954,7 @@ export default function App() {
           {!sessionAccessBlocked || sessionRecoveryRouteAllowed ? (
             <Suspense fallback={<Loading />}>
               <NavigationRouteReadyObserver />
+              <FeatureGate>
               <Routes>
                 <Route
                   path="/ai-card-summons/:contentId"
@@ -2210,6 +2212,7 @@ export default function App() {
                 <Route path="/:username/*" element={<Redirect />} />
                 <Route path="*" element={<InvalidPage />} />
               </Routes>
+              </FeatureGate>
             </Suspense>
           ) : null}
         </div>
@@ -2995,7 +2998,15 @@ export default function App() {
       });
       onSetUserState({
         userId: data.id,
-        newState: data
+        // locks are sent only while something is locked: clear old ones
+        newState: {
+          ...data,
+          lockedFeatures: data.lockedFeatures,
+          lockedChapters: data.lockedChapters,
+          nextMission: data.nextMission,
+          ownerChatPathId: data.ownerChatPathId,
+          aiCardsOpen: data.aiCardsOpen
+        }
       });
       onInitMyState(data);
       if (data.limitedAccountKind) {

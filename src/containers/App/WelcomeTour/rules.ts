@@ -18,6 +18,17 @@ export interface WelcomeTourStop {
   extra?: WelcomeTourExtra;
   // topic tours: done once this element (data-welcome-tour) is on the page
   doneWhen?: string;
+  // mission guides (twinkle-api helpers/missions/chapterGuides.ts):
+  // the chapter task this stop belongs to
+  task?: string;
+  // opens the chosen guide's own chat instead of `path`
+  opens?: 'guide-chat';
+  // starts where the stop before it ended, so it opens no page then
+  stay?: boolean;
+  // the member opens the page with this button, after reading the line
+  go?: string;
+  // the server counts what they write in `target` only from this many letters
+  letters?: number;
   // the panel sits at the top (or top left) when the bottom would cover the
   // target; phones have one top
   panel?: 'top' | 'top-left';
@@ -26,7 +37,15 @@ export interface WelcomeTourStop {
 // A short tour of one feature (Mikey 12-24), opened by ?tour=<key>: the same
 // picker, panel and spotlight, without the welcome tour's run or banner.
 export interface TopicTour {
-  greeting: { line: string; finishTitle: string; finishLine: Record<WelcomeTourGuide, string> };
+  greeting: {
+    line: string;
+    finishTitle: string;
+    finishLine: Record<WelcomeTourGuide, string>;
+    nextTitle?: string;
+    nextLine?: Record<WelcomeTourGuide, string>;
+  };
+  // a chapter's guide: the server's count of its tasks moves it on
+  mission?: { type: string; chapter: string };
   stops: WelcomeTourStop[];
 }
 
@@ -57,6 +76,9 @@ export interface WelcomeTourData {
   welcomeCardPathId?: number;
   // one-feature tours by key (an older API: missing)
   topics?: Record<string, TopicTour>;
+  // a new member whose features open mission by mission: their guide takes them
+  // there instead of to stops that are still locked
+  mission?: { type: 'explore'; lumineOpen: boolean };
   tour: {
     variant: WelcomeTourVariant;
     greeting: {
@@ -219,6 +241,42 @@ export function topicTourIndex(stops: WelcomeTourStop[], index: number, showing:
   return index;
 }
 
+// A mission guide's stops for the tasks this member really has, and where the
+// pressed task starts (-1: no stop for it, so its page just opens).
+export function missionGuideStops(
+  stops: WelcomeTourStop[],
+  tasks: { key: string; count: number; goal: number }[],
+  task: string
+) {
+  const mine = stops.filter((stop) => tasks.some((one) => one.key === stop.task));
+  return {
+    stops: mine,
+    startAt: mine.findIndex((stop) => stop.task === task),
+    done: tasks.filter((one) => one.count >= one.goal).map((one) => one.key)
+  };
+}
+
+// Within one task, what shows on the page moves the guide on. Only the server
+// ends the task, so its last stop stays.
+export function missionStopReached(
+  stops: WelcomeTourStop[],
+  index: number,
+  showing: (target: string) => boolean
+) {
+  const task = stops[index]?.task;
+  let reached = index;
+  for (let i = index; i + 1 < stops.length && stops[i + 1].task === task; i += 1) {
+    const target = stops[i].doneWhen;
+    if (target && showing(target)) reached = i + 1;
+  }
+  return reached;
+}
+
+// The first stop of a task still to do; -1 once every task is done.
+export function nextMissionStop(stops: WelcomeTourStop[], done: string[]) {
+  return stops.findIndex((stop) => !done.includes(stop.task || ''));
+}
+
 export interface TourBox {
   left: number;
   top: number;
@@ -254,6 +312,15 @@ export function topicTourData(data: WelcomeTourData, topic: TopicTour, done: boo
       }
     }
   };
+}
+
+// The way the server counts it: spaces around the words don't, and an emoji is one.
+export const letterCount = (text: string) => [...text.trim()].length;
+
+export function letterHint(count: number, need: number, enough = 'Ready to post!') {
+  if (count >= need) return enough;
+  const left = need - count;
+  return count ? `${left} more letter${left > 1 ? 's' : ''}` : `${need} letters or more`;
 }
 
 export type StopMark = 'done' | 'skipped' | 'current' | 'upcoming';

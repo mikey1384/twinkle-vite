@@ -226,15 +226,16 @@ export default function BuildMission({
                   </p>
                   <div className={buttonRowClass}>
                     <Button
-                      color="green"
+                      color="theme"
                       variant="solid"
                       onClick={() => navigate('/build/new')}
                     >
                       Start a Build
                     </Button>
                     <Button
-                      color="logoBlue"
-                      variant="soft"
+                      color="neutral"
+                      variant="outline"
+              tone="raised"
                       onClick={() => navigate('/build')}
                     >
                       Open Lumine
@@ -253,15 +254,16 @@ export default function BuildMission({
                   </p>
                   <div className={buttonRowClass}>
                     <Button
-                      color="green"
+                      color="theme"
                       variant="solid"
                       onClick={() => navigate(`/build/${latestBuild.id}`)}
                     >
                       Continue Building
                     </Button>
                     <Button
-                      color="logoBlue"
-                      variant="soft"
+                      color="neutral"
+                      variant="outline"
+              tone="raised"
                       onClick={() => navigate('/build')}
                     >
                       View All Builds
@@ -280,7 +282,7 @@ export default function BuildMission({
                   </p>
                   <div className={buttonRowClass}>
                     <Button
-                      color="green"
+                      color="theme"
                       variant="solid"
                       onClick={() =>
                         navigate(`/build/${latestPublishableBuild.id}`)
@@ -289,8 +291,9 @@ export default function BuildMission({
                       Open Build To Publish
                     </Button>
                     <Button
-                      color="logoBlue"
-                      variant="soft"
+                      color="neutral"
+                      variant="outline"
+              tone="raised"
                       onClick={() => navigate('/build')}
                     >
                       View All Builds
@@ -307,15 +310,16 @@ export default function BuildMission({
                   </p>
                   <div className={buttonRowClass}>
                     <Button
-                      color="green"
+                      color="theme"
                       variant="solid"
                       onClick={() => navigate('/build/new')}
                     >
                       Start Another Build
                     </Button>
                     <Button
-                      color="logoBlue"
-                      variant="soft"
+                      color="neutral"
+                      variant="outline"
+              tone="raised"
                       onClick={() => navigate('/build')}
                     >
                       View All Builds

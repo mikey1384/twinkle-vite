@@ -91,6 +91,7 @@ export default function Actions({
           onRequireSignIn={onRequireSignIn}
           theme={theme}
         />
+        <span data-welcome-tour={commentDisabled ? undefined : 'feed-comment'} style={{ display: 'inline-flex' }}>
         <ReplyActionButton
           label={commentLabel}
           count={commentsCount}
@@ -98,6 +99,7 @@ export default function Actions({
           disabled={!signInRequired && commentDisabled}
           onClick={onComment}
         />
+        </span>
         {recommendShown && (
           <RecommendActionButton
             isRecommendedByUser={recommendedByUser}

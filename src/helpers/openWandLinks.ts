@@ -1,3 +1,4 @@
+import { parseLandLink } from './landLinks';
 import {
   embedStandaloneBookLinks,
   mapMarkdownProseLines
@@ -74,8 +75,24 @@ export function embedStandaloneWandLinks(text: string) {
   });
 }
 
-// Feed and comment previews: standalone book and Wand links become embeds
+// The same for a land link, and for the invitation the game used to copy
+// ([Visit X in Firestar’s World](link)): both draw the land's card.
+function embedStandaloneLandLinks(text: string) {
+  if (!text || !text.includes('/visit-')) return text;
+  return mapMarkdownProseLines(text, (line) => {
+    const words = line.trim();
+    const invitation = /^\[(Visit .+ in Firestar[’']s World)\]\((\S+)\)$/.exec(words);
+    const land = /^ {0,3}\S/.test(line)
+      ? parseLandLink(invitation ? invitation[2] : words)
+      : null;
+    return land ? `![Land card](${land.path})` : line;
+  });
+}
+
+// Feed and comment previews: standalone book, land and Wand links become embeds
 // before the Markdown image extractors read the text.
 export function embedStandalonePreviewLinks(text: string) {
-  return embedStandaloneWandLinks(embedStandaloneBookLinks(text));
+  return embedStandaloneLandLinks(
+    embedStandaloneWandLinks(embedStandaloneBookLinks(text))
+  );
 }

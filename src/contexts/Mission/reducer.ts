@@ -19,7 +19,6 @@ export default function MissionReducer(
             ...state.missionObj[action.mission.id],
             ...action.mission,
             prevUserId: action.prevUserId,
-            tutorialId: action.mission.tutorialId || 0,
             loaded: true
           }
         }
@@ -37,8 +36,7 @@ export default function MissionReducer(
         newMissionObj[mission.id] = {
           ...newMissionObj[mission.id],
           ...mission,
-          prevUserId: action.prevUserId,
-          tutorialId: mission.tutorialId || 0
+          prevUserId: action.prevUserId
         };
       }
       const newMyAttempts = action.myAttempts;
@@ -100,37 +98,6 @@ export default function MissionReducer(
         }
       };
     }
-    case 'SET_ATTEMPT_OBJ':
-      return {
-        ...state,
-        attemptObj: {
-          ...state.attemptObj,
-          ...action.attemptObj
-        }
-      };
-    case 'SET_MANAGEMENT_OBJ':
-      return {
-        ...state,
-        managementObj: {
-          ...state.managementObj,
-          ...action.managementObj
-        }
-      };
-    case 'SET_SELECTED_MANAGEMENT_TAB':
-      return {
-        ...state,
-        selectedManagementTab: action.selectedTab
-      };
-    case 'SET_SELECTED_MISSIONS_TAB':
-      return {
-        ...state,
-        selectedMissionsTab: action.selectedTab
-      };
-    case 'SET_SELECTED_MISSION_LIST_TAB':
-      return {
-        ...state,
-        selectedMissionListTab: action.selectedTab
-      };
     case 'SET_MISSION_ATTEMPT': {
       return {
         ...state,

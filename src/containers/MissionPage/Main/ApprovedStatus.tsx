@@ -30,14 +30,9 @@ export default function ApprovedStatus({
   style?: React.CSSProperties;
 }) {
   const linkRole = useRoleColor('link', { fallback: 'logoBlue' });
-  const successRole = useRoleColor('success', { fallback: 'green' });
   const linkColor = useMemo(
     () => linkRole.getColor() || Color.logoBlue(),
     [linkRole]
-  );
-  const successColor = useMemo(
-    () => successRole.getColor() || Color.green(),
-    [successRole]
   );
   const onUpdateMissionAttempt = useMissionContext(
     (v) => v.actions.onUpdateMissionAttempt
@@ -100,7 +95,7 @@ export default function ApprovedStatus({
         footer={
           myAttempt.status === 'fail' && !isLegacy ? (
             <Button
-              color={successColor}
+              color="theme"
               onClick={() =>
                 onUpdateMissionAttempt({
                   missionId,

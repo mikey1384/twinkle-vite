@@ -5,10 +5,8 @@ import TaskComplete from '../components/TaskComplete';
 import { useKeyContext } from '~/contexts';
 
 export default function GitHub({
-  onSetMissionState,
   task
 }: {
-  onSetMissionState: (arg0: { missionId: any; newState: any }) => void;
   task: any;
 }) {
   const githubUsername = useKeyContext((v) => v.myState.githubUsername);
@@ -26,7 +24,7 @@ export default function GitHub({
           passMessage="Great job creating your GitHub account!"
         />
       ) : (
-        <GitHubVerifier task={task} onSetMissionState={onSetMissionState} />
+        <GitHubVerifier task={task} />
       )}
     </ErrorBoundary>
   );

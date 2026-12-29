@@ -119,11 +119,12 @@ function getButtonCls({
       shadow: '#1d4ed8'
     },
     success: {
-      bg: '#22c55e',
-      border: '#16a34a',
-      hover: '#16a34a',
-      active: '#15803d',
-      shadow: '#15803d'
+      // the same green as Button's success color
+      bg: '#16a34a',
+      border: '#15803d',
+      hover: '#15803d',
+      active: '#166534',
+      shadow: '#166534'
     },
     neutral: {
       bg: '#64748b',

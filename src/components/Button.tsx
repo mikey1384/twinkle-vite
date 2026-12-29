@@ -154,7 +154,13 @@ export default function Button(props: ButtonProps) {
   const isDisabled = !!(disabled || loading);
   const resolvedVariant: ButtonVariant = variant || 'solid';
   const resolvedColor =
-    color ||
+    // the old filled green, everywhere it is still asked for, is today's
+    // success green
+    (color === 'green' &&
+    !hoverColor &&
+    (resolvedVariant === 'solid' || resolvedVariant === 'soft')
+      ? 'success'
+      : color) ||
     (resolvedVariant === 'danger'
       ? 'danger'
       : resolvedVariant === 'outline' || resolvedVariant === 'ghost'
@@ -252,6 +258,9 @@ export default function Button(props: ButtonProps) {
           hoverBg = 'var(--tw-success-tint-hover, #dcfce7)';
           hoverBorder = 'var(--tw-success-border, #bbf7d0)';
           hoverTextColor = 'var(--tw-success-ink, #15803d)';
+          if (tone === 'raised') {
+            lipColor = 'var(--tw-success-border, #bbf7d0)';
+          }
         }
       } else if (resolvedColor === 'danger') {
         if (v === 'solid') {

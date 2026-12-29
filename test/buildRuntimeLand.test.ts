@@ -43,15 +43,68 @@ test('only a published member runtime can replace Explorer Friends, while previe
   }
 });
 
+test('land visits: a guest is only their Twinkle-issued token, names and settings are for members, and writes need the live app', () => {
+  const sent = { receiptId: 5, source: 'link', stay: 9, reaction: 'heart', userId: 9, hideName: true, fileId: 3 };
+  const guest = { signedIn: false, publicApp: true, guestToken: 'g.t.s' };
+  assert.deepEqual(planLandRequest('land:visit', sent, guest), {
+    operation: 'visit', scope: 'land:write', body: { receiptId: 5, source: 'link', stay: 9 }, publicRead: true, guestToken: 'g.t.s'
+  });
+  assert.equal(planLandRequest('land:card', sent, guest).guestToken, null);
+  assert.equal(planLandRequest('land:card', sent, guest).publicRead, true);
+  for (const type of ['land:visitors', 'land:visit-settings', 'land:visit-note', 'land:set-picture'])
+    assert.equal(planLandRequest(type, sent, guest).publicRead, false, type);
+  const member = { signedIn: true, publicApp: true };
+  assert.deepEqual(planLandRequest('land:visit', sent, member).body, { receiptId: 5, source: 'link', stay: 9, reaction: 'heart' });
+  assert.deepEqual(planLandRequest('land:visitors', sent, member).body, { receiptId: 5 });
+  assert.deepEqual(planLandRequest('land:visit-settings', sent, member).body, { hideName: true });
+  assert.deepEqual(planLandRequest('land:set-picture', sent, member).body, { receiptId: 5, fileId: 3 });
+  const live = { runtimeOnly: true, appMcpControlled: false, grant: 'grant' };
+  const bridge = readFileSync(new URL('../src/containers/Build/PreviewPanel/hooks/useHostBridge.ts', import.meta.url), 'utf8');
+  for (const op of ['visit', 'visit-settings', 'visit-note', 'set-picture']) {
+    assert.equal(isMutatingPreviewRequestType(`land:${op}`), true);
+    assert.equal(landRequestRuntimeGrant(op, live), 'grant');
+    assert.throws(() => landRequestRuntimeGrant(op, { ...live, runtimeOnly: false }), { code: 'land_not_live' });
+  }
+  for (const op of ['card', 'visitors', 'visit', 'visit-settings', 'visit-note', 'set-picture'])
+    assert.ok(bridge.includes(`case 'land:${op}':`), op);
+});
+
+test('card invites need the live app, are announced to the app, and carry only their own fields', () => {
+  assert.equal(hostSupportsFeature('land-card-invites'), true);
+  const live = { runtimeOnly: true, appMcpControlled: false, grant: 'published-grant' };
+  const sent = { key: 'main:0:0', cardId: 7, x: 1, y: 2, z: 3, yaw: 0, ownerId: 9, userId: 9, accept: true };
+  for (const [type, body] of [
+    ['invite-entity', { key: 'main:0:0', cardId: 7, x: 1, y: 2, z: 3, yaw: 0 }],
+    ['end-invite', { key: 'main:0:0', cardId: 7 }]
+  ] as const) {
+    assert.equal(isMutatingPreviewRequestType(`land:${type}`), true);
+    assert.equal(landRequestRuntimeGrant(type, live), live.grant);
+    for (const context of [{ ...live, runtimeOnly: false }, { ...live, grant: null }, { ...live, appMcpControlled: true }])
+      assert.throws(() => landRequestRuntimeGrant(type, context), { code: 'land_not_live' });
+    assert.deepEqual(planLandRequest(`land:${type}`, sent, { signedIn: true, publicApp: true }), {
+      operation: type,
+      scope: 'land:write',
+      body,
+      publicRead: false,
+      guestToken: null
+    });
+    // A signed-out visitor never reaches the public route with these.
+    assert.equal(planLandRequest(`land:${type}`, sent, { signedIn: false, publicApp: true }).publicRead, false);
+  }
+});
+
 test('land requests forward only documented fields, with the right scope', () => {
   assert.deepEqual([...LAND_REQUEST_TYPES].sort(), [
     'land:app-friends',
+    'land:card',
     'land:cells',
     'land:check',
     'land:edit',
+    'land:end-invite',
     'land:entities',
     'land:get-construction',
     'land:history',
+    'land:invite-entity',
     'land:mine',
     'land:my-friends',
     'land:place-entity',
@@ -60,9 +113,14 @@ test('land requests forward only documented fields, with the right scope', () =>
     'land:remove-entity',
     'land:reset',
     'land:set-app-friends',
+    'land:set-picture',
     'land:set-rules',
     'land:start-construction',
-    'land:undo-construction'
+    'land:undo-construction',
+    'land:visit',
+    'land:visit-note',
+    'land:visit-settings',
+    'land:visitors'
   ]);
   const edit = planLandRequest(
     'land:edit',
@@ -307,6 +365,8 @@ test('the host bridge wires land through the documented pieces', () => {
     "case 'land:entities':",
     "case 'land:place-entity':",
     "case 'land:remove-entity':",
+    "case 'land:invite-entity':",
+    "case 'land:end-invite':",
     "case 'land:my-friends':",
     "socket.on('build_app_land_event', handleBuildRuntimeLandEvent)",
     "socket.off('build_app_land_event', handleBuildRuntimeLandEvent)",

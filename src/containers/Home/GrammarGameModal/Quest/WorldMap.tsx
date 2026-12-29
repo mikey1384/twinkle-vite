@@ -537,7 +537,7 @@ export default function WorldMap({
   );
 
   return (
-    <div className={cx(wrapCls, navSlot && noChipsRowCls)}>
+    <div className={cx(wrapCls, navSlot && noChipsRowCls)} data-welcome-tour="quest-map">
       {navSlot ? createPortal(chips, navSlot) : chips}
       <WorldMastery world={world} busy={starting} collecting={collectingMastery} onCollect={onCollectMastery} />
       {/* the map fills the space left, keeping its painting's shape */}

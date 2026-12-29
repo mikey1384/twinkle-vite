@@ -126,7 +126,13 @@ export default function UserReducer(
           ...(accountChanged ? initialMyState : state.myState),
           ...normalizeCommunityFundsState(action.data),
           // a grown-up who was let in is an ordinary member again
-          limitedAccountKind: action.data?.limitedAccountKind || null
+          limitedAccountKind: action.data?.limitedAccountKind || null,
+          // sent only while something is locked
+          lockedFeatures: action.data?.lockedFeatures,
+          lockedChapters: action.data?.lockedChapters,
+          nextMission: action.data?.nextMission,
+          ownerChatPathId: action.data?.ownerChatPathId,
+          aiCardsOpen: action.data?.aiCardsOpen
         },
         missions: action.data.state?.missions || {},
         loaded: true,
@@ -494,6 +500,11 @@ function withoutViewerData(state: any, keepUserId?: number) {
       // members only: a visitor's answers never carry it
       realName: _realName,
       limitedAccountKind: _limitedAccountKind,
+      lockedFeatures: _lockedFeatures,
+      lockedChapters: _lockedChapters,
+      nextMission: _nextMission,
+      ownerChatPathId: _ownerChatPathId,
+      aiCardsOpen: _aiCardsOpen,
       ...rest
     } = user as Record<string, any>;
     // reloaded for the next viewer (a profile page refetches only when not loaded)

@@ -295,7 +295,7 @@ export default function Store() {
                   <ChangeUsername />
                 </ItemPanel>
               </div>
-              <div data-scroll-anchor-id="home-settings:reward-boost">
+              <div data-scroll-anchor-id="home-settings:reward-boost" data-welcome-tour="reward-boost">
                 <RewardBoostItem loading={!myDataLoaded} />
               </div>
               <div data-scroll-anchor-id="home-settings:file-size">

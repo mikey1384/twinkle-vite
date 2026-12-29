@@ -276,6 +276,15 @@ export interface User {
   canConnectParent?: boolean;
   // a parent, a grown-up waiting to be let in, or a Learner (App/LimitedAccount)
   limitedAccountKind?: 'parent' | 'waiting' | 'learner' | 'declined' | null;
+  // only for a new member whose features open chapter by chapter
+  lockedFeatures?: string[];
+  // the Explore chapter that opens each one
+  lockedChapters?: Record<string, string>;
+  nextMission?: 'explore' | null;
+  // their chat with Mikey, open while chat is locked (0: none yet)
+  ownerChatPathId?: number;
+  // AI Cards can be seen and summoned while trading ('cards') is locked
+  aiCardsOpen?: boolean;
   canGenerateAICard?: boolean;
   // own session only: where the user stands on invitation rewards
   inviteRewardsStatus?:

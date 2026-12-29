@@ -10,11 +10,9 @@ import { scrollElementToCenter } from '~/helpers';
 import RequiresComputer from '../../components/RequiresComputer';
 
 export default function ReplitVerifier({
-  task,
-  onSetMissionState
+  task
 }: {
   task: any;
-  onSetMissionState: (v: any) => void;
 }) {
   const missions = useKeyContext((v) => v.myState.missions);
   const updateMissionStatus = useAppContext(
@@ -93,12 +91,6 @@ export default function ReplitVerifier({
           buttons={[FirstButton, SecondButton]}
           taskId={task.id}
           taskType={task.missionType}
-          onOpenTutorial={() =>
-            onSetMissionState({
-              missionId: task.id,
-              newState: { tutorialStarted: true }
-            })
-          }
         >
           <MakeAccount
             onSetOkayPressed={() =>

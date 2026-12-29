@@ -18,6 +18,10 @@ interface PromptMessageProps {
   vocabErrorMessage?: string;
   isSubmitting?: boolean;
   isNewWord?: boolean;
+  // nobody has found it yet
+  undiscovered?: boolean;
+  // taken, but it counts for their mission
+  missionWord?: boolean;
   wordRegisterStatus?: any;
   statusMessage: string;
   canHit?: boolean;
@@ -25,18 +29,6 @@ interface PromptMessageProps {
   strikeAnimationKey?: number;
   maskWordMasterStatus?: boolean;
 }
-
-const gradientAnimation = keyframes`
-  0% {
-    background-position: 0% 50%;
-  }
-  50% {
-    background-position: 100% 50%;
-  }
-  100% {
-    background-position: 0% 50%;
-  }
-`;
 
 const bubbleBounce = keyframes`
   0%, 100% {
@@ -108,6 +100,8 @@ export default function PromptMessage({
   socketConnected,
   vocabErrorMessage,
   isNewWord,
+  undiscovered,
+  missionWord,
   isSubmitting,
   wordRegisterStatus,
   statusMessage,
@@ -197,18 +191,12 @@ export default function PromptMessage({
     if (vocabErrorMessage) return Color.rose();
     if (isPrivateDictionary) return '#475569';
     if (isCensored) return Color.rose();
-    if (isNewWord)
-      return {
-        background: 'linear-gradient(135deg, #ffe259 0%, #ffa751 100%)',
-        backgroundSize: '200% 200%',
-        animation: `${gradientAnimation} 3s ease infinite`
-      };
-    if (canHit) return Color.green();
+    if (canHit || missionWord) return Color.green();
     return Color.darkerGray();
   }, [
     vocabErrorMessage,
     isPrivateDictionary,
-    isNewWord,
+    missionWord,
     canHit,
     isCensored,
     strikeFlashActive,
@@ -284,6 +272,7 @@ export default function PromptMessage({
                     : statusMessage
                 }
                 background={statusBarBackground}
+                discovery={undiscovered && !isSubmitting && !maskWordMasterStatus && !isCensored}
               />
             )}
             {!showContent &&

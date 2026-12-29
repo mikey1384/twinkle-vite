@@ -313,12 +313,15 @@ export function playNote(
     at = 0,
     instrument = 'bell',
     level = 0.14,
-    hold = 0.2
+    hold = 0.2,
+    out
   }: {
     at?: number;
     instrument?: Instrument;
     level?: number;
     hold?: number;
+    // through this instead, so the caller can cut it short
+    out?: AudioNode;
   } = {}
 ) {
   const a = questAudio();
@@ -326,7 +329,7 @@ export function playNote(
   try {
     strike(
       a.ctx,
-      a.out,
+      out || a.out,
       instrument,
       midi,
       a.ctx.currentTime + 0.01 + at,
@@ -339,7 +342,7 @@ export function playNote(
 }
 
 // a low, round impact: a sine that drops in pitch (hits, stomps, landings)
-export function playThump(strength = 1, at = 0) {
+export function playThump(strength = 1, at = 0, out?: AudioNode) {
   const a = questAudio();
   if (!a) return;
   try {
@@ -352,7 +355,7 @@ export function playThump(strength = 1, at = 0) {
     gain.gain.setValueAtTime(0.0001, t0);
     gain.gain.exponentialRampToValueAtTime(0.4 * strength, t0 + 0.005);
     gain.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.28);
-    o.connect(gain).connect(a.out);
+    o.connect(gain).connect(out || a.out);
     o.start(t0);
     o.stop(t0 + 0.32);
   } catch {
@@ -366,7 +369,8 @@ export function playWhoosh(
   length = 0.35,
   at = 0,
   from = 1800,
-  to = 300
+  to = 300,
+  out?: AudioNode
 ) {
   const a = questAudio();
   if (!a) return;
@@ -384,7 +388,7 @@ export function playWhoosh(
     filter.frequency.exponentialRampToValueAtTime(to, t0 + length);
     const gain = a.ctx.createGain();
     gain.gain.value = level;
-    src.connect(filter).connect(gain).connect(a.out);
+    src.connect(filter).connect(gain).connect(out || a.out);
     src.start(t0);
   } catch {
     // decoration only

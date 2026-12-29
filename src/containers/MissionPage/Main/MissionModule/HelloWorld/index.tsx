@@ -57,12 +57,6 @@ export default function HelloWorld({
               newState: { codeObj: { ...codeObj, [exerciseLabel]: code } }
             })
           }
-          onOpenTutorial={() =>
-            onSetMissionState({
-              missionId: task.id,
-              newState: { tutorialStarted: true }
-            })
-          }
           prevUserId={task.prevUserId}
           taskType={task.missionType}
           style={{ marginTop: index === 0 ? 0 : '10rem' }}

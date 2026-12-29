@@ -1,6 +1,7 @@
 import { useNavigate } from 'react-router-dom';
 import { useAppContext, useChatContext, useKeyContext } from '~/contexts';
 import { useToast } from '~/contexts/Toast';
+import { ADMIN_USER_ID } from '~/constants/defaultValues';
 import { browserReportsOffline } from '~/helpers/browserNetwork';
 
 export interface DirectMessageRecipient {
@@ -76,6 +77,7 @@ export default function useOpenDirectMessage(componentPath: string) {
     }
     // A new chat has no channel yet; opening its tab already selected it.
     if (preselectChannel && pathId) onUpdateSelectedChannelId(channelId);
-    setTimeout(() => navigate(pathId ? `/chat/${pathId}` : `/chat/new`), 0);
+    const state = Number(recipient.id) === ADMIN_USER_ID ? { ownerChat: true } : undefined;
+    setTimeout(() => navigate(pathId ? `/chat/${pathId}` : `/chat/new`, { state }), 0);
   };
 }

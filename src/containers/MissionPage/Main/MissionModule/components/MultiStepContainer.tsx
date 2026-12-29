@@ -9,19 +9,16 @@ import { scrollElementToCenter } from '~/helpers';
 export default function MultiStepContainer({
   children,
   buttons = [],
-  onOpenTutorial,
   taskId,
   taskType
 }: {
   children: React.ReactNode;
   buttons?: object[];
-  onOpenTutorial: () => void;
   taskId: number;
   taskType: string;
 }) {
   const { pendingAction, runAction } = usePendingAction();
   const missions = useKeyContext((v) => v.myState.missions);
-  const warningColor = useKeyContext((v) => v.theme.warning.color);
   const updateMissionStatus = useAppContext(
     (v) => v.requestHelpers.updateMissionStatus
   );
@@ -148,18 +145,6 @@ export default function MultiStepContainer({
             <span style={{ marginLeft: '0.7rem' }}>Back</span>
           </Button>
         )}
-        <div
-          style={{
-            display: 'flex',
-            justifyContent: 'center',
-            fontSize: '1.7rem',
-            marginTop: '5rem'
-          }}
-        >
-          <Button variant="soft" tone="raised" color={warningColor} onClick={onOpenTutorial}>
-            {`I don't understand what I am supposed to do`}
-          </Button>
-        </div>
       </div>
     </ErrorBoundary>
   );
