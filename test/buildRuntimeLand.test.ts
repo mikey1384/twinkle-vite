@@ -116,6 +116,8 @@ test('land requests forward only documented fields, with the right scope', () =>
     'land:set-picture',
     'land:set-rules',
     'land:start-construction',
+    'land:taint',
+    'land:taint-hit',
     'land:undo-construction',
     'land:visit',
     'land:visit-note',
@@ -615,4 +617,18 @@ test('Wave 4: soundtracks:list-songs advertises host feature and wires signed-in
       helperBlock.includes('/api/soundtracks/${action}'),
     'requestBuildSoundtracks must post to public-soundtracks/songs and api/soundtracks/songs'
   );
+});
+
+test('tainted land: anybody may look, a guest helps with their Twinkle-issued token, and hits need the live app', () => {
+  const guest = { signedIn: false, publicApp: true, guestToken: 'g.t.s' };
+  const hits = [{ no: 1 }];
+  assert.deepEqual(planLandRequest('land:taint', { region: 'mountains1', userId: 9 }, guest), {
+    operation: 'taint', scope: 'land:read', body: { region: 'mountains1' }, publicRead: true, guestToken: null
+  });
+  assert.deepEqual(planLandRequest('land:taint-hit', { region: 'mountains1', zoneId: 'first', hits, callId: 'a', userId: 9 }, guest), {
+    operation: 'taint-hit', scope: 'land:write', body: { region: 'mountains1', zoneId: 'first', hits, callId: 'a' }, publicRead: true, guestToken: 'g.t.s'
+  });
+  assert.equal(planLandRequest('land:taint-hit', { hits }, { ...guest, signedIn: true }).publicRead, false);
+  assert.equal(isMutatingPreviewRequestType('land:taint-hit'), true);
+  assert.equal(isMutatingPreviewRequestType('land:taint'), false);
 });

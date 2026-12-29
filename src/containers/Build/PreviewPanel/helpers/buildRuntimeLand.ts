@@ -17,6 +17,8 @@ export const LAND_REQUEST_TYPES = new Set([
   'land:place-entity',
   'land:remove-entity',
   'land:card',
+  'land:taint',
+  'land:taint-hit',
   'land:visitors',
   'land:visit',
   'land:visit-settings',
@@ -126,6 +128,15 @@ const LAND_OPERATIONS: Record<
     scope: 'land:write',
     fields: ['cardId']
   },
+  // A tainted land (Twinkle Explorers). The page says which monsters were swung
+  // at; Twinkle decides everything else.
+  'land:taint': { operation: 'taint', scope: 'land:read', fields: ['region'], publicRead: true },
+  'land:taint-hit': {
+    operation: 'taint-hit',
+    scope: 'land:write',
+    fields: ['region', 'zoneId', 'hits', 'callId'],
+    publicGuest: true
+  },
   // Who visited a land. The server takes the visitor from the session (or the
   // guest token), never from the app, and gives names to the holder only.
   'land:card': { operation: 'card', scope: 'land:read', fields: ['receiptId'], publicRead: true },
@@ -201,6 +212,8 @@ export function landRequestRuntimeGrant(
     throw landRequestError('Open the published app to change the entities on your plot.', 'land_not_live');
   if (['visit', 'visit-settings', 'visit-note', 'set-picture'].includes(operation) && !liveGrant)
     throw landRequestError('Open the published app for land visits.', 'land_not_live');
+  if (operation === 'taint-hit' && !liveGrant)
+    throw landRequestError('Open the published app to help here.', 'land_not_live');
   return liveGrant;
 }
 
@@ -239,7 +252,7 @@ export function planLandRequest(
     scope: entry.scope,
     body,
     publicRead: Boolean(guest && (entry.publicRead || publicGuest || (entry.operation === 'get-construction' && body.nearby === true))),
-    guestToken: publicGuest && ['edit', 'visit'].includes(entry.operation) ? guestToken || null : null
+    guestToken: publicGuest && ['edit', 'visit', 'taint-hit'].includes(entry.operation) ? guestToken || null : null
   };
 }
 

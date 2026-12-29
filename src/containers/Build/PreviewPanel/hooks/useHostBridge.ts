@@ -9038,6 +9038,8 @@ export function useHostBridge({
           case 'land:place-entity':
           case 'land:remove-entity':
           case 'land:card':
+          case 'land:taint':
+          case 'land:taint-hit':
           case 'land:visitors':
           case 'land:visit':
           case 'land:visit-settings':
