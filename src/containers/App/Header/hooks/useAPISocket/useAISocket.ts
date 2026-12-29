@@ -45,10 +45,10 @@ import {
   type WebsiteAgentPurchase
 } from '~/containers/App/WebsiteAgentSpotlight';
 import {
-  findGuideSpotlightTargetElement,
   isTwinkleGuideTarget,
   sanitizeGuideTourRoute
 } from '~/helpers/guideSpotlight';
+import { waitForGuideTargetElement } from '~/helpers/guidePhoneMenu';
 import {
   normalizeGuideTourSteps,
   safeGuideTourResultPath
@@ -611,12 +611,10 @@ export default function useAISocket({
                     navigate(safeNav);
                     await new Promise((resolve) => setTimeout(resolve, 250));
                   }
-                  const deadline = Date.now() + 4_000;
-                  let element = findGuideSpotlightTargetElement(rawTarget);
-                  while (!element && Date.now() < deadline) {
-                    await new Promise((resolve) => setTimeout(resolve, 150));
-                    element = findGuideSpotlightTargetElement(rawTarget);
-                  }
+                  const element = await waitForGuideTargetElement(
+                    rawTarget,
+                    4_000
+                  );
                   if (!element) {
                     result = {
                       ok: false,

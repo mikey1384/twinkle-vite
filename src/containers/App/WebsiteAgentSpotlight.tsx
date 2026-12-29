@@ -52,6 +52,7 @@ import {
   type GuideTourState,
   type GuideTourStep
 } from '~/helpers/guideTour';
+import { waitForGuideTargetElement } from '~/helpers/guidePhoneMenu';
 import { reportFeatureHealth } from '~/helpers/featureHealthBeacon';
 
 export type WebsiteAgentSpotlightAction =
@@ -395,20 +396,6 @@ function closeGuideTour(tour: GuideTour) {
   restoreAssistantDockAfterTour();
 }
 
-async function waitForGuideTarget(
-  target: TwinkleGuideTargetId,
-  timeoutMs: number,
-  cancelled: () => boolean
-) {
-  const deadline = Date.now() + timeoutMs;
-  let element = findGuideSpotlightTargetElement(target);
-  while (!element && Date.now() < deadline && !cancelled()) {
-    await wait(120);
-    element = findGuideSpotlightTargetElement(target);
-  }
-  return cancelled() ? null : element;
-}
-
 // Navigates for a tour step (when the step lives elsewhere) and waits for its
 // anchor. The stop it heads to becomes the tour's expected route, so the
 // route change it causes never ends the tour while any other one does.
@@ -427,7 +414,7 @@ async function navigateForTourStep({
   const to = guideTourNavigationFor(step, from);
   if (!to) {
     tour.expectedRoute = from;
-    return waitForGuideTarget(step.target, timeoutMs, cancelled);
+    return waitForGuideTargetElement(step.target, timeoutMs, cancelled);
   }
   tour.expectedRoute = to;
   // The first move keeps the member's own page in history (Back returns to
@@ -436,7 +423,7 @@ async function navigateForTourStep({
     replace: tour.started && guideTourNavigationReplaces(from, to)
   });
   await wait(60);
-  return waitForGuideTarget(step.target, timeoutMs, cancelled);
+  return waitForGuideTargetElement(step.target, timeoutMs, cancelled);
 }
 
 // Same rule as the first step and single-step spotlights: never ring an
@@ -661,7 +648,7 @@ function reconcileGuideTourRoute(route: string) {
   void settleTourStep(
     tour,
     token,
-    waitForGuideTarget(
+    waitForGuideTargetElement(
       tour.state.steps[decision.index].target,
       GUIDE_TOUR_TARGET_WAIT_MS,
       () => tour.closed || token !== tour.moveToken

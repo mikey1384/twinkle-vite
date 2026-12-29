@@ -44,6 +44,7 @@ import {
   isParentDashboardPagePath,
   isShowcasePagePath
 } from '~/helpers/appAddressLinks';
+import { GUIDE_PHONE_MENU_EVENT } from '~/helpers/guidePhoneMenu';
 import { newspaperRedirectPath } from '~/helpers/newspaperLinks';
 import { Color, mobileMaxWidth } from '~/constants/css';
 import {
@@ -780,6 +781,15 @@ export default function App() {
     }),
     [myState]
   );
+  // Zero and Ciel open the phone menu to point at what lives inside it.
+  useEffect(() => {
+    function handleGuidePhoneMenu(event: Event) {
+      setMobileMenuShown((event as CustomEvent).detail?.open === true);
+    }
+    window.addEventListener(GUIDE_PHONE_MENU_EVENT, handleGuidePhoneMenu);
+    return () =>
+      window.removeEventListener(GUIDE_PHONE_MENU_EVENT, handleGuidePhoneMenu);
+  }, []);
   const keyContextHelpers = useMemo(
     () => ({ checkUserChange, setMobileMenuShown }),
     [checkUserChange]

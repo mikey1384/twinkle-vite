@@ -1257,6 +1257,7 @@ export default function Newspaper() {
         <div className={newsprintClass}>
           <header
             className={mastheadClass}
+            data-twinkle-guide="newspaper-cover"
             data-scroll-anchor-id={NEWSPAPER_TOP_ANCHOR_ID}
           >
             <NewspaperMasthead
@@ -1485,7 +1486,6 @@ export default function Newspaper() {
               <div
                 className={editionHeadlineBlockClass}
                 data-scroll-anchor-id="newspaper:cover"
-                data-twinkle-guide="newspaper-cover"
               >
                 <div
                   className={coverSource ? sourceClass : undefined}

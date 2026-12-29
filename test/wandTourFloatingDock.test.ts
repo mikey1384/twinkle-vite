@@ -73,6 +73,10 @@ function loadSpotlightModule(dockState: any, extraDeps: Record<string, any> = {}
         extraDeps.findGuideTarget?.(id) ?? null,
       isGuideTargetElementCurrent: () => true
     },
+    '~/helpers/guidePhoneMenu': {
+      waitForGuideTargetElement: async (id: string) =>
+        extraDeps.findGuideTarget?.(id) ?? null
+    },
     '~/helpers/guideTour': {
       GUIDE_TOUR_TARGET_WAIT_MS: 200,
       advanceGuideTour: (state: any, action: string) =>
