@@ -172,10 +172,11 @@ export default function MyApp() {
           color="logoBlue"
           variant="solid"
           loading={busy === 'ask'}
-          disabled={Boolean(busy) || !message.trim()}
+          disabled={Boolean(busy) || working || !message.trim()}
         >
           Start building
         </Button>
+        {working && <p>Lumine is still working on your other app. You can start this one when it’s done.</p>}
       </form>
     );
   }
@@ -357,6 +358,7 @@ export default function MyApp() {
   }
 
   async function handle(what: 'ask' | 'stop' | 'show' | 'pick', work: () => Promise<any>) {
+    if (asking.current) return false;
     asking.current = true;
     setBusy(what);
     setFailed('');

@@ -389,6 +389,7 @@ export default function SignUpForm({
               isStudent={!isParent && isYoung && youngPath === 'student'}
               saidYes={hagwonYes}
               branch={hagwonPick}
+              typedName={hagwonName}
               onBranch={setHagwonPick}
               onYes={() => setHagwonYes(true)}
               onAnswer={(branch, name) => {
@@ -567,7 +568,8 @@ export default function SignUpForm({
   }
 
   function handleBackFromForm() {
-    if (hagwonAnswered && !isTeacher) clearHagwon();
+    // one step back: what they picked and typed is still there
+    if (hagwonAnswered && !isTeacher) setHagwonAnswered(false);
     else leaveLastStep();
   }
 

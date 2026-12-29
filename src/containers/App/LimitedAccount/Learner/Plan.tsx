@@ -27,6 +27,15 @@ export default function Plan({ onPaid }: { onPaid: () => void }) {
     () => new URLSearchParams(window.location.search).get('paid') === '1'
   );
 
+  // the browser's Back from Stripe can show this page as it was left
+  useEffect(() => {
+    const handleShow = (event: PageTransitionEvent) => {
+      if (event.persisted) setBusy(false);
+    };
+    window.addEventListener('pageshow', handleShow);
+    return () => window.removeEventListener('pageshow', handleShow);
+  }, []);
+
   useEffect(() => {
     let gone = false;
     let timer: ReturnType<typeof setTimeout>;

@@ -5,6 +5,7 @@ import SignUpForm from './SignUpForm';
 import RestoreAccount from './RestoreAccount';
 import Main from './Main';
 import ErrorBoundary from '~/components/ErrorBoundary';
+import { keepChildToMake } from '~/helpers/parentInvite';
 import { useAppContext } from '~/contexts';
 import {
   hasRejectedAuthSessionMarker,
@@ -198,6 +199,8 @@ export default function Signin({ onHide }: { onHide: () => void }) {
   );
 
   function handleModalClose() {
+    // what a child said for their parent isn't for whoever comes next
+    keepChildToMake(null);
     if (!sessionInterruption) {
       onHide();
       return;

@@ -33,6 +33,7 @@ export default function ParentAccountStep({
   const auth = useAppContext((v) => v.requestHelpers.auth);
   const recordLogout = useAppContext((v) => v.requestHelpers.recordLogout);
   const onLogout = useAppContext((v) => v.user.actions.onLogout);
+  const sessionInterruption = useAppContext((v) => v.user.state.sessionInterruption);
   const { userId, username: signedInAs } = useMyState();
   const onOpenSigninModal = useAppContext(
     (v) => v.user.actions.onOpenSigninModal
@@ -172,10 +173,9 @@ export default function ParentAccountStep({
     navigate('/parent');
     if (userId && signedInAs === offer?.username) return;
     // someone else is signed in here, perhaps the child
-    if (userId) {
-      void recordLogout(auth());
-      onLogout();
-    }
+    if (userId) void recordLogout(auth());
+    // an old sign-in that ran out would keep the window closed
+    if (userId || sessionInterruption) onLogout();
     openSignupAs('parentLogin');
     onOpenSigninModal();
   }

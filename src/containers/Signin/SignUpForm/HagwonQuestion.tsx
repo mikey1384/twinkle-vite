@@ -18,6 +18,7 @@ export default function HagwonQuestion({
   korean,
   saidYes,
   branch,
+  typedName = '',
   onYes,
   onBranch,
   onAnswer
@@ -31,6 +32,7 @@ export default function HagwonQuestion({
   // picked, and their Korean name comes next. A parent gives the name with the
   // child's own account.
   branch: string;
+  typedName?: string;
   onYes: () => void;
   onBranch: (branchKey: string) => void;
   // null: they don't go to one; undefined: not answered
@@ -43,7 +45,7 @@ export default function HagwonQuestion({
     { branchKey: string; name: string }[] | null
   >(null);
   const [failed, setFailed] = useState(false);
-  const [name, setName] = useState('');
+  const [name, setName] = useState(typedName);
   const text = korean ? KOREAN : forChild ? PARENT : STUDENT;
 
   useEffect(() => {

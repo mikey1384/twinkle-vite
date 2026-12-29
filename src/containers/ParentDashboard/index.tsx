@@ -756,9 +756,10 @@ export default function ParentDashboard({
   }, [returnedFromCard, checkedChildId, linksLoaded, viewSettled]);
   // a child under 14 handed their parent the sign-up: their account comes next
   useEffect(() => {
-    if (isParentAccount && linksLoaded && readChildToMake()) {
+    if (isParentAccount && linksLoaded && !links.length && readChildToMake()) {
       setMakingChild(true);
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isParentAccount, linksLoaded]);
   // the code leaves the address bar, and a link opened later counts too
   useEffect(() => {
