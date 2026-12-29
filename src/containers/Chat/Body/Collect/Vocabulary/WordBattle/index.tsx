@@ -124,6 +124,7 @@ export default function WordBattleGate({
   const startWordBattle = useAppContext((v) => v.requestHelpers.startWordBattle);
   const answerWordBattle = useAppContext((v) => v.requestHelpers.answerWordBattle);
   const continueWordBattle = useAppContext((v) => v.requestHelpers.continueWordBattle);
+  const parryWordBattle = useAppContext((v) => v.requestHelpers.parryWordBattle);
   const loadWordBattleAudio = useAppContext((v) => v.requestHelpers.loadWordBattleAudio);
   const captureWordBattle = useAppContext((v) => v.requestHelpers.captureWordBattle);
   const onUnlockWordDefinitions = useChatContext((v) => v.actions.onUnlockWordDefinitions);
@@ -163,9 +164,10 @@ export default function WordBattleGate({
       },
       answer: (args) => answerWordBattle(args),
       continueBattle: (args) => continueWordBattle(args),
+      parry: (args) => parryWordBattle(args),
       loadAudio: (args) => loadWordBattleAudio(args)
     }),
-    [answerWordBattle, continueWordBattle, loadWordBattleAudio, startWordBattle, seenForm]
+    [answerWordBattle, continueWordBattle, loadWordBattleAudio, parryWordBattle, startWordBattle, seenForm]
   );
 
   useEffect(() => {

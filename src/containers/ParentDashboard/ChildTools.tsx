@@ -2,14 +2,17 @@ import React, { useState } from 'react';
 import { useAppContext } from '~/contexts';
 import type { ParentLink } from './AddChild';
 import ChildAccounts from './ChildAccounts';
+import ChildClosing from './ChildClosing';
 import ChildHagwon from './ChildHagwon';
 import ChildLimits from './ChildLimits';
 import ChildSettings from './ChildSettings';
 import ChildSignIn from './ChildSignIn';
+import { CLOSING_COPY } from './closingCopy';
 import type { ParentCopy, ParentLang } from './copy';
 import { LIMIT_COPY } from './limitCopy';
 import OpenTwinkle from './OpenTwinkle';
 import { SETTING_COPY } from './settingCopy';
+import ToolRow from './ToolRow';
 
 // The only copy of a password just set, and a code already made. The page keeps
 // them, since it redraws when the parent looks at another child.
@@ -17,6 +20,8 @@ export interface KeptForChild {
   password?: string;
   code?: string;
 }
+
+type Tool = 'limits' | 'chat' | 'pause' | 'password' | 'invite' | 'closing';
 
 // What a parent can do for one connected child, under their name.
 export default function ChildTools({
@@ -37,114 +42,44 @@ export default function ChildTools({
   cardError: string;
   onKeep: (kept: KeptForChild) => void;
   onLogInAsChild?: (username: string) => void;
-  // the button that ends the connection, last in the row
+  // the row that ends the connection
   children: React.ReactNode;
 }) {
   const setChildPassword = useAppContext(
     (v) => v.requestHelpers.setChildPassword
   );
   const makeCode = useAppContext((v) => v.requestHelpers.makeOtherParentCode);
-  const [open, setOpen] = useState<'' | 'limits' | 'chat' | 'pause' | 'password' | 'invite'>('');
+  const [open, setOpen] = useState<Tool | ''>(link.closing ? 'closing' : '');
+  // as it is now: asking or undoing here changes it before the page reloads
+  const [closing, setClosing] = useState(link.closing || null);
   const [password, setPassword] = useState('');
   const { code = '', password: done = '' } = kept;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const active = link.state === 'active';
+  const closed = active && closing === 'closing';
 
   return (
     <>
       {link.hasOtherParent ? <span>{t.inviteOther}</span> : null}
-      {link.used === false && link.child ? (
-        <ChildSignIn lang={lang} username={link.child.username} learner={link.needsCard} onLogIn={onLogInAsChild} />
-      ) : null}
-      {(link.needsCard || link.cardAsked) && link.child ? (
-        <OpenTwinkle asked={Boolean(link.cardAsked)} lang={lang} childUserId={link.child.userId} cardError={cardError} />
-      ) : null}
-      {link.state === 'active' ? <ChildHagwon lang={lang} learner={link.needsCard} linkId={link.id} /> : null}
-      {link.state === 'active' ? <ChildAccounts lang={lang} linkId={link.id} /> : null}
-      <span className="pd-stop-row">
-        {link.state === 'active' ? (
-          <button
-            type="button"
-            aria-expanded={open === 'limits'}
-            disabled={busy}
-            onClick={() => toggle('limits')}
-          >
-            {LIMIT_COPY[lang].open}
-          </button>
+      {closed ? null : (
+        <>
+          {link.used === false && link.child ? (
+            <ChildSignIn lang={lang} username={link.child.username} learner={link.needsCard} onLogIn={onLogInAsChild} />
+          ) : null}
+          {(link.needsCard || link.cardAsked) && link.child ? (
+            <OpenTwinkle asked={Boolean(link.cardAsked)} lang={lang} childUserId={link.child.userId} cardError={cardError} />
+          ) : null}
+          {active ? <ChildHagwon lang={lang} learner={link.needsCard} linkId={link.id} /> : null}
+        </>
+      )}
+      <div className="pd-tool-list">
+        {/* a closing account can't be signed in to: only its date and the way back stay */}
+        {closed ? null : renderTools()}
+        {active && (closed || open === 'closing') ? (
+          <ChildClosing lang={lang} linkId={link.id} onState={setClosing} onCancel={() => setOpen('')} />
         ) : null}
-        {link.state === 'active'
-          ? (['chat', 'pause'] as const).map((kind) => (
-              <button key={kind} type="button" aria-expanded={open === kind} disabled={busy} onClick={() => toggle(kind)}>
-                {kind === 'chat' ? SETTING_COPY[lang].openChat : SETTING_COPY[lang].pause}
-              </button>
-            ))
-          : null}
-        {link.canSetPassword ? (
-          <button
-            type="button"
-            aria-expanded={open === 'password'}
-            disabled={busy}
-            onClick={() => toggle('password')}
-          >
-            {t.passOpen}
-          </button>
-        ) : null}
-        {link.canInviteParent ? (
-          <button
-            type="button"
-            aria-expanded={open === 'invite'}
-            disabled={busy}
-            onClick={handleInvite}
-          >
-            {t.inviteOpen}
-          </button>
-        ) : null}
-        {children}
-      </span>
-      {open === 'limits' && link.state === 'active' ? <ChildLimits t={t} lang={lang} linkId={link.id} /> : null}
-      {(open === 'chat' || open === 'pause') && link.state === 'active' ? <ChildSettings key={open} t={t} lang={lang} linkId={link.id} kind={open} /> : null}
-      {open === 'password' && link.canSetPassword ? (
-        <form className="pd-child-tool" onSubmit={handlePassword}>
-          <label className="pd-field-label" htmlFor={`pd-pass-${link.id}`}>
-            {t.passLabel}
-          </label>
-          <div className="pd-code-row">
-            {/* shown as typed: the parent has to pass it on */}
-            <input
-              id={`pd-pass-${link.id}`}
-              className="pd-signin-input"
-              value={password}
-              aria-invalid={Boolean(error)}
-              aria-describedby={`pd-pass-note-${link.id}`}
-              maxLength={200}
-              autoComplete="off"
-              autoCapitalize="none"
-              spellCheck={false}
-              onChange={(e) => {
-                setPassword(e.target.value);
-                setError('');
-              }}
-            />
-            <button
-              type="submit"
-              className="pd-btn pd-btn-blue"
-              disabled={busy || password.trim().length < 5}
-            >
-              {t.passSubmit}
-            </button>
-          </div>
-          <p id={`pd-pass-note-${link.id}`} className="pd-card-note">
-            {t.passNote}
-          </p>
-        </form>
-      ) : null}
-      {open === 'invite' && link.canInviteParent ? (
-        <div className="pd-child-tool">
-          <p>{t.inviteLead}</p>
-          <output className="pd-invite-code">{code}</output>
-          <p className="pd-card-note">{t.inviteNote}</p>
-        </div>
-      ) : null}
+      </div>
       {done ? (
         <p className="pd-status-ok" role="status">
           {t.passDone}
@@ -161,7 +96,81 @@ export default function ChildTools({
     </>
   );
 
-  function toggle(next: 'limits' | 'chat' | 'pause' | 'password' | 'invite') {
+  function renderTools() {
+    return (
+      <>
+        {active ? (
+          <>
+            {renderRow('limits', LIMIT_COPY[lang].open, <ChildLimits t={t} lang={lang} linkId={link.id} />)}
+            {renderRow('chat', SETTING_COPY[lang].openChat, <ChildSettings t={t} lang={lang} linkId={link.id} kind="chat" />)}
+            {renderRow('pause', SETTING_COPY[lang].pause, <ChildSettings t={t} lang={lang} linkId={link.id} kind="pause" />)}
+          </>
+        ) : null}
+        {link.canSetPassword ? renderRow('password', t.passOpen, renderPassword()) : null}
+        {link.canInviteParent ? (
+          <ToolRow label={t.inviteOpen} open={open === 'invite'} disabled={busy} onClick={handleInvite}>
+            <div className="pd-child-tool">
+              <p>{t.inviteLead}</p>
+              <output className="pd-invite-code">{code}</output>
+              <p className="pd-card-note">{t.inviteNote}</p>
+            </div>
+          </ToolRow>
+        ) : null}
+        {active ? <ChildAccounts lang={lang} linkId={link.id} /> : null}
+        {children}
+        {/* its panel is drawn by the caller, so asking doesn't load it again */}
+        {active ? renderRow('closing', closing ? CLOSING_COPY[lang].see : CLOSING_COPY[lang].open, null, true) : null}
+      </>
+    );
+  }
+
+  function renderRow(tool: Tool, label: string, panel: React.ReactNode, quiet = false) {
+    return (
+      <ToolRow label={label} open={open === tool} quiet={quiet} disabled={busy} onClick={() => toggle(tool)}>
+        {panel}
+      </ToolRow>
+    );
+  }
+
+  function renderPassword() {
+    return (
+      <form className="pd-child-tool" onSubmit={handlePassword}>
+        <label className="pd-field-label" htmlFor={`pd-pass-${link.id}`}>
+          {t.passLabel}
+        </label>
+        <div className="pd-code-row">
+          {/* shown as typed: the parent has to pass it on */}
+          <input
+            id={`pd-pass-${link.id}`}
+            className="pd-signin-input"
+            value={password}
+            aria-invalid={Boolean(error)}
+            aria-describedby={`pd-pass-note-${link.id}`}
+            maxLength={200}
+            autoComplete="off"
+            autoCapitalize="none"
+            spellCheck={false}
+            onChange={(e) => {
+              setPassword(e.target.value);
+              setError('');
+            }}
+          />
+          <button
+            type="submit"
+            className="pd-btn pd-btn-blue"
+            disabled={busy || password.trim().length < 5}
+          >
+            {t.passSubmit}
+          </button>
+        </div>
+        <p id={`pd-pass-note-${link.id}`} className="pd-card-note">
+          {t.passNote}
+        </p>
+      </form>
+    );
+  }
+
+  function toggle(next: Tool) {
     setError('');
     setOpen(open === next ? '' : next);
   }

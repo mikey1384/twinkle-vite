@@ -60,7 +60,6 @@ import {
   type LiteHostViewer
 } from './LiteHost';
 import { createLiteSocketBinder } from './liteSocket';
-import LiteChildLimit from './LiteChildLimit';
 import useLitePresenceReporting from './useLitePresenceReporting';
 import { clearAppLifecycleFrameBackup } from '~/helpers/buildAppLifecycle';
 import type { PreviewFrameRetiredHandler } from '~/containers/Build/PreviewPanel/types';
@@ -713,17 +712,6 @@ async function start() {
               if (reportWaiting) queueMicrotask(showReport);
             }}
             onRuntimeObservation={telemetry.recordRuntimeObservation}
-          />
-        ) : null}
-        {userId ? (
-          <LiteChildLimit
-            // linking a Twinkle account brings its limits: ask again
-            key={`${userId}-${accountKind}`}
-            frame={frame!}
-            lang={liteHostLang()}
-            siteOrigin={config!.siteOrigin}
-            t={t}
-            userId={userId}
           />
         ) : null}
         {isAccountSheetMounted && accountSheetView ? (

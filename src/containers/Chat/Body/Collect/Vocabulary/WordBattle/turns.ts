@@ -60,6 +60,8 @@ export type BattleEvent =
     }
   | { kind: 'guard_break'; weakHit: boolean; focusGained: boolean }
   | { kind: 'counter_break'; moveName: string; damage: number; swift?: boolean }
+  // A surprise parry: right hits back; a miss costs a heart and heals it.
+  | { kind: 'parry'; correct: boolean; timedOut?: boolean; damage?: number; halfHearts?: number; healed?: number }
   // The monster is dazed: its next turn is your free strike.
   | { kind: 'stun' }
   | { kind: 'standing' }
@@ -78,6 +80,8 @@ export interface BattleMeter {
   plain: boolean;
   // Defense rules 2: the monster is dazed (older servers leave it out).
   stunned?: boolean;
+  // A win streak's harder monster (absent on a normal one).
+  hunt?: { level: string; hp: number; time: number; manyToday?: boolean };
   // Battle Flow Big Wins: server-tracked Momentum, Boss Guard & Stagger state.
   flow?: BattleFlowMeter;
 }
@@ -192,6 +196,9 @@ export function eventLine(
       return event.damage > 0
         ? `COUNTER BREAK! You shattered ${event.moveName} and struck ${W} back for ${event.damage}!`
         : `COUNTER BREAK! You canceled ${event.moveName}!`;
+    case 'parry':
+      if (event.correct) return `Parried! You strike ${W} back for ${event.damage || 0}!`;
+      return `${event.timedOut ? 'Too slow!' : 'Missed!'} ${W} hits you${event.healed ? ` and recovers ${event.healed} HP` : ''}.`;
     case 'stun':
       return `${W} is seeing stars! It loses its next turn.`;
     case 'card': {
@@ -239,6 +246,16 @@ export function freeStrikeLine(word: string) {
 // The gentle first v2 battle's tip, shown under the encounter line.
 export const FIRST_BATTLE_TIP = 'Tip: answer right to attack. On its turn, answer right to dodge!';
 
+// A win streak's harder monster says so under the encounter line.
+export function huntTip(hunt: NonNullable<BattleMeter['hunt']>) {
+  const parts = [
+    hunt.hp > 0 ? `+${hunt.hp} HP` : '',
+    hunt.time < 1 ? `${Math.round((1 - hunt.time) * 100)}% less time` : ''
+  ].filter(Boolean);
+  if (!parts.length) return '';
+  return `${hunt.manyToday ? '30+ battles today' : 'Win streak'}: ${parts.join(', ')}.`;
+}
+
 export function koLines(word: string) {
   return ["You're out of hearts!", `${word.toUpperCase()} ran off while you caught your breath.`];
 }
@@ -250,6 +267,7 @@ export function eventHoldMs(event: BattleEvent) {
   if (event.kind === 'card') return event.outcome === 'counter' || event.outcome === 'parry' ? 2600 : 2200;
   if (event.kind === 'guard_break' || event.kind === 'counter_break') return 1150;
   if (event.kind === 'stun') return 1300;
+  if (event.kind === 'parry') return event.correct ? 1150 : 300;
   if (event.kind === 'attack' && (event.crit || event.overdrive || event.staggered)) return 950;
   return 650;
 }
@@ -269,6 +287,12 @@ export function applyEvent(meter: BattleMeter, event: BattleEvent): BattleMeter 
       return meter.flow
         ? { ...meter, flow: { ...meter.flow, guard: 0, staggered: true } }
         : meter;
+    case 'parry':
+      return {
+        ...meter,
+        mhp: Math.min(meter.mmax, Math.max(0, meter.mhp - (event.damage || 0) + (event.healed || 0))),
+        php: Math.max(0, meter.php - (event.halfHearts || 0))
+      };
     case 'hit':
       return { ...meter, php: Math.max(0, meter.php - event.halfHearts) };
     case 'stun':

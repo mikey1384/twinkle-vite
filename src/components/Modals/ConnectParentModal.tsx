@@ -6,6 +6,7 @@ import Modal from '~/components/Modal';
 import { useAppContext } from '~/contexts';
 import { childLimitChanged } from '~/containers/App/ChildLimit/useChildLimit';
 import { parentInviteUrl } from '~/helpers/parentInvite';
+import MyClosing from './MyClosing';
 import MyLimits from './MyLimits';
 
 const CODE_MS = 30 * 60 * 1000;
@@ -173,6 +174,7 @@ export default function ConnectParentModal({ onHide }: { onHide: () => void }) {
             ))}
           </ul>
         )}
+        {connected ? <MyClosing key={`closing-${connected}`} /> : null}
         {connected ? <MyLimits key={connected} /> : null}
         {links && !asking.length && (
           <section>

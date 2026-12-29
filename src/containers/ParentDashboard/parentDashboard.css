@@ -3143,8 +3143,76 @@ select.pd-signin-input {
   cursor: default;
 }
 
-.pd-stop-row .pd-stop {
+.pd-tool-list {
+  margin-top: 10px;
+  overflow: hidden;
+  border-radius: 10px;
+  background-color: var(--pd-card);
+}
+
+.pd-tool-list > * + .pd-tool-row,
+.pd-tool-list > * + .pd-tool-said {
+  border-top: 1px solid var(--pd-line2);
+}
+
+.pd-tool-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  min-height: 48px;
+  padding: 10px 14px;
+  border: 0;
+  background: none;
+  color: var(--pd-ink);
+  font: inherit;
+  font-weight: 700;
+  line-height: 1.4;
+  text-align: left;
+  word-break: keep-all;
+  cursor: pointer;
+}
+
+.pd-tool-row:hover {
+  background-color: var(--pd-well2);
+}
+
+.pd-tool-row:focus-visible {
+  outline: 2px solid var(--pd-blue);
+  outline-offset: -2px;
+}
+
+.pd-tool-row:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.pd-tool-row.is-quiet {
   color: var(--pd-body);
+  font-weight: 500;
+}
+
+.pd-tool-row svg {
+  flex: none;
+  width: 14px;
+  font-size: 12px;
+  color: var(--pd-faint);
+}
+
+.pd-tool-said {
+  margin: 0;
+  padding: 10px 14px;
+}
+
+.pd-tool-said p {
+  margin: 0;
+}
+
+.pd-tool-list .pd-child-tool {
+  margin-top: 0;
+  padding: 12px 14px 18px;
+  border-radius: 0;
 }
 
 .pd-status-ok {

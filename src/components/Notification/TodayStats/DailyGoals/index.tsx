@@ -253,7 +253,7 @@ export default function DailyGoals({
               >
                 <Icon icon={repairNoticeIcon} />
                 <span>
-                  {streakRepairAvailable ? 'Repair ready' : 'Streak repair'}
+                  {streakRepairAvailable ? 'Repair ready' : 'Daily Goals streak'}
                 </span>
               </div>
               <p
@@ -265,8 +265,8 @@ export default function DailyGoals({
                 `}
               >
                 {streakRepairAvailable
-                  ? `Restore ${repairableStreak} days by finishing all 3 tasks today.`
-                  : `${repairCost.toLocaleString()} coins restores your ${repairableStreak}-day streak.`}
+                  ? `Finish all 3 Daily Goals today to keep your ${repairableStreak}-day streak.`
+                  : `${repairCost.toLocaleString()} coins restores your ${repairableStreak}-day Daily Goals streak.`}
               </p>
             </div>
             <button
@@ -364,8 +364,8 @@ export default function DailyGoals({
               `}
             >
               {streakRepairAvailable
-                ? `Your ${repairableStreak}-day streak is protected`
-                : `Save your ${repairableStreak}-day streak`}
+                ? `Your ${repairableStreak}-day Daily Goals streak is protected`
+                : `Save your ${repairableStreak}-day Daily Goals streak`}
             </p>
             <p
               className={css`
@@ -376,8 +376,8 @@ export default function DailyGoals({
               `}
             >
               {streakRepairAvailable
-                ? `Complete all 3 tasks today to continue to ${nextStreak} days.`
-                : `You missed yesterday, but you can still repair the streak today and continue to ${nextStreak} days once all 3 tasks are done.`}
+                ? `Finish all 3 Daily Goals (W, G, A) today to continue to ${nextStreak} days.`
+                : `You didn't finish all 3 Daily Goals (W, G, A) yesterday. Repair this streak, then finish all 3 today to continue to ${nextStreak} days. Your Daily Reflection streak is separate.`}
             </p>
             <div
               className={css`
@@ -517,7 +517,7 @@ export default function DailyGoals({
       setRepairError(
         typeof (error as any)?.message === 'string' && (error as any).message
           ? (error as any).message
-          : 'Failed to purchase Daily Tasks streak repair'
+          : 'Failed to purchase Daily Goals streak repair'
       );
     } finally {
       setPurchasingRepair(false);

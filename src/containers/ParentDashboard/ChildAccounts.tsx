@@ -1,12 +1,12 @@
 import React, { useEffect, useState } from 'react';
 import { useAppContext } from '~/contexts';
 import type { ParentLang } from './copy';
+import ToolRow from './ToolRow';
 
 const WORDS = {
   ko: {
     ask: '자녀에게 다른 트윈클닷컴 계정이 있나요?',
     note: '이용 시간, 채팅 설정, 일시 정지가 그 계정에도 함께 적용됩니다. 저희가 먼저 확인합니다.',
-    open: '계정 알려 주기',
     label: '다른 계정의 사용자 이름',
     send: '보내기',
     cancel: '취소',
@@ -20,7 +20,6 @@ const WORDS = {
   en: {
     ask: 'Does your child have another Twinkle account?',
     note: 'Time limits, the chat setting and pause will count on it too. We check it first.',
-    open: 'Tell us about it',
     label: 'The other account’s username',
     send: 'Send',
     cancel: 'Cancel',
@@ -67,58 +66,57 @@ export default function ChildAccounts({ lang, linkId }: { lang: ParentLang; link
   const id = `pd-accounts-${linkId}`;
 
   return (
-    <div className="pd-child-hagwon">
-      {now.accounts.map((account) => (
-        <p key={`${account.name}-${account.state}`} role="status">
-          <b>{account.name}</b> {text[account.state]}
-        </p>
-      ))}
-      {now.more ? <p>{text.more(now.more)}</p> : null}
-      {open ? (
-        <form className="pd-child-tool" onSubmit={handleSend}>
-          <label className="pd-field-label" htmlFor={id}>
-            {text.label}
-          </label>
-          <p className="pd-card-note">{text.note}</p>
-          <div className="pd-code-row">
-            <input
-              id={id}
-              className="pd-signin-input"
-              value={name}
-              maxLength={60}
-              autoComplete="off"
-              autoCapitalize="none"
-              spellCheck={false}
-              aria-invalid={Boolean(error)}
-              onChange={(e) => {
-                setName(e.target.value);
-                setError('');
-              }}
-            />
-            <button type="submit" className="pd-btn pd-btn-blue" disabled={busy || !name.trim()}>
-              {text.send}
-            </button>
-            <button type="button" className="pd-btn pd-btn-soft" disabled={busy} onClick={() => setOpen(false)}>
-              {text.cancel}
-            </button>
-          </div>
-          {error ? (
-            <p className="pd-status-err" role="alert">
-              {text[error]}
+    <>
+      {now.accounts.length || now.more ? (
+        <div className="pd-tool-said">
+          {now.accounts.map((account) => (
+            <p key={`${account.name}-${account.state}`} role="status">
+              <b>{account.name}</b> {text[account.state]}
             </p>
-          ) : null}
-        </form>
-      ) : now.canAsk ? (
-        <>
-          <p>{text.ask}</p>
-          <button type="button" className="pd-make-change" onClick={() => setOpen(true)}>
-            {text.open}
-          </button>
-        </>
+          ))}
+          {now.more ? <p>{text.more(now.more)}</p> : null}
+        </div>
+      ) : null}
+      {now.canAsk ? (
+        <ToolRow label={text.ask} open={open} disabled={busy} onClick={() => setOpen(!open)}>
+          <form className="pd-child-tool" onSubmit={handleSend}>
+            <label className="pd-field-label" htmlFor={id}>
+              {text.label}
+            </label>
+            <p className="pd-card-note">{text.note}</p>
+            <div className="pd-code-row">
+              <input
+                id={id}
+                className="pd-signin-input"
+                value={name}
+                maxLength={60}
+                autoComplete="off"
+                autoCapitalize="none"
+                spellCheck={false}
+                aria-invalid={Boolean(error)}
+                onChange={(e) => {
+                  setName(e.target.value);
+                  setError('');
+                }}
+              />
+              <button type="submit" className="pd-btn pd-btn-blue" disabled={busy || !name.trim()}>
+                {text.send}
+              </button>
+              <button type="button" className="pd-btn pd-btn-soft" disabled={busy} onClick={() => setOpen(false)}>
+                {text.cancel}
+              </button>
+            </div>
+            {error ? (
+              <p className="pd-status-err" role="alert">
+                {text[error]}
+              </p>
+            ) : null}
+          </form>
+        </ToolRow>
       ) : (
-        <p className="pd-card-note">{text.too_many}</p>
+        <p className="pd-tool-said">{text.too_many}</p>
       )}
-    </div>
+    </>
   );
 
   async function handleSend(event: React.FormEvent) {

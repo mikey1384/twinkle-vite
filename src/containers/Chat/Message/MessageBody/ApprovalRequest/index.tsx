@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import Card from './Card';
 import ParentReplyCard, { type ParentReply } from './ParentReplyCard';
 import ParentFeedbackCard, { type ParentFeedback } from './ParentFeedbackCard';
+import AccountClosingCard, { type AccountClosing } from './AccountClosingCard';
 import ParentHagwonCard, { type ParentHagwon } from './ParentHagwonCard';
 import Loading from '~/components/Loading';
 import { useAppContext, useChatContext, useKeyContext } from '~/contexts';
@@ -22,6 +23,7 @@ interface RequestItem {
   parentReply?: ParentReply | null;
   parentFeedback?: ParentFeedback | null;
   parentHagwon?: ParentHagwon | null;
+  accountClosing?: AccountClosing | null;
 }
 
 export default function ApprovalRequest({
@@ -133,6 +135,20 @@ export default function ApprovalRequest({
         hagwon={item.parentHagwon}
         requestId={requestId}
         status={status}
+        onChanged={() => setUpdates((count) => count + 1)}
+        onAnswered={(nextStatus) => {
+          handleConfirmedStatus(nextStatus);
+          setUpdates((count) => count + 1);
+        }}
+      />
+    ) : null;
+  }
+
+  if (item.type === 'accountClosing') {
+    return item.accountClosing ? (
+      <AccountClosingCard
+        closing={item.accountClosing}
+        requestId={requestId}
         onChanged={() => setUpdates((count) => count + 1)}
         onAnswered={(nextStatus) => {
           handleConfirmedStatus(nextStatus);

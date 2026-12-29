@@ -1245,6 +1245,16 @@ export default function managementRequestHelpers({
         return handleError(error);
       }
     },
+    async answerAccountClosing(answer: { itemId: number; close: boolean }) {
+      try {
+        const {
+          data: { status }
+        } = await request.put(`${URL}/management/approval/accountClosing`, answer, auth());
+        return status;
+      } catch (error) {
+        return handleError(error);
+      }
+    },
     async loadApprovalItemById(approvalId: number) {
       try {
         const { data: approvalItem } = await request.get(

@@ -817,6 +817,7 @@ registerMethods('notification', [
 ]);
 
 registerMethods('management', [
+  'answerAccountClosing',
   'loadBuildReviewRequests',
   'loadBuildReviewRequest',
   'decideBuildReviewRequest',
@@ -1139,6 +1140,7 @@ registerMethods('chat', [
   'startWordRehunt',
   'answerWordBattle',
   'continueWordBattle',
+  'parryWordBattle',
   'loadWordBattleAudio',
   'captureWordBattle',
   'loadWordBattleDen',
@@ -1457,6 +1459,11 @@ registerMethods('user', [
   'hideParentInvite',
   'setChildPassword',
   'makeOtherParentCode',
+  'loadChildClosing',
+  'askToCloseChild',
+  'undoChildClosing',
+  'loadMyClosing',
+  'answerMyClosing',
   'startChildCheck',
   'finishChildCheck',
   'startMadeChildCheck',

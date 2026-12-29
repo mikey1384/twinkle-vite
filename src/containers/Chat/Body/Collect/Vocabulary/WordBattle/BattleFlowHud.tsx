@@ -4,6 +4,7 @@ import {
   BattleFlowMeter,
   HuntStreakTier,
   HuntStreakView,
+  EXAM_LABELS,
   huntStreakMeta,
   momentumBadgeText,
   WEAKNESS_SHORT_LABELS
@@ -14,7 +15,8 @@ const PIXEL_FONT = "'Press Start 2P', monospace";
 export type FlowStamp =
   | { kind: 'guard_break'; title: string; sub: string }
   | { kind: 'counter_break'; title: string; sub: string }
-  | { kind: 'overdrive'; title: string; sub: string };
+  | { kind: 'overdrive'; title: string; sub: string }
+  | { kind: 'parry'; title: string; sub: string };
 
 // Compact 3-pip Momentum flame row inside the existing YOU panel (0 extra
 // height outside the battle scene).
@@ -107,9 +109,11 @@ export function BossGuardMeter({
 // the plain turn flag during telegraphed Boss strikes -> zero layout shift!).
 export function TelegraphBanner({
   moveName,
+  exam,
   paused = false
 }: {
   moveName: string;
+  exam?: 'toefl' | 'sat';
   paused?: boolean;
 }) {
   return (
@@ -118,8 +122,8 @@ export function TelegraphBanner({
       role="status"
       data-testid="battle-telegraph"
     >
-      <span className={telegraphHeadCls}>⚠ CHARGING {moveName.toUpperCase()}!</span>
-      <span className={telegraphSubCls}>CLEAN ANSWER &gt; COUNTER BREAK</span>
+      <span className={telegraphHeadCls}>⚠ {exam ? `${EXAM_LABELS[exam]}!` : `CHARGING ${moveName.toUpperCase()}!`}</span>
+      <span className={telegraphSubCls}>{exam ? 'RIGHT ANSWER > BIG COUNTER' : 'CLEAN ANSWER > COUNTER BREAK'}</span>
     </div>
   );
 }
@@ -164,7 +168,7 @@ export function FlowImpactStamp({ stamp }: { stamp: FlowStamp }) {
       className={cx(
         impactStampCls,
         stamp.kind === 'guard_break' && impactBreakCls,
-        stamp.kind === 'counter_break' && impactCounterCls,
+        (stamp.kind === 'counter_break' || stamp.kind === 'parry') && impactCounterCls,
         stamp.kind === 'overdrive' && impactOverdriveCls
       )}
       data-testid={`battle-stamp-${stamp.kind}`}
