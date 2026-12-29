@@ -15,7 +15,8 @@ import {
   hpBand,
   pickMissedClaimReasons,
   revealHoldDurationMs,
-  turnFlagText
+  turnFlagText,
+  huntTip
 } from '../src/containers/Chat/Body/Collect/Vocabulary/WordBattle/turns';
 
 const meter: BattleMeter = {
@@ -357,4 +358,21 @@ test('held card feedback keeps the original attack effect and reports real preve
   assert.match(line!,/critical/i);
   assert.match(line!,/\+1 damage/);
   assert.match(eventLine({kind:'hit',halfHearts:1,softened:false,heldGuard:true},context)!,/half a heart/);
+});
+
+test('a streak monster says why and by how much in one short line', () => {
+  assert.equal(huntTip({ level: 'spark', hp: 2, time: 1 }), 'Win streak: +2 HP.');
+  assert.equal(huntTip({ level: 'mythic', hp: 6, time: 0.5 }), 'Win streak: +6 HP, 50% less time.');
+  assert.equal(huntTip({ level: 'fortune', hp: 5, time: 0.65, manyToday: true }), '30+ battles today: +5 HP, 35% less time.');
+  assert.equal(huntTip({ level: 'spark', hp: 0, time: 1 }), '');
+});
+
+test('a parry moves both meters and says what happened', () => {
+  const meter = { mhp: 5, mmax: 6, php: 6, pmax: 6, focus: 0 } as any;
+  const hit = { kind: 'parry', correct: true, damage: 2 } as const;
+  const miss = { kind: 'parry', correct: false, timedOut: true, halfHearts: 2, healed: 1 } as const;
+  assert.equal(applyEvent(meter, hit).mhp, 3);
+  assert.deepEqual([applyEvent(meter, miss).mhp, applyEvent(meter, miss).php], [6, 4]);
+  assert.match(eventLine(hit, { word: 'wave', focus: 0 })!, /WAVE back for 2/);
+  assert.match(eventLine(miss, { word: 'wave', focus: 0 })!, /Too slow!.*recovers 1 HP/);
 });

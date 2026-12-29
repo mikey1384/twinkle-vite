@@ -12,6 +12,8 @@ import { backdropUri, HEART, HEART_EMPTY, HEART_HALF, SCROLL, SPEAKER, STAR } fr
 import { playBattleSound } from './battleSfx';
 import {
   BossTelegraphView,
+  EXAM_LABELS,
+  examTurnLine,
   HuntStreakView,
   streakEscalationLine,
   telegraphTurnLine
@@ -32,6 +34,7 @@ import {
   weaknessTagChipCls
 } from './BattleFlowHud';
 import CardPopup from './CardPopup';
+import ParryWindow, { ParryChallenge, ParryResult } from './ParryWindow';
 import BattleLogModal from './BattleLogModal';
 import ExploringScene, { EncounterFlash, useExplorePhase } from './ExploringScene';
 import LootWindow from './LootWindow';
@@ -56,7 +59,8 @@ import {
   pickMissedClaimReasons,
   TIER_TAGS,
   turnFlagText,
-  answerVerdict
+  answerVerdict,
+  huntTip
 } from './turns';
 import { ServerLoot, summarizeLoot } from './loot';
 import { getSatchelIconUri } from '~/components/Satchel/itemArt';
@@ -171,6 +175,11 @@ export interface BattleState {
   reason?: 'ko' | 'escaped';
   // Battle Flow Big Wins: server-tracked consecutive victory streak.
   huntStreak?: HuntStreakView;
+  // A surprise parry waits before the next question; `parry` once opened,
+  // `parried` once answered.
+  parryPending?: boolean;
+  parry?: ParryChallenge;
+  parried?: ParryResult;
 }
 
 export interface RehuntEscape {
@@ -191,7 +200,10 @@ export interface BattleApi {
     elapsedMs?: number;
     manualWrongContinue?: boolean;
     deferNextQuestion?: boolean;
+    parryReady?: boolean;
   }) => Promise<BattleState>;
+  // No answer opens the surprise parry; an answer (-1: out of time) ends it.
+  parry?: (args: { playId: number; answer?: number; elapsedMs?: number }) => Promise<BattleState>;
   continueBattle?: (args: {
     playId: number;
     questionIndex?: number;
@@ -387,6 +399,11 @@ export default function BattleScreen({
   // Battle Flow Big Wins: canonical Hunt Streak + impact stamp + hit-stop flash.
   const [huntStreak, setHuntStreak] = useState<HuntStreakView | null>(initial.huntStreak || null);
   const [flowStamp, setFlowStamp] = useState<FlowStamp | null>(null);
+  const [parry, setParry] = useState<ParryChallenge | null>(null);
+  const [parryResult, setParryResult] = useState<ParryResult | null>(null);
+  const [parryBusy, setParryBusy] = useState(false);
+  const parryAnswerRef = useRef<((answer: { answer: number; elapsedMs: number }) => void) | null>(null);
+  const parryContinueRef = useRef<(() => void) | null>(null);
   const [hitFlash, setHitFlash] = useState(false);
   const [streakPulse, setStreakPulse] = useState(false);
   const hidden = useDocumentHidden();
@@ -586,7 +603,9 @@ export default function BattleScreen({
       if (q.side) setTurnFlag(q.side);
       if (q.side === 'monster' && q.telegraph) playBattleSound('telegraph');
       await say(
-        q.side === 'monster' && q.telegraph
+        q.side === 'monster' && q.telegraph?.exam
+          ? examTurnLine(word, q.telegraph.exam, q.attacker?.word)
+          : q.side === 'monster' && q.telegraph
           ? telegraphTurnLine(word, q.telegraph.moveName, q.attacker?.word)
           : q.side === 'monster' && q.attacker
             ? monsterTurnLine(word, q.attacker.word)
@@ -653,6 +672,17 @@ export default function BattleScreen({
           }
         }
         if (cancelled) return;
+        if (state.status === 'active' && state.parryPending && api.parry) {
+          // Reopened at a surprise parry: it comes before the next question.
+          playIdRef.current = state.playId || 0;
+          if (state.battle) setMeter(state.battle);
+          if (state.huntStreak) setHuntStreak(state.huntStreak);
+          if (typeof state.aegisActive === 'boolean') setAegisActive(state.aegisActive);
+          setPhase('talk');
+          setEntered(true);
+          await advanceDeferredState(state);
+          return;
+        }
         if (
           state.status === 'active' &&
           state.awaitingContinue &&
@@ -718,6 +748,7 @@ export default function BattleScreen({
           for (const text of opening) await say(text, 450);
           // The gentle first v2 battle: a one-line tip under the encounter.
           if (state.battle?.firstBattle) setTip(FIRST_BATTLE_TIP);
+          else if (state.battle?.hunt) setTip(huntTip(state.battle.hunt));
         }
         await askQuestion(state.question, {
           resumedAgoMs: state.servedAgoMs || 0,
@@ -875,6 +906,13 @@ export default function BattleScreen({
     continuingRef.current = true;
     playBattleSound('select');
     let nextState = pending.state;
+    if (nextState.status === 'active' && nextState.parryPending && api.parry) {
+      // The connection dropped at the parry: back to it.
+      setManualContinue(null);
+      continuingRef.current = false;
+      await advanceDeferredStateRef.current(nextState);
+      return;
+    }
     let calledContinueApi = false;
     let deliveredAtMs = Date.now() - (nextState.servedAgoMs || 0);
     if (
@@ -991,7 +1029,116 @@ export default function BattleScreen({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [manualContinue, handleManualContinue]);
 
-  async function advanceDeferredState(state: BattleState, receivedAtMs = Date.now()) {
+  // A surprise parry (server: helpers/wordBattle/parry.ts): the monster lunges,
+  // a beaten word flashes with two meanings, and the answer's result plays.
+  // Returns the state after it, or null when it could not finish (a Continue
+  // button is up, or the screen closed).
+  async function playParry(state: BattleState): Promise<BattleState | null> {
+    const retry = (error: unknown) => {
+      console.error(error);
+      if (!mounted.current) return null;
+      setParry(null);
+      setParryResult(null);
+      setParryBusy(false);
+      manualContinueArmedAtRef.current = Date.now() + 250;
+      setManualContinue({
+        state,
+        isFinal: false,
+        busy: false,
+        error: 'Connection hiccup — tap Continue to carry on.',
+        reason: 'continue_error'
+      });
+      return null;
+    };
+    const reduced = prefersReducedMotion();
+    setPhase('talk');
+    setQuestion(null);
+    setRevealed(false);
+    setAnswerReveal(null);
+    setVerdict(null);
+    setTip('');
+    setTurnFlag('monster');
+    setPose('attack');
+    setFlowStamp({ kind: 'parry', title: 'IT LUNGES!', sub: 'GET READY TO PARRY' });
+    playBattleSound('telegraph');
+    await say(`${word.toUpperCase()} lunges! Parry it!`, 500);
+    // The server's clock starts when the parry opens: never on a hidden tab.
+    await waitUntilVisible();
+    if (!mounted.current) return null;
+    let next: BattleState;
+    try {
+      next = await api.parry!({ playId: playIdRef.current });
+      if (!mounted.current) return null;
+      setFlowStamp(null);
+      if (next.parry) {
+        const answered = new Promise<{ answer: number; elapsedMs: number }>((resolve) => {
+          parryAnswerRef.current = resolve;
+        });
+        setParryBusy(false);
+        setParryResult(null);
+        setParry(next.parry);
+        const { answer, elapsedMs } = await answered;
+        parryAnswerRef.current = null;
+        if (!mounted.current) return null;
+        setParryBusy(true);
+        next = await api.parry!({ playId: playIdRef.current, answer, elapsedMs });
+        if (!mounted.current) return null;
+      }
+    } catch (error) {
+      return retry(error);
+    }
+    setParryBusy(false);
+    setParry(null);
+    setFlowStamp(null);
+    const event = next.events?.find((e) => e.kind === 'parry');
+    if (next.parried && event?.kind === 'parry') {
+      setParryResult(next.parried);
+      const before = meterRef.current;
+      if (before) setMeter(applyEvent(before, event));
+      if (next.parried.aegisShielded) setAegisActive(false);
+      if (event.correct) {
+        setPose('hit');
+        setBurstTone('big');
+        setBurst(`-${event.damage || 0} PARRY!`);
+        playBattleSound('parry');
+      } else {
+        setPose('attack');
+        if (before) setLostHeart(Math.floor(Math.max(0, before.php - (event.halfHearts || 0)) / 2));
+        playBattleSound('counter');
+      }
+      if (!reduced) {
+        setShake(true);
+        setTimeout(() => mounted.current && setShake(false), 450);
+      }
+      await say(eventLine(event, { word, focus: 0 }) || '', eventHoldMs(event));
+      if (!mounted.current) return null;
+      setBurst(null);
+      setLostHeart(-1);
+      if (!event.correct) {
+        // A wrong answer never moves on by itself.
+        await new Promise<void>((resolve) => {
+          parryContinueRef.current = resolve;
+        });
+        parryContinueRef.current = null;
+        if (!mounted.current) return null;
+      }
+    }
+    setPose('idle');
+    setParryResult(null);
+    if (next.battle) setMeter(next.battle);
+    return next;
+  }
+
+  const advanceDeferredStateRef = useRef(advanceDeferredState);
+  advanceDeferredStateRef.current = advanceDeferredState;
+  async function advanceDeferredState(received: BattleState, receivedAtMs = Date.now()) {
+    let state = received;
+    if (state.status === 'active' && state.parryPending && api.parry) {
+      const afterParry = await playParry(state);
+      if (!afterParry || !mounted.current) return;
+      state = afterParry;
+      receivedAtMs = Date.now();
+    }
     let nextState = state;
     let calledContinueApi = false;
     let deliveredAtMs = receivedAtMs - (nextState.servedAgoMs || 0);
@@ -1098,7 +1245,8 @@ export default function BattleScreen({
         answer,
         elapsedMs,
         manualWrongContinue: true,
-        deferNextQuestion: Boolean(api.continueBattle)
+        deferNextQuestion: Boolean(api.continueBattle),
+        parryReady: Boolean(api.continueBattle && api.parry)
       });
     } catch (error) {
       console.error(error);
@@ -1652,11 +1800,22 @@ export default function BattleScreen({
             <span className={plateNameCls}>{word.toUpperCase()}</span>
             <span className={plateLevelCls}>
               {level >= 5 ? 'BOSS' : `Lv${level}`}
-              {practice ? ' · REMATCH' : rehunt ? ' · RE-HUNT' : ''}
+              {practice ? ' · REMATCH' : rehunt ? ' · RE-HUNT' : meter?.hunt?.hp ? ' · TOUGH' : ''}
             </span>
             {meter && (
               <div className={hpWrapCls} aria-label={`${word} HP ${meter.mhp} of ${meter.mmax}`}>
-                <div className={cx(hpBarCls, hpBandCls[hpBand(meter.mhp, meter.mmax)])}>
+                <div
+                  className={cx(
+                    hpBarCls,
+                    hpBandCls[hpBand(meter.mhp, meter.mmax)],
+                    meter.mmax > HP_ROW_MAX && hpTwoRowsCls
+                  )}
+                  style={
+                    meter.mmax > HP_ROW_MAX
+                      ? { gridTemplateColumns: `repeat(${Math.ceil(meter.mmax / 2)}, auto)` }
+                      : undefined
+                  }
+                >
                   {Array.from({ length: meter.mmax }, (_, i) => (
                     <span
                       key={i}
@@ -1721,7 +1880,7 @@ export default function BattleScreen({
           />
         )}
         {isTelegraphTurn && question?.telegraph && !cardEvent && !stunStamp && !flowStamp ? (
-          <TelegraphBanner moveName={question.telegraph.moveName} paused={hidden} />
+          <TelegraphBanner moveName={question.telegraph.moveName} exam={question.telegraph.exam} paused={hidden} />
         ) : (
           meter &&
           turnFlag &&
@@ -1752,6 +1911,19 @@ export default function BattleScreen({
         {tip && <div className={tipCls}>{tip}</div>}
       </div>
 
+      {(parry || parryResult) && (
+        <ParryWindow
+          challenge={parry}
+          result={parryResult}
+          busy={parryBusy}
+          onAnswer={(answer, elapsedMs) => {
+            if (answer >= 0) playBattleSound('select');
+            parryAnswerRef.current?.({ answer, elapsedMs });
+          }}
+          onContinue={() => parryContinueRef.current?.()}
+        />
+      )}
+
       {(phase === 'question' || (phase === 'talk' && question && revealed)) && question && (
         <div
           className={cx(
@@ -1765,7 +1937,11 @@ export default function BattleScreen({
             <span className={commandNameCls}>
               {question.side === 'monster' ? 'DEFEND!' : COMMAND_NAMES[question.type]}
             </span>
-            {isTelegraphTurn && <span className={counterTagChipCls}>COUNTER BREAK</span>}
+            {isTelegraphTurn && (
+              <span className={counterTagChipCls}>
+                {question?.telegraph?.exam ? EXAM_LABELS[question.telegraph.exam] : 'COUNTER BREAK'}
+              </span>
+            )}
             {isWeaknessTurn && <span className={weaknessTagChipCls}>WEAKNESS!</span>}
             {question.side === 'monster' && question.attacker && !isTelegraphTurn && (
               <span className={commandTagCls}>{TIER_TAGS[question.attacker.tier] || ''}</span>
@@ -3121,6 +3297,18 @@ const hpBarCls = css`
   padding: 2px;
   background: #0f0b1a;
   border: 2px solid #ffffff;
+`;
+
+// More HP than one row holds (a tough monster): two rows of smaller segments.
+const HP_ROW_MAX = 10;
+const hpTwoRowsCls = css`
+  display: grid;
+  @media (max-width: 480px) {
+    & > span {
+      width: 6px;
+      height: 5px;
+    }
+  }
 `;
 
 const hpSegCls = css`

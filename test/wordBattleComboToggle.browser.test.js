@@ -78,6 +78,7 @@ const stubs = {
     export const useContentContext = (select) => select({ state: {}, actions: {} });
     export const useProfileContext = (select) => select({ state: {}, actions: {} });
     export const useHomeContext = (select) => select({ state: {}, actions: {} });
+    export const useExploreContext = (select) => select({ state: {}, actions: {} });
     export const useInputContext = (select) => select({ state: {}, actions: {} });
     export const useMissionContext = (select) => select({ state: {}, actions: {} });
     export const useBuildContext = (select) => select({ state: {}, actions: {} });

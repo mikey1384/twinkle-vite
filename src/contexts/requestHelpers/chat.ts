@@ -3753,7 +3753,8 @@ export default function chatRequestHelpers({
       practice,
       rehunt,
       manualWrongContinue = true,
-      deferNextQuestion = true
+      deferNextQuestion = true,
+      parryReady = false
     }: {
       playId: number;
       questionIndex: number;
@@ -3767,6 +3768,8 @@ export default function chatRequestHelpers({
       // Withhold next question server-side on both right and wrong answers until
       // Turn N animations finish and /battle/continue starts Q_{N+1}'s clock.
       deferNextQuestion?: boolean;
+      // This screen can play a surprise parry.
+      parryReady?: boolean;
     }) {
       try {
         const { data } = await request.post(
@@ -3779,8 +3782,30 @@ export default function chatRequestHelpers({
             ...(practice ? { practice: true } : {}),
             ...(rehunt ? { rehunt: true } : {}),
             ...(manualWrongContinue ? { manualWrongContinue: true } : {}),
-            ...(deferNextQuestion ? { deferNextQuestion: true } : {})
+            ...(deferNextQuestion ? { deferNextQuestion: true } : {}),
+            ...(parryReady ? { parryReady: true } : {})
           },
+          auth()
+        );
+        return data;
+      } catch (error) {
+        return handleError(error);
+      }
+    },
+    // A surprise parry: no answer opens it, an answer (-1: out of time) ends it.
+    async parryWordBattle({
+      playId,
+      answer,
+      elapsedMs
+    }: {
+      playId: number;
+      answer?: number;
+      elapsedMs?: number;
+    }) {
+      try {
+        const { data } = await request.post(
+          `${URL}/chat/vocabulary/battle/parry`,
+          { playId, ...(typeof answer === 'number' ? { answer, elapsedMs } : {}) },
           auth()
         );
         return data;
