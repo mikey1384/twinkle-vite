@@ -68,6 +68,7 @@ import { getCommentPreviewPlainText } from '../helpers/commentPreviewText';
 import type { Comment } from '~/types';
 import DailyGoalsPreview from './DailyGoalsPreview';
 import MeetupStepPreview from './MeetupStepPreview';
+import MissionPosterPreview from './MissionPosterPreview';
 import ArenaChallengePanel from '~/components/ArenaChallengePanel';
 import VideoPreview from './VideoPreview';
 import { LumineAppHostResolver } from '~/components/Texts/RichText/Markdown/EmbeddedComponent/LumineAppHostEmbed';
@@ -84,7 +85,8 @@ import {
   isAIContentAuthor,
   removeMarkdownImageEmbeds,
   shouldAttemptMarkdownImagePreview,
-  type MarkdownImageEmbed
+  type MarkdownImageEmbed,
+  isMissionPoster
 } from '../helpers/sizing';
 
 type PreviewCommentMedia =
@@ -1007,6 +1009,10 @@ export default function Body({
           </div>
         </div>
       );
+    }
+
+    if (isMissionPoster(content, passRootObj)) {
+      return <MissionPosterPreview mission={passRootObj} />;
     }
 
     return (

@@ -817,12 +817,13 @@ export default function SystemPromptMission({
             <Steps steps={steps} />
           </>
         )}
-        <TaskComplete
-          innerRef={chestRef}
-          taskId={mission.id}
-          allTasksComplete={steps.every((step) => step.complete)}
-          style={{ marginTop: '1.5rem' }}
-        />
+        <div ref={chestRef}>
+          <TaskComplete
+            taskId={mission.id}
+            allTasksComplete={steps.every((step) => step.complete)}
+            style={{ marginTop: '1.5rem' }}
+          />
+        </div>
         <div style={{ marginTop: '2.4rem' }}>
           <MyTopicsManager />
         </div>

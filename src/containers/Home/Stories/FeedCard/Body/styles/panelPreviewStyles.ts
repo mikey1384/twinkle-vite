@@ -190,6 +190,9 @@ export const panelPreviewStyles = `
   .home-feed-card__panel-preview--size-pass {
     height: max(18.5rem, 185px);
   }
+  .home-feed-card__panel-preview--size-mission-poster {
+    height: max(36rem, 360px);
+  }
   .home-feed-card__panel-preview--size-profile {
     height: max(24rem, 240px);
   }

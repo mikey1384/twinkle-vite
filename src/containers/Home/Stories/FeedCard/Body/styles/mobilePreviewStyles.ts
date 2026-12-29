@@ -106,6 +106,9 @@ export const mobilePreviewStyles = `
     .home-feed-card__panel-preview--size-pass {
       height: max(17.5rem, 175px);
     }
+    .home-feed-card__panel-preview--size-mission-poster {
+      height: max(29rem, 290px);
+    }
     .home-feed-card__panel-preview--size-profile {
       height: max(23rem, 230px);
     }

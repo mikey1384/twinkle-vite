@@ -54,6 +54,7 @@ export type FeedCardSize =
   | 'media'
   | 'media-attachment'
   | 'media-attachment-with-text'
+  | 'mission-poster'
   | 'pass'
   | 'picture-post'
   | 'profile'
@@ -222,6 +223,8 @@ const PANEL_HEIGHT_REM: Record<
   media: { desktop: 22, mobile: 20 },
   'media-attachment': { desktop: 40, mobile: 25 },
   'media-attachment-with-text': { desktop: 45, mobile: 31 },
+  // a finished mission: its picture, name, one line and rewards
+  'mission-poster': { desktop: 36, mobile: 29 },
   pass: { desktop: 18.5, mobile: 17.5 },
   // Picture posts (Wave 2, 12-09): caption above a flush 14px media frame
   // that fills the rest of the slot (GalleryPicture compact)
@@ -449,6 +452,7 @@ export function getFeedCardSizing({
     content,
     flags,
     kind,
+    rootObj: resolvedRootObj,
     showcase
   });
   const target = getTargetPanelSizing({
@@ -742,11 +746,13 @@ function getMainPanelSize({
   content,
   flags,
   kind,
+  rootObj,
   showcase = false
 }: {
   content: any;
   flags: FeedCardSizing['flags'];
   kind: FeedCardPreviewKind;
+  rootObj?: any;
   showcase?: boolean;
 }): FeedCardSize {
   if (flags.secretHidden && !shouldShowPublicSubjectPreview(content)) {
@@ -855,6 +861,7 @@ function getMainPanelSize({
   }
 
   if (kind === 'pass') {
+    if (isMissionPoster(content, rootObj)) return 'mission-poster';
     if (content?.contentType !== 'arenaChallenge') return 'pass';
     return content?.kind === 'today' ? 'arena-daily' : 'arena-challenge';
   }
@@ -1396,6 +1403,7 @@ function getFeedCardFrameSize({
     mainSize === 'media-attachment-with-text' ||
     mainSize === 'url' ||
     mainSize === 'build' ||
+    mainSize === 'mission-poster' ||
     mainSize === 'pass' ||
     mainSize === 'arena-challenge' ||
     mainSize === 'arena-daily' ||
@@ -1460,6 +1468,15 @@ function getFeedCardPanelClassName({
     `home-feed-card__panel-preview--size-${size}`,
     ...modifierClasses
   ].join(' ');
+}
+
+// A whole mission, not one task of one. Its picture is named by missionType.
+export function isMissionPoster(content: any, rootObj?: any) {
+  return (
+    content?.contentType === 'pass' &&
+    content?.rootType === 'mission' &&
+    !rootObj?.isTask
+  );
 }
 
 function getPreviewKind(content: any): FeedCardPreviewKind {
