@@ -105,6 +105,12 @@ interface Spotlight {
 // component below.
 let current: Spotlight | null = null;
 const listeners = new Set<() => void>();
+const SPOTLIGHT_SETTLE_MS = 6_000;
+const SPOTLIGHT_OFF_SCREEN_MS = 350;
+const MEMBER_SCROLL_EVENTS = ['wheel', 'touchmove'] as const;
+// Roughly the header's height, and the phone's bottom bar.
+const SPOTLIGHT_EDGE = 56;
+
 function setCurrent(next: Spotlight | null) {
   current = next;
   listeners.forEach((listener) => listener());
@@ -1441,6 +1447,33 @@ function SpotlightLayer() {
     let frame = 0;
     let lookups = 0;
     let watched: Element | null = null;
+    // A page that just opened can still jump to its top or grow while it
+    // loads, leaving the anchor off screen: bring it back, until the member
+    // scrolls themselves.
+    const settleUntil = Date.now() + SPOTLIGHT_SETTLE_MS;
+    let offScreenSince = 0;
+    let memberScrolled = false;
+    const noteMemberScroll = () => {
+      memberScrolled = true;
+    };
+    function keepAnchorOnScreen(box: DOMRect) {
+      if (!spotlight!.guideTarget || memberScrolled) return;
+      const now = Date.now();
+      if (now > settleUntil) return;
+      const middle = box.top + box.height / 2;
+      if (
+        middle > SPOTLIGHT_EDGE &&
+        middle < window.innerHeight - SPOTLIGHT_EDGE
+      ) {
+        offScreenSince = 0;
+        return;
+      }
+      offScreenSince ||= now;
+      if (now - offScreenSince < SPOTLIGHT_OFF_SCREEN_MS) return;
+      offScreenSince = 0;
+      releaseScrollAnchorTopPin();
+      spotlight!.element!.scrollIntoView({ block: 'center' });
+    }
     function watch(element: Element | null) {
       if (watched === element) return;
       watched?.removeEventListener('click', handleClick, true);
@@ -1497,6 +1530,7 @@ function SpotlightLayer() {
         }
       }
       const next = spotlight!.element!.getBoundingClientRect();
+      if (!spotlight!.tourMoving) keepAnchorOnScreen(next);
       setRect((previous) =>
         previous &&
         previous.top === next.top &&
@@ -1538,6 +1572,9 @@ function SpotlightLayer() {
         document.addEventListener('pointerdown', handleOutsidePointer, true);
       }, 250);
     }
+    for (const type of MEMBER_SCROLL_EVENTS) {
+      window.addEventListener(type, noteMemberScroll, { passive: true });
+    }
     track();
     // A spotlight nobody waits on fades after a minute (or its own time);
     // a guided tour stays until the member finishes or closes it.
@@ -1551,6 +1588,9 @@ function SpotlightLayer() {
     return () => {
       cancelAnimationFrame(frame);
       cancelPendingScrollSettle(spotlight);
+      for (const type of MEMBER_SCROLL_EVENTS) {
+        window.removeEventListener(type, noteMemberScroll);
+      }
       clearTimeout(timer);
       window.clearTimeout(outsideTimer);
       if (outsideAttached) {
