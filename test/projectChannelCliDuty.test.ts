@@ -600,7 +600,7 @@ test('Claude Code gets its own automatic pickup, draft-only for teammates', () =
     const mine = buildAgentSetup(2460, 51, name)!;
     assert.ok(mine.watch.endsWith('channel watch 2460 --agent-id 51 --claude'));
     assert.equal(mine.automaticName, 'Claude Code');
-    assert.match(mine.prompt, /0\.4\.37/);
+    assert.match(mine.prompt, /0\.4\.49/);
     assert.doesNotMatch(mine.prompt, /Codex/);
     const offered = buildAgentSetup(2460, 51, name, false)!;
     assert.ok(offered.watch.endsWith('--claude --offered-helper'));
