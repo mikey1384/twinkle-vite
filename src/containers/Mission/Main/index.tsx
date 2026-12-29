@@ -351,9 +351,9 @@ export default function Main({
     const status = myAttempts[mission.id]?.status;
     if (status === 'fail') return 'Try again';
     if (status === 'pending') return 'Waiting for review';
-    // opening Explore isn't starting it: its chapters say so
-    if (mission.missionType === 'explore') return begun ? 'In progress' : '';
-    return mission.id === currentMissionId ? 'In progress' : '';
+    // opening a mission with chapters isn't starting it: the server says so
+    const started = mission.started ?? mission.id === currentMissionId;
+    return started || (mission.missionType === 'explore' && begun) ? 'In progress' : '';
   }
 
   function finishedNote(mission: any) {
