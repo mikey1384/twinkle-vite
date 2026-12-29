@@ -59,8 +59,11 @@ export const S3URL = `https://${
 }.s3.amazonaws.com`;
 export const mb = 1_000_000;
 export const mobileFullTextRevealShowDuration = 2000;
+// Raise this number when a picture changes: a device that has the old one keeps
+// showing it for months otherwise.
+const MISSION_THUMB_VERSION = 2;
 export const returnMissionThumb = (missionType: string): string =>
-  `${cloudFrontURL}/missions/${missionType}/thumb.jpeg`;
+  `${cloudFrontURL}/missions/${missionType}/thumb.jpeg?v=${MISSION_THUMB_VERSION}`;
 
 export const CHAT_ID_BASE_NUMBER = import.meta.env.VITE_CHAT_ID_BASE_NUMBER;
 export const GENERAL_CHAT_ID = 2;

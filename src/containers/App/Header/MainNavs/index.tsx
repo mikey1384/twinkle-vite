@@ -1285,7 +1285,7 @@ export default function MainNavs({
       missions: {
         key: 'missions',
         to: missionLinkTarget,
-        imgLabel: 'tasks',
+        imgLabel: 'mission-peak',
         label: missionsLabel,
         guideTarget: 'missions-entry'
       },
@@ -1962,7 +1962,7 @@ export default function MainNavs({
             key="missions"
             to={missionLinkTarget}
             className="mobile"
-            imgLabel="tasks"
+            imgLabel="mission-peak"
             guideTarget="missions-entry"
           />
         );

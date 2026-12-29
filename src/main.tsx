@@ -14,6 +14,7 @@ if (!Object.fromEntries) Object.fromEntries = fromEntries;
 
 import { CacheProvider } from '@emotion/react';
 import { cache } from '@emotion/css';
+import { twMissionPeak } from '~/constants/missionIcon';
 import { installHoverGuard } from '~/styles/hover';
 import './styles.css';
 import React from 'react';
@@ -306,6 +307,7 @@ declare global {
 }
 
 library.add(
+  twMissionPeak,
   faAlignJustify,
   faAndroid,
   faAnglesDown,

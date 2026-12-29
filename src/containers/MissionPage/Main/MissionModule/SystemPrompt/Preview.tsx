@@ -1,6 +1,6 @@
 import React from 'react';
 import { css } from '@emotion/css';
-import { Color, borderRadius, mobileMaxWidth } from '~/constants/css';
+import { Color, borderRadius } from '~/constants/css';
 import Button from '~/components/Button';
 import Icon from '~/components/Icon';
 import Textarea from '~/components/Texts/Textarea';
@@ -8,14 +8,7 @@ import RichText from '~/components/Texts/RichText';
 
 const cardClass = css`
   width: 100%;
-  background: #fff;
-  border: 1px solid var(--ui-border);
-  border-radius: ${borderRadius};
-  padding: 1.4rem 1.6rem;
-  box-shadow: none;
-  @media (max-width: ${mobileMaxWidth}) {
-    padding: 1.2rem;
-  }
+  margin-top: 2.4rem;
 `;
 
 const sectionHeaderClass = css`
@@ -27,7 +20,7 @@ const sectionHeaderClass = css`
 `;
 
 const labelClass = css`
-  font-size: 1.45rem;
+  font-size: 1.8rem;
   font-weight: 700;
   color: ${Color.darkerGray()};
 `;
@@ -47,7 +40,7 @@ const chatWindowClass = css`
 `;
 
 const bubbleLabelClass = css`
-  font-size: 1.2rem;
+  font-size: 1.6rem;
   font-weight: 700;
   color: ${Color.gray()};
   margin-bottom: 0.35rem;
@@ -134,11 +127,7 @@ export default function SystemPromptPreview({
                 width: 5rem;
                 height: 5rem;
                 border-radius: 50%;
-                background: linear-gradient(
-                  135deg,
-                  ${Color.logoBlue(0.15)},
-                  ${Color.magenta(0.15)}
-                );
+                background: ${Color.logoBlue(0.12)};
                 display: flex;
                 align-items: center;
                 justify-content: center;
@@ -160,7 +149,7 @@ export default function SystemPromptPreview({
             </div>
             <div
               className={css`
-                font-size: 1.4rem;
+                font-size: 1.6rem;
                 color: ${Color.gray()};
                 max-width: 32rem;
                 line-height: 1.5;
@@ -211,7 +200,7 @@ export default function SystemPromptPreview({
                   section="main"
                   maxLines={5000}
                   style={{
-                    fontSize: '1.4rem',
+                    fontSize: '1.6rem',
                     lineHeight: 1.6
                   }}
                 >
@@ -226,7 +215,7 @@ export default function SystemPromptPreview({
         <div
           className={css`
             color: ${Color.red()};
-            font-size: 1.3rem;
+            font-size: 1.7rem;
           `}
         >
           {error}
@@ -239,9 +228,7 @@ export default function SystemPromptPreview({
           flex-direction: column;
           ${chatMessages.length === 0
             ? `
-            background: linear-gradient(135deg, ${Color.logoBlue(
-              0.03
-            )}, ${Color.magenta(0.03)});
+            background: ${Color.logoBlue(0.04)};
             border-radius: ${borderRadius};
             padding: 1rem;
             border: 1px dashed ${Color.logoBlue(0.3)};
@@ -255,7 +242,7 @@ export default function SystemPromptPreview({
               display: flex;
               align-items: center;
               gap: 0.5rem;
-              font-size: 1.3rem;
+              font-size: 1.7rem;
               color: ${Color.logoBlue()};
               font-weight: 600;
             `}
@@ -286,8 +273,9 @@ export default function SystemPromptPreview({
         >
           <Button
             loading={sending}
-            color="darkBlue"
-            variant="soft"
+            color="logoBlue"
+            variant="solid"
+            size="lg"
             tone="raised"
             disabled={!canSend}
             onClick={onSendMessage}

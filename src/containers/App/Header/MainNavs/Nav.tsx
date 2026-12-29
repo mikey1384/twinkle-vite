@@ -93,6 +93,9 @@ export function navTargetIsActive({
     return true;
   }
   if (to === '/explore') return /^\/explore\/?$/.test(pathname);
+  // A reload that recovers a failed download adds its own parameter to the
+  // address. A page is still that page, whatever follows it.
+  if (!to.includes('?')) return pathname === to;
   return pathname + (search || '') === to;
 }
 

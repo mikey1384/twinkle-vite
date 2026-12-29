@@ -212,10 +212,7 @@ export default function MissionProgress({
           >
             {filteredMissions.length > 0 ? (
               <>
-                {(showcaseOwner === undefined
-                  ? filteredMissions
-                  : filteredMissions.slice(0, 4)
-                ).map((mission) => (
+                {filteredMissions.map((mission) => (
                   <div
                     key={mission.key}
                     data-scroll-anchor-id={`profile-mission:${mission.key}`}

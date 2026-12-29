@@ -1,6 +1,6 @@
 import React, { useRef, useEffect } from 'react';
 import { css } from '@emotion/css';
-import { Color, borderRadius, mobileMaxWidth } from '~/constants/css';
+import { Color } from '~/constants/css';
 import Input from '~/components/Texts/Input';
 import Textarea from '~/components/Texts/Textarea';
 import Button from '~/components/Button';
@@ -8,18 +8,13 @@ import Icon from '~/components/Icon';
 
 const cardClass = css`
   width: 100%;
-  background: #fff;
-  border: 1px solid var(--ui-border);
-  border-radius: ${borderRadius};
-  padding: 1.4rem 1.6rem;
-  box-shadow: none;
-  @media (max-width: ${mobileMaxWidth}) {
-    padding: 1.2rem;
+  & + & {
+    margin-top: 2.4rem;
   }
 `;
 
 const labelClass = css`
-  font-size: 1.45rem;
+  font-size: 1.8rem;
   font-weight: 700;
   color: ${Color.darkerGray()};
 `;
@@ -39,7 +34,6 @@ interface EditorProps {
   generating: boolean;
   hasPrompt: boolean;
   promptEverGenerated: boolean;
-  missionCleared?: boolean;
   saving?: boolean;
   error?: string;
   onTitleChange: (text: string) => void;
@@ -56,7 +50,6 @@ export default function Editor({
   generating,
   hasPrompt,
   promptEverGenerated,
-  missionCleared = false,
   saving = false,
   error,
   onTitleChange,
@@ -80,71 +73,69 @@ export default function Editor({
   }, [generating, improving, prompt]);
 
   const errorLine = error ? (
-    <p role="alert" style={{ margin: 0, color: Color.red(), fontSize: '1.4rem' }}>
+    <p role="alert" style={{ margin: 0, color: Color.red(), fontSize: '1.6rem' }}>
       {error}
     </p>
   ) : null;
 
   return (
     <>
-      {!missionCleared && (
-        <section
-          className={`${cardClass} ${css`
-            display: flex;
-            flex-direction: column;
-            gap: 0.8rem;
-          `}`}
-          style={style}
+      <section
+        className={`${cardClass} ${css`
+          display: flex;
+          flex-direction: column;
+          gap: 0.8rem;
+        `}`}
+        style={style}
+      >
+        <div className={sectionHeaderClass}>
+          <div className={labelClass}>System Prompt Title</div>
+          {saving && (
+            <small style={{ color: Color.gray(), fontWeight: 'bold' }}>
+              Saving...
+            </small>
+          )}
+        </div>
+        <Input
+          value={title}
+          placeholder="e.g., Ciel the encouraging grammar buddy"
+          maxLength={200}
+          onChange={onTitleChange}
+        />
+        <small
+          style={{
+            marginTop: '0.5rem',
+            fontSize: '1.5rem',
+            color: Color.darkerGray(),
+            display: 'block'
+          }}
         >
-          <div className={sectionHeaderClass}>
-            <div className={labelClass}>System Prompt Title</div>
-            {saving && (
-              <small style={{ color: Color.gray(), fontWeight: 'bold' }}>
-                Saving...
-              </small>
-            )}
-          </div>
-          <Input
-            value={title}
-            placeholder="e.g., Ciel the encouraging grammar buddy"
-            maxLength={200}
-            onChange={onTitleChange}
-          />
-          <small
+          Give your custom agent a memorable name or theme so you can share it
+          later.
+        </small>
+        {showTitleGenerateButton && (
+          <Button
+            onClick={onGeneratePrompt}
+            disabled={!canGenerate}
+            loading={generating}
+            color="logoBlue"
+            variant="solid"
+            size="lg"
+            tone="raised"
             style={{
-              marginTop: '0.5rem',
-              color: Color.gray(),
-              display: 'block'
+              marginTop: '1.5rem',
+              alignSelf: 'flex-start'
             }}
           >
-            Give your custom agent a memorable name or theme so you can share it
-            later.
-          </small>
-          {showTitleGenerateButton && (
-            <Button
-              onClick={onGeneratePrompt}
-              disabled={!canGenerate}
-              loading={generating}
-              color="darkBlue"
-              variant="soft"
-              tone="raised"
-              style={{
-                marginTop: '1.5rem',
-                padding: '1rem 2rem',
-                fontSize: '1.2rem',
-                alignSelf: 'flex-start'
-              }}
-            >
-              <Icon
-                style={{ marginRight: '0.5rem' }}
-                icon="wand-magic-sparkles"
-              />
-              Generate System Prompt
-            </Button>
-          )}
-          {!showPromptSection && errorLine}
-        </section>
-      )}
+            <Icon
+              style={{ marginRight: '0.5rem' }}
+              icon="wand-magic-sparkles"
+            />
+            Generate System Prompt
+          </Button>
+        )}
+        {!showPromptSection && errorLine}
+      </section>
       {showPromptSection && (
         <section
           className={`${cardClass} ${css`
@@ -160,10 +151,10 @@ export default function Editor({
                 loading={improving}
                 onClick={onImprovePrompt}
                 disabled={improving || generating}
-                color="magenta"
+                color="logoBlue"
                 variant="soft"
                 tone="raised"
-                style={{ padding: '0.7rem 1.3rem', fontSize: '1.1rem' }}
+                style={{ padding: '0.7rem 1.3rem', fontSize: '1.5rem' }}
               >
                 {improving ? (
                   <>
@@ -185,10 +176,10 @@ export default function Editor({
                 loading={generating}
                 onClick={onGeneratePrompt}
                 disabled={!canGenerate}
-                color="darkBlue"
-                variant="soft"
+                color="logoBlue"
+                variant="solid"
                 tone="raised"
-                style={{ padding: '0.7rem 1.3rem', fontSize: '1.1rem' }}
+                style={{ padding: '0.7rem 1.3rem', fontSize: '1.5rem' }}
               >
                 {generating ? (
                   <>

@@ -1,8 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import AIDisabledNotice from '~/components/AIDisabledNotice';
 import ErrorBoundary from '~/components/ErrorBoundary';
-import { Color, mobileMaxWidth } from '~/constants/css';
-import { css } from '@emotion/css';
+import Loading from '~/components/Loading';
+import { Color } from '~/constants/css';
 import { socket } from '~/constants/sockets/api';
 import {
   useAppContext,
@@ -13,43 +13,13 @@ import {
 } from '~/contexts';
 import { deriveImprovedInstructionsText } from '~/helpers/improveCustomInstructions';
 import { getStoredItem, setStoredItem } from '~/helpers/userDataHelpers';
-import Checklist from './Checklist';
 import Editor from './Editor';
+import Steps from './Steps';
+import { glide } from '../MemberMission/glide';
 import TargetSelector from './TargetSelector';
 import Preview from './Preview';
 import TaskComplete from '../components/TaskComplete';
-import MissionStatusCard from '~/components/MissionStatusCard';
 import MyTopicsManager from '../../../SystemPromptShared/MyTopicsManager';
-
-const layoutClass = css`
-  display: grid;
-  grid-template-columns: minmax(26rem, 30rem) 1fr;
-  gap: 1.5rem;
-  align-items: flex-start;
-  width: 100%;
-  @media (max-width: ${mobileMaxWidth}) {
-    grid-template-columns: 1fr;
-    gap: 1.2rem;
-  }
-`;
-
-const sidebarClass = css`
-  position: sticky;
-  top: 1.4rem;
-  display: flex;
-  flex-direction: column;
-  gap: 1rem;
-  @media (max-width: ${mobileMaxWidth}) {
-    position: static;
-  }
-`;
-
-const contentClass = css`
-  display: flex;
-  flex-direction: column;
-  gap: 1rem;
-  width: 100%;
-`;
 
 type ErrorPlace = 'editor' | 'preview' | 'use';
 
@@ -124,12 +94,13 @@ export default function SystemPromptMission({
     (v) => v.actions.onResetSystemPromptStateForUser
   );
   const userId = useKeyContext((v) => v.myState.userId);
-  const profileTheme = useKeyContext((v) => v.myState.profileTheme);
 
   const myAttempt = myAttempts?.[mission.id];
 
   const messageListRef = useRef<HTMLDivElement | null>(null);
   const draftTimeoutRef = useRef<any>(null);
+  const hadDraftRef = useRef(false);
+  const chestRef = useRef<HTMLDivElement | null>(null);
   const latestSystemPromptStateRef = useRef<SystemPromptState>(
     mission.systemPromptState || EMPTY_SYSTEM_PROMPT_STATE
   );
@@ -236,35 +207,6 @@ export default function SystemPromptMission({
     isMissionPassed || (hasAiTopic && aiMessageCount >= 2) || step3HasProgress;
   const step3Complete =
     isMissionPassed || (hasSharedTopic && sharedMessageCount >= 1);
-
-  const checklistItems = [
-    {
-      label: 'Draft and test a system prompt',
-      complete: step1Complete,
-      detail: step1Complete
-        ? 'Prompt created and previewed'
-        : 'Create a prompt and preview it with a test message'
-    },
-    {
-      label: 'Use it with Zero or Ciel',
-      complete: step2Complete,
-      detail: step2Complete
-        ? '2/2 messages in your AI topic'
-        : aiTopicId
-          ? `${Math.min(
-              aiMessageCount,
-              2
-            )}/2 messages in your AI topic (Topic ID: ${aiTopicId})`
-          : 'Apply the prompt to a Zero/Ciel topic and send 2+ messages'
-    },
-    {
-      label: `Clone a shared prompt`,
-      complete: step3Complete,
-      detail: step3Complete
-        ? '1/1 message in your cloned shared prompt'
-        : 'Browse Shared Prompts, clone one, and send a message'
-    }
-  ];
 
   useEffect(() => {
     function updateStreamingContent(
@@ -647,15 +589,19 @@ export default function SystemPromptMission({
         const data = await loadSystemPromptProgress();
         if (!mounted) return;
         setProgress(data || {});
-        if (
-          data?.systemPromptState &&
-          (!mission.systemPromptState?.prompt ||
-            !mission.systemPromptState?.title)
-        ) {
-          latestSystemPromptStateRef.current = data.systemPromptState;
-          onSetMissionState({
-            missionId: mission.id,
-            newState: { systemPromptState: data.systemPromptState }
+        // they may have typed while this loaded: the saved draft only fills
+        // what is still empty
+        const now = latestSystemPromptStateRef.current;
+        const saved = data?.systemPromptState;
+        if (saved && (!now.prompt || !now.title)) {
+          handleSetSystemPromptState({
+            ...saved,
+            title: now.title || saved.title || '',
+            prompt: now.prompt || saved.prompt || '',
+            userMessage: now.userMessage || saved.userMessage || '',
+            chatMessages: now.chatMessages?.length
+              ? now.chatMessages
+              : saved.chatMessages || []
           });
         }
       } catch {
@@ -708,7 +654,11 @@ export default function SystemPromptMission({
 
   useEffect(() => {
     clearTimeout(draftTimeoutRef.current);
+    if (progressLoading) return;
     const isClearing = !trimmedTitle && !trimmedPrompt;
+    if (!isClearing) hadDraftRef.current = true;
+    // a page that was never filled in must not save over their draft
+    if (!hadDraftRef.current) return;
     if (isClearing) {
       socket.emit('save_system_prompt_draft', {
         title: trimmedTitle,
@@ -734,13 +684,17 @@ export default function SystemPromptMission({
     }, 1000);
 
     return () => clearTimeout(draftTimeoutRef.current);
-  }, [trimmedTitle, trimmedPrompt]);
+  }, [trimmedTitle, trimmedPrompt, progressLoading]);
 
-  const showEditor = !missionCleared;
   // next to what they pressed
   const errorIn = (place: ErrorPlace) => (errorPlace === place ? error : '');
-  const showPreview = !missionCleared && !!(trimmedTitle && hasPrompt);
-  const showTargetSelector = !missionCleared && !!createdPrompt;
+  // the last message was sent in the chat: bring them to their reward
+  const chestWaits = !progressLoading && step3Complete && !isMissionPassed;
+  useEffect(() => {
+    if (chestWaits && chestRef.current) glide(chestRef.current, 'center');
+  }, [chestWaits]);
+
+  const showPreview = !!(trimmedTitle && hasPrompt);
 
   if (AI_FEATURES_DISABLED) {
     return (
@@ -750,22 +704,17 @@ export default function SystemPromptMission({
     );
   }
 
-  return (
-    <ErrorBoundary componentPath="MissionModule/SystemPrompt">
-      <div className={layoutClass} style={style}>
-        <ErrorBoundary componentPath="MissionModule/SystemPrompt/Checklist">
-          <Checklist
-            checklistItems={checklistItems}
-            missionCleared={!!missionCleared}
-            progressLoading={progressLoading}
-            progressError={progressError}
-            themeColor={profileTheme}
-            className={sidebarClass}
-          />
-        </ErrorBoundary>
-        <div className={contentClass}>
-          {showEditor && (
-            <ErrorBoundary componentPath="MissionModule/SystemPrompt/Editor">
+  const steps = [
+    {
+      label: 'Draft and test a system prompt',
+      complete: step1Complete,
+      detail: 'Write how your AI should act, then try it out',
+      closed: !!missionCleared,
+      busy: sending || generating || improving,
+      says: 'Who should your AI be? Give it a name, tell it how to act, then say hello.',
+      content: (
+        <>
+          <ErrorBoundary componentPath="MissionModule/SystemPrompt/Editor">
               <Editor
                 title={title}
                 prompt={prompt}
@@ -773,7 +722,6 @@ export default function SystemPromptMission({
                 generating={generating}
                 hasPrompt={hasPrompt}
                 promptEverGenerated={!!promptEverGenerated}
-                missionCleared={!!missionCleared}
                 saving={saving}
                 error={errorIn('editor')}
                 onTitleChange={(text) =>
@@ -792,8 +740,6 @@ export default function SystemPromptMission({
                 onGeneratePrompt={handleGeneratePrompt}
               />
             </ErrorBoundary>
-          )}
-
           {showPreview && (
             <ErrorBoundary componentPath="MissionModule/SystemPrompt/Preview">
               <Preview
@@ -822,60 +768,101 @@ export default function SystemPromptMission({
               />
             </ErrorBoundary>
           )}
+        </>
+      )
+    },
+    {
+      label: 'Use it with Zero or Ciel',
+      complete: step2Complete,
+      detail: aiTopicId
+        ? `${Math.min(aiMessageCount, 2)} of 2 messages sent`
+        : 'Pick one of them, then send 2 messages',
+      blocked: step1Complete ? '' : 'Finish step 1 first',
+      closed: !!missionCleared,
+      says: 'Now try it for real. Pick one of us, then send 2 messages.',
+      content: renderTargets('use')
+    },
+    {
+      label: 'Clone a shared prompt',
+      complete: step3Complete,
+      detail: hasSharedTopic
+        ? 'Send it a message'
+        : 'Pick one from Shared Prompts and send it a message',
+      blocked: step2Complete ? '' : 'Finish step 2 first',
+      closed: isMissionPassed,
+      says: 'See what other people made. Clone one you like and send it a message.',
+      content: renderTargets('clone')
+    }
+  ];
 
-          {showTargetSelector && (
-            <ErrorBoundary componentPath="MissionModule/SystemPrompt/TargetSelector">
-              <TargetSelector
-                hasPrompt={hasPrompt}
-                applyingTarget={applyingTarget}
-                sending={sending}
-                improving={improving}
-                generating={generating}
-                progress={progress}
-                hasAiTopic={hasAiTopic}
-                aiMessageCount={aiMessageCount}
-                hasSharedTopic={hasSharedTopic}
-                missionType={mission.missionType}
-                isMissionPassed={isMissionPassed}
-                onApplyToAIChat={handleApplyToAIChat}
-              />
-              {errorIn('use') && (
-                <p role="alert" style={{ margin: '1rem 0 0', color: Color.red(), fontSize: '1.4rem' }}>
-                  {errorIn('use')}
-                </p>
-              )}
-            </ErrorBoundary>
-          )}
-          {isMissionPassed && (
-            <div
-              className={css`
-                display: flex;
-                justify-content: center;
-                width: 100%;
-                margin-top: 1rem;
-              `}
-            >
-              <MissionStatusCard
-                status="success"
-                title="Mission Accomplished"
-                message="You've mastered creating and using custom system prompts!"
-                rewards={{
-                  xp: mission.xpReward,
-                  coins: mission.coinReward
+  return (
+    <ErrorBoundary componentPath="MissionModule/SystemPrompt">
+      <div style={style}>
+        {progressLoading ? (
+          <Loading />
+        ) : (
+          <>
+            {progressError && (
+              <p
+                role="alert"
+                style={{
+                  margin: '0 0 1rem',
+                  color: Color.red(),
+                  fontSize: '1.6rem'
                 }}
-              />
-            </div>
-          )}
-          <TaskComplete
-            taskId={mission.id}
-            allTasksComplete={checklistItems.every((item) => item.complete)}
-            style={{ marginTop: '1rem' }}
-          />
+              >
+                {progressError}
+              </p>
+            )}
+            <Steps steps={steps} />
+          </>
+        )}
+        <TaskComplete
+          innerRef={chestRef}
+          taskId={mission.id}
+          allTasksComplete={steps.every((step) => step.complete)}
+          style={{ marginTop: '1.5rem' }}
+        />
+        <div style={{ marginTop: '2.4rem' }}>
           <MyTopicsManager />
         </div>
       </div>
     </ErrorBoundary>
   );
+
+  function renderTargets(part: 'use' | 'clone') {
+    return (
+      <ErrorBoundary componentPath="MissionModule/SystemPrompt/TargetSelector">
+        <TargetSelector
+          part={part}
+          hasPrompt={hasPrompt}
+          applyingTarget={applyingTarget}
+          sending={sending}
+          improving={improving}
+          generating={generating}
+          progress={progress}
+          hasAiTopic={hasAiTopic}
+          aiMessageCount={aiMessageCount}
+          hasSharedTopic={hasSharedTopic}
+          missionType={mission.missionType}
+          isMissionPassed={isMissionPassed}
+          onApplyToAIChat={handleApplyToAIChat}
+        />
+        {part === 'use' && errorIn('use') && (
+          <p
+            role="alert"
+            style={{
+              margin: '1rem 0 0',
+              color: Color.red(),
+              fontSize: '1.6rem'
+            }}
+          >
+            {errorIn('use')}
+          </p>
+        )}
+      </ErrorBoundary>
+    );
+  }
 
   function handleSendMessage() {
     if (!canSend) return;

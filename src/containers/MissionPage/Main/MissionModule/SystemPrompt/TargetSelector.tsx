@@ -24,6 +24,8 @@ const cardClass = css`
 `;
 
 interface TargetSelectorProps {
+  // the step it stands in: their own prompt, or somebody else's
+  part: 'use' | 'clone';
   hasPrompt: boolean;
   applyingTarget: 'zero' | 'ciel' | null;
   sending: boolean;
@@ -40,6 +42,7 @@ interface TargetSelectorProps {
 }
 
 export default function TargetSelector({
+  part,
   hasPrompt,
   applyingTarget,
   sending,
@@ -140,7 +143,7 @@ export default function TargetSelector({
         >
           <div
             className={css`
-              font-size: 1.3rem;
+              font-size: 1.7rem;
               font-weight: 700;
               color: ${Color.darkerGray()};
             `}
@@ -159,7 +162,7 @@ export default function TargetSelector({
           </div>
           <div
             className={css`
-              font-size: 1.1rem;
+              font-size: 1.5rem;
               color: ${Color.gray()};
             `}
           >
@@ -191,7 +194,7 @@ export default function TargetSelector({
             tone="raised"
             style={{
               padding: '1rem 2rem',
-              fontSize: '1.3rem',
+              fontSize: '1.7rem',
               display: 'flex',
               alignItems: 'center',
               gap: '1rem',
@@ -227,7 +230,7 @@ export default function TargetSelector({
             >
               <span
                 style={{
-                  fontSize: '1.1rem',
+                  fontSize: '1.5rem',
                   opacity: 0.9,
                   fontWeight: 'normal'
                 }}
@@ -246,74 +249,19 @@ export default function TargetSelector({
 
   const browseSharedTopicsSection =
     !isMissionPassed && step2Complete && !hasSharedTopic ? (
-      <section
-        className={`${cardClass} ${css`
-          display: flex;
-          flex-direction: column;
-          gap: 1.2rem;
-          border-color: ${Color.logoBlue(0.4)};
-          background: ${Color.logoBlue(0.03)};
-        `}`}
-        style={{ marginTop: '1rem' }}
+      <Button
+        color="logoBlue"
+        variant="solid"
+        size="lg"
+        tone="raised"
+        onClick={() => {
+          navigate(`/missions/${missionType}/shared`);
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }}
       >
-        <div
-          className={css`
-            display: flex;
-            align-items: flex-start;
-            gap: 0.8rem;
-          `}
-        >
-          <Icon
-            icon="star"
-            style={{
-              color: Color.logoBlue(),
-              fontSize: '1.8rem',
-              marginTop: '0.2rem'
-            }}
-          />
-          <div>
-            <div
-              className={css`
-                font-size: 1.45rem;
-                font-weight: 700;
-                color: ${Color.darkerGray()};
-                margin-bottom: 0.5rem;
-              `}
-            >
-              Next: Browse shared prompts
-            </div>
-            <div
-              className={css`
-                font-size: 1.2rem;
-                color: ${Color.darkerGray()};
-                line-height: 1.6;
-              `}
-            >
-              Great job! Now go to the <strong>Shared Prompts</strong> tab to
-              explore what others have created. Clone one to your AI chat and
-              send a message to complete the mission.
-            </div>
-          </div>
-        </div>
-        <Button
-          color="logoBlue"
-          variant="soft"
-          tone="raised"
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: '0.7rem',
-            justifyContent: 'center'
-          }}
-          onClick={() => {
-            navigate(`/missions/${missionType}/shared`);
-            window.scrollTo({ top: 0, behavior: 'smooth' });
-          }}
-        >
-          <Icon icon="users" />
-          Browse Shared Prompts
-        </Button>
-      </section>
+        <Icon icon="users" style={{ marginRight: '0.7rem' }} />
+        Browse Shared Prompts
+      </Button>
     ) : null;
 
   const step3Complete = hasSharedTopic && sharedMessageCount >= 1;
@@ -349,7 +297,7 @@ export default function TargetSelector({
         >
           <div
             className={css`
-              font-size: 1.3rem;
+              font-size: 1.7rem;
               font-weight: 700;
               color: ${Color.darkerGray()};
             `}
@@ -368,7 +316,7 @@ export default function TargetSelector({
           </div>
           <div
             className={css`
-              font-size: 1.1rem;
+              font-size: 1.5rem;
               color: ${Color.gray()};
             `}
           >
@@ -401,7 +349,7 @@ export default function TargetSelector({
           tone="raised"
           style={{
             padding: '1rem 2rem',
-            fontSize: '1.3rem',
+            fontSize: '1.7rem',
             display: 'flex',
             alignItems: 'center',
             gap: '1rem',
@@ -437,7 +385,7 @@ export default function TargetSelector({
           >
             <span
               style={{
-                fontSize: '1.1rem',
+                fontSize: '1.5rem',
                 opacity: 0.9,
                 fontWeight: 'normal'
               }}
@@ -456,13 +404,13 @@ export default function TargetSelector({
 
   return (
     <div style={style}>
-      {!isMissionPassed && (
+      {part === 'use' && !isMissionPassed && (
         <section
-          className={`${cardClass} ${css`
+          className={css`
             display: flex;
             flex-direction: column;
             gap: 1rem;
-          `}`}
+          `}
         >
           <div
             className={css`
@@ -481,6 +429,7 @@ export default function TargetSelector({
               <Button
                 color="logoBlue"
                 variant="solid"
+                size="lg"
                 tone="raised"
                 loading={applyingTarget === 'zero'}
                 disabled={
@@ -545,6 +494,7 @@ export default function TargetSelector({
               <Button
                 color="purple"
                 variant="solid"
+                size="lg"
                 tone="raised"
                 disabled={
                   !hasPrompt ||
@@ -602,9 +552,9 @@ export default function TargetSelector({
           </div>
         </section>
       )}
-      {ownPromptButtonSection}
-      {browseSharedTopicsSection}
-      {chatButtonSection}
+      {part === 'use' && ownPromptButtonSection}
+      {part === 'clone' && browseSharedTopicsSection}
+      {part === 'clone' && chatButtonSection}
     </div>
   );
 
