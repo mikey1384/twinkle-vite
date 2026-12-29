@@ -47,7 +47,7 @@ import {
 import {
   findGuideSpotlightTargetElement,
   isTwinkleGuideTarget,
-  sanitizeSafeTwinkleRoute
+  sanitizeGuideTourRoute
 } from '~/helpers/guideSpotlight';
 import {
   normalizeGuideTourSteps,
@@ -601,7 +601,7 @@ export default function useAISocket({
                     ? payload.navigateTo.trim()
                     : '';
                 const safeNav = rawNavigateTo
-                  ? sanitizeSafeTwinkleRoute(rawNavigateTo)
+                  ? sanitizeGuideTourRoute(rawNavigateTo)
                   : null;
                 if (rawNavigateTo && !safeNav) {
                   result = { ok: false, error: 'Not a supported Twinkle page.' };

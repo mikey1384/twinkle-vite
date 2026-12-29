@@ -6,7 +6,7 @@
 
 import {
   isTwinkleGuideTarget,
-  sanitizeSafeTwinkleRoute,
+  sanitizeGuideTourRoute,
   type TwinkleGuideTargetId
 } from './guideSpotlight';
 
@@ -47,7 +47,7 @@ export function normalizeGuideTourSteps(raw: unknown): GuideTourStep[] | null {
     if (!cleanCaption) return null;
     let route: string | undefined;
     if (typeof navigateTo === 'string' && navigateTo.trim()) {
-      const safe = sanitizeSafeTwinkleRoute(navigateTo.trim());
+      const safe = sanitizeGuideTourRoute(navigateTo.trim());
       if (!safe) return null;
       route = safe;
     } else if (navigateTo !== undefined && navigateTo !== null && navigateTo !== '') {
@@ -99,7 +99,7 @@ export function guideTourPrimaryLabel(state: GuideTourState) {
   return state.index >= state.steps.length - 1 ? 'Done' : 'Next →';
 }
 
-// The query params a tour stop is made of (everything sanitizeSafeTwinkleRoute
+// The query params a tour stop is made of (everything sanitizeGuideTourRoute
 // can put in a step's navigateTo). Other params on the same page (an open
 // card, a search word) are the member looking around inside the step.
 const GUIDE_TOUR_ROUTE_PARAMS = [
@@ -216,12 +216,12 @@ export function guideTourRouteDecision({
  * browser. `/ai-cards?search[owner]=<name>` reports as `/ai-cards?mine=1`.
  */
 export function safeGuideTourResultPath(route: string) {
-  const exact = sanitizeSafeTwinkleRoute(route);
+  const exact = sanitizeGuideTourRoute(route);
   if (exact) return exact;
   const key = guideTourRouteKey(route);
   return (
-    sanitizeSafeTwinkleRoute(key) ||
-    sanitizeSafeTwinkleRoute(key.split('?')[0]) ||
+    sanitizeGuideTourRoute(key) ||
+    sanitizeGuideTourRoute(key.split('?')[0]) ||
     ''
   );
 }

@@ -1485,6 +1485,7 @@ export default function Newspaper() {
               <div
                 className={editionHeadlineBlockClass}
                 data-scroll-anchor-id="newspaper:cover"
+                data-twinkle-guide="newspaper-cover"
               >
                 <div
                   className={coverSource ? sourceClass : undefined}

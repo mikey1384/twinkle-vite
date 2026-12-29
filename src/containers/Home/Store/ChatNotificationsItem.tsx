@@ -336,7 +336,7 @@ export default function ChatNotificationsItem({
   }, [notificationSettings]);
 
   return (
-    <div data-scroll-anchor-id="home-settings:chat-notifications">
+    <div data-scroll-anchor-id="home-settings:chat-notifications" data-twinkle-guide="settings-notifications">
       <ItemPanel
         itemKey="desktopNotifications"
         itemName="Notification settings"

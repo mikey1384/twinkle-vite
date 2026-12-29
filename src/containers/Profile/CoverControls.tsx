@@ -109,7 +109,12 @@ export default function CoverControls({
         </>
       )}
       {onOpenAvatar && (
-        <button type="button" className={chipClass} onClick={onOpenAvatar}>
+        <button
+          type="button"
+          data-twinkle-guide="profile-avatar"
+          className={chipClass}
+          onClick={onOpenAvatar}
+        >
           <Icon icon="user" />
           <span className={labelClass}>My avatar</span>
         </button>
@@ -117,6 +122,7 @@ export default function CoverControls({
       <button
         type="button"
         className={cx(chipClass, primaryChipClass)}
+        data-twinkle-guide="profile-theme"
         onClick={onOpenThemes}
       >
         <Icon icon="palette" />

@@ -238,7 +238,7 @@ export default function Store() {
         </div>
       ) : (
         <div ref={settingsListRef} className={contentWrapperClass}>
-          <div data-scroll-anchor-id="home-settings:karma">
+          <div data-scroll-anchor-id="home-settings:karma" data-twinkle-guide="settings-karma">
             <KarmaStatus
               karmaPoints={karmaPoints}
               level={level}
@@ -275,7 +275,7 @@ export default function Store() {
             <Loading />
           ) : (
             <>
-              <div data-scroll-anchor-id="home-settings:username">
+              <div data-scroll-anchor-id="home-settings:username" data-twinkle-guide="settings-username">
                 <ItemPanel
                   karmaPoints={karmaPoints}
                   locked={!canChangeUsername}
@@ -295,13 +295,13 @@ export default function Store() {
                   <ChangeUsername />
                 </ItemPanel>
               </div>
-              <div data-scroll-anchor-id="home-settings:reward-boost" data-welcome-tour="reward-boost">
+              <div data-scroll-anchor-id="home-settings:reward-boost" data-twinkle-guide="settings-reward-boost" data-welcome-tour="reward-boost">
                 <RewardBoostItem loading={!myDataLoaded} />
               </div>
               <div data-scroll-anchor-id="home-settings:file-size">
                 <FileSizeItem loading={!myDataLoaded} />
               </div>
-              <div data-scroll-anchor-id="home-settings:profile-picture">
+              <div data-scroll-anchor-id="home-settings:profile-picture" data-twinkle-guide="settings-profile-pictures">
                 <ProfilePictureItem loading={!myDataLoaded} />
               </div>
               <div data-scroll-anchor-id="home-settings:ai-card">
@@ -312,7 +312,7 @@ export default function Store() {
                   loading={!myDataLoaded}
                 />
               </div>
-              <div data-scroll-anchor-id="home-settings:donor-license">
+              <div data-scroll-anchor-id="home-settings:donor-license" data-twinkle-guide="settings-donor-license">
                 <DonorLicenseItem
                   karmaPoints={karmaPoints}
                   loading={!myDataLoaded}

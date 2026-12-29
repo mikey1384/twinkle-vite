@@ -134,6 +134,7 @@ function Edition({ language }: { language: Language }) {
           <section className="tw-feature" aria-labelledby="tw-feature-title">
             <Link
               className="tw-cover"
+              data-twinkle-guide="magazine-cover"
               to={start}
               state={issueLinkState}
               aria-label={

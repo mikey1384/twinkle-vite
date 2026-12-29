@@ -853,6 +853,7 @@ export default function TwinkleTradeWorkspace({
         tabIndex={section === 'my_trades' ? 0 : -1}
         aria-selected={section === 'my_trades'}
         aria-controls="trade-panel-mine"
+        data-twinkle-guide="trade-mine"
         className={cx(
           primaryTabBtnCls,
           section === 'my_trades' && primaryTabActiveCls

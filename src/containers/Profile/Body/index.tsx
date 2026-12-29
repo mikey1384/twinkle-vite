@@ -129,6 +129,7 @@ export default function Body({
       `}
     >
       <div
+        data-twinkle-guide="profile-tabs"
         className={css`
           width: 100%;
           border-bottom: none;

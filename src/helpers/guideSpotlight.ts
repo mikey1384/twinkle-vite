@@ -30,7 +30,45 @@ export const TWINKLE_GUIDE_TARGET_IDS = [
   'lumine-build-entry',
   'daily-reflection-entry',
   'missions-entry',
-  'earn-entry'
+  'earn-entry',
+  // Feature tours (2026-12-29): one real spot for each feature Zero and Ciel
+  // can explain, so a Wand card shows it instead of describing it
+  'arena-entry',
+  'grammarbles-entry',
+  'chess-entry',
+  'home-post-box',
+  'image-button',
+  'today-gains',
+  'today-goals',
+  'ai-energy-battery',
+  'settings-karma',
+  'settings-donor-license',
+  'settings-reward-boost',
+  'settings-username',
+  'settings-profile-pictures',
+  'settings-notifications',
+  'settings-ai-apps',
+  'earn-bounties',
+  'grammarbles-modes',
+  'achievements-level',
+  'people-search',
+  'groups-search',
+  'friends-list',
+  'profile-picture',
+  'profile-theme',
+  'profile-tabs',
+  'build-new',
+  'prompt-studio',
+  'explore-tabs',
+  'newspaper-cover',
+  'trade-mine',
+  'word-input',
+  'word-den',
+  'app-screen',
+  'magazine-cover',
+  'bridge-paths',
+  'profile-avatar',
+  'profile-hagwon'
 ] as const;
 
 export type TwinkleGuideTargetId = (typeof TWINKLE_GUIDE_TARGET_IDS)[number];
@@ -58,7 +96,43 @@ export const TWINKLE_GUIDE_TARGET_LABELS: Record<TwinkleGuideTargetId, string> =
   'lumine-build-entry': 'Build',
   'daily-reflection-entry': "Today's Q",
   'missions-entry': 'Missions',
-  'earn-entry': 'XP & KP'
+  'earn-entry': 'XP & KP',
+  'arena-entry': 'Arena',
+  'grammarbles-entry': 'Grammarbles',
+  'chess-entry': 'Chess',
+  'home-post-box': 'Post Something',
+  'image-button': 'Pictures and files',
+  'today-gains': 'Today’s XP, Coins and KP',
+  'today-goals': 'Daily goals',
+  'ai-energy-battery': 'AI Energy',
+  'settings-karma': 'Karma Points',
+  'settings-donor-license': 'Donor License',
+  'settings-reward-boost': 'Reward Boost',
+  'settings-username': 'Change username',
+  'settings-profile-pictures': 'Profile pictures',
+  'settings-notifications': 'Notifications',
+  'settings-ai-apps': 'Connected AI apps',
+  'earn-bounties': 'Bounties',
+  'grammarbles-modes': 'Grammarbles games',
+  'achievements-level': 'Your level',
+  'people-search': 'Find people',
+  'groups-search': 'Groups',
+  'friends-list': 'My Friends',
+  'profile-picture': 'Profile picture and frame',
+  'profile-theme': 'Change theme',
+  'profile-tabs': 'Profile tabs',
+  'build-new': 'New Build',
+  'prompt-studio': 'Design your AI',
+  'explore-tabs': 'Explore tabs',
+  'newspaper-cover': 'Today’s paper',
+  'trade-mine': 'My Trades',
+  'word-input': 'Word box',
+  'word-den': 'Den',
+  'app-screen': 'The app',
+  'magazine-cover': 'Twinkle Magazine',
+  'bridge-paths': 'Bridge Builder paths',
+  'profile-avatar': 'My avatar',
+  'profile-hagwon': 'My hagwon branch'
 };
 
 export function isTwinkleGuideTarget(value: unknown): value is TwinkleGuideTargetId {
@@ -98,6 +172,26 @@ const SAFE_DOMAIN_PATTERN =
   /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$/i;
 const SAFE_FIND_NAME_OR_DOMAIN_PATTERN =
   /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*$/i;
+
+// Pages a tour may show that a Wand card's plan may not open by itself: the
+// ring and caption only point; every tap there stays the member's own.
+const TOUR_ONLY_ROUTES = new Set([
+  '/settings',
+  '/trade',
+  '/friends',
+  '/users',
+  '/groups',
+  '/newspaper',
+  '/magazine',
+  '/chat/vocabulary',
+  '/achievements/bridge-builder'
+]);
+
+/** Where a tour step may go: every safe route plus the tour-only pages. */
+export function sanitizeGuideTourRoute(rawPath: unknown): string | null {
+  const trimmed = typeof rawPath === 'string' ? rawPath.trim() : '';
+  return TOUR_ONLY_ROUTES.has(trimmed) ? trimmed : sanitizeSafeTwinkleRoute(rawPath);
+}
 
 /**
  * Validates and canonicalizes an internal Twinkle route (pathname + allowlisted

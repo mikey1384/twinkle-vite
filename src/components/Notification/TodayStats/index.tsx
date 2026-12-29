@@ -479,7 +479,7 @@ export default function TodayStats({
                 >{`Today's Progress`}</h3>
                 {trophyButton}
               </div>
-              <div className={gainsStripCls} aria-label="Today's gains">
+              <div className={gainsStripCls} aria-label="Today's gains" data-twinkle-guide="today-gains">
                 <span
                   className="today-gain"
                   title={xpAmount.exact ? `${xpAmount.exact} XP` : undefined}
@@ -522,6 +522,7 @@ export default function TodayStats({
                 CSS, so AchievementProgress (which loads achievements on
                 mount) and any open achievement window never remount. */}
               <div
+                data-twinkle-guide="today-goals"
                 className={cx(
                   goalsRowCls,
                   compact && goalsAndBadgesCompactCls
@@ -550,7 +551,7 @@ export default function TodayStats({
               {/* what the member is waiting on (renders nothing when nothing is) */}
               <WaitingOn accentColor={todayProgressColor} />
               {!!aiUsagePolicy && (
-                <div className={aiEnergyPanelCls}>
+                <div className={aiEnergyPanelCls} data-twinkle-guide="ai-energy-battery">
                   <AiEnergyCard
                     variant="inline"
                     wrapWhenNarrow

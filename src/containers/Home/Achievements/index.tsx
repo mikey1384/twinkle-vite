@@ -163,7 +163,7 @@ export default function Achievements() {
       ) : (
         <div ref={achievementsListRef}>
           {userId && (
-            <div data-scroll-anchor-id="home-achievements:level-status">
+            <div data-scroll-anchor-id="home-achievements:level-status" data-twinkle-guide="achievements-level">
               <UserLevelStatus
                 style={{
                   marginBottom: '4rem',

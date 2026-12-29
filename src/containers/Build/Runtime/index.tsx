@@ -2496,6 +2496,7 @@ export default function BuildRuntime({
         )}
         {!isEmbedded && (
           <div
+            data-twinkle-guide="app-screen"
             className={`${headerClass}${
               toolbarOverlaid ? ` ${headerCollapsibleClass}` : ''
             }${toolbarHidden ? ` ${headerHiddenClass}` : ''}${

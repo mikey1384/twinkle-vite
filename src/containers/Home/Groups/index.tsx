@@ -160,6 +160,7 @@ export default function Groups() {
     <ErrorBoundary componentPath="Home/Groups">
       <div
         ref={groupsListRef}
+        data-twinkle-guide="groups-search"
         className={css`
           @media (max-width: ${mobileMaxWidth}) {
             padding: 1rem 1.2rem 0;

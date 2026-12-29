@@ -631,6 +631,7 @@ export default function Cover({
           />
         </div>
         <div
+          data-twinkle-guide="profile-picture"
           className={css`
             position: absolute;
             /* A framed picture is a little smaller, so the frame keeps clear

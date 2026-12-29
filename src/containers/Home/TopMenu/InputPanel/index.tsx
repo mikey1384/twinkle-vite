@@ -34,6 +34,7 @@ export default function InputPanel({
       >
         <div
           data-welcome-tour="post-box"
+          data-twinkle-guide="home-post-box"
           className={css`
             flex: 1;
             min-width: 0;

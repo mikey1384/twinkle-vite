@@ -19,6 +19,7 @@ export default function PromptHero({
           size="lg"
           shiny
           icon="wand-magic-sparkles"
+          data-twinkle-guide="prompt-studio"
           onClick={onOpenWorkshop}
         >
           Design your AI

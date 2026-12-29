@@ -226,7 +226,7 @@ export default function Hero({
         // the welcome tour's Lumine stop points here
         <div style={{ display: 'flex', gap: '0.7rem', flexWrap: 'wrap' }}>
           <MovieEntry />
-          <span data-welcome-tour="lumine" style={{ display: 'inline-flex' }}>
+          <span data-welcome-tour="lumine" data-twinkle-guide="build-new" style={{ display: 'inline-flex' }}>
             <GameCTAButton
               variant="primary"
               size="lg"

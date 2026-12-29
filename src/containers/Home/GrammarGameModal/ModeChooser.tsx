@@ -38,7 +38,7 @@ export default function ModeChooser({
         Pick your Grammarbles game<PagePin />
       </div>
       <div className={fitCls}>
-        <div className={cardsCls}>
+        <div className={cardsCls} data-twinkle-guide="grammarbles-modes">
           {GAMES.map((game, index) => (
             <button
               key={game.mode}

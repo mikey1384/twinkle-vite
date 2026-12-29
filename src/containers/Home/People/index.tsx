@@ -171,6 +171,7 @@ function People() {
   return (
     <div style={{ height: '100%' }}>
       <div
+        data-twinkle-guide="people-search"
         className={css`
           @media (max-width: ${mobileMaxWidth}) {
             padding: 1rem 1.2rem 0;

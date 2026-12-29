@@ -431,7 +431,7 @@ export default function Vocabulary({
           <nav className={denShown ? '' : 'active'} onClick={() => setDenShown(false)}>
             Word Master
           </nav>
-          <nav className={denShown ? 'active' : ''} onClick={() => setDenShown(true)}>
+          <nav data-twinkle-guide="word-den" className={denShown ? 'active' : ''} onClick={() => setDenShown(true)}>
             Den
           </nav>
           <nav
@@ -516,6 +516,7 @@ export default function Vocabulary({
       />
       <div
         data-welcome-tour="word-input"
+        data-twinkle-guide="word-input"
         style={{
           height: inputAreaHeight,
           background: Color.inputGray(),

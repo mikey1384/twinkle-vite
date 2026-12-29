@@ -68,6 +68,7 @@ export default function Friends() {
       >
         <main className={pageWidthClass}>
           <h1
+            data-twinkle-guide="friends-list"
             className={css`
               font-size: 2.4rem;
               font-weight: bold;

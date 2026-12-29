@@ -67,7 +67,7 @@ export default function HagwonBranch() {
             : 'Do you go to a Twinkle hagwon? Tell us which branch.';
 
   return (
-    <section className={cardClass} aria-label="My hagwon branch">
+    <section className={cardClass} aria-label="My hagwon branch" data-twinkle-guide="profile-hagwon">
       <div className={topClass}>
         <div>
           <h3>My hagwon branch</h3>

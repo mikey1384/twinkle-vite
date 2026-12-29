@@ -10,7 +10,7 @@ export default function ConnectedAiAppsItem() {
   const navigate = useNavigate();
 
   return (
-    <div data-scroll-anchor-id="home-settings:connected-ai-apps">
+    <div data-scroll-anchor-id="home-settings:connected-ai-apps" data-twinkle-guide="settings-ai-apps">
       <ItemPanel
         itemKey="connectedAiApps"
         itemName="Connected AI apps"

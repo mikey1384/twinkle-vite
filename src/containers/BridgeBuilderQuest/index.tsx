@@ -175,23 +175,25 @@ export default function BridgeBuilderQuest({
           ) : (
             <>
               <PathsIntro title={achievementTitle || 'Bridge Builder'} />
-              <CrewPathCard
-                crew={data?.myCrew}
-                onOpen={() => {
-                  trackMeetupQuestView('path_open_crew');
-                  myCrewRef.current?.scrollIntoView({
-                    behavior: 'smooth',
-                    block: 'start'
-                  });
-                }}
-                onStart={() => {
-                  trackMeetupQuestView('path_open_crew');
-                  crewBrowseRef.current?.scrollIntoView({
-                    behavior: 'smooth',
-                    block: 'start'
-                  });
-                }}
-              />
+              <div data-twinkle-guide="bridge-paths">
+                <CrewPathCard
+                  crew={data?.myCrew}
+                  onOpen={() => {
+                    trackMeetupQuestView('path_open_crew');
+                    myCrewRef.current?.scrollIntoView({
+                      behavior: 'smooth',
+                      block: 'start'
+                    });
+                  }}
+                  onStart={() => {
+                    trackMeetupQuestView('path_open_crew');
+                    crewBrowseRef.current?.scrollIntoView({
+                      behavior: 'smooth',
+                      block: 'start'
+                    });
+                  }}
+                />
+              </div>
               <TourCard />
               <AmbassadorCard />
               <CheckinCard achievementTitle={achievementTitle} onlyIfStarted />

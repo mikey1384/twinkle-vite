@@ -195,7 +195,7 @@ export default function Categories({
         ) : null}
       </div>
 
-      <div className={stickyTabsClass} data-testid="explore-tab-bar">
+      <div className={stickyTabsClass} data-testid="explore-tab-bar" data-twinkle-guide="explore-tabs">
         <div ref={barWrapRef} className={barWrapClass}>
           <FilterBar>
             {EXPLORE_TABS.map((tab) => {

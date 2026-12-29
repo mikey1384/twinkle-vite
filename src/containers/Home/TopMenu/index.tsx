@@ -314,6 +314,7 @@ export default function TopMenu({
             <ErrorBoundary componentPath="Home/Stories/TopMenu/ArenaButton">
               <GameCTAButton
                 icon="wand-magic-sparkles"
+                data-twinkle-guide="arena-entry"
                 variant="logoBlue"
                 size="md"
                 style={QUICK_ACTION_STYLE}
@@ -329,6 +330,7 @@ export default function TopMenu({
             <ErrorBoundary componentPath="Home/Stories/TopMenu/GrammarGameButton">
               <GameCTAButton
                 icon="spell-check"
+                data-twinkle-guide="grammarbles-entry"
                 variant="magenta"
                 size="md"
                 style={QUICK_ACTION_STYLE}
@@ -373,6 +375,7 @@ export default function TopMenu({
             <ErrorBoundary componentPath="Home/Stories/TopMenu/PostPicsButton">
               <GameCTAButton
                 icon="upload"
+                data-twinkle-guide="image-button"
                 variant="success"
                 size="md"
                 style={QUICK_ACTION_ICON_STYLE}
@@ -388,6 +391,7 @@ export default function TopMenu({
             <ErrorBoundary componentPath="Home/Stories/TopMenu/ChessButton">
               <GameCTAButton
                 icon="chess"
+                data-twinkle-guide="chess-entry"
                 variant={
                   todayStats.unansweredChessMsgChannelId ? 'orange' : 'neutral'
                 }
