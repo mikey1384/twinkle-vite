@@ -522,6 +522,7 @@ export default function Content({
                 fileName={fileName}
                 filePath={filePath}
                 fileSize={fileSize}
+                isUploader={!!myId && myId === userId}
                 messageId={messageId}
                 theme={displayedThemeColor}
                 thumbUrl={thumbUrl || recentThumbUrl}

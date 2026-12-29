@@ -13,6 +13,7 @@ export default function ProgressBar({
   style = {},
   theme,
   text,
+  hideText,
   startLabel,
   endLabel,
   fillTransition,
@@ -26,6 +27,7 @@ export default function ProgressBar({
   style?: React.CSSProperties;
   theme?: string;
   text?: React.ReactNode;
+  hideText?: boolean;
   startLabel?: string | null;
   endLabel?: string | null;
   // optional override of the fill's width transition and extra fill styling
@@ -98,32 +100,34 @@ export default function ProgressBar({
             }}
           >
           </section>
-          <span
-            className={css`
-              position: absolute;
-              top: 50%;
-              left: 50%;
-              transform: translate(-50%, -50%);
-              display: inline-flex;
-              align-items: center;
-              justify-content: center;
-              font-weight: 700;
-              pointer-events: none;
-              font-size: ${compactMode ? '1.1rem' : '1.2rem'};
-            `}
-            style={{
-              color: textColor,
-              textShadow:
-                showDarkBg ? '0 0 6px rgba(0,0,0,0.35)' : 'none',
-              padding: compactMode ? '0 0.42rem' : '0 0.6rem',
-              whiteSpace: 'nowrap',
-              zIndex: 2,
-              background: textBackground,
-              borderRadius: '9999px'
-            }}
-          >
-            {textDisplay}
-          </span>
+          {!hideText && (
+            <span
+              className={css`
+                position: absolute;
+                top: 50%;
+                left: 50%;
+                transform: translate(-50%, -50%);
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                font-weight: 700;
+                pointer-events: none;
+                font-size: ${compactMode ? '1.1rem' : '1.2rem'};
+              `}
+              style={{
+                color: textColor,
+                textShadow:
+                  showDarkBg ? '0 0 6px rgba(0,0,0,0.35)' : 'none',
+                padding: compactMode ? '0 0.42rem' : '0 0.6rem',
+                whiteSpace: 'nowrap',
+                zIndex: 2,
+                background: textBackground,
+                borderRadius: '9999px'
+              }}
+            >
+              {textDisplay}
+            </span>
+          )}
         </div>
         {startLabel && endLabel && (
           <div

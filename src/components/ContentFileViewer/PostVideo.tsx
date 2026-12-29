@@ -49,6 +49,7 @@ function PostVideo({
     <VideoFrame
       key={src}
       src={src}
+      isUploader={userIsUploader}
       posterUrl={thumbUrl}
       themeName={theme}
       initialTime={currentTimes[timeKey] || 0}

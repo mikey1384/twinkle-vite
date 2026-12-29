@@ -51,6 +51,7 @@ import {
   generateFileName,
   stringIsEmpty
 } from '~/helpers/stringHelpers';
+import { isViewerContentOwner } from '~/helpers/contentPermissions';
 import { useContentState, useMyLevel } from '~/helpers/hooks';
 import {
   useAppContext,
@@ -427,6 +428,13 @@ export default function TargetContent({
                             filePath={comment.filePath}
                             fileSize={comment.fileSize}
                             thumbUrl={comment.thumbUrl}
+                            userIsUploader={
+                              fileType === 'video' &&
+                              isViewerContentOwner({
+                                viewerId: userId,
+                                ownerId: comment.uploader?.id
+                              })
+                            }
                             videoHeight="100%"
                             style={{
                               display: 'flex',

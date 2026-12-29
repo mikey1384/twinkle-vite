@@ -153,6 +153,8 @@ const VideoPlayer = memo(
       // Playing inside a VideoFrame, which draws the picture behind the video,
       // the first play button and its own "can't play" message.
       framed?: boolean;
+      // The signed-in member posted it.
+      isUploader?: boolean;
       onMetadata?: (details: {
         duration: number;
         width: number;
@@ -207,10 +209,17 @@ const VideoPlayer = memo(
     // player is replaced by a notice instead of a play button that does nothing.
     // A framed player's owner decides what shows when the file can't play.
     const converted = useConvertedVideo(
-      props?.fileType === 'video' && !props?.framed ? props?.src : ''
+      props?.fileType === 'video' && !props?.framed ? props?.src : '',
+      props?.isUploader
     );
     const { refusedSrc, setRefusedSrc } = converted;
     const fileSrc = converted.src || props?.src;
+    const showsNotice =
+      !!converted.progress ||
+      (!!refusedSrc &&
+        refusedSrc === fileSrc &&
+        !props?.framed &&
+        !converted.isChecking);
 
     // For YouTube the click layer is pointer-events:none (so YouTube's own UI —
     // skip-ad, watch-on-YouTube, prompts — stays clickable), which means nothing
@@ -276,7 +285,7 @@ const VideoPlayer = memo(
         mediaPlayer.removeEventListener('loadedmetadata', syncSnapshot);
       };
       // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [props?.fileType, fileSrc]);
+    }, [props?.fileType, fileSrc, showsNotice]);
 
     useEffect(() => {
       const player = playerRef.current;
@@ -288,7 +297,8 @@ const VideoPlayer = memo(
       } else if (!props?.playing && !mediaPlayer.paused) {
         mediaPlayer.pause();
       }
-    }, [playerRef, props?.playing, props?.fileType]);
+      // Told to play while it was still finding out that no copy is coming.
+    }, [playerRef, props?.playing, props?.fileType, converted.hasNoCopy]);
 
     useEffect(() => {
       return () => {
@@ -565,17 +575,22 @@ const VideoPlayer = memo(
     // pointer sits over the cross-origin iframe, which controls its own cursor.
     const hideCursor = useIdleChrome && !controlsVisible;
 
-    if (
-      refusedSrc &&
-      refusedSrc === fileSrc &&
-      !props?.framed &&
-      !converted.isChecking
-    ) {
+    if (showsNotice) {
+      // Room asked for below the player stays outside the box and its border.
+      const { paddingBottom, height, ...noticeStyle } = commonProps.style;
       return (
         <UnsupportedVideoNotice
+          key={props?.src}
           isConverting={converted.isConverting}
+          onNear={converted.onNear}
+          progress={converted.progress}
           src={props?.src}
-          style={commonProps.style}
+          style={{
+            ...noticeStyle,
+            height: paddingBottom
+              ? `calc(${height} - ${paddingBottom})`
+              : height
+          }}
         />
       );
     }

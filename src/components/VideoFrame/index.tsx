@@ -3,7 +3,10 @@ import { css, cx } from '@emotion/css';
 import Icon from '~/components/Icon';
 import PlayButton from '~/components/PlayButton';
 import VideoPlayer from '~/components/VideoPlayer';
-import { GETTING_READY } from '~/components/VideoPlayer/UnsupportedVideoNotice';
+import ConversionProgress, {
+  GETTING_READY
+} from '~/components/VideoPlayer/ConversionProgress';
+import NearScreen from '~/components/VideoPlayer/NearScreen';
 import { formatTime } from '~/components/VideoPlayer/VideoControls';
 import { cinemaBoxClass, useCinemaMode } from '~/components/CinemaMode';
 import { MEDIA_FRAME_RADIUS } from '~/components/MediaFrame';
@@ -43,6 +46,8 @@ interface FrameProps {
   onProgress?: (currentTime: number) => void;
   // called with a picture taken from the video when it had none
   onPosterCaptured?: (imageUrl: string) => void;
+  // the signed-in member posted it, and follows how a copy is coming along
+  isUploader?: boolean;
 }
 
 /*
@@ -56,8 +61,8 @@ interface FrameProps {
  * Used by subjects and comments. It knows nothing about posts, so other
  * surfaces can use it as is.
  */
-function VideoFrame({ src, ...props }: FrameProps) {
-  const converted = useConvertedVideo(src);
+function VideoFrame({ src, isUploader, ...props }: FrameProps) {
+  const converted = useConvertedVideo(src, isUploader);
   return (
     // A copy that is ready starts over as a fresh video.
     <Frame
@@ -85,7 +90,7 @@ function Frame({
   onProgress,
   onPosterCaptured,
   onRefused
-}: FrameProps & {
+}: Omit<FrameProps, 'isUploader'> & {
   originalSrc: string;
   converted: ReturnType<typeof useConvertedVideo>;
   onRefused: () => void;
@@ -103,7 +108,12 @@ function Frame({
   const [hasStarted, setHasStarted] = useState(false);
   const [playing, setPlaying] = useState(false);
   const [problem, setFailure] = useState<'' | 'unplayable' | 'connection'>('');
-  const failure = problem === 'unplayable' && converted.isChecking ? '' : problem;
+  const { progress } = converted;
+  const failure = progress
+    ? 'unplayable'
+    : problem === 'unplayable' && converted.isChecking
+      ? ''
+      : problem;
   const [soundOnly, setSoundOnly] = useState(false);
   const [brokenPoster, setBrokenPoster] = useState('');
   const [capturedPoster, setCapturedPoster] = useState('');
@@ -113,7 +123,8 @@ function Frame({
   const poster = storedPoster || capturedPoster;
   const canCinema = !deviceIsMobile && hasStarted && !failure;
   // Until it is known, the frame keeps its picture and play button.
-  const isConverting = failure === 'unplayable' && converted.isConverting;
+  const isConverting =
+    !!progress || (failure === 'unplayable' && converted.isConverting);
   const { cinemaLevel, isCinema, setCinemaLevel } = useCinemaMode({
     enabled: canCinema
   });
@@ -308,22 +319,32 @@ function Frame({
       )}
       {failure && (
         <div className="video-frame__failure" role="status">
-          <Icon icon="film" />
-          <strong>
-            {isConverting
-              ? GETTING_READY.title
-              : failure === 'connection'
-                ? "The video didn't load"
-                : "This video can't play on this device"}
-          </strong>
-          <span>
-            {isConverting
-              ? GETTING_READY.detail
-              : failure === 'connection'
-                ? 'Check your connection and try again.'
-                : 'Try again, or download it and open it in another app.'}
-          </span>
-          <div>
+          <NearScreen onChange={converted.onNear} />
+          {progress ? (
+            <ConversionProgress
+              color={colors.ink}
+              progress={progress}
+            />
+          ) : (
+            <>
+              <Icon icon="film" />
+              <strong>
+                {isConverting
+                  ? GETTING_READY.title
+                  : failure === 'connection'
+                    ? "The video didn't load"
+                    : "This video can't play on this device"}
+              </strong>
+              <span>
+                {isConverting
+                  ? GETTING_READY.detail
+                  : failure === 'connection'
+                    ? 'Check your connection and try again.'
+                    : 'Try again, or download it and open it in another app.'}
+              </span>
+            </>
+          )}
+          <div className="video-frame__actions">
             {!isConverting && (
               <button type="button" onClick={handleRetry}>
                 Try again
@@ -627,7 +648,7 @@ const frameClass = css`
     strong {
       font-size: 1.6rem;
     }
-    div {
+    .video-frame__actions {
       display: flex;
       flex-wrap: wrap;
       justify-content: center;
@@ -649,6 +670,18 @@ const frameClass = css`
       font-weight: 700;
       text-decoration: none;
       cursor: pointer;
+    }
+    /* Both buttons side by side, even in a narrow reply. */
+    @media (max-width: ${mobileMaxWidth}) {
+      padding: 1.2rem 0.8rem;
+      .video-frame__actions {
+        gap: 0.6rem;
+      }
+      a,
+      button {
+        gap: 0.4rem;
+        padding: 0 0.9rem;
+      }
     }
   }
   /* The controls sit above a picture that stays up for a sound-only video. */

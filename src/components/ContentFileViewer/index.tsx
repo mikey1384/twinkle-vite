@@ -197,6 +197,7 @@ export default function ContentFileViewer({
                 onPause={onMediaPause}
                 src={src}
                 thumbUrl={thumbUrl || ''}
+                userIsUploader={userIsUploader}
                 thumbHeight={thumbHeight}
                 videoHeight={videoHeight}
               />

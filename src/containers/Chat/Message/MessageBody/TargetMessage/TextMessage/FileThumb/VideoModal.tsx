@@ -15,11 +15,13 @@ const closelLabel = 'Close';
 
 export default function VideoModal({
   fileName,
+  isUploader,
   messageId,
   onHide,
   src
 }: {
   fileName: string;
+  isUploader?: boolean;
   messageId: number;
   onHide: () => void;
   src: string;
@@ -105,6 +107,7 @@ export default function VideoModal({
                 width="100%"
                 height="100%"
                 fileType="video"
+                isUploader={isUploader}
                 customControls={!deviceIsMobile}
                 src={src}
                 playing={playing}

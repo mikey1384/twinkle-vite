@@ -16,12 +16,14 @@ export default function FileThumb({
   filePath,
   fileName,
   fileType,
+  isUploader,
   messageId,
   thumbUrl
 }: {
   filePath: string;
   fileName: string;
   fileType: string;
+  isUploader?: boolean;
   messageId: number;
   thumbUrl: string;
 }) {
@@ -132,6 +134,7 @@ export default function FileThumb({
       {videoModalShown && (
         <VideoModal
           fileName={fileName}
+          isUploader={isUploader}
           messageId={messageId}
           onHide={() => setVideoModalShown(false)}
           src={src}

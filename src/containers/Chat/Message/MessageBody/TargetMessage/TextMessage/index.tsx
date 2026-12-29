@@ -27,6 +27,8 @@ import ReplyWebsiteAgentCard from '../../ReplyWebsiteAgentCard';
 import ReplyChessPosition from '../../ReplyChessPosition';
 import ReplyNestedContext from '../../ReplyNestedContext';
 import { css } from '@emotion/css';
+import { useKeyContext } from '~/contexts';
+import { isViewerContentOwner } from '~/helpers/contentPermissions';
 import moment from 'moment';
 import { borderRadius, Color, mobileMaxWidth } from '~/constants/css';
 import {
@@ -46,6 +48,7 @@ export default function TextMessage({
   displayedThemeColor: string;
   showNested?: boolean;
 }) {
+  const myId = useKeyContext((v) => v.myState.userId);
   const fetchedUrl = useMemo(
     () => fetchURLFromText(message.content),
     [message.content]
@@ -261,6 +264,10 @@ export default function TextMessage({
             filePath={message.filePath}
             fileName={message.fileName}
             fileType={fileType}
+            isUploader={isViewerContentOwner({
+              viewerId: myId,
+              ownerId: message.userId
+            })}
             thumbUrl={message.thumbUrl}
             messageId={message.id}
           />

@@ -277,8 +277,9 @@ test('a file video the browser refuses shows the notice instead of a dead player
   assert.match(player, /MediaError\.MEDIA_ERR_SRC_NOT_SUPPORTED/);
   assert.match(
     player,
-    /refusedSrc === fileSrc &&\s*!props\?\.framed &&\s*!converted\.isChecking\s*\) \{\s*return \(\s*<UnsupportedVideoNotice/
+    /refusedSrc === fileSrc &&\s*!props\?\.framed &&\s*!converted\.isChecking\s*\)/
   );
+  assert.match(player, /if \(showsNotice\) \{[\s\S]{0,300}?return \(\s*<UnsupportedVideoNotice/);
   // inside a VideoFrame (subjects, comments) the frame says it instead
   assert.match(
     readSource('src/components/VideoFrame/index.tsx'),

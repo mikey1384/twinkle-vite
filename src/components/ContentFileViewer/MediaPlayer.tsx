@@ -24,6 +24,7 @@ function MediaPlayer({
   src,
   thumbUrl,
   thumbHeight = '7rem',
+  userIsUploader,
   videoHeight
 }: {
   contentId: number;
@@ -36,6 +37,7 @@ function MediaPlayer({
   src: string;
   thumbUrl: string;
   thumbHeight?: string;
+  userIsUploader?: boolean;
   videoHeight?: string;
 }) {
   useLazyLoadForImage('.lazy-background', 'visible');
@@ -153,6 +155,7 @@ function MediaPlayer({
               <VideoPlayer
                 ref={PlayerRef}
                 src={src}
+                isUploader={userIsUploader}
                 fileType={fileType as 'audio' | 'video'}
                 onPlay={handlePlay}
                 onPause={handlePause}

@@ -14,6 +14,7 @@ export default function FileAttachment({
   fileName,
   filePath,
   fileSize,
+  isUploader,
   theme,
   thumbUrl
 }: {
@@ -21,6 +22,7 @@ export default function FileAttachment({
   fileName: string;
   filePath: string;
   fileSize: number;
+  isUploader?: boolean;
   theme: string;
   thumbUrl: string;
 }) {
@@ -123,6 +125,7 @@ export default function FileAttachment({
           <MediaPlayer
             messageId={messageId}
             fileType={fileType}
+            isUploader={isUploader}
             onPlay={() =>
               onSetMediaStarted({
                 contentType: 'chat',

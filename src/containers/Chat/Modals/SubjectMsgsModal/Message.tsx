@@ -10,6 +10,8 @@ import {
   chatTextClass,
   CHAT_TEXT_LINE_HEIGHT
 } from '../../typography';
+import { useKeyContext } from '~/contexts';
+import { isViewerContentOwner } from '~/helpers/contentPermissions';
 import moment from 'moment';
 import { css } from '@emotion/css';
 
@@ -42,6 +44,7 @@ export default function Message({
   isReloadedSubject: boolean;
   onUsermenuShownChange: (isShown: boolean) => void;
 }) {
+  const myId = useKeyContext((v) => v.myState.userId);
   const displayedTime = useMemo(
     () => moment.unix(timeStamp).format('lll'),
     [timeStamp]
@@ -84,6 +87,10 @@ export default function Message({
             fileName={fileName}
             fileSize={fileSize}
             thumbUrl={thumbUrl}
+            userIsUploader={isViewerContentOwner({
+              viewerId: myId,
+              ownerId: userId
+            })}
             style={{ marginTop: '1rem' }}
           />
         )}

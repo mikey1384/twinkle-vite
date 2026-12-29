@@ -22,6 +22,7 @@ const deviceIsMobile = isMobile(navigator);
 export default function MediaPlayer({
   messageId,
   fileType,
+  isUploader,
   onPause = () => null,
   onPlay = () => null,
   src,
@@ -29,6 +30,7 @@ export default function MediaPlayer({
 }: {
   messageId: number;
   fileType: string;
+  isUploader?: boolean;
   onPause?: () => void;
   onPlay?: () => void;
   src: string;
@@ -131,6 +133,7 @@ export default function MediaPlayer({
                 ref={PlayerRef}
                 initialTime={currentTime}
                 fileType={fileType as 'audio' | 'video'}
+                isUploader={isUploader}
                 customControls={!deviceIsMobile}
                 onPlay={onPlay}
                 onPause={onPause}
