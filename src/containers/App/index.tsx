@@ -2376,7 +2376,10 @@ export default function App() {
         />
         {isWebsiteAgentEnabledFor(Number(userId)) &&
           !sessionAccessBlocked &&
-          !suppressShowcaseChrome && <WebsiteAgentSpotlight />}
+          // the magazine keeps it: Zero and Ciel point at its cover
+          (!suppressShowcaseChrome || onMagazinePath) && (
+            <WebsiteAgentSpotlight />
+          )}
         {!!userId &&
           isWebsiteAgentEnabledFor(Number(userId)) &&
           !sessionAccessBlocked &&

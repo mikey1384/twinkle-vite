@@ -113,6 +113,16 @@ const GUIDE_TOUR_ROUTE_PARAMS = [
   'domain'
 ];
 
+// Build and AI Prompts swap their own address for the member's last tab as
+// soon as they open (`/build` → `/build/community/recent`): the same stop.
+const LIST_TAB_PATH =
+  /^\/(?:(build)\/(?:my|team|community|open-source)|(prompts)\/(?:my|community))(?:\/|$)/;
+
+function listPageOf(path: string) {
+  const match = LIST_TAB_PATH.exec(path);
+  return match ? `/${match[1] || match[2]}` : path;
+}
+
 /**
  * Which tour stop a URL is: its page (`/ai-cards/` and `/ai-cards` are the
  * same) plus only the tour's own params, in a stable order. `/ai-cards` turns
@@ -123,7 +133,9 @@ export function guideTourRouteKey(route: string) {
   const queryStart = route.indexOf('?');
   const path = queryStart === -1 ? route : route.slice(0, queryStart);
   const query = queryStart === -1 ? '' : route.slice(queryStart + 1);
-  const trimmedPath = path.length > 1 ? path.replace(/\/+$/, '') || '/' : path;
+  const trimmedPath = listPageOf(
+    path.length > 1 ? path.replace(/\/+$/, '') || '/' : path
+  );
   const params = new URLSearchParams(query);
   const out = new URLSearchParams();
   for (const key of GUIDE_TOUR_ROUTE_PARAMS) {

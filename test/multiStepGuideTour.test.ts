@@ -332,6 +332,16 @@ test("the tour's own moves never end it: arriving at the expected stop stays", (
   assert.equal(isSameGuideTourRoute('/ai-cards?panel=forge', '/ai-cards?panel=satchel'), false);
 });
 
+test('Build and AI Prompts opening on the last tab is still the same stop; a project is not', () => {
+  for (const path of ['/build/my', '/build/team', '/build/community/recent', '/build/open-source/leaderboard']) {
+    assert.equal(isSameGuideTourRoute('/build', path), true, path);
+  }
+  assert.equal(isSameGuideTourRoute('/prompts', '/prompts/community/recent'), true);
+  for (const path of ['/build/884', '/build/new', '/build/myth', '/prompts']) {
+    assert.equal(isSameGuideTourRoute('/build', path), false, path);
+  }
+});
+
 test('navigating to an unrelated route while a step waits for its target cancels the tour', () => {
   const steps = normalizeGuideTourSteps(DISTILL_TOUR)!;
   // Step 1's initial wait (not started yet): any other route ends it, even
@@ -465,7 +475,7 @@ test('legacy spotlights watch the literal pathname; tours watch the full route',
   const source = read('containers/App/WebsiteAgentSpotlight.tsx');
   assert.match(
     source,
-    /if \(current && !current\.tour\) current\.finish\('navigated'\);\n    \};\n  \}, \[location\.pathname\]\);/
+    /if \(from === location\.pathname \|\| !current \|\| current\.tour\) return;[\s\S]*?current\.finish\('navigated'\);\n  \}, \[location\.pathname\]\);/
   );
   assert.match(source, /reconcileGuideTourRoute\(route\);\n  \}, \[route\]\);/);
   assert.doesNotMatch(source, /tourNavigationDepth/);

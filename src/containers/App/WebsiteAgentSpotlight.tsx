@@ -47,6 +47,7 @@ import {
   guideTourPrimaryLabel,
   guideTourRouteDecision,
   guideTourStepLabel,
+  isSameGuideTourRoute,
   safeGuideTourResultPath,
   type GuideTourAction,
   type GuideTourState,
@@ -1393,14 +1394,28 @@ function SpotlightLayer() {
   });
 
   // Moving to another page ends a spotlight on this one. Legacy spotlights
-  // (highlight, wait_for_user walkthroughs, single-step spotlight_ui) watch
-  // the literal pathname exactly as before, so `/ai-cards` → `/ai-cards/`
-  // still counts as navigated for them.
+  // (highlight, wait_for_user walkthroughs) watch the literal pathname. A
+  // guide spotlight stays when the page only rewrites its own address
+  // (`/build` → the member's last tab).
+  const shownPathRef = useRef(location.pathname);
   useEffect(() => {
-    return () => {
-      if (current && !current.tour) current.finish('navigated');
-    };
+    const from = shownPathRef.current;
+    shownPathRef.current = location.pathname;
+    if (from === location.pathname || !current || current.tour) return;
+    if (
+      current.guideTarget &&
+      isSameGuideTourRoute(from, location.pathname)
+    ) {
+      return;
+    }
+    current.finish('navigated');
   }, [location.pathname]);
+  useEffect(
+    () => () => {
+      if (current && !current.tour) current.finish('navigated');
+    },
+    []
+  );
 
   // Guided tours watch the whole route (path + query, normalized): their own
   // moves pass, browser Back onto another stop jumps there, and anything else
