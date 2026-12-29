@@ -817,6 +817,7 @@ registerMethods('notification', [
 ]);
 
 registerMethods('management', [
+  'answerAccountClosing',
   'loadBuildReviewRequests',
   'loadBuildReviewRequest',
   'decideBuildReviewRequest',
@@ -1458,6 +1459,11 @@ registerMethods('user', [
   'hideParentInvite',
   'setChildPassword',
   'makeOtherParentCode',
+  'loadChildClosing',
+  'askToCloseChild',
+  'undoChildClosing',
+  'loadMyClosing',
+  'answerMyClosing',
   'startChildCheck',
   'finishChildCheck',
   'startMadeChildCheck',

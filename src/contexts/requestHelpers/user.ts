@@ -4187,6 +4187,15 @@ export default function userRequestHelpers({
     async saveChildLimit(change: { linkId: number; limit: object }) {
       return parentLinkRequest('post', 'links/limits/save', change);
     },
+    async loadChildClosing(linkId: number) {
+      return parentLinkRequest('post', 'links/closing', { linkId });
+    },
+    async askToCloseChild(linkId: number) {
+      return parentLinkRequest('post', 'links/closing/ask', { linkId });
+    },
+    async undoChildClosing(linkId: number) {
+      return parentLinkRequest('post', 'links/closing/undo', { linkId });
+    },
     async loadChildSettingsForParent(linkId: number) {
       return parentLinkRequest('post', 'links/settings', { linkId });
     },
@@ -4197,6 +4206,12 @@ export default function userRequestHelpers({
       return parentLinkRequest('post', '/user/limits/settings/answer', answer);
     },
     // the child's own side
+    async loadMyClosing() {
+      return parentLinkRequest('get', '/user/limits/closing');
+    },
+    async answerMyClosing(answer: { askedAt: number; yes: boolean }) {
+      return parentLinkRequest('post', '/user/limits/closing/answer', answer);
+    },
     async loadMyLimits() {
       return parentLinkRequest('get', '/user/limits');
     },

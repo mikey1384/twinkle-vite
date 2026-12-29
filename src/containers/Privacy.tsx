@@ -297,7 +297,9 @@ export default function Privacy() {
         them. Your chat
         history is part of your story on Twinkle, so we keep your messages,
         when they were sent, and who sent them for as long as your account
-        exists, and you can look back on them years later. You can delete your
+        exists, and you can look back on them years later. When an account is
+        deleted, its private chats with our AI helpers are erased, and what it
+        wrote to other members stays without a name. You can delete your
         own messages: a deleted message disappears from the chat for everyone,
         but it stays in our records, where approved teachers and Twinkle staff can
         see it. When a message is reported, we keep a copy

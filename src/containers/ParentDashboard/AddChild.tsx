@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useAppContext } from '~/contexts';
 import type { ParentCopy, ParentLang } from './copy';
+import ToolRow from './ToolRow';
 import ChildTools, { type KeptForChild } from './ChildTools';
 import MakeChild from './MakeChild';
 import { makeChildText } from './makeChildText';
@@ -17,6 +18,8 @@ export interface ParentLink {
   cardAsked?: boolean;
   canSetPassword?: boolean;
   hasOtherParent?: boolean;
+  // the account is being deleted, or somebody asked for that
+  closing?: 'asked' | 'closing' | 'review' | null;
   // false: nobody has used this child's account yet
   used?: boolean;
   canInviteParent?: boolean;
@@ -305,17 +308,15 @@ export default function AddChild({
                   onKeep={(next) => onKeep(link.id, next)}
                   onLogInAsChild={onLogInAsChild}
                 >
-                  <button
-                    type="button"
-                    className="pd-stop"
+                  <ToolRow
+                    label={link.state === 'active' ? t.stopLink : t.stopRequest}
+                    quiet
                     disabled={busy}
                     onClick={() => {
                       setStopFailed(false);
                       setStoppingId(link.id);
                     }}
-                  >
-                    {link.state === 'active' ? t.stopLink : t.stopRequest}
-                  </button>
+                  />
                 </ChildTools>
               </div>
             </li>
