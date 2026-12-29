@@ -4,6 +4,7 @@ import {
   type ChatMessageKind
 } from '~/helpers/chatMessageCapabilities';
 import { normalizeAICardOfferMessagePayload } from '~/helpers/aiCardOfferNotice';
+import { tradedThingName, normalizeMarketSale } from '~/helpers/marketSaleNotice';
 import { normalizeBundle } from '~/containers/Chat/Trade/helpers/terms';
 import { batteryAmountText } from '~/helpers/battery';
 import { getTradeStatus } from '~/containers/Chat/Trade/helpers/status';
@@ -57,6 +58,7 @@ export const REPLY_TARGET_ENTRIES: Record<ChatMessageKind, ReplyTargetEntry> = {
   tradeNotice: 'notReplyable',
   cardTransfer: summarizeCardTransfer,
   aiCardOffer: summarizeAICardOffer,
+  marketSale: summarizeMarketSale,
   gameResult: summarizeGameResult,
   drawOffer: (message, context) => ({
     icon: 'chess',
@@ -214,6 +216,23 @@ function summarizeAICardOffer(
         : status === 'withdrawn'
           ? 'Withdrawn'
           : 'Open offer'
+  };
+}
+
+function summarizeMarketSale(
+  message: any,
+  context: ReplyTargetSummaryContext
+): ReplyTargetSummary {
+  const sale = normalizeMarketSale(
+    parseMessageSettings(message.settings)?.marketSale
+  );
+  if (!sale) return { icon: 'coins', label: 'Sale' };
+  const buyer = nameOf(sale.buyerId, undefined, context, true);
+  const seller = nameOf(sale.sellerId, undefined, context, true);
+  return {
+    icon: 'coins',
+    label: `${buyer} bought ${tradedThingName(sale)} from ${lower(seller)}`,
+    detail: `${sale.coins.toLocaleString('en-US')} coins`
   };
 }
 

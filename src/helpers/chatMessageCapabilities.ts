@@ -13,6 +13,7 @@ const SERVER_ISSUED_CHAT_CARD_ROOT_TYPES: ReadonlySet<string> = new Set([
   // Project room, file storage and card crafting requests to Mikey.
   'buildReviewRequest',
   'aiCardOffer',
+  'marketSale',
   'cliAdminChatMessage',
   // Zero's DM to the owner about a member's chat report.
   'chatMessageReport',
@@ -141,6 +142,7 @@ export const CHAT_MESSAGE_KINDS = [
   'tradeNotice',
   'cardTransfer',
   'aiCardOffer',
+  'marketSale',
   'gameResult',
   'drawOffer',
   'chessBoard',
@@ -171,6 +173,7 @@ export function getChatMessageKind(
   }
   if (isPositiveId(message.transferId)) return 'cardTransfer';
   if (rootType === 'aiCardOffer') return 'aiCardOffer';
+  if (rootType === 'marketSale') return 'marketSale';
   if (rootType === 'approval') return 'approvalRequest';
   if (rootType === 'modification') return 'moderationNotice';
   if (rootType === 'cliAdminChatMessage') return 'adminMessage';
@@ -233,6 +236,7 @@ export const CHAT_MESSAGE_KIND_RULES: Record<
   },
   cardTransfer: CARD,
   aiCardOffer: CARD,
+  marketSale: CARD,
   gameResult: CARD,
   drawOffer: CARD,
   chessBoard: {

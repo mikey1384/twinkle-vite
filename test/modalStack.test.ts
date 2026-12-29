@@ -451,7 +451,8 @@ test('Modal scrolling body avoids clamping tall children while preserving Legacy
     'AttachmentDialog must set min-height: 100% for fullscreen vertical centering'
   );
 
-  // SatchelModal dark scrollport, high-contrast Retry, mobile 16px inputs, and stale recipe cleanup
+  // Satchel window: its own body background, readable Retry, mobile 16px inputs, and stale recipe cleanup.
+  // Everything inside the window lives in the workspace it shares with the /trade page.
   const satchelSrc = fs.readFileSync(
     path.join(repoRoot, 'src/components/Satchel/SatchelModal.tsx'),
     'utf8'
@@ -459,39 +460,43 @@ test('Modal scrolling body avoids clamping tall children while preserving Legacy
   assert.match(
     satchelSrc,
     /bodyClassName=\{modalBodyCls\}/,
-    'SatchelModal must pass a dark bodyClassName to Modal'
+    'SatchelModal must pass its bodyClassName to Modal'
   );
-  const shellMatch = satchelSrc.match(/const modalShellCls = css`([^`]*)`/);
-  assert.ok(shellMatch, 'SatchelModal must define modalShellCls');
+  const workspaceSrc = fs.readFileSync(
+    path.join(repoRoot, 'src/components/Satchel/TwinkleTradeWorkspace.tsx'),
+    'utf8'
+  );
+  const shellMatch = workspaceSrc.match(/const modalShellCls = css`([^`]*)`/);
+  assert.ok(shellMatch, 'The Satchel workspace must define modalShellCls');
   assert.match(
     shellMatch[1],
     /min-height:\s*100%;/,
-    'SatchelModal shell must set min-height: 100%'
+    'The Satchel workspace shell must set min-height: 100%'
   );
-  const searchMatch = satchelSrc.match(/const searchInputCls = css`([^`]*)`/);
-  assert.ok(searchMatch, 'SatchelModal must define searchInputCls');
+  const searchMatch = workspaceSrc.match(/const searchInputCls = css`([^`]*)`/);
+  assert.ok(searchMatch, 'The Satchel workspace must define searchInputCls');
   assert.match(
     searchMatch[1],
     /font-size:\s*16px;/,
-    'SatchelModal search input must use 16px on mobile to prevent iOS Safari auto-zoom'
+    'The Satchel workspace search input must use 16px on mobile to prevent iOS Safari auto-zoom'
   );
-  const switchTabMatch = satchelSrc.match(
-    /function switchTab\([\s\S]*?\n  \}/
+  const switchSectionMatch = workspaceSrc.match(
+    /function switchSection\([\s\S]*?\n  \}/
   );
-  assert.ok(switchTabMatch, 'SatchelModal must define switchTab');
+  assert.ok(switchSectionMatch, 'The Satchel workspace must define switchSection');
   assert.match(
-    switchTabMatch[0],
+    switchSectionMatch[0],
     /setForgeRecipeSlug\(null\);/,
-    'SatchelModal switchTab must clear stale forgeRecipeSlug when resetting scroll'
+    'The Satchel workspace switchSection must clear stale forgeRecipeSlug when resetting scroll'
   );
-  const retryBlockMatch = satchelSrc.match(
+  const retryBlockMatch = workspaceSrc.match(
     /<span>\{loadError\}<\/span>[\s\S]{0,400}<\/Button>/
   );
-  assert.ok(retryBlockMatch, 'SatchelModal must render loadError Retry button');
+  assert.ok(retryBlockMatch, 'The Satchel workspace must render loadError Retry button');
   assert.match(
     retryBlockMatch[0],
-    /color="whitePurple"/,
-    'SatchelModal error Retry button must use high-contrast light color on dark background'
+    /variant="outline"/,
+    'The Satchel workspace error Retry button must be dark text on white, readable on the pale red notice'
   );
 
   const forgeSrc = fs.readFileSync(

@@ -264,7 +264,7 @@ function mountMenu(props: Record<string, any>) {
     burnXP: 2400,
     cardLevel: 3,
     cardQuality: 'elite',
-    craftBadge: null,
+    craftBadges: [],
     onBurnConfirm: () => {},
     onDistillConfirm: async (...args: any[]) => {
       calls.distill++;
@@ -314,6 +314,7 @@ test('the confirmation lists every material and contrasts Distill with Burn', ()
   const menu = mountMenu({
     cardLevel: 5,
     cardQuality: 'legendary',
+    craftBadges: [{ cardId: 7, buildId: 3, appTitle: 'Emoji Forge', kind: 'frame', name: 'Gold Frame', craftedAt: 1 }],
     distillationYield: preview([['solar_relic', 2], ['elite_prism', 1]], { colorLabel: 'Gold', qualityLabel: 'Legendary' })
   });
   let tree = menu.render();
@@ -330,6 +331,7 @@ test('the confirmation lists every material and contrasts Distill with Burn', ()
   assert.match(html, /0 Coins · 0 XP → materials/);
   assert.match(html, /1,000 Coins →\s*2,400 XP/);
   assert.match(html, /Gold.*Legendary.*AI Card/);
+  assert.match(html, /Distilling also removes <b>Gold Frame<\/b>/, 'what was crafted from the card goes with it');
 });
 
 test('a lost response keeps the preview; a changed yield hides it until a reload succeeds', async () => {
@@ -938,7 +940,8 @@ test('G2 P2: a settlement snapshot retires every Satchel read that started befor
   replacement.end();
   assert.deepEqual(sequence.noteSnapshot(), { readWasInFlight: false });
 
-  const modal = read('src/components/Satchel/SatchelModal.tsx');
+  // The Satchel's data lives in the workspace that the page and the window share.
+  const modal = read('src/components/Satchel/TwinkleTradeWorkspace.tsx');
   assert.match(modal, /return subscribeSatchelSnapshot\(applySatchelSnapshot\);/);
   assert.match(modal, /const handleSatchelSnapshot = applySatchelSnapshot;/);
   assert.match(modal, /const read = readSequence\.beginRead\(\);[\s\S]*?if \(!read\.isCurrent\(\)\) return;\s*setData\(payload\);/);

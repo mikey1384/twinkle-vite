@@ -125,6 +125,28 @@ test('interest quotes preserve intent after decline and never show an exchange f
   );
 });
 
+test('a quoted sale says who bought what, and a broken one still has a line', () => {
+  const marketSale = {
+    kind: 'item',
+    itemSlug: 'silent_letter_fossil',
+    name: 'Silent-Letter Fossil',
+    quantity: 2,
+    coins: 2400,
+    buyerId: 7,
+    sellerId: 8
+  };
+  const message = { id: 5, userId: 7, rootType: 'marketSale', settings: { marketSale } };
+  assert.deepEqual(getReplyTargetSummary(message, context), {
+    icon: 'coins',
+    label: 'LG_Twins bought 2 Silent-Letter Fossil from you',
+    detail: '2,400 coins'
+  });
+  assert.equal(
+    getReplyTargetSummary({ ...message, settings: {} }, context)?.label,
+    'Sale'
+  );
+});
+
 test('a quoted game result names the winner and never spells out a loss', () => {
   const summary = getReplyTargetSummary(
     { id: 2, userId: 7, isChessMsg: 1, gameWinnerId: 7 },

@@ -1,3 +1,4 @@
+import { tradedThingName } from '~/helpers/marketSaleNotice';
 import { addCommasToNumber } from '~/helpers/stringHelpers';
 import type { AuctionCategory } from './AuctionHousePanel';
 import type { AICardMarketHighlight } from './types';
@@ -45,14 +46,7 @@ const PLURAL: Record<AuctionCategory, string> = {
 
 export function feedItemName(item: TradeFeedItem): string {
   if (item.aiCard) return `“${item.label}”`;
-  if (item.buildId) {
-    return `${addCommasToNumber(item.quantity)} ${
-      item.quantity === 1 ? 'share' : 'shares'
-    } of ${item.label}`;
-  }
-  return item.quantity === 1
-    ? item.label
-    : `${addCommasToNumber(item.quantity)} ${item.label}`;
+  return tradedThingName({ ...item, name: item.label });
 }
 
 export function feedPrice(item: TradeFeedItem): string {

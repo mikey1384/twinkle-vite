@@ -66,6 +66,8 @@ import AskedAboutChip from './AskedAboutChip';
 import WorldOriginBanner from './WorldOriginBanner';
 import AlertActions from './AlertActions';
 import { normalizeAICardOfferMessagePayload } from '~/helpers/aiCardOfferNotice';
+import { normalizeMarketSale } from '~/helpers/marketSaleNotice';
+import MarketSaleMessage from './MarketSaleMessage';
 import type { MessageBodyProps } from './types';
 import useOptimisticSave from './hooks/useOptimisticSave';
 import WordleResult from './WordleResult';
@@ -415,6 +417,15 @@ function MessageBody({
     const payload = parseMessageSettings(message?.settings)?.aiCardOffer;
     return normalizeAICardOfferMessagePayload(payload);
   }, [message?.rootType, message?.settings]);
+  const marketSale = useMemo(
+    () =>
+      message?.rootType === 'marketSale'
+        ? normalizeMarketSale(
+            parseMessageSettings(message?.settings)?.marketSale
+          )
+        : null,
+    [message?.rootType, message?.settings]
+  );
   const gameTypeForMessage = useMemo(() => {
     if (hasOmokBoardState) return 'omok';
     if (hasChessBoardState) return 'chess';
@@ -979,6 +990,20 @@ function MessageBody({
         senderUsername={appliedUsername}
         timeStamp={message.timeStamp}
         onSetAICardModalCardId={onSetAICardModalCardId}
+      />
+    );
+  }
+
+  if (marketSale) {
+    return withCardFrame(
+      'Sale',
+      <MarketSaleMessage
+        myId={myId}
+        myUsername={myUsername}
+        partner={partner}
+        sale={marketSale}
+        senderId={Number(userId)}
+        timeStamp={message.timeStamp}
       />
     );
   }

@@ -5,6 +5,7 @@ import { parseChannelPath } from '~/helpers';
 import { emitAcceptedChatGroupMembership } from '~/helpers/chatGroupMembership';
 import { getChatMessageKind } from '~/helpers/chatMessageCapabilities';
 import { normalizeAICardOfferMessagePayload } from '~/helpers/aiCardOfferNotice';
+import { normalizeMarketSale } from '~/helpers/marketSaleNotice';
 import { socket } from '~/constants/sockets/api';
 import LocalContext from '../../Context';
 import TransactionDetails from '../../TransactionDetails';
@@ -15,6 +16,7 @@ import BuildCardTarget, { isBuildCardTargetMessage } from './BuildCardTarget';
 import DrawOffer from './DrawOffer';
 import GameOverMessage from './GameOverMessage';
 import Invitation from './Invitation';
+import MarketSaleMessage from './MarketSaleMessage';
 import MeetupQuestCard from './MeetupQuestCard';
 import ModificationNotice from './ModificationNotice';
 import TransferMessage from './TransferMessage';
@@ -50,6 +52,10 @@ export function hasReplyTargetCard(message: any, summary: ReplyTargetSummary | n
     case 'aiCardOffer':
       return hasEnvironment && !!normalizeAICardOfferMessagePayload(
         parseMessageSettings(message?.settings)?.aiCardOffer
+      );
+    case 'marketSale':
+      return hasEnvironment && !!normalizeMarketSale(
+        parseMessageSettings(message?.settings)?.marketSale
       );
     case 'gameResult':
       return !!summary;
@@ -159,6 +165,11 @@ function ReplyTargetCardContent({
     return offer ? <AICardOfferMessage myId={myId} myUsername={myUsername}
       offerDetails={offer} senderUsername={senderName} timeStamp={message.timeStamp}
       onSetAICardModalCardId={environment.onSetAICardModalCardId} /> : null;
+  }
+  if (kind === 'marketSale' && environment) {
+    const sale = normalizeMarketSale(parseMessageSettings(message.settings)?.marketSale);
+    return sale ? <MarketSaleMessage myId={myId} myUsername={myUsername} partner={partner}
+      sale={sale} senderId={senderId} timeStamp={message.timeStamp} /> : null;
   }
   if (kind === 'gameResult') {
     const isOmok = message.gameType === 'omok' || !!message.omokState ||
