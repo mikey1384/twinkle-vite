@@ -107,7 +107,7 @@ export default function DailyRewardBoostStrip({
   const rewardTimeframe = todayStats?.dailyRewardResultViewed
     ? 'tomorrow'
     : 'today';
-  const summaryBlurb = `You're currently on a ${streakDays}-day Daily Tasks streak. That gives you an x${formatMultiplier(
+  const summaryBlurb = `You're currently on a ${streakDays}-day Daily Goals streak. That gives you an x${formatMultiplier(
     streakMultiplier
   )} multiplier boost for both Basic and Excellence conditions, up to x${formatMultiplier(
     potentialMultiplier

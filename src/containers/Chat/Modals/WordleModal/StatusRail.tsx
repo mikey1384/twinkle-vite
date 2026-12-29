@@ -198,7 +198,7 @@ export default function StatusRail({
 
   const streakTitle = useMemo(
     () =>
-      `${streakDays}-day Daily Tasks streak — x${multiplier} boost for Basic and Excellence, up to x${
+      `${streakDays}-day Daily Goals streak — x${multiplier} boost for Basic and Excellence, up to x${
         multiplier * multiplier
       } total reward`,
     [multiplier, streakDays]

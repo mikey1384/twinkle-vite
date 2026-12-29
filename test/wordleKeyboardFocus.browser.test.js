@@ -147,7 +147,7 @@ for (const [name, engine] of [['chromium', chromium], ['webkit', webkit]]) {
         await page.reload();await shield.waitFor();
       }
       // Each status entry point can retain focus; all must hand typing back.
-      for(const title of [/221-day Daily Tasks streak/,/Today's Wordle/]) {
+      for(const title of [/221-day Daily Goals streak/,/Today's Wordle/]) {
         await reset();
         const control=page.getByTitle(title);
         await control.click();await control.focus();

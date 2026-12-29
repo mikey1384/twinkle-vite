@@ -340,7 +340,7 @@ export default function DailyRewardModal({
       return 'Daily task excellence bonus applied before final rounding';
     }
     if (dailyTaskReward.basicQualified) {
-      return 'Daily task streak bonus applied before final rounding';
+      return 'Daily Goals streak bonus applied before final rounding';
     }
     return 'Daily task multiplier applied before final rounding';
   }, [dailyTaskReward, fourthSentenceText, showDailyTaskMultiplier]);

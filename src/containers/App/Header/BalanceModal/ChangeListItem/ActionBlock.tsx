@@ -180,7 +180,7 @@ export default function ActionBlock({
       return 'purchased a daily reflection streak repair';
     }
     if (action === 'dailyTaskStreakRepair') {
-      return 'purchased a Daily Tasks streak repair';
+      return 'purchased a Daily Goals streak repair';
     }
     if (action === 'aiEnergyRecharge' && target === 'aiEnergyBattery') {
       return 'recharged AI Energy';

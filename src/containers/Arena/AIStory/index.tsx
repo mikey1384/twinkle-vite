@@ -217,11 +217,11 @@ export default function AIStory({ onHide }: { onHide: () => void }) {
                   }}
                 >
                   {aiStoryUnavailableCleared
-                    ? 'AI Story is marked complete for today so your Daily Tasks streak is protected.'
+                    ? 'AI Story is marked complete for today so your Daily Goals streak is protected.'
                     : aiStoryTaskDone
                       ? 'AI Story is already complete for today.'
                       : unavailableActionMessage ||
-                        "Press the button below to preserve today's Daily Tasks streak while AI Story is unavailable."}
+                        "Press the button below to preserve today's Daily Goals streak while AI Story is unavailable."}
                 </div>
                 <Button
                   color="logoBlue"
@@ -229,7 +229,7 @@ export default function AIStory({ onHide }: { onHide: () => void }) {
                   disabled={aiStoryTaskDone}
                   onClick={handleUnavailableAIStoryClear}
                 >
-                  Preserve Daily Task Streak
+                  Preserve Daily Goals Streak
                 </Button>
               </div>
             ) : activeTab === 'game' ? (
@@ -481,7 +481,7 @@ export default function AIStory({ onHide }: { onHide: () => void }) {
           )
         });
         setUnavailableActionMessage(
-          'AI Story was marked complete for Daily Tasks streak preservation.'
+          'AI Story was marked complete for Daily Goals streak preservation.'
         );
       } else {
         setUnavailableActionMessage(
