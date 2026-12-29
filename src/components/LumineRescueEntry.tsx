@@ -14,7 +14,7 @@ const EVENT_COPY: {
   [key: string]: { moment: string; prize: string; claimLabel: string };
 } = {
   dailyTask: {
-    moment: 'your Daily Task streak is on the line',
+    moment: 'your Daily Goals streak is on the line',
     prize: 'a free streak repair',
     claimLabel: 'Repair my streak for free'
   },
