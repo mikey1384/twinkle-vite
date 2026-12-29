@@ -94,9 +94,9 @@ export default function Main({
   const exploreShown = shown.some(
     (mission) => mission.missionType === 'explore'
   );
-  // the one they are in the middle of, or the first one not done yet
+  // the first one not done yet: only opening a later one doesn't move them
   const playable = left.filter((mission) => !isLocked(mission));
-  const next = playable.find((mission) => mission.id === currentMissionId) || playable[0] || left[0];
+  const next = playable[0] || left[0];
   const exploring = next?.missionType === 'explore';
 
   useEffect(() => {
@@ -351,6 +351,8 @@ export default function Main({
     const status = myAttempts[mission.id]?.status;
     if (status === 'fail') return 'Try again';
     if (status === 'pending') return 'Waiting for review';
+    // opening Explore isn't starting it: its chapters say so
+    if (mission.missionType === 'explore') return begun ? 'In progress' : '';
     return mission.id === currentMissionId ? 'In progress' : '';
   }
 
