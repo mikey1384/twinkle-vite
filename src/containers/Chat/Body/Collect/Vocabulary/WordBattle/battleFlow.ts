@@ -18,6 +18,8 @@ export interface BattleFlowMeter {
 
 export interface BossTelegraphView {
   moveName: string;
+  // A special attack: an exam-level word.
+  exam?: 'toefl' | 'sat';
 }
 
 export interface HuntStreakView {
@@ -88,6 +90,13 @@ export function telegraphTurnLine(word: string, moveName: string, attacker?: str
   const W = word.toUpperCase();
   const suffix = attacker ? ` (${attacker.toUpperCase()})` : '';
   return `${W} charges ${moveName}! Answer cleanly to COUNTER BREAK!${suffix}`;
+}
+
+export const EXAM_LABELS = { toefl: 'TOEFL WORD', sat: 'SAT+ WORD' } as const;
+
+export function examTurnLine(word: string, exam: 'toefl' | 'sat', attacker?: string) {
+  const level = exam === 'sat' ? 'an SAT-level' : 'a TOEFL-level';
+  return `${word.toUpperCase()} hurls ${level} word${attacker ? `: ${attacker.toUpperCase()}` : ''}!`;
 }
 
 export function streakEscalationLine(streak?: HuntStreakView | null): string | null {
