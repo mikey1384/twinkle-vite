@@ -56,7 +56,8 @@ import {
   pickMissedClaimReasons,
   TIER_TAGS,
   turnFlagText,
-  answerVerdict
+  answerVerdict,
+  veteranTip
 } from './turns';
 import { ServerLoot, summarizeLoot } from './loot';
 import { getSatchelIconUri } from '~/components/Satchel/itemArt';
@@ -718,6 +719,7 @@ export default function BattleScreen({
           for (const text of opening) await say(text, 450);
           // The gentle first v2 battle: a one-line tip under the encounter.
           if (state.battle?.firstBattle) setTip(FIRST_BATTLE_TIP);
+          else if (state.battle?.veteranHp) setTip(veteranTip(state.battle.veteranHp));
         }
         await askQuestion(state.question, {
           resumedAgoMs: state.servedAgoMs || 0,
@@ -1652,11 +1654,22 @@ export default function BattleScreen({
             <span className={plateNameCls}>{word.toUpperCase()}</span>
             <span className={plateLevelCls}>
               {level >= 5 ? 'BOSS' : `Lv${level}`}
-              {practice ? ' · REMATCH' : rehunt ? ' · RE-HUNT' : ''}
+              {practice ? ' · REMATCH' : rehunt ? ' · RE-HUNT' : meter?.veteranHp ? ' · TOUGH' : ''}
             </span>
             {meter && (
               <div className={hpWrapCls} aria-label={`${word} HP ${meter.mhp} of ${meter.mmax}`}>
-                <div className={cx(hpBarCls, hpBandCls[hpBand(meter.mhp, meter.mmax)])}>
+                <div
+                  className={cx(
+                    hpBarCls,
+                    hpBandCls[hpBand(meter.mhp, meter.mmax)],
+                    meter.mmax > HP_ROW_MAX && hpTwoRowsCls
+                  )}
+                  style={
+                    meter.mmax > HP_ROW_MAX
+                      ? { gridTemplateColumns: `repeat(${Math.ceil(meter.mmax / 2)}, auto)` }
+                      : undefined
+                  }
+                >
                   {Array.from({ length: meter.mmax }, (_, i) => (
                     <span
                       key={i}
@@ -3121,6 +3134,18 @@ const hpBarCls = css`
   padding: 2px;
   background: #0f0b1a;
   border: 2px solid #ffffff;
+`;
+
+// More HP than one row holds (a tough monster): two rows of smaller segments.
+const HP_ROW_MAX = 10;
+const hpTwoRowsCls = css`
+  display: grid;
+  @media (max-width: 480px) {
+    & > span {
+      width: 6px;
+      height: 5px;
+    }
+  }
 `;
 
 const hpSegCls = css`

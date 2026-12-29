@@ -78,6 +78,9 @@ export interface BattleMeter {
   plain: boolean;
   // Defense rules 2: the monster is dazed (older servers leave it out).
   stunned?: boolean;
+  // Extra HP for a member with 100+ battles on a hunt streak (absent for
+  // everyone else and from older servers).
+  veteranHp?: number;
   // Battle Flow Big Wins: server-tracked Momentum, Boss Guard & Stagger state.
   flow?: BattleFlowMeter;
 }
@@ -238,6 +241,11 @@ export function freeStrikeLine(word: string) {
 
 // The gentle first v2 battle's tip, shown under the encounter line.
 export const FIRST_BATTLE_TIP = 'Tip: answer right to attack. On its turn, answer right to dodge!';
+
+// A veteran's tougher monster says so under the encounter line.
+export function veteranTip(veteranHp: number) {
+  return `100+ battles, on a streak: +${veteranHp} monster HP.`;
+}
 
 export function koLines(word: string) {
   return ["You're out of hearts!", `${word.toUpperCase()} ran off while you caught your breath.`];

@@ -15,7 +15,8 @@ import {
   hpBand,
   pickMissedClaimReasons,
   revealHoldDurationMs,
-  turnFlagText
+  turnFlagText,
+  veteranTip
 } from '../src/containers/Chat/Body/Collect/Vocabulary/WordBattle/turns';
 
 const meter: BattleMeter = {
@@ -357,4 +358,9 @@ test('held card feedback keeps the original attack effect and reports real preve
   assert.match(line!,/critical/i);
   assert.match(line!,/\+1 damage/);
   assert.match(eventLine({kind:'hit',halfHearts:1,softened:false,heldGuard:true},context)!,/half a heart/);
+});
+
+test('a tougher monster says why and by how much in one short line', () => {
+  assert.equal(veteranTip(5), '100+ battles, on a streak: +5 monster HP.');
+  assert.ok(veteranTip(8).length <= 48);
 });
