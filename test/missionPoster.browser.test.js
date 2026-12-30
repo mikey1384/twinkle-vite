@@ -25,6 +25,8 @@ const sizingStyle = `const sizingStyle = ${
 // The real feed body, target panel, rich text embed and content page pieces
 const fixture = `
 import React, {useState} from 'react';
+// first, so the feed's own heading rules come after the poster's, as they can on the live site
+import './src/components/MissionPoster';
 import {createRoot} from 'react-dom/client';
 import {MemoryRouter} from 'react-router-dom';
 import {css} from '@emotion/css';
@@ -54,14 +56,14 @@ function Fixture(){
  if(view.place==='page')return <main className="fixture"><PassContent uploader={user} rootObj={rootObj} rootType="mission"/></main>;
  if(view.place==='page-target')return <main className="fixture"><TargetPassContent passContent={pass}/></main>;
  if(view.place==='message')return <main key={view.mission} className="fixture"><InternalComponent src="/mission-passes/9"/></main>;
- const comment={id:2,contentId:2,contentType:'comment',loaded:true,uploader:{id:6,username:'ian19'},
+ const comment=view.place==='feed'?pass:{id:2,contentId:2,contentType:'comment',loaded:true,uploader:{id:6,username:'ian19'},
   content:view.place==='target'?'ttf':(view.place==='embed'?'look at this, so cool!\\n\\n':'')+'![mission](https://www.twin-kle.com/mission-passes/9)',
   ...(view.place==='target'?{rootType:'pass',rootId:9}:{rootType:'user',rootId:0})};
  if(view.place==='embed-long')comment.content='I finally finished it after a really long afternoon and I am so proud of every single game in there. '.repeat(3)+comment.content;
  const quoted=view.place==='quoted'?{comment:{...comment,id:3,uploader:user,content:'I did it!\\n\\n![mission](https://www.twin-kle.com/mission-passes/9)'}}:{};
  if(view.place==='quoted')Object.assign(comment,{content:'congratulations!!',rootType:'subject',rootId:4,targetObj:quoted});
  if(view.place==='subject')Object.assign(comment,{contentType:'subject',title:'Who else finished this?',description:'Tell me which game was hardest.\\n\\n![mission](https://www.twin-kle.com/mission-passes/9)',content:''});
- const root=view.place==='target'?pass:view.place==='quoted'?{id:4,contentType:'subject',title:'Missions'}:{};
+ const root=view.place==='target'?pass:view.place==='feed'?rootObj:view.place==='quoted'?{id:4,contentType:'subject',title:'Missions'}:{};
  const sizing=getFeedCardSizing({content:comment,rootObj:root,targetObj:quoted,userId:1});
  ${sizingStyle};
  return <main key={view.place+view.mission} className="fixture"><article className={cardClass} style={sizingStyle}>
@@ -200,7 +202,7 @@ test('a finished mission is a poster everywhere it is shown', { timeout: 120000 
     const failures = [];
     for (const width of [320, 390, 820, 1280]) {
       await page.setViewportSize({ width, height: 700 });
-      for (const place of ['target', 'embed', 'embed-long', 'embed-only', 'quoted', 'subject', 'page', 'page-target', 'message']) {
+      for (const place of ['feed', 'target', 'embed', 'embed-long', 'embed-only', 'quoted', 'subject', 'page', 'page-target', 'message']) {
         for (const mission of ['basics', 'long', 'task']) {
           await page.evaluate((view) => window.show(view), { place, mission });
           await page.evaluate(async () => {
@@ -227,6 +229,10 @@ test('a finished mission is a poster everywhere it is shown', { timeout: 120000 
             const frame = panel?.getBoundingClientRect();
             return {
               text: document.body.innerText,
+              title: (() => {
+                const style = poster && getComputedStyle(poster.querySelector('h3'));
+                return style && { fill: style.webkitTextFillColor, size: parseFloat(style.fontSize), shown: style.display !== 'none' && poster.querySelector('.words').getClientRects().length > 0 };
+              })(),
               wide: document.documentElement.scrollWidth > innerWidth,
               poster: Boolean(poster),
               artHeight: art?.height,
@@ -244,6 +250,10 @@ test('a finished mission is a poster everywhere it is shown', { timeout: 120000 
           } else {
             check(found.poster, 'no poster');
             check(found.artHeight >= 60, 'picture too small');
+            if (found.title.shown) {
+              check(found.title.fill === 'rgb(255, 225, 42)', 'title is not yellow');
+              check(found.title.size >= 22, 'title too small');
+            }
             check(!found.spills.length, 'words outside the poster');
             check(!found.clipped, 'poster cut off by its frame');
           }

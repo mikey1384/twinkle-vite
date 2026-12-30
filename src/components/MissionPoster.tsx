@@ -81,74 +81,84 @@ const poster = css`
   border-radius: 12px;
   background: #fff;
   color: ${INK};
-  .art {
-    position: relative;
-    flex: 1;
-    min-height: 0;
-    background: #e7ebf2;
-  }
-  .art img {
-    position: absolute;
-    inset: 0;
-    display: block;
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-  }
-  .stamp {
-    position: absolute;
-    top: 12px;
-    right: 12px;
-    padding: 6px 12px 5px;
-    border: 3px solid ${INK};
-    border-radius: 6px;
-    background: #fff;
-    color: ${INK};
-    font-size: max(2rem, 18px);
-    transform: rotate(3deg);
-  }
-  .words {
-    position: relative;
-    padding: 0 1.8rem 1.3rem;
-  }
-  h3 {
-    margin: -2.6rem 0 0.7rem;
-    color: ${SUN};
-    font-size: 4.6rem;
-    -webkit-text-stroke: 8px ${INK};
-    paint-order: stroke fill;
-    transform: rotate(-1.5deg);
-    transform-origin: left;
-  }
-  .facts {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.7rem 1.6rem;
-  }
-  p {
-    margin: 0;
-    font-size: max(1.6rem, 15px);
-    line-height: 1.35;
-  }
-  .rewards {
-    display: flex;
-    gap: 0.6rem;
-  }
-  .rewards .home-feed-card__reward-chip {
-    min-height: 2.4rem;
-    padding: 0.42rem 0.85rem;
-    font-size: max(1.35rem, 12px);
-  }
-  @media (max-width: ${mobileMaxWidth}) {
+  /* && so a page's own heading and text rules never win over the poster's,
+     whichever loads last */
+  && {
+    .art {
+      position: relative;
+      flex: 1;
+      min-height: 0;
+      background: #e7ebf2;
+    }
+    .art img {
+      position: absolute;
+      inset: 0;
+      display: block;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+    .stamp {
+      position: absolute;
+      top: 12px;
+      right: 12px;
+      padding: 6px 12px 5px;
+      border: 3px solid ${INK};
+      border-radius: 6px;
+      background: #fff;
+      color: ${INK};
+      font-size: max(2rem, 18px);
+      transform: rotate(3deg);
+    }
     .words {
-      padding: 0 1.4rem 1.3rem;
+      position: relative;
+      padding: 0 1.8rem 1.3rem;
     }
     h3 {
-      margin-top: -2.2rem;
-      font-size: 4rem;
-      -webkit-text-stroke-width: 7px;
+      display: block;
+      margin: -2.6rem 0 0.7rem;
+      padding: 0;
+      overflow: visible;
+      color: ${SUN};
+      font-size: 4.6rem;
+      font-weight: 400;
+      line-height: 1.05;
+      -webkit-text-stroke: 8px ${INK};
+      paint-order: stroke fill;
+      transform: rotate(-1.5deg);
+      transform-origin: left;
+    }
+    .facts {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.7rem 1.6rem;
+    }
+    p {
+      margin: 0;
+      color: ${INK};
+      font-size: max(1.6rem, 15px);
+      line-height: 1.35;
+    }
+    .rewards {
+      display: flex;
+      gap: 0.6rem;
+    }
+    .rewards .home-feed-card__reward-chip {
+      min-height: 2.4rem;
+      padding: 0.42rem 0.85rem;
+      font-size: max(1.35rem, 12px);
+    }
+    @media (max-width: ${mobileMaxWidth}) {
+      .words {
+        padding: 0 1.4rem 1.3rem;
+      }
+      h3 {
+        margin-top: -2.2rem;
+        font-size: 4rem;
+        -webkit-text-stroke-width: 7px;
+      }
     }
   }
 `;
