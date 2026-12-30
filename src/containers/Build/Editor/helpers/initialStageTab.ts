@@ -8,6 +8,8 @@ export interface InitialStageTabIntent {
 export function normalizeInitialStageTab(
   value: unknown
 ): WorkspaceViewMode | null {
+  // History opens over the preview and shares its one-time route cleanup.
+  if (value === 'history') return 'preview';
   if (
     value === 'preview' ||
     value === 'code' ||

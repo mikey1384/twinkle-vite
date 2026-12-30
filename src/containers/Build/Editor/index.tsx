@@ -2293,6 +2293,23 @@ export default function BuildEditor({
               ),
               onClick: () => setStudioTeamModalOpen(true)
             },
+            ...(canEditCurrentBuildProject
+              ? [
+                  {
+                    key: 'version-history',
+                    label: (
+                      <>
+                        <Icon icon="clock-rotate-left" />
+                        <span>Version history</span>
+                      </>
+                    ),
+                    onClick: () => {
+                      setMobilePanelTab('preview');
+                      previewPanelRef.current?.openHistory();
+                    }
+                  }
+                ]
+              : []),
             {
               key: 'solo-lumine-view',
               label: (
@@ -2800,6 +2817,9 @@ export default function BuildEditor({
       shouldCloseMobileSheetForInitialStageTab(routeInitialStageTab)
     ) {
       setMobilePanelTab('preview');
+      if (routeState.initialStageTab === 'history' && canEditCurrentBuildProject) {
+        previewPanelRef.current?.openHistory();
+      }
     }
     if (routeState.initialStageTab === undefined) return;
     navigate(

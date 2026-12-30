@@ -171,7 +171,7 @@ export default function InPlacePreviewModal({
   actionBusyId: string;
   onPortalContainerChange?: (el: HTMLDivElement | null) => void;
   onClose: () => void;
-  onOpenFullStudio: () => void;
+  onOpenFullStudio: (intent?: 'history') => void;
   onWatchLumineCode?: () => void;
   onOpenPlay: () => void;
   onAskLumine?: (messageId: number, target?: AskLumineTargetOptions) => void;
@@ -553,6 +553,11 @@ export default function InPlacePreviewModal({
         }
         setActiveTab(nextTab);
       }}
+      versionNav={
+        state.permissions.isFounder || state.permissions.isCeo
+          ? { onHistory: () => onOpenFullStudio('history') }
+          : undefined
+      }
       onReload={() => previewPanelRef.current?.reloadPreview()}
       onPortalContainerChange={onPortalContainerChange}
       enableFullscreen
@@ -568,7 +573,7 @@ export default function InPlacePreviewModal({
           <button
             type="button"
             className={openStudioBtnClass}
-            onClick={onOpenFullStudio}
+            onClick={() => onOpenFullStudio()}
           >
             Open Full Studio &rarr;
           </button>

@@ -210,7 +210,11 @@ test('ArtifactWorkspaceShell mode="page" renders full split shell WITHOUT <dialo
   assert.match(html, /ProjectChannel/);
   assert.match(html, /Build PreviewPanel/);
   assert.match(html, /role="separator"/);
-  assert.match(html, /aria-label="Version history"/);
+  assert.match(
+    html,
+    /aria-label="Version history" title="Version history"[^>]*><span>History<\/span>/
+  );
+  assert.doesNotMatch(html, /Previous version/);
   assert.match(html, /Publish/);
   assert.match(html, /Manual/);
   assert.match(html, /data-artifact-workspace-portal="true"/);

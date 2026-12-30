@@ -11,6 +11,11 @@ import {
   selectCompletedAssistantReply
 } from '../src/components/Build/ProjectChannel/runCompletionHelper';
 
+import {
+  normalizeInitialStageTab,
+  stripInitialStageTabFromRouteState
+} from '../src/containers/Build/Editor/helpers/initialStageTab';
+
 const viteRoot = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
   '..'
@@ -257,6 +262,30 @@ test('Gate 2 P0/P1/P2 invariants: /chat Approve navigation keys, top-layer CliGu
   assert.match(cliGuideSrc, /portalTarget=\{resolvedPortalTarget\}/);
   assert.match(chatContextSrc, /onPortalContainerChange=\{setInPlacePortalContainer\}/);
   assert.match(chatContextSrc, /portalTarget=\{\s*inPlacePreview\.open \? inPlacePortalContainer : undefined/);
+
+  // History leaves the runtime-only preview and is consumed in editable Studio.
+  assert.match(
+    inPlaceSrc,
+    /versionNav=\{\s*state.permissions.isFounder \|\| state.permissions.isCeo\s*\? \{ onHistory: \(\) => onOpenFullStudio\('history'\) \}\s*: undefined/
+  );
+  assert.doesNotMatch(inPlaceSrc, /\.openHistory\(/);
+  assert.match(
+    chatContextSrc,
+    /onOpenFullStudio=\{[\s\S]*?open: false[\s\S]*?navigate\(`\/build\/\$\{state.build.id\}`[\s\S]*?initialStageTab: intent/
+  );
+  assert.equal(normalizeInitialStageTab('history'), 'preview');
+  assert.deepEqual(
+    stripInitialStageTabFromRouteState({ initialStageTab: 'history', extra: 1 }),
+    { extra: 1 }
+  );
+  assert.match(
+    editorSrc,
+    /studioTeamMenuItems:[\s\S]*?canEditCurrentBuildProject\s*\? \[\s*\{\s*key: 'version-history'[\s\S]*?setMobilePanelTab\('preview'\);\s*previewPanelRef.current\?\.openHistory\(\)/
+  );
+  assert.match(
+    editorSrc,
+    /routeState.initialStageTab === 'history' &&\s*canEditCurrentBuildProject\s*\) \{\s*previewPanelRef.current\?\.openHistory\(\)/
+  );
 
   // P1 #6 & P1 #5: InPlacePreviewModal uses real PreviewPanel runtimeOnly + lazy saved version diffs + non-owner loadRuntimeBuild fallback
   assert.match(inPlaceSrc, /<PreviewPanel[\s\S]*runtimeOnly/);

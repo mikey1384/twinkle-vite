@@ -539,13 +539,14 @@ export default function ArtifactWorkspaceShell({
           {isExpanded && showHistoryButton && (
             <button
               type="button"
-              className="aw-tool-btn"
+              className="aw-tool-btn aw-history-btn"
               aria-label={versionNav?.historyLabel || 'Version history'}
               title={versionNav?.historyLabel || 'Version history'}
               onClick={versionNav?.onHistory}
               disabled={versionNav?.historyDisabled}
             >
               <Icon icon="clock-rotate-left" />
+              <span>History</span>
             </button>
           )}
 

@@ -108,6 +108,44 @@ const sharedChromeStyles = `
     background: ${ARTIFACT_WORKSPACE_TOKENS.stageBg};
   }
 
+  /* The conversation rail can leave a narrow stage even on desktop. */
+  .bar:has(.aw-history-btn) {
+    container-type: inline-size;
+    flex-wrap: wrap;
+    .aw-tool-btn {
+      min-width: 44px;
+      min-height: 44px;
+      flex-shrink: 0;
+    }
+    .bar-title-group {
+      flex-basis: 14rem;
+    }
+    @container (max-width: 680px) {
+      .aw-tabs {
+        order: 10;
+      }
+    }
+    @container (min-width: 361px) and (max-width: 420px) {
+      .aw-history-btn {
+        padding: 0 5px;
+        gap: 4px;
+      }
+      .bar-title-group {
+        flex-basis: 11rem;
+      }
+    }
+    @container (max-width: 360px) {
+      .aw-tab-btn {
+        padding: 0 4px;
+        gap: 3px;
+      }
+    }
+    .aw-header-actions {
+      max-width: 100%;
+      flex-wrap: wrap;
+    }
+  }
+
   .bar-title-group {
     display: flex;
     align-items: center;

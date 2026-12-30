@@ -1436,9 +1436,11 @@ export function ProjectChannelChatProvider({
             onClose={() =>
               setInPlacePreview((prev) => ({ ...prev, open: false }))
             }
-            onOpenFullStudio={() => {
+            onOpenFullStudio={(intent) => {
               setInPlacePreview((prev) => ({ ...prev, open: false }));
-              navigate(`/build/${state.build.id}`);
+              navigate(`/build/${state.build.id}`, {
+                state: intent ? { initialStageTab: intent } : null
+              });
             }}
             onWatchLumineCode={contextValue.onWatchLumineCode}
             onOpenPlay={() => {
