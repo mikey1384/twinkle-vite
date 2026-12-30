@@ -1,5 +1,6 @@
 import React from 'react';
 import { hasDefinitionText, unavailableDefinition } from '~/helpers/wordDefinitions';
+import { NAME_CARD_STYLE } from '~/components/Satchel/nameSeal';
 import { css, keyframes } from '@emotion/css';
 import { mobileMaxWidth } from '~/constants/css';
 import { Card as CardType } from '~/types';
@@ -633,7 +634,7 @@ export default function CardBack({
                   }
                 `}
               >
-                {unavailableDefinition}
+                {card?.style === NAME_CARD_STYLE ? 'A Twinkle member’s own name, spelled with monsters they beat.' : unavailableDefinition}
               </div>
             )}
           </div>
