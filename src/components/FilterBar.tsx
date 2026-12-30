@@ -612,6 +612,25 @@ export default function FilterBar({
     }
   `;
 
+  // Something new is waiting in this tab: yellow text and a dot. No filled
+  // background, which reads as the tab you are on (Mikey, 2026-12-30).
+  const alertCss = `
+    > .nav-section > nav.alert {
+      color: #d99a00;
+      font-weight: 700;
+    }
+
+    > .nav-section > nav.alert:not(.active)::before {
+      content: '';
+      order: 1;
+      flex: none;
+      width: calc(8 * var(--px));
+      height: calc(8 * var(--px));
+      border-radius: 50%;
+      background: #fbbf24;
+    }
+  `;
+
   const filterBarClass = isUnderline
     ? css`
         position: relative;
@@ -717,7 +736,8 @@ export default function FilterBar({
           padding: 0 calc(8 * var(--px)) 0 0;
         }
 
-        ${peekAndFadeCss}
+        ${alertCss}
+    ${peekAndFadeCss}
       `
     : isFolder
     ? css`
@@ -810,11 +830,6 @@ export default function FilterBar({
           z-index: 1;
         }
 
-        > .nav-section > nav.alert,
-        > .nav-section > nav.active.alert {
-          color: var(--tw-karma-ink, #92400e);
-        }
-
         > .filterbar-trailing {
           flex: 0 0 auto;
           display: inline-flex;
@@ -836,7 +851,8 @@ export default function FilterBar({
           }
         }
 
-        ${peekAndFadeCss}
+        ${alertCss}
+    ${peekAndFadeCss}
       `
     : css`
     position: relative;
@@ -922,10 +938,6 @@ export default function FilterBar({
       }
     }
 
-    > .nav-section > nav.alert {
-      color: var(--tw-karma-ink, #92400e);
-    }
-
     > .nav-section > nav.super-alert {
       animation: colorChange 6s infinite alternate;
     }
@@ -945,10 +957,6 @@ export default function FilterBar({
       box-shadow:
         0 1px 2px rgba(15, 23, 42, 0.08),
         0 0 0 0.5px rgba(15, 23, 42, 0.04);
-    }
-
-    > .nav-section > nav.active.alert {
-      color: var(--tw-karma-ink, #92400e);
     }
 
     > .nav-section > nav.active.super-alert {
@@ -986,6 +994,7 @@ export default function FilterBar({
       }
     }
 
+    ${alertCss}
     ${peekAndFadeCss}
 
     @keyframes colorChange {
