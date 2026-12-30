@@ -34,6 +34,11 @@ const panel = css`
     justify-content: space-between;
     flex-wrap: wrap;
   }
+  .error {
+    margin: 12px 0 0;
+    color: #b91c1c;
+    font-weight: 700;
+  }
   h2 {
     font-size: 1.9rem;
     margin: 0;
@@ -200,6 +205,11 @@ export default function ArrangeProfile({
           </TactileActionButton>
         </div>
       </header>
+      {error && (
+        <p role="alert" className="error">
+          {error}
+        </p>
+      )}
       <p>Pick a look or move shelves and choose how much each one shows.</p>
       <fieldset
         disabled={submitting}
@@ -277,7 +287,6 @@ export default function ArrangeProfile({
           </div>
         ))}
       </fieldset>
-      {error && <p role="alert">{error}</p>}
       <small>Message Board stays at the bottom.</small>
     </section>
   );
@@ -287,6 +296,7 @@ const shelfIcons: Record<string, string> = {
   intro: 'user',
   pictures: 'image',
   builds: 'hammer',
+  projectsPortfolio: 'handshake',
   pinnedAICards: 'cards-blank',
   reflectionStats: 'pencil-alt',
   featuredSubjects: 'star',

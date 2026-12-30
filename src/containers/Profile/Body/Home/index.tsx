@@ -539,6 +539,7 @@ export default function Home({
   ) {
     if (savingLayout) return;
     setSavingLayout(true);
+    setSaveError('');
     try {
       const data = await updateProfileSectionOrder(nextOrder, nextModes);
       if (!Array.isArray(data?.sectionOrder) || !data.sectionDisplayModes) {
