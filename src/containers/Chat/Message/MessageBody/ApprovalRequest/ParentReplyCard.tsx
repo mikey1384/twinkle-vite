@@ -71,7 +71,12 @@ export default function ParentReplyCard({
   const [draft, setDraft] = useState(reply.draft);
   const [failed, setFailed] = useState('');
   const waiting = status === 'pending';
-  const answered = !waiting && reply.answer ? ANSWERS[reply.answer] : null;
+  // settled without an answer: the parent sent the same yes twice
+  const answered = waiting
+    ? null
+    : reply.answer
+      ? ANSWERS[reply.answer]
+      : { icon: 'check', text: 'Same yes, already handled', muted: true };
   const showDraft = waiting && !!reply.draft;
   const shown = answered || { icon: 'clock', text: 'Waiting for you' };
 
