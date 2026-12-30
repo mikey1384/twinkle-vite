@@ -80,7 +80,9 @@ function Workspace({ userId, id }: { userId: number; id: number }) {
         ) : (
           <>
             <p>
-              Plan your shots, try different takes and edit a movie together.
+              {catalog.planning
+                ? 'Write your shots and plan a movie together.'
+                : 'Plan your shots, try different takes and edit a movie together.'}
             </p>
             {!id && <ProducerInbox userId={userId} refreshKey={attempt} />}
             <form onSubmit={makeMovie}>

@@ -20,6 +20,8 @@ export interface Proposal {
   prompt: string;
   status: ProposalStatus;
   createdAt: number;
+  // A member's shot: read it or send it back, but it can't be filmed yet.
+  filmLocked?: boolean;
   productionStatus?: ProductionStatus;
   producerNote?: string;
 }
@@ -821,7 +823,7 @@ export function ProducerInbox({
       const payload =
         action === 'return'
           ? { action: 'return', ...(note ? { note } : {}) }
-          : { action };
+          : { action, revision: item.revision };
       const res = (await requestRef.current(
         userId,
         `/${item.buildId}/proposals/${item.id}`,
@@ -1076,7 +1078,9 @@ export function ProducerInbox({
         </button>
       </div>
       <p style={styles.text}>
-        {production.enabled || hasProductionSection
+        {items.length > 0 && items.every((item) => item.filmLocked)
+          ? 'Members wrote these shots and asked for them to be filmed.'
+          : production.enabled || hasProductionSection
           ? 'Creative sign-off only happens first. Generating a take uses only the movie’s production fund.'
           : 'Creative sign-off only for Kling 4.5 Preview. Nothing renders or reserves Battery.'}
       </p>
@@ -1124,7 +1128,7 @@ export function ProducerInbox({
               type="text"
               maxLength={400}
               aria-label="Optional note for director"
-              placeholder="Optional note if returning (e.g. describe the lighting or camera move)"
+              placeholder="Optional note: what should they change?"
               value={returnNotes[item.id] ?? ''}
               disabled={busy}
               style={styles.noteInput}
@@ -1134,22 +1138,29 @@ export function ProducerInbox({
               }}
             />
             <div style={styles.actions}>
-              <button
-                type="button"
-                disabled={busy}
-                style={buttonStyle(true, busy)}
-                onClick={() => void decide(item, 'approve')}
-              >
-                {approving ? 'Approving…' : 'Approve'}
-              </button>
+              {!item.filmLocked && (
+                <button
+                  type="button"
+                  disabled={busy}
+                  style={buttonStyle(true, busy)}
+                  onClick={() => void decide(item, 'approve')}
+                >
+                  {approving ? 'Approving…' : 'Approve'}
+                </button>
+              )}
               <button
                 type="button"
                 disabled={busy}
                 style={buttonStyle(false, busy)}
                 onClick={() => void decide(item, 'return')}
               >
-                {returning ? 'Returning…' : 'Return'}
+                {returning ? 'Sending back…' : 'Send it back'}
               </button>
+              {item.filmLocked && (
+                <span style={styles.meta}>
+                  Filming members’ shots isn’t open yet.
+                </span>
+              )}
             </div>
           </article>
         );

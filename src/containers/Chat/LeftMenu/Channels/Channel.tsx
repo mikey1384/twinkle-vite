@@ -585,6 +585,9 @@ export default function Channel({
       if (rootType === 'buildReviewRequest') {
         return <span>{messageSender}: asked Mikey to approve something</span>;
       }
+      if (rootType === 'movieShotRequest') {
+        return <span>{messageSender}: asked to film a shot</span>;
+      }
       if (rootType === 'buildRewardReview') {
         return (
           <span>{messageSender}: sent an app for XP & Coin reward review</span>

@@ -16,6 +16,7 @@ import BuildTeamChatRequest from './BuildTeamChatRequest';
 import BuildContributionInvite from './BuildContributionInvite';
 import BuildProjectLimitRequest from './BuildProjectLimitRequest';
 import BuildReviewRequestCard from './BuildReviewRequestCard';
+import MovieShotRequestCard from './MovieShotRequestCard';
 import BuildRewardReview from './BuildRewardReview';
 import MeetupQuestCard from './MeetupQuestCard';
 import CrewChatCard from '../../CrewChat/CrewChatCard';
@@ -348,6 +349,16 @@ export default function Content({
       ) : rootType === 'buildReviewRequest' && rootId ? (
         <BuildReviewRequestCard
           request={parsedSettings?.buildReviewRequest}
+          myId={myId}
+          sender={{
+            id: userId,
+            username: appliedUsername,
+            profileTheme
+          }}
+        />
+      ) : rootType === 'movieShotRequest' && rootId ? (
+        <MovieShotRequestCard
+          request={parsedSettings?.movieShotRequest}
           myId={myId}
           sender={{
             id: userId,

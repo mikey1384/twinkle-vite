@@ -25,10 +25,12 @@ import {
   type Movie,
   type ProductionFund,
   type Shot,
+  type ShotRequest,
   type Take,
   type Version
 } from './api';
 import { batteries, settles, unconfirmed } from './shots';
+import AskToFilm from './AskToFilm';
 import { BatteryMenu } from './Battery';
 import { DirectorProposalPanel } from './ProducerReview';
 import { exportCut } from './export';
@@ -80,6 +82,14 @@ export default function Studio({
   const movieRef = useRef(initial);
   const [library, setLibrary] = useState<Library>();
   const [fund, setFund] = useState<ProductionFund>();
+  const [requests, setRequests] = useState<ShotRequest[]>();
+  const [asking, setAsking] = useState(true);
+  const [sending, setSending] = useState<{
+    shotId?: number;
+    busy: boolean;
+    error: string;
+  }>({ busy: false, error: '' });
+  const sendingRef = useRef(false);
   const words = useWords(userId, buildId);
   const [selected, choose] = useState<number>();
   const [tab, setTab] = useState('preview');
@@ -122,6 +132,9 @@ export default function Studio({
   const [slide, setSlide] = useState<number>();
 
   const { canEdit } = movie;
+  // Members write and ask. No Battery, takes or export until filming opens.
+  const planning = Boolean(movie.planning);
+  const asks = planning && canEdit;
   // Words for a movie's first shot keep their own card until they are saved,
   // even if another shot arrives meanwhile.
   const shots =
@@ -190,7 +203,7 @@ export default function Studio({
 
   // Open on the shot a notice pointed at, or the first one with news.
   useEffect(() => {
-    if (!library || selected !== undefined) return;
+    if (!(library || planning) || selected !== undefined) return;
     const asked = Number(search.get('shot'));
     const next =
       shots.find((s) => s.id === asked) ||
@@ -198,9 +211,9 @@ export default function Studio({
       shots.find((s) => stateOf(s) !== 'in') ||
       shots[0];
     if (next) choose(next.id);
-    // Runs once, when takes first arrive.
+    // Runs once: at once when planning, else when takes first arrive.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [library]);
+  }, [library, planning]);
 
   useEffect(() => {
     if (revoked) return;
@@ -210,14 +223,22 @@ export default function Studio({
       if (!active || document.hidden) return;
       let interval = 30000;
       try {
-        const [fresh, opened] = await Promise.all([
-          apiRef.current.takes(),
-          apiRef.current.open()
+        const [fresh, opened, asked] = await Promise.all([
+          // a planned movie has no takes to show
+          planning ? undefined : apiRef.current.takes(),
+          apiRef.current.open(),
+          asks ? apiRef.current.requests() : undefined
         ]);
         if (!active) return;
         accept(opened.movie);
-        setLibrary((previous) => keepUrls(previous, fresh));
-        if (fresh.takes.some((t) => isLive(t) && !t.waiting)) interval = 5000;
+        if (asked) {
+          setRequests(asked.items);
+          setAsking(asked.enabled);
+        }
+        if (fresh) {
+          setLibrary((previous) => keepUrls(previous, fresh));
+          if (fresh.takes.some((t) => isLive(t) && !t.waiting)) interval = 5000;
+        }
         setOffline(false);
       } catch (err: any) {
         if (!active) return;
@@ -246,7 +267,7 @@ export default function Studio({
       document.removeEventListener('visibilitychange', again);
       socket.off(MOVIE_TAKE_FINISHED_EVENT, onTake);
     };
-  }, [buildId, cycle, revoked, accept]);
+  }, [buildId, cycle, revoked, accept, asks, planning]);
 
   // Words written before the movie had a shot, when one has appeared since
   // (another device, or a save whose answer was lost): give them their place.
@@ -260,7 +281,7 @@ export default function Studio({
   useEffect(() => report(''), [liveKey]);
 
   useEffect(() => {
-    if (revoked) return;
+    if (revoked || planning) return;
     let active = true;
     apiRef.current
       .fund()
@@ -269,7 +290,7 @@ export default function Studio({
     return () => {
       active = false;
     };
-  }, [cycle, revoked, liveKey]);
+  }, [cycle, revoked, liveKey, planning]);
 
   useEffect(() => {
     ended.current = false;
@@ -302,7 +323,7 @@ export default function Studio({
       >
         Movies
       </GameCTAButton>
-      {canEdit && (
+      {canEdit && !planning && (
         <GameCTAButton
           variant="logoBlue"
           size="md"
@@ -368,7 +389,9 @@ export default function Studio({
           title={movie.title}
           tabs={[
             { id: 'preview', label: 'Shots', icon: 'film' },
-            { id: 'changes', label: 'Takes', icon: 'images' }
+            ...(planning
+              ? []
+              : [{ id: 'changes', label: 'Takes', icon: 'images' }])
           ]}
           activeTabId={tab}
           onTabChange={(next) => {
@@ -415,15 +438,17 @@ export default function Studio({
                   say={say}
                 />
               )}
-              <button
-                type="button"
-                className={team.playBtnClass}
-                disabled={!kept.length}
-                onClick={playMovie}
-              >
-                <Icon icon="play" />
-                Play
-              </button>
+              {!planning && (
+                <button
+                  type="button"
+                  className={team.playBtnClass}
+                  disabled={!kept.length}
+                  onClick={playMovie}
+                >
+                  <Icon icon="play" />
+                  Play
+                </button>
+              )}
             </div>
           }
           error={
@@ -641,7 +666,11 @@ export default function Studio({
                     <b>
                       {i + 1}. {name.title}
                     </b>
-                    <small className={status}>{labels[status]}</small>
+                    <small className={status}>
+                      {status === 'idea' && askedFor(s)
+                        ? 'Sent'
+                        : labels[status]}
+                    </small>
                   </span>
                 </button>
               );
@@ -735,8 +764,24 @@ export default function Studio({
         <small>
           {state === 'filming'
             ? 'Lumine is filming this shot.'
-            : 'Share ideas in Team Chat. The owner films the shots.'}
+            : planning
+              ? 'Share ideas in Team Chat. The owner asks for shots to be filmed.'
+              : 'Share ideas in Team Chat. The owner films the shots.'}
         </small>
+      );
+    if (planning)
+      return (
+        <AskToFilm
+          request={requests?.find((r) => r.shotId === shot.id)}
+          ready={Boolean(requests)}
+          open={asking}
+          written={Boolean(text.prompt.trim())}
+          busy={sending.busy}
+          mine={sending.shotId === shot.id}
+          error={sending.error}
+          ask={() => ask(shot.id)}
+          takeBack={(request) => takeBack(shot.id, request)}
+        />
       );
     if (!library) return <small role="status">Checking your takes…</small>;
     if (state === 'filming')
@@ -795,7 +840,7 @@ export default function Studio({
         </>
       );
     const inMovie = state === 'in';
-    const sending = acting === shot.id;
+    const starting = acting === shot.id;
     return (
       <>
         {inMovie && (
@@ -829,7 +874,7 @@ export default function Studio({
           onClick={() => make(!covered)}
         >
           <Icon icon="film" />
-          {sending
+          {starting
             ? 'Starting…'
             : teamFund && !covered && canPay
               ? `Add ${cost} and make it`
@@ -1032,6 +1077,59 @@ export default function Studio({
     if (take) return take.waiting ? 'watch' : 'filming';
     return s.assetId ? 'in' : 'idea';
   }
+  function askedFor(s: Shot) {
+    return requests?.some((r) => r.shotId === s.id && r.status === 'pending');
+  }
+  function answered(item: ShotRequest) {
+    setRequests((all) => [
+      ...(all || []).filter((r) => r.shotId !== item.shotId),
+      item
+    ]);
+  }
+  // One request at a time. Its error stays with the shot it was about.
+  async function request(shotId: number, work: () => Promise<ShotRequest>) {
+    if (sendingRef.current) return;
+    sendingRef.current = true;
+    setSending({ shotId, busy: true, error: '' });
+    let error = '';
+    try {
+      // In line with the saves, so the newest words are the ones sent.
+      const result = queue.current.then(work, work);
+      queue.current = result.catch(() => {});
+      answered(await result);
+    } catch (err: any) {
+      error = errorText(err, 'That didn’t go through. Try again.');
+    } finally {
+      sendingRef.current = false;
+      setSending({ shotId, busy: false, error });
+      refresh((c) => c + 1);
+    }
+  }
+  async function ask(shotId: number) {
+    if (sendingRef.current) return;
+    setSending({ shotId, busy: true, error: '' });
+    // A first shot only gets its id here.
+    const id = await saveWords(shotId);
+    if (!id) return setSending({ shotId, busy: false, error: '' });
+    await request(id, async () => {
+      for (let retried = false; ; retried = true) {
+        try {
+          const { revision } = movieRef.current;
+          return (await apiRef.current.ask(revision, id)).item;
+        } catch (err: any) {
+          const code = err?.response?.data?.code;
+          if (code !== 'movie_revision_conflict' || retried) throw err;
+          accept((await apiRef.current.open()).movie);
+        }
+      }
+    });
+  }
+  function takeBack(shotId: number, { id }: ShotRequest) {
+    return request(
+      shotId,
+      async () => (await apiRef.current.takeBack(id)).item
+    );
+  }
   function pickShot(id: number) {
     setReel(false);
     setTab('preview');
@@ -1158,6 +1256,8 @@ export default function Studio({
           : saved.shots[saved.shots.length - 1];
       if (!found) return undefined;
       words.settle(id, sent, found);
+      // Clearing a shot's words takes its request back.
+      if (asks && !found.prompt.trim()) refresh((c) => c + 1);
       if (!id) {
         placed.current = found.id;
         choose((current) => current || found.id);

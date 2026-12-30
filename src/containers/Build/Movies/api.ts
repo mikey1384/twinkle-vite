@@ -58,6 +58,8 @@ export interface Shot {
 }
 export type Movie = Summary & {
   canEdit: boolean;
+  // Its owner writes and asks; the Twinkle team picks what gets filmed.
+  planning?: boolean;
   channelId: number | null;
   shots: Shot[];
 };
@@ -92,8 +94,15 @@ export interface Version {
 interface MovieResult {
   movie: Movie;
 }
+export interface ShotRequest {
+  id: number;
+  shotId: number;
+  status: 'pending' | 'withdrawn' | 'approved' | 'returned';
+  producerNote?: string;
+}
 export interface Catalogue {
   enabled: boolean;
+  planning?: boolean;
   movies: Summary[];
 }
 
@@ -125,6 +134,18 @@ export function useMovies(userId: number, id: number) {
         | { restoreRevision: number }
     ): Promise<MovieResult> =>
       request(userId, path, 'put', { revision, ...edit }),
+    requests: (): Promise<{ enabled: boolean; items: ShotRequest[] }> =>
+      request(userId, path + '/proposals'),
+    ask: (revision: number, shotId: number): Promise<{ item: ShotRequest }> =>
+      request(userId, path + '/proposals', 'post', {
+        revision,
+        shotId,
+        requestId: crypto.randomUUID()
+      }),
+    takeBack: (requestId: number): Promise<{ item: ShotRequest }> =>
+      request(userId, path + '/proposals/' + requestId, 'post', {
+        action: 'withdraw'
+      }),
     history: (): Promise<{ versions: Version[] }> =>
       request(userId, path + '/history'),
     takes: async (): Promise<Library> => {

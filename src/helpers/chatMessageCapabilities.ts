@@ -12,6 +12,8 @@ const SERVER_ISSUED_CHAT_CARD_ROOT_TYPES: ReadonlySet<string> = new Set([
   'buildRewardReview',
   // Project room, file storage and card crafting requests to Mikey.
   'buildReviewRequest',
+  // A member's movie has shots waiting to be filmed.
+  'movieShotRequest',
   'aiCardOffer',
   'marketSale',
   'cliAdminChatMessage',
@@ -177,7 +179,11 @@ export function getChatMessageKind(
   if (rootType === 'approval') return 'approvalRequest';
   if (rootType === 'modification') return 'moderationNotice';
   if (rootType === 'cliAdminChatMessage') return 'adminMessage';
-  if (rootType === 'chatMessageReport' || rootType === 'meetupBranch') {
+  if (
+    rootType === 'chatMessageReport' ||
+    rootType === 'meetupBranch' ||
+    rootType === 'movieShotRequest'
+  ) {
     return 'ownerAlert';
   }
   if (rootType === 'meetupTeacherRequest') return 'meetupTeacherRequest';
@@ -256,7 +262,7 @@ export const CHAT_MESSAGE_KIND_RULES: Record<
   ownerAlert: {
     interactive: false,
     reason:
-      "Zero's private alerts to the owner (chat reports, new branch names); a reply there goes into Zero's AI chat, and the card's own buttons are the action."
+      "Alerts to the owner (Zero's chat reports and new branch names, a movie's waiting shots); the card's own buttons are the action."
   },
   meetupTeacherRequest: CARD,
   meetupQuestCard: CARD,
