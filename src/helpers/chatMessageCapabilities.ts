@@ -14,6 +14,8 @@ const SERVER_ISSUED_CHAT_CARD_ROOT_TYPES: ReadonlySet<string> = new Set([
   'buildReviewRequest',
   // A member's movie has shots waiting to be filmed.
   'movieShotRequest',
+  // Lumine's line about a take the movie's owner kept.
+  'movieTake',
   'aiCardOffer',
   'marketSale',
   'cliAdminChatMessage',
@@ -157,6 +159,7 @@ export const CHAT_MESSAGE_KINDS = [
   'meetupTeacherRequest',
   'meetupQuestCard',
   'crewChatCard',
+  'movieTake',
   'callLog',
   'systemNotice'
 ] as const;
@@ -176,6 +179,7 @@ export function getChatMessageKind(
   if (isPositiveId(message.transferId)) return 'cardTransfer';
   if (rootType === 'aiCardOffer') return 'aiCardOffer';
   if (rootType === 'marketSale') return 'marketSale';
+  if (rootType === 'movieTake') return 'movieTake';
   if (rootType === 'approval') return 'approvalRequest';
   if (rootType === 'modification') return 'moderationNotice';
   if (rootType === 'cliAdminChatMessage') return 'adminMessage';
@@ -243,6 +247,7 @@ export const CHAT_MESSAGE_KIND_RULES: Record<
   cardTransfer: CARD,
   aiCardOffer: CARD,
   marketSale: CARD,
+  movieTake: CARD,
   gameResult: CARD,
   drawOffer: CARD,
   chessBoard: {

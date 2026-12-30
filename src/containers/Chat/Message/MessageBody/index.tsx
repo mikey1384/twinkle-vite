@@ -1,5 +1,6 @@
 import AiFrame from '~/components/Avatar/AiFrame';
 import { useCanAskTeamLumine } from '~/components/Build/ProjectChannel/teamChatLumineAccess';
+import { readMovieTake } from '~/components/Build/ProjectChannel/channelMessages';
 import TeamBranchSuggestion, {readTeamSuggestion} from '~/components/Build/ProjectChannel/TeamBranchSuggestion';
 import React, {
   memo,
@@ -1259,6 +1260,13 @@ function MessageBody({
                   messageId={Number(messageId)}
                   content={content || ''}
                   projectMessage={projectChannelMsg}
+                  movieTake={
+                    projectChannelMsg?.movieTake ||
+                    readMovieTake(
+                      message || {},
+                      projectChannelChat?.state?.build?.id
+                    )
+                  }
                   liveRun={
                     projectChannelChat?.liveRunsByMessageId.get(
                       Number(messageId)

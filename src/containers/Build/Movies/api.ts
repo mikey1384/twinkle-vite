@@ -58,6 +58,11 @@ export interface Shot {
 }
 export type Movie = Summary & {
   canEdit: boolean;
+  // Its Director also writes. Missing from an older server: only the owner.
+  canWrite?: boolean;
+  // Set when the story is a member's.
+  director?: { id: number; username: string; joined: boolean } | null;
+  producer?: string | null;
   // Its owner writes and asks; the Twinkle team picks what gets filmed.
   planning?: boolean;
   channelId: number | null;

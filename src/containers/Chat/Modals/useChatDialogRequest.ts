@@ -23,7 +23,12 @@ export default function useChatDialogRequest(scope: string | number) {
 
   return { busy, error, errorRef, errorId, run, pending };
 
-  async function run(message: string, action: (isCurrent: () => boolean) => Promise<void>) {
+  // `explain` finds a reason better than the general message, if there is one.
+  async function run(
+    message: string,
+    action: (isCurrent: () => boolean) => Promise<void>,
+    explain?: (error: any) => string | undefined
+  ) {
     if (pending.current) return;
     pending.current = true;
     const version = ++generation.current;
@@ -32,8 +37,8 @@ export default function useChatDialogRequest(scope: string | number) {
     setError('');
     try {
       await action(isCurrent);
-    } catch {
-      if (isCurrent()) setError(message);
+    } catch (error) {
+      if (isCurrent()) setError(explain?.(error) || message);
     } finally {
       if (isCurrent()) {
         pending.current = false;

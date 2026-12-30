@@ -59,6 +59,7 @@ export const REPLY_TARGET_ENTRIES: Record<ChatMessageKind, ReplyTargetEntry> = {
   cardTransfer: summarizeCardTransfer,
   aiCardOffer: summarizeAICardOffer,
   marketSale: summarizeMarketSale,
+  movieTake: 'content',
   gameResult: summarizeGameResult,
   drawOffer: (message, context) => ({
     icon: 'chess',

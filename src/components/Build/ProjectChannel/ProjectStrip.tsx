@@ -136,7 +136,9 @@ export default function ProjectStrip({
     ? activeBranch.status === 'archived'
       ? `Merged · v${activeBranch.latestVersionNumber || 1}`
       : `Branch v${activeBranch.latestVersionNumber || 1}`
-    : state.build.latestVersionNumber > 0
+    : state.build.projectKind === 'movie'
+      ? 'Movie'
+      : state.build.latestVersionNumber > 0
       ? `v${state.build.latestVersionNumber}`
       : state.build.isPublic
         ? 'Live'
@@ -210,7 +212,11 @@ export default function ProjectStrip({
               />
             ) : (
               <div className={projectStripThumbClass} aria-hidden="true">
-                <Icon icon="sparkles" />
+                <Icon
+                  icon={
+                    state.build.projectKind === 'movie' ? 'film' : 'sparkles'
+                  }
+                />
               </div>
             )}
             <div className={projectStripMetaClass}>

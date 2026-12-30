@@ -345,6 +345,8 @@ export interface ProjectChannelTargetMessage {
 }
 
 export interface ProjectChannelMessage {
+  // A finished shot its owner kept.
+  movieTake?: { buildId: number; takeId: number } | null;
   branchSuggestion?: {
     rootBuildId: number;
     branchBuildId: number;

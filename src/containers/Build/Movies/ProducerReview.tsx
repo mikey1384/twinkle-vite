@@ -24,6 +24,8 @@ export interface Proposal {
   // A member's shot: read it or send it back, but it can't be filmed yet.
   filmLocked?: boolean;
   movieTitle?: string;
+  // The producer's own movie of this request, once made.
+  ownMovieId?: number;
   ownerName?: string;
   productionStatus?: ProductionStatus;
   producerNote?: string;
@@ -924,6 +926,22 @@ export function ProducerInbox({
     setError('');
     setNotice('');
     try {
+      // The server makes it in one step: the same movie on every press, with
+      // the member as its Director.
+      const made = await requestRef
+        .current(userId, `/producer/proposals/${item.id}/film`, 'post', {})
+        .catch((err: unknown) => {
+          // An older server doesn't know this address, and says so without a
+          // reason of its own.
+          if (getErrorStatus(err) === 404 && !getErrorMessage(err, ''))
+            return undefined;
+          throw err;
+        });
+      if (!here()) return;
+      if (made) {
+        navigate(`/build/movies/${made.movie.buildId}`);
+        return;
+      }
       let mine = copies.current.get(item.id);
       if (mine) {
         // The last try may have saved after all, or the copy may be gone.
@@ -941,10 +959,10 @@ export function ProducerInbox({
         const credit = item.ownerName ? ` (idea by ${item.ownerName})` : '';
         const name = Array.from(item.movieTitle?.trim() || item.title);
         while (name.join('').length + credit.length > 100) name.pop();
-        const made = (await requestRef.current(userId, '', 'post', {
+        const created = (await requestRef.current(userId, '', 'post', {
           title: name.join('').trim() + credit
         })) as { movie: Movie };
-        mine = made.movie;
+        mine = created.movie;
         // Having left, still finish the save: no empty movie stays behind.
         if (here()) copies.current.set(item.id, mine);
       }
@@ -1227,7 +1245,9 @@ export function ProducerInbox({
                 >
                   {acting?.kind === 'copy' && acting.id === item.id
                     ? 'Opening…'
-                    : 'Film it as my own video'}
+                    : item.ownMovieId
+                      ? 'Open my video of it'
+                      : 'Film it as my own video'}
                 </button>
               ) : (
                 <button
@@ -1250,7 +1270,9 @@ export function ProducerInbox({
             </div>
             {item.filmLocked && (
               <span style={styles.meta}>
-                Your own video is a private copy, filmed with your Battery.
+                {item.ownMovieId
+                  ? 'You already have a private copy of this one.'
+                  : 'Your own video is a private copy, filmed with your Battery.'}
                 {item.ownerName ? ` ${item.ownerName}’s` : ' Their'} request
                 stays here until you answer it.
               </span>

@@ -6,6 +6,7 @@ import ProjectChannelScreenshot from './ProjectChannelScreenshot';
 import Icon from '~/components/Icon';
 import RichText from '~/components/Texts/RichText';
 import { Color, mobileMaxWidth } from '~/constants/css';
+import MovieTakeCard from './MovieTakeCard';
 import LumineLiveActivityCard from './LumineLiveActivityCard';
 import { resolvePublishedMessageState } from './publishStateHelpers';
 import {
@@ -57,6 +58,7 @@ export default function ProjectChannelLumineBody({
   messageId,
   content,
   projectMessage,
+  movieTake = projectMessage?.movieTake,
   liveRun,
   buildId,
   buildIsPublic,
@@ -80,6 +82,7 @@ export default function ProjectChannelLumineBody({
   messageId: number;
   content: string;
   projectMessage?: ProjectChannelMessage | null;
+  movieTake?: ProjectChannelMessage['movieTake'];
   liveRun?: ProjectChannelLiveRunState | null;
   buildId?: number;
   buildIsPublic?: boolean;
@@ -242,6 +245,14 @@ export default function ProjectChannelLumineBody({
           </RichText>
         </div>
       )}
+      {movieTake ? (
+        <MovieTakeCard
+          key={movieTake.takeId}
+          buildId={movieTake.buildId}
+          takeId={movieTake.takeId}
+          surface={surface}
+        />
+      ) : null}
 
       {!isBuilding &&
       (meta?.cliMeta?.permittedOutput === 'reply_only' ||

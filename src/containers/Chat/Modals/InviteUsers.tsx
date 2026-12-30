@@ -11,6 +11,19 @@ import { chatFormClass, chatFormModalClass } from './chatFormStyles';
 // (POST /chat/invitation).
 const MAX_INVITATION_RECIPIENTS = 50;
 
+// When the server says no, it says why (chat requests carry its words as
+// `message`, with the status). Any other failure keeps the general message.
+function refusal(error: any) {
+  const { status, message } = error || {};
+  return status >= 400 &&
+    status < 500 &&
+    typeof message === 'string' &&
+    message !== 'An unexpected error occurred' &&
+    !message.trim().startsWith('<')
+    ? message.trim()
+    : undefined;
+}
+
 export default function InviteUsersModal({ selectedChannelId, onDone, onHide, currentChannel }: {
   currentChannel: any;
   onDone: (data: any) => void | Promise<void>;
@@ -53,6 +66,6 @@ export default function InviteUsersModal({ selectedChannelId, onDone, onHide, cu
     if (!selectedUsers.length || overInvitationLimit) return;
     await request.run('Couldn’t finish inviting these people. Your selection is kept. Please try again.', async (isCurrent) => {
       await onDone({ users: selectedUsers, canApply: isCurrent });
-    });
+    }, refusal);
   }
 }

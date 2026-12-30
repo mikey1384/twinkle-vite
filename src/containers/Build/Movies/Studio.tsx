@@ -34,7 +34,7 @@ import AskToFilm from './AskToFilm';
 import { BatteryMenu } from './Battery';
 import { DirectorProposalPanel } from './ProducerReview';
 import { exportCut } from './export';
-import { panel, stageClass, toolsClass } from './styles';
+import { creditsClass, panel, stageClass, toolsClass } from './styles';
 import useWords from './useWords';
 
 type Dialog =
@@ -131,14 +131,16 @@ export default function Studio({
   const dialogRun = useRef(0);
   const [slide, setSlide] = useState<number>();
 
-  const { canEdit } = movie;
+  const { canEdit, director } = movie;
+  // The Director adds shots and words; everything else stays with the owner.
+  const canWrite = movie.canWrite ?? canEdit;
   // Members write and ask. No Battery, takes or export until filming opens.
   const planning = Boolean(movie.planning);
   const asks = planning && canEdit;
   // Words for a movie's first shot keep their own card until they are saved,
   // even if another shot arrives meanwhile.
   const shots =
-    canEdit && (!movie.shots.length || words.drafts[0])
+    canWrite && (!movie.shots.length || words.drafts[0])
       ? [...movie.shots, firstShot]
       : movie.shots;
   const takes = library?.takes || [];
@@ -370,6 +372,19 @@ export default function Studio({
                 ? 'Not saved yet'
                 : 'Saved'}
           </div>
+          {director && (
+            <div className={creditsClass}>
+              <span>
+                Director <b>{director.username}</b>
+                {!director.joined && ' (invited)'}
+              </span>
+              {movie.producer && (
+                <span>
+                  Producer <b>{movie.producer}</b>
+                </span>
+              )}
+            </div>
+          )}
         </div>
         <div className={frame.headerActionsClass}>
           <span className={headerChipClass} style={HEADER_CHIP_TONES.slate}>
@@ -507,7 +522,7 @@ export default function Studio({
   function shotsView() {
     if (!shot || !text)
       return <p className="none">The owner hasn’t added any shots yet.</p>;
-    const locked = !canEdit || state === 'filming';
+    const locked = !canWrite || state === 'filming';
     return (
       <>
         <div className={elsewhere && !reel ? 'monitor beside' : 'monitor'}>
@@ -598,7 +613,9 @@ export default function Studio({
                 <p>
                   {canEdit
                     ? 'Write it below and press the blue button.'
-                    : 'The owner hasn’t written this shot yet.'}
+                    : canWrite
+                      ? 'Write it below. The producer films it.'
+                      : 'The owner hasn’t written this shot yet.'}
                 </p>
               </>
             )}
@@ -633,7 +650,7 @@ export default function Studio({
                   key={s.id}
                   className="shot"
                   aria-pressed={i === index}
-                  draggable={canEdit}
+                  draggable={canWrite}
                   onDragStart={() => {
                     drag.current = s.id;
                   }}
@@ -641,7 +658,7 @@ export default function Studio({
                     drag.current = null;
                   }}
                   onDragOver={(e) => {
-                    if (canEdit) e.preventDefault();
+                    if (canWrite) e.preventDefault();
                   }}
                   onDrop={(e) => {
                     e.preventDefault();
@@ -676,7 +693,7 @@ export default function Studio({
               );
             })}
           </div>
-          {canEdit && (
+          {canWrite && (
             <button
               type="button"
               className="add"
@@ -695,12 +712,12 @@ export default function Studio({
               <input
                 aria-label="Shot name"
                 maxLength={100}
-                readOnly={!canEdit}
+                readOnly={!canWrite}
                 value={text.title}
                 onChange={(e) => words.write(shot, { title: e.target.value })}
                 onBlur={() => void saveWords(shot.id)}
               />
-              {canEdit && shot.id > 0 && (
+              {canWrite && shot.id > 0 && (
                 <button
                   type="button"
                   aria-label="Shot settings"
@@ -764,9 +781,11 @@ export default function Studio({
         <small>
           {state === 'filming'
             ? 'Lumine is filming this shot.'
-            : planning
-              ? 'Share ideas in Team Chat. The owner asks for shots to be filmed.'
-              : 'Share ideas in Team Chat. The owner films the shots.'}
+            : canWrite
+              ? `You’re the Director. Your words save by themselves, and ${movie.producer || 'the producer'} films them.`
+              : planning
+                ? 'Share ideas in Team Chat. The owner asks for shots to be filmed.'
+                : 'Share ideas in Team Chat. The owner films the shots.'}
         </small>
       );
     if (planning)
@@ -958,21 +977,23 @@ export default function Studio({
     if (modal === 'Shot settings' && shot)
       return (
         <>
-          <label>
-            Length · {slide ?? shot.seconds}{' '}
-            {(slide ?? shot.seconds) === 1 ? 'second' : 'seconds'}
-            <input
-              type="range"
-              min={1}
-              max={5}
-              value={slide ?? shot.seconds}
-              onChange={(e) => setSlide(Number(e.target.value))}
-              onPointerUp={() => saveLength(shot)}
-              onPointerCancel={() => setSlide(undefined)}
-              onKeyUp={() => saveLength(shot)}
-              onBlur={() => saveLength(shot)}
-            />
-          </label>
+          {canEdit && (
+            <label>
+              Length · {slide ?? shot.seconds}{' '}
+              {(slide ?? shot.seconds) === 1 ? 'second' : 'seconds'}
+              <input
+                type="range"
+                min={1}
+                max={5}
+                value={slide ?? shot.seconds}
+                onChange={(e) => setSlide(Number(e.target.value))}
+                onPointerUp={() => saveLength(shot)}
+                onPointerCancel={() => setSlide(undefined)}
+                onKeyUp={() => saveLength(shot)}
+                onBlur={() => saveLength(shot)}
+              />
+            </label>
+          )}
           <div className="line">
             <button
               type="button"
@@ -991,21 +1012,23 @@ export default function Studio({
               Move later <Icon icon="arrow-right" />
             </button>
           </div>
-          <div className="line">
-            <p>
-              {live
-                ? 'Removing this shot also drops its new take and returns the Battery.'
-                : 'You can bring it back from Version history.'}
-            </p>
-            <button
-              type="button"
-              className="tool"
-              disabled={saving > 0}
-              onClick={removeShot}
-            >
-              Remove shot
-            </button>
-          </div>
+          {canEdit && (
+            <div className="line">
+              <p>
+                {live
+                  ? 'Removing this shot also drops its new take and returns the Battery.'
+                  : 'You can bring it back from Version history.'}
+              </p>
+              <button
+                type="button"
+                className="tool"
+                disabled={saving > 0}
+                onClick={removeShot}
+              >
+                Remove shot
+              </button>
+            </div>
+          )}
         </>
       );
     if (modal === 'Version history')

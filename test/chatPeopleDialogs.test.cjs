@@ -190,6 +190,19 @@ test('ordinary invitation waits for onDone, blocks duplicate Enter/click intents
   button(tree, 'Invite selected people').props.onClick(); assert.equal(calls.length, 2);
 });
 
+test('a refused invitation shows the reason the server gave', async () => {
+  for (const [error, shown] of [
+    [{ status: 403, message: 'Ask them to accept first.' }, true],
+    [{ status: 500, message: 'Database busy' }, false],
+    [{ status: 404, message: '<pre>Cannot POST</pre>' }, false]
+  ]) {
+    const env = environment(), app = env.mount('InviteUsers.tsx', { selectedChannelId: 7, currentChannel: {}, onDone: () => Promise.reject(error) });
+    find(app.render(), n => n.type === Picker).props.onChange([person]);
+    button(app.render(), 'Invite selected people').props.onClick(); await settle();
+    assert.equal(JSON.stringify(alert(app.render())).includes(error.message), shown);
+  }
+});
+
 test('invitation cards stop at the server cap of 50 people', () => {
   const many = Array.from({ length: 51 }, (_, i) => ({ id: i + 2, username: `p${i}` }));
   const env = environment(), calls = [], app = env.mount('InviteUsers.tsx', { selectedChannelId: 7, currentChannel: {}, onDone: data => calls.push(data) });

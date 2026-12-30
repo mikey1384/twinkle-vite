@@ -18,6 +18,14 @@ const form = css`
     font-weight: 600;
   }
 `;
+export const creditsClass = css`
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.2rem 1.6rem;
+  color: var(--chat-text);
+  font-size: 1.35rem;
+  overflow-wrap: anywhere;
+`;
 export const page = css`
   ${form};
   max-width: 78rem;

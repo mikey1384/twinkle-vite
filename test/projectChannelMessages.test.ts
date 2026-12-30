@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   buildAskLumineRequest,
-  normalizeChannelMessage
+  normalizeChannelMessage,
+  readMovieTake
 } from '../src/components/Build/ProjectChannel/channelMessages';
 import type { ProjectChannelMessage } from '../src/components/Build/ProjectChannel/types';
 
@@ -23,6 +24,23 @@ const message = {
   targetMessageId: quote.id,
   targetMessage: quote
 };
+
+test('a kept take is read from the live message, the stored one and the list', () => {
+  const live = { ...message, rootType: 'movieTake', rootId: 3 };
+  const meta = { buildId: 77 } as ProjectChannelMessage['meta'];
+  const take = { buildId: 77, takeId: 3 };
+  assert.deepEqual(
+    normalizeChannelMessage(
+      { channelId: 42, message: { ...live, projectChannelMeta: meta } },
+      42
+    )?.movieTake,
+    take
+  );
+  assert.deepEqual(readMovieTake(live, 77), take);
+  assert.deepEqual(readMovieTake({ movieTake: take }), take);
+  assert.equal(readMovieTake({ ...live, rootType: 'movieShotRequest' }, 77), null);
+  assert.equal(readMovieTake(live, null), null);
+});
 
 test('native and Studio events retain the quoted Lumine message and source ID', () => {
   const events = [

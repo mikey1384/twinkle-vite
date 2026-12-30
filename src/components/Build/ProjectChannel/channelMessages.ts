@@ -5,6 +5,7 @@ type Suggestion = NonNullable<ProjectChannelMessage['branchSuggestion']>;
 
 interface NativeMessage extends Partial<Omit<ProjectChannelMessage, 'meta' | 'votes'>> {
   rootType?: string;
+  rootId?: number | null;
   settings?: unknown;
   projectChannelMeta?: ProjectChannelMessage['meta'];
 }
@@ -22,6 +23,19 @@ export function readTeamSuggestion(msg: Pick<NativeMessage, 'rootType' | 'settin
     msg.rootType === 'buildTeamBranchSuggestion' &&
     (parseMessageSettings(msg.settings).buildTeamBranchSuggestion as Suggestion | undefined);
   return stored || msg.branchSuggestion || null;
+}
+
+// Chat's own message names the take; a message from Team Chat's own list
+// already carries it.
+export function readMovieTake(
+  msg: Pick<NativeMessage, 'rootType' | 'rootId' | 'movieTake'>,
+  buildId?: number | null
+) {
+  if (msg.movieTake) return msg.movieTake;
+  const takeId = Number(msg.rootId || 0);
+  return msg.rootType === 'movieTake' && takeId > 0 && Number(buildId) > 0
+    ? { buildId: Number(buildId), takeId }
+    : null;
 }
 
 // Where to end the page that brings back the newest open card sitting above the
@@ -97,6 +111,7 @@ export function normalizeChannelMessage(
     targetMessageId: Number.isSafeInteger(targetId) && targetId > 0 ? targetId : null,
     targetMessage: msg.targetMessage || null,
     branchSuggestion: readTeamSuggestion(msg),
+    movieTake: readMovieTake(msg, msg.projectChannelMeta?.buildId),
     meta: msg.projectChannelMeta || null,
     votes: {
       upvote_idea: 0,

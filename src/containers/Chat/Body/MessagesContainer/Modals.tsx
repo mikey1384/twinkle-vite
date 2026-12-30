@@ -2,6 +2,7 @@ import React from 'react';
 import ConfirmModal from '~/components/Modals/ConfirmModal';
 import { isLumineTeamChat } from '../../LeftMenu/helpers/topicNavigation';
 import BuyTopicsModal from '../../Modals/BuyTopicsModal';
+import InviteToMovieModal from '../../Modals/InviteToMovie';
 import InviteUsersModal from '../../Modals/InviteUsers';
 import SelectNewOwnerModal from '../../Modals/SelectNewOwnerModal';
 import SelectVideoModal from '../../Modals/SelectVideoModal';
@@ -204,14 +205,24 @@ export default function Modals({
         wordleWordLevel={wordleWordLevel}
       />
 
-      {inviteUsersModalShown && (
-        <InviteUsersModal
-          onHide={onHideInviteUsersModal}
-          currentChannel={currentChannel}
-          selectedChannelId={selectedChannelId}
-          onDone={onInviteUsersDone}
-        />
-      )}
+      {inviteUsersModalShown &&
+        (currentChannel?.projectChannel?.projectKind === 'movie' ? (
+          Number(currentChannel.projectChannel.buildOwnerId) ===
+            Number(userId) && (
+            <InviteToMovieModal
+              key={`${userId}:${currentChannel.projectChannel.buildId}`}
+              buildId={Number(currentChannel.projectChannel.buildId)}
+              onHide={onHideInviteUsersModal}
+            />
+          )
+        ) : (
+          <InviteUsersModal
+            onHide={onHideInviteUsersModal}
+            currentChannel={currentChannel}
+            selectedChannelId={selectedChannelId}
+            onDone={onInviteUsersDone}
+          />
+        ))}
       {buyTopicModalShown && !isLumineTeamChat(currentChannel) && (
         <BuyTopicsModal
           key={`${userId}:${selectedChannelId}`}

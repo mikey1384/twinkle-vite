@@ -523,10 +523,13 @@ export default function ChannelHeader({
         onClick: () => setDutyOpen(true)
       });
     }
+    // Only a movie's owner invites to it, and by its own invitation.
     if (
-      !currentChannel.isClosed ||
-      Number(currentChannel.creatorId) === Number(userId) ||
-      currentChannel.isPublic
+      currentChannel.projectChannel?.projectKind === 'movie'
+        ? Number(currentChannel.projectChannel.buildOwnerId) === Number(userId)
+        : !currentChannel.isClosed ||
+          Number(currentChannel.creatorId) === Number(userId) ||
+          currentChannel.isPublic
     ) {
       channelItems.push({
         label: (
@@ -571,6 +574,8 @@ export default function ChannelHeader({
     currentChannel.creatorId,
     currentChannel.id,
     currentChannel.projectChannel?.buildId,
+    currentChannel.projectChannel?.buildOwnerId,
+    currentChannel.projectChannel?.projectKind,
     currentChannel.projectChannel?.teamMembership,
     currentChannel.settings?.meetupCrewId,
     currentChannel.isClosed,
