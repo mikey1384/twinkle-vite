@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import * as movieApi from './api';
-import type { Shot } from './api';
+import type { Movie, Shot } from './api';
 
 export type ProposalStatus = 'pending' | 'withdrawn' | 'approved' | 'returned';
 
@@ -22,6 +23,8 @@ export interface Proposal {
   createdAt: number;
   // A member's shot: read it or send it back, but it can't be filmed yet.
   filmLocked?: boolean;
+  movieTitle?: string;
+  ownerName?: string;
   productionStatus?: ProductionStatus;
   producerNote?: string;
 }
@@ -79,6 +82,7 @@ interface CachedPreview {
 
 type ProducerAction =
   | { kind: 'proposal'; id: number; action: 'approve' | 'return' }
+  | { kind: 'copy'; id: number }
   | { kind: 'generate'; proposalId: number }
   | { kind: 'job'; jobId: number; action: 'release' | 'discard' };
 
@@ -219,7 +223,10 @@ function toTimestampMs(timestamp: number): number {
 }
 
 function formatDate(timestamp: number): string {
-  return new Date(toTimestampMs(timestamp)).toLocaleString();
+  return new Date(toTimestampMs(timestamp)).toLocaleString(undefined, {
+    dateStyle: 'medium',
+    timeStyle: 'short'
+  });
 }
 
 const styles: Record<string, React.CSSProperties> = {
@@ -525,6 +532,9 @@ export function ProducerInbox({
   refreshKey?: number;
 }) {
   const request = movieApi.useMovieRequest();
+  const navigate = useNavigate();
+  // A copy whose words didn't save yet: pressing again fills it, not another.
+  const copies = useRef(new Map<number, Movie>());
   const requestRef = useRef(request);
   requestRef.current = request;
 
@@ -718,6 +728,7 @@ export function ProducerInbox({
     actionSeqRef.current += 1;
     previewCacheRef.current.clear();
     previewRetryRef.current.clear();
+    copies.current.clear();
     productionItemsRef.current = [];
     setIsProducer(false);
     setLoadFailed(false);
@@ -727,6 +738,10 @@ export function ProducerInbox({
     setActing(null);
     setError('');
     setNotice('');
+    // Leaving the page ends its requests' say: a late answer must not navigate.
+    return () => {
+      epochRef.current += 1;
+    };
   }, [userId]);
 
   useEffect(() => {
@@ -893,6 +908,67 @@ export function ProducerInbox({
       void loadInbox({ preserveError: true });
     } else if (shouldQuietReload && epoch === epochRef.current) {
       void loadInbox({ preserveError: true, quiet: true });
+    }
+  }
+
+  // The member's movie stays as it is: this makes the producer's own movie with
+  // the same scene, and filming there starts with its own press and price.
+  async function filmAsMine(item: Proposal) {
+    // The ref answers a second tap before the button has had time to turn off.
+    if (busy || actingRef.current) return;
+    const epoch = epochRef.current;
+    const here = () => epoch === epochRef.current;
+    const action: ProducerAction = { kind: 'copy', id: item.id };
+    actingRef.current = action;
+    setActing(action);
+    setError('');
+    setNotice('');
+    try {
+      let mine = copies.current.get(item.id);
+      if (mine) {
+        // The last try may have saved after all, or the copy may be gone.
+        const id = mine.buildId;
+        mine = await requestRef
+          .current(userId, `/${id}`)
+          .then((r: any) => r.movie as Movie)
+          .catch((err: unknown) => {
+            if ([403, 404].includes(getErrorStatus(err) || 0)) return undefined;
+            throw err;
+          });
+        if (!here()) return;
+      }
+      if (!mine) {
+        const credit = item.ownerName ? ` (idea by ${item.ownerName})` : '';
+        const name = Array.from(item.movieTitle?.trim() || item.title);
+        while (name.join('').length + credit.length > 100) name.pop();
+        const made = (await requestRef.current(userId, '', 'post', {
+          title: name.join('').trim() + credit
+        })) as { movie: Movie };
+        mine = made.movie;
+        // Having left, still finish the save: no empty movie stays behind.
+        if (here()) copies.current.set(item.id, mine);
+      }
+      if (!mine.shots.length) {
+        await requestRef.current(userId, `/${mine.buildId}`, 'put', {
+          revision: mine.revision,
+          shots: [
+            {
+              title: item.title,
+              prompt: item.prompt,
+              seconds: 5,
+              assetId: null
+            }
+          ]
+        });
+      }
+      if (here()) navigate(`/build/movies/${mine.buildId}`);
+    } catch (err: unknown) {
+      if (here())
+        setError(
+          getErrorMessage(err, 'Couldn’t make your copy. Please try again.')
+        );
+    } finally {
+      if (here()) setActing(null);
     }
   }
 
@@ -1119,8 +1195,12 @@ export function ProducerInbox({
             <div style={styles.row}>
               <strong style={styles.cardTitle}>{item.title}</strong>
               <span style={styles.meta}>
-                Movie #{item.buildId} · v{item.revision} · Shot #{item.shotId} ·{' '}
-                {formatDate(item.createdAt)}
+                {item.movieTitle
+                  ? `${item.movieTitle}${
+                      item.ownerName ? ` by ${item.ownerName}` : ''
+                    }`
+                  : `Movie #${item.buildId}`}{' '}
+                · {formatDate(item.createdAt)}
               </span>
             </div>
             <p style={styles.prompt}>{item.prompt}</p>
@@ -1138,7 +1218,18 @@ export function ProducerInbox({
               }}
             />
             <div style={styles.actions}>
-              {!item.filmLocked && (
+              {item.filmLocked ? (
+                <button
+                  type="button"
+                  disabled={busy}
+                  style={buttonStyle(true, busy)}
+                  onClick={() => void filmAsMine(item)}
+                >
+                  {acting?.kind === 'copy' && acting.id === item.id
+                    ? 'Opening…'
+                    : 'Film it as my own video'}
+                </button>
+              ) : (
                 <button
                   type="button"
                   disabled={busy}
@@ -1156,12 +1247,14 @@ export function ProducerInbox({
               >
                 {returning ? 'Sending back…' : 'Send it back'}
               </button>
-              {item.filmLocked && (
-                <span style={styles.meta}>
-                  Filming members’ shots isn’t open yet.
-                </span>
-              )}
             </div>
+            {item.filmLocked && (
+              <span style={styles.meta}>
+                Your own video is a private copy, filmed with your Battery.
+                {item.ownerName ? ` ${item.ownerName}’s` : ' Their'} request
+                stays here until you answer it.
+              </span>
+            )}
           </article>
         );
       })}

@@ -25,6 +25,10 @@ export const page = css`
   height: 100%;
   overflow: auto;
   padding: 3rem 2rem;
+  /* The phone's bottom bar floats over the page. */
+  @media (max-width: 767px) {
+    padding-bottom: calc(var(--mobile-nav-total-height, 7rem) + 2.5rem);
+  }
   color: var(--chat-text);
   h1 {
     font-size: 3rem;
