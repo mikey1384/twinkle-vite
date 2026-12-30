@@ -9,6 +9,7 @@ import { APP_SHELL_HEADER_OFFSET_STYLE } from '~/constants/appShell';
 import { Color, borderRadius, mobileMaxWidth } from '~/constants/css';
 import { useAppContext, useKeyContext } from '~/contexts';
 import { SITE_NAME } from '~/constants/siteBrand';
+import { getPracticalPermissionItems, POSTING_PERMISSION } from './permissions';
 
 interface CliDeviceSession {
   userCode: string;
@@ -44,6 +45,7 @@ export default function CliDeviceAuth() {
     !!userId &&
     hasCompleteCode &&
     session?.status === 'pending' &&
+    compactCliCode(session.userCode) === compactCode &&
     !sessionLoading &&
     !approving;
   const isApproved = session?.status === 'approved';
@@ -125,6 +127,7 @@ export default function CliDeviceAuth() {
           <input
             className={inputClass}
             value={codeInput}
+            disabled={approving}
             onChange={(event) => {
               setCodeInput(normalizeCliCode(event.target.value));
               setStatus('');
@@ -226,7 +229,10 @@ export default function CliDeviceAuth() {
     try {
       await axios.post(
         `${API_URL}/cli/device/approve`,
-        { userCode: normalizedCode },
+        {
+          userCode: normalizedCode,
+          approvePosting: session?.scopes.includes('member:post') === true
+        },
         auth()
       );
       setStatus('');
@@ -282,7 +288,11 @@ function CliSessionDetails({
           {permissionItems.map((item) => (
             <li key={item}>
               <Icon icon="check" />
-              <span>{item}</span>
+              {item === POSTING_PERMISSION ? (
+                <strong>{item}</strong>
+              ) : (
+                <span>{item}</span>
+              )}
             </li>
           ))}
         </ul>
@@ -297,33 +307,6 @@ function getFriendlyClientName(clientName: string) {
     return 'Lumine';
   }
   return trimmed;
-}
-
-function getPracticalPermissionItems(scopes: string[] | null | undefined) {
-  const scopeSet = new Set(Array.isArray(scopes) ? scopes : []);
-  const items: string[] = [];
-
-  if (scopeSet.has('build:read')) {
-    items.push('Open your saved Build projects.');
-  }
-  if (scopeSet.has('build:write')) {
-    items.push('Save changes to your Build projects.');
-  }
-  if (scopeSet.has('build:check') && scopeSet.has('build:publish')) {
-    items.push('Check and launch your Build when you choose.');
-  } else if (scopeSet.has('build:check')) {
-    items.push('Check whether a Build is ready to launch.');
-  } else if (scopeSet.has('build:publish')) {
-    items.push('Launch your Build when you choose.');
-  }
-  if (scopeSet.has('build:sdk')) {
-    items.push(
-      "Read and update your Build's app data the way the app does, " +
-        'including saved app data, shared app data, and app notifications.'
-    );
-  }
-
-  return items;
 }
 
 function sessionStatusMessage(status: string) {
