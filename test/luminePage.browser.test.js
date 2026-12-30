@@ -19,8 +19,10 @@ const contexts = `
 const w=window;w.calls=[];
 const app={requestHelpers:{
   createBuild:async(input)=>{w.calls.push(['create',input]);await new Promise(r=>setTimeout(r,60));if(w.fail)throw w.fail;return {build:{id:77}}},
-  loadMyBuilds:async()=>({builds:w.builds||[]})
-},user:{actions:{onOpenSigninModal:()=>w.calls.push(['signin'])}}};
+  loadMyBuilds:async()=>({builds:w.builds||[]}),
+  loadProfile:async()=>{w.calls.push(['profile']);return {}},
+  loadProfileViaUsername:async()=>{w.calls.push(['profile']);return {pageNotExists:true}}
+},user:{state:{userObj:{}},actions:{onSetUserState:()=>{},onOpenSigninModal:()=>w.calls.push(['signin'])}}};
 export const useAppContext=fn=>fn(app);
 export const useKeyContext=fn=>fn({myState:{userId:w.viewer,banned:w.banned}});
 const other=fn=>fn({state:{},actions:{}});
@@ -34,8 +36,12 @@ import React from 'react';
 import {createRoot} from 'react-dom/client';
 import {MemoryRouter,Routes,Route,useLocation} from 'react-router-dom';
 import Lumine from './src/containers/Lumine';
+import UsernameText from './src/components/Texts/UsernameText';
+import LumineLink from './src/components/ZeroPic/LumineLink';
+import {Link} from 'react-router-dom';
+function Post(){return <div style={{padding:'6rem 3rem',fontSize:'1.7rem',lineHeight:1.6}}>Hey <UsernameText user={{id:0,username:'lumine'}}><Link className="mention" to="/users/lumine">@lumine</Link></UsernameText> can you help? <p><LumineLink>Lumine</LumineLink> said hi</p></div>}
 function Arrived(){const l=useLocation();window.arrived={path:l.pathname,state:l.state};return <p>arrived</p>}
-createRoot(document.getElementById('root')).render(<MemoryRouter initialEntries={['/users/lumine']}><Routes><Route path="/users/Lumine/*" element={<Lumine/>}/><Route path="/users/:username/*" element={<p>a member</p>}/><Route path="*" element={<Arrived/>}/></Routes></MemoryRouter>);
+createRoot(document.getElementById('root')).render(<MemoryRouter initialEntries={[window.at||'/users/lumine']}><Routes><Route path="/users/Lumine/*" element={<Lumine/>}/><Route path="/post" element={<Post/>}/><Route path="/users/:username/*" element={<p>a member</p>}/><Route path="*" element={<Arrived/>}/></Routes></MemoryRouter>);
 `;
 
 let bundled;
@@ -64,12 +70,12 @@ async function open(browser, width, setup = {}) {
   await page.route('**/*', (route) => {
     const { pathname } = new URL(route.request().url());
     if (pathname === '/img/lumine-page.webp') return route.fulfill({ contentType: 'image/webp', body: readFileSync(path.join(repo, 'public', pathname)) });
-    return route.fulfill({ contentType: 'text/html', body: '<!doctype html><meta name="viewport" content="width=device-width"><style>html{font-size:10px;--px:1px;--ui-border:#d9dde6}body{margin:0;background:#f4f5f8;font-family:Ubuntu,Arial,sans-serif}</style><div id="root"></div>' });
+    return route.fulfill({ contentType: 'text/html', body: '<!doctype html><meta name="viewport" content="width=device-width"><style>html{font-size:10px;--px:1px;--ui-border:#d9dde6}body{margin:0;background:#f4f5f8;font-family:Ubuntu,Arial,sans-serif}</style><div id="root"></div><div id="outer-layer"></div>' });
   });
   await page.goto('http://lumine.test/');
   await page.evaluate((value) => Object.assign(window, value), { viewer: 5, ...setup });
   await page.addScriptTag({ content: bundled });
-  await page.getByRole('heading', { name: /What do you want to make/ }).waitFor();
+  if (!setup.at) await page.getByRole('heading', { name: /What do you want to make/ }).waitFor();
   return page;
 }
 
@@ -144,6 +150,29 @@ test('Lumine’s page starts projects', async (t) => {
       await page.getByText('Your account can’t start projects right now.').waitFor();
       assert.equal(await page.getByRole('button').count(), 0);
       await page.close();
+    });
+    await t.test('Lumine’s @name and name show Lumine’s own card, and both lead to the page', async () => {
+      const shots = process.env.LUMINE_PAGE_SHOTS;
+      const page = await open(browser, 700, { at: '/post' });
+      const card = page.locator('[data-portal="user-popup"] a');
+      await page.getByRole('link', { name: 'Lumine', exact: true }).hover();
+      await card.waitFor();
+      await page.mouse.move(690, 800);
+      await card.waitFor({ state: 'detached' });
+      await page.getByRole('link', { name: '@lumine' }).hover();
+      await card.waitFor();
+      assert.match(await card.innerText(), /builder robot/);
+      if (shots) await page.screenshot({ path: path.join(shots, 'card.png') });
+      await card.click();
+      await page.getByRole('heading', { name: /What do you want to make/ }).waitFor();
+      assert.equal(await card.count(), 0);
+      // no member profile was asked for
+      assert.deepEqual(await page.evaluate(() => window.calls), []);
+      await page.close();
+      const again = await open(browser, 700, { at: '/post' });
+      await again.getByRole('link', { name: '@lumine' }).click();
+      await again.getByRole('heading', { name: /What do you want to make/ }).waitFor();
+      await again.close();
     });
   } finally {
     await browser.close();

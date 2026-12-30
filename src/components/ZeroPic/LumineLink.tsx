@@ -1,6 +1,7 @@
 import React from 'react';
 import { css, cx } from '@emotion/css';
 import { Link } from 'react-router-dom';
+import UsernameText from '~/components/Texts/UsernameText';
 
 const linkClass = css`
   color: inherit;
@@ -21,7 +22,7 @@ const nameClass = css`
 `;
 
 // Lumine's name or picture, leading to Lumine's page. There is no account, so
-// UsernameText and ProfilePic can't do it.
+// ProfilePic can't do it. The name also opens Lumine's card on hover.
 export default function LumineLink({
   children,
   className,
@@ -31,7 +32,7 @@ export default function LumineLink({
   className?: string;
   picture?: boolean;
 }) {
-  return (
+  const link = (
     <Link
       to="/users/Lumine"
       className={cx(linkClass, !picture && nameClass, className)}
@@ -40,5 +41,10 @@ export default function LumineLink({
     >
       {children}
     </Link>
+  );
+  return picture ? (
+    link
+  ) : (
+    <UsernameText user={{ id: 0, username: 'Lumine' }}>{link}</UsernameText>
   );
 }

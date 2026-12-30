@@ -4,6 +4,7 @@ import { isMobile } from '~/helpers';
 import { isProfileAppearanceFresh } from '~/helpers/profileAppearance';
 import { User } from '~/types';
 import UserPopup from './index';
+import LumineCard, { isLumineName } from './LumineCard';
 
 const deviceIsMobile = isMobile(navigator);
 const HOVER_DELAY_MS = 500;
@@ -37,7 +38,8 @@ type ExtraPopupProps = Pick<
 // element), and render `popup` inside the anchor. A trigger whose tap must keep
 // its own action (switching chats) wires hover only and calls `hide` on tap.
 // A name whose member id is unknown (an @mention) is looked up on that same
-// hover or tap; a name nobody has opens no card.
+// hover or tap; a name nobody has opens no card. Lumine, the robot without an
+// account, has a card of its own and nothing to load.
 export default function useUserPopupTrigger<T extends HTMLElement>({
   user: givenUser,
   onShownChange,
@@ -55,6 +57,7 @@ export default function useUserPopupTrigger<T extends HTMLElement>({
   const lookup =
     !givenUser.id && found?.name === givenUser.username ? found : null;
   const user = lookup?.user || givenUser;
+  const isLumine = isLumineName(user);
   const nobodyHasName = !!lookup && !lookup.user;
   const cachedLoaded = useAppContext(
     (v) => v.user.state.userObj[user.id]?.loaded
@@ -96,7 +99,7 @@ export default function useUserPopupTrigger<T extends HTMLElement>({
   );
   const mouseEntered = useRef(false);
   const [popupContext, setPopupContext] = useState<PopupContext | null>(null);
-  const shown = !!popupContext && !!user.id;
+  const shown = !!popupContext && (isLumine || !!user.id);
   const shownRef = useRef(false);
   const onShownChangeRef = useRef(onShownChange);
   onShownChangeRef.current = onShownChange;
@@ -116,20 +119,30 @@ export default function useUserPopupTrigger<T extends HTMLElement>({
     []
   );
 
-  const popup = popupContext && user.id ? (
-    <UserPopup
-      isLoading={loading}
-      triggerRef={triggerRef}
+  const cardProps = {
+    triggerRef,
+    onMouseEnter: () => {
+      clearTimeout(hideTimerRef.current);
+      clearTimeout(hideTimerRef2.current);
+    },
+    onMouseLeave: () => {
+      hideTimerRef2.current = setTimeout(() => {
+        setPopupContext(null);
+      }, HOVER_DELAY_MS);
+    }
+  };
+  const popup = popupContext && isLumine ? (
+    <LumineCard
+      {...cardProps}
       popupContext={popupContext}
-      onMouseEnter={() => {
-        clearTimeout(hideTimerRef.current);
-        clearTimeout(hideTimerRef2.current);
-      }}
-      onMouseLeave={() => {
-        hideTimerRef2.current = setTimeout(() => {
-          setPopupContext(null);
-        }, HOVER_DELAY_MS);
-      }}
+      focusLabel={popupProps?.focusOnOpen ? 'Lumine' : undefined}
+      onHide={hide}
+    />
+  ) : popupContext && user.id ? (
+    <UserPopup
+      {...cardProps}
+      isLoading={loading}
+      popupContext={popupContext}
       myId={myId}
       user={user}
       onHide={() => setPopupContext(null)}
@@ -168,6 +181,7 @@ export default function useUserPopupTrigger<T extends HTMLElement>({
   }
 
   function shouldLoadProfile() {
+    if (isLumine) return false;
     return (
       !isProfileAppearanceFresh(cachedAppearanceLoadedAt) ||
       (cachedTwinkleXP == null && user.twinkleXP == null) ||
