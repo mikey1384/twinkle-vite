@@ -18,6 +18,9 @@ export function saveParentLang(lang: ParentLang) {
 export function detectSavedParentLang(): ParentLang {
   // also where storage is blocked
   if (chosen) return chosen;
+  // our emails link in the language they were written in
+  const linked = new URLSearchParams(window.location.search).get('lang');
+  if (linked === 'en' || linked === 'ko') return linked;
   try {
     const saved = window.localStorage.getItem('twinkle-guardian-lang');
     if (saved === 'en' || saved === 'ko') return saved;

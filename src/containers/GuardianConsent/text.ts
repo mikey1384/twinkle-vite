@@ -96,7 +96,7 @@ export const CONSENT_TEXT: Record<'ko' | 'en', ConsentText> = {
     waysTitle: '편하신 방법 하나로 동의해 주십시오',
     card: {
       title: '카드로 바로 동의하기',
-      body: '보호자이신지 확인하는 데에만 씁니다. 요금은 청구되지 않으며, 트윈클닷컴은 카드 번호를 보거나 보관하지 않습니다. 다음 화면은 결제 회사 Stripe의 페이지이며, 트윈클닷컴을 운영하는 Stage5 Tools LLC의 이름이 보입니다. Visa, Mastercard 등 해외에서도 쓸 수 있는 카드가 필요합니다.',
+      body: '다음 화면에 카드 번호를 넣는 칸이 나옵니다. 보호자이신지 확인하는 데에만 쓰며, 요금은 0원입니다. ‘저장’을 누르시면 바로 이 페이지로 돌아옵니다. 결제 회사 Stripe의 페이지이고, 트윈클닷컴을 운영하는 Stage5 Tools LLC의 이름이 보입니다. 트윈클닷컴은 카드 번호를 보거나 보관하지 않습니다. Visa, Mastercard 등 해외에서도 쓸 수 있는 카드가 필요합니다.',
       button: '카드로 동의하기',
       opening: '카드 확인 페이지를 여는 중입니다...'
     },
@@ -204,7 +204,7 @@ export const CONSENT_TEXT: Record<'ko' | 'en', ConsentText> = {
     waysTitle: 'Agree in whichever way is easier',
     card: {
       title: 'Agree now with a card',
-      body: 'This only confirms that you are the parent or guardian. You will not be charged, and Twinkle never sees or keeps the card number. The next page belongs to Stripe, a payment company, and shows the name Stage5 Tools LLC, the company that runs Twinkle.',
+      body: 'The next page asks for a card number. It only confirms that you are the parent or guardian, and nothing is charged. Press Save there and you come straight back here. The page belongs to Stripe, a payment company, and shows the name Stage5 Tools LLC, the company that runs Twinkle. Twinkle never sees or keeps the card number.',
       button: 'Agree with a card',
       opening: 'Opening the card page...'
     },

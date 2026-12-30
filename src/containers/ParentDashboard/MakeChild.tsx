@@ -29,6 +29,15 @@ interface Draft {
   firstname: string;
   year: string;
   month: string;
+  // the words they had ticked: only for the same words
+  agreed?: string;
+}
+interface Asked {
+  firstName: string;
+  birthYear: number;
+  birthMonth: number;
+  email: string;
+  replied: boolean;
 }
 function readDraft(parentId: number): Draft {
   try {
@@ -40,7 +49,8 @@ function readDraft(parentId: number): Draft {
       parentId,
       firstname: String(kept.firstname || ''),
       year: String(kept.year || ''),
-      month: String(kept.month || '')
+      month: String(kept.month || ''),
+      agreed: String(kept.agreed || '')
     };
   } catch {
     keepDraft(null);
@@ -70,8 +80,8 @@ function isUnder14(year: number, month: number) {
 }
 
 // A parent makes their child's account, in two steps: they say who the child is
-// and agree (with a card for a child under 14), then choose the username and
-// password. Nothing they chose is lost on Stripe's page, because it comes first.
+// and agree (with a card or by email for a child under 14), then choose the
+// username and password. Nothing they chose is lost on Stripe's page, because it comes first.
 // The approval is kept by the server, so they can come back to it.
 export default function MakeChild({
   t,
@@ -118,15 +128,28 @@ export default function MakeChild({
   const [firstname, setFirstname] = useState(draft.firstname);
   const [year, setYear] = useState(draft.year);
   const [month, setMonth] = useState(draft.month);
-  const [agreedCollect, setAgreedCollect] = useState(false);
-  const [agreedGuardian, setAgreedGuardian] = useState(false);
+  const agreedBefore =
+    returned === 'left' && draft.agreed === PARENT_AGREEMENT_VERSION;
+  const [agreedCollect, setAgreedCollect] = useState(agreedBefore);
+  const [agreedGuardian, setAgreedGuardian] = useState(agreedBefore);
+  // back from Stripe's page without a card: the other way is said out loud
+  const [left, setLeft] = useState(returned === 'left');
+  // the email they were sent, while we wait for their reply
+  const [asked, setAsked] = useState<Asked | null>(null);
+  const waysRef = useRef<HTMLDivElement>(null);
+  // what the server says about the username being typed
+  const [look, setLook] = useState<{
+    name: string;
+    taken: boolean;
+    free: string[];
+  } | null>(null);
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   // what they said while signing up, changeable for each child
   const [branches, setBranches] = useState<Branch[]>([]);
   const [branch, setBranch] = useState('');
   const [hagwonName, setHagwonName] = useState('');
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState<'' | 'card' | 'email' | 'make'>('');
   // set at once, so a double press can't ask twice
   const asking = useRef(false);
   // what the server said about this birth month, where the clocks disagree
@@ -150,7 +173,7 @@ export default function MakeChild({
     if (returned) sectionRef.current?.scrollIntoView({ block: 'start' });
     helpers
       .finishChildCheck({ returned })
-      .then(({ approval, opened, checked }: any) => {
+      .then(({ approval, opened, checked, asked: waiting }: any) => {
         if (!current) return;
         if (opened?.length) {
           keepDraft(null);
@@ -160,6 +183,7 @@ export default function MakeChild({
         }
         if (!approval) {
           if (checked?.length) onChecked();
+          if (waiting && returned !== 'finished') setAsked(waiting);
           return;
         }
         setFirstname('');
@@ -220,13 +244,41 @@ export default function MakeChild({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // is the username free? asked once they pause
+  const typed = username.trim();
+  useEffect(() => {
+    if (!child || typed.length < 3) return;
+    let current = true;
+    const timer = window.setTimeout(() => {
+      helpers
+        .lookUpChildUsername(typed)
+        .then((answer: any) => {
+          if (current && answer?.valid)
+            setLook({ name: typed, taken: answer.taken, free: answer.free });
+        })
+        // making the account still says so
+        .catch(() => {});
+    }, 400);
+    return () => {
+      current = false;
+      window.clearTimeout(timer);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [typed, child]);
+  const known = look?.name === typed ? look : null;
+
+  useEffect(() => {
+    if (left && !checking) waysRef.current?.scrollIntoView({ block: 'center' });
+  }, [left, checking]);
+
   // the browser's Back button from Stripe brings the form back as it was left
   useEffect(() => {
     function handleShow(event: PageTransitionEvent) {
       if (!event.persisted) return;
       asking.current = false;
       keepDraft(null);
-      setBusy(false);
+      setBusy('');
+      setLeft(true);
     }
     window.addEventListener('pageshow', handleShow);
     return () => window.removeEventListener('pageshow', handleShow);
@@ -257,6 +309,8 @@ export default function MakeChild({
         </div>
       ) : child ? (
         renderAccount(child)
+      ) : asked ? (
+        renderAsked(asked)
       ) : (
         renderChild()
       )}
@@ -345,31 +399,105 @@ export default function MakeChild({
           </label>
         </div>
         {needsCard ? (
-          <div className="pd-make-card">
-            <h4>{text.card.title}</h4>
-            <p>{text.card.body}</p>
-            {email ? (
-              <p className="pd-card-note">{text.noCard(email)}</p>
+          <div className="pd-make-ways" ref={waysRef}>
+            {left ? (
+              <p className="pd-status-ok" role="status">
+                {text.left}
+              </p>
             ) : null}
+            <h4>{text.waysTitle}</h4>
+            {!described ? (
+              <p className="pd-card-note">{text.tickFirst}</p>
+            ) : null}
+            <div className="pd-make-card">
+              <h4>
+                {text.card.title} <small>({text.minute})</small>
+              </h4>
+              <p>{text.card.body}</p>
+              <button
+                type="submit"
+                className="pd-btn pd-btn-blue"
+                disabled={!!busy || !described}
+              >
+                {busy === 'card' ? text.card.opening : text.card.button}
+              </button>
+            </div>
+            {email ? (
+              <div className="pd-make-card">
+                <h4>{text.email.title}</h4>
+                <p>{text.email.body(email)}</p>
+                <button
+                  type="button"
+                  className="pd-btn pd-btn-blue"
+                  disabled={!!busy || !described}
+                  onClick={handleEmail}
+                >
+                  {busy === 'email' ? text.email.sending : text.email.button}
+                </button>
+              </div>
+            ) : null}
+            {renderError()}
           </div>
-        ) : null}
-        {renderError()}
+        ) : (
+          renderError()
+        )}
         <div className="pd-make-actions">
-          <button
-            type="submit"
-            className="pd-btn pd-btn-blue"
-            disabled={busy || !described}
-          >
-            {!needsCard
-              ? text.next
-              : busy
-                ? text.card.opening
-                : text.card.button}
-          </button>
+          {needsCard ? null : (
+            <button
+              type="submit"
+              className="pd-btn pd-btn-blue"
+              disabled={!!busy || !described}
+            >
+              {text.next}
+            </button>
+          )}
           {renderCancel()}
-          {!described ? <p className="pd-card-note">{text.tickFirst}</p> : null}
+          {!described && !needsCard ? (
+            <p className="pd-card-note">{text.tickFirst}</p>
+          ) : null}
         </div>
       </form>
+    );
+  }
+
+  function renderAsked(sent: Asked) {
+    return (
+      <div className="pd-make">
+        <div className="pd-make-head" role="status">
+          <h3>{sent.replied ? text.asked.repliedTitle : text.asked.title}</h3>
+          <p>
+            {sent.replied
+              ? text.asked.repliedBody
+              : text.asked.body(sent.firstName, sent.email)}
+          </p>
+        </div>
+        {sent.replied ? null : (
+          <div className="pd-make-card">
+            <p>{text.asked.replyWith}</p>
+            <p>
+              <b>{text.asked.quote}</b>
+            </p>
+            <p className="pd-card-note">{text.asked.spam}</p>
+          </div>
+        )}
+        <div className="pd-make-actions">
+          {sent.replied ? null : (
+            <button
+              type="button"
+              className="pd-btn pd-btn-soft"
+              onClick={() => {
+                setFirstname(sent.firstName);
+                setYear(String(sent.birthYear));
+                setMonth(String(sent.birthMonth));
+                setAsked(null);
+              }}
+            >
+              {text.asked.other}
+            </button>
+          )}
+          {renderCancel(text.asked.close)}
+        </div>
+      </div>
     );
   }
 
@@ -389,7 +517,7 @@ export default function MakeChild({
           <button
             type="button"
             className="pd-make-change"
-            disabled={busy}
+            disabled={!!busy}
             onClick={() => {
               setError('');
               setChild(null);
@@ -416,6 +544,29 @@ export default function MakeChild({
           <p id="pd-make-username-hint" className="pd-card-note">
             {t.makeUsernameHint}
           </p>
+          <div className="pd-make-look" role="status">
+            {known?.taken ? (
+              <>
+                <p className="pd-status-err">
+                  {known.free.length ? text.nameTaken : text.nameTakenOnly}
+                </p>
+                <div className="pd-make-free">
+                  {known.free.map((name) => (
+                    <button
+                      key={name}
+                      type="button"
+                      className="pd-btn pd-btn-soft"
+                      onClick={() => change(setUsername, name)}
+                    >
+                      {name}
+                    </button>
+                  ))}
+                </div>
+              </>
+            ) : known ? (
+              <p className="pd-status-ok">{text.nameFree}</p>
+            ) : null}
+          </div>
         </div>
         <div className="pd-make-field">
           <label className="pd-field-label" htmlFor="pd-make-password">
@@ -456,7 +607,7 @@ export default function MakeChild({
           <button
             type="submit"
             className="pd-btn pd-btn-blue"
-            disabled={busy || !ready}
+            disabled={!!busy || !ready || !!known?.taken}
           >
             {busy ? t.makeBusy : t.makeSubmit}
           </button>
@@ -474,19 +625,19 @@ export default function MakeChild({
     ) : null;
   }
 
-  function renderCancel() {
+  function renderCancel(label = t.makeCancel) {
     return (
       <button
         type="button"
         className="pd-btn pd-btn-soft"
-        disabled={busy}
+        disabled={!!busy}
         onClick={() => {
           keepDraft(null);
           if (returned) onReturnSeen();
           onCancel();
         }}
       >
-        {t.makeCancel}
+        {label}
       </button>
     );
   }
@@ -513,12 +664,18 @@ export default function MakeChild({
       return;
     }
     asking.current = true;
-    setBusy(true);
+    setBusy('card');
     setError('');
     try {
       // the way back has no language in it
       saveParentLang(lang);
-      keepDraft({ parentId, firstname: next.firstName, year, month });
+      keepDraft({
+        parentId,
+        firstname: next.firstName,
+        year,
+        month,
+        agreed: PARENT_AGREEMENT_VERSION
+      });
       const { url } = await helpers.startChildCheck({
         firstname: next.firstName,
         birthYear: next.birthYear,
@@ -531,7 +688,7 @@ export default function MakeChild({
     } catch (err: any) {
       keepDraft(null);
       asking.current = false;
-      setBusy(false);
+      setBusy('');
       if (err?.code === 'not_needed') {
         setRuling({ born, card: false });
         setChild(next);
@@ -541,11 +698,35 @@ export default function MakeChild({
     }
   }
 
+  async function handleEmail() {
+    if (asking.current || !described) return;
+    asking.current = true;
+    setBusy('email');
+    setError('');
+    try {
+      const { asked: sent } = await helpers.emailChildAgreement({
+        firstname: firstname.trim(),
+        birthYear: Number(year),
+        birthMonth: Number(month),
+        agreed: PARENT_AGREEMENT_VERSION,
+        language: lang
+      });
+      setLeft(false);
+      setAsked(sent);
+      sectionRef.current?.scrollIntoView({ block: 'nearest' });
+    } catch (err: any) {
+      setError(messageOf(err));
+    } finally {
+      asking.current = false;
+      setBusy('');
+    }
+  }
+
   async function handleMake(event: React.FormEvent) {
     event.preventDefault();
     if (asking.current || !ready || !child) return;
     asking.current = true;
-    setBusy(true);
+    setBusy('make');
     setError('');
     const name = username.trim();
     let links: ParentLink[];
@@ -572,7 +753,7 @@ export default function MakeChild({
         setChild(null);
       }
       asking.current = false;
-      setBusy(false);
+      setBusy('');
       return;
     }
     keepDraft(null);

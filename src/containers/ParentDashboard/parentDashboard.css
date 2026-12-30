@@ -4246,3 +4246,27 @@ select.pd-signin-input {
   cursor: pointer;
   font-weight: 700;
 }
+
+/* the two ways to agree, and usernames that are free */
+.pd-make-ways,
+.pd-make-look,
+.pd-make-ways .pd-make-card {
+  display: grid;
+  gap: 12px;
+  justify-items: start;
+}
+.pd-make-ways {
+  grid-column: 1 / -1;
+  justify-items: stretch;
+}
+.pd-make-look:empty {
+  display: none;
+}
+.pd-make-ways small {
+  font-weight: 400;
+}
+.pd-make-free {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}

@@ -4244,6 +4244,24 @@ export default function userRequestHelpers({
     }) {
       return parentLinkRequest('post', '/user/signup/child/check/start', child);
     },
+    // the same agreement by email: they reply instead of using a card
+    async emailChildAgreement(child: {
+      firstname: string;
+      birthYear: number;
+      birthMonth: number;
+      agreed: string;
+      language: 'ko' | 'en';
+    }) {
+      return parentLinkRequest('post', '/user/signup/child/check/email', child);
+    },
+    async lookUpChildUsername(username: string) {
+      return answerOf(
+        request.get(`${URL}/user/signup/child/username`, {
+          ...auth(),
+          params: { username }
+        })
+      );
+    },
     // a teen's account they made already: the check opens the rest of Twinkle
     async startMadeChildCheck(child: {
       childUserId: number;

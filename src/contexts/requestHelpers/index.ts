@@ -1465,6 +1465,8 @@ registerMethods('user', [
   'loadMyClosing',
   'answerMyClosing',
   'startChildCheck',
+  'emailChildAgreement',
+  'lookUpChildUsername',
   'finishChildCheck',
   'startMadeChildCheck',
   'loadLearnerHome',

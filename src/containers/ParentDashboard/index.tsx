@@ -754,6 +754,11 @@ export default function ParentDashboard({
     // their dashboard first, so the form isn't redrawn under them
     if (returnedFromCard && !checkedChildId && linksLoaded && viewSettled) setMakingChild(true);
   }, [returnedFromCard, checkedChildId, linksLoaded, viewSettled]);
+  // from the email that says their reply was confirmed: on to the username
+  const cameToMake = new URLSearchParams(location.search).get('make') === '1';
+  useEffect(() => {
+    if (cameToMake && isParentAccount && linksLoaded && viewSettled) setMakingChild(true);
+  }, [cameToMake, isParentAccount, linksLoaded, viewSettled]);
   // a child under 14 handed their parent the sign-up: their account comes next
   useEffect(() => {
     if (isParentAccount && linksLoaded && !links.length && readChildToMake()) {
