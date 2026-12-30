@@ -52,7 +52,7 @@ const stubs = {
 for (const name of [
   '~/components/Books/BookEmbed',
   '~/components/SponsoredHelp/OpenWandCard',
-  ...'MissionComponent UserComponent DefaultComponent MagazineEmbed NewspaperEmbed AICardComponent SharedPromptComponent AchievementUnlockComponent AchievementComponent'
+  ...'MissionComponent MissionPassComponent UserComponent DefaultComponent MagazineEmbed NewspaperEmbed AICardComponent SharedPromptComponent AchievementUnlockComponent AchievementComponent'
     .split(' ')
     .map((n) => './' + n)
 ])

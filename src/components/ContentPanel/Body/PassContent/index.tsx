@@ -1,5 +1,6 @@
 import React from 'react';
 import MissionPass from './MissionPass';
+import MissionPoster from '~/components/MissionPoster';
 import AchievementItem from '~/components/AchievementItem';
 import { Content, User } from '~/types';
 import { useRoleColor } from '~/theme/hooks/useRoleColor';
@@ -26,6 +27,13 @@ export default function PassContent({
   const linkColor = linkRole.getColor();
   const xpNumberColor = xpNumberRole.getColor();
 
+  if (rootType === 'mission' && !rootObj?.isTask) {
+    return (
+      <div style={{ marginTop: '1.5rem' }}>
+        <MissionPoster mission={rootObj} variant="block" />
+      </div>
+    );
+  }
   if (rootType === 'mission') {
     return (
       <MissionPass

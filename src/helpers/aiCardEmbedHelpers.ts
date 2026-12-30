@@ -461,6 +461,16 @@ export function getInternalEmbedPreviewInfo(
     };
   }
 
+  if (linkType === 'mission-passes') {
+    return {
+      contentId: getPositiveNumber(parts[1]),
+      icon: 'clipboard-check',
+      kind: 'mission',
+      label: 'Finished mission',
+      normalizedSrc
+    };
+  }
+
   if (linkType === 'shared-prompts') {
     return {
       contentId: getPositiveNumber(parts[1]),

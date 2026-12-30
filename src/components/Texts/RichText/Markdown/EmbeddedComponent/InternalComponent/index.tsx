@@ -8,6 +8,7 @@ import { parseLandLink } from '~/helpers/landLinks';
 import ErrorBoundary from '~/components/ErrorBoundary';
 import MainContentComponent, { LazyProfileAppEmbed } from './MainContentComponent';
 import MissionComponent from './MissionComponent';
+import MissionPassComponent from './MissionPassComponent';
 import UserComponent from './UserComponent';
 import DefaultComponent from './DefaultComponent';
 import MagazineEmbed from './MagazineEmbed';
@@ -216,6 +217,9 @@ export default function InternalComponent({
     }
     if (linkType === 'missions' && contentId) {
       return <MissionComponent src={src} isPreview={isPreview} isChat={rootType === 'chat'} />;
+    }
+    if (linkType === 'mission-passes' && contentId) {
+      return <MissionPassComponent src={src} isPreview={isPreview} />;
     }
     if (linkType === 'users') {
       return <UserComponent src={src} isPreview={isPreview} isChat={rootType === 'chat'} />;

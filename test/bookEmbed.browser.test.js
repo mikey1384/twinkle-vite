@@ -124,6 +124,7 @@ async function compile() {
     'AICardComponent',
     'SharedPromptComponent',
     'AchievementUnlockComponent',
+    'MissionPassComponent',
     'AchievementComponent',
     'ImageComponent',
     'FileDownload',

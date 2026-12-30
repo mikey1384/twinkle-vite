@@ -200,6 +200,9 @@ export const mobilePreviewStyles = `
     .home-feed-card__target-preview--size-rich-media-comment {
       height: max(18rem, 180px);
     }
+    .home-feed-card__target-preview--size-mission-poster.home-feed-card__target-preview {
+      height: max(22rem, 220px);
+    }
     /* Mobile counterpart of the subject-embed target height in
        panelPreviewStyles; must match TARGET_HEIGHT_REM['subject-embed']. */
     .home-feed-card__target-preview--size-subject-embed {
@@ -306,6 +309,13 @@ export const mobilePreviewStyles = `
       }
       .home-feed-card__rich-embed-preview--with-text.home-feed-card__rich-embed-preview--compact-image {
         grid-template-columns: minmax(0, 1fr) minmax(8.5rem, 10.5rem);
+      }
+      /* a finished mission's poster needs the full width: words, then poster */
+      .home-feed-card__rich-embed-preview--with-text:has(
+        > .home-feed-card__rich-embed-image .mission-poster
+      ) {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: auto minmax(0, 1fr);
       }
       /* the stacked Wand Card keeps one column on phones too */
       .home-feed-card__rich-embed-preview.home-feed-card__rich-embed-preview--wand {

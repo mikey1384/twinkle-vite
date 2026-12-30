@@ -11,6 +11,7 @@ import SpotlightMomentCard from '~/components/SpotlightMomentCard';
 import { BuildMiniCard } from '~/components/Build/Cards';
 import CompactCommentEmbedPreview from '~/components/Comments/CompactCommentEmbedPreview';
 import Icon from '~/components/Icon';
+import MissionPoster from '~/components/MissionPoster';
 import LinkPreviewImage from '~/components/LinkPreviewImage';
 import Loading from '~/components/Loading';
 import SharedPromptBlock from '~/components/SharedPromptBlock';
@@ -38,6 +39,7 @@ import {
 } from '../helpers/navigation';
 import {
   getSubjectTargetDescriptionEmbeds,
+  isMissionPoster,
   removeMarkdownImageEmbeds
 } from '../helpers/sizing';
 import { isRenderableHomeFeedTargetComment } from '../helpers/targetComment';
@@ -536,6 +538,10 @@ export default function TargetPreview({
           </div>
         </div>
       );
+    }
+
+    if (isMissionPoster(passContent, passRootObj)) {
+      return <MissionPoster mission={passRootObj} variant="slot" />;
     }
 
     return (

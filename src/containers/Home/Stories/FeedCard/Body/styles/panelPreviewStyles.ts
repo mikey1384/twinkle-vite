@@ -299,6 +299,14 @@ export const panelPreviewStyles = `
   .home-feed-card__target-preview--size-rich-media-comment {
     height: max(20rem, 200px);
   }
+  /* A finished mission's poster draws its own frame. Must match
+     TARGET_HEIGHT_REM['mission-poster'] in helpers/sizing.ts. */
+  .home-feed-card__target-preview--size-mission-poster.home-feed-card__target-preview {
+    height: max(26rem, 260px);
+    padding: 0;
+    border: 0;
+    background: transparent;
+  }
   /* Compact Arena paper. Must match TARGET_HEIGHT_REM['arena-challenge'] in
      helpers/sizing.ts — the card frame budgets this exact height. */
   .home-feed-card__target-preview--size-arena-challenge {

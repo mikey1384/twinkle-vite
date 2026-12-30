@@ -89,6 +89,7 @@ async function compile() {
     './AICardComponent': empty,
     './SharedPromptComponent': empty,
     './AchievementUnlockComponent': empty,
+    './MissionPassComponent': empty,
     './AchievementComponent': empty
   };
   const result = await build({

@@ -50,8 +50,10 @@ function getMissionRewardText(mission: any) {
 }
 
 const compactMissionPreviewClass = css`
-  display: grid;
-  grid-template-columns: 7rem minmax(0, 1fr);
+  /* the words drop under the picture in a narrow thumbnail */
+  display: flex;
+  flex-wrap: wrap;
+  align-content: center;
   align-items: center;
   gap: 0.8rem;
   width: 100%;
@@ -74,6 +76,7 @@ const compactMissionPreviewClass = css`
   }
   .compact-mission-embed__copy {
     display: flex;
+    flex: 1 1 7rem;
     min-width: 0;
     flex-direction: column;
     gap: 0.26rem;

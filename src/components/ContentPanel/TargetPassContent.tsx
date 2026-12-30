@@ -2,6 +2,7 @@ import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { css } from '@emotion/css';
 import { Color, borderRadius, mobileMaxWidth } from '~/constants/css';
+import MissionPoster from '~/components/MissionPoster';
 import MissionStatusCard from '~/components/MissionStatusCard';
 import AchievementItem from '~/components/AchievementItem';
 import ProfilePic from '~/components/ProfilePic';
@@ -121,6 +122,32 @@ export default function TargetPassContent({
     );
   }
 
+  const card = {
+    className: css`
+      box-sizing: border-box;
+      cursor: pointer;
+      background: #fff;
+      border: 1px solid var(--ui-border);
+      border-radius: 0 0 ${borderRadius} ${borderRadius};
+      padding: 1rem;
+      @media (max-width: ${mobileMaxWidth}) {
+        border: none;
+        border-radius: 0;
+      }
+    `,
+    style,
+    onClick: () => navigate(`/mission-passes/${passId}`)
+  };
+
+  if (!mission.isTask) {
+    return (
+      <div {...card}>
+        {header}
+        <MissionPoster mission={mission} variant="block" />
+      </div>
+    );
+  }
+
   const message = (
     <div
       className={css`
@@ -181,21 +208,7 @@ export default function TargetPassContent({
   );
 
   return (
-    <div
-      className={css`
-        cursor: pointer;
-        background: #fff;
-        border: 1px solid var(--ui-border);
-        border-radius: 0 0 ${borderRadius} ${borderRadius};
-        padding: 1rem;
-        @media (max-width: ${mobileMaxWidth}) {
-          border: none;
-          border-radius: 0;
-        }
-      `}
-      style={style}
-      onClick={() => navigate(`/mission-passes/${passId}`)}
-    >
+    <div {...card}>
       {header}
       <div
         className={css`
@@ -205,7 +218,7 @@ export default function TargetPassContent({
       >
         <MissionStatusCard
           status="success"
-          title={mission.isTask ? 'Task Complete' : 'Mission Accomplished'}
+          title="Task Complete"
           message={message}
           rewards={{
             xp: mission.xpReward,

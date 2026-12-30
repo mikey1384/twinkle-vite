@@ -88,6 +88,7 @@ export type FeedCardTargetSize =
   | 'compact'
   | 'fallback'
   | 'media-comment'
+  | 'mission-poster'
   | 'picture'
   | 'rich-media-comment'
   | 'shared-prompt'
@@ -277,6 +278,9 @@ const TARGET_HEIGHT_REM: Record<
   // Quoted comment with image/video/file/wand thumbnail: hugs its compact
   // thumbnail row + up to 3 lines of text instead of reserving tall card slack.
   'media-comment': { desktop: 11.2, mobile: 9.8 },
+  // A finished mission's poster. Must match the --size-mission-poster target
+  // heights in Body/styles (panelPreviewStyles + mobilePreviewStyles).
+  'mission-poster': { desktop: 26, mobile: 22 },
   // Estimate the bounded photo plus caption and frame until the card is measured.
   picture: { desktop: 36, mobile: 30 },
   // Quoted comment carrying a tall internal card embed (AI card, subject, book).
@@ -992,7 +996,9 @@ function getTargetPanelSizing({
         ? getSubjectTargetSize(rootObj)
         : normalizedRootType === 'sharedTopic'
           ? 'shared-prompt'
-          : 'standard'
+          : normalizedRootType === 'pass' && isMissionPoster(rootObj, rootObj?.rootObj)
+            ? 'mission-poster'
+            : 'standard'
     );
   }
 
@@ -1471,9 +1477,20 @@ function getFeedCardPanelClassName({
 }
 
 // A whole mission, not one task of one. Its picture is named by missionType.
+export function isMissionPassEmbed(embed: MarkdownImageEmbed) {
+  return (
+    embed.type === 'internal' &&
+    Boolean(
+      getInternalEmbedPreviewInfo(embed.src)?.normalizedSrc.startsWith(
+        '/mission-passes/'
+      )
+    )
+  );
+}
+
 export function isMissionPoster(content: any, rootObj?: any) {
   return (
-    content?.contentType === 'pass' &&
+    (content?.contentType || 'pass') === 'pass' &&
     content?.rootType === 'mission' &&
     !rootObj?.isTask
   );
@@ -2086,6 +2103,14 @@ function getCompactRichTextEmbedSize(content: any): FeedCardSize | null {
     return plainTextLength > 0 && plainTextLength <= 120
       ? 'rich-image-compact'
       : null;
+  }
+
+  // On a phone a finished mission's poster sits under the words
+  if (
+    plainTextLength > 0 &&
+    isMissionPassEmbed(embedPreview)
+  ) {
+    return null;
   }
 
   return plainTextLength <= 120 ? 'rich-embed-compact' : null;

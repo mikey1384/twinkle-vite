@@ -68,7 +68,7 @@ import { getCommentPreviewPlainText } from '../helpers/commentPreviewText';
 import type { Comment } from '~/types';
 import DailyGoalsPreview from './DailyGoalsPreview';
 import MeetupStepPreview from './MeetupStepPreview';
-import MissionPosterPreview from './MissionPosterPreview';
+import MissionPoster from '~/components/MissionPoster';
 import ArenaChallengePanel from '~/components/ArenaChallengePanel';
 import VideoPreview from './VideoPreview';
 import { LumineAppHostResolver } from '~/components/Texts/RichText/Markdown/EmbeddedComponent/LumineAppHostEmbed';
@@ -86,6 +86,7 @@ import {
   removeMarkdownImageEmbeds,
   shouldAttemptMarkdownImagePreview,
   type MarkdownImageEmbed,
+  isMissionPassEmbed,
   isMissionPoster
 } from '../helpers/sizing';
 
@@ -1012,7 +1013,7 @@ export default function Body({
     }
 
     if (isMissionPoster(content, passRootObj)) {
-      return <MissionPosterPreview mission={passRootObj} />;
+      return <MissionPoster mission={passRootObj} />;
     }
 
     return (
@@ -1193,7 +1194,8 @@ export default function Body({
     const isFileEmbed = isMarkdownFileEmbed(imageEmbed);
     const isCompactImageEmbed =
       isImageEmbed && resolvedSizing.main.size === 'rich-image-compact';
-    const textMaxLines = isCompactRichTextEmbed
+    const textMaxLines =
+      isCompactRichTextEmbed || isMissionPassEmbed(imageEmbed)
       ? 3
       : Math.min(resolvedSizing.main.textMaxLines, 6);
     const previewTextMaxLines = getTextMaxLinesForLayout({
