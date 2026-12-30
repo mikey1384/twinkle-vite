@@ -305,6 +305,7 @@ const MissionPage = lazyWithRetry(() => import('~/containers/MissionPage'));
 const Mission = lazyWithRetry(() => import('~/containers/Mission'));
 const Management = lazyWithRetry(() => import('~/containers/Management'));
 const Profile = lazyWithRetry(() => import('~/containers/Profile'));
+const Lumine = lazyWithRetry(() => import('~/containers/Lumine'));
 const ResetPassword = lazyWithRetry(() => import('~/containers/ResetPassword'));
 const Verify = lazyWithRetry(() => import('~/containers/Verify'));
 const GuardianConsentPage = lazyWithRetry(
@@ -1977,6 +1978,7 @@ export default function App() {
                   path="/ai-card-summons/:contentId"
                   element={<ContentPage />}
                 />
+                <Route path="/users/Lumine/*" element={<Lumine />} />
                 <Route path="/users/:username/*" element={<Profile />} />
                 <Route
                   path="/ai-stories/:contentId"

@@ -9,6 +9,7 @@ import {
   handleLumineAvatarError,
   LUMINE_AVATAR_URL
 } from '~/components/ZeroPic/lumineAvatar';
+import LumineLink from '~/components/ZeroPic/LumineLink';
 import { cloudFrontURL } from '~/constants/defaultValues';
 import { isAccountChangedError } from '~/helpers/authTokenIdentity';
 import { refreshSuggestion } from './websiteSuggestionBatch';
@@ -162,13 +163,13 @@ export default function WebsiteSuggestionDialogue({
               <article key={entry.sequence} className={MessageStyle.container}>
                 <div className={MessageStyle.profilePic}>
                   {!mine ? (
-                    <AiFrame ai="Lumine">
+                    <LumineLink picture><AiFrame ai="Lumine">
                       <img
                         alt=""
                         src={LUMINE_AVATAR_URL}
                         onError={handleLumineAvatarError}
                       />
-                    </AiFrame>
+                    </AiFrame></LumineLink>
                   ) : avatar ? (
                     <img alt="" src={avatar} />
                   ) : (
@@ -177,7 +178,9 @@ export default function WebsiteSuggestionDialogue({
                 </div>
                 <div className={MessageStyle.content}>
                   <div className={MessageStyle.authorRow}>
-                    <b className={chatAuthorClass}>{mine ? name : 'Lumine'}</b>
+                    <b className={chatAuthorClass}>
+                      {mine ? name : <LumineLink>Lumine</LumineLink>}
+                    </b>
                     <time
                       className={MessageStyle.timeStamp}
                       title={date.toLocaleString()}

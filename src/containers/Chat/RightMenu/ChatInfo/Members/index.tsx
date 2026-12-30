@@ -19,6 +19,7 @@ import {
   handleLumineAvatarError,
   LUMINE_AVATAR_URL
 } from '~/components/ZeroPic/lumineAvatar';
+import LumineLink from '~/components/ZeroPic/LumineLink';
 import { useProjectChannelChat } from '~/components/Build/ProjectChannel/ChatContext';
 import CliGuideModal from '~/components/Build/ProjectChannel/CliGuideModal';
 import RunnerSelectorPill from '~/components/Build/ProjectChannel/RunnerSelectorPill';
@@ -386,7 +387,7 @@ export function LuminePinnedMemberRow({
       data-testid="chat-members-lumine-row"
     >
       <div className={lumineMemberAvatarWrapClass}>
-        <AiFrame ai="Lumine" className={lumineMemberFrameClass}>
+        <LumineLink picture><AiFrame ai="Lumine" className={lumineMemberFrameClass}>
           <div className={lumineMemberAvatarCircleClass}>
             <img
               src={LUMINE_AVATAR_URL}
@@ -397,7 +398,7 @@ export function LuminePinnedMemberRow({
               className={lumineMemberAvatarImgClass}
             />
           </div>
-        </AiFrame>
+        </AiFrame></LumineLink>
         <span
           className={lumineOnlineDotClass}
           data-online={badgeState.isOnline}
@@ -407,7 +408,7 @@ export function LuminePinnedMemberRow({
         />
       </div>
       <div className={lumineMemberLabelWrapClass}>
-        <span className={lumineMemberNameClass}>Lumine</span>
+        <LumineLink className={lumineMemberNameClass}>Lumine</LumineLink>
         {badgeState.interaction === 'runner_selector' && badgeState.buildId > 0 ? (
           <RunnerSelectorPill
             key={`${badgeState.buildId}:${viewerUserId}:${badgeState.isFounder}`}

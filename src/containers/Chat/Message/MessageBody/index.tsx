@@ -18,6 +18,7 @@ import {
   handleLumineAvatarError,
   LUMINE_AVATAR_URL
 } from '~/components/ZeroPic/lumineAvatar';
+import LumineLink from '~/components/ZeroPic/LumineLink';
 import ErrorBoundary from '~/components/ErrorBoundary';
 import { fetchURLFromText } from '~/helpers/stringHelpers';
 import { useAppContext, useChatContext, useKeyContext } from '~/contexts';
@@ -1127,7 +1128,7 @@ function MessageBody({
         >
           <div className={MessageStyle.profilePic}>
             {isProjectChannelLumine ? (
-              <AiFrame ai="Lumine">
+              <LumineLink picture><AiFrame ai="Lumine">
                 <div className={lumineChatAvatarClass}>
                   <img
                     src={LUMINE_AVATAR_URL}
@@ -1138,7 +1139,7 @@ function MessageBody({
                     className={lumineAvatarImgClass}
                   />
                 </div>
-              </AiFrame>
+              </AiFrame></LumineLink>
             ) : isGrouped ? (
               <span
                 title={displayedTimeStamp}
@@ -1172,11 +1173,8 @@ function MessageBody({
               >
                 {isProjectChannelLumine ? (
                   <>
-                    <span
-                      className={chatAuthorClass}
-                      style={{ fontWeight: 700, color: '#0f172a' }}
-                    >
-                      Lumine
+                    <span style={{ fontWeight: 700, color: '#0f172a' }}>
+                      <LumineLink className={chatAuthorClass}>Lumine</LumineLink>
                     </span>
                     <span className={builderAiTagClass}>Builder AI</span>
                     {isViaLumineCli && projectChannelChat ? (

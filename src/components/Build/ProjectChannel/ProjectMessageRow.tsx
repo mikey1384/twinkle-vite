@@ -9,6 +9,7 @@ import {
   handleLumineAvatarError,
   LUMINE_AVATAR_URL
 } from '~/components/ZeroPic/lumineAvatar';
+import LumineLink from '~/components/ZeroPic/LumineLink';
 import AskLumineSplitButton from './AskLumineSplitButton';
 import ProjectChannelLumineBody from './ProjectChannelLumineBody';
 import ShareholderAskCard from './ShareholderAskCard';
@@ -161,7 +162,7 @@ export default function ProjectMessageRow({
         }
         data-testid={`pc-lumine-msg-${message.id}`}
       >
-        <AiFrame ai="Lumine">
+        <LumineLink picture><AiFrame ai="Lumine">
           <div
             className={isChatSurface ? lumineChatAvatarClass : lumineAvatarClass}
           >
@@ -174,12 +175,12 @@ export default function ProjectMessageRow({
               className={lumineAvatarImgClass}
             />
           </div>
-        </AiFrame>
+        </AiFrame></LumineLink>
         <div className={messageContentColClass}>
           <div
             className={`${messageHeaderClass}${canShowStudioReply ? ` ${messageHeaderWithReplyClass}` : ''}`}
           >
-            <span className={authorNameClass}>Lumine</span>
+            <LumineLink className={authorNameClass}>Lumine</LumineLink>
             <span className={builderAiTagClass}>Builder AI</span>
             {isViaLumineCli ? (
               <button

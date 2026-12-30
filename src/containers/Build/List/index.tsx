@@ -22,7 +22,6 @@ import { type BuildStudioBrowseMode } from '~/contexts/Build/reducer';
 import {
   buildMatchesSearchQuery,
   createEmptyBrowseState,
-  deriveBuildTitle,
   getBuildListBrowseMode,
   getBuildListBrowseTab,
   getLoadMoreToken,
@@ -61,6 +60,7 @@ import {
   getBuildStudioPreferencesKey
 } from '../studioPreferences';
 import { SITE_NAME } from '~/constants/siteBrand';
+import { deriveBuildTitle } from '~/helpers/deriveBuildTitle';
 import { BUILD_OWNERSHIP_CHANGED } from '~/helpers/buildOwnershipEvents';
 
 const browseModeFilterWrapClass = css`

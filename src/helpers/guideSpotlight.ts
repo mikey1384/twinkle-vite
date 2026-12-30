@@ -67,6 +67,7 @@ export const TWINKLE_GUIDE_TARGET_IDS = [
   'app-screen',
   'magazine-cover',
   'bridge-paths',
+  'lumine-idea',
   'profile-avatar',
   'profile-hagwon'
 ] as const;
@@ -131,6 +132,7 @@ export const TWINKLE_GUIDE_TARGET_LABELS: Record<TwinkleGuideTargetId, string> =
   'app-screen': 'The app',
   'magazine-cover': 'Twinkle Magazine',
   'bridge-paths': 'Bridge Builder paths',
+  'lumine-idea': 'Tell Lumine your idea',
   'profile-avatar': 'My avatar',
   'profile-hagwon': 'My hagwon branch'
 };
@@ -373,6 +375,7 @@ export function friendlyTwinklePageName(rawPath: string): string {
   if (path === '/apprentice') return 'Apprentice';
   if (path === '/prompts') return 'AI Prompts';
   if (path.startsWith('/app/')) return 'this app';
+  if (path === '/users/Lumine') return 'Lumine’s page';
   if (path.startsWith('/users/')) return 'their profile';
   if (path.startsWith('/videos')) return 'Videos';
   if (path.startsWith('/links')) return 'Links';
