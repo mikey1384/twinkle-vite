@@ -3,6 +3,7 @@ import Card from './Card';
 import ParentReplyCard, { type ParentReply } from './ParentReplyCard';
 import ParentFeedbackCard, { type ParentFeedback } from './ParentFeedbackCard';
 import AccountClosingCard, { type AccountClosing } from './AccountClosingCard';
+import BranchCheckerCard, { type BranchChecker } from './BranchCheckerCard';
 import ParentHagwonCard, { type ParentHagwon } from './ParentHagwonCard';
 import Loading from '~/components/Loading';
 import { useAppContext, useChatContext, useKeyContext } from '~/contexts';
@@ -22,6 +23,7 @@ interface RequestItem {
   parentLink?: ParentLinkRequest | null;
   parentReply?: ParentReply | null;
   parentFeedback?: ParentFeedback | null;
+  branchChecker?: BranchChecker | null;
   parentHagwon?: ParentHagwon | null;
   accountClosing?: AccountClosing | null;
 }
@@ -121,6 +123,21 @@ export default function ApprovalRequest({
         reply={item.parentReply}
         requestId={requestId}
         status={status}
+        onAnswered={(nextStatus) => {
+          handleConfirmedStatus(nextStatus);
+          setUpdates((count) => count + 1);
+        }}
+      />
+    ) : null;
+  }
+
+  if (item.type === 'branchChecker') {
+    return item.branchChecker ? (
+      <BranchCheckerCard
+        card={item.branchChecker}
+        requestId={requestId}
+        status={status}
+        onChanged={() => setUpdates((count) => count + 1)}
         onAnswered={(nextStatus) => {
           handleConfirmedStatus(nextStatus);
           setUpdates((count) => count + 1);

@@ -39,7 +39,7 @@ let gisLoadPromise: Promise<void> | null = null;
 let cachedConfigPromise: Promise<string | null> | null = null;
 let activeCredentialCallback: ((credential: string) => void) | null = null;
 
-function loadGoogleIdentityScript(): Promise<void> {
+export function loadGoogleIdentityScript(): Promise<void> {
   if (typeof window === 'undefined') {
     return Promise.reject(new Error('Window is not available'));
   }

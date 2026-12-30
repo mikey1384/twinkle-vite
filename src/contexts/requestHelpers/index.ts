@@ -911,6 +911,11 @@ registerMethods('management', [
   'regenerateAICardImage',
   'loadHagwonStudents',
   'answerHagwonStudents',
+  'manageHagwonSheet',
+  'messageHagwonStaff',
+  'leaveHagwonBranch',
+  'undoLeaveHagwonBranch',
+  'answerBranchChecker',
   'loadApprenticeApplications',
   'loadApprenticeApplicationDetail'
 ]);

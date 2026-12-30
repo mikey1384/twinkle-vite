@@ -1,3 +1,4 @@
+import HagwonDetail from '~/containers/ParentDashboard/HagwonDetail';
 import React, { useEffect, useState } from 'react';
 import { css } from '@emotion/css';
 import Button from '~/components/Button';
@@ -36,7 +37,7 @@ export default function HagwonQuestion({
   onYes: () => void;
   onBranch: (branchKey: string) => void;
   // null: they don't go to one; undefined: not answered
-  onAnswer: (branchKey: string | null | undefined, studentName?: string) => void;
+  onAnswer: (branchKey: string | null | undefined, studentName?: string,detail?:string) => void;
 }) {
   const loadHagwonBranches = useAppContext(
     (v) => v.requestHelpers.loadHagwonBranches
@@ -45,6 +46,7 @@ export default function HagwonQuestion({
     { branchKey: string; name: string }[] | null
   >(null);
   const [failed, setFailed] = useState(false);
+  const [detail,setDetail]=useState('');
   const [name, setName] = useState(typedName);
   const text = korean ? KOREAN : forChild ? PARENT : STUDENT;
 
@@ -83,7 +85,7 @@ export default function HagwonQuestion({
         className={stepClass}
         onSubmit={(event) => {
           event.preventDefault();
-          if (name.trim().length > 1) onAnswer(branch, name.trim());
+          if (name.trim().length > 1) onAnswer(branch, name.trim(),detail);
         }}
       >
         <StepHeading title="What’s your Korean name?">
@@ -100,10 +102,11 @@ export default function HagwonQuestion({
           placeholder="예: 김민지"
           onChange={(event) => setName(event.target.value)}
         />
+        <HagwonDetail branches={branches} picked={branch} knownBirth korean={korean} value={detail} onChange={setDetail}/>
         <Button type="submit" size="lg" stretch disabled={name.trim().length < 2}>
           Continue
         </Button>
-        <Button variant="ghost" color="theme" onClick={() => onBranch('')}>
+        <Button variant="ghost" color="theme" onClick={() => {setDetail('');onBranch('');}}>
           Pick another branch
         </Button>
       </form>

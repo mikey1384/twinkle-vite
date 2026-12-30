@@ -1,3 +1,4 @@
+import HagwonDetail from '~/containers/ParentDashboard/HagwonDetail';
 import React, { useEffect, useRef, useState } from 'react';
 import { useAppContext } from '~/contexts';
 import type { MadeChild, ParentLink } from './AddChild';
@@ -148,6 +149,7 @@ export default function MakeChild({
   // what they said while signing up, changeable for each child
   const [branches, setBranches] = useState<Branch[]>([]);
   const [branch, setBranch] = useState('');
+  const [detail,setDetail]=useState('');
   const [hagwonName, setHagwonName] = useState('');
   const [busy, setBusy] = useState<'' | 'card' | 'email' | 'make'>('');
   // set at once, so a double press can't ask twice
@@ -594,11 +596,11 @@ export default function MakeChild({
               lang={lang}
               branches={branches}
               value={branch}
-              onChange={(value) => change(setBranch, value)}
+              onChange={(value) => {setDetail('');change(setBranch, value);}}
             />
             <p className="pd-card-note">{HAGWON_COPY[lang].askNote}</p>
             {readBranch(branch) ? (
-              <StudentName id="pd-make-hagwon-name" lang={lang} value={hagwonName} onChange={(value) => change(setHagwonName, value)} />
+              <><HagwonDetail branches={branches} picked={branch} knownBirth korean={lang==='ko'} value={detail} onChange={setDetail}/><StudentName id="pd-make-hagwon-name" lang={lang} value={hagwonName} onChange={(value) => change(setHagwonName, value)} /></>
             ) : null}
           </div>
         ) : null}
@@ -734,7 +736,7 @@ export default function MakeChild({
       ({ links } = await helpers.createChildAccount({
         username: name,
         password,
-        hagwonBranch: readBranch(branch),
+        hagwonBranch: readBranch(branch), hagwonDetail:detail,
         // left empty it never stops the account: their page asks again
         hagwonName: readBranch(branch) && isStudentName(hagwonName) ? hagwonName.trim() : undefined,
         ...(child.approvalId

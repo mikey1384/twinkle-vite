@@ -1,3 +1,4 @@
+import HagwonDetail from '~/containers/ParentDashboard/HagwonDetail';
 import React, { useEffect, useState } from 'react';
 import { useAppContext } from '~/contexts';
 import type { ParentLang } from './copy';
@@ -9,6 +10,7 @@ export interface Branch {
   name: string;
 }
 interface ChildBranch {
+  knownBirth?:boolean;
   branches: Branch[];
   answered: boolean;
   confirmed: string | null;
@@ -105,6 +107,7 @@ export default function ChildHagwon({
   const [now, setNow] = useState<ChildBranch | null>(null);
   const [editing, setEditing] = useState(false);
   const [picked, setPicked] = useState('');
+  const [detail,setDetail]=useState('');
   const [name, setName] = useState('');
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -158,7 +161,7 @@ export default function ChildHagwon({
               branches={now.branches}
               value={picked}
               onChange={(value) => {
-                setPicked(value);
+                setDetail('');setPicked(value);
                 setFailed(false);
               }}
             />
@@ -175,6 +178,7 @@ export default function ChildHagwon({
                   setFailed(false);
                 }}
               />
+              <HagwonDetail branches={now.branches} picked={picked} knownBirth={now.knownBirth} korean={lang==='ko'} value={detail} onChange={setDetail}/>
               <div className="pd-code-row">{renderButtons()}</div>
             </>
           ) : null}
@@ -227,7 +231,7 @@ export default function ChildHagwon({
     setBusy(true);
     setFailed(false);
     try {
-      setNow(await save({ linkId, branchKey, studentName: needsName ? name.trim() : undefined }));
+      setNow(await save({ linkId, branchKey, hagwonDetail:detail, studentName: needsName ? name.trim() : undefined }));
       setEditing(false);
     } catch {
       setFailed(true);

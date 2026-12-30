@@ -76,7 +76,7 @@ export default function Privacy() {
           font-weight: 600;
         `}
       >
-        Last Updated: December 25, 2026
+        Last Updated: December 30, 2026
       </p>
 
       <p
@@ -153,6 +153,20 @@ export default function Privacy() {
         be used to communicate with you about Service updates, educational
         materials, and activities related to the Service and Twinkle English
         Academy.
+      </p>
+      <p
+        className={css`
+          margin-bottom: 1.25rem;
+          font-size: 1.1rem;
+        `}
+      >
+        Twinkle English Academy branches can connect their own student list, a
+        Google Sheet they choose, so we can check who is a student there. We
+        use only the student’s name and birth year, or the last four digits of
+        a parent’s phone number, and we don’t keep a copy of the list. We ask
+        students or their parents for the same details and keep them only
+        until the check is done. We don’t use this Google data for anything
+        else, and we don’t share it.
       </p>
       <p
         className={css`

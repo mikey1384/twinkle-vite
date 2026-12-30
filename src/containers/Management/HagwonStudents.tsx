@@ -9,6 +9,8 @@ import { mobileMaxWidth } from '~/constants/css';
 import { useAppContext } from '~/contexts';
 import { timeSince } from '~/helpers/timeStampHelpers';
 
+import BranchSheet, { MessageMikey, type Sheet } from './BranchSheet';
+import type { Config } from './branchPicker';
 interface Student {
   userId: number;
   username: string;
@@ -24,12 +26,20 @@ interface Student {
   sameAs: { username: string; by: 'device' | 'email' }[];
 }
 interface Branch {
+  sheet?: Sheet;
   branchKey: string;
   name: string;
   students: Student[];
+  checkers?: { userId: number; username: string }[];
 }
-interface Answered {
+type Place = Pick<Branch, 'branchKey' | 'name'>;
+interface Page {
+  google?: Config;
+  canMessage?: boolean;
   branches: Branch[];
+  undoable: Place[];
+}
+interface Answered extends Page {
   answered: number[];
   changed: number[];
   failed: number[];
@@ -38,10 +48,11 @@ interface Answered {
 // A hagwon branch checks its own waiting students, many at once (Mikey,
 // 2026-12-28). The server decides whose branch it is; Mikey gets every branch.
 export default function HagwonStudents() {
-  const loadHagwonStudents = useAppContext(
-    (v) => v.requestHelpers.loadHagwonStudents
+  const loadHagwonStudents = useAppContext((v) => v.requestHelpers.loadHagwonStudents);
+  const [page, setPage] = useState<Page | null>(null);
+  const [open, setOpen] = useState(() =>
+    new URLSearchParams(window.location.search).get('notme')
   );
-  const [branches, setBranches] = useState<Branch[] | null>(null);
   const [failed, setFailed] = useState(false);
   const [tries, setTries] = useState(0);
   // kept here: a branch with nobody left has no panel to say it in
@@ -51,8 +62,8 @@ export default function HagwonStudents() {
     let canceled = false;
     setFailed(false);
     loadHagwonStudents()
-      .then((data: { branches: Branch[] }) => {
-        if (!canceled) setBranches(data.branches);
+      .then((data: Page) => {
+        if (!canceled) setPage(data);
       })
       .catch(() => {
         if (!canceled) setFailed(true);
@@ -73,49 +84,241 @@ export default function HagwonStudents() {
       </div>
     );
   }
-  if (!branches) return <Loading />;
-  if (!branches.length) {
+  if (!page) return <Loading />;
+  const { branches, undoable } = page;
+  if (!branches.length && !undoable.length) {
     return (
-      <InvalidPage
-        title="For branch staff only"
-        text="This page is for the person who checks students at a Twinkle hagwon branch"
-      />
+      <>
+        <InvalidPage
+          title="For branch staff only"
+          text="This page is for the person who checks students at a Twinkle hagwon branch"
+        />
+        {page.canMessage && <MessageMikey />}
+      </>
     );
   }
-  // with many branches, the ones with nobody waiting are one line at the end
-  const waiting = branches.filter(({ students }) => students.length);
-  const clear = branches.filter(({ students }) => !students.length);
+  const empty = branches.filter((b) => !b.students.length && !b.checkers && !b.sheet);
+  const ordered = [...branches.filter((b) => !empty.includes(b)), ...undoable].sort(
+    (a, b) => a.name.localeCompare(b.name)
+  );
   return (
     <ErrorBoundary componentPath="Management/HagwonStudents">
-      <p className={messageClass} role="status">
-        {done ||
-          'Confirm the students you know. If Mikey let someone in who isn’t yours, press “Actually, no”.'}
-      </p>
-      {waiting.map((branch) => (
-        <BranchPanel
-          key={branch.branchKey}
-          branch={branch}
-          onAnswered={(next, text) => {
-            setDone(`${branch.name}: ${text}`);
-            setBranches(next);
-          }}
-        />
-      ))}
-      {clear.length ? (
-        <p className={messageClass}>
-          Nobody is waiting at {clear.map(({ name }) => name).join(', ')}.
+      {branches.length > 0 && (
+        <p className={messageClass} role="status">
+          {done ||
+            'Confirm the students you know. If Mikey let someone in who isn’t yours, press “Actually, no”.'}
         </p>
-      ) : null}
+      )}
+      {ordered.map((branch) =>
+        !isCurrentBranch(branch) ? (
+          <CheckerPanel key={branch.branchKey} branch={branch} onChange={refresh} />
+        ) : (
+          <React.Fragment key={branch.branchKey}>
+            {renderSetup(branch)}
+            {branch.students.length ? (
+              <BranchPanel
+                branch={branch}
+                onAnswered={(next, text) => {
+                  setDone(`${branch.name}: ${text}`);
+                  setPage(next);
+                }}
+              />
+            ) : (
+              <p className={messageClass}>Nobody is waiting at {branch.name}.</p>
+            )}
+          </React.Fragment>
+        )
+      )}
+      {!!empty.length && (
+        <p className={messageClass}>
+          Nobody is waiting at {empty.map((b) => b.name).join(', ')}.
+        </p>
+      )}
+      {page.canMessage && <MessageMikey />}
     </ErrorBoundary>
   );
+
+  function renderSetup(branch: Branch) {
+    const checker = branch.checkers && (
+      <CheckerPanel
+        branch={branch}
+        checkers={branch.checkers}
+        open={open === branch.branchKey}
+        toggle={setOpen}
+        onChange={refresh}
+      />
+    );
+    if (!branch.sheet || !page?.google) return checker;
+    return (
+      <BranchSheet
+        name={branch.name}
+        branchKey={branch.branchKey}
+        sheet={branch.sheet}
+        config={page.google}
+        n={branch.students.length}
+        refresh={refresh}
+      >
+        {checker}
+      </BranchSheet>
+    );
+  }
+
+  function refresh(next: Page) {
+    setOpen(null);
+    setDone('');
+    setPage(next);
+  }
 }
+
+function isCurrentBranch(branch: Place): branch is Branch {
+  return 'students' in branch;
+}
+
+function CheckerPanel({
+  branch,
+  checkers,
+  open,
+  toggle,
+  onChange
+}: {
+  branch: Place;
+  checkers?: Branch['checkers'];
+  open?: boolean;
+  toggle?: (key: string | null) => void;
+  onChange: (page: Page) => void;
+}) {
+  const leave = useAppContext((v) => v.requestHelpers.leaveHagwonBranch);
+  const undo = useAppContext((v) => v.requestHelpers.undoLeaveHagwonBranch);
+  const [choice, setChoice] = useState<number | 'other' | 'unknown'>();
+  const [name, setName] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const panel = useRef<HTMLDivElement>(null);
+  const { branchKey } = branch;
+  useEffect(() => {
+    if (open || !checkers) panel.current?.scrollIntoView({ block: 'nearest' });
+  }, [open, checkers]);
+  return (
+    <div ref={panel} className={`${messageClass} ${checkerClass}`}>
+      {!checkers ? (
+        <div role="status">
+          Done. You won't be asked about {branch.name} students anymore.{' '}
+          <Button variant="soft" disabled={busy} onClick={save}>
+            Undo
+          </Button>
+        </div>
+      ) : !open ? (
+        <Button variant="ghost" onClick={() => toggle?.(branchKey)}>
+          I don't do this
+        </Button>
+      ) : (
+        <>
+          <p>Checking {branch.name} students isn't my job</p>
+          <p>Who does it?</p>
+          <div className={barClass}>
+            {checkers.map((c) => option(c.userId, c.username))}
+            {option('other', 'Someone else…')}
+            {option('unknown', "I don't know")}
+          </div>
+          {choice === 'other' && (
+            <input
+              aria-label="Name"
+              placeholder="Name"
+              maxLength={60}
+              value={name}
+              disabled={busy}
+              onChange={(e) => setName(e.target.value)}
+            />
+          )}
+          <div className={barClass}>
+            <Button
+              variant="solid"
+              disabled={busy || !choice || (choice === 'other' && !name.trim())}
+              onClick={save}
+            >
+              Done
+            </Button>
+            <Button
+              variant="ghost"
+              disabled={busy}
+              onClick={() => {
+                setName('');
+                setChoice(undefined);
+                setError('');
+                toggle?.(null);
+              }}
+            >
+              Cancel
+            </Button>
+          </div>
+        </>
+      )}
+      {error && <p role="alert">{error}</p>}
+    </div>
+  );
+
+  function option(id: NonNullable<typeof choice>, label: string) {
+    return (
+      <Button
+        key={id}
+        aria-pressed={choice === id}
+        variant={choice === id ? 'solid' : 'soft'}
+        disabled={busy}
+        onClick={() => setChoice(id)}
+      >
+        {label}
+      </Button>
+    );
+  }
+
+  async function save() {
+    setBusy(true);
+    setError('');
+    try {
+      const who =
+        typeof choice === 'number'
+          ? { userId: choice }
+          : choice === 'other'
+            ? { name: name.trim() }
+            : null;
+      onChange(await (checkers ? leave({ branchKey, who }) : undo(branchKey)));
+    } catch (err: any) {
+      setError(err.response?.data?.error || 'Could not save. Please try again.');
+    } finally {
+      setBusy(false);
+    }
+  }
+}
+
+const checkerClass = css`
+  overflow-wrap: anywhere;
+  button,
+  input {
+    min-height: 44px;
+    max-width: 100%;
+    white-space: normal;
+  }
+  input {
+    width: 100%;
+    color: inherit;
+    background: transparent;
+    border: 1px solid var(--ui-border);
+    border-radius: 0.8rem;
+    padding: 0 1rem;
+    font: inherit;
+  }
+  > div {
+    justify-content: flex-start;
+    margin: 0.8rem 0;
+  }
+`;
 
 function BranchPanel({
   branch,
   onAnswered
 }: {
   branch: Branch;
-  onAnswered: (branches: Branch[], text: string) => void;
+  onAnswered: (page: Page, text: string) => void;
 }) {
   const answerHagwonStudents = useAppContext(
     (v) => v.requestHelpers.answerHagwonStudents
@@ -127,25 +330,19 @@ function BranchPanel({
   const asking = useRef(false);
   const [failed, setFailed] = useState(false);
   const { students } = branch;
-  const chosen = picked.filter((id) =>
-    students.some(({ userId }) => userId === id)
-  );
+  const chosen = picked.filter((id) => students.some(({ userId }) => userId === id));
   const all = chosen.length === students.length;
 
   return (
     <SectionPanel title={branch.name} loaded isEmpty={false}>
       <div className={barClass}>
         <span className="count" role={failed ? 'alert' : undefined}>
-          {failed
-            ? 'That didn’t save. Please try again.'
-            : `${students.length} to check`}
+          {failed ? 'That didn’t save. Please try again.' : `${students.length} to check`}
         </span>
         <Button
           variant="ghost"
           disabled={Boolean(busy)}
-          onClick={() =>
-            setPicked(all ? [] : students.map(({ userId }) => userId))
-          }
+          onClick={() => setPicked(all ? [] : students.map(({ userId }) => userId))}
         >
           {all ? 'Clear' : 'Select all'}
         </Button>
@@ -183,6 +380,12 @@ function BranchPanel({
                   <small className="in">Mikey said yes for now</small>
                 ) : null}
                 <small>{describe(student)}</small>
+                {branch.sheet?.different.includes(student.userId) && (
+                  <small>
+                    On your list with another{' '}
+                    {branch.sheet.detailKind === 'phone' ? 'phone number' : 'birth year'}
+                  </small>
+                )}
                 {student.studentName || student.enrolledAt ? null : (
                   <small className="ask">
                     No Korean name yet. We ask the family for it on their page.
@@ -243,16 +446,14 @@ function BranchPanel({
             ? `${count} confirmed.`
             : 'Marked as not your student. They no longer count as a hagwon student.'
           : '',
-        data.changed.length
-          ? `${data.changed.length} already answered or changed.`
-          : '',
-        data.failed.length
-          ? `${data.failed.length} didn’t save. Please try again.`
-          : ''
+        data.changed.length ? `${data.changed.length} already answered or changed.` : '',
+        data.failed.length ? `${data.failed.length} didn’t save. Please try again.` : ''
       ];
       // the others they ticked stay ticked, and so do those to try again
-      setPicked((ids) => ids.filter((id) => !userIds.includes(id) || data.failed.includes(id)));
-      onAnswered(data.branches, parts.filter(Boolean).join(' '));
+      setPicked((ids) =>
+        ids.filter((id) => !userIds.includes(id) || data.failed.includes(id))
+      );
+      onAnswered(data, parts.filter(Boolean).join(' '));
     } catch {
       setFailed(true);
     } finally {
@@ -276,9 +477,7 @@ function describe({
   return [
     studentName ? username : null,
     // what a parent typed when they made the account; it may not be the real name
-    firstName && firstName !== studentName
-      ? `parent wrote “${firstName}”`
-      : null,
+    firstName && firstName !== studentName ? `parent wrote “${firstName}”` : null,
     birthYear ? `born ${birthYear}` : null,
     parents.length ? `parent: ${parents.join(', ')}` : 'no parent connected',
     ...sameAs.map((other) => `same ${other.by} as ${other.username}`),
@@ -297,6 +496,9 @@ const messageClass = css`
   }
 `;
 const barClass = css`
+  button {
+    min-height: 44px;
+  }
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -309,6 +511,9 @@ const barClass = css`
   }
 `;
 const listClass = css`
+  button {
+    min-height: 44px;
+  }
   list-style: none;
   margin: 1rem 0 0;
   padding: 0;

@@ -1,3 +1,4 @@
+import HagwonDetail from '~/containers/ParentDashboard/HagwonDetail';
 import React, { useEffect, useState } from 'react';
 import { css } from '@emotion/css';
 import Button from '~/components/Button';
@@ -5,6 +6,7 @@ import { mobileMaxWidth } from '~/constants/css';
 import { useAppContext } from '~/contexts';
 
 interface OwnBranch {
+  knownBirth?:boolean;
   branches: { branchKey: string; name: string }[];
   answered: boolean;
   confirmed: string | null;
@@ -27,6 +29,7 @@ export default function HagwonBranch() {
   );
   const [own, setOwn] = useState<OwnBranch | null>(null);
   const [picked, setPicked] = useState('');
+  const [detail,setDetail]=useState('');
   const [name, setName] = useState('');
   const [editing, setEditing] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -87,7 +90,7 @@ export default function HagwonBranch() {
             autoFocus
             id="hagwon-branch"
             value={picked}
-            onChange={(event) => setPicked(event.target.value)}
+            onChange={(event) => {setDetail('');setPicked(event.target.value);}}
           >
             <option value="" disabled>
               Pick one
@@ -110,6 +113,7 @@ export default function HagwonBranch() {
                 placeholder="예: 김민지"
                 onChange={(event) => setName(event.target.value)}
               />
+              <HagwonDetail branches={own.branches} picked={picked} knownBirth={own.knownBirth} value={detail} onChange={setDetail}/>
               <p className="private">
                 The name on your hagwon’s list. It’s deleted once they confirm.
               </p>
@@ -160,7 +164,7 @@ export default function HagwonBranch() {
       setOwn(
         await saveHagwonBranch(
           picked === NONE ? null : picked,
-          needsName ? name.trim() : undefined
+          needsName ? name.trim() : undefined, detail
         )
       );
       setEditing(false);

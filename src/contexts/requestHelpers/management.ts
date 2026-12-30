@@ -1493,6 +1493,29 @@ export default function managementRequestHelpers({
       );
       return data;
     },
+    async manageHagwonSheet(answer: Record<string, unknown>) {
+      const { data } = await request.post(`${URL}/management/hagwon-students/sheet`, answer, auth());
+      return data;
+    },
+    async messageHagwonStaff(text: string) {
+      const { data } = await request.post(`${URL}/management/hagwon-students/message`, { text }, auth());
+      return data;
+    },
+    async leaveHagwonBranch(answer: {
+      branchKey: string;
+      who: { userId: number } | { name: string } | null;
+    }) {
+      const { data } = await request.post(`${URL}/management/hagwon-students/not-me`, answer, auth());
+      return data;
+    },
+    async undoLeaveHagwonBranch(branchKey: string) {
+      const { data } = await request.post(`${URL}/management/hagwon-students/not-me/undo`, { branchKey }, auth());
+      return data;
+    },
+    async answerBranchChecker(answer: { itemId: number; yes: boolean; username?: string }) {
+      const { data } = await request.post(`${URL}/management/approval/branchChecker`, answer, auth());
+      return data;
+    },
     async answerHagwonStudents(answer: {
       branchKey: string;
       userIds: number[];

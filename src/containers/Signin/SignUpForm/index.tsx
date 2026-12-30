@@ -170,6 +170,7 @@ export default function SignUpForm({
   const [reasonAnswered, setReasonAnswered] = useState(false);
   // under 18: the hagwon branch they say they go to (null: none)
   const [hagwonBranch, setHagwonBranch] = useState<string | null>();
+  const [hagwonDetail,setDetail]=useState<string>();
   const [hagwonName, setHagwonName] = useState<string>();
   const [hagwonAnswered, setHagwonAnswered] = useState(false);
   const [hagwonPick, setHagwonPick] = useState('');
@@ -379,6 +380,7 @@ export default function SignUpForm({
                   : undefined
               }
               hagwonBranch={isTeacher ? undefined : hagwonBranch}
+              hagwonDetail={hagwonDetail}
               hagwonName={isTeacher ? undefined : hagwonName}
               userType={userType}
             />
@@ -392,7 +394,8 @@ export default function SignUpForm({
               typedName={hagwonName}
               onBranch={setHagwonPick}
               onYes={() => setHagwonYes(true)}
-              onAnswer={(branch, name) => {
+              onAnswer={(branch, name,detail) => {
+                setDetail(detail);
                 setHagwonBranch(branch);
                 setHagwonName(name);
                 setHagwonAnswered(true);
@@ -556,7 +559,7 @@ export default function SignUpForm({
     setHagwonYes(false);
     setHagwonPick('');
     setHagwonBranch(undefined);
-    setHagwonName(undefined);
+    setHagwonName(undefined);setDetail(undefined);
   }
 
   function handleLeaveQuestion() {

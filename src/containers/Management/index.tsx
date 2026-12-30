@@ -62,8 +62,8 @@ export default function Management() {
     if (!canViewModActivities) return;
     let canceled = false;
     loadHagwonStudents()
-      .then((data: { branches?: unknown[] }) => {
-        if (!canceled) setChecksHagwon(!!data?.branches?.length);
+      .then((data: { branches?: unknown[]; undoable?: unknown[] }) => {
+        if (!canceled) setChecksHagwon(!!data?.branches?.length || !!data?.undoable?.length);
       })
       // the page itself says what went wrong
       .catch(() => {});
