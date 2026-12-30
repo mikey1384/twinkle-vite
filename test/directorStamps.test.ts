@@ -108,7 +108,9 @@ function mountForge(first: any) {
     './materialGuidance': materialGuidance,
     './forgeRefundNotice': forgeRefundNotice,
     './useRevealOnChange': { useRevealOnChange: () => {} },
-    './DirectorStampPicker': esm(Picker)
+    './DirectorStampPicker': esm(Picker),
+    './NameSealPanel': esm(() => null),
+    './nameSeal': compile('src/components/Satchel/nameSeal.ts', {})
   }).default;
   const render = () => view.render(() => Forge({ forgeState: at.state, onForged: async () => {}, onOpenExam: () => {} }));
   const picker = () => nodes(render(), (n: any) => n.type === Picker)[0]?.props;
