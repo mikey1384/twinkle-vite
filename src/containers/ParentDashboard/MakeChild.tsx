@@ -625,7 +625,7 @@ export default function MakeChild({
     ) : null;
   }
 
-  function renderCancel(label = t.makeCancel) {
+  function renderCancel(label: string = t.makeCancel) {
     return (
       <button
         type="button"
