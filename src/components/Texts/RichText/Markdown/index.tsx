@@ -19,7 +19,7 @@ import {
 } from '~/helpers/aiCardEmbedHelpers';
 import rehypeGroupAICards from './helpers/rehypeGroupAICards';
 import rehypeLandLinks from './helpers/rehypeLandLinks';
-import rehypeTwinkleEmoji, { STANDARD_EMOJI_ATTR, TWINKLE_EMOJI_ATTR } from './helpers/rehypeTwinkleEmoji';
+import rehypeTwinkleEmoji, { MOVING_EMOJI_ATTR, STANDARD_EMOJI_ATTR, TWINKLE_EMOJI_ATTR } from './helpers/rehypeTwinkleEmoji';
 import { supportsTwinkleEmoji } from '~/helpers/twinkleEmoji';
 import StandardEmojiImage from '~/components/Emoji/StandardEmojiImage';
 import TwinkleEmojiImage from '~/components/Emoji/TwinkleEmojiImage';
@@ -645,11 +645,13 @@ function Markdown({
     if (attribs[STANDARD_EMOJI_ATTR]) {
       return <StandardEmojiImage key={key} emoji={attribs[STANDARD_EMOJI_ATTR]} size={big ? '3.4em' : undefined} />;
     }
+    const moving = !!attribs[MOVING_EMOJI_ATTR] && !isPreview;
     return (
       <TwinkleEmojiImage
         key={key}
         token={`:${attribs[TWINKLE_EMOJI_ATTR]}:`}
-        size={big ? '4em' : undefined}
+        size={moving ? '6em' : big ? '4em' : undefined}
+        moving={moving}
         interactive={!isPreview && !isInvisible}
         named
       />

@@ -129,3 +129,10 @@ test('every emoji in the keyboard has a picture', () => {
     assert.equal(findStandardEmoji(markEmoji(emoji))[0]?.emoji, emoji);
   }
 });
+
+test('one moving emoji moves in a message; any other stays still', () => {
+  const tree = p(text('hi :move-zero-hi: and :move-ciel-wow:'));
+  rehypeTwinkleEmoji({ earned: true })(tree);
+  assert.deepEqual(emojiIn(tree).map((node) => node.properties['data-moving-emoji']), ['true', undefined]);
+  assert.equal(emojiTokensToText(':move-zero-hi:'), '(Zero saying hi)');
+});

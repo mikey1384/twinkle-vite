@@ -245,7 +245,7 @@ function drawStandard(image: HTMLImageElement, emoji: string) {
 
 function drawEarned(image: HTMLImageElement, code: string) {
   const emoji = parseEmojiToken(code)!;
-  if (emoji.kind === 'monster' || emoji.kind === 'craft') image.style.imageRendering = 'pixelated';
+  if (emoji.kind === 'monster' || emoji.kind === 'moveMonster' || emoji.kind === 'craft') image.style.imageRendering = 'pixelated';
   if (emoji.kind === 'boss') image.style.borderRadius = '22%';
   image.onerror = () => {
     image.onerror = null;

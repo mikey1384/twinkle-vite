@@ -7,7 +7,9 @@ import { cloudFrontURL } from '~/constants/defaultValues';
 import { BOSSES } from '~/containers/Arena/bosses';
 import { useAppContext, useKeyContext } from '~/contexts';
 import { emoticons } from '~/helpers/stringHelpers';
-import { BOSS_EXPRESSIONS, emojiToken, parseEmojiToken, type TwinkleEmoji } from '~/helpers/twinkleEmoji';
+import {
+  BOSS_EXPRESSIONS, emojiToken, MOVING_ACTS, MOVING_CHARACTERS, MOVING_MONSTER, MOVING_SQUARE, parseEmojiToken, type TwinkleEmoji
+} from '~/helpers/twinkleEmoji';
 import { markEmoji } from '~/helpers/standardEmojiArt';
 import { RED_SQUARE_EMOJI } from '~/helpers/redSquareCast';
 import { describeEmoji, RED_SQUARE_APP_PATH } from './details';
@@ -16,7 +18,7 @@ import StandardEmojiImage from './StandardEmojiImage';
 import TwinkleEmojiImage from './TwinkleEmojiImage';
 
 export type EmojiPanelMode = 'all' | 'standard' | 'earned';
-type Tab = 'emoji' | 'monsters' | 'games' | 'arena' | 'cards';
+type Tab = 'emoji' | 'moving' | 'monsters' | 'games' | 'arena' | 'cards';
 interface Keyboard {
   monsters: { word: string; level: number }[];
   nextCursor: number | null;
@@ -29,6 +31,7 @@ interface Keyboard {
 
 const TABS: { key: Tab; label: string }[] = [
   { key: 'emoji', label: 'Emoji' },
+  { key: 'moving', label: 'Moving' },
   { key: 'monsters', label: 'Monsters' },
   { key: 'games', label: 'Games' },
   { key: 'arena', label: 'Arena' },
@@ -42,6 +45,7 @@ const RED_SQUARE_GROUPS: [string, (entry: { group: string; character: string }) 
 ];
 const SEARCH_HINT: Partial<Record<Tab, string>> = {
   emoji: 'Search emoji',
+  moving: 'Search your monsters',
   monsters: 'Search words you have beaten',
   games: 'Search Red Square characters'
 };
@@ -60,7 +64,7 @@ export default function EmojiPanel({ mode = 'all', onPick }: { mode?: EmojiPanel
   const userId = useKeyContext((v) => v.myState.userId);
   const loadEmojiKeyboard = useAppContext((v) => v.requestHelpers.loadEmojiKeyboard);
   const loadEmojiMonsters = useAppContext((v) => v.requestHelpers.loadEmojiMonsters);
-  const tabs = mode === 'standard' || !userId ? TABS.slice(0, 1) : mode === 'earned' ? TABS.slice(1) : TABS;
+  const tabs = mode === 'standard' || !userId ? TABS.slice(0, 1) : mode === 'earned' ? TABS.slice(2) : TABS; // Reactions stay still.
   const [tab, setTab] = useState<Tab>(tabs[0].key);
   const [recent, setRecent] = useState(() => readRecent(userId));
   const [search, setSearch] = useState('');
@@ -70,6 +74,7 @@ export default function EmojiPanel({ mode = 'all', onPick }: { mode?: EmojiPanel
   const [loadingMore, setLoadingMore] = useState(false);
   const [notice, setNotice] = useState('');
   const [crafting, setCrafting] = useState(false);
+  const [mover, setMover] = useState<{ word: string; level: number } | null>(null);
   const searchRef = useRef('');
   searchRef.current = search.trim().toLowerCase();
   const needsServer = mode !== 'standard' && !!userId;
@@ -81,7 +86,7 @@ export default function EmojiPanel({ mode = 'all', onPick }: { mode?: EmojiPanel
 
   useEffect(() => {
     setNotice('');
-    if (tab !== 'monsters' || !searchRef.current) return setFound(null);
+    if ((tab !== 'monsters' && tab !== 'moving') || !searchRef.current) return setFound(null);
     const term = searchRef.current;
     const timer = window.setTimeout(async () => {
       try {
@@ -103,9 +108,10 @@ export default function EmojiPanel({ mode = 'all', onPick }: { mode?: EmojiPanel
     const emoji = parseEmojiToken(text);
     if (!emoji) return true;
     if (mode === 'standard' || !keyboard) return false;
-    if (emoji.kind === 'redsquare') return keyboard.beatRedSquare;
+    if (emoji.kind === 'move') return true;
+    if (emoji.kind === 'redsquare' || emoji.kind === 'moveSquare') return keyboard.beatRedSquare;
     if (emoji.kind === 'boss') return !!mastered.get(emoji.examKey)?.completed;
-    if (emoji.kind === 'monster') return true;
+    if (emoji.kind === 'monster' || emoji.kind === 'moveMonster') return true;
     return keyboard.crafted.some(({ token }) => token === text);
   };
   const shownRecent = recent.filter((text) => canUse(text) && (mode !== 'earned' || parseEmojiToken(text)));
@@ -167,15 +173,15 @@ export default function EmojiPanel({ mode = 'all', onPick }: { mode?: EmojiPanel
     onPick(parseEmojiToken(text) ? text : markEmoji(text));
   }
 
-  function choice(text: string, { locked, label }: { locked?: string; label?: string } = {}) {
+  function choice(text: string, { locked, label, moving }: { locked?: string; label?: string; moving?: boolean } = {}) {
     const emoji = parseEmojiToken(text);
     const name = label || (emoji ? describeEmoji(emoji).name : text);
     return (
       <button key={text} type="button" title={name}
         aria-label={locked ? `${name}, locked. ${locked}` : name}
-        className={cx(choiceClass, locked && lockedClass)}
+        className={cx(choiceClass, moving && movingChoiceClass, locked && lockedClass)}
         onClick={() => (locked ? setNotice(`${name}: ${locked}`) : pick(text))}>
-        {emoji ? <TwinkleEmojiImage token={text} size={34} lazy still={!!locked} /> : <StandardEmojiImage emoji={text} size={30} lazy />}
+        {emoji ? <TwinkleEmojiImage token={text} size={moving ? 50 : 34} lazy still={!!locked} moving={moving} /> : <StandardEmojiImage emoji={text} size={30} lazy />}
       </button>
     );
   }
@@ -204,6 +210,7 @@ export default function EmojiPanel({ mode = 'all', onPick }: { mode?: EmojiPanel
       <p className={messageClass}>Your emoji could not load. <button type="button" className={linkClass} onClick={load}>Try again</button></p>
     );
     if (!keyboard) return <Loading style={{ height: 160 }} />;
+    if (tab === 'moving') return renderMoving(keyboard);
     if (tab === 'monsters') return renderMonsters(keyboard);
     if (tab === 'games') return renderRedSquare(keyboard.beatRedSquare);
     if (tab === 'arena') {
@@ -235,6 +242,44 @@ export default function EmojiPanel({ mode = 'all', onPick }: { mode?: EmojiPanel
           ? section('Crafted from your cards', keyboard.crafted.map(({ token, word }) => choice(token, { label: `${word} emoji` })))
           : <p className={messageClass}>Turn an AI card into an emoji. You keep the card, and each card can do this once.</p>}
         <button type="button" className={primaryClass} onClick={() => setCrafting(true)}>Craft an emoji</button>
+      </>
+    );
+  }
+
+  // Searching is for monsters, so the rest steps aside.
+  function renderMoving(loaded: Keyboard) {
+    const { monsters } = found || loaded;
+    const chosen = (mover && monsters.find(({ word, level }) => word === mover.word && level === mover.level)) || monsters[0];
+    const square = section('Red Square', Object.entries(MOVING_SQUARE).map(([act, label]) =>
+      choice(emojiToken({ kind: 'moveSquare', act } as TwinkleEmoji), {
+        label, moving: true, locked: loaded.beatRedSquare ? undefined : 'beat Circle at the top of the Round Tower.'
+      })), movingGridClass);
+    return (
+      <>
+        {!searchRef.current && Object.keys(MOVING_CHARACTERS).map((who) => section(
+          MOVING_CHARACTERS[who as keyof typeof MOVING_CHARACTERS],
+          Object.keys(MOVING_ACTS).map((act) => choice(emojiToken({ kind: 'move', who, act } as TwinkleEmoji), { moving: true })),
+          movingGridClass
+        ))}
+        {!searchRef.current && loaded.beatRedSquare && square}
+        {chosen ? (
+          <>
+            {section(`Your monsters: ${chosen.word}`, Object.keys(MOVING_MONSTER).map((act) =>
+              choice(emojiToken({ kind: 'moveMonster', act, ...chosen } as TwinkleEmoji), { moving: true })), movingGridClass)}
+            {monsters.length > 1 && section('Pick another monster', monsters.map(({ word, level }) => (
+              <button key={`${word}:${level}`} type="button" title={word} aria-label={`${word} monster`}
+                aria-pressed={word === chosen.word && level === chosen.level}
+                className={choiceClass} onClick={() => setMover({ word, level })}>
+                <TwinkleEmojiImage token={emojiToken({ kind: 'monster', pose: 'idle', word, level })} size={34} lazy />
+              </button>
+            )))}
+          </>
+        ) : (
+          <p className={messageClass}>
+            {found ? `You haven’t beaten a word starting with “${search.trim()}” yet.` : 'Beat a word in Word Battle and its monster moves here too.'}
+          </p>
+        )}
+        {!searchRef.current && !loaded.beatRedSquare && square}
       </>
     );
   }
@@ -294,8 +339,8 @@ export default function EmojiPanel({ mode = 'all', onPick }: { mode?: EmojiPanel
     );
   }
 
-  function section(title: string, children: React.ReactNode) {
-    return <section key={title}><h4 className={headingClass}>{title}</h4><div className={gridClass}>{children}</div></section>;
+  function section(title: string, children: React.ReactNode, grid = gridClass) {
+    return <section key={title}><h4 className={headingClass}>{title}</h4><div className={grid}>{children}</div></section>;
   }
 }
 
@@ -418,6 +463,8 @@ const tabsClass = css`
     color: #526176;
     font: inherit;
     font-size: calc(13 * var(--px));
+    /* Six tabs still fit the narrowest phone. */
+    @media (max-width: 359px) { padding: 0 1px; font-size: calc(12 * var(--px)); }
     font-weight: 600;
     white-space: nowrap;
     cursor: pointer;
@@ -473,8 +520,20 @@ const choiceClass = css`
   > span { font-size: 25px; line-height: 1; }
   /* A phone keeps the hover on the last thing tapped, as if it were chosen. */
   &:active, &:focus-visible { background: #eef2f7; }
+  &[aria-pressed='true'] { background: #dbeafe; }
   @media (hover: hover) and (pointer: fine) { &:hover { background: #eef2f7; } }
   &:focus-visible { outline: 2px solid #334155; outline-offset: -2px; }
+`;
+// A character's six moves in one row.
+const movingGridClass = css`
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  margin: 0 -4px;
+`;
+const movingChoiceClass = css`
+  width: 100%;
+  height: 62px;
+  > span { font-size: inherit; line-height: inherit; }
 `;
 const lockedClass = css`img { filter: grayscale(1); opacity: 0.45; }`;
 const bossClass = css`

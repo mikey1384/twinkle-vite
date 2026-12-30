@@ -1,8 +1,9 @@
 import { BOSSES } from '~/containers/Arena/bosses';
 import { cloudFrontURL } from '~/constants/defaultValues';
 import { redSquareName } from '~/helpers/redSquareCast';
-import type { TwinkleEmoji } from '~/helpers/twinkleEmoji';
+import { emojiName, type TwinkleEmoji } from '~/helpers/twinkleEmoji';
 import { monsterFace } from './monsterFace';
+import { restPicture } from './motions';
 
 export const RED_SQUARE_APP_PATH = '/app/2';
 
@@ -18,6 +19,9 @@ export function emojiSource(emoji: TwinkleEmoji, still = false) {
     case 'redsquare': return `/img/emoji/red-square/${emoji.name}${STARMAN.test(emoji.name) && (still || lessMotion()) ? '-still' : ''}.webp`;
     case 'boss': return `/img/emoji/directors/${emoji.examKey}-${emoji.expression}.webp`;
     case 'art': return `${cloudFrontURL}/emoji/${emoji.cardId}-${emoji.key}.webp`;
+    case 'move':
+    case 'moveSquare':
+    case 'moveMonster': return restPicture(emoji);
   }
 }
 
@@ -46,5 +50,11 @@ export function describeEmoji(emoji: TwinkleEmoji): { name: string; how: string;
       name: 'Card emoji', how: 'Crafted from an AI card. It belongs to whoever owns the card.',
       to: `/ai-cards/?cardId=${emoji.cardId}`, link: 'See the card'
     };
+    case 'move': return { name: emojiName(emoji), how: 'Everyone can use it.' };
+    case 'moveSquare': return {
+      name: emojiName(emoji), how: 'Earned by beating The Adventure of a Red Square.',
+      to: RED_SQUARE_APP_PATH, link: 'Play it'
+    };
+    case 'moveMonster': return { name: emojiName(emoji), how: `Beat “${emoji.word}” in Word Battle to earn it.` };
   }
 }

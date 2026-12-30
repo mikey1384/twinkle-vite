@@ -1,10 +1,12 @@
 import type { Element, Root, Text } from 'hast';
 import { AI_CARD_GROUP_ATTR } from '~/helpers/aiCardEmbedHelpers';
 import { findStandardEmoji } from '~/helpers/standardEmojiArt';
-import { hasTwinkleEmoji, parseEmojiToken, TWINKLE_EMOJI_PATTERN } from '~/helpers/twinkleEmoji';
+import { hasTwinkleEmoji, isMovingEmoji, parseEmojiToken, TWINKLE_EMOJI_PATTERN } from '~/helpers/twinkleEmoji';
 
 export const TWINKLE_EMOJI_ATTR = 'data-twinkle-emoji';
 export const STANDARD_EMOJI_ATTR = 'data-standard-emoji';
+// The one moving emoji of a message. Any others in it stay still.
+export const MOVING_EMOJI_ATTR = 'data-moving-emoji';
 const SKIP = new Set(['code', 'pre', 'a']);
 
 // Emoji become marked spans that Markdown draws. Up to three on their own are
@@ -12,6 +14,7 @@ const SKIP = new Set(['code', 'pre', 'a']);
 export default function rehypeTwinkleEmoji({ earned = false }: { earned?: boolean } = {}) {
   return (tree: Root) => {
     let count = 0;
+    let moves = false;
     walk(tree);
     if (count && count <= 3 && !visibleText(tree).trim()) markBig(tree);
 
@@ -28,7 +31,12 @@ export default function rehypeTwinkleEmoji({ earned = false }: { earned?: boolea
         let last = 0;
         for (const { index, text, attr, value } of found) {
           if (index > last) parts.push({ type: 'text', value: child.value.slice(last, index) });
-          parts.push({ type: 'element', tagName: 'span', properties: { [attr]: value }, children: [] });
+          const properties: Record<string, string> = { [attr]: value };
+          if (!moves && attr === TWINKLE_EMOJI_ATTR && isMovingEmoji(parseEmojiToken(text))) {
+            moves = true;
+            properties[MOVING_EMOJI_ATTR] = 'true';
+          }
+          parts.push({ type: 'element', tagName: 'span', properties, children: [] });
           last = index + text.length;
           count += 1;
         }

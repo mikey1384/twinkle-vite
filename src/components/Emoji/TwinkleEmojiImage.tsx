@@ -1,9 +1,10 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { css } from '@emotion/css';
-import { emojiName, parseEmojiToken } from '~/helpers/twinkleEmoji';
+import { emojiName, isMovingEmoji, parseEmojiToken } from '~/helpers/twinkleEmoji';
 import { describeEmoji, emojiSource } from './details';
 import EmojiPopover from './EmojiPopover';
+import MovingEmojiImage from './MovingEmojiImage';
 
 // One earned or crafted emoji. In a post it can be tapped to see what it is
 // and how to get it; in a control (picker, reaction) the control speaks for it.
@@ -13,6 +14,7 @@ export default function TwinkleEmojiImage({
   interactive,
   lazy,
   still,
+  moving,
   named
 }: {
   token: string;
@@ -20,6 +22,7 @@ export default function TwinkleEmojiImage({
   interactive?: boolean;
   lazy?: boolean;
   still?: boolean;
+  moving?: boolean; // Plays, for a moving emoji. Without it, one still picture.
   named?: boolean; // Says its name where no control around it does.
 }) {
   const emoji = useMemo(() => parseEmojiToken(token), [token]);
@@ -29,6 +32,7 @@ export default function TwinkleEmojiImage({
   useEffect(() => setFailed(false), [token]);
   if (!emoji) return <>{token}</>;
   if (failed) return <span>({emojiName(emoji)})</span>;
+  if (moving && !still && isMovingEmoji(emoji)) return <MovingEmojiImage emoji={emoji} size={size} interactive={interactive} onError={() => setFailed(true)} />;
   const details = interactive ? describeEmoji(emoji) : null;
   const image = (
     <img
@@ -43,7 +47,7 @@ export default function TwinkleEmojiImage({
         width: size,
         height: size,
         borderRadius: emoji.kind === 'boss' ? '22%' : undefined,
-        imageRendering: emoji.kind === 'monster' || emoji.kind === 'craft' ? 'pixelated' : undefined
+        imageRendering: emoji.kind === 'monster' || emoji.kind === 'moveMonster' || emoji.kind === 'craft' ? 'pixelated' : undefined
       }}
       onError={() => setFailed(true)}
     />
