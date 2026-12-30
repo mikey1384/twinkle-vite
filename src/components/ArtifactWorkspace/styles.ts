@@ -23,6 +23,33 @@ export const ARTIFACT_WORKSPACE_TOKENS = {
   mobileShade: 'rgba(16, 28, 53, 0.38)'
 };
 
+// Line one: History, reload, the title and the window buttons. Line two: the
+// tabs, then the actions (which take a third line only if they can't fit).
+const twoLineBarStyles = `
+  .bar-title-group {
+    /* leaves room for the four buttons beside it, and for nothing else */
+    flex-basis: calc(100% - 270px);
+  }
+  .aw-tabs {
+    order: 1;
+    flex: 0 1 auto;
+    width: auto;
+  }
+  .aw-tab-btn {
+    flex: none;
+  }
+  .aw-header-actions {
+    order: 2;
+    margin-left: auto;
+    button {
+      min-height: 36px;
+    }
+  }
+  .aw-tab-btn svg {
+    display: none;
+  }
+`;
+
 const sharedChromeStyles = `
   &,
   & * {
@@ -117,32 +144,36 @@ const sharedChromeStyles = `
       min-height: 44px;
       flex-shrink: 0;
     }
-    .bar-title-group {
-      flex-basis: 14rem;
+    @container (max-width: 800px) {
+      ${twoLineBarStyles}
     }
-    @container (max-width: 680px) {
-      .aw-tabs {
-        order: 10;
-      }
-    }
-    @container (min-width: 361px) and (max-width: 420px) {
-      .aw-history-btn {
-        padding: 0 5px;
-        gap: 4px;
-      }
+  }
+  /* Movies has fewer buttons, so its title takes more of line one. */
+  .bar:has(.aw-history-btn):not(:has(.aw-header-actions)) {
+    @container (max-width: 800px) {
       .bar-title-group {
-        flex-basis: 11rem;
+        flex-basis: calc(100% - 200px);
       }
     }
-    @container (max-width: 360px) {
+  }
+  /* More than one action leaves less room for the title. */
+  .bar:has(.aw-history-btn):has(.aw-header-actions :is(button ~ button, span button)) {
+    @container (max-width: 960px) {
+      .aw-tab-btn svg {
+        display: none;
+      }
+    }
+    @container (max-width: 880px) {
+      ${twoLineBarStyles}
+    }
+    /* phones: the title matters more than its badge */
+    @container (max-width: 420px) {
+      .bar-title-group:has(~ .aw-close-btn) .bar-badge {
+        display: none;
+      }
       .aw-tab-btn {
-        padding: 0 4px;
-        gap: 3px;
+        padding: 0 7px;
       }
-    }
-    .aw-header-actions {
-      max-width: 100%;
-      flex-wrap: wrap;
     }
   }
 

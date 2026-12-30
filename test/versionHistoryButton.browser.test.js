@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import test from 'node:test';
@@ -13,11 +13,16 @@ import React from 'react';
 import { createRoot } from 'react-dom/client';
 import { library } from '@fortawesome/fontawesome-svg-core';
 import Shell from './src/components/ArtifactWorkspace/ArtifactWorkspaceShell';
-${['ClockRotateLeft', 'Redo', 'Expand', 'Times', 'Eye', 'Code', 'CodeBranch', 'BookOpen', 'Film', 'Images', 'Comment', 'Play'].map(name =>
+import Icon from './src/components/Icon';
+import MainProjectButton from './src/containers/Build/Editor/MainProjectButton';
+import { AppHelperToolbarButton } from './src/containers/Build/PreviewPanel/AppHelperControl';
+import { openStudioBtnClass, playBtnClass } from './src/components/Build/ProjectChannel/styles';
+${['ClockRotateLeft', 'Redo', 'Expand', 'Times', 'Eye', 'Code', 'CodeBranch', 'BookOpen', 'Film', 'Images', 'Comment', 'Play', 'House', 'Robot', 'WandMagicSparkles'].map(name =>
   `import { fa${name} } from '@fortawesome/pro-solid-svg-icons/fa${name}';
    library.add(fa${name});`
 ).join('\n')}
 const chat = window.surface === 'chat';
+const branch = window.surface === 'branch';
 const movie = window.surface === 'movie';
 window.presses = 0;
 const tabs = movie ? [['Shots','film'],['Takes','images']] :
@@ -30,7 +35,12 @@ createRoot(document.getElementById('root')).render(
     activeTabId={tabs[0][0].toLowerCase()} onTabChange={()=>{}}
     versionNav={{onHistory:()=>window.presses++}}
     onReload={movie ? undefined : ()=>{}}
-    headerActions={!movie && <><button>▶ Play</button>{chat && <button>Open Full Studio →</button>}</>}
+    headerActions={!movie && <>
+      {window.surface === 'helper' && <AppHelperToolbarButton pairing={window.pairing} />}
+      {branch && <MainProjectButton />}
+      <button type="button" className={playBtnClass}><Icon icon="play" />Play</button>
+      {chat && <button type="button" className={openStudioBtnClass}>Open Full Studio →</button>}
+    </>}
     conversationSlot={<div>Team Chat</div>} stageSlot={<div/>}/>
 );
 `;
@@ -40,23 +50,41 @@ test('History stays readable and clickable in the workspace bar', async () => {
   const bundle = await build({
     stdin: { contents: fixture, resolveDir: repo, loader: 'jsx' },
     alias: { '~': path.join(repo, 'src') },
+    plugins: [
+      {
+        // the buttons only read the theme, and the helper's popup stays closed
+        name: 'signed-out-stubs',
+        setup(b) {
+          b.onResolve({ filter: /^~\/(contexts|components\/(Modal|Button|Buttons\/SwitchButton))$/ }, (args) => ({ path: args.path, namespace: 'stub' }));
+          b.onLoad({ filter: /.*/, namespace: 'stub' }, () => ({
+            contents: `export const useKeyContext = (pick) => pick({ myState: {} });
+              export const useAppContext = () => undefined;
+              export default () => null;`
+          }));
+        }
+      }
+    ],
     bundle: true,
     write: false,
-    define: { 'process.env.NODE_ENV': '"production"' }
+    define: { 'process.env.NODE_ENV': '"production"', 'import.meta.env': '{}' },
+    loader: Object.fromEntries(
+      ['.webp', '.png', '.jpg', '.svg', '.gif', '.mp3', '.wav', '.woff2'].map((ext) => [ext, 'empty'])
+    ),
+    logLevel: 'error'
   });
+  // the site's own base sizes and font
+  const siteStyles = readFileSync(path.join(repo, 'src/styles.css'), 'utf8').replace(/^@import.*$/m, '');
   const shots = process.env.SHOTS;
   if (shots) mkdirSync(shots, { recursive: true });
   const browser = await chromium.launch();
   try {
-    for (const width of [320, 390, 820, 1280]) {
-      for (const surface of ['studio', 'chat', 'movie']) {
+    for (const width of [320, 390, 820, 1180, 1280, 1512]) {
+      for (const surface of ['studio', 'branch', 'helper', 'chat', 'movie']) {
         const page = await browser.newPage({ viewport: { width, height: 800 } });
-        await page.setContent(`<style>
-          html{font-size:10px}body{margin:0}#root{height:100vh}
-          .aw-header-actions button{padding:6px 12px;font-weight:bold}
-        </style><div id="root"></div>`);
+        await page.setContent('<style>#root{height:100vh}</style><div id="root"></div>');
+        await page.addStyleTag({ content: siteStyles });
         await page.addScriptTag({
-          content: `window.surface="${surface}";\n${bundle.outputFiles[0].text}`
+          content: `window.surface="${surface}";window.pairing={available:true,state:{phase:'idle'}};\n${bundle.outputFiles[0].text}`
         });
         const history = page.getByRole('button', { name: 'Version history' });
         await history.waitFor({ timeout: 3000 });
@@ -72,10 +100,21 @@ test('History stays readable and clickable in the workspace bar', async () => {
             const rect = el.getBoundingClientRect();
             if (rect.left < 0 || rect.right > innerWidth) issues.push(el.className);
           }
+          const heights = [...bar.querySelectorAll('.aw-header-actions button')].map((el) => el.offsetHeight);
+          if (Math.max(...heights) - Math.min(...heights) > 6) issues.push('uneven buttons');
           for (const label of bar.querySelectorAll('.aw-tab-btn span')) {
             if (label.scrollWidth > label.clientWidth) issues.push(label.textContent);
           }
-          if (bar.querySelector('strong').clientWidth < 40) issues.push('title');
+          if (bar.querySelector('strong').clientWidth < 60) issues.push('title');
+          // the window buttons stay on the title's line
+          const middle = (el) => {
+            const { top, height } = el.getBoundingClientRect();
+            return top + height / 2;
+          };
+          for (const name of ['Fullscreen', 'Close workspace']) {
+            const el = bar.querySelector('[aria-label="' + name + '"]');
+            if (el && Math.abs(middle(el) - middle(bar.querySelector('strong'))) > 6) issues.push(name);
+          }
           const button = bar.querySelector('.aw-history-btn');
           const label = button.querySelector('span');
           if (button.offsetHeight < 44 || !label.offsetWidth ||
@@ -83,8 +122,8 @@ test('History stays readable and clickable in the workspace bar', async () => {
           return issues;
         });
         assert.deepEqual(problems, [], context);
-        if (shots && surface === 'studio') {
-          await page.screenshot({ path: path.join(shots, `after-${width}.png`) });
+        if (shots) {
+          await page.screenshot({ path: path.join(shots, `${surface}-${width}.png`) });
         }
         await history.click({ timeout: 3000 });
         assert.equal(await page.evaluate(() => window.presses), 1, context);

@@ -656,7 +656,7 @@ export default function ArtifactWorkspaceShell({
           {((!isPage && isExpanded) || (isPage && Boolean(onClose))) && (
             <button
               type="button"
-              className="aw-tool-btn"
+              className="aw-tool-btn aw-close-btn"
               aria-label={closeLabel}
               title={closeLabel}
               onClick={handleClose}
