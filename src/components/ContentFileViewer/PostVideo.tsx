@@ -8,6 +8,7 @@ import { returnImageFileFromUrl } from '~/helpers';
 // A subject's or comment's uploaded video: VideoFrame plus what belongs to the
 // post (where the viewer left off, and saving a picture the post was missing).
 function PostVideo({
+  filePath,
   contentId,
   contentType,
   isSecretAttachment,
@@ -20,6 +21,7 @@ function PostVideo({
   thumbUrl,
   userIsUploader
 }: {
+  filePath: string;
   contentId: number;
   contentType: string;
   isSecretAttachment?: boolean;
@@ -36,11 +38,14 @@ function PostVideo({
   const onSetThumbUrl = useContentContext((v) => v.actions.onSetThumbUrl);
   const timeKey = `${contentType}-${contentId}${
     isSecretAttachment ? '-secretAttachment' : ''
-  }`;
+  }-${src}`;
+  const mounted = useRef(false);
   const timeRef = useRef(0);
 
   useEffect(() => {
+    mounted.current = true;
     return () => {
+      mounted.current = false;
       if (timeRef.current > 0) currentTimes[timeKey] = timeRef.current;
     };
   }, [timeKey]);
@@ -80,13 +85,14 @@ function PostVideo({
     if (!userIsUploader || !contentId) return;
     try {
       const savedUrl = await uploadThumb({
+        sourceFilePath: filePath,
         contentType,
         contentId,
         file: returnImageFileFromUrl({ imageUrl }),
         isSecretAttachment,
         path: uuidv1()
       });
-      if (!savedUrl) return;
+      if (!mounted.current || !savedUrl) return;
       onSetThumbUrl({
         contentId,
         contentType,

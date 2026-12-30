@@ -1,3 +1,4 @@
+import ChangeVideo from '~/components/ContentFileViewer/ChangeVideo';
 import React from 'react';
 import ContentFileViewer from '~/components/ContentFileViewer';
 import LoginToViewContent from '~/components/LoginToViewContent';
@@ -59,35 +60,46 @@ export default function FileViewer({
   }
   if (!userId) return <LoginToViewContent />;
   return (
-    <ContentFileViewer
-      theme={theme}
-      contentId={contentId}
-      contentType={contentType}
-      fileName={fileName}
-      filePath={filePath}
-      fileSize={fileSize}
-      thumbUrl={thumbUrl}
-      framedImage={contentType === 'subject'}
-      userIsUploader={userIsUploader}
-      attachmentLocked={attachmentLocked}
-      onMediaPause={() =>
-        onSetMediaStarted({ contentType, contentId, started: false })
-      }
-      onMediaPlay={() =>
-        onSetMediaStarted({ contentType, contentId, started: true })
-      }
-      videoHeight="100%"
-      style={{
-        display: 'flex',
-        justifyContent: 'center',
-        marginTop: byUser ? '1.7rem' : '1rem',
-        ...(fileType === 'audio'
-          ? {
-              padding: '1rem'
-            }
-          : {}),
-        marginBottom: rewardLevel ? '1.5rem' : 0
-      }}
-    />
+    <>
+      <ContentFileViewer
+        theme={theme}
+        contentId={contentId}
+        contentType={contentType}
+        fileName={fileName}
+        filePath={filePath}
+        fileSize={fileSize}
+        thumbUrl={thumbUrl}
+        framedImage={contentType === 'subject'}
+        userIsUploader={userIsUploader}
+        attachmentLocked={attachmentLocked}
+        onMediaPause={() =>
+          onSetMediaStarted({ contentType, contentId, started: false })
+        }
+        onMediaPlay={() =>
+          onSetMediaStarted({ contentType, contentId, started: true })
+        }
+        videoHeight="100%"
+        style={{
+          display: 'flex',
+          justifyContent: 'center',
+          marginTop: byUser ? '1.7rem' : '1rem',
+          ...(fileType === 'audio'
+            ? {
+                padding: '1rem'
+              }
+            : {}),
+          marginBottom: rewardLevel ? '1.5rem' : 0
+        }}
+      />
+      {fileType === 'video' && (
+        <ChangeVideo
+          key={contentType + contentId + filePath}
+          contentType={contentType}
+          contentId={contentId}
+          userIsUploader={userIsUploader}
+          attachmentLocked={attachmentLocked}
+        />
+      )}
+    </>
   );
 }

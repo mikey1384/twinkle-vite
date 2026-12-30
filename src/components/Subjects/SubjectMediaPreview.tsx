@@ -1,4 +1,5 @@
 import React from 'react';
+import { useContentContext } from '~/contexts';
 import ContentFileViewer from '~/components/ContentFileViewer';
 import Embedly from '~/components/Embedly';
 import Icon from '~/components/Icon';
@@ -66,7 +67,7 @@ export default function SubjectMediaPreview({
 
 export function AttachmentSurface({
   className,
-  source,
+  source: snapshot,
   sourceContentId,
   sourceContentType,
   userId
@@ -77,6 +78,12 @@ export function AttachmentSurface({
   sourceContentType: string;
   userId: number;
 }) {
+  // Feed and embedded cards can hold an older snapshot even while open.
+  const live = useContentContext((v) => v.state[sourceContentType + sourceContentId]);
+  const source = live?.filePath && live.fileName
+    ? { ...snapshot, filePath: live.filePath, fileName: live.fileName,
+        fileSize: live.fileSize, thumbUrl: live.thumbUrl }
+    : snapshot;
   // a higher-level recommender locks Change Image on the attachment
   const attachmentLocked = useRecommenderProtection({
     contentType: sourceContentType,

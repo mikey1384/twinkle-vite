@@ -3736,6 +3736,7 @@ export default function contentRequestHelpers({
       }
     },
     async uploadFile({
+      signal,
       context = 'feed',
       filePath,
       file,
@@ -3746,6 +3747,7 @@ export default function contentRequestHelpers({
       onUploadCompletedMeta,
       onUploadProgress
     }: {
+      signal?: AbortSignal;
       context?: string;
       filePath: string;
       file: File;
@@ -3757,6 +3759,7 @@ export default function contentRequestHelpers({
       onUploadProgress?: (progressEvent: any) => void;
     }) {
       const path = await attemptUpload({
+        signal,
         fileName: fileName ?? file.name,
         selectedFile: file,
         onUploadProgress: onUploadProgress ?? (() => {}),
@@ -3845,12 +3848,14 @@ export default function contentRequestHelpers({
       }
     },
     async uploadThumb({
+      sourceFilePath,
       contentId,
       contentType,
       file,
       isSecretAttachment,
       path
     }: {
+      sourceFilePath?: string;
       contentId?: number;
       contentType?: string;
       file: File;
@@ -3870,6 +3875,7 @@ export default function contentRequestHelpers({
           `${URL}/content/thumb`,
           {
             path: url.path,
+            sourceFilePath,
             contentId,
             contentType,
             isSecretAttachment

@@ -689,6 +689,8 @@ export default function ContentReducer(
       if (action.contentType && action.contentId && !newState[contentKey]) {
         newState[contentKey] = {
           ...defaultState,
+          contentType: action.contentType,
+          contentId: action.contentId,
           ...action.data
         };
       }

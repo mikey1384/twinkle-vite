@@ -676,6 +676,7 @@ export function textIsOverflown(element: HTMLElement) {
 }
 
 export async function attemptUpload({
+  signal,
   fileName,
   selectedFile,
   onUploadProgress,
@@ -687,6 +688,7 @@ export async function attemptUpload({
   onUploadCompletedMeta,
   auth
 }: {
+  signal?: AbortSignal;
   fileName: string;
   selectedFile: File;
   onUploadProgress: (progressEvent: any) => void;
@@ -760,6 +762,7 @@ export async function attemptUpload({
       start = end;
     }
 
+    signal?.throwIfAborted();
     await completeUpload(uploadId, key, parts, uploadToken);
     onUploadCompletedMeta?.({ uploadId, uploadToken });
     const result = key.split('.com')?.[1] || `/${key}`;
@@ -811,6 +814,7 @@ export async function attemptUpload({
       });
       return data;
     } catch (error: any) {
+      signal?.throwIfAborted();
       throwIfClientRefreshRequired(error);
       const status = Number(error?.response?.status || 0);
       if (status === 400) {
@@ -843,6 +847,7 @@ export async function attemptUpload({
         } for ${fileName}`
       });
       const response = await axios.put(url, chunk, {
+        signal,
         timeout: 30000 * attempt,
         headers: {
           'Content-Type': selectedFile.type,
@@ -881,6 +886,7 @@ export async function attemptUpload({
         PartNumber: partNumber + 1
       };
     } catch (error) {
+      signal?.throwIfAborted();
       throwIfClientRefreshRequired(error);
       if (attempt < MAX_RETRIES && shouldRetryUploadRequest(error)) {
         emitAdminTelemetry({

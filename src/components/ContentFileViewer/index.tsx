@@ -126,6 +126,7 @@ export default function ContentFileViewer({
           <ErrorBoundary componentPath="ContentFileViewer/PostVideo">
             {isThumb ? (
               <VideoThumb
+                key={src}
                 height={thumbHeight}
                 src={src}
                 theme={theme}
@@ -133,6 +134,8 @@ export default function ContentFileViewer({
               />
             ) : (
               <PostVideo
+                key={src}
+                filePath={filePath}
                 compact={compactMode}
                 contentId={contentId || 0}
                 contentType={contentType}

@@ -318,7 +318,10 @@ export default function useNotiSocket({
         if (cached?.liveObservedAt > data.requestStartedAt) return;
         const patch: Record<string, any> = contentType === 'url'
           ? { description: data.description }
-          : extractLiveCommentFields(data);
+          : contentType === 'subject'
+            ? { ...extractLiveCommentFields(data), filePath: data.filePath, fileName: data.fileName,
+                fileSize: data.fileSize, thumbUrl: data.thumbUrl ?? null }
+            : extractLiveCommentFields(data);
         // A rich edit can clear a cached draft, but only the detail hydration
         // with its request timestamp may populate one.
         if (patch.originalContent != null) delete patch.originalContent;
