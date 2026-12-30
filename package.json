@@ -39,6 +39,7 @@
     "ggwave": "0.4.0",
     "grapheme-splitter": "^1.0.4",
     "heic2any": "^0.0.4",
+    "hls.js": "1.7.5",
     "html-react-parser": "^5.2.2",
     "immer": "^10.1.1",
     "intersection-observer": "^0.12.2",

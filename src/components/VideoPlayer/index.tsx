@@ -1,3 +1,4 @@
+import useStream, { streamFolder } from './useStream';
 import { canHover, hoverQuery } from '~/styles/hover';
 import React, {
   useEffect,
@@ -185,7 +186,6 @@ const VideoPlayer = memo(
     // OWN native controls (so ads/skip/captions/fullscreen work) — we only add a
     // theater toggle around them, never a control overlay on the cross-origin
     // iframe.
-    const useCustom = !!props?.customControls && props?.fileType === 'video';
     const useYouTubeTheaterChrome =
       props?.fileType === 'youtube' && !!props?.showCinema;
     const cinemaLevel = props?.cinemaLevel ?? 0;
@@ -214,6 +214,11 @@ const VideoPlayer = memo(
     );
     const { refusedSrc, setRefusedSrc } = converted;
     const fileSrc = converted.src || props?.src;
+    // Native controls cannot start a source-less element while hls.js is deferred.
+    const useCustom =
+      props?.fileType === 'video' &&
+      (!!props?.customControls ||
+        (!!streamFolder(fileSrc) && !/Apple/.test(navigator.vendor)));
     const showsNotice =
       !!converted.progress ||
       (!!refusedSrc &&
@@ -287,6 +292,12 @@ const VideoPlayer = memo(
       // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [props?.fileType, fileSrc, showsNotice]);
 
+    const { quality, fallback, videoSrc } = useStream(
+      playerRef,
+      props?.fileType === 'video' && !showsNotice ? fileSrc : '',
+      isFullscreen
+    );
+
     useEffect(() => {
       const player = playerRef.current;
       if (!player || props?.fileType === 'youtube') return;
@@ -298,7 +309,7 @@ const VideoPlayer = memo(
         mediaPlayer.pause();
       }
       // Told to play while it was still finding out that no copy is coming.
-    }, [playerRef, props?.playing, props?.fileType, converted.hasNoCopy]);
+    }, [playerRef, props?.playing, props?.fileType, converted.hasNoCopy, fileSrc]);
 
     useEffect(() => {
       return () => {
@@ -621,11 +632,13 @@ const VideoPlayer = memo(
           ) : (
             <video
               className={mediaFillClass}
-              src={fileSrc}
+              key={fileSrc}
+              src={videoSrc}
               onError={handleNativeMediaError}
               playsInline={props?.playsInline !== false}
               preload={props?.preload}
               onLoadedMetadata={handleMetadata}
+              onResize={videoSrc ? undefined : handleMetadata}
               ref={playerRef as React.RefObject<HTMLVideoElement>}
             />
           )}
@@ -677,6 +690,7 @@ const VideoPlayer = memo(
           </div>
           {!playerError && (
             <VideoControls
+              quality={quality}
               controller={controller}
               playing={isPlaying}
               currentTime={currentTime}
@@ -695,7 +709,7 @@ const VideoPlayer = memo(
               onActivity={revealControls}
               accentColor={props?.accentColor}
               downloadUrl={props?.downloadUrl}
-              touchSized={props?.framed}
+              touchSized={props?.framed || !props?.customControls}
             />
           )}
         </div>
@@ -785,7 +799,8 @@ const VideoPlayer = memo(
       <video
         {...commonProps}
         controls
-        src={fileSrc}
+        key={fileSrc}
+        src={videoSrc}
         onError={handleNativeMediaError}
         ref={playerRef as React.RefObject<HTMLVideoElement>}
       />
@@ -962,6 +977,8 @@ const VideoPlayer = memo(
 
     function handleMetadata(event: React.SyntheticEvent<HTMLVideoElement>) {
       const { duration, videoWidth, videoHeight } = event.currentTarget;
+      // WebKit reports zero dimensions before the first native HLS frame.
+      if (fallback.current && !videoWidth) return;
       props?.onMetadata?.({
         duration,
         width: videoWidth,
@@ -994,12 +1011,14 @@ const VideoPlayer = memo(
     }
 
     function handleMediaError(error: unknown) {
+      if (error instanceof DOMException && error.name === 'AbortError') return;
       console.error('Error playing media:', error);
     }
 
     function handleNativeMediaError(
       event: React.SyntheticEvent<HTMLMediaElement>
     ) {
+      if (fallback.current) return fallback.current();
       // Only "the browser cannot use this source" swaps in the notice; a
       // network hiccup or decode error mid-playback keeps the player.
       if (

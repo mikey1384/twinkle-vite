@@ -1,3 +1,4 @@
+import type { Quality } from './useStream';
 import { canHover, hoverQuery, noHoverQuery } from '~/styles/hover';
 import React, { memo, useEffect, useRef, useState } from 'react';
 import { css, cx } from '@emotion/css';
@@ -31,7 +32,9 @@ const controlButtonClass = css`
   line-height: 1;
   cursor: pointer;
   border-radius: 0.5rem;
-  transition: background 0.15s ease, transform 0.15s ease;
+  transition:
+    background 0.15s ease,
+    transform 0.15s ease;
   &:hover {
     background: rgba(255, 255, 255, 0.15);
     transform: scale(1.05);
@@ -100,12 +103,12 @@ const touchSizedClass = css`
       }
     }
   }
-  @container (max-width: 360px) {
+  @container (max-width: 410px) {
     @media ${hoverQuery} {
       ${timeAboveBar}
     }
   }
-  @container (max-width: 310px) {
+  @container (max-width: 380px) {
     @media ${noHoverQuery} {
       ${timeAboveBar}
     }
@@ -116,7 +119,7 @@ const touchSizedClass = css`
 const speedRowClass = css`
   position: absolute;
   right: 0.6rem;
-  bottom: 3.8rem;
+  bottom: calc(100% + 4px);
   z-index: 1;
   display: flex;
   width: 36rem;
@@ -131,9 +134,7 @@ const speedRowClass = css`
     padding: 0;
     text-align: center;
   }
-  @media ${noHoverQuery} {
-    bottom: 48px;
-  }
+
 `;
 
 const speedColumnClass = css`
@@ -162,6 +163,7 @@ export function formatTime(totalSeconds: number) {
 }
 
 function VideoControls({
+  quality,
   controller,
   playing,
   currentTime,
@@ -182,6 +184,7 @@ function VideoControls({
   downloadUrl,
   touchSized = false
 }: {
+  quality?: Quality;
   controller: PlayerController;
   playing: boolean;
   currentTime: number;
@@ -212,22 +215,25 @@ function VideoControls({
   const [scrubbing, setScrubbing] = useState(false);
   const [scrubFraction, setScrubFraction] = useState(0);
   const [hoverFraction, setHoverFraction] = useState<number | null>(null);
-  const [speedOpen, setSpeedOpen] = useState(false);
+  const [menu, setMenu] = useState<'speed' | 'quality'>();
+  const speedOpen = menu === 'speed';
+  const qualityOpen = menu === 'quality' && !!quality;
+  const menuOpen = speedOpen || qualityOpen;
 
   const playedFraction =
     scrubbing && duration
       ? scrubFraction
       : duration
-      ? clamp(currentTime / duration, 0, 1)
-      : 0;
+        ? clamp(currentTime / duration, 0, 1)
+        : 0;
   const bufferedFraction = duration ? clamp(buffered / duration, 0, 1) : 0;
   const effectiveVolume = muted ? 0 : volume;
-  const shown = visible || speedOpen || scrubbing;
+  const shown = visible || menuOpen || scrubbing;
 
   // A press anywhere else closes the speeds. On the video itself that is all it
   // does: it must not pause as well.
   useEffect(() => {
-    if (!speedOpen) return;
+    if (!menuOpen) return;
     function handlePress(event: Event) {
       const target = event.target as Node;
       if (speedRef.current?.contains(target)) return;
@@ -237,7 +243,7 @@ function VideoControls({
       if (event.type === 'click' && onVideo) event.stopPropagation();
       // Its click is still to come; closing now would let it through.
       if (event.type === 'pointerdown' && onVideo) return;
-      setSpeedOpen(false);
+      setMenu(undefined);
     }
     document.addEventListener('pointerdown', handlePress, true);
     document.addEventListener('click', handlePress, true);
@@ -245,7 +251,7 @@ function VideoControls({
       document.removeEventListener('pointerdown', handlePress, true);
       document.removeEventListener('click', handlePress, true);
     };
-  }, [speedOpen]);
+  }, [menuOpen]);
 
   return (
     <div
@@ -260,7 +266,9 @@ function VideoControls({
         color: #fff;
         opacity: ${shown ? 1 : 0};
         transform: translateY(${shown ? '0' : '0.4rem'});
-        transition: opacity 0.18s ease, transform 0.18s ease;
+        transition:
+          opacity 0.18s ease,
+          transform 0.18s ease;
         pointer-events: ${shown ? 'auto' : 'none'};
         user-select: none;
         &:has(:focus-visible) {
@@ -343,7 +351,10 @@ function VideoControls({
             />
           )}
           <div
-            style={{ width: `${playedFraction * 100}%`, background: accentColor }}
+            style={{
+              width: `${playedFraction * 100}%`,
+              background: accentColor
+            }}
             className={css`
               position: absolute;
               top: 0;
@@ -422,7 +433,9 @@ function VideoControls({
             className={`video-controls__volume-slider ${css`
               width: 6rem;
               overflow: hidden;
-              transition: width 0.2s ease, opacity 0.2s ease;
+              transition:
+                width 0.2s ease,
+                opacity 0.2s ease;
             `}`}
           >
             <div
@@ -436,7 +449,9 @@ function VideoControls({
               `}
               onPointerDown={handleVolumePointerDown}
               onPointerMove={handleVolumePointerMove}
-              onPointerUp={(e) => e.currentTarget.releasePointerCapture(e.pointerId)}
+              onPointerUp={(e) =>
+                e.currentTarget.releasePointerCapture(e.pointerId)
+              }
             >
               <div
                 className={css`
@@ -496,15 +511,84 @@ function VideoControls({
               ? css`
                   display: flex;
                   min-width: 0;
+                  gap: 0.4rem;
                 `
               : css`
+                  display: flex;
                   position: relative;
                 `
           }
+          onKeyDown={(event) => {
+            if (event.key === 'Escape' && menuOpen) {
+              event.stopPropagation();
+              setMenu(undefined);
+              speedRef.current
+                ?.querySelector<HTMLButtonElement>('[aria-expanded=true]')
+                ?.focus();
+            }
+          }}
         >
+          {quality && (
+            <>
+              <button
+                type="button"
+                aria-label="Video quality"
+                aria-expanded={qualityOpen}
+                className={cx(
+                  controlButtonClass,
+                  css`
+                    width: auto;
+                    padding: 0 0.5rem;
+                    font-size: 1.1rem;
+                    font-weight: 600;
+                  `
+                )}
+                onClick={() => setMenu(qualityOpen ? undefined : 'quality')}
+              >
+                {quality.selected ? quality.selected + 'p' : 'Auto'}
+              </button>
+              {qualityOpen && (
+                <div className={touchSized ? speedRowClass : speedColumnClass}>
+                  {[0, ...quality.choices].map((height) => (
+                    <button
+                      key={height}
+                      type="button"
+                      aria-pressed={height === quality.selected}
+                      className={css`
+                        display: block;
+                        width: 100%;
+                        border: 0;
+                        background: none;
+                        color: white;
+                        font-size: 1.15rem;
+                        padding: 0.45rem 0.8rem;
+                        cursor: pointer;
+                        &:hover {
+                          background: #ffffff26;
+                        }
+                        &[aria-pressed='true'] {
+                          font-weight: 700;
+                          text-decoration: underline;
+                          text-underline-offset: 3px;
+                        }
+                      `}
+                      onClick={() => {
+                        quality.select(height);
+                        setMenu(undefined);
+                        speedRef.current?.querySelector('button')?.focus();
+                      }}
+                    >
+                      {height ? height + 'p' : 'Auto'}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </>
+          )}
           <button
             type="button"
             aria-label="Playback speed"
+            aria-expanded={speedOpen}
             className={cx(
               controlButtonClass,
               css`
@@ -514,14 +598,12 @@ function VideoControls({
                 font-weight: 600;
               `
             )}
-            onClick={() => setSpeedOpen((open) => !open)}
+            onClick={() => setMenu(speedOpen ? undefined : 'speed')}
           >
             {playbackRate}&times;
           </button>
           {speedOpen && (
-            <div
-              className={touchSized ? speedRowClass : speedColumnClass}
-            >
+            <div className={touchSized ? speedRowClass : speedColumnClass}>
               {PLAYBACK_RATES.map((rate) => (
                 <button
                   key={rate}
@@ -543,7 +625,7 @@ function VideoControls({
                   `}
                   onClick={() => {
                     controller.setPlaybackRate(rate);
-                    setSpeedOpen(false);
+                    setMenu(undefined);
                   }}
                 >
                   {rate === 1 && !touchSized ? 'Normal' : `${rate}×`}
