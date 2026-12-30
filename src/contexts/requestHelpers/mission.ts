@@ -11,18 +11,6 @@ export default function missionRequestHelpers({
   auth,
   handleError
 }: RequestHelpers) {
-  async function maker(action = '', body = {}) {
-    const url = `${URL}/mission/maker`;
-    try {
-      const { data } = action
-        ? await request.post(`${url}/${action}`, body, auth())
-        : await request.get(url, auth());
-      return data;
-    } catch (error) {
-      return handleError(error);
-    }
-  }
-
   return {
     async approveGrammarQuestion({
       questionId,
@@ -406,22 +394,52 @@ export default function missionRequestHelpers({
       }
     },
     async loadMakerMission() {
-      return maker();
+      try {
+        const { data } = await request.get(`${URL}/mission/maker`, auth());
+        return data;
+      } catch (error) {
+        return handleError(error);
+      }
     },
     async lookAtMakerApp(body: { buildId: number; wrong?: string }) {
-      return maker('look', body);
+      try {
+        const { data } = await request.post(`${URL}/mission/maker/look`, body, auth());
+        return data;
+      } catch (error) {
+        return handleError(error);
+      }
     },
     async submitMakerGoal(goal: string) {
-      return maker('goal', { goal });
+      try {
+        const { data } = await request.post(`${URL}/mission/maker/goal`, { goal }, auth());
+        return data;
+      } catch (error) {
+        return handleError(error);
+      }
     },
     async chooseMakerPush(index: number) {
-      return maker('choose', { index });
+      try {
+        const { data } = await request.post(`${URL}/mission/maker/choose`, { index }, auth());
+        return data;
+      } catch (error) {
+        return handleError(error);
+      }
     },
     async checkMakerApp(body: { note?: string }) {
-      return maker('check', body);
+      try {
+        const { data } = await request.post(`${URL}/mission/maker/check`, body, auth());
+        return data;
+      } catch (error) {
+        return handleError(error);
+      }
     },
     async claimMakerRewards() {
-      return maker('claim');
+      try {
+        const { data } = await request.post(`${URL}/mission/maker/claim`, {}, auth());
+        return data;
+      } catch (error) {
+        return handleError(error);
+      }
     },
     async loadMemberMission(missionType: string) {
       try {

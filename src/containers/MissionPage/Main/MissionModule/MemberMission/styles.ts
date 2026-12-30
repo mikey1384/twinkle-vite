@@ -217,6 +217,7 @@ export const makerBody = css`
   code { user-select: all; font-size: 1.4rem; }
   label { display: block; margin-top: 1rem; }
   > div + button { margin-top: 1rem; }
+  div + p, label + p, label + button, button + p { margin-top: 1rem; }
 `;
 
 export const stages = css`

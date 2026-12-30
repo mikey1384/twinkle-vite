@@ -113,7 +113,7 @@ export default function LumineStep({
               </Button>
             </div>
           )}
-          {!!apps?.length && <p>This won't change your app.</p>}
+          {!!apps?.length && <p style={{ marginTop: '1rem' }}>This won't change your app.</p>}
           {!launched(selected) && (
             <div className={row} style={{ marginTop: '1rem' }}>
               {apps?.length === 0 && <span>You don’t have an app yet.</span>}

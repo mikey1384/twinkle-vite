@@ -206,7 +206,7 @@ const goalAnswers = {
 function GoalAnswer({ goal }: { goal: MakerMission['goal'] }) {
   if (goal.state === 'none' || goal.state === 'judging') return null;
   return (
-    <div role="status">
+    <div role="status" style={{ marginTop: '1.2rem' }}>
       <strong>{goalAnswers[goal.state]}</strong>
       <p>{goal.say}</p>
     </div>
