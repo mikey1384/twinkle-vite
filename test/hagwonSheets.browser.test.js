@@ -12,6 +12,7 @@ import React from 'react';
 import {createRoot} from 'react-dom/client';
 import Page from './src/containers/Management/HagwonStudents';
 const sheet={connected:false,missing:[],different:[]};
+const loose=[{userId:3,username:'example3'},{userId:4,username:'example4'},{userId:5,username:'example5'}];
 const branch={branchKey:'demo',name:'Demo',students:[{username:'example',userId:9,studentName:'김하늘',claimedAt:1,parents:[],sameAs:[]}],checkers:[],sheet};
 const page={branches:[branch],undoable:[],canMessage:true,google:{email:'desk@example.invalid',address:'reader@example.invalid',apiKey:'fake',clientId:'fake',project:'123'}};
 window.calls=[];
@@ -19,9 +20,11 @@ window.requests={leaveHagwonBranch:async()=>({branches:[],undoable:[{branchKey:'
  calls.push(a);
  if(a.link&&!window.shared){window.shared=true;return {problem:'notShared'}}
  if(a.op==='preview')return {preview:{count:84,already:12,waiting:1,nameColumn:1,detailColumn:3,detailKind:'birth',headers:['','학생명','','생년'],tabs:[0],gid:0}};
- branch.sheet={connected:true,lastReadAt:Date.now()/1000,count:84,missing:a.op==='stay'?[]:[{userId:2,username:'example2'}],different:[],problem:a.op==='read'?'columns':null};
+ if(a.op==='people')return {people:loose.map((o,i)=>({...o,guess:i===0?'m1':undefined})),lines:[{mark:'m2',label:'박나래 · 2013'},{mark:'m1',label:'김하늘 · 2014'}]};
+ const gone=calls.filter(c=>c.op==='left').map(c=>c.userId).concat(calls.filter(c=>c.op==='link').flatMap(c=>c.links.map(l=>l.userId)));
+ branch.sheet={unmatched:loose.filter(o=>!gone.includes(o.userId)),connected:true,lastReadAt:Date.now()/1000,count:84,missing:a.op==='stay'?[]:[{userId:2,username:'example2'}],different:[],problem:a.op==='read'?'columns':null};
  branch.students=[];
- return {...page,admitted:1,remaining:0};
+ return {...page,admitted:window.nobody?0:1,remaining:0};
 },messageHagwonStaff:async()=>{if(!window.sent){window.sent=true;throw Error()}return {email:true}}};
 class Picker{
  setAppId(){return this} setDeveloperKey(){return this} setOAuthToken(){return this} setLocale(){return this}
@@ -136,6 +139,19 @@ test('Google popup, fallback, preview, connect, missing, problem and message', a
       await click('Looks right');
       await page.getByText(/students? just got in/).waitFor();
       await shot('done');
+      await click('Match them');
+      await page.getByLabel('example3').waitFor();
+      assert.equal(await page.getByLabel('example3').inputValue(), 'm1');
+      // a line is one student's only
+      assert.ok(await page.getByLabel('example4').locator('option[value=m1]').evaluate((o) => o.disabled));
+      await page.getByLabel('example4').selectOption('m2');
+      await shot('match');
+      await click('example5 doesn’t come anymore');
+      await page.getByLabel('example5').waitFor({ state: 'hidden' });
+      await click('Yes, match 2 students');
+      await page.getByText(/no longer on your list/).waitFor();
+      assert.deepEqual(await page.evaluate(() => window.calls.at(-1).links), [{ userId: 3, mark: 'm1' }, { userId: 4, mark: 'm2' }]);
+      assert.equal(await page.getByText('Match the students you already confirmed').count(), 0);
       await click('Read again');
       await page.getByText(/Restore them/).waitFor();
       await shot('problem');

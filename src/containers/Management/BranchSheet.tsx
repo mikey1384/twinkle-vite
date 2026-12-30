@@ -12,6 +12,12 @@ export interface Sheet {
   missing: { username: string; userId: number }[];
   different: number[];
   detailKind: string;
+  // confirmed by hand: not matched to a line of the list yet
+  unmatched?: { username: string; userId: number }[];
+}
+interface People {
+  people: { userId: number; username: string; guess?: string }[];
+  lines: { mark: string; label: string }[];
 }
 const problems: Record<string, string> = {
   public: 'This sheet is open to anyone with the link. Make it private first',
@@ -71,6 +77,10 @@ const panel = css`
     > div {
       margin: 0;
     }
+  }
+  .match {
+    padding: 0.8rem 0;
+    border-top: 1px solid var(--ui-border, #bbb);
   }
   small {
     display: block;
@@ -164,6 +174,8 @@ export default function BranchSheet({
     [edit, change] = useState(false),
     [confirm, ask] = useState(false),
     [done, say] = useState('');
+  const [people, meet] = useState<People>(),
+    [picks, pick] = useState<Record<number, string>>({});
   const [copied, copy] = useState(false),
     [closed, close] = useState(false);
   const file = useRef<{ fileId?: string; link?: string }>({});
@@ -204,9 +216,17 @@ export default function BranchSheet({
           view(undefined);
           if (!again) retry(Date.now() + 300000);
         } else retry(0);
+        if (op === 'link') meet(undefined);
         return;
       }
       retry(0);
+      if (op === 'people') {
+        r.lines.sort((a: any, b: any) => a.label.localeCompare(b.label, 'ko'));
+        meet(r);
+        pick(Object.fromEntries(r.people.filter((o: any) => o.guess).map((o: any) => [o.userId, o.guess])));
+        return;
+      }
+      if (op !== 'left') meet(undefined);
       if (r.preview) {
         view(r.preview);
         change(edit || !!r.preview.missing);
@@ -217,8 +237,14 @@ export default function BranchSheet({
       change(false);
       say(
         op === 'connect'
-          ? `Done. ${r.admitted} ${r.admitted===1?'student':'students'} just got in, and you didn't have to check them.` +
+          ? (r.admitted
+              ? `Done. ${r.admitted} ${r.admitted===1?'student':'students'} just got in, and you didn't have to check them.`
+              : 'Done. Nobody new to let in right now. From now on, Twinkle checks new students against this list.') +
               (r.remaining ? ` ${r.remaining} ${r.remaining===1?"doesn't":"don't"} match your list. Take a look when you have a minute.` : '')
+          : op === 'link'
+          ? r.skipped
+            ? 'Some students changed while you were choosing. Please check them again.'
+            : 'Done. Twinkle will ask you if any of them is no longer on your list.'
           : ''
       );
       refresh(r);
@@ -240,6 +266,8 @@ export default function BranchSheet({
       {letter(i)} {h}
     </option>
   ));
+  const loose = sheet.unmatched || [];
+  const chosen = loose.filter((o) => picks[o.userId]).map(({ userId }) => ({ userId, mark: picks[userId] }));
   const issue = problem || sheet.problem;
   return (
     <section className={panel}>
@@ -278,6 +306,50 @@ export default function BranchSheet({
               ))}
             </>
           )}
+          {!!loose.length && (
+            <>
+              <h3>Match the students you already confirmed</h3>
+              <p>
+                {loose.length === 1 ? '1 student isn’t' : `${loose.length} students aren’t`} matched to your list yet. Do it once, and
+                Twinkle asks you when one of them is no longer on it.
+              </p>
+              {people ? (
+                <>
+                  {people.people
+                    .filter((o) => loose.some((l) => l.userId === o.userId))
+                    .map((o) => (
+                      <div className="match" key={o.userId}>
+                        <label>
+                          {o.username}
+                          <select
+                            disabled={busy}
+                            value={picks[o.userId] || ''}
+                            onChange={(e) => pick({ ...picks, [o.userId]: e.target.value })}
+                          >
+                            <option value="">Not sure yet</option>
+                            {people.lines.map(({ mark, label }) => (
+                              <option key={mark} value={mark} disabled={picks[o.userId] !== mark && chosen.some((l) => l.mark === mark)}>
+                                {label}
+                              </option>
+                            ))}
+                          </select>
+                        </label>
+                        {!picks[o.userId] && button(`${o.username} doesn’t come anymore`, () => run('left', { userId: o.userId }))}
+                      </div>
+                    ))}
+                  {button(
+                    chosen.length === 1 ? 'Yes, match 1 student' : `Yes, match ${chosen.length} students`,
+                    () => run('link', { links: chosen }),
+                    true,
+                    !chosen.length
+                  )}
+                  {button('Later', () => meet(undefined))}
+                </>
+              ) : (
+                button('Match them', () => run('people'), true)
+              )}
+            </>
+          )}
         </>
       ) : p ? (
         <>
@@ -299,7 +371,10 @@ export default function BranchSheet({
             <p>
               We found {p.count} {p.count===1?'student':'students'}. Name is in column {letter(p.nameColumn)},{' '}
               {p.detailKind === 'phone' ? 'parent’s phone number' : 'birth year'} in column {letter(p.detailColumn)}. {p.already} {p.already===1?'is':'are'}{' '}
-              already on Twinkle. {p.waiting} waiting {p.waiting===1?'student matches':'students match'} and will be let in.
+              already on Twinkle.{' '}
+              {p.waiting
+                ? `${p.waiting} waiting ${p.waiting===1?'student matches':'students match'} and will be let in.`
+                : 'Nobody new to let in right now. From now on, Twinkle checks new students against this list.'}
             </p>
           )}
           {edit && (
