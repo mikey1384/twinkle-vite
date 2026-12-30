@@ -95,6 +95,7 @@ test('card invites need the live app, are announced to the app, and carry only t
 
 test('land requests forward only documented fields, with the right scope', () => {
   assert.deepEqual([...LAND_REQUEST_TYPES].sort(), [
+    'land:adventure',
     'land:app-friends',
     'land:card',
     'land:cells',
@@ -631,4 +632,17 @@ test('tainted land: anybody may look, a guest helps with their Twinkle-issued to
   assert.equal(planLandRequest('land:taint-hit', { hits }, { ...guest, signedIn: true }).publicRead, false);
   assert.equal(isMutatingPreviewRequestType('land:taint-hit'), true);
   assert.equal(isMutatingPreviewRequestType('land:taint'), false);
+});
+
+test('an adventure forwards what opens a door, and nobody asks for a door in the name of somebody else', () => {
+  const sent = { action: 'open', receiptId: 1, at: '1:2:3', code: '3142', visit: 'abcd1234', friend: true, session: 's', userId: 9 };
+  for (const signedIn of [true, false])
+    assert.deepEqual(planLandRequest('land:adventure', sent, { signedIn, publicApp: true }).body, { action: 'open', receiptId: 1, at: '1:2:3', code: '3142', visit: 'abcd1234' });
+});
+
+test('an AI block: the holder saves what it does, a guest only says that a rule began', () => {
+  const sent = { action: 'fire', receiptId: 1, at: '1:2:3', visit: 'abcd1234', rule: 2, version: 4, said: 'open sesame', program: { rules: [] }, wish: 'open the gate', on: true, friend: true };
+  const guest = planLandRequest('land:adventure', sent, { signedIn: false, publicApp: true }), holder = planLandRequest('land:adventure', sent, { signedIn: true, publicApp: true });
+  assert.deepEqual(guest.body, { action: 'fire', receiptId: 1, at: '1:2:3', visit: 'abcd1234', rule: 2, version: 4, said: 'open sesame' });
+  assert.deepEqual(holder.body, { ...guest.body, program: { rules: [] }, wish: 'open the gate', on: true });
 });

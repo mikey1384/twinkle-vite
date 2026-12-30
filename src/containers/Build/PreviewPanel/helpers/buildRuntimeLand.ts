@@ -23,6 +23,7 @@ export const LAND_REQUEST_TYPES = new Set([
   'land:visit',
   'land:visit-settings',
   'land:visit-note',
+  'land:adventure',
   'land:set-picture',
   'land:invite-entity',
   'land:end-invite',
@@ -150,6 +151,17 @@ const LAND_OPERATIONS: Record<
   },
   'land:visit-settings': { operation: 'visit-settings', scope: 'land:write', fields: ['hideName'] },
   'land:visit-note': { operation: 'visit-note', scope: 'land:write', fields: [] },
+  // Doors that open for one visitor at a time. Twinkle judges keys and codes;
+  // a door's code is in the answer for the land's holder only. Guests play too,
+  // as their land guest identity, and never change a door.
+  'land:adventure': {
+    operation: 'adventure',
+    scope: 'land:write',
+    // An elevator's floor is one more door; what comes after skip, call and free belongs to AI blocks.
+    fields: ['action', 'receiptId', 'at', 'code', 'visit', 'needs', 'key', 'opens', 'clue', 'on', 'floor', 'floors', 'name', 'skip', 'call', 'free', 'program', 'wish', 'rule', 'version', 'said', 'stop'],
+    publicGuest: true,
+    guestDrops: ['needs', 'key', 'opens', 'clue', 'on', 'floors', 'name', 'skip', 'free', 'program', 'wish']
+  },
   'land:set-picture': { operation: 'set-picture', scope: 'land:write', fields: ['receiptId', 'fileId'] },
   // A holder asking another member's card character to live on their plot.
   // The card's owner says yes with their own land:place-entity.
@@ -210,6 +222,8 @@ export function landRequestRuntimeGrant(
     throw landRequestError('Open the published app to change your Explorer Friends.', 'land_not_live');
   if (['place-entity', 'remove-entity', 'invite-entity', 'end-invite'].includes(operation) && !liveGrant)
     throw landRequestError('Open the published app to change the entities on your plot.', 'land_not_live');
+  if (operation === 'adventure' && !liveGrant)
+    throw landRequestError('Open the published app to play an adventure.', 'land_not_live');
   if (['visit', 'visit-settings', 'visit-note', 'set-picture'].includes(operation) && !liveGrant)
     throw landRequestError('Open the published app for land visits.', 'land_not_live');
   if (operation === 'taint-hit' && !liveGrant)
@@ -252,7 +266,7 @@ export function planLandRequest(
     scope: entry.scope,
     body,
     publicRead: Boolean(guest && (entry.publicRead || publicGuest || (entry.operation === 'get-construction' && body.nearby === true))),
-    guestToken: publicGuest && ['edit', 'visit', 'taint-hit'].includes(entry.operation) ? guestToken || null : null
+    guestToken: publicGuest && ['edit', 'visit', 'adventure', 'taint-hit'].includes(entry.operation) ? guestToken || null : null
   };
 }
 

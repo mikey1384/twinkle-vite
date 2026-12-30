@@ -62,6 +62,7 @@ const MUTATING_PREVIEW_REQUEST_TYPES = new Set([
   'land:place-entity',
   'land:remove-entity',
   'land:visit',
+  'land:adventure',
   'land:taint-hit',
   'land:visit-settings',
   'land:visit-note',

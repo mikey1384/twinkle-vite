@@ -9042,6 +9042,7 @@ export function useHostBridge({
           case 'land:taint-hit':
           case 'land:visitors':
           case 'land:visit':
+          case 'land:adventure':
           case 'land:visit-settings':
           case 'land:visit-note':
           case 'land:set-picture':
