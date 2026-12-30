@@ -23,6 +23,7 @@ export default function MovieShotRequestCard({
     buildId: number;
     movieTitle: string;
     shots: ShotRequest[];
+    lastStatus?: string | null;
   } | null;
   myId: number;
   sender: { id: number; username: string; profileTheme?: string | null };
@@ -38,6 +39,14 @@ export default function MovieShotRequestCard({
   if (!request) return <span>This movie isn’t available any more.</span>;
   const mine = Number(sender.id) === Number(myId);
   const shots = request.shots.filter((s) => !returned.includes(s.id));
+  // What became of the last shot, once none is waiting.
+  const ended = shots.length
+    ? null
+    : request.shots.length
+      ? 'returned'
+      : request.lastStatus;
+  // The producer's page lists only waiting shots, so it would be empty.
+  const canOpen = mine || (ended !== 'withdrawn' && ended !== 'returned');
   return (
     <BuildMessageCard
       bannerIcon="film"
@@ -47,22 +56,27 @@ export default function MovieShotRequestCard({
           ? shots.length + ' shots are waiting' + (mine ? '' : ' for you')
           : shots.length
             ? 'A shot is waiting' + (mine ? '' : ' for you')
-            : 'No shots are waiting now'
+            : endedText()
       }
       title={request.movieTitle}
       actions={
-        <GameCTAButton
-          variant="logoBlue"
-          size="md"
-          icon="film"
-          onClick={() =>
-            navigate('/build/movies' + (mine ? '/' + request.buildId : ''))
-          }
-        >
-          Open it
-        </GameCTAButton>
+        canOpen ? (
+          <GameCTAButton
+            variant="logoBlue"
+            size="md"
+            icon="film"
+            onClick={() =>
+              navigate('/build/movies' + (mine ? '/' + request.buildId : ''))
+            }
+          >
+            Open it
+          </GameCTAButton>
+        ) : null
       }
     >
+      {ended === 'withdrawn' && !mine ? (
+        <p className={noteClass}>If they send it again, you’ll see it here.</p>
+      ) : null}
       {shots.map((shot) => (
         <div key={shot.id} className={shotClass}>
           <b>{shot.title}</b>
@@ -116,6 +130,16 @@ export default function MovieShotRequestCard({
       ) : null}
     </BuildMessageCard>
   );
+
+  function endedText() {
+    if (ended === 'withdrawn')
+      return (mine ? 'You' : sender.username) + ' took this shot back';
+    if (ended === 'returned')
+      return (mine ? 'The producer' : 'You') + ' sent this shot back';
+    if (ended === 'approved')
+      return (mine ? 'The producer' : 'You') + ' approved this shot';
+    return 'No shots are waiting now';
+  }
 
   async function sendBack(id: number) {
     if (busy || !request) return;
@@ -184,6 +208,13 @@ const shotClass = css`
       cursor: default;
     }
   }
+`;
+
+const noteClass = css`
+  margin: 0;
+  color: ${Color.darkerGray()};
+  font-size: 1.5rem;
+  line-height: 1.45;
 `;
 
 const errorClass = css`
