@@ -41,10 +41,11 @@ const requestHelpers = {
   loadMarketPriceHistory: async () => ({ series: [], medianPrice: 15, saleCount: 3, effectiveWindow: '30d' }),
   loadForgeState: async () => ({ recentJobs: [], conqueredWords: s.words, satchel: satchel(), recipes: s.recipes.map(([slug, name, needs], sortOrder) => {
     const ingredientsDetailed = Object.entries(needs).map(([ing, required]) => { const owned = s.owned[ing] || 0; return { ...item(ing), required, owned, available: owned, locked: 0, missing: Math.max(0, required - owned) }; });
-    const craftable = ingredientsDetailed.every((i) => !i.missing); const card = slug.startsWith('forge_');
-    return { slug, name, category: card ? 'black_ai_card' : 'catalyst_transmute', rarity: 'uncommon', sortOrder, description: 'Made at the Forge.', outputType: card ? 'word_battle_black_card' : 'satchel_item', outputConfig: card ? { quality: 'common' } : { itemSlug: slug.slice(6), quantity: 1 }, ingredientsDetailed, craftable, blockedReason: craftable ? null : 'Gather or trade for the rest.' };
+    const name_ = slug === 'forge_name_seal' ? s.nameSeal : null;
+    const craftable = ingredientsDetailed.every((i) => !i.missing) && !name_?.blockedReason; const card = slug.startsWith('forge_');
+    return { slug, name, category: card ? 'black_ai_card' : 'catalyst_transmute', rarity: 'uncommon', sortOrder, description: 'Made at the Forge.', outputType: name_ ? 'name_black_card' : card ? 'word_battle_black_card' : 'satchel_item', ...(name_ && { nameSeal: name_ }), outputConfig: card ? { quality: 'common' } : { itemSlug: slug.slice(6), quantity: 1 }, ingredientsDetailed, craftable, blockedReason: craftable ? null : name_?.blockedReason || 'Gather or trade for the rest.' };
   }) }),
-  forgeRecipe: async ({ recipeSlug }) => { s.forged++; await wait(); const [, name, needs] = s.recipes.find((r) => r[0] === recipeSlug); for (const [k, n] of Object.entries(needs)) s.owned[k] -= n; const slug = recipeSlug.slice(6); s.owned[slug] = (s.owned[slug] || 0) + 1; return { grantedItem: { itemSlug: slug, name, quantity: 1, balanceAfter: s.owned[slug] } }; },
+  forgeRecipe: async ({ recipeSlug, memberName, stamp }) => { s.forged++; await wait(); if (recipeSlug === 'forge_name_seal') { s.sentName = memberName; s.nameSeal = { ...s.nameSeal, made: true, blockedReason: 'You already made the card for ' + memberName + '.' }; return { card: { word: memberName, style: 'name seal', quality: 'superior', level: 6, prompt: memberName + ' found a hidden door.', imagePath: '' } }; } const [, name, needs] = s.recipes.find((r) => r[0] === recipeSlug); for (const [k, n] of Object.entries(needs)) s.owned[k] -= n; const slug = recipeSlug.slice(6); s.owned[slug] = (s.owned[slug] || 0) + 1; return { grantedItem: { itemSlug: slug, name, quantity: 1, balanceAfter: s.owned[slug] } }; },
   disenchantMaterial: async ({ itemSlug, quantity }) => { await wait(); s.owned[itemSlug] -= quantity; s.owned.ink_dust = (s.owned.ink_dust || 0) + 3 * quantity; return { burnedQuantity: quantity, yieldedQuantity: 3 * quantity, yieldedItemName: 'Ink Dust' }; },
   loadListedAICards: async () => ({ cards: [] }), loadMyListedAICards: async () => ({ cards: [] }), getMyAICardOffers: async () => ({ offers: [] }), getIncomingCardOffers: async () => ({ offers: [] }),
   loadAuctionHouseCommodities: async () => { await wait(); return copy({ commodities: book(), recipes: [], feeRatePercent: 0, listingDurationHours: 48, updatedAt: 1 }); },
@@ -116,7 +117,7 @@ export async function compile() {
 const ITEMS = Object.fromEntries([
   ['ink_dust', 'Ink Dust', 'common'], ['parchment_essence', 'Parchment Essence', 'common'],
   ['bound_ink_ingot', 'Bound Ink Ingot', 'uncommon'], ['silent_letter_fossil', 'Silent-Letter Fossil', 'uncommon'],
-  ['syntax_crystal', 'Syntax Crystal', 'rare'], ['elite_prism', 'Elite Prism', 'epic'],
+  ['syntax_crystal', 'Syntax Crystal', 'rare'], ['arcane_lexicon_seal', 'Arcane Lexicon Seal', 'rare'], ['elite_prism', 'Elite Prism', 'epic'],
   ['prismatic_lexicon_heart', 'Prismatic Lexicon Heart', 'legendary']
 ].map(([slug, name, rarity]) => [slug, { name, rarity, category: 'reagent' }]));
 

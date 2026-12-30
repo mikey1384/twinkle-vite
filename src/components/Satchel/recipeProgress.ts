@@ -1,3 +1,4 @@
+import { makesBlackCard } from './nameSeal';
 import type {
   CatalogRecipe,
   CatalogRecipeIngredient,
@@ -201,13 +202,13 @@ export function computeSellShortage({
 }
 
 export function describeRecipeOutput(recipe: CatalogRecipe): string {
-  if (recipe.outputType === 'word_battle_black_card') return 'Black AI Card';
+  if (makesBlackCard(recipe.outputType)) return 'Black AI Card';
   if (recipe.category === 'battle_consumable') return 'Battle Craft';
   if (recipe.category === 'catalyst_transmute') return 'Catalyst';
   return 'Satchel item';
 }
 
 export function recipeOutputIconKey(recipe: CatalogRecipe): string {
-  if (recipe.outputType === 'word_battle_black_card') return 'black_card';
+  if (makesBlackCard(recipe.outputType)) return 'black_card';
   return recipe.outputItemSlug || 'chest';
 }

@@ -1,4 +1,5 @@
 import type { ForgeStatePayload } from './types';
+import { makesBlackCard } from './nameSeal';
 
 // A Black Card forge the server cut short is refunded the next time the Forge
 // loads. The member is told once: for the rest of that visit, then never again
@@ -13,7 +14,7 @@ export function findInterruptedForge(
   recentJobs: ForgeStatePayload['recentJobs']
 ) {
   const job = recentJobs.find(
-    (entry) => entry.outputType === 'word_battle_black_card'
+    (entry) => makesBlackCard(entry.outputType)
   );
   return job?.status === 'refunded' &&
     job.outputPayload?.reasonNote === 'forge_interrupted'

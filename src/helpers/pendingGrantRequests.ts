@@ -68,6 +68,8 @@ export interface PendingForgeRequest {
   clientRequestId: string;
   chosenWord?: string;
   stamp?: string;
+  // Name Seal: the username they agreed to forge.
+  memberName?: string;
   status: PendingGrantStatus;
 }
 
@@ -104,12 +106,14 @@ export function claimForgeRequest({
   userId,
   recipeSlug,
   chosenWord,
-  stamp
+  stamp,
+  memberName
 }: {
   userId: unknown;
   recipeSlug: string;
   chosenWord?: string;
   stamp?: string;
+  memberName?: string;
 }): PendingForgeRequest {
   const key = forgeKey(userId, recipeSlug);
   const existing = forgeRequests.get(key);
@@ -120,6 +124,7 @@ export function claimForgeRequest({
         clientRequestId: makeGrantRequestId(`forge-${recipeSlug}`),
         chosenWord,
         stamp,
+        memberName,
         status: 'sending'
       };
   forgeRequests.set(key, entry);

@@ -96,6 +96,16 @@ export interface ForgeIngredientDetail {
   missing: number;
 }
 
+// The member's username spelled with beaten monsters. An empty letter takes any.
+export interface NameSealState {
+  username: string;
+  minLevel: number;
+  letters: Array<{ letter: string; word: string | null; wordLevel: number | null }>;
+  missing: string[];
+  made: boolean;
+  blockedReason: string | null;
+}
+
 export interface ForgeRecipe {
   slug: string;
   name: string;
@@ -108,6 +118,8 @@ export interface ForgeRecipe {
   ingredientsDetailed: ForgeIngredientDetail[];
   craftable: boolean;
   blockedReason: string | null;
+  // Only on the Name Seal recipe.
+  nameSeal?: NameSealState;
   outputItemMeta?: {
     itemSlug: string;
     name: string;

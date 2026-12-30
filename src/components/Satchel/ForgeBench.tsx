@@ -31,6 +31,8 @@ import {
   isCatalystRefinementRecipe
 } from './forgeRefinement';
 import DirectorStampPicker from './DirectorStampPicker';
+import NameSealPanel from './NameSealPanel';
+import { makesBlackCard, NAME_CARD_OUTPUT } from './nameSeal';
 import { addStampCost, getStampState, parseStamp } from './directorStamps';
 import {
   reportForgeNoAnswer,
@@ -197,6 +199,8 @@ export default function ForgeBench({
   const [forgingType, setForgingType] = useState('');
   const forging = Boolean(forgingType);
   const [error, setError] = useState('');
+  // Name Seal: the name whose card they are about to agree to.
+  const [confirmingName, setConfirmingName] = useState('');
   const [revealResult, setRevealResult] = useState<{
     card?: any;
     grantedItem?: {
@@ -236,11 +240,16 @@ export default function ForgeBench({
     [forgeState.recipes]
   );
 
+  const nameRecipe =
+    forgeState.recipes.find(
+      (recipe) => recipe.outputType === NAME_CARD_OUTPUT && recipe.nameSeal
+    ) || null;
+
   const transmuteRecipes = useMemo(
     () =>
       forgeState.recipes.filter(
         (recipe) =>
-          recipe.outputType !== 'word_battle_black_card' &&
+          !makesBlackCard(recipe.outputType) &&
           recipe.category === 'catalyst_transmute'
       ),
     [forgeState.recipes]
@@ -250,7 +259,7 @@ export default function ForgeBench({
     () =>
       forgeState.recipes.filter(
         (recipe) =>
-          recipe.outputType !== 'word_battle_black_card' &&
+          !makesBlackCard(recipe.outputType) &&
           recipe.category !== 'catalyst_transmute' &&
           recipe.category !== 'avatar_wear'
       ),
@@ -302,8 +311,8 @@ export default function ForgeBench({
   // offers to send the same craft again.
   const noticeWaits =
     Boolean(revealResult?.card) ||
-    forgingType === 'word_battle_black_card' ||
-    blackCardRecipes.some((recipe) =>
+    makesBlackCard(forgingType) ||
+    [...blackCardRecipes, ...(nameRecipe ? [nameRecipe] : [])].some((recipe) =>
       getPendingForgeRequest({ userId, recipeSlug: recipe.slug })
     );
   const interruptedId = interruptedForge?.id;
@@ -321,6 +330,10 @@ export default function ForgeBench({
 
   const isBlackCardRecipe =
     selectedRecipe?.outputType === 'word_battle_black_card';
+  const nameSeal =
+    (selectedRecipe?.outputType === NAME_CARD_OUTPUT &&
+      selectedRecipe.nameSeal) ||
+    null;
   const { directorStamps } = forgeState;
   const pendingCraft = selectedRecipe
     ? getPendingForgeRequest({ userId, recipeSlug: selectedRecipe.slug })
@@ -392,6 +405,7 @@ export default function ForgeBench({
     pickedRef.current = true;
     setSelectedSlug(slug);
     setError('');
+    setConfirmingName('');
     if (typeof window !== 'undefined' && window.innerWidth <= 860) {
       requestAnimationFrame(() =>
         anvilRef.current?.scrollIntoView({
@@ -404,6 +418,12 @@ export default function ForgeBench({
 
   async function handleForge() {
     if (!selectedRecipe || forging) return;
+    // Some usernames are a kid's real name, so they agree to it first.
+    if (nameSeal && !unresolvedCraft && confirmingName !== nameSeal.username) {
+      if (craftable) setConfirmingName(nameSeal.username);
+      return;
+    }
+    setConfirmingName('');
     // A craft whose response was lost replays under its original ID (and
     // word) even when a new craft is no longer allowed, e.g. because that
     // very craft already spent the ingredients.
@@ -421,13 +441,15 @@ export default function ForgeBench({
         userId,
         recipeSlug: recipe.slug,
         chosenWord: isBlackCardRecipe ? chosenWord : undefined,
-        stamp: activeStampKey || undefined
+        stamp: activeStampKey || undefined,
+        memberName: nameSeal?.username
       });
       const result = await forgeRecipe({
         recipeSlug: recipe.slug,
         clientRequestId: pending.clientRequestId,
         chosenWord: pending.chosenWord,
-        stamp: pending.stamp
+        stamp: pending.stamp,
+        memberName: pending.memberName
       });
       resolveForgeRequest({ userId, recipeSlug: recipe.slug });
       setChosenStamp('');
@@ -454,7 +476,11 @@ export default function ForgeBench({
       resolveForgeRequest({ userId, recipeSlug: recipe.slug, error: err ?? null });
       reportForgeNoAnswer(
         err,
-        activeStampKey ? 'stamp' : isBlackCardRecipe ? 'card' : 'craft'
+        activeStampKey
+          ? 'stamp'
+          : isBlackCardRecipe || nameSeal
+            ? 'card'
+            : 'craft'
       );
       setError(
         err?.response?.data?.error ||
@@ -523,11 +549,14 @@ export default function ForgeBench({
               <div className="reveal-card-info">
                 <h4>{revealResult.recipeName}</h4>
                 <p className="reveal-word">
-                  Word: <strong>{revealResult.card.word}</strong> · Style:{' '}
+                  {revealResult.card.style === 'name seal' ? 'Name' : 'Word'}:{' '}
+                  <strong>{revealResult.card.word}</strong> · Style:{' '}
                   <strong>
                     {revealResult.card.style === 'exam director'
                       ? 'Exam Director'
-                      : 'Word Battle'}
+                      : revealResult.card.style === 'name seal'
+                        ? 'Name Seal'
+                        : 'Word Battle'}
                   </strong>
                 </p>
                 {revealResult.card.prompt && (
@@ -669,6 +698,42 @@ export default function ForgeBench({
             })}
           </div>
 
+          {nameRecipe && (
+            <>
+              <div className={sectionHeadCls} style={{ marginTop: '1.2rem' }}>
+                <span className="sec-title">Your Name</span>
+                <span className="sec-sub">One Black card for each username you use</span>
+              </div>
+              <div className={recipeGridCls}>
+                <button
+                  type="button"
+                  aria-pressed={selectedRecipe?.slug === nameRecipe.slug}
+                  onClick={() => selectRecipe(nameRecipe.slug)}
+                  className={cx(
+                    recipeCardCls,
+                    selectedRecipe?.slug === nameRecipe.slug && recipeCardActiveCls
+                  )}
+                >
+                  <div className="rc-top">
+                    <span className="rc-tier" style={{ color: '#1d4ed8' }}>
+                      NAME SEAL
+                    </span>
+                    {nameRecipe.craftable ? (
+                      <span className="rc-ready">READY</span>
+                    ) : (
+                      <span className="rc-cap">
+                        {nameRecipe.nameSeal!.made
+                          ? 'Made'
+                          : `${nameRecipe.nameSeal!.letters.length - nameRecipe.nameSeal!.missing.length} of ${nameRecipe.nameSeal!.letters.length} letters`}
+                      </span>
+                    )}
+                  </div>
+                  <div className="rc-name">{nameRecipe.nameSeal!.username}</div>
+                </button>
+              </div>
+            </>
+          )}
+
           {transmuteRecipes.length > 0 && (
             <>
               <div className={sectionHeadCls} style={{ marginTop: '1.2rem' }}>
@@ -806,7 +871,7 @@ export default function ForgeBench({
         {selectedRecipe && (
           <div ref={anvilRef} className={anvilPanelCls}>
             <div className="anvil-head">
-              {isBlackCardRecipe ? (
+              {isBlackCardRecipe || nameSeal ? (
                 <span
                   className="quality-pill"
                   style={{
@@ -828,15 +893,16 @@ export default function ForgeBench({
                     : 'SATCHEL CRAFT'}
                 </span>
               )}
-              {isBlackCardRecipe && (
+              {(isBlackCardRecipe || nameSeal) && (
                 <span className="style-pill">
-                  Style: {activeStamp?.level === 'gold' ? 'Exam Director' : 'Word Battle'}
+                  Style: {nameSeal ? 'Name Seal' : activeStamp?.level === 'gold' ? 'Exam Director' : 'Word Battle'}
                 </span>
               )}
             </div>
 
             <h3 className="anvil-title">{selectedRecipe.name}</h3>
             <p className="anvil-desc">{selectedRecipe.description}</p>
+            {nameSeal && <NameSealPanel seal={nameSeal} />}
 
             {isCatalystRefinementRecipe(selectedRecipe) && (
               <div className="anvil-note">
@@ -1076,7 +1142,25 @@ export default function ForgeBench({
               </div>
             )}
 
+            {confirmingName && !forging && (
+              <div className="anvil-note" role="alert">
+                Make a card of <strong>{confirmingName}</strong>? Everyone can
+                see this card, and someone else can own it if you sell it or
+                give it away. If your username is your real name, think about
+                it first.
+              </div>
+            )}
+
             <div className="anvil-cta">
+              {confirmingName && !forging && (
+                <button
+                  type="button"
+                  className={cx(ctaBtnCls, ctaQuietCls)}
+                  onClick={() => setConfirmingName('')}
+                >
+                  <span>Not now</span>
+                </button>
+              )}
               <button
                 type="button"
                 disabled={
@@ -1085,18 +1169,22 @@ export default function ForgeBench({
                 onClick={handleForge}
                 className={cx(
                   ctaBtnCls,
-                  isBlackCardRecipe ? ctaPrimaryCls : ctaSuccessCls
+                  isBlackCardRecipe || nameSeal ? ctaPrimaryCls : ctaSuccessCls
                 )}
               >
                 <Icon icon={forging ? 'spinner' : 'hammer'} spin={forging} />
                 <span>
                   {forging
-                    ? isBlackCardRecipe
+                    ? isBlackCardRecipe || nameSeal
                       ? 'Forging Black AI Card...'
                       : 'Crafting...'
                     : unresolvedCraft
                       ? 'Retry last craft'
-                      : isBlackCardRecipe
+                      : nameSeal
+                        ? confirmingName
+                          ? 'Yes, forge it'
+                          : 'Forge my name'
+                        : isBlackCardRecipe
                         ? `Forge ${qualityKey.charAt(0).toUpperCase() + qualityKey.slice(1)} Black Card${activeStamp ? ` with ${activeStamp.label} Stamp` : ''}`
                         : `Craft ${selectedRecipe.name}`}
                 </span>
@@ -1203,6 +1291,12 @@ const ctaBtnCls = css`
     outline: 2px solid #2563eb;
     outline-offset: 2px;
   }
+`;
+
+const ctaQuietCls = css`
+  background: #ffffff;
+  border-color: #cbd5e1;
+  color: #334155;
 `;
 
 const ctaPrimaryCls = css`
@@ -1740,6 +1834,8 @@ const anvilPanelCls = css`
   }
   .anvil-cta {
     margin-top: 2px;
+    display: flex;
+    gap: 8px;
   }
   .future-note {
     margin: 0;

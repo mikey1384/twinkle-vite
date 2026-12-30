@@ -98,17 +98,19 @@ export default function inventoryRequestHelpers({
       recipeSlug,
       clientRequestId,
       chosenWord,
-      stamp
+      stamp,
+      memberName
     }: {
       recipeSlug: string;
       clientRequestId: string;
       chosenWord?: string;
       stamp?: string;
+      memberName?: string;
     }) {
       try {
         const { data } = await request.post(
           `${URL}/inventory/forge/craft`,
-          { recipeSlug, clientRequestId, chosenWord, stamp },
+          { recipeSlug, clientRequestId, chosenWord, stamp, memberName },
           auth()
         );
         return data;
