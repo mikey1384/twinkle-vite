@@ -2500,9 +2500,11 @@
 }
 
 /* ---------- Live Cheer Drawer ---------- */
+/* The site's own bar (top on desktop, bottom on phones and small tablets) is
+   always above this page, so the panel fits between the two offsets. */
 .pd-scrim {
   position: fixed;
-  inset: 0;
+  inset: var(--app-shell-top-offset, 0px) 0 var(--app-shell-bottom-offset, 0px);
   background-color: rgba(15, 23, 42, 0.32);
   z-index: 100;
   opacity: 0;
@@ -2518,9 +2520,9 @@
 .pd-drawer {
   position: fixed;
   z-index: 110;
-  top: 0;
+  top: var(--app-shell-top-offset, 0px);
   right: 0;
-  height: 100%;
+  bottom: var(--app-shell-bottom-offset, 0px);
   width: min(440px, 100%);
   background-color: var(--pd-card);
   box-shadow: -20px 0 60px rgba(15, 23, 42, 0.18);
@@ -2896,7 +2898,7 @@
 .pd-toast {
   position: fixed;
   left: 50%;
-  bottom: 28px;
+  bottom: calc(var(--app-shell-bottom-offset, 0px) + 28px);
   z-index: 120;
   transform: translate(-50%, 20px);
   opacity: 0;
@@ -3974,9 +3976,7 @@ select.pd-signin-input {
 
   .pd-drawer {
     top: auto;
-    bottom: 0;
-    height: auto;
-    max-height: 88vh;
+    max-height: calc(88dvh - var(--app-shell-bottom-offset, 0px));
     width: 100%;
     border-radius: 26px 26px 0 0;
     transform: translateY(104%);
@@ -4017,7 +4017,7 @@ select.pd-signin-input {
   }
 
   .pd-toast {
-    bottom: 76px;
+    bottom: calc(var(--app-shell-bottom-offset, 0px) + 20px);
   }
 }
 
