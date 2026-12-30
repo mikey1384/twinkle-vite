@@ -145,6 +145,7 @@ export const tile = css`
 `;
 
 export const choice = css`
+  overflow-wrap: anywhere;
   display: block;
   width: 100%;
   margin-top: 0.8rem;
@@ -205,4 +206,41 @@ export const message = css`
   min-height: 2.6rem;
   margin: 1.2rem 0 0 !important;
   font-weight: 700;
+`;
+
+export const makerBody = css`
+  overflow-wrap: anywhere;
+  h2, h3 { display: block; margin: 1.6rem 0 1rem; color: ${INK}; }
+  h2 { margin-top: 0; }
+  button { max-width: 100%; white-space: normal; }
+  button span { white-space: normal; min-width: 0; }
+  code { user-select: all; font-size: 1.4rem; }
+  label { display: block; margin-top: 1rem; }
+  > div + button { margin-top: 1rem; }
+`;
+
+export const stages = css`
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  @media (max-width: 520px) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  margin: 0 0 1.5rem;
+  padding: 0;
+  list-style: decimal;
+  gap: 0.4rem;
+  li {
+    list-style-position: inside;
+    text-align: center;
+    text-transform: capitalize;
+    padding: 0.6rem;
+    background: #edf1f6;
+    border-radius: 6px;
+    font-size: 1.5rem;
+  }
+  [aria-current] {
+    background: ${INK};
+    color: white;
+    font-weight: bold;
+  }
 `;

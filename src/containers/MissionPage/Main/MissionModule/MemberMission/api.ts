@@ -58,6 +58,7 @@ export interface KarmaInfo {
   boost: number;
 }
 export interface MemberMissionState {
+  maker?: MakerMission | null;
   missionType: 'basics' | 'explore' | 'karma' | 'lumine';
   gated: boolean;
   lockedFeatures: string[];
@@ -66,4 +67,45 @@ export interface MemberMissionState {
   firstVersionId?: number;
   powers?: string[];
   karma?: KarmaInfo;
+}
+
+export interface MakerMission {
+  proven: boolean;
+  app: { id: number; title: string };
+  state: 'none' | 'looking' | 'ready' | 'failed';
+  look: null | {
+    stage: 'playable' | 'launched' | 'growing' | 'polished';
+    why: string;
+    facts: { versions: number; days: number; players: number; comments: number };
+    passed: { key: string; proof: string }[];
+  };
+  pushes: { title: string; say: string; doneWhen: string; own?: true }[];
+  chosen: 0 | 1 | 2 | null;
+  goal: {
+    state: 'none' | 'judging' | 'ok' | 'small' | 'big' | 'done' | 'unclear' | 'failed';
+    text: string;
+    say: string;
+    left: number;
+  };
+  chosenAt: number | null;
+  looksLeft: number;
+  check: {
+    state: 'none' | 'checking' | 'met' | 'missing' | 'failed';
+    say: string;
+    published: boolean;
+    left: number;
+  };
+  claim: { xp: number; coins: number };
+}
+
+export type MakerAction =
+  | { type: 'look'; buildId: number; wrong?: string }
+  | { type: 'goal'; goal: string }
+  | { type: 'choose'; index: number }
+  | { type: 'check'; note?: string }
+  | { type: 'claim' }
+  | { type: 'refresh' };
+
+export function launched(app?: { isPublic: boolean | number; publishedArtifactVersionId?: number | null }) {
+  return Number(app?.isPublic) === 1 && Number(app?.publishedArtifactVersionId) > 0;
 }

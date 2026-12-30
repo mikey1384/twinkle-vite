@@ -17,12 +17,21 @@ import ExploreChapter from './ExploreChapter';
 import { StepWon } from './FinishStep';
 import { taskDone } from './Tasks';
 import KarmaStep, { KARMA_STEPS } from './KarmaStep';
+import MakerCard from './MakerCard';
 import LumineStep from './LumineStep';
 import { glideToCard, holdCard } from './glide';
 import { BASICS_PAGES, LUMINE_STEPS, exploreArt } from './content';
 import { body, card, cardHead, cardTitle, startLabel, sub } from './styles';
-import type { Chapter, MemberMissionState } from './api';
+import type { Chapter, MakerAction, MemberMissionState } from './api';
 import { missionError } from './missionError';
+
+const announcement = css`
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+`;
 
 const art = css`
   display: block;
@@ -61,6 +70,12 @@ export default function MemberMission({ mission }: { mission: any }) {
   const passed = useMissionContext((v) => v.state.myAttempts[mission.id]?.status === 'pass');
   const pageVisible = useViewContext((v) => v.state.pageVisible);
   const loadMemberMission = useAppContext((v) => v.requestHelpers.loadMemberMission);
+  const loadMakerMission = useAppContext((v) => v.requestHelpers.loadMakerMission);
+  const lookAtMakerApp = useAppContext((v) => v.requestHelpers.lookAtMakerApp);
+  const submitMakerGoal = useAppContext((v) => v.requestHelpers.submitMakerGoal);
+  const chooseMakerPush = useAppContext((v) => v.requestHelpers.chooseMakerPush);
+  const checkMakerApp = useAppContext((v) => v.requestHelpers.checkMakerApp);
+  const claimMakerRewards = useAppContext((v) => v.requestHelpers.claimMakerRewards);
   const startMemberChapter = useAppContext((v) => v.requestHelpers.startMemberChapter);
   const finishMemberChapter = useAppContext((v) => v.requestHelpers.finishMemberChapter);
   const onSetUserState = useAppContext((v) => v.user.actions.onSetUserState);
@@ -71,6 +86,8 @@ export default function MemberMission({ mission }: { mission: any }) {
   const [tries, setTries] = useState(0);
   // the one they beat just now, and what it paid
   const [won, setWon] = useState<{ key: string; xp: number; coins: number } | null>(null);
+  const maker = state?.maker;
+  const revision = useRef(0);
   const busyRef = useRef(false);
   const openKeyRef = useRef('');
   openKeyRef.current = openKey;
@@ -93,13 +110,17 @@ export default function MemberMission({ mission }: { mission: any }) {
   useEffect(() => {
     if (!userId || !pageVisible || busyRef.current) return;
     let gone = false;
-    loadMemberMission(type)
+    const version = ++revision.current;
+    const load = type === 'lumine' ? loadMakerMission().then(({ mission }: { mission: MemberMissionState }) => mission) : loadMemberMission(type);
+    load
       .then((data: MemberMissionState) => {
-        if (gone) return;
+        if (gone || version !== revision.current) return;
         apply(data);
         setError('');
         // a step that waits again (its app is gone) gives way to the open one
-        const wanted = data.chapters.find((one) => one.key === wantedRef.current && !one.blocked);
+        const wanted = data.chapters.find((one) => one.key === wantedRef.current && !one.blocked &&
+          (!data.maker || (data.maker.state === 'ready' && one.key !== 'plan' && one.key !== 'ship' &&
+            !data.maker.look?.passed.some((step) => step.key === one.key))));
         wantedRef.current = '';
         // once only: coming back later opens the chapter they were on
         if (arrival?.chapter) navigate(`${pathname}${search}`, { replace: true, state: { ...arrival, chapter: undefined } });
@@ -113,13 +134,33 @@ export default function MemberMission({ mission }: { mission: any }) {
         if (tasks?.length && tasks.every(taskDone)) openingRef.current = { key: next };
         setOpenKey(next);
       })
-      .catch((e: any) => !gone && setError(missionError(e, 'This page didn’t load. Please try again.')));
+      .catch((e: any) => !gone && version === revision.current && setError(missionError(e, 'This page didn’t load. Please try again.')));
     return () => {
       gone = true;
     };
     // coming back from a chapter's feature shows what it earned
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [userId, type, pageVisible, tries]);
+
+  useEffect(() => {
+    const pending = maker?.state === 'looking' || maker?.check.state === 'checking' || maker?.goal?.state === 'judging';
+    if (!pageVisible || busy || error || !pending) return;
+    let gone = false;
+    const version = revision.current;
+    const timer = window.setTimeout(async () => {
+      try {
+        const data = await loadMakerMission();
+        if (!gone && revision.current === version) setState(data.mission);
+      } catch (e) {
+        if (!gone && revision.current === version) setError(missionError(e, 'We couldn’t load your progress. Please refresh.'));
+      }
+    }, 3000);
+    return () => {
+      gone = true;
+      window.clearTimeout(timer);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pageVisible, busy, error, maker]);
 
   // a page that couldn't load tries again when they come back to it
   const stuck = !!error && !state;
@@ -152,9 +193,15 @@ export default function MemberMission({ mission }: { mission: any }) {
     );
   }
   if (!state) return <Loading />;
-  const doneCount = state.chapters.filter((chapter) => chapter.completed).length;
-  const allDone = doneCount === state.chapters.length;
-  const nextKey = latest(state) || state.chapters.find((chapter) => !chapter.completed && !chapter.blocked)?.key;
+  const chapters = maker
+    ? state.chapters.filter((chapter) => chapter.key !== 'plan' && chapter.key !== 'ship')
+    : state.chapters;
+  const showMakerSteps = maker?.state === 'ready' && !maker.proven;
+  const credited = new Set(maker?.look?.passed.map((step) => step.key));
+  if (maker?.check.state === 'met') credited.add('ship');
+  const doneCount = state.chapters.filter((chapter) => chapter.completed || credited.has(chapter.key)).length;
+  const allDone = state.chapters.every((chapter) => chapter.completed);
+  const nextKey = maker ? undefined : latest(state) || state.chapters.find((chapter) => !chapter.completed && !chapter.blocked)?.key;
 
   return (
     <ErrorBoundary componentPath="MissionModule/MemberMission">
@@ -170,15 +217,32 @@ export default function MemberMission({ mission }: { mission: any }) {
             </Button>
           )}
         </div>
-        {state.chapters.map((chapter, index) => {
-          const open = openKey === chapter.key && !!chapter.startedAt && !chapter.blocked;
+        <div role="status" className={announcement}>
+          {showMakerSteps && maker.goal?.state !== 'judging' && maker.chosen === null && `Your app is at the ${maker.look?.stage} stage. Pick your next push.`}
+          {showMakerSteps && maker.goal?.state !== 'judging' && maker.chosen !== null && maker.check.state === 'none' &&
+            `You picked ${maker.pushes[maker.chosen]?.title}. ${maker.check.published ? 'Your app is ready to check.' : 'Publish a new version first.'}`}
+        </div>
+        {maker && (
+          <MakerCard key={maker.app.id} maker={maker} chapters={state.chapters} busy={!!busy} onAction={act} />
+        )}
+        {error && (
+          <div role="status" style={{ fontSize: '1.6rem', padding: '1rem' }}>
+            {error} <Button disabled={!!busy} onClick={retry}>Refresh</Button>
+          </div>
+        )}
+        {showMakerSteps && <h3 className={cardTitle} style={{ margin: '2rem 0 0.6rem' }}>Today’s steps</h3>}
+        {showMakerSteps && chapters.some((one) => !one.completed && !credited.has(one.key)) &&
+          <p style={{ fontSize: '1.6rem' }}>Do these in any order.{maker.check.state !== 'met' && ' You can work on your push any time.'}</p>}
+        {(!maker || showMakerSteps) && chapters.map((chapter, index) => {
+          const earned = credited.has(chapter.key) && !chapter.completed;
+          const open = !earned && openKey === chapter.key && !!chapter.startedAt && !chapter.blocked;
           return (
             <section key={chapter.key} id={`chapter-${chapter.key}`} className={`${card} ${open ? 'open' : ''}`}>
               {type === 'explore' && open && <img className={art} src={exploreArt(chapter.key)} alt="" />}
               <button
                 type="button"
                 className={cardHead}
-                disabled={!!chapter.blocked || !!busy}
+                disabled={earned || !!chapter.blocked || !!busy}
                 aria-expanded={open}
                 onClick={() => toggle(chapter, open)}
               >
@@ -199,14 +263,14 @@ export default function MemberMission({ mission }: { mission: any }) {
                 )}
                 <span style={{ flex: 1, minWidth: 0 }}>
                   <span className={cardTitle} style={chapter.blocked ? { color: SOFT } : undefined}>{chapter.title}</span>
-                  <span className={sub}>{line(chapter)}</span>
+                  <span className={sub}>{earned ? 'Done' : line(chapter)}</span>
                 </span>
                 {chapter.key === nextKey && !open ? (
                   <span className={startLabel}>{chapter.startedAt ? 'Continue' : 'Start'}</span>
                 ) : (
                   <Icon
-                    icon={chapter.completed ? 'check-circle' : chapter.blocked ? 'lock' : open ? 'chevron-up' : 'chevron-down'}
-                    style={{ fontSize: '2rem', color: chapter.completed ? '#1c8a35' : SOFT }}
+                    icon={chapter.completed || earned ? 'check-circle' : chapter.blocked ? 'lock' : open ? 'chevron-up' : 'chevron-down'}
+                    style={{ fontSize: '2rem', color: chapter.completed || earned ? '#1c8a35' : SOFT }}
                   />
                 )}
               </button>
@@ -231,9 +295,9 @@ export default function MemberMission({ mission }: { mission: any }) {
                       onFinish={(a) => finish(chapter, a)}
                     />
                   ) : (
-                    <LumineStep chapter={chapter} mission={state} busy={busy === chapter.key} onFinish={(a) => finish(chapter, a)} />
+                    <LumineStep onMaker={act} chapter={chapter} mission={state} busy={busy === chapter.key} onFinish={(a) => finish(chapter, a)} />
                   )}
-                  {chapter.completed && state.chapters[index + 1] && !state.chapters[index + 1].completed && !state.chapters[index + 1].blocked && (
+                  {!maker && chapter.completed && state.chapters[index + 1] && !state.chapters[index + 1].completed && !state.chapters[index + 1].blocked && (
                     // the same blue for everyone, on the side "next" is
                     <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '1.4rem' }}>
                       <Button
@@ -252,11 +316,6 @@ export default function MemberMission({ mission }: { mission: any }) {
             </section>
           );
         })}
-        {error && (
-          <p role="alert" style={{ fontSize: '1.6rem', color: '#b3261e', padding: '0 1.2rem' }}>
-            {error}
-          </p>
-        )}
         <TaskComplete
           style={{ marginTop: '1.5rem' }}
           taskId={mission.id}
@@ -266,6 +325,28 @@ export default function MemberMission({ mission }: { mission: any }) {
       </div>
     </ErrorBoundary>
   );
+
+  async function act(action: MakerAction) {
+    setError('');
+    const result = await run('maker', () => {
+      switch (action.type) {
+        case 'look': return lookAtMakerApp({ buildId: action.buildId, wrong: action.wrong });
+        case 'goal': return submitMakerGoal(action.goal);
+        case 'choose': return chooseMakerPush(action.index);
+        case 'check': return checkMakerApp({ note: action.note });
+        case 'claim': return claimMakerRewards();
+        case 'refresh': return loadMakerMission();
+      }
+    });
+    if (!result.data) {
+      setError(result.error);
+      return false;
+    }
+    if (action.type === 'claim') updateRewards(result.data);
+    if (action.type === 'look') setOpenKey('');
+    apply(result.data.mission);
+    return true;
+  }
 
   function line(chapter: Chapter) {
     if (chapter.completed) return 'Done';
@@ -312,22 +393,29 @@ export default function MemberMission({ mission }: { mission: any }) {
     const result = await run(chapter.key, () => finishMemberChapter({ missionType: type, key: chapter.key, answer }));
     if (!result.data) {
       // the server's count is newer than this page's
-      if (type !== 'basics') loadMemberMission(type).then(apply).catch(() => undefined);
+      if (maker) retry();
+      else if (type !== 'basics') loadMemberMission(type).then(apply).catch(() => undefined);
       return { error: result.error, wrong: result.wrong, hints: result.hints, odd: result.odd, tasks: result.tasks };
     }
-    const { mission: next, newXpAndRank, newCoins } = result.data;
-    if (newXpAndRank?.xp) {
-      onSetUserState({ userId, newState: { twinkleXP: newXpAndRank.xp, rank: newXpAndRank.rank } });
-    }
-    if (newCoins) onSetUserState({ userId, newState: { twinkleCoins: newCoins } });
+    const next = result.data.mission;
+    updateRewards(result.data);
     // Computer Basics has its own scene
     if (type !== 'basics') setWon({ key: chapter.key, xp: chapter.xp, coins: chapter.coins });
     apply(next);
     return { error: '' };
   }
 
+  function updateRewards(data: any) {
+    const { newXpAndRank, newCoins } = data;
+    if (newXpAndRank?.xp) {
+      onSetUserState({ userId, newState: { twinkleXP: newXpAndRank.xp, rank: newXpAndRank.rank } });
+    }
+    if (typeof newCoins === 'number') onSetUserState({ userId, newState: { twinkleCoins: newCoins } });
+  }
+
   async function run(key: string, request: () => Promise<any>) {
     if (busyRef.current) return { data: null, error: '' };
+    revision.current++;
     busyRef.current = true;
     setBusy(key);
     try {

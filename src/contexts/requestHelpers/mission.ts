@@ -11,6 +11,18 @@ export default function missionRequestHelpers({
   auth,
   handleError
 }: RequestHelpers) {
+  async function maker(action = '', body = {}) {
+    const url = `${URL}/mission/maker`;
+    try {
+      const { data } = action
+        ? await request.post(`${url}/${action}`, body, auth())
+        : await request.get(url, auth());
+      return data;
+    } catch (error) {
+      return handleError(error);
+    }
+  }
+
   return {
     async approveGrammarQuestion({
       questionId,
@@ -392,6 +404,24 @@ export default function missionRequestHelpers({
       } catch (error) {
         return handleError(error);
       }
+    },
+    async loadMakerMission() {
+      return maker();
+    },
+    async lookAtMakerApp(body: { buildId: number; wrong?: string }) {
+      return maker('look', body);
+    },
+    async submitMakerGoal(goal: string) {
+      return maker('goal', { goal });
+    },
+    async chooseMakerPush(index: number) {
+      return maker('choose', { index });
+    },
+    async checkMakerApp(body: { note?: string }) {
+      return maker('check', body);
+    },
+    async claimMakerRewards() {
+      return maker('claim');
     },
     async loadMemberMission(missionType: string) {
       try {
