@@ -2,6 +2,7 @@ import React from 'react';
 import { css } from '@emotion/css';
 import { useNavigate } from 'react-router-dom';
 import AskLumineSplitButton from './AskLumineSplitButton';
+import SuggestionDecision from './SuggestionDecision';
 import { projectActionTouchTarget } from './styles';
 import type {
   AskLumineTargetOptions,
@@ -55,10 +56,18 @@ export default function TeamBranchSuggestion({
         Suggested changes
         {status === 'declined'
           ? ' · Declined'
-          : status === 'closed'
+          : status === 'closed' && suggestion.accept?.state !== 'accepted'
             ? ' · Closed'
             : ''}
       </strong>
+      {(suggestion.canAccept || suggestion.accept) && (
+        <SuggestionDecision
+          suggestion={suggestion}
+          messageId={messageId}
+          isCreator={isFounder && Number(viewerUserId) === Number(ownerUserId)}
+          viewerUserId={Number(viewerUserId)}
+        />
+      )}
       {canReview && (
         <div className={actionsClass}>
           {onAskLumine && (

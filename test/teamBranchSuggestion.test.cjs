@@ -17,12 +17,14 @@ function load(file) {
     format: 'cjs',
     platform: 'node',
     packages: 'external',
+    // Its requests need the whole app; its looks are tested on their own below.
+    external: ['./SuggestionDecision'],
     jsx: 'transform',
     define: { 'import.meta.env': '{}' }
   });
   const mod = { exports: {} };
   new Function('require', 'module', 'exports', outputFiles[0].text)(
-    require,
+    (name) => (name === './SuggestionDecision' ? { default: () => null } : require(name)),
     mod,
     mod.exports
   );
@@ -249,4 +251,93 @@ test('a slower page load never replaces a newer live update', () => {
   // Load 2 started after the answer, so its copy is current.
   assert.equal(newer(2), false);
   assert.equal(messages.isNewerLive(live, 41, 1), false);
+});
+
+const { default: Decision } = load(
+  'components/Build/ProjectChannel/SuggestionDecisionView.tsx'
+);
+const board = { what: 'Speedrun leaderboard', yours: 'Counts records', theirs: 'Counts crowns', isPoint: false };
+const page = { what: 'Profile page', yours: 'None', theirs: 'A new page', isPoint: true };
+function decide(extra, viewerUserId = 3) {
+  const buttons = [];
+  const sent = [];
+  const create = React.createElement;
+  React.createElement = (type, given, ...children) => {
+    if (type === 'button') buttons.push({ ...given, text: [children, given.children].flat(9).join('') });
+    return create(type, given, ...children);
+  };
+  try {
+    const html = renderToStaticMarkup(
+      create(Decision, {
+        suggestion: {
+          ...card,
+          ownerUsername: 'mikey',
+          contributorUsername: 'snowball3',
+          canAccept: true,
+          creatorChanges: { items: [board], isComplete: true },
+          ...extra
+        },
+        isCreator: viewerUserId === 3,
+        viewerUserId,
+        onAccept: (answer) => sent.push(answer),
+        onDecline() {},
+        onPlay() {},
+        onPlayDraft() {}
+      })
+    );
+    const names = buttons.map((button) => button.text);
+    return { html: html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' '), names, sent, press: (name) => buttons.find((b) => b.text === name).onClick() };
+  } finally {
+    React.createElement = create;
+  }
+}
+
+test('the creator picks whose version stays, in one press', () => {
+  const one = decide({ creatorChanges: { items: [page, board], isComplete: true } });
+  assert.match(one.html, /It also changes your speedrun leaderboard/);
+  assert.match(one.html, /Yours: counts records\. Theirs: counts crowns\./);
+  assert.doesNotMatch(one.html, /profile page/i);
+  assert.deepEqual(one.names, ['Accept, keep mine', 'Accept, use theirs', 'Play it', 'Decline']);
+  one.press('Accept, keep mine');
+  one.press('Accept, use theirs');
+  // What the suggestion is for is always taken; the default payer is its maker.
+  assert.deepEqual(one.sent, [
+    { choices: ['theirs', 'mine'], payer: 'branch_owner' },
+    { choices: ['theirs', 'theirs'], payer: 'branch_owner' }
+  ]);
+  const none = decide({ creatorChanges: { items: [], isComplete: true } });
+  assert.deepEqual(none.names, ['Accept', 'Play it', 'Decline']);
+  none.press('Accept');
+  assert.deepEqual(none.sent, [{ choices: [], payer: 'branch_owner' }]);
+  assert.doesNotMatch(none.html, /also changes/);
+  assert.match(decide({ creatorChanges: { items: [], isComplete: false } }).html, /check everything/);
+  const several = decide({ creatorChanges: { items: [board, { ...board, what: 'Colors' }], isComplete: true } });
+  assert.ok(several.names.includes('Pick one for each first'));
+});
+
+test('teammates see the change but only the creator decides', () => {
+  const maker = decide({}, 4);
+  assert.match(maker.html, /It also changes mikey’s speedrun leaderboard/);
+  assert.deepEqual(maker.names, ['Play it']);
+  assert.deepEqual(decide({}, 9).names, ['Play it']);
+});
+
+test('after Accept the card says where it is and who can carry on', () => {
+  const at = (state, viewer, more = {}) =>
+    decide({ accept: { state, kept: ['Speedrun leaderboard'], left: [], paidBy: 'branch_owner', ...more } }, viewer);
+  assert.deepEqual(at('working').names, ['Play it']);
+  const waiting = at('waiting_energy');
+  assert.match(waiting.html, /Waiting for snowball3/);
+  waiting.press('Cover it with my battery');
+  // No choices: the first answers stand.
+  assert.deepEqual(waiting.sent, [{ payer: 'creator' }]);
+  const maker = at('waiting_energy', 4);
+  assert.match(maker.html, /You need more AI Energy/);
+  maker.press('Try again');
+  assert.deepEqual(maker.sent, [{ payer: 'branch_owner' }]);
+  assert.match(at('needs_branch_owner', 3, { left: ['Speedrun leaderboard'] }).html, /couldn’t switch the speedrun leaderboard safely/);
+  const done = decide({ status: 'closed', accept: { state: 'accepted', kept: ['Speedrun leaderboard'], left: [], paidBy: 'branch_owner' } });
+  assert.match(done.html, /Accepted\. Thank you, snowball3 ?!/);
+  assert.match(done.html, /in the draft, with your speedrun leaderboard/);
+  assert.deepEqual(done.names, ['Play the draft']);
 });

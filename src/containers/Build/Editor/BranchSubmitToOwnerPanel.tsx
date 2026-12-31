@@ -1,4 +1,5 @@
 import React, {
+  Suspense,
   useEffect,
   useRef,
   useState,
@@ -20,7 +21,14 @@ import {
   recordBranchSubmitReceipt,
   subscribeBranchSubmitReceipts
 } from '~/helpers/branchSubmitToOwnerHelpers';
+import { lazyWithRetry } from '~/helpers/lazyImportHelpers';
 import { timeSince } from '~/helpers/timeStampHelpers';
+import SuggestionAgreement from './SuggestionAgreement';
+import useSuggestionSteps, { type SuggestionStep } from './useSuggestionSteps';
+
+const SuggestionPlayModal = lazyWithRetry(
+  () => import('../SuggestionPlayModal')
+);
 
 interface Team { channelName: string; channelId: number; bindingId: number }
 
@@ -45,6 +53,7 @@ function SubmissionForm({
   ownerProfilePicUrl,
   ownerUsername,
   submittedAt = 0,
+  prepare,
   className
 }: {
   rootBuildId: number;
@@ -55,6 +64,9 @@ function SubmissionForm({
   ownerProfilePicUrl?: string | null;
   ownerUsername?: string | null;
   submittedAt?: number;
+  // What the editor can do to get the branch ready: update from Main, and have
+  // Lumine combine what overlaps.
+  prepare?: Parameters<typeof useSuggestionSteps>[0]['prepare'];
   className?: string;
 }) {
   const normalizedOwnerUserId = Number(ownerUserId || 0);
@@ -126,7 +138,19 @@ function SubmissionForm({
     destination: string;
   } | null>(null);
   const [sending, setSending] = useState(false);
-  const [error, setError] = useState('');
+  const [playing, setPlaying] = useState(false);
+  const steps = useSuggestionSteps({
+    rootBuildId,
+    branchBuildId,
+    note,
+    prepare,
+    onReady: (checkKey) => void send(checkKey)
+  });
+  const { error, setError } = steps;
+  const working = sending || !['idle', 'agree'].includes(steps.step);
+  // Updating from Main gives the same work a new revision while this runs.
+  const latestRevision = useRef(revisionHash);
+  latestRevision.current = revisionHash;
   // "Sent" describes one particular set of changes, so it cannot outlive them:
   // the receipt is keyed on the work's own identity (branch + revision hash),
   // which is exactly what changes when there is something new to send. Shared
@@ -139,13 +163,45 @@ function SubmissionForm({
 
   useEffect(() => {
     setError('');
-  }, [revisionHash, branchBuildId]);
+    // setError never changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [branchBuildId]);
 
   const ownerCopy = getBranchSubmitOwnerCopy({
     ownerUsername,
     sent: Boolean(sentAt)
   });
   const ownerPresence = getBranchSubmitOwnerPresence(ownerChatStatus);
+
+  if (steps.step === 'agree' && steps.ready)
+    return (
+      <div className={cx(panelClass, className)} aria-live="polite">
+        <SuggestionAgreement
+          changes={steps.ready.changes}
+          ownerName={ownerCopy.ownerName}
+          switching={steps.ready.switching}
+          busy={sending ? 'send' : steps.asking ? 'switch' : ''}
+          onSend={() => void send(steps.ready!.checkKey)}
+          onUseCreators={() => void steps.switchToCreators()}
+          onPlay={() => setPlaying(true)}
+          onBack={steps.back}
+        />
+        {error ? (
+          <div className={errorClass} role="alert">
+            {error}
+          </div>
+        ) : null}
+        {playing && (
+          <Suspense fallback={null}>
+            <SuggestionPlayModal
+              rootBuildId={rootBuildId}
+              branchBuildId={branchBuildId}
+              onClose={() => setPlaying(false)}
+            />
+          </Suspense>
+        )}
+      </div>
+    );
 
   return (
     <div className={cx(panelClass, className)} aria-live="polite">
@@ -171,7 +227,7 @@ function SubmissionForm({
           <span>Couldn’t check for Team Chat.</span>
           <button
             type="button"
-            disabled={sending}
+            disabled={working}
             onClick={() => setLookup((count) => count + 1)}
           >
             Try again
@@ -185,7 +241,7 @@ function SubmissionForm({
           placeholder="Tell them what you changed (optional)"
           value={note}
           onChange={(event: any) => {
-            if (!sending) setNote(event.target.value);
+            if (!working) setNote(event.target.value);
           }}
         />
       )}
@@ -205,6 +261,17 @@ function SubmissionForm({
             .{' '}
             {receipt?.id === sentAt ? receipt.destination : 'Ready for review.'}
           </span>
+        </div>
+      ) : null}
+      {steps.switched && steps.step === 'idle' && !sentAt ? (
+        <div className={stepClass} role="status">
+          Done! Your branch has {ownerCopy.ownerName}’s version now. Play it, then
+          send it when you’re ready.
+        </div>
+      ) : null}
+      {STEP_TEXT[steps.step] ? (
+        <div className={stepClass} role="status">
+          {STEP_TEXT[steps.step]}
         </div>
       ) : null}
       <div className={actionClass}>
@@ -234,9 +301,9 @@ function SubmissionForm({
             variant={sentAt ? 'neutral' : 'logoBlue'}
             size="md"
             shiny={!sentAt}
-            loading={sending}
-            disabled={sending || team === undefined}
-            onClick={handleSend}
+            loading={working}
+            disabled={working || team === undefined}
+            onClick={steps.start}
           >
             {team
               ? 'Share in Team Chat'
@@ -249,14 +316,18 @@ function SubmissionForm({
     </div>
   );
 
-  async function handleSend() {
+  async function send(agreedCheckKey: string) {
     if (sending || team === undefined) return;
     setSending(true);
     setError('');
     try {
       // Not keyed on the destination: a lookup can change that between a send
       // whose reply got lost and its retry, and that must not post twice.
-      const key = JSON.stringify([revisionHash, note.trim()]);
+      const key = JSON.stringify([
+        latestRevision.current,
+        note.trim(),
+        agreedCheckKey
+      ]);
       if (request.current?.key !== key)
         request.current = { key, id: crypto.randomUUID() };
       const result = await notifyBuildOwnerOfContribution({
@@ -264,6 +335,7 @@ function SubmissionForm({
         contributionBuildId: branchBuildId,
         note: note.trim(),
         clientRequestId: request.current.id,
+        agreedCheckKey,
         ...(team
           ? {
               team: { channelId: team.channelId, bindingId: team.bindingId }
@@ -291,10 +363,11 @@ function SubmissionForm({
       });
       recordBranchSubmitReceipt({
         branchBuildId,
-        revisionHash,
+        revisionHash: latestRevision.current,
         sentAt: canonicalSentAt
       });
       request.current = null;
+      steps.back();
       setNote('');
     } catch (err: any) {
       // The server turned this destination down (Team Chat came on or went
@@ -315,6 +388,20 @@ function SubmissionForm({
     }
   }
 }
+
+// Checking is quick, but updating and combining are worth explaining.
+const STEP_TEXT: Partial<Record<SuggestionStep, string>> = {
+  checking: 'Checking your changes…',
+  updating: 'Bringing in the latest version of the project…',
+  combining:
+    'You both changed the same part, so Lumine is combining them in your chat with your AI Energy. You can close this and come back when it’s done.'
+};
+
+const stepClass = css`
+  color: #334155;
+  font-size: 1.4rem;
+  line-height: 1.45;
+`;
 
 const panelClass = css`
   border: 2px solid rgba(65, 140, 235, 0.72);

@@ -1333,7 +1333,10 @@ export default function ChatPanel({
                 onDeleteMessage={onDeleteMessage}
               />
             </div>
-            <BranchSendToOwnerStrip build={branchSendToOwnerBuild} />
+            <BranchSendToOwnerStrip
+              build={branchSendToOwnerBuild}
+              prepare={mainUpdateNoticeControl}
+            />
             <Composer
               secretNoticeShown={secretNoticeShown && !secretCard}
               onAddSecret={canAddSecret ? () => {

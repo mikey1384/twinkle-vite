@@ -344,6 +344,14 @@ export interface ProjectChannelTargetMessage {
   isLumineSender: boolean;
 }
 
+export interface BranchCreatorChange {
+  what: string;
+  // The creator's version, then the branch's.
+  yours: string;
+  theirs: string;
+  isPoint: boolean;
+}
+
 export interface ProjectChannelMessage {
   // A finished shot its owner kept.
   movieTake?: { buildId: number; takeId: number } | null;
@@ -353,6 +361,27 @@ export interface ProjectChannelMessage {
     ownerUserId: number;
     contributorUserId: number;
     status: 'open' | 'closed' | 'declined';
+    ownerUsername?: string;
+    contributorUsername?: string;
+    // The start screen of the version that was sent.
+    pictureUrl?: string;
+    // What it changes of the creator's own work. isPoint: that is what the
+    // suggestion is for. isComplete: false when it couldn't all be checked.
+    creatorChanges?: { items: BranchCreatorChange[]; isComplete: boolean };
+    // False or absent on cards sent before Accept existed.
+    canAccept?: boolean;
+    // Absent until the creator presses Accept.
+    accept?: {
+      state:
+        | 'working'
+        | 'waiting_energy'
+        | 'needs_branch_owner'
+        | 'failed'
+        | 'accepted';
+      kept: string[];
+      left: string[];
+      paidBy: 'branch_owner' | 'creator';
+    };
     // The server sends the card again whenever Lumine's reply changes.
     lumineReply?: 'working' | 'answered';
   } | null;

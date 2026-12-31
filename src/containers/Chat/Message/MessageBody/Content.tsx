@@ -329,6 +329,7 @@ export default function Content({
           content={content}
           messageId={messageId}
           submission={parsedSettings?.buildContributionSubmission}
+          suggestionCard={parsedSettings?.buildSuggestionCard}
           myId={myId}
           sender={{
             id: userId,

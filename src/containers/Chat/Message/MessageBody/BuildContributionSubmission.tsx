@@ -8,6 +8,8 @@ import ContributionLumineFixPanel, {
   type BuildContributionLumineFix,
   type BuildContributionLumineFixDetails
 } from '~/components/Build/ContributionLumineFix';
+import SuggestionDecision from '~/components/Build/ProjectChannel/SuggestionDecision';
+import type { ProjectChannelMessage } from '~/components/Build/ProjectChannel/types';
 import Icon from '~/components/Icon';
 import BuildMessageCard, { BuildMessageCardChip } from './BuildMessageCard';
 import { Color } from '~/constants/css';
@@ -138,6 +140,7 @@ export default function BuildContributionSubmission({
   content,
   messageId,
   submission,
+  suggestionCard,
   myId,
   sender
 }: {
@@ -145,6 +148,8 @@ export default function BuildContributionSubmission({
   content: string;
   messageId: number;
   submission?: BuildContributionSubmissionPayload | null;
+  // Absent on cards sent before they had Accept.
+  suggestionCard?: ProjectChannelMessage['branchSuggestion'];
   myId: number;
   sender: {
     id: number;
@@ -199,15 +204,16 @@ export default function BuildContributionSubmission({
       ? v.state.buildContributionReleaseByRootBuildId?.[rootBuildId]
       : null
   );
+  const isDeclined = declined || suggestionCard?.status === 'declined';
   const payload = useMemo(
     () =>
       resolveBuildContributionSubmissionPayload({
         submission,
         cachedSubmissionState,
         cachedReleaseState,
-        declined
+        declined: isDeclined
       }),
-    [submission, cachedSubmissionState, cachedReleaseState, declined]
+    [submission, cachedSubmissionState, cachedReleaseState, isDeclined]
   );
   const title = String(payload?.title || 'their project');
   const branchLabel = String(payload?.branchLabel || 'their branch');
@@ -225,6 +231,13 @@ export default function BuildContributionSubmission({
   const hasUnresolvedLumineFix =
     (status === 'merging' || status === 'merged') && Boolean(lumineFix);
   const note = String(content || '').trim();
+  const acceptState = suggestionCard?.accept?.state;
+  // Accept takes the place of Merge, and asks about what it changes.
+  const hasDecision = Boolean(
+    suggestionCard?.canAccept &&
+      (acceptState === 'accepted' ||
+        (status === 'open' && suggestionCard.status === 'open'))
+  );
   const canUpdateApp = canUpdateAppFromBuildContributionSubmission({
     isOwner,
     isPublic: payload?.isPublic,
@@ -244,13 +257,13 @@ export default function BuildContributionSubmission({
 
   useEffect(() => {
     const shouldRecoverMissedOutcome =
-      status === 'open' || hasUnresolvedLumineFix;
+      status === 'open' || hasUnresolvedLumineFix || acceptState === 'working';
     if (!shouldRecoverMissedOutcome || !rootBuildId || !branchBuildId) {
       return;
     }
     // Waiting, failed, and stale fixes can also be closed by a branch edit or
     // a manual Main repair outside this chat surface.
-    const shouldPoll = Boolean(lumineFixStatus);
+    const shouldPoll = Boolean(lumineFixStatus) || acceptState === 'working';
     let canceled = false;
     const stopRecovery = startBuildContributionLumineFixRecovery({
       shouldPoll,
@@ -273,6 +286,12 @@ export default function BuildContributionSubmission({
           loadState: loadBuildContributionLumineFix
         });
         if (canceled || !result?.success) return;
+        for (const update of result.suggestionCards || [])
+          onUpdateMessageSettings({
+            channelId: update.channelId,
+            messageId: update.messageId,
+            settings: { buildSuggestionCard: update.card }
+          });
         const hasLumineFix = Object.prototype.hasOwnProperty.call(
           result,
           'lumineFix'
@@ -299,6 +318,7 @@ export default function BuildContributionSubmission({
     // Context actions and request helpers are stable and intentionally omitted.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
+    acceptState,
     branchBuildId,
     hasUnresolvedLumineFix,
     lumineFixStatus,
@@ -361,6 +381,7 @@ export default function BuildContributionSubmission({
             </GameCTAButton>
           ) : null}
           {isOwner &&
+          acceptState !== 'working' &&
           (status === 'open' ||
             (status === 'merged' && hasUnresolvedLumineFix)) ? (
             confirmingReplace ? (
@@ -384,7 +405,7 @@ export default function BuildContributionSubmission({
               </>
             ) : (
               <>
-                {status === 'open' ? (
+                {status === 'open' && !suggestionCard?.canAccept ? (
                   <GameCTAButton
                     variant="success"
                     size="md"
@@ -406,7 +427,7 @@ export default function BuildContributionSubmission({
                 >
                   Replace Main
                 </GameCTAButton>
-                {status === 'open' ? (
+                {status === 'open' && !suggestionCard?.canAccept ? (
                   <GameCTAButton
                     variant="neutral"
                     size="md"
@@ -438,6 +459,15 @@ export default function BuildContributionSubmission({
       }
     >
       {note ? <div className={noteClass}>{note}</div> : null}
+
+      {hasDecision && suggestionCard ? (
+        <SuggestionDecision
+          suggestion={suggestionCard}
+          messageId={messageId}
+          isCreator={isOwner}
+          viewerUserId={Number(myId)}
+        />
+      ) : null}
 
       {hasUnresolvedLumineFix ? (
         <ContributionLumineFixPanel
@@ -484,7 +514,9 @@ export default function BuildContributionSubmission({
         </div>
       ) : null}
 
-      {status === 'merged' && !hasUnresolvedLumineFix ? (
+      {status === 'merged' &&
+      !hasUnresolvedLumineFix &&
+      acceptState !== 'accepted' ? (
         <div className={settledClass}>
           <Icon icon="check" />
           <span>
@@ -544,8 +576,10 @@ export default function BuildContributionSubmission({
         <div className={ownerLookClass}>
           <Icon icon="info-circle" />
           <span>
-            {sender.username} has saved more changes since this message. Merging
-            takes the branch as it is now.
+            {sender.username} has saved more changes since this message.{' '}
+            {hasDecision
+              ? 'Accept adds the version they sent.'
+              : 'Merging takes the branch as it is now.'}
           </span>
         </div>
       ) : null}

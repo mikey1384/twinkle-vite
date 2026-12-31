@@ -2080,7 +2080,8 @@ export default function BuildEditor({
           branchMainUpdateNoticeState.lumineFixTargetsCurrentBranch,
         lumineFixControl: branchMainLumineFixControl,
         branchLumineFixControl: branchWorkspaceLumineFixControl,
-        onUpdate: handleUpdateCurrentBranchFromMain
+        onUpdate: handleUpdateCurrentBranchFromMain,
+        onReload: () => reconcileBuildFromWriter(Number(build.id))
       }
     : standaloneProjectLumineFixNoticeControl;
   const versionNavigationPanel = (

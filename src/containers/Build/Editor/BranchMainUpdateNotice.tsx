@@ -87,6 +87,8 @@ export interface BranchMainUpdateNoticeControl {
     onFix: () => void;
   } | null;
   onUpdate: BranchMainUpdateHandler;
+  // Shows the branch's files as they were just saved elsewhere.
+  onReload?: () => Promise<unknown> | void;
 }
 
 export type BranchMainUpdateHandler = (options?: {

@@ -557,6 +557,7 @@ export default function useChatSocket({
     socket.on('online_status_changed', handleOnlineStatusChange);
     socket.on('project_channel_created', handleProjectChannelCreated);
     socket.on('project_channel_message_updated', handleSuggestionCardUpdated);
+    socket.on('build_suggestion_card_updated', handlePrivateSuggestionUpdated);
     socket.on('project_channel_updated', handleProjectChannelUpdated);
     socket.on('project_channel_unlinked', handleProjectChannelUnlinked);
     socket.on('subject_changed', handleTopicChange);
@@ -634,6 +635,10 @@ export default function useChatSocket({
       socket.off(
         'project_channel_message_updated',
         handleSuggestionCardUpdated
+      );
+      socket.off(
+        'build_suggestion_card_updated',
+        handlePrivateSuggestionUpdated
       );
       socket.off('project_channel_updated', handleProjectChannelUpdated);
       socket.off('project_channel_unlinked', handleProjectChannelUnlinked);
@@ -738,6 +743,18 @@ export default function useChatSocket({
       suggestionCardUpdates(Number(payload.channelId || 0), [
         payload.message
       ]).forEach(onUpdateMessageSettings);
+    }
+
+    // The same card, sent by private message.
+    function handlePrivateSuggestionUpdated(payload: any) {
+      const channelId = Number(payload?.channelId || 0);
+      const messageId = Number(payload?.messageId || 0);
+      if (!channelId || !messageId || !payload?.card) return;
+      onUpdateMessageSettings({
+        channelId,
+        messageId,
+        settings: { buildSuggestionCard: payload.card }
+      });
     }
 
     // A teammate's "Request Team Chat" DM card was activated or declined.

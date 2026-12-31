@@ -126,6 +126,7 @@ export default function BuildCardTarget({
         content={content}
         messageId={messageId}
         submission={settings?.buildContributionSubmission}
+        suggestionCard={settings?.buildSuggestionCard}
         myId={myId}
         sender={sender}
       />

@@ -18,7 +18,13 @@ import useBranchSendToOwner from '../useBranchSendToOwner';
 // message box: that is where a kid working with Lumine is looking. One strip
 // that updates in place (never one button per reply), and it shrinks to a
 // single quiet line once the current saved work has been sent.
-export default function BranchSendToOwnerStrip({ build }: { build: any }) {
+export default function BranchSendToOwnerStrip({
+  build,
+  prepare
+}: {
+  build: any;
+  prepare?: React.ComponentProps<typeof BranchSubmitToOwnerPanel>['prepare'];
+}) {
   const { target, sentAt } = useBranchSendToOwner(build);
   const [modalShown, setModalShown] = useState(false);
   const ownerUserId = Number(target?.ownerUserId || 0);
@@ -103,6 +109,7 @@ export default function BranchSendToOwnerStrip({ build }: { build: any }) {
         >
           <BranchSubmitToOwnerPanel
             className={modalPanelClass}
+            prepare={prepare}
             rootBuildId={target.rootBuildId}
             branchBuildId={target.branchBuildId}
             hasWorkToSend={target.hasWorkToSend}

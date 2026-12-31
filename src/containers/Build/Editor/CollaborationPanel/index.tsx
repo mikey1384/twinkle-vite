@@ -1243,6 +1243,7 @@ export default function CollaborationPanel({
         ownerProfilePicUrl={target.ownerProfilePicUrl}
         ownerUsername={target.ownerUsername}
         submittedAt={target.submittedAt}
+        prepare={mainUpdateNoticeControl}
       />
     );
   }

@@ -5364,13 +5364,108 @@ export default function buildRequestHelpers({
       }
     },
 
+    async checkBuildSuggestion({
+      buildId,
+      contributionBuildId,
+      note
+    }: {
+      buildId: number;
+      contributionBuildId: number;
+      note: string;
+    }) {
+      try {
+        const { data } = await request.post(
+          `${URL}/build/${buildId}/contributions/${contributionBuildId}/suggestion-check`,
+          { note },
+          auth()
+        );
+        return data;
+      } catch (error) {
+        return handleError(error);
+      }
+    },
+
+    // Lumine switches the listed things on the branch to the creator's version.
+    async useCreatorVersionOnBranch({
+      buildId,
+      contributionBuildId,
+      note,
+      checkKey
+    }: {
+      buildId: number;
+      contributionBuildId: number;
+      note: string;
+      checkKey: string;
+    }) {
+      try {
+        const { data } = await request.post(
+          `${URL}/build/${buildId}/contributions/${contributionBuildId}/use-creator-version`,
+          { note, checkKey },
+          auth()
+        );
+        return data;
+      } catch (error) {
+        return handleError(error);
+      }
+    },
+
+    // choices: 'mine' or 'theirs' for each listed change. Left out, the first
+    // answers stand (covering the energy, or trying again).
+    async acceptBuildSuggestion({
+      buildId,
+      contributionBuildId,
+      suggestionMessageId,
+      choices,
+      payer
+    }: {
+      buildId: number;
+      contributionBuildId: number;
+      suggestionMessageId: number;
+      choices?: Array<'mine' | 'theirs'>;
+      payer: 'branch_owner' | 'creator';
+    }) {
+      try {
+        const { data } = await request.post(
+          `${URL}/build/${buildId}/contributions/${contributionBuildId}/accept-suggestion`,
+          { suggestionMessageId, choices, payer },
+          auth()
+        );
+        return data;
+      } catch (error) {
+        return handleError(error);
+      }
+    },
+
+    async openBuildSuggestionPlay({
+      buildId,
+      contributionBuildId,
+      suggestionMessageId
+    }: {
+      buildId: number;
+      contributionBuildId: number;
+      // Left out: the author's own branch as it is now.
+      suggestionMessageId?: number;
+    }) {
+      try {
+        const { data } = await request.post(
+          `${URL}/build/${buildId}/contributions/${contributionBuildId}/play-suggestion`,
+          { suggestionMessageId },
+          auth()
+        );
+        return data;
+      } catch (error) {
+        return handleError(error);
+      }
+    },
+
     async notifyBuildOwnerOfContribution({
       buildId,
       contributionBuildId,
       note,
       team,
       delivery,
-      clientRequestId
+      clientRequestId,
+      agreedCheckKey
     }: {
       buildId: number;
       contributionBuildId: number;
@@ -5378,11 +5473,13 @@ export default function buildRequestHelpers({
       team?: { channelId: number; bindingId: number };
       delivery?: 'auto';
       clientRequestId?: string;
+      // The list of changes to the creator's work that the sender agreed to.
+      agreedCheckKey?: string;
     }) {
       try {
         const { data } = await request.post(
           `${URL}/build/${buildId}/contributions/${contributionBuildId}/notify-owner`,
-          { note, team, delivery, clientRequestId },
+          { note, team, delivery, clientRequestId, agreedCheckKey },
           auth()
         );
         return data;
