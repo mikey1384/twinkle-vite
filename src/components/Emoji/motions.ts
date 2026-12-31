@@ -150,3 +150,12 @@ export function motionStyle(emoji: MovingEmoji) {
   }
   return style;
 }
+
+export const motionBodyClass = css`
+  display: block;
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transform-origin: 50% 100%;
+  img { position: absolute; inset: 0; margin: 0; width: 100%; height: 100%; object-fit: contain; }
+`;

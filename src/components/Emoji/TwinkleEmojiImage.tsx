@@ -14,7 +14,8 @@ export default function TwinkleEmojiImage({
   interactive,
   lazy,
   still,
-  moving,
+  replayOnHover,
+  prominent,
   named
 }: {
   token: string;
@@ -22,7 +23,8 @@ export default function TwinkleEmojiImage({
   interactive?: boolean;
   lazy?: boolean;
   still?: boolean;
-  moving?: boolean; // Plays, for a moving emoji. Without it, one still picture.
+  replayOnHover?: boolean;
+  prominent?: boolean;
   named?: boolean; // Says its name where no control around it does.
 }) {
   const emoji = useMemo(() => parseEmojiToken(token), [token]);
@@ -32,7 +34,7 @@ export default function TwinkleEmojiImage({
   useEffect(() => setFailed(false), [token]);
   if (!emoji) return <>{token}</>;
   if (failed) return <span>({emojiName(emoji)})</span>;
-  if (moving && !still && isMovingEmoji(emoji)) return <MovingEmojiImage emoji={emoji} size={size} interactive={interactive} onError={() => setFailed(true)} />;
+  if (!still && isMovingEmoji(emoji)) return <MovingEmojiImage key={token} emoji={emoji} size={size} interactive={interactive} named={named} replayOnHover={replayOnHover} prominent={prominent} onError={() => setFailed(true)} />;
   const details = interactive ? describeEmoji(emoji) : null;
   const image = (
     <img
@@ -44,6 +46,7 @@ export default function TwinkleEmojiImage({
       className={imageClass}
       style={{
         display: 'inline-block',
+        marginBlock: prominent ? '0.15em' : undefined,
         width: size,
         height: size,
         borderRadius: emoji.kind === 'boss' ? '22%' : undefined,

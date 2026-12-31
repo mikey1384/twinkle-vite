@@ -132,7 +132,7 @@ function readBlockPreviewClampLines(
         }
         if (child.tagName === 'BR') {
           addRects(child.getClientRects());
-        } else if (child.matches('.katex, img[data-emoji]')) {
+        } else if (child.matches('.katex, [data-emoji]')) {
           addRects(child.getClientRects());
         } else {
           collectLineRects(child);

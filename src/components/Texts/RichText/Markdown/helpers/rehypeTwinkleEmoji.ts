@@ -5,7 +5,7 @@ import { hasTwinkleEmoji, isMovingEmoji, parseEmojiToken, TWINKLE_EMOJI_PATTERN 
 
 export const TWINKLE_EMOJI_ATTR = 'data-twinkle-emoji';
 export const STANDARD_EMOJI_ATTR = 'data-standard-emoji';
-// The one moving emoji of a message. Any others in it stay still.
+// Only the first moving emoji gets extra space. All play at their rendered size.
 export const MOVING_EMOJI_ATTR = 'data-moving-emoji';
 const SKIP = new Set(['code', 'pre', 'a']);
 
@@ -14,7 +14,7 @@ const SKIP = new Set(['code', 'pre', 'a']);
 export default function rehypeTwinkleEmoji({ earned = false }: { earned?: boolean } = {}) {
   return (tree: Root) => {
     let count = 0;
-    let moves = false;
+    let hasLargeMotion = false;
     walk(tree);
     if (count && count <= 3 && !visibleText(tree).trim()) markBig(tree);
 
@@ -32,8 +32,8 @@ export default function rehypeTwinkleEmoji({ earned = false }: { earned?: boolea
         for (const { index, text, attr, value } of found) {
           if (index > last) parts.push({ type: 'text', value: child.value.slice(last, index) });
           const properties: Record<string, string> = { [attr]: value };
-          if (!moves && attr === TWINKLE_EMOJI_ATTR && isMovingEmoji(parseEmojiToken(text))) {
-            moves = true;
+          if (!hasLargeMotion && attr === TWINKLE_EMOJI_ATTR && isMovingEmoji(parseEmojiToken(text))) {
+            hasLargeMotion = true;
             properties[MOVING_EMOJI_ATTR] = 'true';
           }
           parts.push({ type: 'element', tagName: 'span', properties, children: [] });

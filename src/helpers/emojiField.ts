@@ -7,7 +7,7 @@
 // our mark) is one private character on screen, so it moves and deletes as one.
 // Everything that reads or sets field.value sees only the saved text; nothing
 // else in the site knows about this. Emoji typed on the device are left alone.
-import { emojiName, hasTwinkleEmoji, parseEmojiToken, TWINKLE_EMOJI_PATTERN } from './twinkleEmoji';
+import { emojiName, hasTwinkleEmoji, isMovingEmoji, parseEmojiToken, TWINKLE_EMOJI_PATTERN, type TwinkleEmoji } from './twinkleEmoji';
 import { MARKED_EMOJI_PATTERN, standardEmojiSource, TWINKLE_MARK } from './standardEmojiArt';
 
 type Field = HTMLInputElement | HTMLTextAreaElement;
@@ -76,6 +76,7 @@ export function attachEmojiField(field: Field, earned = false) {
   let layer: HTMLDivElement | null = null;
   let body: HTMLDivElement | null = null;
   let drawn = '';
+  let starts = new Map<number, number>();
   let inlineFont: string | null = null; // The box's own, while ours is on.
   let pageFont = '';
   let composing = false;
@@ -104,6 +105,7 @@ export function attachEmojiField(field: Field, earned = false) {
     layer?.remove();
     layer = body = null;
     drawn = '';
+    starts.clear();
   });
   observer.observe(field);
   if (parent) observer.observe(parent);
@@ -145,6 +147,7 @@ export function attachEmojiField(field: Field, earned = false) {
       void loadEmojiFont().then((ready) => { if (ready && field.isConnected) refresh(); });
       return;
     }
+    const previous = drawn;
     drawn = text;
     if (!layer) {
       layer = document.createElement('div');
@@ -159,7 +162,19 @@ export function attachEmojiField(field: Field, earned = false) {
       pageFont = getComputedStyle(field).fontFamily;
     }
     field.style.fontFamily = `'Twinkle Emoji Slots', ${pageFont}`;
+    // Rebuilding the overlay on each keystroke must not restart every animation.
+    // Match unchanged text on either side of the caret, including duplicate emoji.
+    const nextStarts = new Map<number, number>();
+    const caret = field.selectionStart ?? text.length;
+    const delta = text.length - previous.length;
+    let suffix = text.length;
+    while (suffix > caret && text[suffix - 1] === previous[suffix - 1 - delta]) suffix--;
+    let prefix = 0;
+    while (prefix < Math.min(suffix, suffix - delta) && text[prefix] === previous[prefix]) prefix++;
+    let offset = 0;
     body!.replaceChildren(...text.split(/([\ue000-\ue3ff])/).map((part, index) => {
+      const at = offset;
+      offset += part.length;
       const code = index % 2 ? codes[part.charCodeAt(0) - SLOT_FIRST] : undefined;
       if (!code) return document.createTextNode(part);
       const gap = document.createElement('span');
@@ -170,9 +185,18 @@ export function attachEmojiField(field: Field, earned = false) {
       image.style.cssText = 'position:absolute;left:50%;top:50%;width:1.24em;height:1.24em;max-width:none;object-fit:contain;transform:translate(-50%,-50%);margin:0;';
       gap.append(part, image);
       if (code.endsWith(TWINKLE_MARK)) drawStandard(image, code.slice(0, -TWINKLE_MARK.length));
-      else drawEarned(image, code);
+      else {
+        const emoji = parseEmojiToken(code)!;
+        if (isMovingEmoji(emoji)) {
+          const oldAt = at < prefix ? at : at >= suffix ? at - delta : -1;
+          const start = starts.get(oldAt) ?? performance.now();
+          nextStarts.set(at, start);
+          drawEarned(image, emoji, start);
+        } else drawEarned(image, emoji);
+      }
       return gap;
     }));
+    starts = nextStarts;
     // A last empty line still counts in the box.
     if (text.endsWith('\n')) body!.append('\u200b');
     if (layer.previousSibling !== field) field.after(layer);
@@ -181,6 +205,7 @@ export function attachEmojiField(field: Field, earned = false) {
 
   function clear() {
     drawn = '';
+    starts.clear();
     layer?.remove();
     if (inlineFont === null) return;
     field.style.fontFamily = inlineFont;
@@ -243,8 +268,7 @@ function drawStandard(image: HTMLImageElement, emoji: string) {
   image.src = standardEmojiSource(emoji)!;
 }
 
-function drawEarned(image: HTMLImageElement, code: string) {
-  const emoji = parseEmojiToken(code)!;
+function drawEarned(image: HTMLImageElement, emoji: TwinkleEmoji, start?: number) {
   if (emoji.kind === 'monster' || emoji.kind === 'moveMonster' || emoji.kind === 'craft') image.style.imageRendering = 'pixelated';
   if (emoji.kind === 'boss') image.style.borderRadius = '22%';
   image.onerror = () => {
@@ -253,6 +277,35 @@ function drawEarned(image: HTMLImageElement, code: string) {
       style: 'position:absolute;inset:0.1em 0;border-radius:4px;background:#dce3ed', title: emojiName(emoji)
     }));
   };
+  if (isMovingEmoji(emoji) && start !== undefined) {
+    void import('~/components/Emoji/motions').then(({ motionBodyClass, motionPictures, motionStyle }) => {
+      if (!image.isConnected) return;
+      const style = motionStyle(emoji);
+      const delay = (start - performance.now()) + 'ms';
+      const slot = document.createElement('span');
+      slot.style.cssText = image.style.cssText;
+      const body = document.createElement('span');
+      body.className = motionBodyClass + ' ' + style.body;
+      body.style.animationDelay = delay;
+      slot.append(body);
+      image.replaceWith(slot);
+      motionPictures(emoji).forEach((src, index) => {
+        const frame = document.createElement('img');
+        frame.alt = '';
+        frame.style.imageRendering = image.style.imageRendering;
+        frame.style.opacity = index === style.rest ? '1' : '0';
+        frame.className = style.pictures[index];
+        frame.style.animationDelay = delay;
+        frame.onerror = () => {
+          slot.replaceWith(image);
+          image.onerror?.(new Event('error'));
+        };
+        body.append(frame);
+        frame.src = src;
+      });
+    }, () => image.onerror?.(new Event('error')));
+    return;
+  }
   void import('~/components/Emoji/details').then(({ emojiSource }) => { image.src = emojiSource(emoji); }, () => image.onerror?.(new Event('error')));
 }
 
@@ -313,8 +366,10 @@ function replaceText(field: Field, before: string, start: number, end: number, a
     if (adding ? document.execCommand('insertText', false, adding) : document.execCommand('delete')) return caretOf(field);
   }
   native(field).set!.call(field, before.slice(0, start) + adding + before.slice(end));
-  field.dispatchEvent(new Event('input', { bubbles: true }));
   const at = start + adding.length;
+  // Restore the edit position before the overlay handles input, without focusing the field.
+  field.setSelectionRange(at, at);
+  field.dispatchEvent(new Event('input', { bubbles: true }));
   requestAnimationFrame(() => {
     // Nothing scrolls a box that isn't being typed in, so show the end of it.
     if (end === before.length && document.activeElement !== field) {

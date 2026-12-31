@@ -1,14 +1,21 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { css, cx } from '@emotion/css';
 import { emojiName } from '~/helpers/twinkleEmoji';
-import { motionPictures, motionStyle, type MovingEmoji } from './motions';
+import { motionBodyClass, motionPictures, motionStyle, type MovingEmoji } from './motions';
+
+// Share one observer across a long feed. Restart only after a full exit.
+const listeners = new WeakMap<Element, (visible: boolean) => void>();
+let observer: IntersectionObserver | undefined;
 
 // A moving emoji. It starts when it comes into view, plays three times and
 // rests. In a post a tap plays it again; in the keyboard, pointing at it does.
-export default function MovingEmojiImage({ emoji, size, interactive, onError }: {
+export default function MovingEmojiImage({ emoji, size, interactive, named, replayOnHover, prominent, onError }: {
   emoji: MovingEmoji;
   size: number | string;
   interactive?: boolean;
+  named?: boolean;
+  replayOnHover?: boolean;
+  prominent?: boolean;
   onError: () => void;
 }) {
   const [plays, setPlays] = useState(0);
@@ -20,27 +27,34 @@ export default function MovingEmojiImage({ emoji, size, interactive, onError }: 
   useEffect(() => {
     const box = boxRef.current;
     if (!box || typeof IntersectionObserver === 'undefined') return setPlays(1);
-    const observer = new IntersectionObserver(([entry]) => {
-      if (!entry.isIntersecting) return;
-      observer.disconnect();
-      setPlays((count) => count || 1);
-    }, { threshold: 0.5 });
+    observer ??= new IntersectionObserver((entries) => {
+      for (const entry of entries) {
+        if (!entry.isIntersecting || entry.intersectionRatio >= 0.5) {
+          listeners.get(entry.target)?.(entry.isIntersecting);
+        }
+      }
+    }, { threshold: [0, 0.5] });
+    listeners.set(box, (visible) => setPlays((count) => visible ? count || 1 : 0));
     observer.observe(box);
-    return () => observer.disconnect();
-  }, []);
+    return () => {
+      observer?.unobserve(box);
+      listeners.delete(box);
+    };
+  }, [interactive]); // The button wrapper replaces the observed span.
 
   const image = (
     <span
       ref={boxRef}
       className={boxClass}
-      style={{ width: size, height: size }}
+      style={{ width: size, height: size, marginBlock: prominent ? '0.15em' : 0 }}
+      data-emoji=""
       data-moving={plays}
-      role={interactive ? undefined : 'img'}
-      aria-label={interactive ? undefined : name}
-      onPointerEnter={interactive ? undefined : () => setPlays((count) => count + 1)}
+      role={named && !interactive ? 'img' : undefined}
+      aria-label={named && !interactive ? name : undefined}
+      onPointerEnter={replayOnHover ? () => setPlays((count) => count + 1) : undefined}
     >
       {/* A new key starts the whole motion over, every picture in step. */}
-      <span key={plays} className={cx(bodyClass, plays > 0 && style.body)}>
+      <span key={plays} className={cx(motionBodyClass, plays > 0 && style.body)}>
         {pictures.map((src, index) => (
           <img key={index} src={src} alt="" draggable={false} onError={onError}
             className={plays > 0 ? style.pictures[index] : undefined}
@@ -61,15 +75,7 @@ export default function MovingEmojiImage({ emoji, size, interactive, onError }: 
 const boxClass = css`
   display: inline-block;
   vertical-align: -0.38em;
-  margin: 0.15em 0.08em;
-`;
-const bodyClass = css`
-  display: block;
-  position: relative;
-  width: 100%;
-  height: 100%;
-  transform-origin: 50% 100%;
-  img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+  margin-inline: 0.08em;
 `;
 const buttonClass = css`
   display: inline;

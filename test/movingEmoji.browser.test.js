@@ -29,11 +29,28 @@ const ENTRY = `
   import { MemoryRouter } from 'react-router-dom';
   import EmojiPanel from '~/components/Emoji/EmojiPanel';
   import TwinkleEmojiImage from '~/components/Emoji/TwinkleEmojiImage';
+  import EmojiText from '~/components/Emoji/EmojiText';
+  import { attachEmojiField, loadEmojiFont, insertAtCaret } from '~/helpers/emojiField';
+  window.insertAtCaret = insertAtCaret;
+  window.togglePreview = () => {
+    const root = createRoot(document.body.appendChild(document.createElement('aside')));
+    window.setInteractive = (interactive) => root.render(<TwinkleEmojiImage token=":move-square-yay:" interactive={interactive} />);
+    window.setInteractive(false);
+  };
+  window.showField = async (text) => {
+    await loadEmojiFont();
+    const field = document.body.appendChild(document.createElement('textarea'));
+    attachEmojiField(field, true);
+    field.value = text;
+  };
   window.picked = [];
   window.show = (tokens, mode) => createRoot(document.getElementById('root')).render(
     <MemoryRouter>
-      <div id="posts">{tokens.map((token) => <TwinkleEmojiImage key={token} token={token} size="6em" moving interactive named />)}</div>
-      {mode && <div id="panel"><EmojiPanel mode={mode} onPick={(text) => window.picked.push(text)} /></div>}
+      <div id="posts">{tokens.map((token) => <TwinkleEmojiImage key={token} token={token} size="6em" interactive named />)}</div>
+      {mode === 'preview' ? <div id="preview">
+        <EmojiText>{':move-square-yay::move-square-roar:'}</EmojiText>
+        <blockquote><EmojiText>{':move-lumine-thanks:'}</EmojiText></blockquote>
+      </div> : mode && <div id="panel"><EmojiPanel mode={mode} onPick={(text) => window.picked.push(text)} /></div>}
     </MemoryRouter>
   );`;
 let browser, script;
@@ -67,7 +84,7 @@ async function open(width, { tokens = [], mode, reducedMotion, beatRedSquare = t
     const { pathname } = new URL(route.request().url());
     if (pathname === '/') return route.fulfill({ contentType: 'text/html', body: '<!doctype html><style>:root{--px:1px}body{margin:0;font:16px sans-serif}#panel{max-width:372px;height:420px;display:flex;flex-direction:column;overflow:hidden;border:1px solid #cbd5e1}</style><div id="root"></div>' });
     const file = path.join(ROOT, 'public', pathname);
-    if (existsSync(file)) return route.fulfill({ body: readFileSync(file), contentType: 'image/webp' });
+    if (existsSync(file)) return route.fulfill({ body: readFileSync(file), contentType: pathname.endsWith('.ttf') ? 'font/ttf' : 'image/webp' });
     problems.push(`missing ${pathname}`);
     return route.fulfill({ status: 404 });
   });
@@ -149,4 +166,68 @@ test('locked moves say how to earn them, and reactions have no Moving tab', asyn
   const reactions = await open(390, { mode: 'earned' });
   assert.equal(await reactions.page.getByRole('tab', { name: 'Moving' }).count(), 0);
   await reactions.page.close();
+});
+
+test('the reply and quote animate independently without intercepting the feed click', async () => {
+  const { page, problems } = await open(375, { mode: 'preview' });
+  const emoji = page.locator('#preview [role=img]');
+  await page.waitForFunction(() => document.querySelectorAll('#preview [data-moving="1"]').length === 3);
+  assert.equal(await page.locator('#preview button').count(), 0);
+  const transforms = (time) => emoji.evaluateAll((boxes, ms) => boxes.map((box) => {
+    const body = box.firstElementChild;
+    const [animation] = body.getAnimations();
+    animation.pause();
+    animation.currentTime = ms;
+    return getComputedStyle(body).transform;
+  }), time);
+  await emoji.first().hover();
+  assert.equal(await emoji.first().getAttribute('data-moving'), '1');
+  const first = await transforms(0);
+  const second = await transforms(710);
+  first.forEach((value, index) => assert.notEqual(value, second[index]));
+  await page.locator('#preview').evaluate((node) => { node.style.marginTop = '1500px'; });
+  await page.waitForFunction(() => document.querySelectorAll('#preview [data-moving="0"]').length === 3);
+  await page.locator('#preview').scrollIntoViewIfNeeded();
+  await page.waitForFunction(() => document.querySelectorAll('#preview [data-moving="1"]').length === 3);
+  assert.deepEqual(problems, []);
+  await page.close();
+});
+
+test('draft animation survives typing and keeps the saved tokens', async () => {
+  const { page, problems } = await open(390);
+  const text = ':move-square-yay::move-square-roar:';
+  await page.evaluate((value) => window.showField(value), text);
+  const field = page.locator('textarea');
+  await page.waitForFunction(() => document.querySelector('[data-emoji-layer]')?.getAnimations({ subtree: true }).length >= 2);
+  await page.waitForTimeout(250);
+  await field.press('End');
+  await field.press('x');
+  assert.equal(await page.evaluate(() => document.querySelector('textarea').value), text + 'x');
+  await page.waitForFunction(() => document.querySelector('[data-emoji-layer]')?.getAnimations({ subtree: true }).length >= 2);
+  assert.ok(await page.locator('[data-emoji-layer]').evaluate((node) =>
+    node.getAnimations({ subtree: true }).every((a) => a.effect.getTiming().delay <= -200)));
+  await page.evaluate(() => {
+    const node = document.querySelector('textarea');
+    node.blur();
+    window.insertAtCaret(node, 'a', { start: 0, end: 0 });
+  });
+  await page.waitForFunction(() => document.querySelector('[data-emoji-layer]')?.getAnimations({ subtree: true }).length >= 2);
+  assert.ok(await page.locator('[data-emoji-layer]').evaluate((node) =>
+    node.getAnimations({ subtree: true }).every((a) => a.effect.getTiming().delay <= -200)));
+  assert.deepEqual(problems, []);
+  await page.close();
+});
+
+test('expanding a preview keeps observing the new emoji box', async () => {
+  const { page, problems } = await open(375);
+  await page.evaluate(() => window.togglePreview());
+  await page.waitForSelector('aside [data-moving="1"]');
+  await page.evaluate(() => window.setInteractive(true));
+  await page.waitForSelector('aside button [data-moving="1"]');
+  await page.locator('aside').evaluate((node) => { node.style.marginTop = '1500px'; });
+  await page.waitForSelector('aside button [data-moving="0"]', { state: 'attached', timeout: 3000 });
+  await page.locator('aside').scrollIntoViewIfNeeded();
+  await page.waitForSelector('aside button [data-moving="1"]', { timeout: 3000 });
+  assert.deepEqual(problems, []);
+  await page.close();
 });

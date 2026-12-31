@@ -181,7 +181,7 @@ export default function EmojiPanel({ mode = 'all', onPick }: { mode?: EmojiPanel
         aria-label={locked ? `${name}, locked. ${locked}` : name}
         className={cx(choiceClass, moving && movingChoiceClass, locked && lockedClass)}
         onClick={() => (locked ? setNotice(`${name}: ${locked}`) : pick(text))}>
-        {emoji ? <TwinkleEmojiImage token={text} size={moving ? 50 : 34} lazy still={!!locked} moving={moving} /> : <StandardEmojiImage emoji={text} size={30} lazy />}
+        {emoji ? <TwinkleEmojiImage token={text} size={moving ? 50 : 34} lazy replayOnHover prominent={moving && !locked} still={!!locked} /> : <StandardEmojiImage emoji={text} size={30} lazy />}
       </button>
     );
   }

@@ -130,7 +130,7 @@ test('every emoji in the keyboard has a picture', () => {
   }
 });
 
-test('one moving emoji moves in a message; any other stays still', () => {
+test('only the first moving emoji gets extra space in a message', () => {
   const tree = p(text('hi :move-zero-hi: and :move-ciel-wow:'));
   rehypeTwinkleEmoji({ earned: true })(tree);
   assert.deepEqual(emojiIn(tree).map((node) => node.properties['data-moving-emoji']), ['true', undefined]);

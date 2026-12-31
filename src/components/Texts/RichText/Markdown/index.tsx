@@ -645,13 +645,14 @@ function Markdown({
     if (attribs[STANDARD_EMOJI_ATTR]) {
       return <StandardEmojiImage key={key} emoji={attribs[STANDARD_EMOJI_ATTR]} size={big ? '3.4em' : undefined} />;
     }
-    const moving = !!attribs[MOVING_EMOJI_ATTR] && !isPreview;
+    const largeMotion = !!attribs[MOVING_EMOJI_ATTR] && !isPreview;
     return (
       <TwinkleEmojiImage
         key={key}
         token={`:${attribs[TWINKLE_EMOJI_ATTR]}:`}
-        size={moving ? '6em' : big ? '4em' : undefined}
-        moving={moving}
+        size={largeMotion ? '6em' : big ? '4em' : undefined}
+        prominent={largeMotion}
+        still={isInvisible}
         interactive={!isPreview && !isInvisible}
         named
       />
