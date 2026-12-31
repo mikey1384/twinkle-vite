@@ -161,7 +161,7 @@ export default function ImageGenerator({
   const deletedHistoryIdsRef = useRef<Set<number>>(new Set());
   const resumingHistoryItemRef = useRef<AIImageHistoryItem | null>(null);
   const generatedImageUrlRef = useRef<string | null>(null);
-  const [model, setModel] = useState<OpenAiImageModel>(GPT_IMAGE_2_6_FLARE);
+  const [chosenModel, setModel] = useState<OpenAiImageModel>();
   const [followUpModel, setFollowUpModel] = useState<OpenAiImageModel>(
     GPT_IMAGE_2_6_SUNBURST
   );
@@ -175,6 +175,9 @@ export default function ImageGenerator({
   const [followUpQuality, setFollowUpQuality] =
     useState<AiImageQuality>('high');
   const [drawingCanvasUrl, setDrawingCanvasUrl] = useState<string | null>(null);
+  const model = chosenModel ?? (referenceImage || (mode === 'draw' && drawingCanvasUrl)
+    ? GPT_IMAGE_2_6_SUNBURST
+    : GPT_IMAGE_2_6_FLARE);
   const [canvasHasContent, setCanvasHasContent] = useState(false);
   const [aiUsagePolicy, setAiUsagePolicy] = useState<AiUsagePolicy | null>(
     null
@@ -315,7 +318,7 @@ export default function ImageGenerator({
     const savedFollowUpModel = upgradeRetiredImageModel(
       userSettings?.aiImage?.followUpModel
     );
-    setModel(isImage26Model(savedModel) ? savedModel : GPT_IMAGE_2_6_FLARE);
+    setModel(isImage26Model(savedModel) ? savedModel : undefined);
     setFollowUpModel(
       isImage26Model(savedFollowUpModel)
         ? savedFollowUpModel
