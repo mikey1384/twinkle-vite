@@ -21,7 +21,7 @@ const result =
 test('anonymous projection preserves scripts and strips query and credentials', async () => {
   for (const url of [
     '/app/42/?utm_source=private',
-    '/api/doc/app/42?kind=subjects&docid=43'
+    '/app/42?kind=subjects&docid=43&host=other'
   ]) {
     const r = await serveDocument(
       { ...req, url },
@@ -94,4 +94,57 @@ test('hidden, omitted and transient results preserve React with distinct search 
     );
     assert.equal(r.headers['Retry-After'], status === 503 ? '60' : undefined);
   }
+});
+
+test('the deployed function resolves the rewrite destination and never borrows a previous deployment shell', async (t) => {
+  const original = process.env.VERCEL_URL;
+  const host = 'test-docs.vercel.app';
+  process.env.VERCEL_URL = host;
+  t.after(() => {
+    if (original === undefined) delete process.env.VERCEL_URL;
+    else process.env.VERCEL_URL = original;
+  });
+  const handler = (await import('../api/public-document.js')).default;
+  const calls = [];
+  let offline = true;
+  t.mock.method(globalThis, 'fetch', async (url) => {
+    calls.push(url);
+    if (offline) throw Error('offline');
+    if (url === 'https://' + host + '/twinkle.html')
+      return new Response(html + '<!-- https://' + host + '/assets/ -->');
+    assert.equal(url, 'https://api.twinkle.network/public-document/app/42');
+    return Response.json(data);
+  });
+  async function run(url, method = 'GET') {
+    const response = {};
+    await handler(
+      { ...req, url, method },
+      {
+        writeHead(status, headers) {
+          Object.assign(response, { status, headers });
+        },
+        end(body) {
+          response.body = body;
+        }
+      }
+    );
+    return response;
+  }
+  const internal = '/app/42?kind=app&docid=42&host=www.twin-kle.com';
+  assert.equal(
+    (await run(internal)).headers.Location,
+    internal + '&_twinkleStatic=1'
+  );
+  offline = false;
+  assert.match((await run(internal)).body, /rel="canonical"/);
+  assert.equal(
+    (await run(internal + '&preview=1')).headers['X-Robots-Tag'],
+    'noindex'
+  );
+  assert.equal((await run('/app/42?docid=43', 'HEAD')).body, undefined);
+  assert.equal(
+    (await run('/api/public-document?_docKind=app&_docId=4x')).status,
+    404
+  );
+  assert.equal(calls.length, 4);
 });

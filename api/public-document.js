@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { serveDocument } from '../../../scripts/publicDocument.js';
+import { serveDocument } from '../scripts/publicDocument.js';
 
 // Cache the immutable shell only. The function builder may run before Vite,
 // so verify even a bundled file belongs to this exact deployment.
@@ -28,12 +28,13 @@ async function loadTemplate() {
 
 let template;
 export default async function handler(req, res) {
+  // Vercel preserves the incoming path. Only that path selects a document.
+  const path = req.url;
   let html;
   try {
     html = await (template ??= loadTemplate());
   } catch {
     template = undefined;
-    const path = req.url.replace(/^\/api\/doc\//, '/');
     // The rewrite explicitly excludes this key. Never redirect off-site.
     if (
       /^\/(app|subjects)\/[1-9]\d{0,9}\/?(\?.*)?$/.test(path) &&

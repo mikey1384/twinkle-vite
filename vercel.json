@@ -1,7 +1,7 @@
 {
   "ignoreCommand": "git diff --quiet HEAD^ HEAD -- . ':(exclude)test' ':(exclude)docs' ':(exclude)*.md' ':(exclude)**/*.md' ':(exclude).claude'",
   "functions": {
-    "api/doc/**/*.js": { "includeFiles": "dist/twinkle.html", "regions": ["hnd1"] }
+    "api/public-document.js": { "includeFiles": "dist/twinkle.html", "regions": ["hnd1"] }
   },
   "headers": [
     {
@@ -228,7 +228,7 @@
       "source": "/:kind(subjects|app)/:docid([1-9][0-9]{0,9}){/}?",
       "missing": [{ "type": "query", "key": "_twinkleStatic" }],
       "has": [{ "type": "host", "value": "^www\\.twin-kle\\.com$" }],
-      "destination": "/api/doc/:kind/:docid"
+      "destination": "/api/public-document"
     },
     { "source": "/((?!assets/).*)", "destination": "/twinkle.html" }
   ]

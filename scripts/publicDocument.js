@@ -79,10 +79,9 @@ export async function serveDocument(req, html, read = fetch) {
   if (!['GET', 'HEAD'].includes(req.method)) return { ...shell(405), html: '' };
   if (req.headers.host !== 'www.twin-kle.com') return notIndexed(404);
   const [path, ...rest] = req.url.split('?');
-  const match = /^\/(?:api\/doc\/)?(app|subjects)\/([1-9]\d{0,9})\/?$/.exec(
-    path
-  );
+  const match = /^\/(app|subjects)\/([1-9]\d{0,9})\/?$/.exec(path);
   if (!match) return notIndexed(404);
+  // The host matcher and route captures also appear as query keys on Vercel.
   const keys = [...new URLSearchParams(rest.join('?')).keys()];
   if (
     keys.some((key) =>
@@ -93,7 +92,7 @@ export async function serveDocument(req, html, read = fetch) {
   if (
     keys.some(
       (key) =>
-        !/^(kind|docid|utm_[a-z_]+|_twinkleUpdate|_twinkleLazyImportReload|refBuild)$/.test(
+        !/^(host|kind|docid|utm_[a-z_]+|_twinkleUpdate|_twinkleLazyImportReload|refBuild)$/.test(
           key
         )
     )
