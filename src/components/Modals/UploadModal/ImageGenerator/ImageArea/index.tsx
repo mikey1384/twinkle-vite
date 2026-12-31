@@ -81,7 +81,7 @@ export default function ImageArea({
   energyLoading,
   followUpModel,
   onFollowUpModelChange,
-  followUpEngine = 'gemini',
+  followUpEngine = 'openai',
   onFollowUpEngineChange,
   followUpQuality = 'high',
   onFollowUpQualityChange,

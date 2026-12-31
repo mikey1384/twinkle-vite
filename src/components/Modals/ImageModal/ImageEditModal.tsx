@@ -146,7 +146,7 @@ export default function ImageEditModal({
   const [activeCollections, setActiveCollections] = useState<
     AIImageCollection[]
   >([]);
-  // Nano Banana 3 by default (12-09); Flare/Sunburst stay one pick away.
+  // Sunburst by default (12-31); Flare and Nano Banana 3 stay one pick away.
   const [editEngine, setEditEngine] = useState<AiImageEngine>(
     DEFAULT_AI_IMAGE_ENGINE
   );

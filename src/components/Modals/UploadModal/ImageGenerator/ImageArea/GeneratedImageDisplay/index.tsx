@@ -83,7 +83,7 @@ export default function GeneratedImageDisplay({
   energyLoading = false,
   followUpModel,
   onFollowUpModelChange,
-  followUpEngine = 'gemini',
+  followUpEngine = 'openai',
   onFollowUpEngineChange,
   followUpQuality = 'high',
   onFollowUpQualityChange,

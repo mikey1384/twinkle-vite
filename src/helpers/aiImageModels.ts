@@ -86,12 +86,10 @@ export interface AiImageGenerationEstimate {
   fullBatteryUnits: number;
 }
 
-// Mikey 12-09: Nano Banana 3 is the default image generator for the Draw
-// menu and the Image Editor. Lumine Build Studio starts from Flare (12-31).
-// OpenAI Flare/Sunburst stay
-// one pick away.
+// Mikey 12-31: OpenAI's newest is the default image generator everywhere
+// (Flare for new images, Sunburst for edits). Nano Banana 3 stays one pick away.
 export type AiImageEngine = 'gemini' | 'openai';
-export const DEFAULT_AI_IMAGE_ENGINE: AiImageEngine = 'gemini';
+export const DEFAULT_AI_IMAGE_ENGINE: AiImageEngine = 'openai';
 export const NANO_BANANA_3_MODEL = 'gemini-nano-banana-3';
 export const NANO_BANANA_3_LABEL = 'Nano Banana 3';
 // ids older apps and CLIs still send; they all mean Nano Banana 3 now
@@ -125,8 +123,8 @@ function hasModel(model: unknown) {
 
 // Mirrors API constants/aiImage.ts resolveImageEngine, in its order: an
 // explicit engine wins; then a named model (a GPT id, retired 2.5 ids
-// included, means OpenAI); with neither, an OpenAI continuation handle keeps
-// the edit on OpenAI. Everything else gets Nano Banana 3.
+// included, means OpenAI); with neither, a continuation handle keeps the edit
+// with whoever made the picture. Everything else gets OpenAI.
 export function resolveRequestedImageEngine({
   engine,
   model,
@@ -147,11 +145,13 @@ export function resolveRequestedImageEngine({
       ? 'openai'
       : 'gemini';
   }
-  return [previousResponseId, previousImageId].some(
+  const handles = [previousResponseId, previousImageId].filter(Boolean);
+  if (!handles.length) return DEFAULT_AI_IMAGE_ENGINE;
+  return handles.some(
     (id) => typeof id === 'string' && OPENAI_IMAGE_HANDLE_PREFIX.test(id)
   )
     ? 'openai'
-    : DEFAULT_AI_IMAGE_ENGINE;
+    : 'gemini';
 }
 
 export interface ResolvedImageRequestSettings {

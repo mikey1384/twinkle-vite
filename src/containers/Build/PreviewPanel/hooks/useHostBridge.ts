@@ -4666,8 +4666,8 @@ export function useHostBridge({
 
             // One resolution (mirroring the API's engine order, retired ids
             // upgraded first) feeds the confirmation, the generation and the
-            // recovery status reads. No engine, model or OpenAI handle means
-            // Nano Banana 3 (12-09).
+            // recovery status reads. No engine, model or handle means OpenAI
+            // (12-31).
             const imageSettings = resolveImageRequestSettings(payload || {});
             if (!imageSettings) {
               throw createPreviewBridgeError(

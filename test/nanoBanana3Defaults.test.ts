@@ -18,17 +18,17 @@ import {
 const read = (file: string) =>
   readFileSync(path.resolve(process.cwd(), 'src', file), 'utf8');
 
-test('Nano Banana 3 is the default engine; saved and explicit choices are kept', () => {
-  assert.equal(DEFAULT_AI_IMAGE_ENGINE, 'gemini');
+test('OpenAI is the default engine (Mikey 12-31); saved and explicit choices are kept', () => {
+  assert.equal(DEFAULT_AI_IMAGE_ENGINE, 'openai');
   assert.equal(NANO_BANANA_3_MODEL, 'gemini-nano-banana-3');
   assert.equal(NANO_BANANA_3_LABEL, 'Nano Banana 3');
-  assert.equal(parseAiImageEngine(undefined), 'gemini');
-  assert.equal(parseAiImageEngine('bogus'), 'gemini');
-  assert.equal(parseAiImageEngine('openai'), 'openai');
+  assert.equal(parseAiImageEngine(undefined), 'openai');
+  assert.equal(parseAiImageEngine('bogus'), 'openai');
+  assert.equal(parseAiImageEngine('gemini'), 'gemini');
 });
 
-test('host bridge engine: no engine → Nano Banana 3; explicit engine or GPT model → kept', () => {
-  assert.equal(resolveRequestedImageEngine({}), 'gemini');
+test('host bridge engine: no engine → OpenAI; explicit engine or model → kept', () => {
+  assert.equal(resolveRequestedImageEngine({}), 'openai');
   assert.equal(resolveRequestedImageEngine({ model: 'gemini-nano-banana-2.1' }), 'gemini');
   assert.equal(resolveRequestedImageEngine({ model: 'gpt-image-2.6-sunburst' }), 'openai');
   assert.equal(resolveRequestedImageEngine({ model: 'gpt-image-2.5-flare' }), 'openai');
@@ -68,8 +68,11 @@ test('bridge image settings: retired ids are upgraded before validation; one res
   assert.deepEqual(resolveImageRequestSettings({ prompt: 'make it blue', previousResponseId: 'resp_abc' }), {
     engine: 'openai', model: 'gpt-image-2.6-sunburst', quality: 'high'
   });
-  // Nano Banana: legacy ids drop, quality stays off the request
-  assert.deepEqual(resolveImageRequestSettings({}), { engine: 'gemini', quality: 'high' });
+  // nothing named: Flare for a new picture, Sunburst for an edit
+  assert.deepEqual(resolveImageRequestSettings({}), { engine: 'openai', model: 'gpt-image-2.6-flare', quality: 'high' });
+  assert.equal(resolveImageRequestSettings({ referenceImageB64: 'abc' })?.model, 'gpt-image-2.6-sunburst');
+  // Nano Banana: legacy ids drop, quality stays off the request; it keeps its own pictures
+  assert.deepEqual(resolveImageRequestSettings({ previousImageId: 'gemini-img-1' }), { engine: 'gemini', quality: 'high' });
   assert.deepEqual(resolveImageRequestSettings({ engine: 'gemini', model: 'nano-banana-pro' }), { engine: 'gemini', quality: 'high' });
   // refused like the server would
   assert.equal(resolveImageRequestSettings({ engine: 'gemini', quality: 'max' }), null);
@@ -128,7 +131,7 @@ test('Build Studio offers each current thumbnail model once, GPT Image 2.6 Flare
   );
 });
 
-test('Draw menu generator and editor default to Nano Banana 3, listed first', () => {
+test('Draw menu generator and editor default to OpenAI, Nano Banana 3 listed last', () => {
   const generator = read('components/Modals/UploadModal/ImageGenerator/index.tsx');
   assert.equal((generator.match(/useState<AiImageEngine>\(\s*DEFAULT_AI_IMAGE_ENGINE\s*\)/g) || []).length, 2);
   for (const file of [
@@ -139,11 +142,11 @@ test('Draw menu generator and editor default to Nano Banana 3, listed first', ()
     assert.match(read(file), /<AiImageModelOptions \/>/, file);
   }
   const options = read('components/AiImageModelOptions.tsx');
-  const order = ['value="gemini"', 'GPT_IMAGE_2_6_FLARE}', 'GPT_IMAGE_2_6_SUNBURST}'].map((needle) =>
+  const order = ['GPT_IMAGE_2_6_FLARE}', 'GPT_IMAGE_2_6_SUNBURST}', 'value="gemini"'].map((needle) =>
     options.indexOf(needle)
   );
   assert.ok(order.every((index) => index > 0));
-  assert.deepEqual([...order].sort((a, b) => a - b), order, 'Nano Banana 3, Flare 2.6, Sunburst 2.6');
+  assert.deepEqual([...order].sort((a, b) => a - b), order, 'Flare 2.6, Sunburst 2.6, Nano Banana 3');
 
   const editModal = read('components/Modals/ImageModal/ImageEditModal.tsx');
   assert.match(editModal, /useState<AiImageEngine>\(\s*DEFAULT_AI_IMAGE_ENGINE\s*\)/);

@@ -63,7 +63,7 @@ export default function FollowUpInput({
   energyLoading = false,
   followUpModel,
   onFollowUpModelChange,
-  followUpEngine = 'gemini',
+  followUpEngine = 'openai',
   onFollowUpEngineChange,
   followUpQuality = 'high',
   onFollowUpQualityChange,
