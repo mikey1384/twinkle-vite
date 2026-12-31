@@ -15,7 +15,7 @@ import {
 } from '~/helpers/buildRelationshipHelpers';
 import {
   getSelectableImageModelLabel,
-  NANO_BANANA_3_MODEL,
+  GPT_IMAGE_2_6_FLARE,
   toSelectableImageModelOptions
 } from '~/helpers/aiImageModels';
 import type { ThumbnailOption } from '../ThumbnailModal';
@@ -617,7 +617,7 @@ export default function useMetadata({
         try {
           const result = await generateBuildThumbnail({
             buildId: Number(latestBuild.id || 0),
-            model: NANO_BANANA_3_MODEL,
+            model: GPT_IMAGE_2_6_FLARE,
             estimateOnly: true
           });
           // one row per current model: the estimate also lists legacy

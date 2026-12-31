@@ -97,7 +97,7 @@ test('image request bodies carry model and quality only for OpenAI', () => {
   );
 });
 
-test('Build Studio offers each current thumbnail model once, Nano Banana 3 first', () => {
+test('Build Studio offers each current thumbnail model once, GPT Image 2.6 Flare first (Mikey 12-31)', () => {
   // the API estimate lists canonical ids plus legacy aliases for old CLIs
   const estimate = [
     { model: 'gemini-nano-banana-3', energyUnits: 30 },
@@ -115,16 +115,16 @@ test('Build Studio offers each current thumbnail model once, Nano Banana 3 first
   ];
   const options = toSelectableImageModelOptions(estimate);
   assert.deepEqual(options.map((option) => option.model), [
-    'gemini-nano-banana-3', 'gpt-image-2.6-flare', 'gpt-image-2.6-sunburst', 'gpt-image-2'
+    'gpt-image-2.6-flare', 'gpt-image-2.6-sunburst', 'gpt-image-2', 'gemini-nano-banana-3'
   ]);
-  assert.deepEqual(options.map((option) => option.energyUnits), [30, 50, 90, 40], 'canonical rows keep their price');
+  assert.deepEqual(options.map((option) => option.energyUnits), [50, 90, 40, 30], 'canonical rows keep their price');
   assert.deepEqual(options.map((option) => getSelectableImageModelLabel(option.model)), [
-    'Nano Banana 3', 'GPT Image 2.6 Flare', 'GPT Image 2.6 Sunburst', 'GPT Image 2'
+    'GPT Image 2.6 Flare', 'GPT Image 2.6 Sunburst', 'GPT Image 2', 'Nano Banana 3'
   ]);
   // an alias-only list still yields one canonical row
   assert.deepEqual(
     toSelectableImageModelOptions([{ model: 'gpt-image-2.5-flare', energyUnits: 5 }, { model: 'nano-banana', energyUnits: 3 }]),
-    [{ model: 'gemini-nano-banana-3', energyUnits: 3 }, { model: 'gpt-image-2.6-flare', energyUnits: 5 }]
+    [{ model: 'gpt-image-2.6-flare', energyUnits: 5 }, { model: 'gemini-nano-banana-3', energyUnits: 3 }]
   );
 });
 
@@ -151,12 +151,12 @@ test('Draw menu generator and editor default to Nano Banana 3, listed first', ()
   assert.match(editModal, /\{editEngine === 'openai' && \(\s*<AiImageEstimate/);
 });
 
-test('Build Studio thumbnails and confirmations say Nano Banana 3', () => {
+test('Build Studio thumbnails start from Flare; app confirmations can say Nano Banana 3', () => {
   const metadata = read('containers/Build/Editor/hooks/useMetadata.ts');
   assert.match(metadata, /toSelectableImageModelOptions</);
   assert.match(metadata, /label: getSelectableImageModelLabel\(option\.model\)/);
   assert.doesNotMatch(metadata, /Nano Banana 2\.1|Nano Banana Pro/, 'no retired picker labels');
-  assert.match(metadata, /model: NANO_BANANA_3_MODEL,\s*estimateOnly: true/);
+  assert.match(metadata, /model: GPT_IMAGE_2_6_FLARE,\s*estimateOnly: true/);
   assert.match(read('containers/Build/PreviewPanel/hooks/useHostConfirmations.tsx'), /\? NANO_BANANA_3_LABEL/);
   const sdk = read('containers/Build/PreviewPanel/agentManualSdk.generated.ts');
   assert.match(sdk, /Nano Banana 3/);

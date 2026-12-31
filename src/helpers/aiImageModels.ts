@@ -87,7 +87,8 @@ export interface AiImageGenerationEstimate {
 }
 
 // Mikey 12-09: Nano Banana 3 is the default image generator for the Draw
-// menu, the Image Editor and Lumine Build Studio. OpenAI Flare/Sunburst stay
+// menu and the Image Editor. Lumine Build Studio starts from Flare (12-31).
+// OpenAI Flare/Sunburst stay
 // one pick away.
 export type AiImageEngine = 'gemini' | 'openai';
 export const DEFAULT_AI_IMAGE_ENGINE: AiImageEngine = 'gemini';
@@ -217,12 +218,13 @@ export function canonicalizeImageModel(model: string): string {
   return upgradeRetiredImageModel(model);
 }
 
-// Labels for models a member can pick today (Nano Banana 3 first).
+// Labels for models a member can pick in Lumine Build Studio, its default first
+// (Mikey 12-31: OpenAI's newest).
 const SELECTABLE_IMAGE_MODEL_LABELS: Readonly<Record<string, string>> = {
-  [NANO_BANANA_3_MODEL]: NANO_BANANA_3_LABEL,
   [GPT_IMAGE_2_6_FLARE]: 'GPT Image 2.6 Flare',
   [GPT_IMAGE_2_6_SUNBURST]: 'GPT Image 2.6 Sunburst',
-  'gpt-image-2': 'GPT Image 2'
+  'gpt-image-2': 'GPT Image 2',
+  [NANO_BANANA_3_MODEL]: NANO_BANANA_3_LABEL
 };
 const SELECTABLE_IMAGE_MODEL_ORDER = Object.keys(SELECTABLE_IMAGE_MODEL_LABELS);
 
@@ -233,7 +235,7 @@ export function getSelectableImageModelLabel(model: string) {
 // The API's estimate also lists legacy aliases (so older CLIs can match the
 // id they sent). A picker for new generations shows each current model once:
 // aliases fold into their canonical id (keeping the canonical row's price
-// when both are listed), unknown ids drop, Nano Banana 3 leads.
+// when both are listed), unknown ids drop, the Studio default leads.
 export function toSelectableImageModelOptions<
   T extends { model: string }
 >(options: readonly T[]): T[] {
