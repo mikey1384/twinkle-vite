@@ -1,0 +1,97 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { serveDocument, decorate } from '../scripts/publicDocument.js';
+const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+const req = {
+  headers: { host: 'www.twin-kle.com', cookie: 'private' },
+  method: 'GET',
+  url: '/app/42'
+};
+const data = {
+  kind: 'app',
+  id: 42,
+  status: 'ok',
+  title: '$& <script>"',
+  summary: '</p><img src=x> & $1'
+};
+const result =
+  (body, status = 200) =>
+  async () => ({ status, json: async () => body });
+test('anonymous projection preserves scripts and strips query and credentials', async () => {
+  for (const url of [
+    '/app/42/?utm_source=private',
+    '/api/doc/app/42?kind=subjects&docid=43'
+  ]) {
+    const r = await serveDocument(
+      { ...req, url },
+      html,
+      async (target, options) => {
+        assert.equal(
+          target,
+          'https://api.twinkle.network/public-document/app/42'
+        );
+        assert.equal(options.headers, undefined);
+        return result(data)();
+      }
+    );
+    assert.equal(r.status, 200);
+    assert.match(
+      r.html,
+      /rel="canonical" href="https:\/\/www\.twin-kle\.com\/app\/42"/
+    );
+    assert.match(r.html, /\$&amp; &lt;script&gt;&quot;/);
+    assert.ok(!r.html.includes('<img src=x>'));
+    assert.deepEqual(
+      r.html.match(/<script[^>]*>/g),
+      html.match(/<script[^>]*>/g)
+    );
+    assert.match(r.headers['Cache-Control'], /no-store/);
+  }
+  assert.throws(() => decorate(html + html, req.url, data));
+});
+test('bypass preview sessions, nested pages, unknown keys and wrong host without a lookup', async () => {
+  let calls = 0;
+  for (const url of [
+    '/app/42?utm_source=x&token=private',
+    '/subjects/42?preview=1',
+    '/app/42?runtimeSource=draft',
+    '/app/042',
+    '/app/42/land',
+    '/app/42?sort=1'
+  ]) {
+    const r = await serveDocument({ ...req, url }, html, () => calls++);
+    assert.equal(r.html, html);
+    if (!url.includes('sort'))
+      assert.equal(r.headers['X-Robots-Tag'], 'noindex');
+  }
+  await serveDocument(
+    { ...req, headers: { host: 'lumine.network' } },
+    html,
+    () => calls++
+  );
+  assert.equal(calls, 0);
+});
+test('hidden, omitted and transient results preserve React with distinct search signals', async () => {
+  for (const [read, status] of [
+    [result({ status: 'hidden' }, 404), 404],
+    [result({ status: 'existing' }), 200],
+    [result({ ...data, id: 41 }), 503],
+    [result({ ...data, kind: 'subjects' }), 503],
+    [
+      async () => {
+        throw Error('offline');
+      },
+      503
+    ]
+  ]) {
+    const r = await serveDocument(req, html, read);
+    assert.equal(r.status, status);
+    assert.equal(r.html, html);
+    assert.equal(
+      r.headers['X-Robots-Tag'],
+      status === 404 ? 'noindex' : undefined
+    );
+    assert.equal(r.headers['Retry-After'], status === 503 ? '60' : undefined);
+  }
+});

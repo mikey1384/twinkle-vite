@@ -159,6 +159,7 @@ import useChatMobileKeyboardRestore from './hooks/useChatMobileKeyboardRestore';
 import useAccountAssistantSync from './hooks/useAccountAssistantSync';
 import usePhoneLandscape from '~/helpers/hooks/usePhoneLandscape';
 import { useOwnerTraceRoute } from '~/helpers/hooks/useOwnerTrace';
+import { usePublicDocument } from '~/helpers/hooks/usePublicDocument';
 import { noteOwnerWakeWork } from '~/helpers/ownerTrace';
 import { NavigationRouteReadyObserver } from './navigationFeedback';
 import {
@@ -549,6 +550,7 @@ export default function App() {
   const recordLogout = useAppContext((v) => v.requestHelpers.recordLogout);
   const requestAuth = useAppContext((v) => v.requestHelpers.auth);
   const onForgetMe = useAppContext((v) => v.user.actions.onLogout);
+  usePublicDocument(location.pathname, location.search, Number(userId || 0));
   useOwnerTraceRoute(Number(userId || 0));
   useAccountAssistantSync();
   const [sessionCredentialUnavailable, setSessionCredentialUnavailable] =

@@ -6,6 +6,7 @@ import { resolve } from 'path';
 import { readFileSync } from 'node:fs';
 import inject from '@rollup/plugin-inject';
 import { viteStaticCopy } from 'vite-plugin-static-copy';
+import { decorate } from './scripts/publicDocument.js';
 import { buildLumineHtml } from './scripts/hostPages.mjs';
 import { magazineFiles } from './scripts/magazineArticles/index.mjs';
 
@@ -38,6 +39,8 @@ function hostPages(): Plugin {
         throw new Error('hostPages: the build produced no index.html');
       }
       const html = String(index.source);
+      // Fail during packaging if a template edit breaks public documents.
+      decorate(html, '/app/1', { title: 'Test', summary: 'Test' });
       delete bundle['index.html'];
       this.emitFile({ type: 'asset', fileName: 'twinkle.html', source: html });
       this.emitFile({
