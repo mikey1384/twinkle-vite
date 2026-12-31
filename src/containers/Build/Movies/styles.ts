@@ -184,6 +184,244 @@ export const panel = css`
   }
 `;
 
+// The movie's characters, between the picture and the shots.
+export const castClass = css`
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 1.1rem;
+  padding: 1rem 1.5rem 0;
+  min-width: 0;
+  > b {
+    flex: none;
+    font-size: 1.4rem;
+  }
+  > div {
+    display: flex;
+    gap: 0.9rem;
+    min-width: 0;
+    overflow-x: auto;
+    padding: 0.2rem;
+  }
+  button {
+    font: inherit;
+    color: inherit;
+    cursor: pointer;
+    min-height: 44px;
+    background: none;
+    border: 0;
+  }
+  .who.in button:disabled {
+    opacity: 1;
+  }
+  .who,
+  .new {
+    flex: none;
+    border-radius: 999px;
+    background: #fff;
+  }
+  .who {
+    display: flex;
+    border: 1px solid #cbd5e1;
+  }
+  .who.in {
+    border-color: #2563eb;
+    background: #eff6ff;
+    box-shadow: 0 0 0 1px #2563eb;
+  }
+  .who > button:first-child {
+    display: flex;
+    align-items: center;
+    gap: 0.9rem;
+    padding: 0.3rem 1.4rem 0.3rem 0.4rem;
+    text-align: left;
+    border-radius: 999px;
+  }
+  .who .edit {
+    min-width: 44px;
+    margin-left: -0.8rem;
+    color: #64748b;
+    border-radius: 999px;
+  }
+  .face,
+  .who button > svg {
+    flex: none;
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    background: #e2e8f0;
+  }
+  .who button > svg {
+    box-sizing: border-box;
+    padding: 9px;
+    color: #64748b;
+  }
+  .who .edit > svg {
+    width: 1.4rem;
+    height: 1.4rem;
+    padding: 0;
+    background: none;
+    border-radius: 0;
+  }
+  .who b,
+  .who small {
+    display: block;
+    max-width: 15rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    line-height: 1.3;
+  }
+  .who b {
+    font-size: 1.35rem;
+  }
+  .who small {
+    font-size: 1.2rem;
+    color: #475569;
+  }
+  .new {
+    border: 1px dashed #94a3b8;
+    padding: 0 1.6rem;
+    font-size: 1.35rem;
+    font-weight: 700;
+    color: #1f5bb5;
+    white-space: nowrap;
+  }
+  /* The whole figure is in the drawing; this shows its head. */
+  .face {
+    position: relative;
+    overflow: hidden;
+  }
+  .face img {
+    position: absolute;
+    top: 0;
+    left: 50%;
+    width: 380%;
+    max-width: none;
+    transform: translate(-50%, -3%);
+  }
+  @container (max-width: 620px) {
+    padding: 0.9rem 1rem 0;
+    .new span,
+    &.cast > b {
+      display: none;
+    }
+  }
+`;
+export const inShotClass = css`
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  figure {
+    margin: 0;
+    width: 15rem;
+    max-width: 45%;
+    font-size: 1.3rem;
+    font-weight: 700;
+    text-align: center;
+    overflow-wrap: anywhere;
+  }
+  img {
+    display: block;
+    width: 100%;
+    aspect-ratio: 16/9;
+    object-fit: contain;
+    border-radius: 10px;
+    background: #d9d9d9;
+  }
+`;
+export const characterClass = css`
+  ${form};
+  width: 100%;
+  min-width: 0;
+  padding: 0.6rem 0.8rem;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.6rem 2rem;
+  color: #192332;
+  > div,
+  label {
+    display: flex;
+    flex-direction: column;
+    gap: 0.7rem;
+    min-width: 0;
+  }
+  > div {
+    gap: 1.2rem;
+  }
+  label {
+    font-weight: 700;
+  }
+  textarea {
+    resize: vertical;
+  }
+  input:not([type='range']),
+  textarea {
+    font-weight: 400;
+  }
+  small {
+    font-size: 1.25rem;
+    color: #475569;
+    overflow-wrap: anywhere;
+  }
+  p {
+    margin: 0;
+  }
+  button {
+    min-height: 44px;
+    width: 100%;
+    white-space: normal;
+  }
+  button:disabled {
+    opacity: 0.5;
+    cursor: default;
+  }
+  .picture {
+    position: relative;
+    aspect-ratio: 16/9;
+    border-radius: 12px;
+    overflow: hidden;
+    background: #f1f5f9;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    color: #64748b;
+  }
+  .picture img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    background: #d9d9d9;
+  }
+  .picture p {
+    position: relative;
+    padding: 1rem;
+  }
+  .picture.busy img {
+    opacity: 0.35;
+  }
+  .picture.busy p {
+    color: #0f172a;
+    font-weight: 700;
+  }
+  footer {
+    grid-column: 1 / -1;
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+  }
+  @media (max-width: 767px) {
+    grid-template-columns: minmax(0, 1fr);
+    /* 16px keeps iPhones from zooming in when a box is tapped. */
+    input:not([type='range']),
+    textarea {
+      font-size: 16px;
+    }
+  }
+`;
 
 // Battery and Play, in the workspace toolbar.
 export const toolsClass = css`

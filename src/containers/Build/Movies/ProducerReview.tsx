@@ -8,16 +8,16 @@ import {
   secondaryActionBtnClass
 } from '~/components/Build/ProjectChannel/styles';
 import * as movieApi from './api';
-import type { Movie, Shot } from './api';
+import type { Movie, MovieCharacter, Shot } from './api';
+import { CharacterPicture } from './Characters';
+import { inShotClass } from './styles';
 
 export type ProposalStatus = 'pending' | 'withdrawn' | 'approved' | 'returned';
 
 export type ProductionStatus =
-  | 'rendering'
-  | 'checking'
-  | 'awaiting_release'
-  | 'ready'
-  | 'failed';
+  'rendering' | 'checking' | 'awaiting_release' | 'ready' | 'failed';
+
+type ShotCharacter = Pick<MovieCharacter, 'id' | 'name' | 'url'>;
 
 export interface Proposal {
   id: number;
@@ -26,6 +26,7 @@ export interface Proposal {
   shotId: number;
   title: string;
   prompt: string;
+  characters?: ShotCharacter[];
   status: ProposalStatus;
   createdAt: number;
   // A member's shot: read it or send it back, but it can't be filmed yet.
@@ -39,10 +40,7 @@ export interface Proposal {
 }
 
 export type ProducerProductionStage =
-  | 'approved'
-  | 'rendering'
-  | 'checking'
-  | 'awaiting_release';
+  'approved' | 'rendering' | 'checking' | 'awaiting_release';
 
 export interface ProducerProductionQuote {
   model: string;
@@ -59,6 +57,7 @@ export interface ProducerProductionItem {
   shotId: number;
   title: string;
   prompt: string;
+  characters?: ShotCharacter[];
   createdAt: number;
   own?: boolean;
   fundSpendableUnits: number;
@@ -207,6 +206,21 @@ export function isProductionItem(
     (v.priceUnits === undefined || typeof v.priceUnits === 'number') &&
     (v.expiry === undefined || typeof v.expiry === 'number') &&
     (v.previewUrl === undefined || typeof v.previewUrl === 'string')
+  );
+}
+
+// Who is in a member's shot, as the camera will be shown them.
+function InThisShot({ characters }: { characters?: ShotCharacter[] }) {
+  if (!characters?.length) return null;
+  return (
+    <div className={inShotClass}>
+      {characters.map((c) => (
+        <figure key={c.id}>
+          <CharacterPicture character={c} />
+          <figcaption>{c.name}</figcaption>
+        </figure>
+      ))}
+    </div>
   );
 }
 
@@ -1196,6 +1210,7 @@ export function ProducerInbox({
             {open && (
               <div className="ask">
                 <p className={memberBubbleClass}>{item.prompt}</p>
+                <InThisShot characters={item.characters} />
                 <input
                   type="text"
                   maxLength={400}
@@ -1301,6 +1316,7 @@ export function ProducerInbox({
                     </span>
                   </div>
                   <p style={styles.prompt}>{item.prompt}</p>
+                  <InThisShot characters={item.characters} />
                   <div style={styles.detailRow}>
                     {quote && (
                       <span>
@@ -1367,6 +1383,7 @@ export function ProducerInbox({
                     </span>
                   </div>
                   <p style={styles.prompt}>{item.prompt}</p>
+                  <InThisShot characters={item.characters} />
                   {typeof item.priceUnits === 'number' && (
                     <div style={styles.detailRow}>
                       <span>
@@ -1406,6 +1423,7 @@ export function ProducerInbox({
                   </span>
                 </div>
                 <p style={styles.prompt}>{item.prompt}</p>
+                <InThisShot characters={item.characters} />
                 {typeof item.priceUnits === 'number' && (
                   <div style={styles.detailRow}>
                     <span>
@@ -1880,8 +1898,7 @@ export function DirectorProposalPanel({
       description =
         'Safety checks passed. Waiting for the producer to review and release the take.';
     } else if (currentProposal.productionStatus === 'ready') {
-      description =
-        'Your take is ready! Open Takes to watch it and use it.';
+      description = 'Your take is ready! Open Takes to watch it and use it.';
     } else if (currentProposal.productionStatus === 'failed') {
       description =
         'That take wasn’t released. Withdraw and resend this shot if you want to try again.';

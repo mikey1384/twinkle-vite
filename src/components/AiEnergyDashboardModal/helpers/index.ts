@@ -101,6 +101,7 @@ const AI_USAGE_TARGET_LABELS: Record<string, string> = {
   build_tag_refresh: 'tag refresh',
   movie_plan: 'movie plan',
   movie_chat: 'movie chat',
+  movie_character: 'movie character',
   ai_card_generation: 'card summon',
   ai_card_image_reveal: 'card reveal',
   ai_story_image_generation: 'story image',

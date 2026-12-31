@@ -32,6 +32,7 @@ import {
 import { batteries, settles, unconfirmed } from './shots';
 import AskToFilm from './AskToFilm';
 import { BatteryMenu } from './Battery';
+import useCharacters, { MAX_IN_SHOT } from './Characters';
 import { DirectorProposalPanel } from './ProducerReview';
 import { exportCut } from './export';
 import { creditsClass, panel, stageClass, toolsClass } from './styles';
@@ -113,6 +114,8 @@ export default function Studio({
 
   const queue = useRef<Promise<unknown>>(Promise.resolve());
   const actingRef = useRef(false);
+  // Counts changes to the characters, which may not make a new version.
+  const changes = useRef(0);
   // A Make that got no answer. The same request is repeated, so it can never
   // film twice; `after` tells whether its take has since appeared.
   const unsure = useRef(
@@ -190,6 +193,15 @@ export default function Studio({
     setMovie(next);
   }, []);
 
+  const characters = useCharacters({
+    api,
+    movie,
+    inLine,
+    change: (s, characterId, on) => recast(s.id, characterId, on),
+    settled: (s) => saveWords(s.id),
+    report
+  });
+
   useEffect(() => () => exporting.current?.abort(), []);
   useEffect(() => {
     if (!notice) return;
@@ -224,6 +236,7 @@ export default function Studio({
     async function poll() {
       if (!active || document.hidden) return;
       let interval = 30000;
+      const before = changes.current;
       try {
         const [fresh, opened, asked] = await Promise.all([
           // a planned movie has no takes to show
@@ -232,7 +245,8 @@ export default function Studio({
           asks ? apiRef.current.requests() : undefined
         ]);
         if (!active) return;
-        accept(opened.movie);
+        // Read before a change to the characters: older than what is shown.
+        if (before === changes.current) accept(opened.movie);
         if (asked) {
           setRequests(asked.items);
           setAsking(asked.enabled);
@@ -516,6 +530,7 @@ export default function Studio({
           </div>
         </Modal>
       )}
+      {characters.sheet()}
     </div>
   );
 
@@ -638,6 +653,7 @@ export default function Studio({
             </button>
           )}
         </div>
+        {characters.row(shot, state === 'filming')}
         <div className="strip">
           <div className="shots" ref={strip}>
             {shots.map((s, i) => {
@@ -1214,6 +1230,53 @@ export default function Studio({
     return result;
   }
 
+  // Other changes to the movie, one at a time with the saves.
+  function inLine(work: () => Promise<Movie>): Promise<Movie> {
+    const run = async () => {
+      setSaving((n) => n + 1);
+      try {
+        const next = await work();
+        changes.current++;
+        accept(next);
+        return next;
+      } catch (err: any) {
+        if (accessLost(err)) revoke(true);
+        throw err;
+      } finally {
+        setSaving((n) => n - 1);
+      }
+    };
+    const result = queue.current.then(run, run);
+    queue.current = result.catch(() => {});
+    return result;
+  }
+  async function recast(shotId: number, characterId: number, on: boolean) {
+    const id = await saveWords(shotId);
+    // Its words need sorting out first, and the page already says so.
+    if (shotId ? !id : words.latest.current[0]) return;
+    const saved = await update((all) => {
+      if (!id)
+        return all.length
+          ? null
+          : [
+              {
+                title: firstShot.title,
+                prompt: '',
+                seconds: 5,
+                assetId: null,
+                characters: [characterId]
+              }
+            ];
+      return all.map((s) => {
+        const others = (s.characters || []).filter((c) => c !== characterId);
+        return s.id !== id || (on && others.length >= MAX_IN_SHOT)
+          ? s
+          : { ...s, characters: on ? [...others, characterId] : others };
+      });
+    });
+    if (!shotId) choose(id || saved.shots[0]?.id);
+  }
+
   // Saves what was typed in a shot. Returns its id, which a first shot only
   // gets once it is saved; undefined means the words could not be saved.
   function saveWords(id: number): Promise<number | undefined> {
@@ -1457,8 +1520,10 @@ export default function Studio({
     });
   }
   async function choosing(take: Take, choice: 'keep' | 'pass') {
+    const before = changes.current;
     const { movie: next } = await api.decide(take.id, choice);
-    accept(next);
+    if (before === changes.current || next.revision > movieRef.current.revision)
+      accept(next);
     // Show the result now; the next refresh brings its playback link.
     setLibrary(
       (l) =>

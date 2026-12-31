@@ -10,6 +10,7 @@ interface ShotRequest {
   id: number;
   title: string;
   prompt: string;
+  characters?: string[];
 }
 
 // A member's movie has shots waiting for the producer. One card per movie: the
@@ -81,6 +82,9 @@ export default function MovieShotRequestCard({
         <div key={shot.id} className={shotClass}>
           <b>{shot.title}</b>
           <p>{shot.prompt}</p>
+          {shot.characters?.length ? (
+            <small>With {shot.characters.join(' and ')}</small>
+          ) : null}
           {mine ? null : writing === shot.id ? (
             <form
               onSubmit={(event) => {

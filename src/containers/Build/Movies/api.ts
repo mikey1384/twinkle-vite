@@ -62,6 +62,16 @@ export interface Shot {
   prompt: string;
   seconds: number;
   assetId: number | null;
+  // Who is in it, by character id.
+  characters?: number[];
+}
+export interface MovieCharacter {
+  id: number;
+  name: string;
+  looks: string;
+  url: string | null;
+  // Taken out of the movie; an older shot may still have them.
+  removed?: boolean;
 }
 export type Movie = Summary & {
   canEdit: boolean;
@@ -74,6 +84,8 @@ export type Movie = Summary & {
   planning?: boolean;
   channelId: number | null;
   shots: Shot[];
+  // Missing from an older server.
+  characters?: MovieCharacter[];
 };
 export interface Take {
   id: number;
@@ -151,6 +163,21 @@ export function useMovies(userId: number, id: number) {
         | { restoreRevision: number }
     ): Promise<MovieResult> =>
       request(userId, path, 'put', { revision, ...edit }),
+    // The same `requestId` gets the same drawing, and is paid for once.
+    drawCharacter: (body: {
+      name: string;
+      looks: string;
+      requestId: string;
+      replaces?: number;
+    }): Promise<{ character: MovieCharacter }> =>
+      request(userId, path + '/characters', 'post', body),
+    useCharacter: (
+      characterId: number,
+      body: { replaces?: number; shotId?: number }
+    ): Promise<MovieResult> =>
+      request(userId, path + `/characters/${characterId}/use`, 'post', body),
+    removeCharacter: (characterId: number): Promise<MovieResult> =>
+      request(userId, path + `/characters/${characterId}/remove`, 'post', {}),
     requests: (): Promise<{ enabled: boolean; items: ShotRequest[] }> =>
       request(userId, path + '/proposals'),
     ask: (revision: number, shotId: number): Promise<{ item: ShotRequest }> =>
@@ -176,9 +203,7 @@ export function useMovies(userId: number, id: number) {
             (t.status === 'ready' &&
               t.url?.startsWith(`/build/movies/${id}/takes/${t.id}?`)) ||
             (t.waiting &&
-              t.url?.startsWith(
-                `/build/movies/producer/jobs/${t.id}/preview?`
-              ))
+              t.url?.startsWith(`/build/movies/producer/jobs/${t.id}/preview?`))
               ? API + t.url
               : undefined
         }))
