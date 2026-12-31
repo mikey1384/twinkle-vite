@@ -315,7 +315,7 @@ export default function SecondLookGems({ preview = false }: { preview?: boolean 
   const activeKey = useRef(active?.key);
   activeKey.current = active?.key;
   const cached = useHomeContext((v) =>
-    readSecondLookCache(v.state, viewerId)
+    readSecondLookCache(v.state, viewerId, !preview)
   );
   const onSetSecondLookCache = useHomeContext(
     (v) => v.actions.onSetSecondLookCache
@@ -352,6 +352,7 @@ export default function SecondLookGems({ preview = false }: { preview?: boolean 
     if (!viewerId || data.viewerId !== viewerId || !data.loaded) return;
     onSetSecondLookCache({
       viewerId,
+      fullList: !preview,
       posts: data.posts,
       scoutSummary: data.scoutSummary,
       fetchedAt: Date.now()
@@ -440,7 +441,7 @@ export default function SecondLookGems({ preview = false }: { preview?: boolean 
       try {
         if (!stillBound()) throw new Error('account changed');
         const [data] = await Promise.all([
-          loadSecondLookGems(),
+          loadSecondLookGems(preview),
           !preview && refreshScoutSummary(requestUserId)
         ]);
         if (

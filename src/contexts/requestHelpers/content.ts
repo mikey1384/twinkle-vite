@@ -2485,20 +2485,48 @@ export default function contentRequestHelpers({
         return handleError(error);
       }
     },
-    async loadEarnSubjects() {
+    async skipEarnPreview({
+      expectedUserId,
+      section,
+      contentType,
+      contentId
+    }: {
+      expectedUserId: number;
+      section: 'subject' | 'secondLook';
+      contentType: string;
+      contentId: number;
+    }) {
+      try {
+        const binding = bindRequestToRequiredAccount(auth, expectedUserId);
+        const { data } = await request.post(
+          `${URL}/content/earn/preview-skip`,
+          { section, contentType, contentId },
+          binding.config
+        );
+        binding.assertStillBound();
+        return data;
+      } catch (error) {
+        if (isAccountChangedError(error)) throw error;
+        return handleError(error);
+      }
+    },
+    async loadEarnSubjects(preview = false) {
       try {
         const { data } = await request.get(
           `${URL}/content/earn/subjects`,
-          auth()
+          { ...auth(), params: preview ? { preview: 1 } : undefined }
         );
         return data;
       } catch (error) {
         return handleError(error);
       }
     },
-    async loadSecondLookGems() {
+    async loadSecondLookGems(preview = false) {
       try {
-        const { data } = await request.get(`${URL}/content/earn/gems`, auth());
+        const { data } = await request.get(
+          `${URL}/content/earn/gems`,
+          { ...auth(), params: preview ? { preview: 1 } : undefined }
+        );
         return data;
       } catch (error) {
         return handleError(error);

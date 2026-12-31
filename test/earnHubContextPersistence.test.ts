@@ -766,3 +766,20 @@ test('Reply errors and pending writes are scoped to the viewer and item, reset c
   assert.equal(state.communityCache, null);
   assert.equal(state.topMenuSection, 'start');
 });
+
+test('See all lists cannot repopulate either Community preview after a reload', () => {
+  const post = { id: 5, contentType: 'subject', uploader: { id: 8 } };
+  let state = HomeReducer(earnCache.initialEarnHomeState, {
+    type: 'UPDATE_EARN_COMMUNITY', viewerId: 1, fullList: true, subjects: [post]
+  });
+  state = HomeReducer(state, {
+    type: 'SET_SECOND_LOOK_CACHE', cache: { viewerId: 1, fullList: true, posts: [post] }
+  });
+  assert.equal(state.communityCache.fullSubjects[0], post);
+  assert.equal(earnCache.readSecondLookCache(state, 1, true)?.posts[0], post);
+  assert.equal(earnCache.readSecondLookCache(state, 1), null);
+  assert.equal(earnCache.readSecondLookCache(state, 2, true), null);
+  assert.equal(state.communityCache.active.subject, undefined);
+  assert.equal(state.communityCache.active.secondLook, undefined);
+  assert.equal(HomeReducer(state, { type: 'RESET_FEEDS' }).fullSecondLookCache, null);
+});

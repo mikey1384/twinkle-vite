@@ -115,6 +115,9 @@ export function CommunityItem({
 }) {
   const viewerId = useKeyContext((v) => v.myState.userId);
   const update = useHomeContext((v) => v.actions.onUpdateEarnCommunity);
+  const saveSkip = useAppContext((v) => v.requestHelpers.skipEarnPreview);
+  const [skipping, setSkipping] = useState(false);
+  const [skipFailed, setSkipFailed] = useState(false);
   const [broken, setBroken] = useState('');
   const author = post.uploader;
   const title = getPlainPreviewText(post.title || post.topic || post.question);
@@ -129,6 +132,30 @@ export function CommunityItem({
     contentId: post.id,
     rootType: post.rootType
   });
+
+  async function handleNext() {
+    if (busy || skipping) return;
+    setSkipping(true);
+    setSkipFailed(false);
+    try {
+      const saved = await saveSkip({
+        expectedUserId: viewerId,
+        section,
+        contentType: post.contentType,
+        contentId: Number(post.id)
+      });
+      if (
+        saved?.section !== section ||
+        saved.contentType !== post.contentType ||
+        saved.contentId !== Number(post.id)
+      ) throw new Error('Unconfirmed skip');
+      update({ viewerId, skip: { section, key: secondLookPostKey(post) } });
+    } catch {
+      setSkipFailed(true);
+    } finally {
+      setSkipping(false);
+    }
+  }
 
   return (
     <>
@@ -149,13 +176,8 @@ export function CommunityItem({
         {!fullList && (
           <TactileActionButton
             variant="subtle"
-            disabled={busy}
-            onClick={() =>
-              update({
-                viewerId,
-                skip: { section, key: secondLookPostKey(post) }
-              })
-            }
+            disabled={busy || skipping}
+            onClick={handleNext}
           >
             Next →
           </TactileActionButton>
@@ -176,7 +198,16 @@ export function CommunityItem({
           {!body && !title && <strong>{post.fileName || 'Open post'}</strong>}
         </span>
       </Link>
-      {children}
+      {skipFailed && (
+        <div role="alert" className={errorClass}>
+          Couldn’t skip this post. Try Next again.
+        </div>
+      )}
+      {children && (
+        <div style={{ display: 'contents' }} inert={skipping}>
+          {children}
+        </div>
+      )}
     </>
   );
 }

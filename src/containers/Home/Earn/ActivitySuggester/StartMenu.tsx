@@ -59,7 +59,7 @@ export function SubjectQueue({
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const subject = cache?.active.subject?.post;
-  const subjects = cache?.subjects?.filter(
+  const subjects = cache?.fullSubjects?.filter(
     (post) => !cache.replied.includes(post.id)
   );
 
@@ -78,21 +78,21 @@ export function SubjectQueue({
       setFailed(false);
       try {
         if (!bound()) throw new Error('Account changed');
-        const data = await load();
+        const data = await load(!fullList);
         if (!bound() || !Array.isArray(data?.subjects))
           throw new Error('No subject list');
-        if (!cancelled) update({ viewerId, subjects: data.subjects });
+        if (!cancelled) update({ viewerId, subjects: data.subjects, fullList });
       } catch {
         if (!cancelled) setFailed(true);
       }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [viewerId, attempt]);
+  }, [viewerId, attempt, fullList]);
 
   return (
     <CommunityCard
       section="subject"
-      loading={!cache?.subjects}
+      loading={fullList ? !cache?.fullSubjects : !cache?.subjects}
       failed={failed}
       retry={() => setAttempt(attempt + 1)}
       fullList={fullList}

@@ -285,6 +285,7 @@ export default function HomeActions(dispatch: Dispatch) {
     onUpdateEarnCommunity(update: {
       viewerId: number;
       subjects?: EarnSubject[];
+      fullList?: boolean;
       skip?: { section: 'subject' | 'secondLook'; key: string };
       pendingReply?: number;
       editReply?: number;

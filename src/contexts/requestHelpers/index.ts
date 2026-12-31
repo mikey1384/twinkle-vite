@@ -597,6 +597,7 @@ registerMethods('content', [
   'loadGemFeed',
   'loadPicksStatus',
   'loadEarnSubjects',
+  'skipEarnPreview',
   'loadSecondLookGems',
   'loadStarterPicks',
   'recordContentReadDwell',

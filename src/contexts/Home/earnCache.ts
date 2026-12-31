@@ -11,6 +11,7 @@ export type EarnBoardTab = 'members' | 'apps' | 'creators';
 export type EarnRewardBoardPeriod = 'day' | 'week' | 'all';
 
 export interface SecondLookCache {
+  fullList?: boolean;
   viewerId: number;
   posts: any[];
   scoutSummary: any | null;
@@ -34,6 +35,7 @@ export interface EarnSubject {
 export interface CommunityCache {
   viewerId: number;
   subjects: EarnSubject[] | null;
+  fullSubjects?: EarnSubject[];
   skipped: { subject: string[]; secondLook: string[] };
   replied: number[];
   pendingReply?: number | null;
@@ -112,6 +114,7 @@ export interface EarnHomeState {
   earnRewardBoardPeriod: EarnRewardBoardPeriod;
   earnBountiesShowAll: boolean;
   secondLookCache: SecondLookCache | null;
+  fullSecondLookCache: SecondLookCache | null;
 }
 
 export const DEFAULT_EARN_BOARD_TAB: EarnBoardTab = 'members';
@@ -125,7 +128,8 @@ export const initialEarnHomeState: EarnHomeState = {
   earnRewardBoardPeriod: DEFAULT_EARN_REWARD_BOARD_PERIOD,
   earnBountiesShowAll: false,
   communityCache: null,
-  secondLookCache: null
+  secondLookCache: null,
+  fullSecondLookCache: null
 };
 
 export function earnHubCacheKey(
@@ -181,10 +185,11 @@ export function readEarnBountiesShowAll(
 
 export function readSecondLookCache(
   state: Partial<EarnHomeState> | null | undefined,
-  viewerId: number | null | undefined
+  viewerId: number | null | undefined,
+  fullList = false
 ) {
   const viewer = Number(viewerId || 0);
-  const cache = state?.secondLookCache;
+  const cache = fullList ? state?.fullSecondLookCache : state?.secondLookCache;
   if (!viewer || !cache || cache.viewerId !== viewer) return null;
   return cache;
 }
@@ -348,7 +353,10 @@ export function reduceEarnHomeState(
       if (action.editReply && action.editReply === cache.replyError)
         next.replyError = null;
       if (Array.isArray(action.subjects)) {
-        next.subjects = openSubjects(action.subjects, viewerId);
+        next[action.fullList ? 'fullSubjects' : 'subjects'] = openSubjects(
+          action.subjects,
+          viewerId
+        );
       }
       if (action.secondLook) {
         const pinned = cache.active.secondLook;
@@ -394,8 +402,11 @@ export function reduceEarnHomeState(
     case 'SET_SECOND_LOOK_CACHE': {
       const cache = action.cache as SecondLookCache | null;
       if (cache && !Number(cache.viewerId || 0)) return state;
+      if (!cache)
+        return { ...state, secondLookCache: null, fullSecondLookCache: null };
+      // See all deliberately includes dismissed posts. It must never seed a preview.
+      if (cache.fullList) return { ...state, fullSecondLookCache: cache };
       if (state.secondLookCache === cache) return state;
-      if (!cache) return { ...state, secondLookCache: null };
       const community = communityFor(state, cache.viewerId);
       const secondLook =
         community.active.secondLook ||

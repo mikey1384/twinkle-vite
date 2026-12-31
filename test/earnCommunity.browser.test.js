@@ -52,6 +52,7 @@ const app={requestHelpers:{
   auth:()=>({headers:{authorization:'h.'+btoa(JSON.stringify({sub:key.myState.userId,version:window.credential}))+'.s'}}),
   loadPicksStatus:async()=>({picksV2:true}),
   loadKarmaPoints:async()=>({picksV2:true}),
+  skipEarnPreview:payload=>window.holdSkip?pending('skip')(payload):Promise.resolve(payload),
   loadEarnSubjects:pending('subjects'),loadSecondLookGems:pending('gems'),
   uploadComment:pending('reply'), recommendContent:pending('recommend'),
   editRecommendationNote:pending('note')
@@ -245,7 +246,7 @@ test('Earn community previews', { timeout: 60000 }, async () => {
         name: 'Recommend',
         exact: true
       });
-      const note = gem.getByLabel('Recommendation note');
+      const note = gem.getByLabel('Recommendation note', { exact: true });
       const next = (card) => card.getByRole('button', { name: 'Next →' });
       async function resolve(name, data, index = 0) {
         await page.waitForFunction(
@@ -409,7 +410,7 @@ test('Earn community previews', { timeout: 60000 }, async () => {
       await note.fill(reason);
       await checkFit();
       const noteActions = await gem
-        .locator('form button')
+        .locator('form button:not([role="radio"])')
         .evaluateAll((buttons) =>
           buttons.map((button) => button.getBoundingClientRect().top)
         );
@@ -434,8 +435,26 @@ test('Earn community previews', { timeout: 60000 }, async () => {
       });
       await gem.getByText(/100 KP earned/).waitFor();
       await shot('confirmed');
+      await page.evaluate(() => window.holdSkip = true);
       await next(subject).click();
       await next(gem).click();
+      assert.equal(await next(subject).isDisabled(), true);
+      assert.equal(await next(gem).isDisabled(), true);
+      const [skipSubject, skipGem] = await page.evaluate(() =>
+        window.requests.skip.map((request) => request.payload)
+      );
+      assert.deepEqual(skipSubject, {
+        section: 'subject', expectedUserId: 7, contentType: 'subject', contentId: first.id
+      });
+      assert.deepEqual(skipGem, {
+        section: 'secondLook', expectedUserId: 7, contentType: post.contentType, contentId: post.id
+      });
+      await resolve('skip', {}, 0);
+      await subject.getByRole('alert').waitFor();
+      await subject.getByText(first.title).waitFor();
+      await resolve('skip', skipGem, 1);
+      await page.evaluate(() => window.holdSkip = false);
+      await next(subject).click();
       await subject.getByText('3 replies').waitFor();
       await gem.getByText('Recommended by Lemon78717').waitFor();
       await page.waitForFunction(
@@ -547,6 +566,12 @@ test('Earn community previews', { timeout: 60000 }, async () => {
       await gem.getByText('See all →').click();
       await page.getByText('Karma Scout', { exact: true }).waitFor();
       await resolve('gems', gems, 6);
+      assert.deepEqual(await page.evaluate(() => [
+        window.requests.subjects[0].payload,
+        window.requests.gems[0].payload,
+        window.requests.subjects[5].payload,
+        window.requests.gems[6].payload
+      ]), [true, true, false, false]);
       await page.getByText('← Community').click();
       await reply.waitFor();
       await recommend.waitFor();
@@ -725,7 +750,7 @@ test('Earn community previews', { timeout: 60000 }, async () => {
         },
         3
       );
-      await gem.getByText('Checking note…').waitFor();
+      await gem.getByText('Checking for KP…').waitFor();
       await gem
         .getByRole('button', { name: 'Next →', disabled: false })
         .waitFor();
