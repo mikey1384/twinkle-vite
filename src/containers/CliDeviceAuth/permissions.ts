@@ -1,5 +1,5 @@
 export const POSTING_PERMISSION =
-  'Post and comment on Twinkle as you, upload files, and edit your own posts and comments.';
+  'Post and comment on Twinkle as you, upload files, edit your own posts and comments, and ask Lumine in your Team Chats using your AI Energy.';
 
 export function getPracticalPermissionItems(scopes: string[] | null | undefined) {
   const scopeSet = new Set(Array.isArray(scopes) ? scopes : []);
