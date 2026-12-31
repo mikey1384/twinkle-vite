@@ -496,6 +496,8 @@ export interface ProjectChannelState {
     canApproveBuild: boolean;
     canInvokeLumine: boolean;
     canUseCliMirror: boolean;
+    // Movies only: its owner and its Director. An older server sends nothing.
+    canAskLumine?: boolean;
   };
   messages: ProjectChannelMessage[];
   activeReplies?: ProjectChannelMessage[];

@@ -277,12 +277,17 @@ export default function MessageInput({
   );
   // Team Chat spends Energy on Ask Lumine only. Ordinary messages must
   // retain the group composer and never wait for a balance or recharge.
-  const canAskTeamLumine = useCanAskTeamLumine(selectedChannelId, subchannelId);
   const teamChatLumineAccess = useTeamChatLumineAccess(
     selectedChannelId,
     subchannelId
   );
   const projectChannelChat = useProjectChannelChat();
+  // Asking while sending starts app work, which a movie has none of. There,
+  // Lumine is asked from a message.
+  const mayAskTeamLumine = useCanAskTeamLumine(selectedChannelId, subchannelId);
+  const canAskTeamLumine =
+    mayAskTeamLumine &&
+    projectChannelChat?.state?.build.projectKind !== 'movie';
   const isArchivedBranchSubchannel = Boolean(
     Number(subchannelId || 0) > 0 &&
       projectChannelChat?.state?.roomPermissions?.isArchived &&

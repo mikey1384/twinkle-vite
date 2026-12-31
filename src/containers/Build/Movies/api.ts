@@ -49,6 +49,13 @@ export interface Summary {
   // Finished takes the owner hasn't watched yet.
   waiting?: number;
 }
+// One movie on the wall. An older server sends none of these.
+export type Listed = Summary & {
+  shots?: number;
+  filmed?: number;
+  opening?: string;
+  cover?: string | null;
+};
 export interface Shot {
   id: number;
   title: string;
@@ -108,7 +115,9 @@ export interface ShotRequest {
 export interface Catalogue {
   enabled: boolean;
   planning?: boolean;
-  movies: Summary[];
+  // Lumine can write a new movie's first shots from an idea.
+  plan?: boolean;
+  movies: Listed[];
 }
 
 export function useMovieRequest() {
@@ -131,6 +140,9 @@ export function useMovies(userId: number, id: number) {
     list: (): Promise<Catalogue> => request(userId, ''),
     create: (title: string): Promise<MovieResult> =>
       request(userId, '', 'post', { title }),
+    // The same `requestId` gets the same movie, and is paid for once.
+    plan: (idea: string, requestId: string): Promise<MovieResult> =>
+      request(userId, '/plan', 'post', { idea, requestId }),
     open: (): Promise<MovieResult> => request(userId, path),
     save: (
       revision: number,

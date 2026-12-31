@@ -1,8 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useParams } from 'react-router-dom';
 import { useKeyContext } from '~/contexts';
-
-import Icon from '~/components/Icon';
 import {
   movieAccessBlocked,
   useMovies,
@@ -11,7 +9,7 @@ import {
 } from './api';
 import Studio from './Studio';
 import Fund from './Fund';
-import { ProducerInbox } from './ProducerReview';
+import Home from './Home';
 import { page } from './styles';
 
 export default function Movies({ funding = false }: { funding?: boolean }) {
@@ -37,12 +35,9 @@ export default function Movies({ funding = false }: { funding?: boolean }) {
 function Workspace({ userId, id }: { userId: number; id: number }) {
   const [movie, setMovie] = useState<Movie>();
   const [catalog, setCatalog] = useState<Catalogue>();
-  const [title, setTitle] = useState('');
   const [error, setError] = useState('');
-  const [busy, setBusy] = useState(false);
   const [attempt, retry] = useState(0);
-  const navigate = useNavigate();
-  const { list, open, create } = useMovies(userId, id);
+  const { list, open } = useMovies(userId, id);
   useEffect(() => {
     let active = true;
     setError('');
@@ -62,77 +57,27 @@ function Workspace({ userId, id }: { userId: number; id: number }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id, userId, attempt]);
   if (movie) return <Studio initial={movie} userId={userId} />;
-  return (
-    <section className={page}>
-      <Link to="/build">← Build Studio</Link>
-      <h1>
-        <Icon icon="film" /> Movies
-      </h1>
-      {error && (
-        <p role="alert">
-          {error} <button onClick={() => retry(attempt + 1)}>Reload</button>
-        </p>
-      )}
-      {!catalog && !error && <p role="status">Opening Studio…</p>}
-      {catalog &&
-        (!catalog.enabled ? (
-          <p>Movies aren’t available for this account yet.</p>
+  if (id || !catalog)
+    return (
+      <section className={page}>
+        <Link to={id ? '/build/movies' : '/build'}>
+          ← {id ? 'Movies' : 'Build Studio'}
+        </Link>
+        {error ? (
+          <p role="alert">
+            {error} <button onClick={() => retry(attempt + 1)}>Reload</button>
+          </p>
         ) : (
-          <>
-            <p>
-              {catalog.planning
-                ? 'Write your shots and plan a movie together.'
-                : 'Plan your shots, try different takes and edit a movie together.'}
-            </p>
-            {!id && <ProducerInbox userId={userId} refreshKey={attempt} />}
-            <form onSubmit={makeMovie}>
-              <input
-                required
-                maxLength={100}
-                aria-label="Movie title"
-                placeholder="Give your movie a title"
-                value={title}
-                onChange={(e) => setTitle(e.target.value)}
-              />
-              <button type="submit" disabled={busy || !title.trim()}>
-                {busy ? 'Creating…' : 'Create movie'}
-              </button>
-            </form>
-            {catalog.movies.map((m) => (
-              <Link
-                key={m.buildId}
-                className="movie"
-                to={'/build/movies/' + m.buildId}
-              >
-                <strong>{m.title}</strong>
-                <span>
-                  {m.waiting
-                    ? m.waiting === 1
-                      ? '1 new take to watch'
-                      : m.waiting + ' new takes to watch'
-                    : userId === m.ownerId
-                      ? 'Your movie'
-                      : 'Teammate'}
-                </span>
-              </Link>
-            ))}
-          </>
-        ))}
-    </section>
-  );
-  async function makeMovie(e: React.FormEvent) {
-    e.preventDefault();
-    if (!title.trim() || busy) return;
-    setBusy(true);
-    setError('');
-    try {
-      const result = await create(title.trim());
-      navigate('/build/movies/' + result.movie.buildId);
-    } catch {
-      setError(
-        'Couldn’t confirm creation. Reload your movie list before trying again.'
-      );
-      setBusy(false);
-    }
-  }
+          <p role="status">{id ? 'Opening your movie…' : 'Opening Movies…'}</p>
+        )}
+      </section>
+    );
+  if (!catalog.enabled)
+    return (
+      <section className={page}>
+        <Link to="/build">← Build Studio</Link>
+        <p>Movies aren’t available for this account yet.</p>
+      </section>
+    );
+  return <Home key={attempt} catalog={catalog} userId={userId} />;
 }

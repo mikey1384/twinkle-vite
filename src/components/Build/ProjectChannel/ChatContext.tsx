@@ -354,6 +354,11 @@ export function ProjectChannelChatProvider({
   }, [initialState]);
 
   const activeChannelId = state?.link?.channelId || 0;
+  const activeChannelIdRef = useRef(activeChannelId);
+  useEffect(() => {
+    activeChannelIdRef.current = activeChannelId;
+    setActionBusyId('');
+  }, [activeChannelId]);
   const activeBuildId = state?.build?.id || 0;
 
   const syncSidebarCliDuty = useCallback(
@@ -1145,6 +1150,8 @@ export function ProjectChannelChatProvider({
         // A second tap can land before the button turns off.
         if (askingRef.current.has(messageId)) return;
         askingRef.current.add(messageId);
+        // An answer can take a while. It belongs to the chat it was asked in.
+        const stillHere = () => activeChannelIdRef.current === activeChannelId;
         setActionBusyId(`ask-${messageId}`);
         setActionError('');
         try {
@@ -1156,7 +1163,7 @@ export function ProjectChannelChatProvider({
                 : {})
             })
           );
-          if (res?.message) {
+          if (res?.message && stillHere()) {
             setMessagesById((prev) =>
               mergeMessagePreservingLocalVotes(prev, res.message, false)
             );
@@ -1165,14 +1172,14 @@ export function ProjectChannelChatProvider({
           // stay right here instead of forcing navigation to /build.
         } catch (err: any) {
           console.error('[ProjectChannel] Ask Lumine failed:', err);
-          setActionError(
+          if (stillHere()) setActionError(
             err?.response?.data?.error ||
               err?.message ||
               'Could not ask Lumine right now. Please try again.'
           );
         } finally {
           askingRef.current.delete(messageId);
-          setActionBusyId('');
+          setActionBusyId((id) => (id === `ask-${messageId}` ? '' : id));
         }
       },
       onFallbackCliTask: async (taskId: number) => {

@@ -76,6 +76,7 @@ export default function ProjectMessageRow({
   ownerUsername,
   isFounder,
   isCeo = false,
+  canAskLumine = isFounder || isCeo,
   askQueue,
   activeRunState = 'idle',
   actionBusyId,
@@ -110,6 +111,8 @@ export default function ProjectMessageRow({
   ownerUsername: string;
   isFounder: boolean;
   isCeo?: boolean;
+  // Who may ask, when that isn't the founder and CEO (a movie's Director).
+  canAskLumine?: boolean;
   viewerUserId?: number;
   shareholderAsk?: ShareholderAskChannelState | null;
   askQueue?: AskQueue;
@@ -358,14 +361,14 @@ export default function ProjectMessageRow({
           />
         ) : (
           <>
-            {((isFounder || isCeo) &&
+            {(canAskLumine &&
               onAskLumine &&
               !message.isNotification &&
               Boolean(message.content?.trim())) ||
             meta?.kind === 'member_idea' ||
             message.votes.upvote_idea > 0 ? (
               <div className={voteRowClass}>
-                {(isFounder || isCeo) &&
+                {canAskLumine &&
                 onAskLumine &&
                 !message.isNotification &&
                 Boolean(message.content?.trim()) ? (

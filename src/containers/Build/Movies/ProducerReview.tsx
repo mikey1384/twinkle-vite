@@ -1,5 +1,12 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import Icon from '~/components/Icon';
+import {
+  approvePrimaryBtnClass,
+  composerInputClass,
+  memberBubbleClass,
+  secondaryActionBtnClass
+} from '~/components/Build/ProjectChannel/styles';
 import * as movieApi from './api';
 import type { Movie, Shot } from './api';
 
@@ -526,12 +533,16 @@ function statusBadge(
   return { label: 'Not sent', style: styles.badgeNeutral };
 }
 
+// What waits for the viewer, at the top of Movies: `children` are their own new
+// takes, then the shots a producer is asked to film. Nothing waiting, no panel.
 export function ProducerInbox({
   userId,
-  refreshKey = 0
+  refreshKey = 0,
+  children
 }: {
   userId: number;
   refreshKey?: number;
+  children?: React.ReactNode;
 }) {
   const request = movieApi.useMovieRequest();
   const navigate = useNavigate();
@@ -550,6 +561,7 @@ export function ProducerInbox({
   const [returnNotes, setReturnNotes] = useState<Record<number, string>>({});
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [openId, setOpenId] = useState(0);
 
   const epochRef = useRef(0);
   const loadSeqRef = useRef(0);
@@ -794,36 +806,28 @@ export function ProducerInbox({
   }, [isProducer, hasActiveProduction, acting, loadInbox]);
 
   if (!isProducer) {
-    if (!loadFailed) return null;
+    if (!loadFailed && !children) return null;
     return (
-      <section aria-label="Producer review inbox" style={styles.box}>
-        <div style={styles.row}>
-          <span role="status" style={styles.meta}>
-            Couldn’t check producer review right now.
-          </span>
-          <button
-            type="button"
-            disabled={loading}
-            style={buttonStyle(false, loading)}
-            onClick={() => void loadInbox()}
-          >
-            {loading ? 'Retrying…' : 'Retry'}
-          </button>
-        </div>
-      </section>
+      <ReadyPanel>
+        {children}
+        {loadFailed && (
+          <div className="row">
+            <div role="status">Couldn’t check for shot requests.</div>
+            <button
+              type="button"
+              className={secondaryActionBtnClass}
+              disabled={loading}
+              onClick={() => void loadInbox()}
+            >
+              {loading ? 'Trying…' : 'Try again'}
+            </button>
+          </div>
+        )}
+      </ReadyPanel>
     );
   }
 
   const busy = loading || acting !== null;
-  const readyToRenderCount = production.items.filter(
-    (item) => item.stage === 'approved'
-  ).length;
-  const activeRenderCount = production.items.filter(
-    (item) => item.stage === 'rendering' || item.stage === 'checking'
-  ).length;
-  const awaitingReleaseCount = production.items.filter(
-    (item) => item.stage === 'awaiting_release'
-  ).length;
   const hasProductionSection = production.items.length > 0;
 
   async function decide(item: Proposal, action: 'approve' | 'return') {
@@ -1132,36 +1136,16 @@ export function ProducerInbox({
     }
   }
 
+  if (!children && !items.length && !hasProductionSection && !error && !notice)
+    return null;
+
   return (
-    <section aria-label="Producer review inbox" style={styles.box}>
-      <div style={styles.row}>
-        <div style={styles.actions}>
-          <h2 style={styles.heading}>Producer review</h2>
-          <span
-            style={items.length > 0 ? styles.badgePending : styles.badgeNeutral}
-          >
-            {items.length} waiting
-          </span>
-          {readyToRenderCount > 0 && (
-            <span style={styles.badgeApproved}>
-              {readyToRenderCount} ready to render
-            </span>
-          )}
-          {activeRenderCount > 0 && (
-            <span style={styles.badgePending}>
-              {activeRenderCount} rendering
-            </span>
-          )}
-          {awaitingReleaseCount > 0 && (
-            <span style={styles.badgeReady}>
-              {awaitingReleaseCount} awaiting release
-            </span>
-          )}
-        </div>
+    <ReadyPanel
+      action={
         <button
           type="button"
+          className={secondaryActionBtnClass}
           disabled={busy}
-          style={{ ...buttonStyle(false, busy), marginLeft: 'auto' }}
           onClick={() => {
             previewRetryRef.current.clear();
             setNotice('');
@@ -1170,14 +1154,9 @@ export function ProducerInbox({
         >
           {loading ? 'Refreshing…' : 'Refresh'}
         </button>
-      </div>
-      <p style={styles.text}>
-        {items.length > 0 && items.every((item) => item.filmLocked)
-          ? 'Members wrote these shots and asked for them to be filmed.'
-          : production.enabled || hasProductionSection
-          ? 'Creative sign-off only happens first. Generating a take uses only the movie’s production fund.'
-          : 'Creative sign-off only for Kling 4.5 Preview. Nothing renders or reserves Battery.'}
-      </p>
+      }
+    >
+      {children}
       {error && (
         <p role="alert" style={styles.alert}>
           {error}
@@ -1188,96 +1167,93 @@ export function ProducerInbox({
           {notice}
         </p>
       )}
-      {hasProductionSection && (
-        <h3 style={styles.sectionTitle}>Creative sign-off</h3>
-      )}
-      {!loading && items.length === 0 && (
-        <p style={styles.meta}>No shot ideas waiting for review right now.</p>
-      )}
-      {loading && items.length === 0 && (
-        <p role="status" style={styles.meta}>
-          Checking review inbox…
-        </p>
-      )}
       {items.map((item) => {
-        const approving =
+        const open = openId === item.id;
+        const acts = (action: 'approve' | 'return') =>
           acting?.kind === 'proposal' &&
           acting.id === item.id &&
-          acting.action === 'approve';
-        const returning =
-          acting?.kind === 'proposal' &&
-          acting.id === item.id &&
-          acting.action === 'return';
+          acting.action === action;
+        const who = item.ownerName || 'A teammate';
         return (
-          <article key={item.id} style={styles.card}>
-            <div style={styles.row}>
-              <strong style={styles.cardTitle}>{item.title}</strong>
-              <span style={styles.meta}>
-                {item.movieTitle
-                  ? `${item.movieTitle}${
-                      item.ownerName ? ` by ${item.ownerName}` : ''
-                    }`
-                  : `Movie #${item.buildId}`}{' '}
-                · {formatDate(item.createdAt)}
-              </span>
-            </div>
-            <p style={styles.prompt}>{item.prompt}</p>
-            <input
-              type="text"
-              maxLength={400}
-              aria-label="Optional note for director"
-              placeholder="Optional note: what should they change?"
-              value={returnNotes[item.id] ?? ''}
-              disabled={busy}
-              style={styles.noteInput}
-              onChange={(e) => {
-                const value = e.target.value;
-                setReturnNotes((prev) => ({ ...prev, [item.id]: value }));
-              }}
-            />
-            <div style={styles.actions}>
-              {item.filmLocked ? (
-                <button
-                  type="button"
-                  disabled={busy}
-                  style={buttonStyle(true, busy)}
-                  onClick={() => void filmAsMine(item)}
-                >
-                  {acting?.kind === 'copy' && acting.id === item.id
-                    ? 'Opening…'
-                    : item.ownMovieId
-                      ? 'Open my video of it'
-                      : 'Film it as my own video'}
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  disabled={busy}
-                  style={buttonStyle(true, busy)}
-                  onClick={() => void decide(item, 'approve')}
-                >
-                  {approving ? 'Approving…' : 'Approve'}
-                </button>
-              )}
+          <React.Fragment key={item.id}>
+            <div className="row">
+              <div>
+                <b>{item.title}</b>
+                <span>
+                  {who} wants to make this shot
+                  {item.movieTitle ? ` · ${item.movieTitle}` : ''}
+                </span>
+              </div>
               <button
                 type="button"
-                disabled={busy}
-                style={buttonStyle(false, busy)}
-                onClick={() => void decide(item, 'return')}
+                className={secondaryActionBtnClass}
+                aria-expanded={open}
+                onClick={() => setOpenId(open ? 0 : item.id)}
               >
-                {returning ? 'Sending back…' : 'Send it back'}
+                {open ? 'Close' : 'Look'}
               </button>
             </div>
-            {item.filmLocked && (
-              <span style={styles.meta}>
-                {item.ownMovieId
-                  ? 'You already have a private copy of this one.'
-                  : 'Your own video is a private copy, filmed with your Battery.'}
-                {item.ownerName ? ` ${item.ownerName}’s` : ' Their'} request
-                stays here until you answer it.
-              </span>
+            {open && (
+              <div className="ask">
+                <p className={memberBubbleClass}>{item.prompt}</p>
+                <input
+                  type="text"
+                  maxLength={400}
+                  className={composerInputClass}
+                  aria-label={`Note for ${who}`}
+                  placeholder="Want a change? Say what."
+                  value={returnNotes[item.id] ?? ''}
+                  disabled={busy}
+                  onChange={(e) => {
+                    const value = e.target.value;
+                    setReturnNotes((prev) => ({ ...prev, [item.id]: value }));
+                  }}
+                />
+                <div>
+                  {item.filmLocked ? (
+                    <button
+                      type="button"
+                      className={approvePrimaryBtnClass}
+                      disabled={busy}
+                      onClick={() => void filmAsMine(item)}
+                    >
+                      {acting?.kind === 'copy' && acting.id === item.id
+                        ? 'Opening…'
+                        : item.ownMovieId
+                          ? 'Open my video of it'
+                          : 'Film it as my own video'}
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      className={approvePrimaryBtnClass}
+                      disabled={busy}
+                      onClick={() => void decide(item, 'approve')}
+                    >
+                      {acts('approve') ? 'Approving…' : 'Approve'}
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    className={secondaryActionBtnClass}
+                    disabled={busy}
+                    onClick={() => void decide(item, 'return')}
+                  >
+                    {acts('return') ? 'Sending back…' : 'Send it back'}
+                  </button>
+                </div>
+                {item.filmLocked && (
+                  <small>
+                    {item.ownMovieId
+                      ? 'You already have a private copy of this one.'
+                      : 'Your own video is a private copy, filmed with your Battery.'}
+                    {item.ownerName ? ` ${item.ownerName}’s` : ' Their'} request
+                    stays here until you answer it.
+                  </small>
+                )}
+              </div>
             )}
-          </article>
+          </React.Fragment>
         );
       })}
       {hasProductionSection && (
@@ -1487,6 +1463,26 @@ export function ProducerInbox({
           })}
         </div>
       )}
+    </ReadyPanel>
+  );
+}
+
+function ReadyPanel({
+  action,
+  children
+}: {
+  action?: React.ReactNode;
+  children: React.ReactNode;
+}) {
+  return (
+    <section className="panel" aria-label="Ready for you">
+      <header>
+        <h2>
+          <Icon icon="bell" /> Ready for you
+        </h2>
+        {action}
+      </header>
+      {children}
     </section>
   );
 }

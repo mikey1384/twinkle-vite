@@ -67,9 +67,11 @@ export default function TargetMessage({
   );
   const lumineReplyCue = getLumineReplyBarCue({
     isLumineTarget,
+    // In a movie a reply starts nothing: Lumine answers only when asked.
     isFounder: Boolean(
-      projectChannelChat?.state?.permissions?.isFounder ||
-        projectChannelChat?.state?.permissions?.isCeo
+      projectChannelChat?.state?.build?.projectKind !== 'movie' &&
+        (projectChannelChat?.state?.permissions?.isFounder ||
+          projectChannelChat?.state?.permissions?.isCeo)
     ),
     cliDuty: projectChannelChat?.state?.cliDuty
   });

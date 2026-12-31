@@ -220,6 +220,10 @@ export default function ProjectChannel({
   const studioBridgeRef = useRef(studioBridge);
   studioBridgeRef.current = studioBridge;
   const askingRef = useRef(new Set<number>());
+  const openBuildIdRef = useRef(0);
+  useEffect(() => {
+    openBuildIdRef.current = state?.build.id || 0;
+  }, [state?.build.id]);
   const refreshRef = useRef({
     target: '',
     last: 0,
@@ -852,29 +856,32 @@ export default function ProjectChannel({
     // A second tap can land before the button turns off.
     if (!state?.build.id || askingRef.current.has(messageId)) return;
     askingRef.current.add(messageId);
+    // An answer can take a while. It belongs to the chat it was asked in.
+    const askedBuildId = state.build.id;
+    const stillHere = () => openBuildIdRef.current === askedBuildId;
     setActionBusyId(`ask-${messageId}`);
     setError('');
     try {
       const res = await askLumineOnProjectChannelMessage(
-        buildAskLumineRequest(state.build.id, messageId, target)
+        buildAskLumineRequest(askedBuildId, messageId, target)
       );
       if (res?.message) {
         setState((prev) =>
-          prev
+          prev?.build.id === askedBuildId
             ? mergeChannelReply(prev, res.message, false)
             : prev
         );
       }
       // Server owns execution and streams live progress right into this channel.
     } catch (err: any) {
-      setError(
+      if (stillHere()) setError(
         err?.response?.data?.error ||
           err?.message ||
           'Could not ask Lumine on this message'
       );
     } finally {
       askingRef.current.delete(messageId);
-      setActionBusyId('');
+      setActionBusyId((id) => (id === `ask-${messageId}` ? '' : id));
     }
   }
 
@@ -1590,8 +1597,13 @@ export default function ProjectChannel({
               padding: '1.6rem 0.8rem'
             }}
           >
-            {isMovie ? (
+            {isMovie && !state.permissions.canAskLumine ? (
               'Say hello or discuss your next shot.'
+            ) : isMovie ? (
+              <>
+                Discuss your next shot. Tap <strong>Ask Lumine</strong> on any
+                message for ideas.
+              </>
             ) : (
               <>
                 Say hello or chat with your team — tap{' '}
@@ -1618,6 +1630,9 @@ export default function ProjectChannel({
               ownerUsername={state.build.ownerUsername}
               isFounder={state.permissions.isFounder}
               isCeo={state.permissions.isCeo}
+              canAskLumine={
+                isMovie ? Boolean(state.permissions.canAskLumine) : undefined
+              }
               viewerUserId={myUserId}
               shareholderAsk={state.shareholderAsk}
               onCreateShareholderAsk={handleCreateShareholderAsk}
@@ -1631,8 +1646,11 @@ export default function ProjectChannel({
               }
               actionBusyId={actionBusyId}
               onAskLumine={
-                (state.permissions.isFounder || state.permissions.isCeo) &&
-                !isMovie
+                (
+                  isMovie
+                    ? state.permissions.canAskLumine
+                    : state.permissions.isFounder || state.permissions.isCeo
+                )
                   ? handleAskLumine
                   : undefined
               }
@@ -1670,7 +1688,8 @@ export default function ProjectChannel({
             <StudioReplyBar
               replyTarget={replyTarget}
               isFounder={Boolean(
-                state.permissions.isFounder || state.permissions.isCeo
+                !isMovie &&
+                  (state.permissions.isFounder || state.permissions.isCeo)
               )}
               cliDuty={state.permissions.isFounder ? state.cliDuty : null}
               onClear={() => setReplyTarget(null)}

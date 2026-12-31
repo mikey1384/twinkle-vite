@@ -24,13 +24,12 @@ export function teamChatLumineChannel(
 ): number | null {
   if (
     !state?.link ||
-    state.build.projectKind === 'movie' ||
     !(viewerId > 0) ||
-    !(
-      state.permissions.isCeo ||
-      (state.permissions.isFounder &&
-        Number(state.build.ownerId) === Number(viewerId))
-    )
+    !(state.build.projectKind === 'movie'
+      ? state.permissions.canAskLumine
+      : state.permissions.isCeo ||
+        (state.permissions.isFounder &&
+          Number(state.build.ownerId) === Number(viewerId)))
   ) {
     return null;
   }
@@ -45,7 +44,6 @@ export function teamChatLumineAccess(
   const normalizedSubchannelId = Math.max(0, Math.floor(Number(subchannelId || 0)));
   if (
     !state?.link ||
-    state.build.projectKind === 'movie' ||
     !state?.build?.id ||
     !(viewerId > 0)
   ) {
@@ -94,7 +92,7 @@ export function teamChatLumineAccess(
     buildId: Number(state.build.id),
     roomLabel: 'Main',
     // Whoever asks on Main is who it runs for.
-    ownerUserId: state.permissions.isCeo
+    ownerUserId: state.permissions.isCeo || state.permissions.canAskLumine
       ? Number(viewerId)
       : Number(state.build.ownerId)
   };
