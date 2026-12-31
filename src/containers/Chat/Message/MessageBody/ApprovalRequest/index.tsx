@@ -23,6 +23,7 @@ interface RequestItem {
   parentLink?: ParentLinkRequest | null;
   parentReply?: ParentReply | null;
   parentFeedback?: ParentFeedback | null;
+  branchQuestions?: {branchKey:string;questions:{kind:string;username:string}[]};
   branchChecker?: BranchChecker | null;
   parentHagwon?: ParentHagwon | null;
   accountClosing?: AccountClosing | null;
@@ -131,6 +132,25 @@ export default function ApprovalRequest({
     ) : null;
   }
 
+  if (item.type === 'branchQuestions' && item.branchQuestions) {
+    const { branchKey, questions } = item.branchQuestions;
+    return (
+      <div>
+        <strong>{branchKey.replace(/\b[a-z]/g, (c) => c.toUpperCase())}: the staff weren’t sure, or haven’t answered in a week</strong>
+        {questions.map((q) => (
+          <p key={q.kind + q.username}>
+            {q.username}:{' '}
+            {q.kind === 'missing'
+              ? 'no longer on the list. Still a student?'
+              : q.kind === 'match'
+                ? 'confirmed before, but which name on the list?'
+                : 'says they go here, but isn’t on the list.'}
+          </p>
+        ))}
+        {questions.length ? <a href="/management/hagwon-students">Review students</a> : 'All answered.'}
+      </div>
+    );
+  }
   if (item.type === 'branchChecker') {
     return item.branchChecker ? (
       <BranchCheckerCard

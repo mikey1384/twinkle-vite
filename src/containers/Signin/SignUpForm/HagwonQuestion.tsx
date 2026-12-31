@@ -89,8 +89,7 @@ export default function HagwonQuestion({
         }}
       >
         <StepHeading title="What’s your Korean name?">
-          The name on your hagwon’s list, so your branch can find you. Only your branch and Twinkle see it, and it’s
-          deleted once they confirm.
+          The name on your hagwon’s list, so your branch can find you. Only your branch’s checkers and the Twinkle owner see it. We delete it when you leave.
         </StepHeading>
         <input
           className={nameClass}

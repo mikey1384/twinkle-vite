@@ -28,7 +28,7 @@ export function prepare() {
   }));
 }
 
-export function choose(config: Config, finish: (id?: string, fallback?: boolean) => void) {
+export function choose(config: Config, finish: (id?: string, fallback?: boolean) => void, lang = 'ko') {
   const oauth = google().accounts.oauth2;
   oauth
     .initTokenClient({
@@ -55,7 +55,7 @@ export function choose(config: Config, finish: (id?: string, fallback?: boolean)
             .setAppId(config.project)
             .setDeveloperKey(config.apiKey)
             .setOAuthToken(token)
-            .setLocale(navigator.language.startsWith('ko') ? 'ko' : 'en')
+            .setLocale(lang)
             .enableFeature(p.Feature.SUPPORT_DRIVES)
             .addView(view)
             .setCallback(async (event: any) => {

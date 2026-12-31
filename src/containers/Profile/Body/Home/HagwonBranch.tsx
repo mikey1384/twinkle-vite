@@ -115,7 +115,7 @@ export default function HagwonBranch() {
               />
               <HagwonDetail branches={own.branches} picked={picked} knownBirth={own.knownBirth} value={detail} onChange={setDetail}/>
               <p className="private">
-                The name on your hagwon’s list. It’s deleted once they confirm.
+                The name on your hagwon’s list. We delete it when you leave the branch.
               </p>
             </>
           )}

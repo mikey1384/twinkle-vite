@@ -1,515 +1,260 @@
-import React, { useEffect, useState, useRef } from 'react';
-import { css } from '@emotion/css';
+import React, { useEffect, useRef, useState } from 'react';
 import Button from '~/components/Button';
-import { useAppContext } from '~/contexts';
 import { choose, prepare, type Config } from './branchPicker';
 
-export interface Sheet {
-  connected: boolean;
-  lastReadAt: number;
-  count: number;
-  problem?: string;
-  missing: { username: string; userId: number }[];
-  different: number[];
+export type Translate = (ko: string, en: string) => string;
+export type Run = (op: string, extra?: Record<string, unknown>) => Promise<any>;
+interface Preview {
+  headers: string[];
+  gid: number;
+  tabs: number[];
   detailKind: string;
-  // confirmed by hand: not matched to a line of the list yet
-  unmatched?: { username: string; userId: number }[];
+  nameColumn: number;
+  detailColumn: number;
+  count: number;
+  proof: string;
+  missing: string;
+  sample: { name: string; detail: string }[];
 }
-interface People {
-  people: { userId: number; username: string; guess?: string }[];
-  lines: { mark: string; label: string }[];
-}
-const problems: Record<string, string> = {
-  public: 'This sheet is open to anyone with the link. Make it private first',
-  link: 'Paste a Google Sheets link from docs.google.com/spreadsheets.',
-  notFound: 'Sheet not found. Check the link and tab.',
-  notShared: 'Share the sheet with Twinkle as a Viewer.',
-  empty: 'The sheet is empty. Add students and read again.',
-  drop: 'Your list is much shorter than last time, so we stopped to check. Nobody was changed.',
-  columns: 'Check the name and detail columns. Restore them or disconnect and choose again.',
-  convert: 'Open it in Google Sheets first: File, Save as Google Sheets',
-  minute: 'Try again in a minute.',
-  changed: 'The sheet changed. Check it again.',
-  unverified: 'Couldn’t check privacy. Try again.',
-  unavailable: 'Couldn’t read the sheet. Try again.'
-};
-const letter = (i: number) => (i >= 26 ? String.fromCharCode(64 + Math.floor(i / 26)) : '') + String.fromCharCode(65 + (i % 26));
-const panel = css`
-  margin: 1.6rem 1.8rem;
-  padding: 1.6rem;
-  border: 1px solid var(--ui-border, #bbb);
-  border-radius: 1.4rem;
-  font-size: 1.6rem;
-  line-height: 1.5;
-  overflow-wrap: anywhere;
-  h3,
-  p {
-    margin: 0 0 1rem;
-  }
-  button,
-  input,
-  textarea,
-  select,
-  a {
-    min-height: 44px;
-    max-width: 100%;
-    white-space: normal;
-    margin: 0.3rem 0.5rem 0.3rem 0;
-  }
-  a {
-    display: inline-flex;
-    align-items: center;
-  }
-  input,
-  textarea,
-  select {
-    display: block;
-    width: 100%;
-    padding: 0.8rem;
-    color: inherit;
-    background: transparent;
-    border: 1px solid var(--ui-border, #aaa);
-    border-radius: 0.8rem;
-    font: inherit;
-  }
-  > div:last-child {
-    margin: 1rem 0 0;
-    > div {
-      margin: 0;
-    }
-  }
-  .match {
-    padding: 0.8rem 0;
-    border-top: 1px solid var(--ui-border, #bbb);
-  }
-  small {
-    display: block;
-    margin: 0.6rem 0;
-  }
-`;
-export function MessageMikey() {
-  const send = useAppContext((v) => v.requestHelpers.messageHagwonStaff);
-  const [text, type] = useState(''),
-    [status, set] = useState('');
-  const sending = useRef(false);
+export function explain(code: string, t: Translate, address = '') {
+  const messages: Record<string, string> = {
+    public: t(
+      '링크가 공개되어 있습니다. 공유 범위를 제한한 후 다시 확인해 주십시오.',
+      'Please restrict link access before we read the list.'
+    ),
+    link: t('구글 시트 링크를 붙여 넣어 주십시오.', 'Please paste a Google Sheets link.'),
+    notShared: t(address + '에 뷰어 권한으로 공유해 주십시오.', 'Please share the list with ' + address + ' as a Viewer.'),
+    empty: t('명단이 비어 있습니다. 학생을 추가해 주십시오.', 'The list looks empty. Please add students.'),
+    notFound: t(
+      '명단을 찾을 수 없습니다. 파일과 탭을 확인해 주십시오.',
+      'We can’t find the list. Please check the file and tab.'
+    ),
+    columns: t('명단의 모양이 조금 바뀐 것 같습니다. 다시 한 번 골라 주시겠습니까?', 'Your list looks a little different now. Could you pick it once more?'),
+    drop: t('명단이 많이 짧아졌습니다. 이대로 확인해도 됩니까?', 'The list is much shorter. Should we use it as it is?'),
+    minute: t('방금 읽었습니다. 1분 뒤에 다시 읽을 수 있습니다.', 'We just read it. You can read it again in a minute.'),
+    convert: t('구글 시트 형식으로 저장해 주십시오.', 'Please save the file as a Google Sheet.'),
+    changed: t('내용이 바뀌었습니다. 다시 확인해 주십시오.', 'Something changed. Please check again.')
+  };
   return (
-    <section className={panel}>
-      <h3>Message Mikey</h3>
-      {status.startsWith('Sent') ? (
-        <>
-          <p role="status">{status}</p>
-          <Button
-            variant="soft"
-            onClick={() => {
-              type('');
-              set('');
-            }}
-          >
-            Write another
-          </Button>
-        </>
-      ) : (
-        <>
-          <textarea
-            aria-label="Message Mikey"
-            rows={3}
-            disabled={sending.current}
-            value={text}
-            onChange={(e) => type(e.target.value)}
-            maxLength={2000}
-            placeholder="Anything: a question, a problem, an idea. Korean or English."
-          />
-          <Button
-            variant="solid"
-            disabled={!text.trim() || sending.current}
-            onClick={async () => {
-              if (sending.current) return;
-              sending.current = true;
-              set('Sending…');
-              try {
-                const r = await send(text);
-                set(r.email ? 'Sent. Mikey will reply to your email.' : 'Sent. Mikey will reply on Twinkle.');
-              } catch {
-                set('Couldn’t send. Please try again.');
-              } finally {
-                sending.current = false;
-              }
-            }}
-          >
-            Send
-          </Button>{' '}
-          <span role="status">{status}</span>
-        </>
-      )}
-    </section>
+    messages[code] ||
+    t('지금은 확인할 수 없습니다. 잠시 후 다시 시도해 주십시오.', 'We couldn’t check just now. Please try again shortly.')
   );
 }
 export default function BranchSheet({
-  branchKey,
-  name,
-  n,
-  sheet,
-  config,
-  children,
-  refresh
+  t,
+  google,
+  run,
+  count,
+  manual
 }: {
-  branchKey: string;
-  name: string;
-  n: number;
-  sheet: Sheet;
-  config: Config;
-  children: React.ReactNode;
-  refresh: (p: any) => void;
+  t: Translate;
+  google: Config;
+  run: Run;
+  count: number;
+  manual: () => void;
 }) {
-  const post = useAppContext((v) => v.requestHelpers.manageHagwonSheet);
-  const [ready, readySet] = useState(false),
-    [fallback, only] = useState(!config.apiKey || !config.project || !config.clientId);
-  const [paste, show] = useState(false),
-    [link, type] = useState(''),
-    [busy, wait] = useState(false);
-  const [problem, warn] = useState(''),
-    [until, retry] = useState(0),
-    [expired, expire] = useState(false);
-  const [preview, view] = useState<any>(),
-    [edit, change] = useState(false),
-    [confirm, ask] = useState(false),
-    [done, say] = useState('');
-  const [people, meet] = useState<People>(),
-    [picks, pick] = useState<Record<number, string>>({});
-  const [copied, copy] = useState(false),
-    [closed, close] = useState(false);
-  const file = useRef<{ fileId?: string; link?: string }>({});
+  const [ready, setReady] = useState(false),
+    [fallback, setFallback] = useState(false),
+    [paste, setPaste] = useState(false);
+  const [link, setLink] = useState(''),
+    [preview, setPreview] = useState<Preview>(),
+    [edit, setEdit] = useState(false);
+  const file = useRef<Record<string, string>>({});
   useEffect(() => {
-    if (fallback || sheet.connected) return;
-    const timer = setTimeout(() => only(true), 10000);
+    if (!google?.clientId || !google.apiKey || !google.project) {
+      setFallback(true);
+      return;
+    }
+    const timer = setTimeout(() => setFallback(true), 10000);
     prepare().then(
       () => {
         clearTimeout(timer);
-        readySet(true);
+        setReady(true);
       },
-      () => only(true)
+      () => setFallback(true)
     );
     return () => clearTimeout(timer);
-  }, [fallback, sheet.connected]);
-  useEffect(() => {
-    if (!until || busy) return;
-    const timer = setInterval(() => {
-      if (Date.now() >= until) {
-        retry(0);
-        expire(true);
-      } else if (!document.hidden) void run('preview', {}, true);
-    }, 5000);
-    return () => clearInterval(timer);
-  }, [until, busy]);
-  async function run(op: string, extra: Record<string, unknown> = {}, again = false) {
-    wait(true);
-    warn('');
-    expire(false);
-    if (!again) retry(0);
+  }, [google?.clientId, google?.apiKey, google?.project]);
+  async function inspect(extra = {}) {
+    const result = await run('preview', { ...file.current, ...extra });
+    if (result?.preview) setPreview(result.preview);
+    else if (result?.problem === 'notShared') setFallback(true);
+  }
+  function pick() {
     try {
-      const r = await post({ branchKey, op, ...(['connect', 'preview'].includes(op) ? file.current : {}), ...extra });
-      if (r.problem) {
-        if (op === 'read' && r.branches) refresh(r);
-        warn(r.problem);
-        if (['notShared', 'notFound'].includes(r.problem) && op === 'preview') {
-          show(true);
-          view(undefined);
-          if (!again) retry(Date.now() + 300000);
-        } else retry(0);
-        if (op === 'link') meet(undefined);
-        return;
-      }
-      retry(0);
-      if (op === 'people') {
-        r.lines.sort((a: any, b: any) => a.label.localeCompare(b.label, 'ko'));
-        meet(r);
-        pick(Object.fromEntries(r.people.filter((o: any) => o.guess).map((o: any) => [o.userId, o.guess])));
-        return;
-      }
-      if (op !== 'left') meet(undefined);
-      if (r.preview) {
-        view(r.preview);
-        change(edit || !!r.preview.missing);
-        return;
-      }
-      view(undefined);
-      ask(false);
-      change(false);
-      say(
-        op === 'connect'
-          ? (r.admitted
-              ? `Done. ${r.admitted} ${r.admitted===1?'student':'students'} just got in, and you didn't have to check them.`
-              : 'Done. Nobody new to let in right now. From now on, Twinkle checks new students against this list.') +
-              (r.remaining ? ` ${r.remaining} ${r.remaining===1?"doesn't":"don't"} match your list. Take a look when you have a minute.` : '')
-          : op === 'link'
-          ? r.skipped
-            ? 'Some students changed while you were choosing. Please check them again.'
-            : 'Done. Twinkle will ask you if any of them is no longer on your list.'
-          : ''
+      choose(
+        google,
+        (fileId, refused) => {
+          if (!fileId || refused) {
+            setFallback(true);
+            return;
+          }
+          file.current = { fileId };
+          setPaste(false);
+          void inspect();
+        },
+        t('ko', 'en')
       );
-      refresh(r);
     } catch {
-      warn('unavailable');
-    } finally {
-      wait(false);
+      setFallback(true);
     }
   }
-  const button = (label: string, click: () => void, solid = false, disabled = false) => (
-    <Button variant={solid ? 'solid' : 'soft'} disabled={busy || disabled} onClick={click}>
-      {label}
-    </Button>
-  );
-  const p = preview;
-  const columns = p && { gid: p.gid, nameColumn: p.nameColumn, detailColumn: p.detailColumn, detailKind: p.detailKind };
-  const options = p?.headers.map((h: string, i: number) => (
-    <option key={i} value={i}>
-      {letter(i)} {h}
-    </option>
-  ));
-  const loose = sheet.unmatched || [];
-  const chosen = loose.filter((o) => picks[o.userId]).map(({ userId }) => ({ userId, mark: picks[userId] }));
-  const issue = problem || sheet.problem;
-  return (
-    <section className={panel}>
-      <strong>{name}</strong>
-      {done && <p role="status">{done}</p>}
-      {sheet.connected ? (
-        <>
-          <p>
-            Connected. Read{' '}
-            {new Date(sheet.lastReadAt * 1000).toDateString() === new Date().toDateString()
-              ? 'today'
-              : new Date(sheet.lastReadAt * 1000).toLocaleDateString()}
-            , {sheet.count} {sheet.count===1?'student':'students'}.
-          </p>
-          {confirm ? (
-            <>
-              <p>Disconnect? No student will change.</p>
-              {button('Yes, disconnect', () => run('disconnect'))}
-              {button('Cancel', () => ask(false))}
-            </>
-          ) : (
-            <>
-              {sheet.problem === 'drop' && button('Yes, it really got shorter', () => run('read', { shorter: true }), true)}
-              {button('Read again', () => run('read'))}
-              {button('Disconnect', () => ask(true))}
-            </>
+  if (!preview)
+    return (
+      <>
+        <h2 tabIndex={-1}>{t('학생 확인, 이제 저희가 하겠습니다', 'We’ll check the students for you now')}</h2>
+        <div className="flow">
+          <span>
+            <i>📋</i>
+            {t('쓰고 계신 명단', 'The list you already use')}
+          </span>
+          →
+          <span>
+            <i>✨</i>
+            {t('트윈클닷컴이 확인', 'Twinkle checks')}
+          </span>
+          →
+          <span>
+            <i>💬</i>
+            {t('애매할 때만 여쭙기', 'We ask only when unsure')}
+          </span>
+        </div>
+        {!paste && (ready || !fallback) && (
+          <Button disabled={!ready} stretch onClick={pick}>
+            {t('구글 시트에서 명단 고르기', 'Pick your list from Google Sheets')}
+          </Button>
+        )}
+        <p className="small">
+          {t(
+            '고르신 파일 하나만 봅니다. 명단은 절대 바꾸지 않습니다.',
+            'We see only the file you pick, and never change it.'
           )}
-          {!!sheet.missing.length && (
-            <>
-              <h3>Did they leave?</h3>
-              {sheet.missing.map(({ username, userId }) => (
-                <div key={userId}>
-                  {username} {button('Yes, they left', () => run('left', { userId }))}
-                  {button('No, still here', () => run('stay', { userId }))}
-                </div>
-              ))}
-            </>
-          )}
-          {!!loose.length && (
-            <>
-              <h3>Match the students you already confirmed</h3>
-              <p>
-                {loose.length === 1 ? '1 student isn’t' : `${loose.length} students aren’t`} matched to your list yet. Do it once, and
-                Twinkle asks you when one of them is no longer on it.
-              </p>
-              {people ? (
-                <>
-                  {people.people
-                    .filter((o) => loose.some((l) => l.userId === o.userId))
-                    .map((o) => (
-                      <div className="match" key={o.userId}>
-                        <label>
-                          {o.username}
-                          <select
-                            disabled={busy}
-                            value={picks[o.userId] || ''}
-                            onChange={(e) => pick({ ...picks, [o.userId]: e.target.value })}
-                          >
-                            <option value="">Not sure yet</option>
-                            {people.lines.map(({ mark, label }) => (
-                              <option key={mark} value={mark} disabled={picks[o.userId] !== mark && chosen.some((l) => l.mark === mark)}>
-                                {label}
-                              </option>
-                            ))}
-                          </select>
-                        </label>
-                        {!picks[o.userId] && button(`${o.username} doesn’t come anymore`, () => run('left', { userId: o.userId }))}
-                      </div>
-                    ))}
-                  {button(
-                    chosen.length === 1 ? 'Yes, match 1 student' : `Yes, match ${chosen.length} students`,
-                    () => run('link', { links: chosen }),
-                    true,
-                    !chosen.length
-                  )}
-                  {button('Later', () => meet(undefined))}
-                </>
-              ) : (
-                button('Match them', () => run('people'), true)
-              )}
-            </>
-          )}
-        </>
-      ) : p ? (
-        <>
-          <h3>Does this look right?</h3>
-          {p.tabs.length > 1 && (
-            <select aria-label="Tab" disabled={busy} value={p.gid} onChange={(e) => run('preview', { gid: +e.target.value })}>
-              {p.tabs.map((g: number, i: number) => (
-                <option value={g} key={g}>
-                  Tab {i + 1}
-                </option>
-              ))}
-            </select>
-          )}
-          {p.missing ? (
-            <p>
-              {p.missing === 'name' ? 'Choose the student name column.' : "We need a birth year/date, or a parent's phone number."}
-            </p>
-          ) : (
-            <p>
-              We found {p.count} {p.count===1?'student':'students'}. Name is in column {letter(p.nameColumn)},{' '}
-              {p.detailKind === 'phone' ? 'parent’s phone number' : 'birth year'} in column {letter(p.detailColumn)}. {p.already} {p.already===1?'is':'are'}{' '}
-              already on Twinkle.{' '}
-              {p.waiting
-                ? `${p.waiting} waiting ${p.waiting===1?'student matches':'students match'} and will be let in.`
-                : 'Nobody new to let in right now. From now on, Twinkle checks new students against this list.'}
-            </p>
-          )}
-          {edit && (
-            <>
-              <label>
-                Name
-                <select
-                  disabled={busy}
-                  value={p.nameColumn}
-                  onChange={(e) =>
-                    run('preview', { ...columns, nameColumn: +e.target.value, ...(p.detailColumn < 0 && { detailColumn: undefined }) })
-                  }
-                >
-                  <option disabled value={-1}>
-                    Choose
-                  </option>
-                  {options}
-                </select>
-              </label>
-              <label>
-                Birth year/date or parent’s phone
-                <select
-                  disabled={busy}
-                  value={p.detailKind + ':' + p.detailColumn}
-                  onChange={(e) => {
-                    const [detailKind, i] = e.target.value.split(':');
-                    run('preview', { ...columns, detailKind, detailColumn: +i, ...(p.nameColumn < 0 && { nameColumn: undefined }) });
-                  }}
-                >
-                  {['birth', 'phone'].map((k) => (
-                    <optgroup key={k} label={k === 'phone' ? 'Parent’s phone' : 'Birth year/date'}>
-                      {p.headers.map((h: string, i: number) => (
-                        <option key={i} value={k + ':' + i}>
-                          {letter(i)} {h} ({k})
-                        </option>
-                      ))}
-                    </optgroup>
-                  ))}
-                </select>
-              </label>
-            </>
-          )}
-          {button('Looks right', () => run('connect', { ...columns, proof: p.proof }), true, !!p.missing || !p.count)}
-          {!edit && button('Change columns', () => change(true))}
-          {button('Cancel', () => {
-            view(undefined);
-            change(false);
-            warn('');
-          })}
-        </>
-      ) : (
-        <>
-          <h3>Stop checking students by hand</h3>
-          <p>
-            {n > 0 && `${n} ${n === 1 ? 'student is' : 'students are'} waiting for you now. `}Connect the student list you already
-            have, and Twinkle checks them for you, today and from now on.
-          </p>
-          <p>No more check emails, unless a student doesn't match.</p>
-          {!fallback && (
-            <>
-              {button(
-                'Take this off my hands',
-                () => {
-                  wait(true);
-                  warn('');
-                  retry(0);
-                  try {
-                    choose(config, (fileId, refused) => {
-                      wait(false);
-                      if (refused) only(true);
-                      if (!fileId) return close(true);
-                      type('https://docs.google.com/spreadsheets/d/' + fileId + '/edit');
-                      if (!refused) {
-                        file.current = { fileId };
-                        void run('preview');
-                      }
-                    });
-                  } catch {
-                    only(true);
-                    wait(false);
-                  }
-                },
-                true,
-                !ready
-              )}
-              <small>Google will ask you to pick the file. Twinkle can only see the one you pick.</small>
-              {!paste && button('Paste a link instead', () => show(true))}
-            </>
-          )}
-          {(fallback || paste) && (
-            <>
-              <input
-                aria-label="Google Sheets link"
-                disabled={busy}
-                placeholder="Google Sheets link"
-                value={link}
-                onChange={(e) => {
-                  type(e.target.value);
-                  retry(0);
-                  warn('');
-                  expire(false);
-                }}
-              />
-              {button(
-                expired ? 'Try again' : 'Connect',
-                () => {
-                  file.current = { link };
-                  void run('preview');
-                },
-                true,
-                !link.trim()
-              )}
-              {['notShared', 'notFound'].includes(problem) && (
-                <p>
-                  In your sheet, press Share and add this address as a Viewer. We'll notice by ourselves. <b>{config.address}</b>{' '}
-                  {button(copied ? 'Copied' : 'Copy', () => navigator.clipboard.writeText(config.address).then(() => copy(true)))}
-                </p>
-              )}
-            </>
-          )}
-          {/* only for someone who didn't find their list in Google's window */}
-          {(fallback || paste || closed) && <small>Using Excel? Open it in Google Sheets first: File, Save as Google Sheets</small>}
-          {config.template && (
-            <a
-              href={'https://docs.google.com/spreadsheets/d/' + encodeURIComponent(config.template) + '/copy'}
-              target="_blank"
-              rel="noreferrer"
+        </p>
+        {fallback && !paste && (
+          <Button className="quiet" variant="ghost" onClick={() => setPaste(true)}>
+            {t('링크로 연결하기', 'Use a link instead')}
+          </Button>
+        )}
+        {paste && (
+          <>
+            <input
+              aria-label={t('구글 시트 링크', 'Google Sheets link')}
+              value={link}
+              onChange={(e) => setLink(e.target.value)}
+            />
+            <Button
+              stretch
+              disabled={!link.trim()}
+              onClick={() => {
+                file.current = { link };
+                void inspect();
+              }}
             >
-              No sheet yet? Make one for us
-            </a>
-          )}
+              {t('명단 확인하기', 'Check the list')}
+            </Button>
+            {ready && (
+              <Button className="quiet" variant="ghost" onClick={() => setPaste(false)}>
+                {t('돌아가기', 'Back')}
+              </Button>
+            )}
+          </>
+        )}
+        {!!count && (
+          <Button className="quiet" variant="ghost" stretch onClick={manual}>
+            {t('이번에는 직접 확인하기 (' + count + '명)', 'Check them myself this time (' + count + ')')}
+          </Button>
+        )}
+      </>
+    );
+  const { headers, gid, tabs, detailKind, nameColumn, detailColumn, sample, proof, missing } = preview;
+  const columns = { gid, nameColumn, detailColumn, detailKind };
+  function change(extra: Record<string, unknown>) {
+    const next = { ...columns, ...extra };
+    void inspect(Object.fromEntries(Object.entries(next).filter(([, v]) => Number(v) >= 0 || typeof v === 'string')));
+  }
+  const name = t('이름', 'Name'),
+    year = t('출생연도', 'Birth year'),
+    phone = t('전화번호 끝 네 자리', 'Last four phone digits');
+  return (
+    <>
+      <h2 tabIndex={-1}>{t('이 명단이 맞습니까?', 'Is this the right list?')}</h2>
+      {tabs.length > 1 && (
+        <select aria-label={t('탭', 'Tab')} value={gid} onChange={(e) => inspect({ gid: Number(e.target.value) })}>
+          {tabs.map((v, i) => (
+            <option key={v} value={v}>
+              {t('탭 ', 'Tab ')}
+              {i + 1}
+            </option>
+          ))}
+        </select>
+      )}
+      {!sample.length && !missing && <p>{explain('empty', t)}</p>}
+      {!missing && !!sample.length && (
+        <>
+          <table>
+            <thead>
+              <tr>
+                <th>{name}</th>
+                <th>{detailKind === 'birth' ? year : phone}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {sample.map((r, i) => (
+                <tr key={i}>
+                  <td>{r.name}</td>
+                  <td>{r.detail}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <p>{t('이렇게 ' + preview.count + '명이 보입니다.', 'We see ' + preview.count + ' students like this.')}</p>
+          <Button stretch onClick={() => run('connect', { ...file.current, ...columns, proof })}>
+            {t('네, 맞습니다', 'Yes, that’s it')}
+          </Button>
         </>
       )}
-      {issue && (sheet.connected || issue !== 'notShared') && <p role="status">{problems[issue]}</p>}
-      {children}
-    </section>
+      <Button
+        stretch
+        className="alt"
+        variant="soft"
+        onClick={() => {
+          setPreview(undefined);
+          setEdit(false);
+        }}
+      >
+        {t('다른 명단 고르기', 'Pick another list')}
+      </Button>
+      <Button stretch className="quiet" variant="ghost" onClick={() => setEdit(!edit)}>
+        {t('이름이나 연도가 다르게 보이나요?', 'Do the names or years look wrong?')}
+      </Button>
+      {(edit || missing) && (
+        <>
+          <select
+            aria-label={t('확인 항목', 'Check by')}
+            value={detailKind}
+            onChange={(e) => change({ detailKind: e.target.value })}
+          >
+            <option value="birth">{year}</option>
+            <option value="phone">{phone}</option>
+          </select>
+          {(['nameColumn', 'detailColumn'] as const).map((k) => (
+            <label key={k} className="stack">
+              {k === 'nameColumn' ? name : detailKind === 'birth' ? year : phone}
+              <select value={columns[k]} onChange={(e) => change({ [k]: Number(e.target.value) })}>
+                <option disabled value={-1}>
+                  {t('열 선택', 'Choose column')}
+                </option>
+                {headers.map((h, i) => (
+                  <option key={i} value={i}>
+                    {i >= 26 ? String.fromCharCode(64 + Math.floor(i / 26)) : ''}
+                    {String.fromCharCode(65 + (i % 26))} {h}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ))}
+        </>
+      )}
+    </>
   );
 }

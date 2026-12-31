@@ -164,9 +164,11 @@ export default function Privacy() {
         Google Sheet they choose, so we can check who is a student there. We
         use only the student’s name and birth year, or the last four digits of
         a parent’s phone number, and we don’t keep a copy of the list. We ask
-        students or their parents for the same details and keep them only
-        until the check is done. We don’t use this Google data for anything
-        else, and we don’t share it.
+        families for the same details. We keep the birth year or phone digits
+        only until the check is done. We keep the student’s name while they
+        attend that branch so its checkers and the Twinkle owner can recognize
+        them. We delete the name when they leave. We don’t use this Google
+        data for anything else, and we don’t share it.
       </p>
       <p
         className={css`

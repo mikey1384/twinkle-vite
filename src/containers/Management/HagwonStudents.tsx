@@ -2,14 +2,10 @@ import React, { useEffect, useRef, useState } from 'react';
 import { css } from '@emotion/css';
 import Button from '~/components/Button';
 import ErrorBoundary from '~/components/ErrorBoundary';
-import InvalidPage from '~/components/InvalidPage';
-import Loading from '~/components/Loading';
-import SectionPanel from '~/components/SectionPanel';
-import { mobileMaxWidth } from '~/constants/css';
 import { useAppContext } from '~/contexts';
-import { timeSince } from '~/helpers/timeStampHelpers';
-
-import BranchSheet, { MessageMikey, type Sheet } from './BranchSheet';
+import { branchName } from '../ParentDashboard/hagwonCopy';
+import { detectSavedParentLang, saveParentLang } from '../ParentDashboard/parentLang';
+import BranchSheet, { explain, type Translate } from './BranchSheet';
 import type { Config } from './branchPicker';
 interface Student {
   userId: number;
@@ -39,545 +35,796 @@ interface Page {
   branches: Branch[];
   undoable: Place[];
 }
-interface Answered extends Page {
-  answered: number[];
-  changed: number[];
-  failed: number[];
+interface Question {
+  userId: number;
+  username: string;
+  studentName?: string;
+  kind: 'missing' | 'match' | 'waiting';
+  reason?: string;
+  hint?: { firstName?: string | null; birthYear?: number | null };
 }
+interface Sheet {
+  connected: boolean;
+  problem?: string;
+  detailKind?: string;
+  questions: Question[];
+  lastReadAt?: number;
+  recent?: { id: number; userId: number; username: string }[];
+}
+const problem = (s?: Sheet) => (s?.problem && !['unavailable', 'unverified'].includes(s.problem) ? s.problem : '');
+const calm = (b: Branch) =>
+  b.sheet ? b.sheet.connected && !problem(b.sheet) && !b.sheet.questions?.length : !b.students.length;
 
-// A hagwon branch checks its own waiting students, many at once (Mikey,
-// 2026-12-28). The server decides whose branch it is; Mikey gets every branch.
 export default function HagwonStudents() {
-  const loadHagwonStudents = useAppContext((v) => v.requestHelpers.loadHagwonStudents);
-  const [page, setPage] = useState<Page | null>(null);
-  const [open, setOpen] = useState(() =>
-    new URLSearchParams(window.location.search).get('notme')
-  );
-  const [failed, setFailed] = useState(false);
-  const [tries, setTries] = useState(0);
-  // kept here: a branch with nobody left has no panel to say it in
-  const [done, setDone] = useState('');
-
+  const api = useAppContext((v) => v.requestHelpers);
+  const [lang, setLang] = useState(detectSavedParentLang),
+    [page, setPage] = useState<Page>(),
+    [error, setError] = useState(false),
+    [tries, retry] = useState(0);
+  const t: Translate = (ko, en) => (lang === 'ko' ? ko : en);
   useEffect(() => {
-    let canceled = false;
-    setFailed(false);
-    loadHagwonStudents()
-      .then((data: Page) => {
-        if (!canceled) setPage(data);
+    let active = true;
+    api
+      .loadHagwonStudents()
+      .then((p: Page) => {
+        if (active) setPage(p);
       })
       .catch(() => {
-        if (!canceled) setFailed(true);
+        if (active) setError(true);
       });
     return () => {
-      canceled = true;
+      active = false;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tries]);
-
-  if (failed) {
-    return (
-      <div className={messageClass} role="alert">
-        <p>The list didn’t load.</p>
-        <Button variant="soft" onClick={() => setTries((count) => count + 1)}>
-          Try again
-        </Button>
-      </div>
-    );
-  }
-  if (!page) return <Loading />;
-  const { branches, undoable } = page;
-  if (!branches.length && !undoable.length) {
-    return (
-      <>
-        <InvalidPage
-          title="For branch staff only"
-          text="This page is for the person who checks students at a Twinkle hagwon branch"
-        />
-        {page.canMessage && <MessageMikey />}
-      </>
-    );
-  }
-  const empty = branches.filter((b) => !b.students.length && !b.checkers && !b.sheet);
-  const ordered = [...branches.filter((b) => !empty.includes(b)), ...undoable].sort(
-    (a, b) => a.name.localeCompare(b.name)
-  );
   return (
     <ErrorBoundary componentPath="Management/HagwonStudents">
-      {branches.length > 0 && (
-        <p className={messageClass} role="status">
-          {done ||
-            'Confirm the students you know. If Mikey let someone in who isn’t yours, press “Actually, no”.'}
-        </p>
-      )}
-      {ordered.map((branch) =>
-        !isCurrentBranch(branch) ? (
-          <CheckerPanel key={branch.branchKey} branch={branch} onChange={refresh} />
-        ) : (
-          <React.Fragment key={branch.branchKey}>
-            {renderSetup(branch)}
-            {branch.students.length ? (
-              <BranchPanel
-                branch={branch}
-                onAnswered={(next, text) => {
-                  setDone(`${branch.name}: ${text}`);
-                  setPage(next);
-                }}
-              />
-            ) : (
-              <p className={messageClass}>Nobody is waiting at {branch.name}.</p>
-            )}
-          </React.Fragment>
-        )
-      )}
-      {!!empty.length && (
-        <p className={messageClass}>
-          Nobody is waiting at {empty.map((b) => b.name).join(', ')}.
-        </p>
-      )}
-      {page.canMessage && <MessageMikey />}
-    </ErrorBoundary>
-  );
-
-  function renderSetup(branch: Branch) {
-    const checker = branch.checkers && (
-      <CheckerPanel
-        branch={branch}
-        checkers={branch.checkers}
-        open={open === branch.branchKey}
-        toggle={setOpen}
-        onChange={refresh}
-      />
-    );
-    if (!branch.sheet || !page?.google) return checker;
-    return (
-      <BranchSheet
-        name={branch.name}
-        branchKey={branch.branchKey}
-        sheet={branch.sheet}
-        config={page.google}
-        n={branch.students.length}
-        refresh={refresh}
-      >
-        {checker}
-      </BranchSheet>
-    );
-  }
-
-  function refresh(next: Page) {
-    setOpen(null);
-    setDone('');
-    setPage(next);
-  }
-}
-
-function isCurrentBranch(branch: Place): branch is Branch {
-  return 'students' in branch;
-}
-
-function CheckerPanel({
-  branch,
-  checkers,
-  open,
-  toggle,
-  onChange
-}: {
-  branch: Place;
-  checkers?: Branch['checkers'];
-  open?: boolean;
-  toggle?: (key: string | null) => void;
-  onChange: (page: Page) => void;
-}) {
-  const leave = useAppContext((v) => v.requestHelpers.leaveHagwonBranch);
-  const undo = useAppContext((v) => v.requestHelpers.undoLeaveHagwonBranch);
-  const [choice, setChoice] = useState<number | 'other' | 'unknown'>();
-  const [name, setName] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
-  const panel = useRef<HTMLDivElement>(null);
-  const { branchKey } = branch;
-  useEffect(() => {
-    if (open || !checkers) panel.current?.scrollIntoView({ block: 'nearest' });
-  }, [open, checkers]);
-  return (
-    <div ref={panel} className={`${messageClass} ${checkerClass}`}>
-      {!checkers ? (
-        <div role="status">
-          Done. You won't be asked about {branch.name} students anymore.{' '}
-          <Button variant="soft" disabled={busy} onClick={save}>
-            Undo
-          </Button>
-        </div>
-      ) : !open ? (
-        <Button variant="ghost" onClick={() => toggle?.(branchKey)}>
-          I don't do this
-        </Button>
-      ) : (
-        <>
-          <p>Checking {branch.name} students isn't my job</p>
-          <p>Who does it?</p>
-          <div className={barClass}>
-            {checkers.map((c) => option(c.userId, c.username))}
-            {option('other', 'Someone else…')}
-            {option('unknown', "I don't know")}
-          </div>
-          {choice === 'other' && (
-            <input
-              aria-label="Name"
-              placeholder="Name"
-              maxLength={60}
-              value={name}
-              disabled={busy}
-              onChange={(e) => setName(e.target.value)}
-            />
-          )}
-          <div className={barClass}>
+      <div className={style} lang={lang}>
+        <nav>
+          {(['ko', 'en'] as const).map((l) => (
             <Button
-              variant="solid"
-              disabled={busy || !choice || (choice === 'other' && !name.trim())}
-              onClick={save}
-            >
-              Done
-            </Button>
-            <Button
-              variant="ghost"
-              disabled={busy}
+              key={l}
+              shape="pill"
+              aria-pressed={lang === l}
+              variant={lang === l ? 'solid' : 'outline'}
               onClick={() => {
-                setName('');
-                setChoice(undefined);
-                setError('');
-                toggle?.(null);
+                saveParentLang(l);
+                setLang(l);
               }}
             >
-              Cancel
+              {l === 'ko' ? '한국어' : 'English'}
             </Button>
-          </div>
-        </>
-      )}
-      {error && <p role="alert">{error}</p>}
-    </div>
+          ))}
+        </nav>
+        {error ? (
+          <p role="alert">
+            {t('불러올 수 없습니다.', 'We couldn’t load the list.')}{' '}
+            <Button
+              onClick={() => {
+                setError(false);
+                retry(tries + 1);
+              }}
+            >
+              {t('다시 시도', 'Try again')}
+            </Button>
+          </p>
+        ) : !page ? (
+          <p role="status">{t('불러오는 중입니다.', 'Loading…')}</p>
+        ) : (
+          <>
+            {!page.branches.length && !page.undoable.length && (
+              <p>{t('학생 확인 담당자를 위한 페이지입니다.', 'This page is for branch checkers.')}</p>
+            )}
+            {[...page.branches]
+              .sort((a, b) => Number(calm(a)) - Number(calm(b)) || a.name.localeCompare(b.name))
+              .map((b) => (
+                <Card key={b.branchKey} {...{ b, t, page, setPage }} />
+              ))}
+            {page.undoable.map((b) => (
+              <article key={b.branchKey}>
+                {t(branchName(b.name, 'ko'), b.name)}{' '}
+                <Button
+                  onClick={async () => {
+                    try {
+                      setPage(await api.undoLeaveHagwonBranch(b.branchKey));
+                    } catch {
+                      setError(true);
+                    }
+                  }}
+                >
+                  {t('되돌리기', 'Undo')}
+                </Button>
+                {page.canMessage && <Message t={t} />}
+              </article>
+            ))}
+          </>
+        )}
+      </div>
+    </ErrorBoundary>
   );
-
-  function option(id: NonNullable<typeof choice>, label: string) {
-    return (
-      <Button
-        key={id}
-        aria-pressed={choice === id}
-        variant={choice === id ? 'solid' : 'soft'}
-        disabled={busy}
-        onClick={() => setChoice(id)}
-      >
-        {label}
-      </Button>
-    );
-  }
-
-  async function save() {
+}
+function Card({ b, t, page, setPage }: { b: Branch; t: Translate; page: Page; setPage: (p: Page) => void }) {
+  const api = useAppContext((v) => v.requestHelpers);
+  const { branchKey, sheet: s, students, checkers } = b;
+  const name = t(branchName(b.name, 'ko').replace(/점$/, ''), b.name);
+  const notme = new URLSearchParams(location.search).get('notme') === branchKey;
+  const [expanded, expand] = useState(notme),
+    [manual, setManual] = useState(false),
+    [manage, setManage] = useState(false);
+  const [leaving, leave] = useState(notme && !!checkers),
+    [who, setWho] = useState(''),
+    [other, setOther] = useState('');
+  const [busy, setBusy] = useState(false),
+    [notice, setNotice] = useState(''),
+    [good, setGood] = useState(''),
+    [confirm, setConfirm] = useState('');
+  const [ids, select] = useState<number[]>([]),
+    [lines, setLines] = useState<{ mark: string; label: string }[]>(),
+    [mark, setMark] = useState('');
+  const [undone, setUndo] = useState<number>(),
+    root = useRef<HTMLElement>(null);
+  const [position, setPosition] = useState(0);
+  const q = s?.questions?.[position] || s?.questions?.[0],
+    key = q?.kind + ':' + q?.userId;
+  useEffect(() => {
+    setLines(undefined);
+    setMark('');
+    setConfirm('');
+  }, [key]);
+  async function perform(work: () => Promise<any>, focus = true, op = '') {
+    if (busy) return;
     setBusy(true);
-    setError('');
+    setNotice('');
+    setGood('');
     try {
-      const who =
-        typeof choice === 'number'
-          ? { userId: choice }
-          : choice === 'other'
-            ? { name: name.trim() }
-            : null;
-      onChange(await (checkers ? leave({ branchKey, who }) : undo(branchKey)));
-    } catch (err: any) {
-      setError(err.response?.data?.error || 'Could not save. Please try again.');
+      const r = await work();
+      if (r.branches) setPage(r);
+      if (r.problem && !(op === 'read' && ['unavailable', 'unverified'].includes(r.problem))) setNotice(r.problem);
+      else if (r.failed?.length || r.changed?.length || r.skipped) setNotice('changed');
+      else {
+        setConfirm('');
+        select([]);
+        expand(true);
+        if (focus) requestAnimationFrame(() => root.current?.querySelector('h2')?.focus());
+      }
+      return r;
+    } catch {
+      setNotice('failed');
     } finally {
       setBusy(false);
     }
   }
-}
-
-const checkerClass = css`
-  overflow-wrap: anywhere;
-  button,
-  input {
-    min-height: 44px;
-    max-width: 100%;
-    white-space: normal;
+  async function run(op: string, extra = {}) {
+    const r = await perform(() => api.manageHagwonSheet({ branchKey, op, ...extra }), !['people', 'preview'].includes(op), op);
+    if (r && !r.problem) {
+      if (op === 'unsure' && !checkers && s?.questions.length) setPosition((position + 1) % s.questions.length);
+      else if (op !== 'people') setPosition(0);
+      if (op === 'left') setUndo(q?.userId);
+      if (op === 'undo') setUndo(undefined);
+      if (op === 'disconnect' || op === 'connect') {
+        setManage(false);
+        setManual(false);
+      }
+      if (op === 'people') setLines(r.lines);
+      if (op === 'unsure' && checkers) setGood(t('괜찮습니다. 마이키가 확인하겠습니다.', 'That’s fine. Mikey will look into it.'));
+      if (op === 'connect')
+        setGood(
+          r.admitted
+            ? t('연결되었습니다. 학생 ' + r.admitted + '명을 바로 확인했습니다.', 'Connected. ' + r.admitted + (r.admitted === 1 ? ' student is' : ' students are') + ' confirmed already.')
+            : t('연결되었습니다. 이제 저희가 확인하겠습니다.', 'Connected. We’ll take it from here.')
+        );
+    }
+    return r;
   }
-  input {
-    width: 100%;
-    color: inherit;
-    background: transparent;
-    border: 1px solid var(--ui-border);
-    border-radius: 0.8rem;
-    padding: 0 1rem;
-    font: inherit;
+  function answer(userIds: number[], yes: boolean) {
+    const id = userIds.join(',');
+    if (!yes && confirm !== id) {
+      setConfirm(id);
+      return;
+    }
+    void perform(() => api.answerHagwonStudents({ branchKey, userIds, yes }));
   }
-  > div {
-    justify-content: flex-start;
-    margin: 0.8rem 0;
-  }
-`;
-
-function BranchPanel({
-  branch,
-  onAnswered
-}: {
-  branch: Branch;
-  onAnswered: (page: Page, text: string) => void;
-}) {
-  const answerHagwonStudents = useAppContext(
-    (v) => v.requestHelpers.answerHagwonStudents
+  const undo = (a: { id: number; userId: number }) => (
+    <Button className="quiet" variant="ghost" onClick={() => run('undo', { id: a.id, userId: a.userId })}>
+      {t('되돌리기', 'Undo')}
+    </Button>
   );
-  // nothing is ticked at the start: a yes opens a teen's whole account
-  const [picked, setPicked] = useState<number[]>([]);
-  const [notOurs, setNotOurs] = useState(0);
-  const [busy, setBusy] = useState<'' | 'yes' | 'no'>('');
-  const asking = useRef(false);
-  const [failed, setFailed] = useState(false);
-  const { students } = branch;
-  const chosen = picked.filter((id) => students.some(({ userId }) => userId === id));
-  const all = chosen.length === students.length;
-
-  return (
-    <SectionPanel title={branch.name} loaded isEmpty={false}>
-      <div className={barClass}>
-        <span className="count" role={failed ? 'alert' : undefined}>
-          {failed ? 'That didn’t save. Please try again.' : `${students.length} to check`}
-        </span>
-        <Button
-          variant="ghost"
-          disabled={Boolean(busy)}
-          onClick={() => setPicked(all ? [] : students.map(({ userId }) => userId))}
-        >
-          {all ? 'Clear' : 'Select all'}
-        </Button>
-        <Button
-          color="green"
-          variant="solid"
-          disabled={Boolean(busy) || !chosen.length}
-          loading={busy === 'yes'}
-          onClick={() => handleAnswer(chosen, true)}
-        >
-          {chosen.length
-            ? `Confirm ${chosen.length} ${chosen.length === 1 ? 'student' : 'students'}`
-            : 'Confirm'}
-        </Button>
-      </div>
-      <ul className={listClass}>
-        {students.map((student) => (
-          <li key={student.userId}>
-            <label>
+  const last = s?.recent?.find((a) => a.userId === undone);
+  const disconnect = (
+    <Button
+      className="alt"
+      variant="soft"
+      stretch
+      onClick={() => (confirm === 'disconnect' ? run('disconnect') : setConfirm('disconnect'))}
+    >
+      {confirm === 'disconnect' ? t('네, 연결을 해제합니다', 'Yes, disconnect') : t('연결 해제', 'Disconnect')}
+    </Button>
+  );
+  function content() {
+    if (leaving)
+      return (
+        <>
+          <h2 tabIndex={-1}>{t('어느 분이 학생을 확인하십니까?', 'Who checks students here?')}</h2>
+          {checkers?.map((c) => (
+            <Button
+              key={c.userId}
+              stretch
+              className="alt"
+              variant="soft"
+              aria-pressed={who === String(c.userId)}
+              onClick={() => setWho(String(c.userId))}
+            >
+              {c.username}
+            </Button>
+          ))}
+          <input
+            aria-label={t('다른 담당자 이름', 'Another checker’s name')}
+            placeholder={t('다른 담당자 이름', 'Another checker’s name')}
+            maxLength={60}
+            value={other}
+            onChange={(e) => {
+              setWho('other');
+              setOther(e.target.value);
+            }}
+          />
+          <Button className="alt" variant="soft" stretch aria-pressed={who === 'unknown'} onClick={() => setWho('unknown')}>
+            {t('잘 모르겠습니다', 'I don’t know')}
+          </Button>
+          <p>
+            {t(
+              '이제 여쭙지 않겠습니다. 7일 안에는 되돌리실 수 있습니다.',
+              'We won’t ask you anymore. You can undo this for seven days.'
+            )}
+          </p>
+          <Button
+            stretch
+            disabled={!who || (who === 'other' && !other.trim())}
+            onClick={() =>
+              perform(() =>
+                api.leaveHagwonBranch({
+                  branchKey,
+                  who: who === 'unknown' ? null : who === 'other' ? { name: other.trim() } : { userId: Number(who) }
+                })
+              )
+            }
+          >
+            {t('완료', 'Done')}
+          </Button>
+          <Button className="quiet" variant="ghost" onClick={() => leave(false)}>
+            {t('취소', 'Cancel')}
+          </Button>
+        </>
+      );
+    const code = problem(s);
+    if (code)
+      return (
+        <>
+          <h2 tabIndex={-1}>{explain(code, t, page.google?.address)}</h2>
+          <p>{t('학생에게는 아무 변화가 없습니다.', 'Nothing changed for any student.')}</p>
+          {['columns', 'notFound', 'convert'].includes(code) ? (
+            <Button stretch onClick={() => run('disconnect')}>
+              {t('명단 다시 고르기', 'Pick the list again')}
+            </Button>
+          ) : (
+            <Button stretch onClick={() => run('read', { shorter: code === 'drop' })}>
+              {code === 'drop' ? t('네, 이대로 확인합니다', 'Yes, use this list') : t('다시 읽기', 'Read again')}
+            </Button>
+          )}
+        </>
+      );
+    if (q && s) {
+      const { userId, username, studentName, hint, reason, kind } = q,
+        n = studentName || username;
+      const waiting = kind === 'waiting',
+        match = kind === 'match';
+      return (
+        <>
+          <p className="small">
+            {s.questions.length > 1
+              ? s.questions.indexOf(q) + 1 + ' / ' + s.questions.length
+              : t('한 가지만 여쭙겠습니다', 'Just one question')}
+          </p>
+          <h2 tabIndex={-1}>
+            {match
+              ? t(n + ' 학생은 명단의 누구입니까?', 'Who is ' + n + ' on the list?')
+              : waiting
+                ? t(n + ' 학생, ' + name + '에 다니고 있습니까?', 'Does ' + n + ' attend ' + b.name + '?')
+                : t(n + ' 학생, 아직 다니고 있습니까?', 'Is ' + n + ' still a student?')}
+          </h2>
+          <small>
+            {studentName
+              ? username
+              : waiting && students.some((o) => o.userId === userId)
+                ? describe(
+                    students.find((o) => o.userId === userId)!,
+                    t
+                  )
+                : parentHint(hint, t)}
+          </small>
+          {!match && (
+            <p>
+              {!waiting
+                ? t('요즘 명단에 이름이 보이지 않아서 여쭙니다.', 'We haven’t seen this name on your list lately.')
+                : reason === 'twins'
+                  ? t('비슷해 보이는 학생이 있어서 여쭙니다.', 'Two students look alike, so we’re asking.')
+                  : reason === 'different'
+                    ? s.detailKind === 'phone'
+                      ? t('이름은 있는데 전화번호가 달라서 여쭙니다.', 'The name is on your list, but the phone number is different.')
+                      : t('이름은 있는데 출생연도가 달라서 여쭙니다.', 'The name is on your list, but the birth year is different.')
+                    : t('명단에서 이름을 찾지 못해서 여쭙니다.', 'We couldn’t find this name on your list.')}
+            </p>
+          )}
+          {match ? (
+            lines ? (
+              <>
+                <select aria-label={username} value={mark} onChange={(e) => setMark(e.target.value)}>
+                  <option value="">
+                    {lines.length ? t('학생 선택', 'Choose a student') : t('선택할 학생이 없습니다', 'No lines available')}
+                  </option>
+                  {lines.map((l) => (
+                    <option key={l.mark} value={l.mark}>
+                      {l.label}
+                    </option>
+                  ))}
+                </select>
+                <Button stretch disabled={!mark} onClick={() => run('link', { links: [{ userId, mark }] })}>
+                  {t('네, 맞습니다', 'Yes, that’s it')}
+                </Button>
+              </>
+            ) : (
+              <Button stretch onClick={() => run('people')}>
+                {t('명단에서 고르기', 'Choose from the list')}
+              </Button>
+            )
+          ) : (
+            <Button stretch onClick={() => (waiting ? answer([userId], true) : run('stay', { userId }))}>
+              {t('네, 다니고 있습니다', 'Yes, still here')}
+            </Button>
+          )}
+          <Button
+            stretch
+            className="alt"
+            variant="soft"
+            onClick={() => (waiting ? answer([userId], false) : run('left', { userId }))}
+          >
+            {waiting
+              ? confirm === String(userId)
+                ? t('네, 저희 학생이 아닙니다', 'Confirm not ours')
+                : t('저희 학생이 아닙니다', 'Not ours')
+              : t('이제 다니지 않습니다', 'Not anymore')}
+          </Button>
+          <Button stretch className="alt" variant="soft" onClick={() => run('unsure', { userId, kind })}>
+            {t('잘 모르겠습니다', 'I’m not sure')}
+          </Button>
+          <p className="small">
+            {t(
+              '천천히 답하셔도 됩니다. 답하실 때까지 학생에게는 아무 변화가 없습니다.',
+              'Take your time. Nothing changes for the student until you answer.'
+            )}
+          </p>
+        </>
+      );
+    }
+    if (s && !s.connected && (!manual || !students.length))
+      return <BranchSheet {...{ t, run }} google={page.google!} count={students.length} manual={() => setManual(true)} />;
+    if (!s?.connected && students.length)
+      return (
+        <>
+          <h2 tabIndex={-1}>{t('이 학생들을 아십니까?', 'Do you know these students?')}</h2>
+          <p>{t('아시는 학생을 고르고 확인을 눌러 주십시오.', 'Pick the ones you know, then press Confirm.')}</p>
+          <label>
+            <input
+              type="checkbox"
+              checked={ids.length === students.length}
+              onChange={(e) => {
+                select(e.target.checked ? students.map((o) => o.userId) : []);
+                setConfirm('');
+              }}
+            />
+            {t('전체 선택', 'Select all')}
+          </label>
+          {students.map((o) => (
+            <label key={o.userId}>
               <input
                 type="checkbox"
-                checked={chosen.includes(student.userId)}
-                disabled={Boolean(busy)}
-                onChange={() =>
-                  setPicked((ids) =>
-                    ids.includes(student.userId)
-                      ? ids.filter((id) => id !== student.userId)
-                      : [...ids, student.userId]
-                  )
-                }
+                checked={ids.includes(o.userId)}
+                onChange={(e) => {
+                  setConfirm('');
+                  select(e.target.checked ? [...ids, o.userId] : ids.filter((i) => i !== o.userId));
+                }}
               />
               <span>
-                <b>{student.studentName || student.username}</b>
-                {student.enrolledAt ? (
-                  <small className="in">Mikey said yes for now</small>
-                ) : null}
-                <small>{describe(student)}</small>
-                {branch.sheet?.different.includes(student.userId) && (
-                  <small>
-                    On your list with another{' '}
-                    {branch.sheet.detailKind === 'phone' ? 'phone number' : 'birth year'}
-                  </small>
-                )}
-                {student.studentName || student.enrolledAt ? null : (
-                  <small className="ask">
-                    No Korean name yet. We ask the family for it on their page.
-                  </small>
-                )}
+                {o.studentName || o.username}
+                <small>{describe(o, t)}</small>
+                {o.enrolledAt && <small>{t('마이키가 우선 승인했습니다.', 'Mikey said yes for now')}</small>}
               </span>
             </label>
-            {notOurs === student.userId ? (
-              <span className="sure">
-                <Button
-                  variant="ghost"
-                  disabled={Boolean(busy)}
-                  onClick={() => setNotOurs(0)}
-                >
-                  Cancel
-                </Button>
-                <Button
-                  color="rose"
-                  variant="solid"
-                  loading={busy === 'no'}
-                  disabled={Boolean(busy)}
-                  onClick={() => handleAnswer([student.userId], false)}
-                >
-                  {student.enrolledAt ? 'Take it back' : 'Not our student'}
-                </Button>
-              </span>
-            ) : (
-              <Button
-                variant="ghost"
-                color="darkerGray"
-                disabled={Boolean(busy)}
-                onClick={() => setNotOurs(student.userId)}
-              >
-                {student.enrolledAt ? 'Actually, no' : 'Not ours'}
-              </Button>
-            )}
-          </li>
-        ))}
-      </ul>
-    </SectionPanel>
-  );
-
-  async function handleAnswer(userIds: number[], yes: boolean) {
-    if (asking.current || !userIds.length) return;
-    asking.current = true;
-    setBusy(yes ? 'yes' : 'no');
-    setFailed(false);
-    try {
-      const data: Answered = await answerHagwonStudents({
-        branchKey: branch.branchKey,
-        userIds,
-        yes
-      });
-      const count = data.answered.length;
-      const parts = [
-        count
-          ? yes
-            ? `${count} confirmed.`
-            : 'Marked as not your student. They no longer count as a hagwon student.'
-          : '',
-        data.changed.length ? `${data.changed.length} already answered or changed.` : '',
-        data.failed.length ? `${data.failed.length} didn’t save. Please try again.` : ''
-      ];
-      // the others they ticked stay ticked, and so do those to try again
-      setPicked((ids) =>
-        ids.filter((id) => !userIds.includes(id) || data.failed.includes(id))
+          ))}
+          <Button stretch disabled={!ids.length || ids.length > 100} onClick={() => answer(ids, true)}>
+            {ids.length
+              ? t(ids.length + '명 확인', 'Confirm ' + ids.length + (ids.length === 1 ? ' student' : ' students'))
+              : t('확인', 'Confirm')}
+          </Button>
+          <Button
+            stretch
+            className="alt"
+            variant="soft"
+            disabled={!ids.length || ids.length > 100}
+            onClick={() => answer(ids, false)}
+          >
+            {confirm ? t('네, 저희 학생이 아닙니다', 'Confirm not ours') : t('저희 학생이 아닙니다', 'Not ours')}
+          </Button>
+          {ids.length > 100 && t('한 번에 100명까지 선택해 주십시오.', 'Select up to 100 at once.')}
+          {s && (
+            <Button className="quiet" variant="ghost" onClick={() => setManual(false)}>
+              {t('돌아가기', 'Back')}
+            </Button>
+          )}
+        </>
       );
-      onAnswered(data, parts.filter(Boolean).join(' '));
-    } catch {
-      setFailed(true);
-    } finally {
-      asking.current = false;
-      setNotOurs(0);
-      setBusy('');
-    }
+    return (
+      <>
+        <div className="check">✓</div>
+        <h2 tabIndex={-1}>{t('지금 하실 일이 없습니다', 'Nothing for you to do')}</h2>
+        {s?.connected && (
+          <>
+            <p>
+              {s.problem
+                ? t('명단을 잠시 후 자동으로 다시 확인합니다.', 'We’ll try reading the list again shortly.')
+                : readWhen(s.lastReadAt, t) +
+                  t(' 새로 온 학생도 저희가 알아서 확인합니다.', ' New students are checked for you too.')}
+            </p>
+            <p className="small">
+              {t('애매한 일이 생기면 그때만 여쭙겠습니다.', 'We’ll ask only if something is unclear.')}
+            </p>
+            <Button className="quiet" variant="ghost" aria-expanded={manage} onClick={() => setManage(!manage)}>
+              {t('명단 관리', 'Manage the list')}
+            </Button>
+            {manage && (
+              <>
+                <Button stretch onClick={() => run('read')}>
+                  {t('다시 읽기', 'Read again')}
+                </Button>
+                {disconnect}
+              </>
+            )}
+          </>
+        )}
+      </>
+    );
   }
+  if (page.branches.length > 1 && calm(b) && !expanded)
+    return (
+      <Button className="quiet calm" variant="ghost" stretch onClick={() => expand(true)}>
+        ✓ {name}
+      </Button>
+    );
+  return (
+    <article ref={root}>
+      <strong>{name}</strong>
+      {page.branches.length > 1 && calm(b) && (
+        <Button className="quiet" variant="ghost" onClick={() => expand(false)}>
+          {t('접기', 'Collapse')}
+        </Button>
+      )}
+      <fieldset disabled={busy}>
+        {content()}
+        <div role="status">
+          {busy
+            ? t('확인 중입니다.', 'Checking…')
+            : notice
+              ? explain(notice, t, page.google?.address)
+              : last ? (
+                  <>
+                    {last.username}: {t('다니지 않는 것으로 바꾸었습니다.', 'Marked as not a student.')} {undo(last)}
+                  </>
+                ) : (
+                  good
+                )}
+        </div>
+        {!!s?.recent?.length && (
+          <details>
+            <summary>{t('최근 답변', 'Recent answers')}</summary>
+            {s.recent.map((a) => (
+              <div key={a.id}>
+                {a.username} {undo(a)}
+              </div>
+            ))}
+          </details>
+        )}
+        <footer>
+          {checkers && !leaving && (
+            <Button className="quiet" variant="ghost" onClick={() => leave(true)}>
+              {t('제 담당이 아닙니다', 'I don’t do this')}
+            </Button>
+          )}
+          {page.canMessage && <Message t={t} />}
+        </footer>
+      </fieldset>
+    </article>
+  );
 }
-
-function describe({
-  studentName,
-  username,
-  firstName,
-  birthYear,
-  parents,
-  movingFrom,
-  sameAs,
-  claimedAt
-}: Student) {
+// the server reads every morning, and also when a list is connected or a family answers
+function readWhen(at: number | undefined, t: Translate) {
+  const day = (d: Date) => d.toLocaleDateString('en-CA', { timeZone: 'Asia/Seoul' });
+  const read = new Date((at || 0) * 1000);
+  if (day(read) !== day(new Date()))
+    return t(
+      read.toLocaleDateString('ko-KR', { month: 'long', day: 'numeric', timeZone: 'Asia/Seoul' }) + '에 명단을 확인했습니다.',
+      'We last read your list on ' + read.toLocaleDateString('en-US', { month: 'long', day: 'numeric', timeZone: 'Asia/Seoul' }) + '.'
+    );
+  return Number(read.toLocaleString('en-GB', { hour: '2-digit', timeZone: 'Asia/Seoul' }).slice(0, 2)) < 12
+    ? t('오늘 아침 명단을 확인했습니다.', 'We read your list this morning.')
+    : t('오늘 명단을 확인했습니다.', 'We read your list today.');
+}
+function parentHint(h: Question['hint'], t: Translate) {
   return [
-    studentName ? username : null,
-    // what a parent typed when they made the account; it may not be the real name
-    firstName && firstName !== studentName ? `parent wrote “${firstName}”` : null,
-    birthYear ? `born ${birthYear}` : null,
-    parents.length ? `parent: ${parents.join(', ')}` : 'no parent connected',
-    ...sameAs.map((other) => `same ${other.by} as ${other.username}`),
-    movingFrom ? `now at ${movingFrom}` : null,
-    `asked ${timeSince(claimedAt)}`
+    h?.firstName && t('보호자 기재 이름 ' + h.firstName, 'parent wrote “' + h.firstName + '”'),
+    h?.birthYear && t(h.birthYear + '년생', 'born ' + h.birthYear)
   ]
     .filter(Boolean)
     .join(' · ');
 }
-
-const messageClass = css`
-  margin: 1.6rem 1.8rem;
-  font-size: 1.6rem;
-  p {
-    margin: 0 0 1rem;
+function describe(o: Student, t: Translate) {
+  return [
+    o.studentName && o.username,
+    parentHint(o, t),
+    o.parents.length
+      ? t('보호자 ', 'parent ') + o.parents.join(', ')
+      : t('연결된 보호자가 없습니다.', 'no parent connected'),
+    ...o.sameAs.map((a) =>
+      t(a.username + '님과 ' + (a.by === 'device' ? '같은 기기' : '같은 이메일'), 'same ' + a.by + ' as ' + a.username)
+    ),
+    o.movingFrom && t('현재 ' + o.movingFrom, 'now at ' + o.movingFrom),
+    t('요청일 ', 'asked ') + new Date(o.claimedAt * 1000).toLocaleDateString(t('ko-KR', 'en-US'))
+  ]
+    .filter(Boolean)
+    .join(' · ');
+}
+function Message({ t }: { t: Translate }) {
+  const send = useAppContext((v) => v.requestHelpers.messageHagwonStaff);
+  const [open, setOpen] = useState(false),
+    [text, setText] = useState(''),
+    [state, setState] = useState('');
+  const label = t('마이키에게 메시지', 'Message Mikey');
+  return (
+    <>
+      <Button className="quiet" variant="ghost" aria-expanded={open} onClick={() => setOpen(!open)}>
+        {label}
+      </Button>
+      {open && (
+        <div className="message">
+          <textarea
+            aria-label={label}
+            rows={3}
+            placeholder={t('질문이나 불편한 점, 무엇이든 편하게 적어 주십시오.', 'A question, a problem, an idea: anything.')}
+            maxLength={2000}
+            value={text}
+            onChange={(e) => {
+              setText(e.target.value);
+              setState('');
+            }}
+            disabled={state === 'busy'}
+          />
+          <Button
+            stretch
+            disabled={!text.trim() || state === 'busy'}
+            onClick={async () => {
+              setState('busy');
+              try {
+                const r = await send(text);
+                setState(r.email ? 'email' : 'sent');
+                setText('');
+              } catch {
+                setState('error');
+              }
+            }}
+          >
+            {t('보내기', 'Send')}
+          </Button>
+          <span role="status">
+            {state === 'error'
+              ? t('전송하지 못했습니다. 다시 시도해 주십시오.', 'Couldn’t send. Please try again.')
+              : state === 'email'
+                ? t('보냈습니다. 이메일로 답변드립니다.', 'Sent. Mikey will reply by email.')
+                : state === 'sent'
+                  ? t('보냈습니다. 트윈클닷컴에서 답변드립니다.', 'Sent. Mikey will reply on Twinkle.')
+                  : ''}
+          </span>
+        </div>
+      )}
+    </>
+  );
+}
+const style = css`
+  max-width: 54rem;
+  margin: auto;
+  padding: 12px;
+  color: var(--tw-ink);
+  font-size: 17px;
+  line-height: 1.55;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  * {
+    min-width: 0;
+    box-sizing: border-box;
+    word-break: keep-all;
   }
-`;
-const barClass = css`
-  button {
-    min-height: 44px;
-  }
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 0.8rem;
-  .count {
-    flex: 1 1 14rem;
-    font-size: 1.6rem;
-    font-weight: 700;
-  }
-`;
-const listClass = css`
-  button {
-    min-height: 44px;
-  }
-  list-style: none;
-  margin: 1rem 0 0;
-  padding: 0;
-  li {
+  nav,
+  footer,
+  .flow {
     display: flex;
     align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  footer {
     justify-content: space-between;
-    gap: 1rem;
-    border-top: 1px solid var(--ui-border);
-    padding: 0.4rem 0;
+    border-top: 1px solid var(--tw-line);
+    margin-top: 20px;
+    padding-top: 10px;
   }
-  label {
+  article {
+    background: var(--tw-surface);
+    border: 1px solid var(--tw-line);
+    padding: clamp(14px, 5vw, 24px);
+    border-radius: 26px;
+    margin: 16px 0;
+  }
+  fieldset {
+    border: 0;
+    margin: 0;
+    padding: 0;
+    min-inline-size: 0;
+  }
+  strong,
+  small,
+  .small {
+    display: block;
+    font-size: 14px;
+    color: var(--tw-muted);
+    margin: 6px 0 12px;
+  }
+  h2 {
+    font-size: clamp(22px, 5vw, 28px);
+    line-height: 1.3;
+    font-weight: 700;
+    margin: 8px 0 16px;
+    color: inherit;
+  }
+  p {
+    margin: 12px 0;
+  }
+  .flow {
+    flex-wrap: nowrap;
+    text-align: center;
+    font-size: 14px;
+    margin: 22px 0;
+  }
+  .flow span {
     flex: 1;
-    min-width: 0;
-    display: flex;
-    align-items: center;
-    gap: 1.2rem;
-    min-height: 56px;
-    cursor: pointer;
   }
-  label > span {
-    min-width: 0;
+  i {
+    display: block;
+    font-size: 28px;
+    font-style: normal;
+  }
+  .check {
+    width: 62px;
+    height: 62px;
+    margin: 18px 0 14px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    background: #dcfce7;
+    color: #15803d;
+    font-size: 32px;
+    font-weight: bold;
+  }
+  .message {
+    width: 100%;
+  }
+  && button,
+  input,
+  textarea,
+  select,
+  summary,
+  label {
+    min-height: 44px;
+    max-width: 100%;
+    white-space: normal;
+    margin: 4px 0;
+  }
+  && button {
+    height: auto;
+    padding: 10px 12px;
+    border-radius: 14px;
+    line-height: 1.4;
+  }
+  && button.quiet,
+  && nav button[aria-pressed='false'] {
+    color: var(--tw-muted) !important;
+    background: transparent !important;
+    &:hover, &:focus-visible { background: var(--tw-well) !important; text-decoration: underline; }
+  }
+  && button.quiet {
+    padding: 6px 0;
+    justify-content: flex-start;
+    text-align: left;
+    font-weight: 500;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  && button.calm {
+    color: var(--tw-ink) !important;
+    text-decoration: none;
+    padding: 6px 14px;
+  }
+  && button:disabled {
+    opacity: 0.45;
+  }
+  && button.alt[aria-pressed='true'] {
+    outline: 2px solid #2563eb;
+  }
+  && button.alt {
+    background: #eef4ff;
+    color: #1d4ed8;
+  }
+  && button:not(.quiet):not(.alt):not([aria-pressed='false']) {
+    background: #2563eb;
+    color: white;
+  }
+  && button * {
+    white-space: normal;
     overflow-wrap: anywhere;
   }
-  input {
-    flex: none;
-    width: 2.2rem;
-    height: 2.2rem;
-    margin: 0;
-    accent-color: #16a34a;
+  && button:not(nav button):not([aria-pressed]) {
+    font-size: 15px;
   }
-  b {
-    display: block;
-    font-size: 1.7rem;
+  && footer button {
+    font-size: 14px !important;
+    padding: 6px 0;
   }
-  small {
-    display: block;
-    font-size: 1.35rem;
-    line-height: 1.45;
-    color: #475569;
+  && footer .message button {
+    padding: 10px 12px;
   }
-  .ask {
-    color: #92400e;
-  }
-  .in {
-    font-weight: 700;
-    color: #15803d;
-  }
-  .sure {
+  label {
     display: flex;
-    flex-wrap: wrap;
-    justify-content: flex-end;
-    gap: 0.4rem;
+    align-items: center;
+    gap: 10px;
   }
-  @media (max-width: ${mobileMaxWidth}) {
-    li {
-      align-items: flex-start;
-      flex-direction: column;
-      gap: 0;
-      padding: 0.6rem 0;
-    }
-    li > button,
-    .sure {
-      align-self: flex-end;
-    }
+  label.stack {
+    display: block;
+  }
+  summary {
+    cursor: pointer;
+    padding: 10px 0;
+  }
+  input:not([type='checkbox']),
+  textarea,
+  select {
+    width: 100%;
+    color: inherit;
+    background: var(--tw-well);
+    border: 1px solid var(--tw-line);
+    padding: 10px;
+    border-radius: 10px;
+    font: inherit;
+  }
+  input[type='checkbox'] {
+    flex: none;
+    width: 20px;
+  }
+  table {
+    border-collapse: collapse;
+    width: 100%;
+    text-align: left;
+  }
+  td,
+  th {
+    border: 1px solid var(--tw-line);
+    padding: 8px;
+  }
+  th {
+    background: var(--tw-well);
   }
 `;
