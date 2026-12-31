@@ -34,6 +34,9 @@ export const BuildContextProvider=({children})=>children;
 const fixture = `
 import React from 'react';
 import {createRoot} from 'react-dom/client';
+import {library} from '@fortawesome/fontawesome-svg-core';
+import {faLaptopCode} from '@fortawesome/pro-solid-svg-icons/faLaptopCode';
+library.add(faLaptopCode);
 import {MemoryRouter,Routes,Route,useLocation} from 'react-router-dom';
 import Lumine from './src/containers/Lumine';
 import UsernameText from './src/components/Texts/UsernameText';
@@ -51,7 +54,7 @@ async function open(browser, width, setup = {}) {
       stdin: { contents: fixture, resolveDir: repo, loader: 'tsx' },
       bundle: true, write: false, format: 'iife', platform: 'browser', jsx: 'transform',
       alias: { 'react-sanitized-html': path.join(repo, 'src/shims/react-sanitized-html.tsx') },
-      loader: { '.gif': 'dataurl', '.png': 'dataurl', '.svg': 'dataurl', '.jpg': 'dataurl', '.webp': 'dataurl', '.mp3': 'dataurl' },
+      loader: { '.gif': 'dataurl', '.png': 'dataurl', '.svg': 'dataurl', '.jpg': 'dataurl', '.webp': 'dataurl', '.mp3': 'dataurl', '.ttf': 'dataurl' },
       define: { 'process.env.NODE_ENV': '"development"', 'import.meta.env': '{}' },
       plugins: [{
         name: 'fixture',
@@ -86,7 +89,7 @@ test('Lumine’s page starts projects', async (t) => {
   });
   const now = Math.floor(Date.now() / 1000);
   const builds = [
-    { id: 11, userId: 5, title: 'Space Bakery', updatedAt: now - 86400 },
+    { id: 11, userId: 5, title: 'Space Bakery', thumbnailUrl: 'http://lumine.test/img/lumine-page.webp', updatedAt: now - 86400 },
     { id: 12, userId: 5, title: 'Quiz for my sister', updatedAt: now - 3 * 86400 }
   ];
   const idea = 'A game where my cat runs a noodle shop';
@@ -97,7 +100,11 @@ test('Lumine’s page starts projects', async (t) => {
       for (const width of [1280, 800, 375]) {
         const page = await open(browser, width, { builds });
         await page.getByRole('link', { name: /Space Bakery/ }).waitFor();
+        // the app's picture, and a plain stand-in for a project without one
+        await page.waitForFunction(() => document.querySelector('a[href="/build/11"] img')?.naturalWidth > 0);
+        await page.getByRole('link', { name: /Quiz for my sister/ }).locator('svg').waitFor();
         const over = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+        assert.equal(await page.locator('a[href="/build/12"] img').count(), 0);
         assert.ok(over <= 0, `${width}px scrolls sideways by ${over}`);
         if (shots) await page.screenshot({ path: path.join(shots, `${width}.png`), fullPage: true });
         await page.close();

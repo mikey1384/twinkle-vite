@@ -3,10 +3,12 @@ import { css } from '@emotion/css';
 import { Link, useNavigate } from 'react-router-dom';
 import Button from '~/components/Button';
 import ErrorBoundary from '~/components/ErrorBoundary';
+import Icon from '~/components/Icon';
 import { useAppContext, useKeyContext } from '~/contexts';
 import { mobileMaxWidth, tabletMaxWidth } from '~/constants/css';
 import { scanBuildSecret } from '~/helpers/buildSecretScan';
 import { deriveBuildTitle } from '~/helpers/deriveBuildTitle';
+import useSizedImage from '~/helpers/hooks/useSizedImage';
 import { timeSince } from '~/helpers/timeStampHelpers';
 import { lumineStart, projectsToContinue, workedAt } from './starts';
 
@@ -138,10 +140,13 @@ export default function Lumine() {
             <div>
               {projects.map((build) => (
                 <Link key={build.id} to={`/build/${build.id}`}>
-                  <b>{build.title || 'Untitled project'}</b>
-                  {workedAt(build) > 0 && (
-                    <small>Last changed {timeSince(workedAt(build))}</small>
-                  )}
+                  <Picture src={String(build.thumbnailUrl || '').trim()} />
+                  <span>
+                    <b>{build.title || 'Untitled project'}</b>
+                    {workedAt(build) > 0 && (
+                      <small>Last changed {timeSince(workedAt(build))}</small>
+                    )}
+                  </span>
                 </Link>
               ))}
             </div>
@@ -196,6 +201,26 @@ export default function Lumine() {
       );
     }
   }
+}
+
+// The app's own picture, or a plain stand-in while it has none. The title next
+// to it already names the project.
+function Picture({ src }: { src: string }) {
+  const [failedSrc, setFailedSrc] = useState('');
+  const image = useSizedImage({
+    src,
+    fit: 'cover',
+    onError: () => setFailedSrc(src)
+  });
+  return (
+    <div className={pictureClass} aria-hidden="true">
+      {src && src !== failedSrc ? (
+        <img alt="" loading="lazy" decoding="async" {...image} />
+      ) : (
+        <Icon icon="laptop-code" />
+      )}
+    </div>
+  );
 }
 
 // Signing in on the way must not lose what they typed
@@ -355,6 +380,29 @@ const problemClass = css`
   line-height: 1.5;
 `;
 
+const pictureClass = css`
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  background: #ebe6fb;
+  color: #8d78d6;
+  font-size: 3.6rem;
+  img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  @media (max-width: ${mobileMaxWidth}) {
+    width: 12.8rem;
+    border-radius: 10px;
+    font-size: 2.4rem;
+  }
+`;
+
 const mineClass = css`
   margin-top: 2.4rem;
   h2 {
@@ -363,20 +411,26 @@ const mineClass = css`
   }
   > div {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 1.2rem;
   }
   a {
     display: flex;
     flex-direction: column;
-    gap: 0.4rem;
     min-width: 0;
-    padding: 1.6rem 1.8rem;
+    overflow: hidden;
     border: 1px solid var(--ui-border);
     border-radius: 16px;
     background: #fff;
     color: #1f2333;
     text-decoration: none;
+    > span {
+      display: flex;
+      flex-direction: column;
+      gap: 0.4rem;
+      min-width: 0;
+      padding: 1.4rem 1.6rem 1.6rem;
+    }
     b {
       font-size: 1.7rem;
       overflow-wrap: anywhere;
@@ -392,5 +446,17 @@ const mineClass = css`
   }
   @media (max-width: ${mobileMaxWidth}) {
     padding: 0 1.6rem;
+    > div {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    a {
+      flex-direction: row;
+      align-items: center;
+      padding: 1rem;
+      > span {
+        flex: 1;
+        padding: 0 0.6rem 0 1.4rem;
+      }
+    }
   }
 `;
