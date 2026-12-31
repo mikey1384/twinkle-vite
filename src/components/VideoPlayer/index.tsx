@@ -1,4 +1,5 @@
 import useStream, { streamFolder } from './useStream';
+import { quietPreviews } from '~/components/VideoFrame/activeVideo';
 import { canHover, hoverQuery } from '~/styles/hover';
 import React, {
   useEffect,
@@ -129,6 +130,7 @@ const VideoPlayer = memo(
     HTMLVideoElement | HTMLAudioElement | HTMLIFrameElement,
     {
       autoPlay?: boolean;
+      preview?: boolean;
       src: string;
       fileType: 'audio' | 'video' | 'youtube';
       onPlay: () => void;
@@ -344,11 +346,11 @@ const VideoPlayer = memo(
     // 250ms loop forever. Static metadata (duration/volume) is synced once on
     // ready / loadedmetadata instead (see handleYouTubeReady + the media effect).
     useEffect(() => {
-      if (!useCustom || !isPlaying) return;
+      if (!useCustom || !isPlaying || props?.preview) return;
       const intervalId = window.setInterval(syncSnapshot, 250);
       return () => window.clearInterval(intervalId);
       // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [useCustom, props?.fileType, isPlaying]);
+    }, [useCustom, props?.fileType, isPlaying, props?.preview]);
 
     // Paused: keep controls visible. Playing: schedule auto-hide — driven by the
     // play state itself (not only mouse movement), so resuming after a pause
@@ -366,7 +368,7 @@ const VideoPlayer = memo(
         clearTimeout(hideTimerRef.current);
         hideTimerRef.current = null;
       }
-      if (!isPlaying || !allowAutoHide) {
+      if (!isPlaying || !allowAutoHide || props?.preview) {
         setControlsVisible(true);
         return;
       }
@@ -378,7 +380,7 @@ const VideoPlayer = memo(
           hideTimerRef.current = null;
         }
       };
-    }, [isPlaying, useIdleChrome, allowAutoHide]);
+    }, [isPlaying, useIdleChrome, allowAutoHide, props?.preview]);
 
     useEffect(() => {
       if (!useCustom) return;
@@ -638,6 +640,7 @@ const VideoPlayer = memo(
               playsInline={props?.playsInline !== false}
               preload={props?.preload}
               onLoadedMetadata={handleMetadata}
+              onVolumeChange={props?.framed ? syncSnapshot : undefined}
               onResize={videoSrc ? undefined : handleMetadata}
               ref={playerRef as React.RefObject<HTMLVideoElement>}
             />
@@ -688,7 +691,7 @@ const VideoPlayer = memo(
           >
             <div className={spinnerClass} />
           </div>
-          {!playerError && (
+          {!props?.preview && !playerError && (
             <VideoControls
               quality={quality}
               controller={controller}
@@ -1111,6 +1114,7 @@ const VideoPlayer = memo(
       }
 
       if (event.data === 1) {
+        quietPreviews();
         setIsPlaying(true);
         setBuffering(false);
         callbacksRef.current.onPlay?.();

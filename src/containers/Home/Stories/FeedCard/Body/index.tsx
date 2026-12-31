@@ -550,6 +550,8 @@ export default function Body({
                 ) : null}
                 {showSecretAnswer && hasSecretAttachment ? (
                   <AttachmentSurface
+                    previewVideo
+                    isSecretAttachment
                     className="home-feed-card__subject-secret-attachment"
                     source={secretAttachment}
                     sourceContentId={contentId}
@@ -726,6 +728,7 @@ export default function Body({
         : '';
     return (
       <AttachmentSurface
+        previewVideo
         className={`home-feed-card__attachment-preview home-feed-card__attachment-preview--${classNameSuffix}${subjectAttachmentClass}${fileTileClass}`}
         source={{ ...source, filePath }}
         sourceContentId={contentId}

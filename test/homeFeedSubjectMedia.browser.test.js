@@ -89,7 +89,7 @@ function Fixture(){
  return <MemoryRouter><main className="fixture"><article className={cardClass} style={sizingStyle}>
   <header className="heading"><div><b>Kiwi_Da_Bird started a subject</b><small>2 days ago</small></div></header>
   <Body content={content} rootObj={rootObj} loading={false} sizing={sizing} userId={1} onNavigate={action('navigate')}/>
-  <Actions commentsCount={10} likesCount={0} recommendationsCount={4} rewardsCount={5} commentLabel="Respond" onComment={action('comment')} onLike={action('like')} onReward={action('reward')} onRecommend={action('recommend')} onOpen={action('open')} openProminent/>
+  <Actions commentsCount={10} likesCount={0} recommendationsCount={4} contentType="subject" contentId={2} likes={[]} recommendShown commentLabel="Respond" onComment={action('comment')} onRecommend={action('recommend')} onOpen={action('open')} openProminent/>
  </article></main></MemoryRouter>;
 }
 createRoot(document.getElementById('root')).render(<Fixture/>);
@@ -99,8 +99,14 @@ let bundle;
 async function compileFixture() {
   if (bundle) return bundle;
   const stubs = {
-    '~/contexts': `const state={myState:{userId:1,level:20},user:{actions:{}},helpers:{checkUserChange:()=>false},requestHelpers:{},actions:{onSyncServerComments:()=>{}}};export const useAppContext=select=>select(state);export const useContentContext=select=>select(state);export const useKeyContext=select=>select(state);`,
-    '~/helpers': 'export const isMobile=()=>false;export const isTablet=()=>false;export const determineUserCanRewardThis=()=>true;export const determineXpButtonDisabled=()=>false;export const scrollElementToCenter=()=>{};',
+    '~/components/RecommendationStatus': 'export default ()=>null;',
+    './RecommendNotice': 'export default ()=>null;',
+    './useRecommendAction': 'export const useRecommendAction=()=>({});',
+    '~/components/MissionPoster': 'export default ()=>null;',
+    './EmbeddedComponent/InternalComponent/AICardComponent/AICardGroupComponent': 'export default ()=>null;',
+
+    '~/contexts': `const state={state:{},myState:{userId:1,level:20},user:{actions:{}},helpers:{checkUserChange:()=>false},requestHelpers:{likeContent:async()=>[{id:1}]},actions:{onLikeContent:()=>window.actions.push("like"),onSyncServerComments:()=>{}}};export const useViewContext=select=>select(state);export const useChatContext=useViewContext,useHomeContext=useViewContext;export const useAppContext=select=>select(state);export const useContentContext=select=>select(state);export const useKeyContext=select=>select(state);`,
+    '~/helpers': 'export const returnImageFileFromUrl=()=>null;export const isMobile=()=>false;export const isTablet=()=>false;export const determineUserCanRewardThis=()=>true;export const determineXpButtonDisabled=()=>false;export const scrollElementToCenter=()=>{};',
     '~/helpers/hooks': `
       import React,{useCallback,useEffect,useRef,useSyncExternalStore} from 'react';
       import {lazyLoadStore} from '${repo}/src/helpers/hooks/lazyLoadStore';
@@ -112,7 +118,7 @@ async function compileFixture() {
       'import React from "react";export default ()=> <header className="heading"><div><b>dew started a subject</b><small>A day ago</small></div></header>;',
     '~/components/Buttons/AskAgentButton': 'export default ()=>null;',
     '~/helpers/hooks/useOwnerTrace': 'export const useOwnerFeedCardFrameCount=()=>{};',
-    '~/helpers/ownerTrace': 'export const isOwnerTraceActive=()=>false;export const measureOwnerFeedText=fn=>fn();export const measureOwnerLayout=fn=>fn();export const measureOwnerBlockPreview=fn=>fn();export const noteOwnerTraceTap=()=>{};export const recordOwnerTrace=()=>{};export const takeOwnerTraceTap=()=>null;',
+    '~/helpers/ownerTrace': 'export const isOwnerTraceActive=()=>false;export const measureOwnerFeedText=fn=>fn();export const measureOwnerLayout=(name,fn)=>fn();export const measureOwnerBlockPreview=fn=>fn();export const noteOwnerTraceTap=()=>{};export const recordOwnerTrace=()=>{};export const takeOwnerTraceTap=()=>null;',
     '~/helpers/analytics': 'export const trackEvent=()=>{};',
     '~/helpers/hooks/useScrollAnchorRestoration': 'export const saveScrollAnchorForElement=()=>{};',
     '~/theme/hooks/useRoleColor':
@@ -334,13 +340,11 @@ for (const engine of ['chromium', 'webkit']) {
           )
           .click();
         await page.locator('[data-image-modal]').click();
-        for (const kind of ['like', 'comment', 'reward', 'recommend'])
-          await page.locator('.home-feed-card__action-button.' + kind).click();
-        await page.locator('.home-feed-card__open').click();
+        for (const name of [/^Like$/, /^Respond/, /^Recommend/, /Show More/])
+          await page.getByRole('button', { name }).click();
         assert.deepEqual(await page.evaluate(() => window.actions), [
           'like',
           'comment',
-          'reward',
           'recommend',
           'open'
         ]);

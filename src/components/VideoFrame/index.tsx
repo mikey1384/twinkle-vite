@@ -1,4 +1,6 @@
 import React, { memo, useEffect, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
+import usePreview, { SoundButton } from './usePreview';
 import { css, cx } from '@emotion/css';
 import Icon from '~/components/Icon';
 import PlayButton from '~/components/PlayButton';
@@ -22,6 +24,7 @@ import {
 } from '~/helpers/videoTelemetry';
 import { useRoleColor } from '~/theme/hooks/useRoleColor';
 import {
+  preferSound,
   claimPlayback,
   isShownOutsidePage,
   releasePlayback
@@ -35,6 +38,7 @@ const REMEMBERED_VIDEOS = 400;
 const rememberedVideos = new Map<string, { ratio: number; duration: number }>();
 
 interface FrameProps {
+  previewVideo?: boolean;
   src: string;
   posterUrl?: string;
   themeName?: string;
@@ -77,6 +81,7 @@ function VideoFrame({ src, isUploader, ...props }: FrameProps) {
 }
 
 function Frame({
+  previewVideo,
   src,
   originalSrc,
   converted,
@@ -104,7 +109,6 @@ function Frame({
   const [ratio, setRatio] = useState(remembered?.ratio || 0);
   const [duration, setDuration] = useState(remembered?.duration || 0);
   const [isNear, setIsNear] = useState(false);
-  const [playRequested, setPlayRequested] = useState(false);
   const [hasStarted, setHasStarted] = useState(false);
   const [playing, setPlaying] = useState(false);
   const [problem, setFailure] = useState<'' | 'unplayable' | 'connection'>('');
@@ -128,6 +132,21 @@ function Frame({
   const { cinemaLevel, isCinema, setCinemaLevel } = useCinemaMode({
     enabled: canCinema
   });
+  const preview = usePreview(
+    frameRef,
+    videoRef,
+    src,
+    Boolean(
+      previewVideo &&
+      src === originalSrc &&
+      !progress &&
+      !hasStarted &&
+      !problem
+    )
+  );
+  const resume = useRef(initialTime);
+  const [requested, setRequested] = useState(false);
+  const mounted = preview.chosen || requested || (isNear && !preview.eligible);
   const isCinemaRef = useRef(isCinema);
   isCinemaRef.current = isCinema;
 
@@ -170,15 +189,17 @@ function Frame({
   useEffect(() => {
     // The element is already detached when an unmount cleanup runs; keep it.
     const video = videoRef.current;
-    return () => releasePlayback(video);
-  }, [isNear]);
-
-  // A tap can land before the player is mounted.
-  useEffect(() => {
-    if (!playRequested || !videoRef.current) return;
-    setPlayRequested(false);
-    startVideo();
-  }, [playRequested, isNear]);
+    if (!video) return;
+    const rememberSound = () => {
+      if (preview.manual.current) preferSound(!video.muted && video.volume > 0);
+    };
+    if (previewVideo) video.addEventListener('volumechange', rememberSound);
+    return () => {
+      video.removeEventListener('volumechange', rememberSound);
+      video.pause();
+      releasePlayback(video);
+    };
+  }, [mounted, previewVideo, preview.manual]);
 
   // The play button that had the focus is gone; hand it to the player, which
   // owns the keyboard shortcuts.
@@ -190,7 +211,13 @@ function Frame({
 
   // No picture was saved with this video: take one from the video itself.
   useEffect(() => {
-    if (!isNear || storedPoster || capturedPoster || problem || hasStarted) {
+    if (
+      !isNear ||
+      storedPoster ||
+      capturedPoster ||
+      problem ||
+      hasStarted
+    ) {
       return;
     }
     const controller = new AbortController();
@@ -216,7 +243,9 @@ function Frame({
     <div
       ref={frameRef}
       className={cx(frameClass, isCinema && cinemaBoxClass)}
-      data-video-frame={failure ? 'failed' : hasStarted ? 'started' : 'ready'}
+      data-video-frame={
+        failure ? 'failed' : hasStarted || preview.ready ? 'started' : 'ready'
+      }
       style={
         {
           '--video-frame-max-height': maxHeight,
@@ -241,12 +270,12 @@ function Frame({
         />
       )}
       {/* Under the picture: a good one covers it, an empty one lets it show. */}
-      {!hasStarted && !failure && (
+      {!hasStarted && !preview.ready && !failure && (
         <span className="video-frame__empty" aria-hidden="true">
           <Icon icon="film" />
         </span>
       )}
-      {isNear && (
+      {mounted && (
         // Out of reach until it plays, so the frame has one play button. After a
         // failure it stays, for "Try again" to play within the tap.
         <div
@@ -259,8 +288,9 @@ function Frame({
             customControls
             src={src}
             fileType="video"
-            preload="metadata"
-            initialTime={initialTime}
+            preview={preview.chosen && !hasStarted}
+            preload={preview.chosen ? 'none' : 'metadata'}
+            initialTime={resume.current}
             width="100%"
             height="100%"
             style={fillStyle}
@@ -274,12 +304,15 @@ function Frame({
             onPlay={handlePlay}
             onPause={handlePause}
             onEnded={() => setPlaying(false)}
-            onProgress={onProgress}
+            onProgress={(time) => {
+              if (time > 0) resume.current = time;
+              onProgress?.(time);
+            }}
             onError={handleError}
           />
         </div>
       )}
-      {poster && (!hasStarted || soundOnly) && !failure && (
+      {poster && ((!hasStarted && !preview.ready) || soundOnly) && !failure && (
         <img
           src={poster}
           alt=""
@@ -292,13 +325,32 @@ function Frame({
           }}
         />
       )}
-      {!hasStarted && !failure && (
+      {preview.ready && !hasStarted && (
+        <SoundButton
+          muted={preview.muted}
+          label={preview.muted ? undefined : 'Show video controls'}
+          onTap={() => {
+            preview.takeOver();
+            preferSound(true);
+            handlePlay();
+          }}
+        />
+      )}
+      {!hasStarted && !preview.ready && !failure && (
         <button
           type="button"
           className="video-frame__start"
           aria-label={
             duration ? `Play video, ${describeLength(duration)}` : 'Play video'
           }
+          onFocus={(event) => {
+            // Keep the keyboard target in place while a preview is loading.
+            if (
+              preview.eligible &&
+              event.currentTarget.matches(':focus-visible')
+            )
+              preview.fail();
+          }}
           onClick={handleStart}
         >
           <PlayButton size="6.4rem" />
@@ -321,10 +373,7 @@ function Frame({
         <div className="video-frame__failure" role="status">
           <NearScreen onChange={converted.onNear} />
           {progress ? (
-            <ConversionProgress
-              color={colors.ink}
-              progress={progress}
-            />
+            <ConversionProgress color={colors.ink} progress={progress} />
           ) : (
             <>
               <Icon icon="film" />
@@ -404,6 +453,7 @@ function Frame({
     if (!next) {
       // Sound decoded, picture didn't (HEVC on some computers), or the file
       // has no picture at all.
+      if (!preview.manual.current && preview.eligible) return preview.fail();
       setSoundOnly(true);
       reportVideoPlayback({ outcome: 'no_picture', src });
       return;
@@ -420,27 +470,39 @@ function Frame({
     // Refused, and still finding out whether a copy is coming.
     if (problem) return;
     // Played inside the tap itself: phones only allow sound that way.
-    if (videoRef.current) startVideo();
-    else {
-      setIsNear(true);
-      setPlayRequested(true);
-    }
+    startVideo();
   }
 
   function startVideo() {
+    // Mount inside the gesture even if the near-screen observer hasn't fired.
+    if (!videoRef.current) flushSync(() => setRequested(true));
     const video = videoRef.current;
     if (!video) return;
+    preview.takeOver();
+    setRequested(true);
     claimPlayback(video);
     setHasStarted(true);
-    video.play().catch((error: { name?: string }) => {
-      // Refused without a tap: put the play button back.
-      if (error?.name === 'NotAllowedError' && !hasStartedRef.current) {
-        setHasStarted(false);
-      }
-    });
+    // A tap can beat the first frame after the preview's play event.
+    video
+      .play()
+      .then(() => {
+        if (
+          video === videoRef.current &&
+          !video.paused &&
+          !hasStartedRef.current
+        )
+          handlePlay();
+      })
+      .catch((error: { name?: string }) => {
+        // Refused without a tap: put the play button back.
+        if (error?.name === 'NotAllowedError' && !hasStartedRef.current) {
+          setHasStarted(false);
+        }
+      });
   }
 
   function handlePlay() {
+    if (!preview.manual.current) return;
     if (videoRef.current) claimPlayback(videoRef.current);
     if (!hasStartedRef.current) {
       hasStartedRef.current = true;
@@ -452,11 +514,13 @@ function Frame({
   }
 
   function handlePause() {
+    if (!preview.manual.current) return;
     setPlaying(false);
     onPause?.();
   }
 
   function handleError(event: React.SyntheticEvent<HTMLMediaElement>) {
+    if (!preview.manual.current && preview.eligible) return preview.fail();
     const code = event.currentTarget.error?.code;
     if (code === 1) return; // the page itself stopped the load
     const outcome = getPlaybackOutcome(code);
@@ -482,10 +546,7 @@ function Frame({
     const video = videoRef.current;
     converted.askAgain();
     setFailure('');
-    if (!video) {
-      setPlayRequested(true);
-      return;
-    }
+    if (!video) return startVideo();
     const stoppedAt = video.currentTime;
     video.load();
     if (stoppedAt) video.currentTime = stoppedAt;

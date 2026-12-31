@@ -16,7 +16,8 @@ export function streamFolder(src: string) {
 export default function useStream(
   ref: RefObject<HTMLMediaElement | HTMLIFrameElement | null>,
   src: string,
-  fullscreen: boolean
+  fullscreen: boolean,
+  preview = false
 ) {
   const [quality, setQuality] = useState<Quality>();
   const engine = useRef<Hls | null>(null);
@@ -95,9 +96,9 @@ export default function useStream(
           capLevelToPlayerSize: !full.current,
           startLevel: -1,
           startPosition: video.currentTime || time,
-          maxBufferLength: 16,
-          maxMaxBufferLength: 24,
-          backBufferLength: 20,
+          maxBufferLength: preview ? 8 : 16,
+          maxMaxBufferLength: preview ? 8 : 24,
+          backBufferLength: preview ? 4 : 20,
           abrEwmaFastVoD: 2,
           abrEwmaSlowVoD: 5
         });
@@ -115,7 +116,7 @@ export default function useStream(
             hls.nextLevel = height ? heights.indexOf(height) : -1;
             setQuality({ choices, selected: height, select });
           }
-          if (choices.includes(preferred)) select(preferred);
+          if (!preview && choices.includes(preferred)) select(preferred);
           else if (choices.length > 1)
             setQuality({ choices, selected: 0, select });
         });
@@ -142,6 +143,6 @@ export default function useStream(
         video.load();
       }
     };
-  }, [ref, src, stream]);
+  }, [ref, src, stream, preview]);
   return { quality, fallback, videoSrc: stream ? undefined : src };
 }

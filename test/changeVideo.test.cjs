@@ -125,6 +125,9 @@ test('a new source starts at zero and ignores an old pending poster', async () =
       react: view.hooks,
       uuid: { v1: () => 'poster' },
       '~/components/VideoFrame': 'video',
+      '~/components/VideoFrame/usePreview': {
+        videoTimeKey: (...parts) => parts.join('-')
+      },
       '~/constants/state': { currentTimes },
       '~/contexts': {
         useAppContext: (select) =>

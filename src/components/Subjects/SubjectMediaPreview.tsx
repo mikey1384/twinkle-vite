@@ -1,4 +1,10 @@
-import React from 'react';
+import React, { useRef } from 'react';
+import { currentTimes } from '~/constants/state';
+import useStream from '~/components/VideoPlayer/useStream';
+import usePreview, {
+  SoundButton,
+  videoTimeKey
+} from '~/components/VideoFrame/usePreview';
 import { useContentContext } from '~/contexts';
 import ContentFileViewer from '~/components/ContentFileViewer';
 import Embedly from '~/components/Embedly';
@@ -68,22 +74,34 @@ export default function SubjectMediaPreview({
 export function AttachmentSurface({
   className,
   source: snapshot,
+  previewVideo = false,
+  isSecretAttachment = false,
   sourceContentId,
   sourceContentType,
   userId
 }: {
   className: string;
   source: any;
+  previewVideo?: boolean;
+  isSecretAttachment?: boolean;
   sourceContentId: number;
   sourceContentType: string;
   userId: number;
 }) {
   // Feed and embedded cards can hold an older snapshot even while open.
-  const live = useContentContext((v) => v.state[sourceContentType + sourceContentId]);
-  const source = live?.filePath && live.fileName
-    ? { ...snapshot, filePath: live.filePath, fileName: live.fileName,
-        fileSize: live.fileSize, thumbUrl: live.thumbUrl }
-    : snapshot;
+  const live = useContentContext(
+    (v) => v.state[sourceContentType + sourceContentId]
+  );
+  const source =
+    !isSecretAttachment && live?.filePath && live.fileName
+      ? {
+          ...snapshot,
+          filePath: live.filePath,
+          fileName: live.fileName,
+          fileSize: live.fileSize,
+          thumbUrl: live.thumbUrl
+        }
+      : snapshot;
   // a higher-level recommender locks Change Image on the attachment
   const attachmentLocked = useRecommenderProtection({
     contentType: sourceContentType,
@@ -98,6 +116,11 @@ export function AttachmentSurface({
     return (
       <div className={className} data-attachment-preview-kind={fileType}>
         <VideoAttachmentPreview
+          key={filePath + fileName}
+          previewVideo={previewVideo}
+          contentType={sourceContentType}
+          contentId={sourceContentId}
+          secret={isSecretAttachment}
           fileName={fileName}
           src={buildAttachmentUrl({
             filePath,
@@ -191,16 +214,28 @@ export function AttachmentCard({
 }
 
 function VideoAttachmentPreview({
+  previewVideo,
+  contentType,
+  contentId,
+  secret,
   fileName,
   src,
   thumbUrl
 }: {
   fileName: string;
   src: string;
+  previewVideo: boolean;
+  contentType: string;
+  contentId: number;
+  secret: boolean;
   thumbUrl?: string;
 }) {
+  const frame = useRef<HTMLDivElement>(null);
+  const video = useRef<HTMLVideoElement>(null);
+  const preview = usePreview(frame, video, src, previewVideo);
+  const timeKey = videoTimeKey(contentType, contentId, src, secret);
   return (
-    <div className="home-feed-card__video-attachment">
+    <div ref={frame} className="home-feed-card__video-attachment">
       {thumbUrl ? (
         <img
           alt={fileName ? `${fileName} video preview` : 'Video preview'}
@@ -210,19 +245,75 @@ function VideoAttachmentPreview({
       ) : (
         <video src={src} muted playsInline preload="metadata" />
       )}
+      {preview.chosen && (
+        <FeedVideo
+          video={video}
+          src={src}
+          ready={preview.ready}
+          timeKey={timeKey}
+          fail={preview.fail}
+        />
+      )}
+      {preview.ready && (
+        <SoundButton muted={preview.muted} onTap={preview.toggle} />
+      )}
       {/* Rendered as a span on purpose: the wide subject media column fills
           every nested div (WideSubjectEmbedPreview's
           `.home-feed-card__target-media-wrap > div > div` helper) to 100% x
           100%, which turned this badge into a full-tile oval. A span escapes
           that helper and keeps its own fixed size. No file-name overlay: the
           stored fileName is the upload's generated name, not a title. */}
-      <span
-        aria-hidden="true"
-        className="home-feed-card__video-attachment-play"
-      >
-        <Icon icon="play" />
-      </span>
+      {!preview.ready && (
+        <span
+          aria-hidden="true"
+          className="home-feed-card__video-attachment-play"
+        >
+          <Icon icon="play" />
+        </span>
+      )}
     </div>
+  );
+}
+
+function FeedVideo({
+  video,
+  src,
+  ready,
+  timeKey,
+  fail
+}: {
+  video: React.RefObject<HTMLVideoElement | null>;
+  src: string;
+  ready: boolean;
+  timeKey: string;
+  fail: () => void;
+}) {
+  React.useLayoutEffect(() => {
+    const element = video.current!;
+    element.currentTime = currentTimes[timeKey] || 0;
+    return () => {
+      if (element.currentTime) currentTimes[timeKey] = element.currentTime;
+    };
+  }, [video, timeKey]);
+  const { videoSrc, fallback } = useStream(video, src, false, true);
+  return (
+    <video
+      ref={video}
+      src={videoSrc}
+      playsInline
+      preload="none"
+      disableRemotePlayback
+      style={{
+        position: 'absolute',
+        inset: 0,
+        objectFit: 'contain',
+        opacity: ready ? 1 : 0
+      }}
+      onTimeUpdate={(e) => {
+        currentTimes[timeKey] = e.currentTarget.currentTime;
+      }}
+      onError={() => (fallback.current ? fallback.current() : fail())}
+    />
   );
 }
 

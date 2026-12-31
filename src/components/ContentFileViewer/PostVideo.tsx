@@ -1,5 +1,6 @@
 import React, { memo, useEffect, useRef } from 'react';
 import { v1 as uuidv1 } from 'uuid';
+import { videoTimeKey } from '~/components/VideoFrame/usePreview';
 import VideoFrame from '~/components/VideoFrame';
 import { currentTimes } from '~/constants/state';
 import { useAppContext, useContentContext } from '~/contexts';
@@ -36,9 +37,7 @@ function PostVideo({
 }) {
   const uploadThumb = useAppContext((v) => v.requestHelpers.uploadThumb);
   const onSetThumbUrl = useContentContext((v) => v.actions.onSetThumbUrl);
-  const timeKey = `${contentType}-${contentId}${
-    isSecretAttachment ? '-secretAttachment' : ''
-  }-${src}`;
+  const timeKey = videoTimeKey(contentType, contentId, src, isSecretAttachment);
   const mounted = useRef(false);
   const timeRef = useRef(0);
 
@@ -52,6 +51,7 @@ function PostVideo({
 
   return (
     <VideoFrame
+      previewVideo
       key={src}
       src={src}
       isUploader={userIsUploader}
