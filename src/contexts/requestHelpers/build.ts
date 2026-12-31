@@ -4068,7 +4068,12 @@ export default function buildRequestHelpers({
       images?: string[];
       thinkingMode?: 'low' | 'medium' | 'mid' | 'high';
       mode?: 'low' | 'medium' | 'mid' | 'high';
-      model?: 'claude-sonnet-5-5' | 'gpt-6.1-sol' | 'claude-opus-5-5';
+      model?:
+        | 'claude-sonnet-5-6'
+        | 'claude-opus-5-6'
+        | 'gpt-6.1-sol'
+        | 'claude-sonnet-5-5'
+        | 'claude-opus-5-5';
       instructions?: string;
       systemPrompt?: string;
       webSearch?: boolean;
