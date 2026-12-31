@@ -1,3 +1,4 @@
+import { readChildLimits } from '~/helpers/childLimitResponse';
 import { readPromoArrival } from '~/helpers/promoArrival';
 import type { Change, Preferences, ResponseData } from '~/containers/Profile/Body/Highlights/model';
 import {
@@ -4203,7 +4204,7 @@ export default function userRequestHelpers({
       return parentLinkRequest('post', 'links/settings/save', change);
     },
     async answerMySetting(answer: { linkId: number; kind: 'chat' | 'pause'; value: string; yes: boolean }) {
-      return parentLinkRequest('post', '/user/limits/settings/answer', answer);
+      return parentLinkRequest('post', '/user/limits/settings/answer', answer).then(readChildLimits);
     },
     // the child's own side
     async loadMyClosing() {
@@ -4213,7 +4214,7 @@ export default function userRequestHelpers({
       return parentLinkRequest('post', '/user/limits/closing/answer', answer);
     },
     async loadMyLimits() {
-      return parentLinkRequest('get', '/user/limits');
+      return parentLinkRequest('get', '/user/limits').then(readChildLimits);
     },
     async countMyTime() {
       return parentLinkRequest('post', '/user/limits/time', {});
@@ -4229,7 +4230,7 @@ export default function userRequestHelpers({
       return parentLinkRequest('post', '/user/limits/help', message);
     },
     async answerMyLimit(answer: { linkId: number; yes: boolean; limit: object }) {
-      return parentLinkRequest('post', '/user/limits/answer', answer);
+      return parentLinkRequest('post', '/user/limits/answer', answer).then(readChildLimits);
     },
     async makeOtherParentCode(linkId: number) {
       return parentLinkRequest('post', 'links/invite', { linkId });

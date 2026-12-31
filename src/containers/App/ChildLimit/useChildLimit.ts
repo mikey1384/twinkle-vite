@@ -1,34 +1,7 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useAppContext } from '~/contexts';
-
-export interface ChildLimitNow {
-  connected: boolean;
-  decides: boolean;
-  state: {
-    phase: 'open' | 'soon' | 'finishing' | 'stopped';
-    reason: 'time' | 'bedtime' | 'pause' | null;
-    // in seconds
-    closesAt: number | null;
-    opensAt: number | null;
-  };
-  limits: Array<{
-    linkId: number;
-    parentName: string;
-    limit: { dailyMinutes: number | null; bedtimeStart: number | null; bedtimeEnd: number | null };
-    answer: '' | 'yes' | 'no';
-    on: boolean;
-  }>;
-  settings?: Array<{
-    linkId: number;
-    parentName: string;
-    kind: 'chat' | 'pause';
-    value: 'friends' | 'off' | 'on';
-    answer: '' | 'yes' | 'no';
-    on: boolean;
-  }>;
-  // the chat rule that counts now
-  chat?: '' | 'friends' | 'off';
-}
+import { readChildTime, type ChildLimitNow } from '~/helpers/childLimitResponse';
+export type { ChildLimitNow } from '~/helpers/childLimitResponse';
 
 const EACH = 60_000;
 const CHANGED = 'child-limit-changed';
@@ -52,22 +25,25 @@ export function useChildLimit(userId: number | null) {
   const count = useAppContext((v) => v.requestHelpers.countMyTime);
   // whose it is comes with it: never shown to the next member who signs in
   const [state, setState] = useState<{ userId: number; now: ChildLimitNow } | null>(null);
-  const turn = useRef(0);
 
   useEffect(() => {
-    turn.current++;
+    // Cleanup invalidates any response belonging to this account.
+    let turn = 0;
     setState(null);
     if (!userId) return;
     // a question that failed is asked again, whoever this is
     let asking = true;
     const look = async () => {
       if (document.hidden) return;
-      const mine = ++turn.current;
+      const mine = ++turn;
       try {
-        const next: ChildLimitNow = await count();
-        if (mine !== turn.current) return;
-        asking = next.connected;
-        setState({ userId, now: next });
+        const response = await count();
+        if (mine !== turn) return;
+        // Reject incomplete replies before changing either the last good limits
+        // or the decision to poll again. A bad refresh must not lift a stop.
+        const next = readChildTime(response);
+        asking = next?.connected ?? false;
+        setState(next ? { userId, now: next } : null);
       } catch {
         // the next minute asks again
       }
@@ -84,7 +60,7 @@ export function useChildLimit(userId: number | null) {
     document.addEventListener('visibilitychange', again);
     window.addEventListener(CHANGED, changed);
     return () => {
-      turn.current++;
+      turn++;
       window.clearInterval(timer);
       document.removeEventListener('visibilitychange', again);
       window.removeEventListener(CHANGED, changed);
