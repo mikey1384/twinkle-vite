@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { getAppStatus } from '../src/containers/Home/Earn/Bounties/appToday';
+import { getAllAppsLine, getAppStatus } from '../src/containers/Home/Earn/Bounties/appToday';
 import type {
   EarnHubApp,
   EarnHubRule
@@ -345,4 +345,17 @@ test('a zero-pay solve with rewards still open keeps "Earn up to"', () => {
     })
   );
   assert.equal(s.line, 'Earn up to 8,000 XP + 800 Coins today');
+});
+
+test('the shared day limit: quiet before halfway, then a count, then come back tomorrow', () => {
+  const limit = 500000;
+  assert.equal(getAllAppsLine(undefined), '');
+  assert.equal(getAllAppsLine({ xp: 9000, limit }), '');
+  assert.equal(getAllAppsLine({ xp: 360000, limit }), 'You earned 360,000 of 500,000 XP from apps today.');
+  assert.match(getAllAppsLine({ xp: limit, limit }), /all 500,000 XP .* You can still earn Coins/);
+  // An app not played today, closed by the shared limit.
+  assert.equal(
+    getAppStatus(app({ today: { capReached: true, openRules: 0, possible: { xp: 0, coins: 0 } } })).line,
+    'Done for today · come back tomorrow'
+  );
 });

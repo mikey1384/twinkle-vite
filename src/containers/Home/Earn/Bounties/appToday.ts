@@ -63,6 +63,16 @@ function fallbackPossible(app: EarnHubApp) {
   };
 }
 
+// The line above the shelf once a member is well into the day's XP from all
+// apps together (one shared limit, Mikey 2026-12-31). Quiet before halfway:
+// most members never come near it.
+export function getAllAppsLine(all?: { xp: number; limit: number }) {
+  if (!all || all.xp < all.limit / 2) return '';
+  if (all.xp >= all.limit)
+    return `You earned all ${n(all.limit)} XP that apps can pay in one day. You can still earn Coins. A new day starts at 9 AM in Korea (midnight UTC).`;
+  return `You earned ${n(all.xp)} of ${n(all.limit)} XP from apps today.`;
+}
+
 export function getAppStatus(app: EarnHubApp): { line: string; ratio: number } {
   if (app.allRewardsCollected)
     return { line: 'All rewards collected · you can keep playing', ratio: 1 };
@@ -99,7 +109,8 @@ export function getAppStatus(app: EarnHubApp): { line: string; ratio: number } {
         ratio: 1
       };
     if (rematch === 'unknown') return { line: "See today's rewards", ratio: 0 };
-    return claimed
+    // Closed without a claim here: the day's XP from all apps is used up.
+    return claimed || app.today.capReached
       ? { line: 'Done for today · come back tomorrow', ratio: 1 }
       : { line: 'No rewards open today', ratio: 0 };
   }

@@ -120,6 +120,9 @@ export interface EarnRecommendation {
 export interface EarnHub {
   dayKey: string;
   period: EarnHubPeriod;
+  // This member's XP today from every app together, and the most one day
+  // allows. Older servers leave it out.
+  allAppsToday?: { xp: number; limit: number };
   apps: EarnHubApp[];
   recommendations?: EarnRecommendation[];
   // "Jump back in": this member's recently used apps, latest first

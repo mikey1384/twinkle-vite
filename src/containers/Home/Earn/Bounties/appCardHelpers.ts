@@ -11,7 +11,7 @@ import { trackEvent } from '~/helpers/analytics';
 // Shared by every App Store card shape (top pick, grid card, ranked row) so
 // the payout, today's status and the popularity line read the same everywhere.
 
-export { getAppStatus, getAppToday } from './appToday';
+export { getAllAppsLine, getAppStatus, getAppToday } from './appToday';
 
 // What one rule pays, e.g. "+10,000 XP · +2,000 Coins".
 export function getRulePayout(rule: EarnHubRule) {

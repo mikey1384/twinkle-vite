@@ -11,7 +11,7 @@ import TopPickCard from './TopPickCard';
 import YourAppCard from './YourAppCard';
 import RecentAppTile from './RecentAppTile';
 import { isBountiesShelfHidden, useEarnHub } from './useEarnHub';
-import { recommendationNote } from './appCardHelpers';
+import { getAllAppsLine, recommendationNote } from './appCardHelpers';
 import { BountyTrackingProvider } from './bountyTracking';
 import ScopedTheme from '~/theme/ScopedTheme';
 import { useHomePanelVars } from '~/theme/hooks/useHomePanelVars';
@@ -61,6 +61,7 @@ export default function Bounties({
     : undefined;
   const note = pick ? recommendationNote(pick.reason) : undefined;
   // "Jump back in": the member's regulars, one tap away (Mikey 10-08)
+  const allAppsLine = getAllAppsLine(hub?.allAppsToday);
   const recent = (hub?.recentBuildIds || [])
     .map((buildId) => apps.find((app) => app.buildId === buildId))
     .filter((app): app is (typeof apps)[number] => !!app);
@@ -74,6 +75,7 @@ export default function Bounties({
               ? `Apps built on ${SITE_NAME} that pay real XP and Coins, most played first.`
               : `Apps built on ${SITE_NAME} that pay real XP and Coins. Approved by ${SITE_NAME}, paid by ${SITE_NAME}.`}
           </p>
+          {allAppsLine && <p className={allAppsClass}>{allAppsLine}</p>}
         </div>
         <div className={headActionsClass}>
           <AskAgentButton
@@ -242,6 +244,11 @@ const subClass = css`
   margin: 0.2rem 0 0;
   font-size: 1.3rem;
   color: rgba(15, 23, 42, 0.66);
+`;
+const allAppsClass = css`
+  margin: 0.5rem 0 0;
+  font-size: 1.3rem;
+  font-weight: 700;
 `;
 const linkClass = css`
   color: ${Color.logoBlue()};
