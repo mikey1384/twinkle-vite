@@ -16,7 +16,9 @@ export default function usePreview(
   frame: RefObject<HTMLElement | null>,
   ref: RefObject<HTMLVideoElement | null>,
   src: string,
-  enabled = true
+  enabled = true,
+  // the home feed's small tiles never play sound; a tap opens them large
+  silent = false
 ) {
   const [chosen, setChosen] = useState(false);
   const [ready, setReady] = useState(false);
@@ -44,7 +46,7 @@ export default function usePreview(
     if (!video || !chosen || manual.current) return;
     let disposed = false;
     video.loop = true;
-    video.muted = !preferSound();
+    video.muted = silent || !preferSound();
     setMuted(video.muted);
     function fail() {
       if (!disposed && !manual.current) setFailed(true);
@@ -74,7 +76,7 @@ export default function usePreview(
       video.removeEventListener('playing', playing);
       if (!manual.current) video.pause();
     };
-  }, [chosen, ref]);
+  }, [chosen, ref, silent]);
 
   function takeOver() {
     manual.current = true;
@@ -83,13 +85,6 @@ export default function usePreview(
       ref.current.muted = false;
     }
   }
-  function toggle() {
-    const video = ref.current;
-    if (!video) return;
-    video.muted = !video.muted;
-    preferSound(!video.muted);
-    setMuted(video.muted);
-  }
   return {
     eligible,
     chosen,
@@ -97,7 +92,6 @@ export default function usePreview(
     muted,
     manual,
     takeOver,
-    toggle,
     fail: () => setFailed(true)
   };
 }
@@ -107,7 +101,8 @@ export function SoundButton({
   label = muted ? 'Turn sound on' : 'Turn sound off',
   onTap
 }: {
-  muted: boolean;
+  // no picture on the button when left out
+  muted?: boolean;
   label?: string;
   onTap: () => void;
 }) {
@@ -135,9 +130,11 @@ export function SoundButton({
         down.current = null;
       }}
     >
-      <span>
-        <Icon icon={muted ? 'volume-mute' : 'volume'} />
-      </span>
+      {muted !== undefined && (
+        <span>
+          <Icon icon={muted ? 'volume-mute' : 'volume'} />
+        </span>
+      )}
     </button>
   );
 }

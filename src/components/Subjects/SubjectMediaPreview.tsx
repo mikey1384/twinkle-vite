@@ -1,5 +1,8 @@
-import React, { useRef } from 'react';
+import React, { useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { currentTimes } from '~/constants/state';
+import Modal from '~/components/Modal';
+import VideoFrame from '~/components/VideoFrame';
 import useStream from '~/components/VideoPlayer/useStream';
 import usePreview, {
   SoundButton,
@@ -122,6 +125,7 @@ export function AttachmentSurface({
           contentId={sourceContentId}
           secret={isSecretAttachment}
           fileName={fileName}
+          title={source?.title}
           src={buildAttachmentUrl({
             filePath,
             fileName,
@@ -219,10 +223,12 @@ function VideoAttachmentPreview({
   contentId,
   secret,
   fileName,
+  title,
   src,
   thumbUrl
 }: {
   fileName: string;
+  title?: string;
   src: string;
   previewVideo: boolean;
   contentType: string;
@@ -232,7 +238,8 @@ function VideoAttachmentPreview({
 }) {
   const frame = useRef<HTMLDivElement>(null);
   const video = useRef<HTMLVideoElement>(null);
-  const preview = usePreview(frame, video, src, previewVideo);
+  const [open, setOpen] = useState(false);
+  const preview = usePreview(frame, video, src, previewVideo && !open, true);
   const timeKey = videoTimeKey(contentType, contentId, src, secret);
   return (
     <div ref={frame} className="home-feed-card__video-attachment">
@@ -254,8 +261,39 @@ function VideoAttachmentPreview({
           fail={preview.fail}
         />
       )}
-      {preview.ready && (
-        <SoundButton muted={preview.muted} onTap={preview.toggle} />
+      {previewVideo && (
+        <SoundButton
+          muted={preview.ready ? true : undefined}
+          label="Watch video"
+          onTap={() => {
+            if (video.current?.currentTime)
+              currentTimes[timeKey] = video.current.currentTime;
+            // Mounted within the tap: phones only allow sound that way.
+            flushSync(() => setOpen(true));
+          }}
+        />
+      )}
+      {open && (
+        <Modal
+          isOpen
+          size="xl"
+          title={title}
+          aria-label={title || 'Video'}
+          bodyPadding={0}
+          onClose={() => setOpen(false)}
+        >
+          <VideoFrame
+            startNow
+            src={src}
+            posterUrl={thumbUrl}
+            initialTime={currentTimes[timeKey] || 0}
+            maxHeight="calc(100dvh - 12rem)"
+            mobileMaxHeight="calc(100dvh - 14rem)"
+            onProgress={(time) => {
+              if (time > 0) currentTimes[timeKey] = time;
+            }}
+          />
+        </Modal>
       )}
       {/* Rendered as a span on purpose: the wide subject media column fills
           every nested div (WideSubjectEmbedPreview's

@@ -39,6 +39,8 @@ const rememberedVideos = new Map<string, { ratio: number; duration: number }>();
 
 interface FrameProps {
   previewVideo?: boolean;
+  // opened by a tap that already asked for the video, so it plays at once
+  startNow?: boolean;
   src: string;
   posterUrl?: string;
   themeName?: string;
@@ -82,6 +84,7 @@ function VideoFrame({ src, isUploader, ...props }: FrameProps) {
 
 function Frame({
   previewVideo,
+  startNow = false,
   src,
   originalSrc,
   converted,
@@ -145,7 +148,7 @@ function Frame({
     )
   );
   const resume = useRef(initialTime);
-  const [requested, setRequested] = useState(false);
+  const [requested, setRequested] = useState(startNow);
   const mounted = preview.chosen || requested || (isNear && !preview.eligible);
   const isCinemaRef = useRef(isCinema);
   isCinemaRef.current = isCinema;
@@ -200,6 +203,13 @@ function Frame({
       releasePlayback(video);
     };
   }, [mounted, previewVideo, preview.manual]);
+
+  // An effect, not a layout effect: the player has set its source by now, and
+  // the tap's flushSync still runs this inside the tap (phones need that).
+  useEffect(() => {
+    if (startNow) startVideo();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // The play button that had the focus is gone; hand it to the player, which
   // owns the keyboard shortcuts.
