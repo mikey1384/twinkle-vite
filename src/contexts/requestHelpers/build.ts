@@ -5436,6 +5436,48 @@ export default function buildRequestHelpers({
       }
     },
 
+    // How the switch of that list went: 'done', or null once it isn't known.
+    async loadCreatorVersionSwitch({
+      buildId,
+      contributionBuildId,
+      checkKey
+    }: {
+      buildId: number;
+      contributionBuildId: number;
+      checkKey: string;
+    }) {
+      try {
+        const { data } = await request.get(
+          `${URL}/build/${buildId}/contributions/${contributionBuildId}/use-creator-version?checkKey=${encodeURIComponent(checkKey)}`,
+          auth()
+        );
+        return data;
+      } catch (error) {
+        return handleError(error);
+      }
+    },
+
+    // A suggestion card as it is now, in case a live update was missed.
+    async loadBuildSuggestionCard({
+      buildId,
+      contributionBuildId,
+      messageId
+    }: {
+      buildId: number;
+      contributionBuildId: number;
+      messageId: number;
+    }) {
+      try {
+        const { data } = await request.get(
+          `${URL}/build/${buildId}/contributions/${contributionBuildId}/suggestion-card?messageId=${messageId}`,
+          auth()
+        );
+        return data;
+      } catch (error) {
+        return handleError(error);
+      }
+    },
+
     async openBuildSuggestionPlay({
       buildId,
       contributionBuildId,

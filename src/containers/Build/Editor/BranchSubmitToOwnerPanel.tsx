@@ -147,6 +147,9 @@ function SubmissionForm({
     onReady: (checkKey) => void send(checkKey)
   });
   const { error, setError } = steps;
+  // The server may turn a send down because something moved. Looking again
+  // happens once for each press, so it can't go round in circles.
+  const lookedAgain = useRef(false);
   const working = sending || !['idle', 'agree'].includes(steps.step);
   // Updating from Main gives the same work a new revision while this runs.
   const latestRevision = useRef(revisionHash);
@@ -181,7 +184,10 @@ function SubmissionForm({
           ownerName={ownerCopy.ownerName}
           switching={steps.ready.switching}
           busy={sending ? 'send' : steps.asking ? 'switch' : ''}
-          onSend={() => void send(steps.ready!.checkKey)}
+          onSend={() => {
+            lookedAgain.current = false;
+            void send(steps.ready!.checkKey);
+          }}
           onUseCreators={() => void steps.switchToCreators()}
           onPlay={() => setPlaying(true)}
           onBack={steps.back}
@@ -303,7 +309,10 @@ function SubmissionForm({
             shiny={!sentAt}
             loading={working}
             disabled={working || team === undefined}
-            onClick={steps.start}
+            onClick={() => {
+              lookedAgain.current = false;
+              steps.start();
+            }}
           >
             {team
               ? 'Share in Team Chat'
@@ -375,6 +384,14 @@ function SubmissionForm({
       if (err?.status >= 400 && err.status < 500) {
         request.current = null;
         setLookup((count) => count + 1);
+        // What they agreed to isn't what would be sent any more.
+        if (LOOK_AGAIN_CODES.has(err?.code) && !lookedAgain.current) {
+          lookedAgain.current = true;
+          steps.start();
+          return;
+        }
+        // Back to the form, where the note and the reason can be read.
+        steps.back();
       }
       if (err?.code === 'team_chat_required') {
         setError(
@@ -388,6 +405,13 @@ function SubmissionForm({
     }
   }
 }
+
+const LOOK_AGAIN_CODES = new Set([
+  'build_contribution_creator_changes',
+  'build_contribution_behind_main',
+  'build_contribution_conflicts',
+  'build_branch_switching'
+]);
 
 // Checking is quick, but updating and combining are worth explaining.
 const STEP_TEXT: Partial<Record<SuggestionStep, string>> = {

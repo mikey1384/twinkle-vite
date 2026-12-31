@@ -49,26 +49,16 @@ export default function SuggestionDecisionView({
   const canDecide =
     isCreator && isOpen && Boolean(suggestion.canAccept) && accept?.state !== 'working';
   const isFirstAnswer = canDecide && !accept;
+  const canPlay =
+    Boolean(suggestion.canAccept) &&
+    accept?.state !== 'accepted' &&
+    status !== 'closed';
   const locked = Boolean(busy);
   const payer = coverIt ? 'creator' : 'branch_owner';
 
   return (
     <>
-      {suggestion.pictureUrl && !pictureFailed && (
-        <button
-          type="button"
-          className={pictureClass}
-          onClick={onPlay}
-          aria-label="Play it"
-        >
-          <img
-            src={suggestion.pictureUrl}
-            alt={`${maker}’s version`}
-            loading="lazy"
-            onError={() => setPictureFailed(true)}
-          />
-        </button>
-      )}
+      {suggestion.pictureUrl && !pictureFailed && renderPicture()}
       {accept ? renderProgress() : isOpen ? renderChanges() : null}
       {isFirstAnswer && asked.length > 0 && (
         <label className={coverClass}>
@@ -85,24 +75,28 @@ export default function SuggestionDecisionView({
       )}
       <div className={actionsClass}>
         {isFirstAnswer && renderAnswers()}
-        {canDecide && accept && accept.state !== 'accepted' && renderCarryOn()}
-        {!isCreator && isMaker && isOpen && accept?.state === 'waiting_energy' && (
-          <Action
-            main
-            disabled={locked}
-            onClick={() => onAccept({ payer: 'branch_owner' })}
-          >
-            Try again
-          </Action>
-        )}
+        {canDecide &&
+          (accept?.state === 'waiting_energy' || accept?.state === 'failed') &&
+          renderCarryOn()}
+        {!isCreator &&
+          isMaker &&
+          isOpen &&
+          accept?.state === 'waiting_energy' &&
+          accept.paidBy === 'branch_owner' && (
+            <Action
+              main
+              disabled={locked}
+              onClick={() => onAccept({ payer: 'branch_owner' })}
+            >
+              Try again
+            </Action>
+          )}
         {accept?.state === 'accepted' && isCreator && (
           <Action main onClick={onPlayDraft}>
             Play the draft
           </Action>
         )}
-        {suggestion.canAccept && accept?.state !== 'accepted' && status !== 'closed' && (
-          <Action onClick={onPlay}>Play it</Action>
-        )}
+        {canPlay && <Action onClick={onPlay}>Play it</Action>}
         {canDecide && accept?.state !== 'accepted' && (
           <Action disabled={locked} onClick={onDecline}>
             Decline
@@ -116,6 +110,29 @@ export default function SuggestionDecisionView({
       )}
     </>
   );
+
+  function renderPicture() {
+    const picture = (
+      <img
+        src={suggestion.pictureUrl}
+        alt={`${maker}’s version`}
+        loading="lazy"
+        onError={() => setPictureFailed(true)}
+      />
+    );
+    return canPlay ? (
+      <button
+        type="button"
+        className={pictureClass}
+        onClick={onPlay}
+        aria-label="Play it"
+      >
+        {picture}
+      </button>
+    ) : (
+      <div className={cx(pictureClass, stillPictureClass)}>{picture}</div>
+    );
+  }
 
   function renderChanges() {
     if (!asked.length)
@@ -230,7 +247,11 @@ export default function SuggestionDecisionView({
           <strong>Accepted. Thank you, {maker}!</strong>
           <span>
             It’s in the draft{kept.length ? `, with ${whose} ${keptText}` : ''}.
-            {kept.length && isMaker ? ' Your branch matches it now.' : ''}
+            {isMaker && accept.branchUpdated === false
+              ? ' Your newer work is in the same places, so your branch stayed as it was. Update it from Main before you send it again.'
+              : isMaker && kept.length
+                ? ' Your branch has it now too.'
+                : ''}
           </span>
         </div>
       );
@@ -271,7 +292,12 @@ export default function SuggestionDecisionView({
                     : 'They can fix it and send it again.'
                 }`
               ]
-            : ['That didn’t finish', 'Nothing was added to the draft.'];
+            : accept.state === 'nothing_left'
+              ? [
+                  'Nothing left to add',
+                  `With ${whose} ${keptText || 'version'} kept, there was nothing new in this one. The draft is the same.`
+                ]
+              : ['That didn’t finish', 'Nothing was added to the draft.'];
     return (
       <div className={noteClass} role="status">
         <strong>{title}</strong>
@@ -320,6 +346,12 @@ function joinNames(names: string[]) {
     ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`
     : names[0] || '';
 }
+
+const stillPictureClass = css`
+  && {
+    cursor: default;
+  }
+`;
 
 const pictureClass = css`
   display: block;

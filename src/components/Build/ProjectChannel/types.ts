@@ -376,11 +376,14 @@ export interface ProjectChannelMessage {
         | 'working'
         | 'waiting_energy'
         | 'needs_branch_owner'
+        | 'nothing_left'
         | 'failed'
         | 'accepted';
       kept: string[];
       left: string[];
       paidBy: 'branch_owner' | 'creator';
+      // False when the maker's newer work kept their branch as it was.
+      branchUpdated?: boolean;
     };
     // The server sends the card again whenever Lumine's reply changes.
     lumineReply?: 'working' | 'answered';

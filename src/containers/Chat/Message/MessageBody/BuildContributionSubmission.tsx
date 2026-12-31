@@ -9,6 +9,7 @@ import ContributionLumineFixPanel, {
   type BuildContributionLumineFixDetails
 } from '~/components/Build/ContributionLumineFix';
 import SuggestionDecision from '~/components/Build/ProjectChannel/SuggestionDecision';
+import useSuggestionCard from '~/components/Build/ProjectChannel/useSuggestionCard';
 import type { ProjectChannelMessage } from '~/components/Build/ProjectChannel/types';
 import Icon from '~/components/Icon';
 import BuildMessageCard, { BuildMessageCardChip } from './BuildMessageCard';
@@ -140,7 +141,7 @@ export default function BuildContributionSubmission({
   content,
   messageId,
   submission,
-  suggestionCard,
+  suggestionCard: suggestionCardFromChat,
   myId,
   sender
 }: {
@@ -192,6 +193,8 @@ export default function BuildContributionSubmission({
     useState<BuildContributionLumineFixDetails | null>(null);
   const [selectedLumineModel, setSelectedLumineModel] = useState('');
 
+  const { card: suggestionCard, refresh: refreshSuggestionCard } =
+    useSuggestionCard(suggestionCardFromChat, messageId);
   const rootBuildId = Number(submission?.rootBuildId || 0);
   const branchBuildId = Number(submission?.branchBuildId || 0);
   const cachedSubmissionState = useChatContext((v) =>
@@ -238,6 +241,11 @@ export default function BuildContributionSubmission({
       (acceptState === 'accepted' ||
         (status === 'open' && suggestionCard.status === 'open'))
   );
+  // Answered, or replaced by a newer one. The branch itself may well be open.
+  const isSettled = Boolean(
+    suggestionCard &&
+      (suggestionCard.status !== 'open' || acceptState === 'accepted')
+  );
   const canUpdateApp = canUpdateAppFromBuildContributionSubmission({
     isOwner,
     isPublic: payload?.isPublic,
@@ -257,13 +265,13 @@ export default function BuildContributionSubmission({
 
   useEffect(() => {
     const shouldRecoverMissedOutcome =
-      status === 'open' || hasUnresolvedLumineFix || acceptState === 'working';
+      status === 'open' || hasUnresolvedLumineFix;
     if (!shouldRecoverMissedOutcome || !rootBuildId || !branchBuildId) {
       return;
     }
     // Waiting, failed, and stale fixes can also be closed by a branch edit or
     // a manual Main repair outside this chat surface.
-    const shouldPoll = Boolean(lumineFixStatus) || acceptState === 'working';
+    const shouldPoll = Boolean(lumineFixStatus);
     let canceled = false;
     const stopRecovery = startBuildContributionLumineFixRecovery({
       shouldPoll,
@@ -286,12 +294,6 @@ export default function BuildContributionSubmission({
           loadState: loadBuildContributionLumineFix
         });
         if (canceled || !result?.success) return;
-        for (const update of result.suggestionCards || [])
-          onUpdateMessageSettings({
-            channelId: update.channelId,
-            messageId: update.messageId,
-            settings: { buildSuggestionCard: update.card }
-          });
         const hasLumineFix = Object.prototype.hasOwnProperty.call(
           result,
           'lumineFix'
@@ -382,7 +384,7 @@ export default function BuildContributionSubmission({
           ) : null}
           {isOwner &&
           acceptState !== 'working' &&
-          (status === 'open' ||
+          ((status === 'open' && !isSettled) ||
             (status === 'merged' && hasUnresolvedLumineFix)) ? (
             confirmingReplace ? (
               <>
@@ -466,6 +468,7 @@ export default function BuildContributionSubmission({
           messageId={messageId}
           isCreator={isOwner}
           viewerUserId={Number(myId)}
+          onRefresh={refreshSuggestionCard}
         />
       ) : null}
 
@@ -538,6 +541,15 @@ export default function BuildContributionSubmission({
         </div>
       ) : null}
 
+      {status === 'open' &&
+      suggestionCard?.status === 'closed' &&
+      acceptState !== 'accepted' ? (
+        <div className={ownerLookClass}>
+          <Icon icon="info-circle" />
+          <span>This one is closed. Look for a newer one below.</span>
+        </div>
+      ) : null}
+
       {status === 'gone' ? (
         <div className={ownerLookClass}>
           <Icon icon="times-circle" />
@@ -572,6 +584,7 @@ export default function BuildContributionSubmission({
       status !== 'merged' &&
       status !== 'gone' &&
       status !== 'declined' &&
+      !isSettled &&
       payload?.hasNewerWorkSinceSubmission ? (
         <div className={ownerLookClass}>
           <Icon icon="info-circle" />

@@ -1,4 +1,4 @@
-import React, { Suspense, useState } from 'react';
+import React, { Suspense, useRef, useState } from 'react';
 import { css } from '@emotion/css';
 import { useNavigate } from 'react-router-dom';
 import { useAppContext } from '~/contexts';
@@ -14,17 +14,19 @@ const SuggestionPlayModal = lazyWithRetry(
 );
 
 // The card's own requests. Everything it shows comes back on the card from the
-// server, so nothing here pretends a press worked.
+// server, so nothing here pretends a press worked: it looks again after each.
 export default function SuggestionDecision({
   suggestion,
   messageId,
   isCreator,
-  viewerUserId
+  viewerUserId,
+  onRefresh
 }: {
   suggestion: NonNullable<ProjectChannelMessage['branchSuggestion']>;
   messageId: number;
   isCreator: boolean;
   viewerUserId: number;
+  onRefresh: () => Promise<void>;
 }) {
   const accept = useAppContext((v) => v.requestHelpers.acceptBuildSuggestion);
   const decline = useAppContext(
@@ -32,6 +34,7 @@ export default function SuggestionDecision({
   );
   const navigate = useNavigate();
   const [busy, setBusy] = useState('');
+  const sending = useRef(false);
   const [error, setError] = useState('');
   const [playing, setPlaying] = useState(false);
   const ids = {
@@ -69,7 +72,8 @@ export default function SuggestionDecision({
   );
 
   async function send(name: string, request: () => Promise<any>) {
-    if (busy) return;
+    if (sending.current) return;
+    sending.current = true;
     setBusy(name);
     setError('');
     try {
@@ -78,6 +82,9 @@ export default function SuggestionDecision({
     } catch (err: any) {
       setError(err?.message || 'That didn’t work. Try again.');
     } finally {
+      // Still busy until the card shows what the press did.
+      await onRefresh();
+      sending.current = false;
       setBusy('');
     }
   }

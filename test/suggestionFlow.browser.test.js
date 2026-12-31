@@ -14,7 +14,11 @@ const PLAY = `import React from 'react'; export default ({ messageId, onClose })
 const STUBS = {
   '~/contexts': `
     const known = {};
-    const helpers = new Proxy({}, { get: (_, name) => (known[name] ||= (input) => window.server(name, input)) });
+    const helpers = new Proxy({}, { get: (_, name) => (known[name] ||= async (input) => {
+      const result = await window.server(name, input);
+      if (result?.refuse) throw Object.assign(new Error(result.refuse.message), result.refuse);
+      return result;
+    }) });
     const actions = new Proxy({}, { get: (_, name) => (known['on' + name] ||= (input) => window.server('on:' + name, input)) });
     const state = { requestHelpers: helpers, state: { chatStatus: {} }, actions };
     export const useAppContext = (pick) => pick(state);
@@ -161,10 +165,10 @@ test('it never goes round in circles, and an update that does not help says so',
 });
 
 test('use mikey\'s now switches first and waits for the member to send', async () => {
-  let looks = 0;
   const s = await open({
     answer: (name) => name === 'loadContributionSubmissionTarget' ? team
-      : name === 'checkBuildSuggestion' ? (looks++ ? ready([]) : ready([BOARD])) : { success: true, started: true }
+      : name === 'checkBuildSuggestion' ? ready([BOARD])
+      : name === 'loadCreatorVersionSwitch' ? { switching: 'done' } : { success: true, started: true }
   });
   await s.page.evaluate(() => window.showPanel());
   await s.button('Share in Team Chat').click();
@@ -173,9 +177,52 @@ test('use mikey\'s now switches first and waits for the member to send', async (
   await s.shot('suggest-4-switching');
   await s.page.getByText('Done! Your branch has mikey’s version now.').waitFor({ timeout: 8000 });
   await s.shot('suggest-5-switched');
-  assert.deepEqual(s.names().slice(1), ['checkBuildSuggestion', 'useCreatorVersionOnBranch', 'checkBuildSuggestion', 'reload']);
+  assert.deepEqual(s.names().slice(1), ['checkBuildSuggestion', 'useCreatorVersionOnBranch', 'loadCreatorVersionSwitch', 'reload']);
   assert.equal(s.asked.find(([name]) => name === 'useCreatorVersionOnBranch')[1].checkKey, 'k1');
   await s.page.close();
+});
+
+test('a switch that failed says so, and going back while it works stops waiting', async () => {
+  let state = 'failed';
+  const s = await open({
+    answer: (name) => name === 'loadContributionSubmissionTarget' ? team
+      : name === 'checkBuildSuggestion' ? ready([BOARD])
+      : name === 'loadCreatorVersionSwitch' ? { switching: state } : { success: true, started: true }
+  });
+  await s.page.evaluate(() => window.showPanel());
+  await s.button('Share in Team Chat').click();
+  await s.button('Use mikey’s now').click();
+  await s.page.getByRole('alert').getByText('Lumine couldn’t switch it this time').waitFor({ timeout: 8000 });
+  state = 'done';
+  await s.button('Use mikey’s now').click();
+  await s.button('Back').click();
+  await s.button('Share in Team Chat').waitFor();
+  const before = s.names().filter((name) => name === 'loadCreatorVersionSwitch').length;
+  await s.page.waitForTimeout(4500);
+  assert.equal(s.names().filter((name) => name === 'loadCreatorVersionSwitch').length, before);
+  assert.equal(await s.page.getByText('Done! Your branch').count(), 0);
+  await s.page.close();
+});
+
+test('turned down because something moved: it looks again once, then says why', async () => {
+  const refused = { refuse: { status: 409, code: 'build_contribution_creator_changes', message: 'Look again.' } };
+  const s = await open({ answer: (name) => name === 'loadContributionSubmissionTarget' ? team : name === 'checkBuildSuggestion' ? ready([BOARD]) : refused });
+  await s.page.evaluate(() => window.showPanel());
+  await s.page.getByRole('textbox').fill('Profile page');
+  await s.button('Share in Team Chat').click();
+  await s.button('Send suggestion').click();
+  await s.page.waitForTimeout(200);
+  assert.deepEqual(s.names().filter((name) => !name.startsWith('load')), ['checkBuildSuggestion', 'notifyBuildOwnerOfContribution', 'checkBuildSuggestion']);
+  await s.button('Send suggestion').waitFor();
+  await s.page.close();
+  const other = await open({ answer: (name) => name === 'loadContributionSubmissionTarget' ? team : name === 'checkBuildSuggestion' ? ready([]) : refused });
+  await other.page.evaluate(() => window.showPanel());
+  await other.page.getByRole('textbox').fill('Profile page');
+  await other.button('Share in Team Chat').click();
+  await other.page.getByRole('alert').getByText('Look again.').waitFor();
+  assert.equal(await other.page.getByRole('textbox').inputValue(), 'Profile page');
+  assert.equal(other.names().filter((name) => name === 'notifyBuildOwnerOfContribution').length, 2);
+  await other.page.close();
 });
 
 for (const width of [720, 375])
@@ -192,20 +239,36 @@ for (const width of [720, 375])
     await s.button('Play it').last().click();
     await s.page.locator('[data-play="11"]').getByRole('button').click();
     await s.page.getByRole('checkbox').check();
-    await s.button('Accept, keep mine').click();
-    await s.page.waitForTimeout(50);
-    assert.deepEqual(s.asked.at(-1), ['acceptBuildSuggestion', { buildId: 2, contributionBuildId: 33, suggestionMessageId: 11, choices: ['mine'], payer: 'creator' }]);
+    // A double press is one press, and the card then looks at how it went.
+    await s.button('Accept, keep mine').dblclick();
+    await s.page.waitForTimeout(100);
+    assert.deepEqual(s.names().slice(-2), ['acceptBuildSuggestion', 'loadBuildSuggestionCard']);
+    assert.deepEqual(s.asked.at(-2), ['acceptBuildSuggestion', { buildId: 2, contributionBuildId: 33, suggestionMessageId: 11, choices: ['mine'], payer: 'creator' }]);
     await show('2-several', { creatorChanges: { items: [BOARD, { ...BOARD, what: 'Start button', yours: 'says Play', theirs: 'says Go' }], isComplete: true } });
     await s.button('Keep mine').first().click();
     await s.button('Use theirs').last().click();
     await s.button('Accept').click();
     await s.page.waitForTimeout(50);
-    assert.deepEqual(s.asked.at(-1)[1].choices, ['mine', 'theirs']);
+    assert.deepEqual(s.asked.findLast(([name]) => name === 'acceptBuildSuggestion')[1].choices, ['mine', 'theirs']);
     await show('3-nothing-changed', { creatorChanges: { items: [], isComplete: true } });
     await show('4-working', accept('working'));
+    assert.equal(await s.button('Ask Lumine').count(), 0);
+    assert.equal(await s.button('View changes').count(), 0);
     await show('5-waiting-creator', accept('waiting_energy'));
     await show('6-waiting-maker', accept('waiting_energy'), 4);
+    assert.equal(await s.button('Try again').count(), 1);
+    // On the creator's battery there is nothing for its maker to pay.
+    await show('6b-creator-pays', accept('waiting_energy', { paidBy: 'creator' }), 4);
+    assert.equal(await s.button('Try again').count(), 0);
+    for (const state of ['needs_branch_owner', 'nothing_left']) {
+      await show(`6c-${state}`, accept(state));
+      assert.equal(await s.button('Try again').count(), 0, state);
+      assert.equal(await s.button('Decline').count(), 1, state);
+    }
     await show('7-accepted', { status: 'closed', ...accept('accepted') });
+    assert.equal(await s.button('Play it').count(), 0, 'nor by its picture');
+    await show('7b-accepted-branch-kept', { status: 'closed', ...accept('accepted', { branchUpdated: false }) }, 4);
+    await s.page.getByText('your branch stayed as it was').waitFor();
     await show('8-teammate', {}, 9);
     assert.deepEqual(s.problems, []);
     await s.page.close();
@@ -214,7 +277,8 @@ for (const width of [720, 375])
 for (const width of [720, 375])
   test(`a private message has the same choice in place of Merge (${width}px)`, async () => {
     const working = { ...CARD, accept: { state: 'working', kept: ['Speedrun leaderboard'], left: [], paidBy: 'branch_owner' } };
-    const s = await open({ width, answer: (name) => name === 'loadBuildContributionLumineFix' ? { success: true, suggestionCards: [{ channelId: 9, messageId: 11, card: working }] } : { success: true } });
+    let current = working;
+    const s = await open({ width, answer: (name) => name === 'loadBuildSuggestionCard' ? { card: current } : { success: true } });
     const show = async (name, card, viewer = 3, submission = {}) => {
       await s.page.evaluate((args) => window.showPrivate(...args), [card, viewer, submission]);
       await s.page.waitForTimeout(200);
@@ -228,8 +292,11 @@ for (const width of [720, 375])
     await s.button('Accept, keep mine').click();
     await s.page.waitForTimeout(50);
     assert.deepEqual(s.asked.findLast(([name]) => name === 'acceptBuildSuggestion')[1].choices, ['mine']);
-    // Reconnecting or coming back brings the newest card.
-    assert.deepEqual(s.asked.find(([name]) => name === 'on:onUpdateMessageSettings')[1], { channelId: 9, messageId: 11, settings: { buildSuggestionCard: working } });
+    // The press shows at once, and a missed live update can't leave it there.
+    await s.page.getByText('Lumine is finishing it').waitFor();
+    current = { ...CARD, status: 'closed', accept: { ...working.accept, state: 'accepted' } };
+    await s.page.getByText('Accepted. Thank you, snowball3!').waitFor({ timeout: 9000 });
+    current = working;
     const busy = await show('2-working', working);
     assert.ok(!busy.includes('Replace Main') && !busy.includes('Decline'), String(busy));
     const done = await show('3-accepted', { ...CARD, status: 'closed', accept: { ...working.accept, state: 'accepted' } }, 3, { status: 'merged' });
@@ -237,7 +304,7 @@ for (const width of [720, 375])
     assert.ok((await show('4-declined', { ...CARD, status: 'declined' })).every((name) => !/Accept|Merge|Decline/.test(name)));
     // A newer one was sent since: this one no longer offers anything to take.
     const replaced = await show('6-replaced', { ...CARD, status: 'closed' });
-    assert.ok(replaced.every((name) => !/Accept|Merge|Decline/.test(name)), String(replaced));
+    assert.ok(replaced.every((name) => !/Accept|Merge|Decline|Replace|Play/.test(name)), String(replaced));
     // Cards sent before this keep working as they did.
     const old = await show('5-old', null);
     assert.ok(old.includes('Merge') && old.includes('Decline'));

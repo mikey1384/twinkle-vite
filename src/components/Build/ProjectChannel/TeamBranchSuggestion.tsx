@@ -3,6 +3,7 @@ import { css } from '@emotion/css';
 import { useNavigate } from 'react-router-dom';
 import AskLumineSplitButton from './AskLumineSplitButton';
 import SuggestionDecision from './SuggestionDecision';
+import useSuggestionCard from './useSuggestionCard';
 import { projectActionTouchTarget } from './styles';
 import type {
   AskLumineTargetOptions,
@@ -15,7 +16,7 @@ type Suggestion = NonNullable<ProjectChannelMessage['branchSuggestion']>;
 export { readTeamSuggestion } from './channelMessages';
 
 export default function TeamBranchSuggestion({
-  suggestion,
+  suggestion: suggestionFromChat,
   messageId,
   isFounder,
   viewerUserId = 0,
@@ -35,11 +36,19 @@ export default function TeamBranchSuggestion({
   testIdPrefix?: string;
   onAskLumine?: (messageId: number, target?: AskLumineTargetOptions) => void;
 }) {
+  const { card: suggestion, refresh } = useSuggestionCard(
+    suggestionFromChat,
+    messageId
+  );
   const { rootBuildId, ownerUserId, branchBuildId, status } = suggestion;
   const navigate = useNavigate();
   const isOpen = status === 'open';
+  // While Lumine finishes an accepted one, nothing else should change it.
   const canReview =
-    isFounder && Number(viewerUserId) === Number(ownerUserId) && isOpen;
+    isFounder &&
+    Number(viewerUserId) === Number(ownerUserId) &&
+    isOpen &&
+    suggestion.accept?.state !== 'working';
   const reply = isOpen ? suggestion.lumineReply : undefined;
   const note =
     reply === 'working'
@@ -66,6 +75,7 @@ export default function TeamBranchSuggestion({
           messageId={messageId}
           isCreator={isFounder && Number(viewerUserId) === Number(ownerUserId)}
           viewerUserId={Number(viewerUserId)}
+          onRefresh={refresh}
         />
       )}
       {canReview && (

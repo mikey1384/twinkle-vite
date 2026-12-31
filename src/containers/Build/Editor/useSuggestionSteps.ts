@@ -47,6 +47,9 @@ export default function useSuggestionSteps({
   const useCreators = useAppContext(
     (v) => v.requestHelpers.useCreatorVersionOnBranch
   );
+  const loadSwitch = useAppContext(
+    (v) => v.requestHelpers.loadCreatorVersionSwitch
+  );
   const [step, setStep] = useState<SuggestionStep>('idle');
   const [ready, setReady] = useState<SuggestionReady | null>(null);
   const [asking, setAsking] = useState(false);
@@ -57,6 +60,8 @@ export default function useSuggestionSteps({
   latest.current = { note, prepare, onReady };
   const mounted = useRef(true);
   const fix = useRef({ asked: false, ran: false });
+  // Going back or starting over leaves whatever was still being waited for.
+  const turn = useRef(0);
   useEffect(() => {
     mounted.current = true;
     return () => {
@@ -122,6 +127,7 @@ export default function useSuggestionSteps({
       void look({ mayUpdate: true, mayCombine: true });
     },
     back: () => {
+      turn.current++;
       setStep('idle');
       setReady(null);
       setError('');
@@ -147,19 +153,21 @@ export default function useSuggestionSteps({
     mayUpdate: boolean;
     mayCombine: boolean;
   }): Promise<void> {
+    const mine = ++turn.current;
+    const isOver = () => !mounted.current || mine !== turn.current;
     setError('');
     setReady(null);
     setStep('checking');
     try {
       const found = await ask();
-      if (!mounted.current) return;
+      if (isOver()) return;
       if (found.status === 'behind_main') {
         const update = latest.current.prepare?.onUpdate;
         if (!mayUpdate || !update)
           return stop('Update your branch from Main first, then send it.');
         setStep('updating');
         await update();
-        if (mounted.current) await look({ mayUpdate: false, mayCombine });
+        if (!isOver()) await look({ mayUpdate: false, mayCombine });
         return;
       }
       if (found.status === 'conflicts') {
@@ -168,8 +176,12 @@ export default function useSuggestionSteps({
             'Your branch and the project still overlap. Ask Lumine to finish combining them, then send it.'
           );
         setStep('combining');
+        // A tab that hasn't seen the conflict yet has no way to start on it.
+        if (!latest.current.prepare.branchLumineFixControl)
+          void latest.current.prepare.onReload?.();
         return;
       }
+      if (found.status !== 'ready') return stop(GIVE_UP);
       const changes = (found.changes || []).filter(
         (change: BranchCreatorChange) => !change.isPoint
       );
@@ -181,7 +193,7 @@ export default function useSuggestionSteps({
       setStep('idle');
       latest.current.onReady(found.checkKey);
     } catch (err: any) {
-      if (mounted.current) stop(err?.message || GIVE_UP);
+      if (!isOver()) stop(err?.message || GIVE_UP);
     }
   }
 
@@ -192,6 +204,8 @@ export default function useSuggestionSteps({
 
   async function switchToCreators() {
     if (!ready || asking) return;
+    const mine = turn.current;
+    const isOver = () => !mounted.current || mine !== turn.current;
     setAsking(true);
     setError('');
     try {
@@ -202,29 +216,36 @@ export default function useSuggestionSteps({
         checkKey: ready.checkKey
       });
       if (!result?.success) throw new Error(result?.error || GIVE_UP);
-      if (mounted.current) setReady({ ...ready, switching: 'working' });
+      if (!isOver()) setReady({ ...ready, switching: 'working' });
     } catch (err: any) {
-      if (mounted.current) setError(err?.message || GIVE_UP);
+      if (!isOver()) setError(err?.message || GIVE_UP);
     } finally {
       if (mounted.current) setAsking(false);
     }
   }
 
   async function pollSwitch() {
-    if (polling.current) return;
+    if (polling.current || !ready) return;
     polling.current = true;
+    const mine = turn.current;
+    const isOver = () => !mounted.current || mine !== turn.current;
     try {
-      const found = await ask();
-      if (!mounted.current || found.switching === 'working') return;
-      if (found.switching) {
-        setReady((current) => current && { ...current, switching: found.switching });
+      const { switching } = await loadSwitch({
+        buildId: rootBuildId,
+        contributionBuildId: branchBuildId,
+        checkKey: ready.checkKey
+      });
+      if (isOver() || switching === 'working') return;
+      if (switching && switching !== 'done') {
+        setReady((current) => current && { ...current, switching });
         return;
       }
       // Switched and saved. Show the new files, and let the member press send:
       // they asked for a switch, not for it to go out.
       await latest.current.prepare?.onReload?.();
-      if (!mounted.current) return;
-      setSwitched(true);
+      if (isOver()) return;
+      // Looked at from another tab since: the branch shows how it went.
+      setSwitched(switching === 'done');
       setReady(null);
       setStep('idle');
     } catch {
