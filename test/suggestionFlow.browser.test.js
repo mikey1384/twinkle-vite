@@ -7,6 +7,8 @@ import { build } from 'esbuild';
 
 const { chromium } = createRequire(import.meta.url)('/Users/mikey/.npm-packages/lib/node_modules/playwright');
 
+const REGISTRY = readFileSync(path.resolve(import.meta.dirname, '../src/contexts/requestHelpers/index.ts'), 'utf8');
+
 // Suggesting a branch, and the creator's card, with the real screens in a real
 // browser. Only the server's answers are made up. SHOTS=<folder> keeps pictures.
 const ROOT = path.resolve(import.meta.dirname, '..');
@@ -101,7 +103,7 @@ async function open({ width = 720, answer = () => ({ success: true }) } = {}) {
     if (pathname === '/shot.png' && picture) return route.fulfill({ body: readFileSync(picture), contentType: 'image/png' });
     return route.fulfill({ status: 404 });
   });
-  await page.exposeFunction('server', async (name, input) => { asked.push([name, input]); return answer(name, input, asked); });
+  await page.exposeFunction('server', async (name, input) => { asked.push([name, input]); if (/^(load|check|use|accept|open|notify|decline)/.test(name) && !REGISTRY.includes(`'${name}'`)) problems.push(`${name} is not registered`); return answer(name, input, asked); });
   await page.goto('https://site.test/');
   await page.addScriptTag({ content: script });
   const button = (name) => page.getByRole('button', { name, exact: true });
@@ -277,7 +279,7 @@ for (const width of [720, 375])
 for (const width of [720, 375])
   test(`a private message has the same choice in place of Merge (${width}px)`, async () => {
     const working = { ...CARD, accept: { state: 'working', kept: ['Speedrun leaderboard'], left: [], paidBy: 'branch_owner' } };
-    let current = working;
+    let current = CARD;
     const s = await open({ width, answer: (name) => name === 'loadBuildSuggestionCard' ? { card: current } : { success: true } });
     const show = async (name, card, viewer = 3, submission = {}) => {
       await s.page.evaluate((args) => window.showPrivate(...args), [card, viewer, submission]);
@@ -289,6 +291,7 @@ for (const width of [720, 375])
     const ask = await show('1-ask', CARD);
     for (const name of ['Accept, keep mine', 'Accept, use theirs', 'Play it', 'Decline', 'Replace Main']) assert.ok(ask.includes(name), `${name}: ${ask}`);
     assert.ok(!ask.includes('Merge'));
+    current = working;
     await s.button('Accept, keep mine').click();
     await s.page.waitForTimeout(50);
     assert.deepEqual(s.asked.findLast(([name]) => name === 'acceptBuildSuggestion')[1].choices, ['mine']);

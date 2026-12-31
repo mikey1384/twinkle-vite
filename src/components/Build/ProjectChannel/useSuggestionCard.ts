@@ -58,6 +58,8 @@ export default function useSuggestionCard<T extends Card | null | undefined>(
     function look() {
       if (document.visibilityState === 'visible') void refresh();
     }
+    // Coming back to a chat shows the card as it was cached.
+    look();
     socket.on('connect', look);
     document.addEventListener('visibilitychange', look);
     return () => {

@@ -388,6 +388,8 @@ registerMethods('build', [
   'loadContributionSubmissionTarget',
   'checkBuildSuggestion',
   'useCreatorVersionOnBranch',
+  'loadCreatorVersionSwitch',
+  'loadBuildSuggestionCard',
   'acceptBuildSuggestion',
   'openBuildSuggestionPlay',
   'notifyBuildOwnerOfContribution',
