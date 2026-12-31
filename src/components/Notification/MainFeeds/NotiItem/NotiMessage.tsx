@@ -744,6 +744,13 @@ function NotiMessage({
           for a Twinkle account.
         </>
       );
+    case 'karmaReversal':
+      return (
+        <>
+          <strong> · Karma correction</strong>
+          <div>{actionObj.content}</div>
+        </>
+      );
     // A decision only the owner makes waits for him (Zero is the sender): a
     // birthdate check or Bridge Builder unlock opens on the management page,
     // a crew meetup on the Bridge Builder staff desk
