@@ -2,6 +2,12 @@
 // browser (Mikey 11-25: the lite host is localized; Twinkle's own sign-up and
 // sign-in screens on twin-kle.com stay English, parent pages Korean). The
 // Korean should read as written in Korean, not translated.
+import {
+  appXpDayWords,
+  newDayTime,
+  type AppXpDayNotice
+} from '~/helpers/appXpDay';
+
 export type LiteHostLang = 'en' | 'ko';
 
 export function liteHostLang(): LiteHostLang {
@@ -119,6 +125,10 @@ export const LITE_HOST_TEXT = {
     accountPrivacy: 'Privacy policy',
     linkTwinkle: 'Link a Twinkle account',
     linkedTwinkle: 'Twinkle account linked: you can earn Coins and XP here now.',
+    xpDay: (notice: AppXpDayNotice) => {
+      const { title, message } = appXpDayWords(notice);
+      return `${title} ${message}`;
+    },
     linkFailed: 'Couldn’t link that Twinkle account.',
     unlinkTwinkle: 'Unlink my Twinkle account',
     unlinkedTwinkle: 'Your Twinkle account is no longer linked to this player.',
@@ -240,6 +250,15 @@ export const LITE_HOST_TEXT = {
     accountPrivacy: '개인정보 처리방침',
     linkTwinkle: '트윈클 계정 연결하기',
     linkedTwinkle: '트윈클 계정을 연결했어요. 이제 여기서도 코인과 XP를 받을 수 있어요.',
+    xpDay: ({ earned, limit, xp, pays, rule }: AppXpDayNotice) => {
+      const time = newDayTime(new Date(), 'ko-KR');
+      const n = (value: number) => value.toLocaleString('en-US');
+      if (rule)
+        return `“${rule.title}” 보상은 ${rule.times}번만 받을 수 있어요. 지금은 ${n(xp)} XP 중 ${n(pays)} XP만 받을 수 있으니, ${time} 이후에 끝내면 전부 받을 수 있어요.`;
+      if (earned >= limit)
+        return `오늘 앱에서 받을 수 있는 XP를 모두 받았어요. 코인은 계속 받을 수 있고, XP는 ${time}에 다시 시작돼요.`;
+      return `오늘 앱에서 받을 수 있는 XP가 ${n(limit - earned)} 남았어요. 다음 보상은 XP가 일부만 들어올 수 있고, ${time}에 다시 시작돼요.`;
+    },
     linkFailed: '트윈클 계정을 연결하지 못했어요.',
     unlinkTwinkle: '트윈클 계정 연결 끊기',
     unlinkedTwinkle: '이 플레이어와 트윈클 계정의 연결을 끊었어요.',

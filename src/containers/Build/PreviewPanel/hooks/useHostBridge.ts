@@ -1,3 +1,4 @@
+import { tellAppXpDay } from '~/helpers/appXpDay';
 import { FEATURE_LOCKED_EVENT } from '~/helpers/featureGates';
 import { isRepeatedView, readTinyView, type LastView } from '../helpers/repeatedView';
 import { createWorldBridgeReporter } from '../helpers/worldBridgeReports';
@@ -8959,6 +8960,18 @@ export function useHostBridge({
             });
             if (response?.aiUsagePolicy) {
               onAiUsagePolicyUpdateRef.current?.(response.aiUsagePolicy);
+            }
+            // Twinkle says this itself; the app never sees it.
+            if (response?.dayLimit) {
+              const { dayLimit, ...appResponse } = response;
+              response = appResponse;
+              if (previewAuth.userIdRef.current === rewardUserId) {
+                tellAppXpDay({
+                  userId: Number(rewardUserId) || 0,
+                  buildId: Number(activeBuild.id),
+                  notice: dayLimit
+                });
+              }
             }
             if (
               rewardUserId &&

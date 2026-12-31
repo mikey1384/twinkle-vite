@@ -21,6 +21,7 @@ export default function LumineFinishedToast({
   message,
   success,
   actionLabel,
+  progress,
   duration = 14000,
   onClose,
   onClick,
@@ -31,6 +32,7 @@ export default function LumineFinishedToast({
   message: string;
   success: boolean;
   actionLabel: string;
+  progress?: { label: string; value: number; max: number };
   duration?: number;
   onClose: () => void;
   onClick?: () => void;
@@ -76,6 +78,27 @@ export default function LumineFinishedToast({
           <strong>{title}</strong>
           <p>{message}</p>
         </div>
+        {progress && (
+          <div className={progressCls}>
+            <span>{progress.label}</span>
+            <b>
+              {progress.value.toLocaleString('en-US')} /{' '}
+              {progress.max.toLocaleString('en-US')}
+            </b>
+            <div
+              role="progressbar"
+              aria-label={progress.label}
+              aria-valuenow={progress.value}
+              aria-valuemax={progress.max}
+            >
+              <i
+                style={{
+                  width: `${Math.min(100, (progress.value / progress.max) * 100)}%`
+                }}
+              />
+            </div>
+          </div>
+        )}
         <button
           type="button"
           className={actionCls}
@@ -84,7 +107,7 @@ export default function LumineFinishedToast({
             onClick?.();
           }}
         >
-          {actionLabel} <Icon icon="arrow-right" />
+          {actionLabel} {onClick && <Icon icon="arrow-right" />}
         </button>
       </div>
       {children}
@@ -168,6 +191,33 @@ const bodyCls = css`
     line-height: 1.4;
     color: #d8d0ea;
     overflow-wrap: anywhere;
+  }
+`;
+
+const progressCls = css`
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.5rem 0.8rem;
+  margin-bottom: 1rem;
+  font-size: 1.2rem;
+  line-height: 1.25;
+  color: #d8d0ea;
+  b {
+    color: #f9d65b;
+    font-variant-numeric: tabular-nums;
+  }
+  > div {
+    grid-column: 1 / -1;
+    height: 0.7rem;
+    border-radius: 1rem;
+    background: #403759;
+    overflow: hidden;
+  }
+  i {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: #ffd34d;
   }
 `;
 

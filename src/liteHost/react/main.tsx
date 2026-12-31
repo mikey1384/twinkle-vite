@@ -27,6 +27,7 @@ import {
   setStoredItem
 } from '~/helpers/userDataHelpers';
 import { normalizeHttpRequestError } from '~/helpers/errorMessageHelpers';
+import { onAppXpDayNotice } from '~/helpers/appXpDay';
 import {
   createSessionStore,
   type AppSession,
@@ -165,6 +166,7 @@ async function start() {
   ) as HTMLIFrameElement | null;
   if (!config || !frame) return;
   const t = LITE_HOST_TEXT[liteHostLang()];
+  onAppXpDayNotice((notice) => showToast(t.xpDay(notice), 12000));
   document.documentElement.lang = liteHostLang();
   // A guest's private storage lives on this device until they sign in; then
   // it is carried into their account before the app hears they signed in.

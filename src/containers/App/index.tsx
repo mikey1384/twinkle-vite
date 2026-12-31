@@ -21,6 +21,7 @@ import PostedLinkGuard from '~/components/PostedLinkGuard';
 import KarmaGainNotifications from './KarmaGainNotifications';
 import UnplayableVideoPrompt from './UnplayableVideoPrompt';
 import LumineRunNotifications from './LumineRunNotifications';
+import AppXpDayNotifications from './AppXpDayNotifications';
 import OnboardingNavTracker from './OnboardingNavTracker';
 import InvalidPage from '~/components/InvalidPage';
 import ConnectParentNext from './ConnectParentNext';
@@ -1932,6 +1933,7 @@ export default function App() {
         )}
         <DailyPictureNotifications />
         <LumineRunNotifications />
+        <AppXpDayNotifications />
         {!usingLuminePreviewCapture && !sessionAccessBlocked && (
           <KarmaGainNotifications />
         )}

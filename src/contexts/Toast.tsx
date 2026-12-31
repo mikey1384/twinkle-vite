@@ -58,7 +58,9 @@ interface LumineToastOptions {
   message: string;
   success: boolean;
   actionLabel: string;
-  linkTo: string;
+  // left out: the button only closes the toast
+  linkTo?: string;
+  progress?: { label: string; value: number; max: number };
   duration?: number;
   onShown?: () => void;
   onClick?: () => void;
@@ -169,10 +171,15 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
           message={current.message}
           success={current.success}
           actionLabel={current.actionLabel}
+          progress={current.progress}
           duration={current.duration}
           onShown={current.onShown}
           onClose={closeCurrent}
-          onClick={() => navigate(current.linkTo)}
+          onClick={
+            current.linkTo
+              ? () => navigate(current.linkTo as string)
+              : undefined
+          }
         />
       );
     }
