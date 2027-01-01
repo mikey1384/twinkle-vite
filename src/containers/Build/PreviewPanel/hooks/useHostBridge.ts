@@ -9052,6 +9052,9 @@ export function useHostBridge({
           case 'land:remove-entity':
           case 'land:card':
           case 'land:taint':
+          case 'land:taint-city':
+          case 'land:taint-travel':
+          case 'land:taint-buy':
           case 'land:taint-hit':
           case 'land:visitors':
           case 'land:visit':

@@ -15,7 +15,10 @@ import {
   worldEditPayload,
   worldJoinLand
 } from '../src/containers/Build/PreviewPanel/helpers/buildRuntimeLand';
-import { isMutatingPreviewRequestType } from '../src/containers/Build/PreviewPanel/helpers/previewRequestPolicy';
+import {
+  isForegroundOnlyPreviewRequestType,
+  isMutatingPreviewRequestType
+} from '../src/containers/Build/PreviewPanel/helpers/previewRequestPolicy';
 import {
   formatBuildLandLine,
   LAND_TALLY_PLAIN_WORDS,
@@ -118,7 +121,10 @@ test('land requests forward only documented fields, with the right scope', () =>
     'land:set-rules',
     'land:start-construction',
     'land:taint',
+    'land:taint-buy',
+    'land:taint-city',
     'land:taint-hit',
+    'land:taint-travel',
     'land:undo-construction',
     'land:visit',
     'land:visit-note',
@@ -620,18 +626,141 @@ test('Wave 4: soundtracks:list-songs advertises host feature and wires signed-in
   );
 });
 
-test('tainted land: anybody may look, a guest helps with their Twinkle-issued token, and hits need the live app', () => {
+test('tainted land: anybody may look, guests carry their token for hits and travel, and writes need the live app', () => {
   const guest = { signedIn: false, publicApp: true, guestToken: 'g.t.s' };
+  const member = { signedIn: true, publicApp: true, guestToken: 'g.t.s' };
+  const live = { runtimeOnly: true, appMcpControlled: false, grant: 'published-grant' };
   const hits = [{ no: 1 }];
+
+  // land:taint forwards region and optional zoneId, strips unknown fields, and is publicRead without guestToken.
   assert.deepEqual(planLandRequest('land:taint', { region: 'mountains1', userId: 9 }, guest), {
-    operation: 'taint', scope: 'land:read', body: { region: 'mountains1' }, publicRead: true, guestToken: null
+    operation: 'taint',
+    scope: 'land:read',
+    body: { region: 'mountains1' },
+    publicRead: true,
+    guestToken: null
   });
+  assert.deepEqual(
+    planLandRequest('land:taint', { region: 'mountains1', zoneId: 'city-01', userId: 9, itemId: 'trail' }, guest),
+    {
+      operation: 'taint',
+      scope: 'land:read',
+      body: { region: 'mountains1', zoneId: 'city-01' },
+      publicRead: true,
+      guestToken: null
+    }
+  );
+  assert.deepEqual(planLandRequest('land:taint', { region: 'mountains1', zoneId: 'city-01' }, member), {
+    operation: 'taint',
+    scope: 'land:read',
+    body: { region: 'mountains1', zoneId: 'city-01' },
+    publicRead: false,
+    guestToken: null
+  });
+  assert.equal(planLandRequest('land:taint', { region: 'mountains1' }, { ...guest, publicApp: false }).publicRead, false);
+
+  // land:taint-city forwards only region, is publicRead without guestToken, and is read-only.
+  assert.deepEqual(
+    planLandRequest('land:taint-city', { region: 'mountains1', zoneId: 'city-01', itemId: 'trail', userId: 9 }, guest),
+    {
+      operation: 'taint-city',
+      scope: 'land:read',
+      body: { region: 'mountains1' },
+      publicRead: true,
+      guestToken: null
+    }
+  );
+  assert.equal(planLandRequest('land:taint-city', { region: 'mountains1' }, member).publicRead, false);
+  assert.equal(planLandRequest('land:taint-city', { region: 'mountains1' }, { ...guest, publicApp: false }).publicRead, false);
+
+  // land:taint-travel forwards region and zoneId, is publicRead with guestToken for guests on public apps.
+  assert.deepEqual(
+    planLandRequest('land:taint-travel', { region: 'mountains1', zoneId: 'city-01', x: 1, z: 2, userId: 9 }, guest),
+    {
+      operation: 'taint-travel',
+      scope: 'land:read',
+      body: { region: 'mountains1', zoneId: 'city-01' },
+      publicRead: true,
+      guestToken: 'g.t.s'
+    }
+  );
+  assert.deepEqual(
+    planLandRequest('land:taint-travel', { region: 'mountains1', zoneId: 'city-01' }, { signedIn: false, publicApp: true }),
+    {
+      operation: 'taint-travel',
+      scope: 'land:read',
+      body: { region: 'mountains1', zoneId: 'city-01' },
+      publicRead: true,
+      guestToken: null
+    }
+  );
+  assert.deepEqual(planLandRequest('land:taint-travel', { region: 'mountains1', zoneId: 'city-01' }, member), {
+    operation: 'taint-travel',
+    scope: 'land:read',
+    body: { region: 'mountains1', zoneId: 'city-01' },
+    publicRead: false,
+    guestToken: null
+  });
+  assert.deepEqual(
+    planLandRequest('land:taint-travel', { region: 'mountains1', zoneId: 'city-01' }, { ...guest, publicApp: false }),
+    {
+      operation: 'taint-travel',
+      scope: 'land:read',
+      body: { region: 'mountains1', zoneId: 'city-01' },
+      publicRead: false,
+      guestToken: null
+    }
+  );
+
+  // land:taint-buy forwards only itemId, is member-only land:write, never publicRead or guestToken.
+  assert.deepEqual(
+    planLandRequest('land:taint-buy', { itemId: 'trail', region: 'mountains1', zoneId: 'city-01', cost: 0, userId: 9 }, member),
+    {
+      operation: 'taint-buy',
+      scope: 'land:write',
+      body: { itemId: 'trail' },
+      publicRead: false,
+      guestToken: null
+    }
+  );
+  assert.deepEqual(planLandRequest('land:taint-buy', { itemId: 'trail' }, guest), {
+    operation: 'taint-buy',
+    scope: 'land:write',
+    body: { itemId: 'trail' },
+    publicRead: false,
+    guestToken: null
+  });
+
+  // land:taint-hit stays publicGuest land:write with guestToken.
   assert.deepEqual(planLandRequest('land:taint-hit', { region: 'mountains1', zoneId: 'first', hits, callId: 'a', userId: 9 }, guest), {
-    operation: 'taint-hit', scope: 'land:write', body: { region: 'mountains1', zoneId: 'first', hits, callId: 'a' }, publicRead: true, guestToken: 'g.t.s'
+    operation: 'taint-hit',
+    scope: 'land:write',
+    body: { region: 'mountains1', zoneId: 'first', hits, callId: 'a' },
+    publicRead: true,
+    guestToken: 'g.t.s'
   });
-  assert.equal(planLandRequest('land:taint-hit', { hits }, { ...guest, signedIn: true }).publicRead, false);
-  assert.equal(isMutatingPreviewRequestType('land:taint-hit'), true);
-  assert.equal(isMutatingPreviewRequestType('land:taint'), false);
+  assert.equal(planLandRequest('land:taint-hit', { hits }, member).publicRead, false);
+
+  // Write policies, foreground-only enforcement, and published live-grant gating.
+  for (const op of ['taint', 'taint-city', 'taint-travel']) {
+    assert.equal(isMutatingPreviewRequestType(`land:${op}`), false, op);
+    assert.equal(isForegroundOnlyPreviewRequestType(`land:${op}`), true, op);
+    assert.equal(landRequestRuntimeGrant(op, { ...live, runtimeOnly: false }), null, op);
+  }
+  for (const op of ['taint-hit', 'taint-buy']) {
+    assert.equal(isMutatingPreviewRequestType(`land:${op}`), true, op);
+    assert.equal(isForegroundOnlyPreviewRequestType(`land:${op}`), true, op);
+    assert.equal(landRequestRuntimeGrant(op, live), live.grant, op);
+    for (const context of [{ ...live, runtimeOnly: false }, { ...live, grant: null }, { ...live, appMcpControlled: true }]) {
+      assert.throws(() => landRequestRuntimeGrant(op, context), { code: 'land_not_live' }, op);
+    }
+  }
+
+  // Host bridge routes every tainted-land operation through the shared land handler.
+  const bridge = readFileSync(new URL('../src/containers/Build/PreviewPanel/hooks/useHostBridge.ts', import.meta.url), 'utf8');
+  for (const op of ['taint', 'taint-city', 'taint-travel', 'taint-buy', 'taint-hit']) {
+    assert.ok(bridge.includes(`case 'land:${op}':`), op);
+  }
 });
 
 test('an adventure forwards what opens a door, and nobody asks for a door in the name of somebody else', () => {

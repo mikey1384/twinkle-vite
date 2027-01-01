@@ -18,6 +18,9 @@ export const LAND_REQUEST_TYPES = new Set([
   'land:remove-entity',
   'land:card',
   'land:taint',
+  'land:taint-city',
+  'land:taint-travel',
+  'land:taint-buy',
   'land:taint-hit',
   'land:visitors',
   'land:visit',
@@ -131,7 +134,30 @@ const LAND_OPERATIONS: Record<
   },
   // A tainted land (Twinkle Explorers). The page says which monsters were swung
   // at; Twinkle decides everything else.
-  'land:taint': { operation: 'taint', scope: 'land:read', fields: ['region'], publicRead: true },
+  'land:taint': {
+    operation: 'taint',
+    scope: 'land:read',
+    fields: ['region', 'zoneId'],
+    publicRead: true
+  },
+  'land:taint-city': {
+    operation: 'taint-city',
+    scope: 'land:read',
+    fields: ['region'],
+    publicRead: true
+  },
+  'land:taint-travel': {
+    operation: 'taint-travel',
+    scope: 'land:read',
+    fields: ['region', 'zoneId'],
+    publicRead: true,
+    publicGuest: true
+  },
+  'land:taint-buy': {
+    operation: 'taint-buy',
+    scope: 'land:write',
+    fields: ['itemId']
+  },
   'land:taint-hit': {
     operation: 'taint-hit',
     scope: 'land:write',
@@ -228,6 +254,8 @@ export function landRequestRuntimeGrant(
     throw landRequestError('Open the published app for land visits.', 'land_not_live');
   if (operation === 'taint-hit' && !liveGrant)
     throw landRequestError('Open the published app to help here.', 'land_not_live');
+  if (operation === 'taint-buy' && !liveGrant)
+    throw landRequestError('Open the published app to choose a reward.', 'land_not_live');
   return liveGrant;
 }
 
@@ -266,7 +294,10 @@ export function planLandRequest(
     scope: entry.scope,
     body,
     publicRead: Boolean(guest && (entry.publicRead || publicGuest || (entry.operation === 'get-construction' && body.nearby === true))),
-    guestToken: publicGuest && ['edit', 'visit', 'adventure', 'taint-hit'].includes(entry.operation) ? guestToken || null : null
+    guestToken:
+      publicGuest && ['edit', 'visit', 'adventure', 'taint-hit', 'taint-travel'].includes(entry.operation)
+        ? guestToken || null
+        : null
   };
 }
 

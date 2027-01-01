@@ -64,6 +64,7 @@ const MUTATING_PREVIEW_REQUEST_TYPES = new Set([
   'land:visit',
   'land:adventure',
   'land:taint-hit',
+  'land:taint-buy',
   'land:visit-settings',
   'land:visit-note',
   'land:set-picture',
