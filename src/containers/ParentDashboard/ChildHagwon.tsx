@@ -2,7 +2,7 @@ import HagwonDetail from '~/containers/ParentDashboard/HagwonDetail';
 import React, { useEffect, useState } from 'react';
 import { useAppContext } from '~/contexts';
 import type { ParentLang } from './copy';
-import { branchName, HAGWON_COPY } from './hagwonCopy';
+import { branchName, freeDay, HAGWON_COPY, TWINKLE_QUESTION } from './hagwonCopy';
 
 const NONE = 'none';
 export interface Branch {
@@ -18,6 +18,13 @@ interface ChildBranch {
   // null while waiting: the branch has no name to look up yet
   studentName?: string | null;
   saysLeft: boolean;
+  // in for now: free until then unless the branch confirms
+  forNow?: boolean;
+  freeUntil?: number | null;
+  // that ran out
+  freeEnded?: boolean;
+  // the Twinkle question is answered already
+  passphrase?: boolean;
   notFound: string | null;
   suggested: string | null;
 }
@@ -84,6 +91,48 @@ export function StudentName({
   );
 }
 
+/** Only Twinkle families know it. Optional: without it the branch confirms first. */
+export function TwinkleQuestion({
+  id,
+  lang,
+  value,
+  onChange
+}: {
+  id: string;
+  lang: ParentLang;
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  const text = HAGWON_COPY[lang];
+  return (
+    <>
+      <label className="pd-field-label" htmlFor={id}>
+        {text.question}
+        <br />
+        <span lang="en">{TWINKLE_QUESTION}</span>
+      </label>
+      <input
+        id={id}
+        className="pd-signin-input"
+        value={value}
+        maxLength={60}
+        autoComplete="off"
+        autoCapitalize="none"
+        spellCheck={false}
+        aria-describedby={`${id}-note`}
+        onChange={(e) => onChange(e.target.value)}
+      />
+      <p id={`${id}-note`} className="pd-card-note">
+        {text.questionNote}
+      </p>
+    </>
+  );
+}
+
+/** What went wrong with the answer, or nothing when it was something else. */
+export const questionError = (code: unknown, lang: ParentLang) =>
+  code === 'bad_passphrase' ? HAGWON_COPY[lang].wrongAnswer : code === 'too_many_tries' ? HAGWON_COPY[lang].tooManyTries : '';
+
 export const isStudentName = (value: string) => value.trim().length > 1;
 
 /** What the server is told: undefined when nothing was picked. */
@@ -109,8 +158,9 @@ export default function ChildHagwon({
   const [picked, setPicked] = useState('');
   const [detail,setDetail]=useState('');
   const [name, setName] = useState('');
+  const [answer, setAnswer] = useState('');
   const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState('');
 
   useEffect(() => {
     let current = true;
@@ -140,7 +190,9 @@ export default function ChildHagwon({
     : now.saysLeft
       ? text.left(nameOf(now.confirmed))
       : now.confirmed
-        ? text.confirmed(nameOf(now.confirmed))
+        ? now.forNow
+          ? text.forNow(nameOf(now.confirmed), now.freeUntil ? freeDay(now.freeUntil, lang) : undefined)
+          : text.confirmed(nameOf(now.confirmed))
         : now.notFound
           ? text.notFound(nameOf(now.notFound))
           : text.no;
@@ -162,7 +214,7 @@ export default function ChildHagwon({
               value={picked}
               onChange={(value) => {
                 setDetail('');setPicked(value);
-                setFailed(false);
+                setFailed('');
               }}
             />
             {needsName ? null : renderButtons()}
@@ -175,16 +227,27 @@ export default function ChildHagwon({
                 value={name}
                 onChange={(value) => {
                   setName(value);
-                  setFailed(false);
+                  setFailed('');
                 }}
               />
               <HagwonDetail branches={now.branches} picked={picked} knownBirth={now.knownBirth} korean={lang==='ko'} value={detail} onChange={setDetail}/>
+              {now.passphrase ? null : (
+                <TwinkleQuestion
+                  id={`${id}-question`}
+                  lang={lang}
+                  value={answer}
+                  onChange={(value) => {
+                    setAnswer(value);
+                    setFailed('');
+                  }}
+                />
+              )}
               <div className="pd-code-row">{renderButtons()}</div>
             </>
           ) : null}
           {failed ? (
             <p className="pd-status-err" role="alert">
-              {text.failed}
+              {failed}
             </p>
           ) : null}
         </form>
@@ -192,7 +255,7 @@ export default function ChildHagwon({
         <>
           <p role="status">
             <b>{text.label}</b> {status}
-            {now.waiting ? <span className="pd-card-note">{learner ? text.waitingNoteLearner : text.waitingNote}</span> : null}
+            {now.waiting ? <span className="pd-card-note">{now.freeEnded ? text.freeEnded : learner ? text.waitingNoteLearner : text.waitingNote}</span> : null}
           </p>
           <button type="button" className="pd-make-change" onClick={handleEdit}>
             {text.change}
@@ -220,7 +283,8 @@ export default function ChildHagwon({
   function handleEdit() {
     setPicked(now?.waiting || (now?.saysLeft ? NONE : now?.confirmed) || now?.notFound || NONE);
     setName(now?.studentName || '');
-    setFailed(false);
+    setAnswer('');
+    setFailed('');
     setEditing(true);
   }
 
@@ -229,12 +293,12 @@ export default function ChildHagwon({
     const branchKey = readBranch(picked);
     if (busy || branchKey === undefined || (needsName && !isStudentName(name))) return;
     setBusy(true);
-    setFailed(false);
+    setFailed('');
     try {
-      setNow(await save({ linkId, branchKey, hagwonDetail:detail, studentName: needsName ? name.trim() : undefined }));
+      setNow(await save({ linkId, branchKey, hagwonDetail:detail, studentName: needsName ? name.trim() : undefined, passphrase: needsName && !now?.passphrase ? answer.trim() : undefined }));
       setEditing(false);
-    } catch {
-      setFailed(true);
+    } catch (error: any) {
+      setFailed(questionError(error?.code, lang) || text.failed);
     } finally {
       setBusy(false);
     }

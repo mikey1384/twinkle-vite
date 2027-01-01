@@ -1245,6 +1245,17 @@ export default function managementRequestHelpers({
         return handleError(error);
       }
     },
+    // free days about to end without the branch: 14 more, for all or for some
+    async answerHagwonEnding(answer: { itemId: number; yes: boolean; userIds?: number[] }) {
+      try {
+        const {
+          data: { status }
+        } = await request.put(`${URL}/management/approval/hagwonEnding`, answer, auth());
+        return status;
+      } catch (error) {
+        return handleError(error);
+      }
+    },
     async answerAccountClosing(answer: { itemId: number; close: boolean }) {
       try {
         const {

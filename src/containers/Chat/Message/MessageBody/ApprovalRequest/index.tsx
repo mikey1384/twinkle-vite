@@ -5,6 +5,7 @@ import ParentFeedbackCard, { type ParentFeedback } from './ParentFeedbackCard';
 import ParentProofCard, { type ParentProof } from './ParentProofCard';
 import AccountClosingCard, { type AccountClosing } from './AccountClosingCard';
 import BranchCheckerCard, { type BranchChecker } from './BranchCheckerCard';
+import HagwonEndingCard, { type HagwonEnding } from './HagwonEndingCard';
 import ParentHagwonCard, { type ParentHagwon } from './ParentHagwonCard';
 import Loading from '~/components/Loading';
 import { useAppContext, useChatContext, useKeyContext } from '~/contexts';
@@ -29,6 +30,7 @@ interface RequestItem {
   parentHagwon?: ParentHagwon | null;
   accountClosing?: AccountClosing | null;
   parentProof?: ParentProof | null;
+  hagwonEnding?: HagwonEnding | null;
 }
 
 export default function ApprovalRequest({
@@ -201,6 +203,20 @@ export default function ApprovalRequest({
     return item.parentProof ? (
       <ParentProofCard
         proof={item.parentProof}
+        requestId={requestId}
+        onChanged={() => setUpdates((count) => count + 1)}
+        onAnswered={(nextStatus) => {
+          handleConfirmedStatus(nextStatus);
+          setUpdates((count) => count + 1);
+        }}
+      />
+    ) : null;
+  }
+
+  if (item.type === 'hagwonEnding') {
+    return item.hagwonEnding ? (
+      <HagwonEndingCard
+        ending={item.hagwonEnding}
         requestId={requestId}
         onChanged={() => setUpdates((count) => count + 1)}
         onAnswered={(nextStatus) => {

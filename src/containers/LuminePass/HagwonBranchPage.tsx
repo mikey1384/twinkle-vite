@@ -13,6 +13,8 @@ interface OwnBranch {
   branches: { branchKey: string; name: string }[];
   confirmed: string | null;
   waiting: string | null;
+  // in for now: the branch hasn't confirmed them
+  forNow?: boolean;
 }
 
 // Hagwon students are free. The family names a branch and the owner confirms it.
@@ -112,10 +114,10 @@ export default function HagwonBranchPage({
 
           {!signedIn ? (
             <div className="lp-banner lp-banner-warm">{t.branchSignInPrompt}</div>
-          ) : !loaded ? null : own?.waiting ? (
+          ) : !loaded ? null : own?.waiting || (own?.forNow && own.confirmed) ? (
             <div className="lp-banner" role="status">
               <strong>
-                {nameOf(own.waiting)} · {t.branchWaitingTitle}
+                {nameOf(own.waiting || own.confirmed || '')} · {t.branchWaitingTitle}
               </strong>
               <div>{t.branchWaitingBody}</div>
             </div>

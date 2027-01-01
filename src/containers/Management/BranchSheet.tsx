@@ -33,6 +33,7 @@ export function explain(code: string, t: Translate, address = '') {
     drop: t('명단이 많이 짧아졌습니다. 이대로 확인해도 됩니까?', 'The list is much shorter. Should we use it as it is?'),
     minute: t('방금 읽었습니다. 1분 뒤에 다시 읽을 수 있습니다.', 'We just read it. You can read it again in a minute.'),
     convert: t('구글 시트 형식으로 저장해 주십시오.', 'Please save the file as a Google Sheet.'),
+    branchOnly: t('트윈클 질문에 답하지 않은 학생은 지점에서만 확인할 수 있습니다.', 'Only the branch can say yes to someone who didn’t answer the Twinkle question.'),
     changed: t('내용이 바뀌었습니다. 다시 확인해 주십시오.', 'Something changed. Please check again.')
   };
   return (

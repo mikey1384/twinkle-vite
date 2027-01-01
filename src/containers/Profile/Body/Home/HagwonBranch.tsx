@@ -1,3 +1,4 @@
+import { freeDay, TWINKLE_QUESTION } from '~/containers/ParentDashboard/hagwonCopy';
 import HagwonDetail from '~/containers/ParentDashboard/HagwonDetail';
 import React, { useEffect, useState } from 'react';
 import { css } from '@emotion/css';
@@ -13,6 +14,10 @@ interface OwnBranch {
   waiting: string | null;
   studentName?: string | null;
   saysLeft: boolean;
+  forNow?: boolean;
+  freeUntil?: number | null;
+  freeEnded?: boolean;
+  passphrase?: boolean;
   suggested: string | null;
 }
 
@@ -31,9 +36,10 @@ export default function HagwonBranch() {
   const [picked, setPicked] = useState('');
   const [detail,setDetail]=useState('');
   const [name, setName] = useState('');
+  const [answer, setAnswer] = useState('');
   const [editing, setEditing] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState('');
 
   useEffect(() => {
     let cancelled = false;
@@ -60,11 +66,15 @@ export default function HagwonBranch() {
   const status = nameMissing
     ? `Add your Korean name so ${nameOf(own.waiting)} can find you on their list.`
     : own.waiting
-      ? `${nameOf(own.waiting)}. We're checking with the branch.`
+      ? `${nameOf(own.waiting)}. We're checking with the branch.${own.freeEnded ? ' Free access has ended for now. Your account is still here, and it’s free again once the branch confirms.' : ''}`
       : own.saysLeft
         ? `${nameOf(own.confirmed)}. You said you don't go anymore. We're checking.`
         : own.confirmed
-          ? `${nameOf(own.confirmed)}. Confirmed.`
+          ? own.forNow
+            ? own.freeUntil
+              ? `${nameOf(own.confirmed)}. Free until ${freeDay(own.freeUntil, 'en')}. It stays free once your branch confirms.`
+              : `${nameOf(own.confirmed)}. We're checking with the branch.`
+            : `${nameOf(own.confirmed)}. Confirmed.`
           : own.answered
             ? "You don't go to one."
             : 'Do you go to a Twinkle hagwon? Tell us which branch.';
@@ -117,11 +127,31 @@ export default function HagwonBranch() {
               <p className="private">
                 The name on your hagwon’s list. We delete it when you leave the branch.
               </p>
+              {!own.passphrase && (
+                <>
+                  <label htmlFor="hagwon-question">{TWINKLE_QUESTION}</label>
+                  <input
+                    id="hagwon-question"
+                    value={answer}
+                    maxLength={60}
+                    autoComplete="off"
+                    autoCapitalize="none"
+                    spellCheck={false}
+                    onChange={(event) => {
+                      setAnswer(event.target.value);
+                      setFailed('');
+                    }}
+                  />
+                  <p className="private">
+                    Twinkle students know this. Leave it empty if you don’t: free access then starts once your branch confirms.
+                  </p>
+                </>
+              )}
             </>
           )}
           {failed && (
             <p role="alert" className="error">
-              That didn't save. Please try again.
+              {failed}
             </p>
           )}
           <div className={buttonsClass}>
@@ -152,24 +182,28 @@ export default function HagwonBranch() {
         (own.answered ? NONE : own.suggested || '')
     );
     setName(own.studentName || '');
-    setFailed(false);
+    setAnswer('');
+    setFailed('');
     setEditing(true);
   }
 
   async function handleSave() {
     if (saving || !picked || (needsName && name.trim().length < 2)) return;
     setSaving(true);
-    setFailed(false);
+    setFailed('');
     try {
       setOwn(
         await saveHagwonBranch(
           picked === NONE ? null : picked,
-          needsName ? name.trim() : undefined, detail
+          needsName ? name.trim() : undefined, detail,
+          needsName && !own?.passphrase ? answer.trim() : undefined
         )
       );
       setEditing(false);
-    } catch {
-      setFailed(true);
+    } catch (error: any) {
+      setFailed(
+        ['bad_passphrase', 'too_many_tries'].includes(error?.code) ? error.message : "That didn't save. Please try again."
+      );
     } finally {
       setSaving(false);
     }

@@ -3,7 +3,7 @@ import { css } from '@emotion/css';
 import Button from '~/components/Button';
 import ErrorBoundary from '~/components/ErrorBoundary';
 import { useAppContext } from '~/contexts';
-import { branchName } from '../ParentDashboard/hagwonCopy';
+import { branchName, freeDay } from '../ParentDashboard/hagwonCopy';
 import { detectSavedParentLang, saveParentLang } from '../ParentDashboard/parentLang';
 import BranchSheet, { explain, type Translate } from './BranchSheet';
 import type { Config } from './branchPicker';
@@ -13,6 +13,10 @@ interface Student {
   claimedAt: number;
   // in already, on Mikey's word; the branch can still say no
   enrolledAt?: number | null;
+  // that ends then unless the branch says yes
+  freeUntil?: number | null;
+  // Mikey's own page: his yes isn't enough for them
+  branchOnly?: boolean;
   // the name on the hagwon's own list; null until the family gives it
   studentName: string | null;
   firstName: string | null;
@@ -179,6 +183,7 @@ function Card({ b, t, page, setPage }: { b: Branch; t: Translate; page: Page; se
       const r = await work();
       if (r.branches) setPage(r);
       if (r.problem && !(op === 'read' && ['unavailable', 'unverified'].includes(r.problem))) setNotice(r.problem);
+      else if (r.branchOnly?.length) setNotice('branchOnly');
       else if (r.failed?.length || r.changed?.length || r.skipped) setNotice('changed');
       else {
         setConfirm('');
@@ -396,10 +401,15 @@ function Card({ b, t, page, setPage }: { b: Branch; t: Translate; page: Page; se
             {t('잘 모르겠습니다', 'I’m not sure')}
           </Button>
           <p className="small">
-            {t(
-              '천천히 답하셔도 됩니다. 답하실 때까지 학생에게는 아무 변화가 없습니다.',
-              'Take your time. Nothing changes for the student until you answer.'
-            )}
+            {waiting && students.find((o) => o.userId === userId)?.freeUntil
+              ? t(
+                  '확인해 주시지 않으면 ' + freeDay(students.find((o) => o.userId === userId)!.freeUntil!, 'ko') + '에 학생의 무료 이용이 종료됩니다.',
+                  'The student’s free access ends ' + freeDay(students.find((o) => o.userId === userId)!.freeUntil!, 'en') + ' unless you confirm.'
+                )
+              : t(
+                  '천천히 답하셔도 됩니다. 답하실 때까지 학생에게는 아무 변화가 없습니다.',
+                  'Take your time. Nothing changes for the student until you answer.'
+                )}
           </p>
         </>
       );
@@ -435,7 +445,19 @@ function Card({ b, t, page, setPage }: { b: Branch; t: Translate; page: Page; se
               <span>
                 {o.studentName || o.username}
                 <small>{describe(o, t)}</small>
-                {o.enrolledAt && <small>{t('마이키가 우선 승인했습니다.', 'Mikey said yes for now')}</small>}
+                {o.enrolledAt && (
+                  <small>
+                    {o.freeUntil
+                      ? t(
+                          '마이키가 우선 승인했습니다. 확인해 주시지 않으면 ' + freeDay(o.freeUntil, 'ko') + '에 무료 이용이 종료됩니다.',
+                          'Mikey said yes for now. Free access ends ' + freeDay(o.freeUntil, 'en') + ' unless you confirm.'
+                        )
+                      : t('마이키가 우선 승인했습니다.', 'Mikey said yes for now')}
+                  </small>
+                )}
+                {o.branchOnly && (
+                  <small>{t('트윈클 질문의 정답 기록이 없어 지점 확인이 필요합니다.', 'No right answer to the Twinkle question on record, so only the branch can say yes.')}</small>
+                )}
               </span>
             </label>
           ))}

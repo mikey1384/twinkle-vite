@@ -3,12 +3,12 @@ import React, { useEffect, useState } from 'react';
 import { css } from '@emotion/css';
 import Button from '~/components/Button';
 import Loading from '~/components/Loading';
-import { branchName } from '~/containers/ParentDashboard/hagwonCopy';
+import { branchName, TWINKLE_QUESTION } from '~/containers/ParentDashboard/hagwonCopy';
 import { useAppContext } from '~/contexts';
 import ChoiceRow from '../ChoiceRow';
 import focusOnMount from '../focusOnMount';
 import StepHeading from '../StepHeading';
-import { choiceListClass, stepClass } from './stepStyles';
+import { choiceListClass, errorClass, noteClass, stepClass } from './stepStyles';
 
 // Members under 18: do they go to a Twinkle hagwon, and which branch (Mikey,
 // 2026-12-24). Only what they say: it is checked later and changes nothing
@@ -37,11 +37,15 @@ export default function HagwonQuestion({
   onYes: () => void;
   onBranch: (branchKey: string) => void;
   // null: they don't go to one; undefined: not answered
-  onAnswer: (branchKey: string | null | undefined, studentName?: string,detail?:string) => void;
+  onAnswer: (branchKey: string | null | undefined, studentName?: string,detail?:string, passphrase?: string) => void;
 }) {
   const loadHagwonBranches = useAppContext(
     (v) => v.requestHelpers.loadHagwonBranches
   );
+  const verifyPassphrase = useAppContext((v) => v.requestHelpers.verifyPassphrase);
+  const [answer, setAnswer] = useState('');
+  const [checking, setChecking] = useState(false);
+  const [wrong, setWrong] = useState('');
   const [branches, setBranches] = useState<
     { branchKey: string; name: string }[] | null
   >(null);
@@ -83,10 +87,7 @@ export default function HagwonQuestion({
     return (
       <form
         className={stepClass}
-        onSubmit={(event) => {
-          event.preventDefault();
-          if (name.trim().length > 1) onAnswer(branch, name.trim(),detail);
-        }}
+        onSubmit={handleSubmit}
       >
         <StepHeading title="What’s your Korean name?">
           The name on your hagwon’s list, so your branch can find you. Only your branch’s checkers and the Twinkle owner see it. We delete it when you leave.
@@ -102,7 +103,34 @@ export default function HagwonQuestion({
           onChange={(event) => setName(event.target.value)}
         />
         <HagwonDetail branches={branches} picked={branch} knownBirth korean={korean} value={detail} onChange={setDetail}/>
-        <Button type="submit" size="lg" stretch disabled={name.trim().length < 2}>
+        {/* a Twinkle student under 14 has answered it already */}
+        {isStudent ? null : (
+          <>
+            <label className={questionClass} htmlFor="hagwon-question">{TWINKLE_QUESTION}</label>
+            <input
+              id="hagwon-question"
+              className={nameClass}
+              value={answer}
+              maxLength={60}
+              autoComplete="off"
+              autoCapitalize="none"
+              spellCheck={false}
+              aria-describedby="hagwon-question-note"
+              onChange={(event) => {
+                setAnswer(event.target.value);
+                setWrong('');
+              }}
+            />
+            {wrong ? (
+              <p id="hagwon-question-note" role="alert" className={errorClass}>{wrong}</p>
+            ) : (
+              <p id="hagwon-question-note" className={noteClass}>
+                Twinkle students know this. Leave it empty if you don’t: free access then starts once your branch confirms.
+              </p>
+            )}
+          </>
+        )}
+        <Button type="submit" size="lg" stretch loading={checking} disabled={checking || name.trim().length < 2}>
           Continue
         </Button>
         <Button variant="ghost" color="theme" onClick={() => {setDetail('');onBranch('');}}>
@@ -160,6 +188,27 @@ export default function HagwonQuestion({
       </Button>
     </div>
   );
+
+  async function handleSubmit(event: React.FormEvent) {
+    event.preventDefault();
+    const given = isStudent ? '' : answer.trim();
+    if (checking || name.trim().length < 2) return;
+    if (given) {
+      setChecking(true);
+      try {
+        if (!(await verifyPassphrase(given))) {
+          setWrong('That isn’t the answer. Try again, or leave it empty.');
+          return;
+        }
+      } catch {
+        setWrong('We couldn’t check that. Try again in a minute, or leave it empty.');
+        return;
+      } finally {
+        setChecking(false);
+      }
+    }
+    onAnswer(branch, name.trim(), detail, given || undefined);
+  }
 }
 
 const STUDENT = {
@@ -200,6 +249,10 @@ const nameClass = css`
   color: inherit;
   font: inherit;
   font-size: max(16px, calc(17 * var(--px)));
+`;
+const questionClass = css`
+  font-size: max(16px, calc(17 * var(--px)));
+  font-weight: 700;
 `;
 const gridClass = css`
   display: grid;

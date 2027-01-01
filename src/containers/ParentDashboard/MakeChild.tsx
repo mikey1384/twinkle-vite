@@ -2,7 +2,7 @@ import HagwonDetail from '~/containers/ParentDashboard/HagwonDetail';
 import React, { useEffect, useRef, useState } from 'react';
 import { useAppContext } from '~/contexts';
 import type { MadeChild, ParentLink } from './AddChild';
-import { BranchSelect, isStudentName, readBranch, StudentName, type Branch } from './ChildHagwon';
+import { BranchSelect, isStudentName, questionError, readBranch, StudentName, TwinkleQuestion, type Branch } from './ChildHagwon';
 import { HAGWON_COPY } from './hagwonCopy';
 import type { ParentCopy, ParentLang } from './copy';
 import { PARENT_AGREEMENT_VERSION, makeChildText } from './makeChildText';
@@ -151,6 +151,7 @@ export default function MakeChild({
   const [branch, setBranch] = useState('');
   const [detail,setDetail]=useState('');
   const [hagwonName, setHagwonName] = useState('');
+  const [hagwonAnswer, setHagwonAnswer] = useState('');
   const [busy, setBusy] = useState<'' | 'card' | 'email' | 'make'>('');
   // set at once, so a double press can't ask twice
   const asking = useRef(false);
@@ -600,7 +601,7 @@ export default function MakeChild({
             />
             <p className="pd-card-note">{HAGWON_COPY[lang].askNote}</p>
             {readBranch(branch) ? (
-              <><HagwonDetail branches={branches} picked={branch} knownBirth korean={lang==='ko'} value={detail} onChange={setDetail}/><StudentName id="pd-make-hagwon-name" lang={lang} value={hagwonName} onChange={(value) => change(setHagwonName, value)} /></>
+              <><HagwonDetail branches={branches} picked={branch} knownBirth korean={lang==='ko'} value={detail} onChange={setDetail}/><StudentName id="pd-make-hagwon-name" lang={lang} value={hagwonName} onChange={(value) => change(setHagwonName, value)} /><TwinkleQuestion id="pd-make-hagwon-question" lang={lang} value={hagwonAnswer} onChange={(value) => change(setHagwonAnswer, value)} /></>
             ) : null}
           </div>
         ) : null}
@@ -645,7 +646,7 @@ export default function MakeChild({
   }
 
   function messageOf(err: any) {
-    return text.errors[err?.code] || t.makeErrors[err?.code] || t.makeFailed;
+    return (err?.code === 'bad_passphrase' && questionError(err.code, lang)) || text.errors[err?.code] || t.makeErrors[err?.code] || t.makeFailed;
   }
 
   function change<T>(set: (value: T) => void, value: T) {
@@ -739,6 +740,7 @@ export default function MakeChild({
         hagwonBranch: readBranch(branch), hagwonDetail:detail,
         // left empty it never stops the account: their page asks again
         hagwonName: readBranch(branch) && isStudentName(hagwonName) ? hagwonName.trim() : undefined,
+        hagwonPassphrase: readBranch(branch) ? hagwonAnswer.trim() : undefined,
         ...(child.approvalId
           ? { approvalId: child.approvalId }
           : {

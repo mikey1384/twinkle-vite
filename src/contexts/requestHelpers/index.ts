@@ -913,6 +913,7 @@ registerMethods('management', [
   'answerParentFeedback',
   'setLearnerAppClosed',
   'answerParentHagwon',
+  'answerHagwonEnding',
   'submitDobForApproval',
   'updateBanStatus',
   'loadAICardForImageRegeneration',
