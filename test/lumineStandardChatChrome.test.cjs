@@ -1,11 +1,35 @@
 const assert = require('node:assert/strict');
-const { readFileSync } = require('node:fs');
+const { existsSync, readFileSync } = require('node:fs');
 const path = require('node:path');
 const test = require('node:test');
 const React = require('react');
 const { transformSync } = require('esbuild');
 
 const viteRoot = path.resolve(__dirname, '..');
+
+// What a test doesn't name itself: packages and plain .ts helpers are the real
+// ones, and other components and app contexts draw nothing. So a new import in
+// the code under test needs no change here.
+const Blank = () => null;
+const blankModule = Object.create(
+  new Proxy({}, { get: (_t, prop) => (prop === '__esModule' ? true : Blank) })
+);
+
+function loadOther(name, fromPath) {
+  if (!/^(~\/|\.)/.test(name)) return require(name);
+  const base = name.startsWith('~/')
+    ? path.join(viteRoot, 'src', name.slice(2))
+    : path.resolve(path.dirname(fromPath), name);
+  const file = ['.ts', '.tsx', '/index.ts', '/index.tsx']
+    .map((end) => base + end)
+    .find((candidate) => existsSync(candidate));
+  if (!file) throw new Error(`Can't find "${name}" from ${fromPath}`);
+  const relPath = path.relative(viteRoot, file);
+  // Contexts and the socket start the whole app.
+  return file.endsWith('.tsx') || /^src\/(contexts|constants\/sockets)\//.test(relPath)
+    ? blankModule
+    : loadModule(relPath, {});
+}
 
 function loadModule(relPath, deps) {
   const fullPath = path.resolve(viteRoot, relPath);
@@ -18,10 +42,7 @@ function loadModule(relPath, deps) {
   const mod = { exports: {} };
   new Function('require', 'module', 'exports', 'navigator', 'document', code)(
     (name) => {
-      if (!Object.hasOwn(deps, name)) {
-        throw new Error(`Missing mock dep "${name}" while loading ${relPath}`);
-      }
-      return deps[name];
+      return Object.hasOwn(deps, name) ? deps[name] : loadOther(name, fullPath);
     },
     mod,
     mod.exports,
@@ -226,7 +247,6 @@ test('ProjectChannelLumineBody renders Markdown + preview/feedback pills and NEV
       react: React,
       '~/components/Icon': ({ icon }) => React.createElement('i', { 'data-icon': icon }),
       '~/components/Texts/RichText': RichTextStub,
-      './LumineLiveActivityCard': () => null,
       './styles': stylesStub
     }
   ).default;
@@ -272,12 +292,10 @@ test('Studio ProjectMessageRow uses subtle top-right hover Reply icon button (no
     {
       react: React,
       '~/components/Icon': ({ icon }) => React.createElement('i', { 'data-icon': icon }),
-      '~/components/ProfilePic': () => null,
       '~/components/ZeroPic/lumineAvatar': {
         LUMINE_AVATAR_URL: '/img/lumine-avatar.jpg',
         handleLumineAvatarError: () => {}
       },
-      './AskLumineSplitButton': () => null,
       './ProjectChannelLumineBody': LumineBodyStub,
       './lumineReplyHelpers': lumineReplyHelpers,
       './styles': stylesStub
@@ -431,6 +449,7 @@ test('useProjectChannelLumineStream prunes deleted messages and ignores late str
       if (!refs[idx]) refs[idx] = { current: init };
       return refs[idx];
     },
+    useMemo: (fn) => fn(),
     useEffect(fn, deps) {
       const idx = effectCursor++;
       const prev = effects[idx];
