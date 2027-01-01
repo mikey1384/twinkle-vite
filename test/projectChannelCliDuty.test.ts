@@ -264,8 +264,8 @@ test('Frontend enforces single Lumine persona in Members, owner-only RunnerSelec
     'RunnerSelectorPill must sync setAsDefault when isFounder changes'
   );
   assert.ok(
-    runnerPillSrc.includes('if (!isFounder && !canOffer) {\n    return null;\n  }'),
-    'RunnerSelectorPill requires a founder or an explicitly enabled offer entry'
+    runnerPillSrc.includes('if (!isFounder && !isPersonalBranch && !branchNotice && !canOffer) {\n    return null;\n  }'),
+    'RunnerSelectorPill requires a founder, an authorized branch owner or an offer entry'
   );
 
   const chatContextSrc = fs.readFileSync(
@@ -274,7 +274,7 @@ test('Frontend enforces single Lumine persona in Members, owner-only RunnerSelec
   );
   assert.ok(
     chatContextSrc.includes('prev && prev.permissions?.isFounder'),
-    'ChatContext must ignore cli_agents_updated events for non-founders'
+    'ChatContext must ignore Main cli_agents_updated events for non-founders'
   );
 
   const projectChannelIndexSrc = fs.readFileSync(
@@ -560,7 +560,7 @@ test('Members reuses shared RunnerSelectorPill (portal-positioned), opens CliGui
     'RunnerSelectorPill must use pointerdown for reliable iOS Safari outside-tap dismissal'
   );
   const toggleOpenIdx = runnerPillSrc.indexOf('const toggleOpen = useCallback(');
-  const nonFounderReturnIdx = runnerPillSrc.indexOf('if (!isFounder && !canOffer) {\n    return null;\n  }');
+  const nonFounderReturnIdx = runnerPillSrc.indexOf('if (!isFounder && !isPersonalBranch && !branchNotice && !canOffer) {\n    return null;\n  }');
   assert.ok(
     toggleOpenIdx > 0 && nonFounderReturnIdx > 0 && toggleOpenIdx < nonFounderReturnIdx,
     'RunnerSelectorPill must declare toggleOpen hook before conditional early return (Rules of Hooks)'
@@ -602,8 +602,75 @@ test('Claude Code gets its own automatic pickup, draft-only for teammates', () =
     assert.equal(mine.automaticName, 'Claude Code');
     assert.match(mine.prompt, /0\.4\.49/);
     assert.doesNotMatch(mine.prompt, /Codex/);
-    const offered = buildAgentSetup(2460, 51, name, false)!;
+    const offered = buildAgentSetup(2460, 51, name, 'offered')!;
     assert.ok(offered.watch.endsWith('--claude --offered-helper'));
     assert.match(offered.prompt, /never publish/);
+  }
+});
+
+test('only the owner of the selected editable branch sees their own draft helpers', () => {
+  const agent = {
+    id: 31, ownerUserId: 12, buildId: 81, isEnabled: true, isOnline: true,
+    agentName: 'Codex', offerMode: 'branch_personal', taskScope: 'branch_draft'
+  };
+  const state: any = {
+    link: { buildId: 22, channelId: 47 },
+    build: { id: 22, ownerId: 2 },
+    permissions: { isCollaborator: true, canWrite: true, isChannelMember: true },
+    activeBranch: {
+      subchannelId: 4, branchBuildId: 81, ownerUserId: 12, status: 'active',
+      isEditable: true, canAskLumine: true
+    },
+    roomPermissions: {
+      subchannelId: 4, branchBuildId: 81, roomOwnerId: 12, isBranchRoom: true,
+      targetBuildId: 81, canUseCliRunner: true
+    },
+    cliDuty: {
+      defaultCliAgentId: 32,
+      agents: [
+        agent, { ...agent, id: 32, buildId: 22, offerMode: 'offered_to_founder' },
+        { ...agent, id: 33, ownerUserId: 2 }, { ...agent, id: 34, buildId: 82 },
+        { ...agent, id: 35, taskScope: 'main_publish' }
+      ]
+    }
+  };
+  function badge(changes = {}, viewerUserId = 12, activeSubchannelId = 4) {
+    return resolveLumineSidebarBadgeState({
+      viewerUserId, activeSubchannelId, projectChannelState: { ...state, ...changes }
+    });
+  }
+  const owner = badge();
+  assert.equal(owner.buildId, 81);
+  assert.equal(owner.isPersonalBranch, true);
+  assert.equal(owner.isFounder, false);
+  assert.equal(owner.interaction, 'runner_selector');
+  assert.deepEqual(owner.cliDuty, { defaultCliAgentId: null, agents: [agent] });
+  for (const closed of [
+    badge({}, 15), badge({ permissions: { isFounder: true } }, 2),
+    badge({}, 12, 5), badge({}, 12, 0), badge({ roomPermissions: undefined }),
+    badge({ build: { ...state.build, projectKind: 'movie' } }),
+    badge({ roomPermissions: { ...state.roomPermissions, canUseCliRunner: false } }),
+    badge({ roomPermissions: { ...state.roomPermissions, targetBuildId: 22 } }),
+    badge({ activeBranch: { ...state.activeBranch, status: 'archived' } }),
+    badge({ activeBranch: { ...state.activeBranch, isEditable: false } })
+  ]) {
+    assert.equal(closed.isPersonalBranch, false);
+    assert.equal(closed.cliDuty, null);
+  }
+});
+
+test('branch setup pins one draft assignment for both automatic and manual clients', () => {
+  for (const [preset, flag] of [
+    ['Codex', ' --codex'], ['Claude Code', ' --claude'], ['unsafe --all', '']
+  ]) {
+    const setup = buildAgentSetup(81, 31, preset, 'branch')!;
+    assert.equal(setup.draftOnly, true);
+    assert.equal(setup.watch,
+      'npx --yes @stage5/lumine@latest channel watch --branch 81 --agent-id 31' + flag);
+    assert.ok(setup.prompt.includes(setup.watch));
+    assert.equal(setup.prompt.split('channel agents --branch 81 --json').length, 3);
+    assert.match(setup.prompt, /offerMode=branch_personal and taskScope=branch_draft/);
+    assert.match(setup.prompt, /Never publish/);
+    assert.doesNotMatch(setup.prompt, /--offered-helper|--notify-codex|--all|project owner/);
   }
 });

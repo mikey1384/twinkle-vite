@@ -506,6 +506,7 @@ export default function ProjectChannel({
     }
 
     function handleCliAgentsUpdated(payload: {
+      buildId?: number;
       channelId?: number;
       cliDuty?: ProjectChannelCliDutySummary;
       lumineDutyMode?: LumineDutyMode;
@@ -514,7 +515,7 @@ export default function ProjectChannel({
       if (Number(payload?.channelId) !== Number(activeChannelId)) return;
       if (!payload?.cliDuty) return;
       setState((prev) =>
-        prev && prev.permissions?.isFounder
+        prev && prev.permissions?.isFounder && prev.build.id === payload.buildId
           ? {
               ...prev,
               cliDuty: payload.cliDuty,

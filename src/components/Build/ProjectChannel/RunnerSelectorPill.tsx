@@ -115,6 +115,11 @@ const statusDotClass = css`
 const popoverClass = css`
   position: fixed;
   z-index: ${Z_INDEX.popover};
+  @media (pointer: coarse), (max-width: 767px) {
+    &[data-personal-branch] button {
+      min-height: 44px;
+    }
+  }
   max-height: min(74vh, 54rem);
   overflow-y: auto;
   box-sizing: border-box;
@@ -232,6 +237,7 @@ const defaultPillClass = css`
 `;
 
 const agentCardClass = css`
+  overflow-wrap: anywhere;
   display: flex;
   flex-direction: column;
   gap: 0.65rem;
@@ -335,9 +341,9 @@ const fieldClass = css`
 const advancedSummaryClass = css`
   cursor: pointer;
   @media (pointer: coarse), (max-width: 767px) {
-    display: flex;
-    align-items: center;
-    min-height: 44px;
+    display: list-item;
+    list-style-position: inside;
+    line-height: 44px;
   }
 `;
 
@@ -382,6 +388,9 @@ export default function RunnerSelectorPill({
   ownerUserId = 0,
   ownerUsername = 'owner',
   activeSubchannelId = 0,
+  isPersonalBranch = false,
+  branchAgentsFailed,
+  refreshBranchAgents,
   activeRoomLabel = 'Main',
   cliDuty,
   batteryOffers,
@@ -406,6 +415,9 @@ export default function RunnerSelectorPill({
   ownerUserId?: number;
   ownerUsername?: string;
   activeSubchannelId?: number;
+  isPersonalBranch?: boolean;
+  branchAgentsFailed?: boolean;
+  refreshBranchAgents?: () => void;
   activeRoomLabel?: string;
   cliDuty?: ProjectChannelCliDutySummary | null;
   batteryOffers?: TeamBatteryOffersViewerPayload | null;
@@ -557,6 +569,7 @@ export default function RunnerSelectorPill({
 
   // Non-founders receive no project CLI roster in the channel bootstrap.
   // Fetch only their own assignments on demand and discard stale responses.
+  const branchNotice = activeSubchannelId > 0 && !isPersonalBranch;
   const canOffer = Boolean(
     canAssignAgent && loadMyAgents && onAssignAgent && viewerUserId > 0
   );
@@ -605,8 +618,8 @@ export default function RunnerSelectorPill({
   ]);
 
   const agents = useMemo(
-    () => (isFounder ? cliDuty?.agents || [] : mine),
-    [isFounder, cliDuty?.agents, mine]
+    () => (isFounder || isPersonalBranch ? cliDuty?.agents || [] : mine),
+    [isFounder, isPersonalBranch, cliDuty?.agents, mine]
   );
   const enabledAgents = useMemo(
     () => agents.filter((a) => a.isEnabled),
@@ -676,7 +689,7 @@ export default function RunnerSelectorPill({
     ? `${activeDefaultAgent.agentName} (${activeDefaultAgent.ownerUsername})`
     : 'Built-in Lumine';
 
-  if (!isFounder && !canOffer) {
+  if (!isFounder && !isPersonalBranch && !branchNotice && !canOffer) {
     return null;
   }
 
@@ -705,24 +718,31 @@ export default function RunnerSelectorPill({
       }
       role="dialog"
       aria-label="Choose who helps you build"
+      data-personal-branch={isPersonalBranch || undefined}
       data-testid="pc-runner-selector-popover"
     >
       <div className={popoverHeaderClass}>
         <div>
           <div className={popoverTitleClass}>
-            {isFounder ? 'Who helps you build?' : 'Offer help to your team'}
+            {isPersonalBranch
+              ? 'AI for your branch'
+              : branchNotice
+                ? 'Team offers'
+                : isFounder ? 'Who helps you build?' : 'Offer help to your team'}
           </div>
           <div className={popoverSubClass}>
-            {Number(activeSubchannelId || 0) > 0
-              ? `You’re viewing ${activeRoomLabel}. Offers apply to the project owner on Main only.`
-              : isFounder
-                ? 'Choose a default helper for Main. Pick a teammate battery offer separately per built-in Ask.'
-                : `Help @${ownerUsername} build ${buildTitle} on Main. Offered CLI helpers are draft-only and never publish.`}
+            {isPersonalBranch
+              ? 'Use your own CLI subscription to edit this draft. Turn on Ask Lumine, then choose your AI for each message. Main stays unchanged.'
+              : branchNotice
+                ? `You’re viewing ${activeRoomLabel}. Offers apply to the project owner on Main only.`
+                : isFounder
+                  ? 'Choose a default helper for Main. Pick a teammate battery offer separately per built-in Ask.'
+                  : `Help @${ownerUsername} build ${buildTitle} on Main. Offered CLI helpers are draft-only and never publish.`}
           </div>
         </div>
       </div>
 
-      {Number(activeSubchannelId || 0) > 0 ? (
+      {branchNotice ? (
         <div
           className={popoverSubClass}
           data-testid="pc-branch-offers-excluded-note"
@@ -732,7 +752,17 @@ export default function RunnerSelectorPill({
         </div>
       ) : (
         <>
-          {!isFounder ? (
+          {isPersonalBranch && (branchAgentsFailed || !cliDuty) ? (
+            branchAgentsFailed ? (
+              <div role="alert" className={popoverSubClass}>
+                Couldn’t refresh your CLI agents.{' '}
+                <button type="button" className={smallBtnClass} onClick={refreshBranchAgents}>
+                  Try again
+                </button>
+              </div>
+            ) : <div role="status" className={popoverSubClass}>Loading your CLI agents…</div>
+          ) : null}
+          {!isFounder && !isPersonalBranch ? (
             <BatteryOfferSection
               isFounder={false}
               viewerUserId={viewerUserId}
@@ -747,7 +777,7 @@ export default function RunnerSelectorPill({
             />
           ) : null}
 
-          {!isFounder && onOpenCliGuide ? (
+          {!isFounder && !isPersonalBranch && onOpenCliGuide ? (
             <button
               type="button"
               className={smallBtnClass}
@@ -759,7 +789,7 @@ export default function RunnerSelectorPill({
               How Lumine CLI works
             </button>
           ) : null}
-          {!isFounder && loadError ? (
+          {!isFounder && !isPersonalBranch && loadError ? (
             <div role="alert">Could not load your agents. Reopen to try again.</div>
           ) : null}
 
@@ -870,7 +900,10 @@ export default function RunnerSelectorPill({
                   const isMine = Number(agent.ownerUserId) === Number(viewerUserId);
                   const canPauseOrRemove = isMine || isFounder;
                   const setup = isMine
-                    ? buildAgentSetup(buildId, agent.id, agent.agentName, isFounder)
+                    ? buildAgentSetup(
+                        buildId, agent.id, agent.agentName,
+                        isPersonalBranch ? 'branch' : isFounder ? 'owner' : 'offered'
+                      )
                     : null;
               return (
                 <div
@@ -914,7 +947,7 @@ export default function RunnerSelectorPill({
                       </div>
                     </div>
                     {canPauseOrRemove ? (
-                      <div style={{ display: 'flex', gap: '0.4rem' }}>
+                      <div style={{ display: 'flex', gap: '0.8rem' }}>
                         {(isMine || agent.isEnabled) && onUpdateAgent ? (
                           <button
                             type="button"
@@ -956,7 +989,9 @@ export default function RunnerSelectorPill({
                         {agent.isEnabled && !agent.isOnline && (
                           <div>
                             {setup.automaticName
-                              ? setup.draftOnly
+                              ? isPersonalBranch
+                                ? `Paste into ${setup.automaticName} on your computer and keep it running. It uses your subscription and can only edit this branch draft.`
+                                : setup.draftOnly
                                 ? `Paste into ${setup.automaticName} on your computer and keep it running. Draft-only offered-helper mode: it edits Main drafts when the project owner asks and never publishes.`
                                 : `Paste into ${setup.automaticName} on your computer and keep it running. It can pick up your queued requests, reply and edit drafts using your plan. It publishes only when you ask directly.`
                               : 'Paste the prompt into your coding AI on your computer to set up automatic pickup if supported.'}
@@ -967,7 +1002,7 @@ export default function RunnerSelectorPill({
                         <button
                           type="button"
                           className={primarySubmitBtnClass}
-                          style={{ width: '100%', minHeight: '4.2rem' }}
+                          style={{ width: '100%', minHeight: '4.4rem' }}
                           onClick={() =>
                             void handleCopy(setup.prompt, `prompt-${agent.id}`)
                           }
@@ -1032,7 +1067,7 @@ export default function RunnerSelectorPill({
         </div>
       ) : null}
 
-      {canAssignAgent && onAssignAgent ? (
+      {canAssignAgent && onAssignAgent && (!isPersonalBranch || cliDuty) ? (
         showAssignForm ? (
           <form
             className={formBoxClass}
@@ -1088,7 +1123,7 @@ export default function RunnerSelectorPill({
                 />
               </label>
             )}
-            {!isFounder && (choice === CODEX_PRESET || choice === CLAUDE_PRESET) && (
+            {!isFounder && !isPersonalBranch && (choice === CODEX_PRESET || choice === CLAUDE_PRESET) && (
               <div className={popoverSubClass}>
                 Offered {choice} runs in draft-only mode (--offered-helper). It can
                 edit Main drafts when the owner asks and never publishes.
@@ -1194,7 +1229,7 @@ export default function RunnerSelectorPill({
               if (node) node.dataset.testid = 'pc-assign-my-cli-agent-btn';
             }}
           >
-            {isFounder ? 'Connect my AI' : 'Offer my CLI agent'}
+            {isFounder || isPersonalBranch ? 'Connect my AI' : 'Offer my CLI agent'}
           </Button>
         )
       ) : null}

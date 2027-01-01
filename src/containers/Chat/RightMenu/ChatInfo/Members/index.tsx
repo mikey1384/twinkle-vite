@@ -149,11 +149,11 @@ const studioAiBtnClass = css`
     background-color 0.12s ease,
     border-color 0.12s ease,
     box-shadow 0.12s ease;
-  @media (pointer: coarse) {
+  @media (pointer: coarse), (max-width: ${mobileMaxWidth}) {
     &::after {
       content: '';
       position: absolute;
-      inset: -12px -4px;
+      inset: -14px -3px;
     }
   }
   @media (hover: hover) and (pointer: fine) {
@@ -194,11 +194,11 @@ const lumineCliBtnClass = css`
     padding: 0.14rem 0.52rem;
     gap: 0.28rem;
   }
-  @media (pointer: coarse) {
+  @media (pointer: coarse), (max-width: ${mobileMaxWidth}) {
     &::after {
       content: '';
       position: absolute;
-      inset: -12px -4px;
+      inset: -14px -3px;
     }
   }
   transition:
@@ -289,20 +289,24 @@ export function usePinnedLumineRowProps(
     Number(projectChannelChat.state.link.channelId) === Number(channelId)
       ? projectChannelChat.state
       : null;
+  const activeSubchannelId = Number(projectChannelChat?.activeSubchannelId || 0);
   const badgeState = useMemo(
     () =>
       resolveLumineSidebarBadgeState({
         projectChannel,
         projectChannelState,
+        activeSubchannelId,
         viewerUserId
       }),
-    [projectChannel, projectChannelState, viewerUserId]
+    [activeSubchannelId, projectChannel, projectChannelState, viewerUserId]
   );
 
   return {
     badgeState,
     viewerUserId,
-    activeSubchannelId: Number(projectChannelChat?.activeSubchannelId || 0),
+    activeSubchannelId,
+    branchAgentsFailed: projectChannelChat?.branchAgentsFailed,
+    refreshBranchAgents: projectChannelChat?.refreshBranchAgents,
     activeRoomLabel:
       projectChannelState?.roomPermissions?.roomLabel ||
       projectChannelState?.activeBranch?.label ||
@@ -315,7 +319,7 @@ export function usePinnedLumineRowProps(
     ),
     batteryOffers: projectChannelState?.batteryOffers || null,
     cliDutyBusy: Boolean(projectChannelChat?.cliDutyBusy),
-    canAssignAgent: Boolean(projectChannelState?.permissions?.canWrite),
+    canAssignAgent: Boolean(badgeState.isPersonalBranch || projectChannelState?.permissions?.canWrite),
     onSetDefaultRunner: projectChannelChat?.onSetDefaultRunner,
     onAssignCliAgent: projectChannelChat?.onAssignCliAgent,
     onUpdateCliAgent: projectChannelChat?.onUpdateCliAgent,
@@ -332,6 +336,8 @@ export function LuminePinnedMemberRow({
   viewerUserId = 0,
   activeSubchannelId = 0,
   activeRoomLabel = 'Main',
+  branchAgentsFailed,
+  refreshBranchAgents,
   ownerUserId = 0,
   ownerUsername = 'owner',
   batteryOffers = null,
@@ -350,6 +356,8 @@ export function LuminePinnedMemberRow({
   viewerUserId?: number;
   activeSubchannelId?: number;
   activeRoomLabel?: string;
+  branchAgentsFailed?: boolean;
+  refreshBranchAgents?: () => void;
   ownerUserId?: number;
   ownerUsername?: string;
   batteryOffers?: import('~/components/Build/ProjectChannel/types').TeamBatteryOffersViewerPayload | null;
@@ -418,6 +426,9 @@ export function LuminePinnedMemberRow({
             ownerUsername={ownerUsername}
             activeSubchannelId={activeSubchannelId}
             activeRoomLabel={activeRoomLabel}
+            isPersonalBranch={badgeState.isPersonalBranch}
+            branchAgentsFailed={branchAgentsFailed}
+            refreshBranchAgents={refreshBranchAgents}
             cliDuty={badgeState.cliDuty}
             batteryOffers={batteryOffers}
             isFounder={badgeState.isFounder}

@@ -1,3 +1,4 @@
+import { personalBranchBuildId, personalBranchDuty } from './branchCli';
 import { agentConnectionLabel } from './agentSetup';
 import type {
   ProjectChannelCliAgent,
@@ -94,6 +95,7 @@ export function computeLumineCliActiveFromCliDuty(
 }
 
 export interface LumineSidebarBadgeState {
+  isPersonalBranch?: boolean;
   isFounder: boolean;
   isOnline: boolean;
   lumineCliActive: boolean;
@@ -111,13 +113,59 @@ export interface LumineSidebarBadgeState {
 export function resolveLumineSidebarBadgeState({
   projectChannel,
   projectChannelState,
+  activeSubchannelId,
   viewerUserId
 }: {
   projectChannel?: ProjectChannelSidebarSummary | null;
   projectChannelState?: ProjectChannelState | null;
+  activeSubchannelId?: number;
   viewerUserId?: number | null;
 }): LumineSidebarBadgeState {
   const normalizedViewerId = Number(viewerUserId || 0);
+  // A sidebar summary is not a membership grant. The full matching
+  // channel state is required before the teammate can offer their helper
+  // or daily AI Energy cap to the project owner on Main.
+  const canOffer = Boolean(
+    normalizedViewerId > 0 &&
+      projectChannelState?.link &&
+      Number(projectChannelState.build.id) ===
+        Number(projectChannelState.link.buildId) &&
+      !(
+        'projectKind' in projectChannelState.build &&
+        (projectChannelState.build as { projectKind?: string }).projectKind ===
+          'movie'
+      ) &&
+      projectChannelState.permissions.isCollaborator &&
+      projectChannelState.permissions.isChannelMember &&
+      projectChannelState.permissions.canWrite
+  );
+
+  const subchannelId = activeSubchannelId ?? projectChannelState?.roomPermissions?.subchannelId ?? 0;
+  if (subchannelId || projectChannelState?.roomPermissions?.isBranchRoom) {
+    const branchId = personalBranchBuildId(projectChannelState, normalizedViewerId, subchannelId);
+    const duty = projectChannelState?.cliDuty;
+    const canExplainOffers = Boolean(
+      projectChannelState?.roomPermissions?.isBranchRoom &&
+      projectChannelState.roomPermissions.subchannelId === subchannelId &&
+      (canOffer || projectChannelState.permissions.isFounder)
+    );
+    const showChevron = Boolean(branchId || canExplainOffers);
+    return {
+      isPersonalBranch: Boolean(branchId),
+      isFounder: false,
+      buildId: branchId || projectChannelState?.build.id || 0,
+      buildTitle: projectChannelState?.roomPermissions?.roomLabel || 'this branch',
+      cliDuty: branchId && duty ? personalBranchDuty(duty, branchId, normalizedViewerId) : null,
+      activeAgentName: null,
+      isOnline: true,
+      lumineCliActive: false,
+      label: 'Studio AI',
+      showCodeIcon: false,
+      showChevron,
+      interaction: showChevron ? 'runner_selector' : 'static',
+      tooltip: branchId ? 'Connect your own CLI to this branch' : undefined
+    };
+  }
   const isFounder = projectChannelState?.permissions
     ? Boolean(projectChannelState.permissions.isFounder)
     : Boolean(
@@ -176,24 +224,6 @@ export function resolveLumineSidebarBadgeState({
       buildTitle
     };
   }
-
-  // A sidebar summary is not a membership grant. The full matching
-  // channel state is required before the teammate can offer their helper
-  // or daily AI Energy cap to the project owner on Main.
-  const canOffer = Boolean(
-    normalizedViewerId > 0 &&
-      projectChannelState?.link &&
-      Number(projectChannelState.build.id) ===
-        Number(projectChannelState.link.buildId) &&
-      !(
-        'projectKind' in projectChannelState.build &&
-        (projectChannelState.build as { projectKind?: string }).projectKind ===
-          'movie'
-      ) &&
-      projectChannelState.permissions.isCollaborator &&
-      projectChannelState.permissions.isChannelMember &&
-      projectChannelState.permissions.canWrite
-  );
 
   return {
     isFounder: false,

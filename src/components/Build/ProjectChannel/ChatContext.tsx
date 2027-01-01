@@ -4,7 +4,8 @@ import {
   teamChatLumineAccess,
   teamChatLumineChannel
 } from './teamChatLumineAccess';
-import { useAgentPresence } from './useAgentPresence';
+import { useAgentPresence, useBranchAgents } from './useAgentPresence';
+import { personalBranchBuildId } from './branchCli';
 import {
   buildAskLumineRequest,
   normalizeChannelMessage,
@@ -104,6 +105,8 @@ export interface ProjectChannelChatContextValue {
   }) => Promise<{ found: boolean; receipt?: TeamChatAskIntentReceipt } | null>;
   dutySaving: boolean;
   cliDutyBusy: boolean;
+  branchAgentsFailed?: boolean;
+  refreshBranchAgents?: () => void;
   onDutyModeChange: (mode: LumineDutyMode) => void;
   onSetDefaultRunner: (defaultCliAgentId: number | null) => Promise<void>;
   onAssignCliAgent: (input: {
@@ -309,7 +312,14 @@ export function ProjectChannelChatProvider({
   );
 
   const [state, setState] = useState<ProjectChannelState | null>(initialState);
-  useAgentPresence(state, setState);
+  const branchId = personalBranchBuildId(state, viewerUserId, normalizedSubchannelId);
+  const isMain = !normalizedSubchannelId && !state?.roomPermissions?.isBranchRoom;
+  useAgentPresence(isMain ? state : null, setState);
+  const {
+    duty: branchDuty, failed: branchAgentsFailed,
+    apply: applyBranchDuty, refresh: refreshBranchAgents
+  } = useBranchAgents(branchId, viewerUserId);
+  const roomDuty = isMain ? state?.cliDuty : branchDuty;
   const [messagesById, setMessagesById] = useState<
     Map<number, ProjectChannelMessage>
   >(() => new Map(queueMessages(initialState).map((m) => [m.id, m])));
@@ -360,6 +370,7 @@ export function ProjectChannelChatProvider({
     setActionBusyId('');
   }, [activeChannelId]);
   const activeBuildId = state?.build?.id || 0;
+  const cliBuildId = isMain ? activeBuildId : branchId;
 
   const syncSidebarCliDuty = useCallback(
     (nextState: ProjectChannelState | null) => {
@@ -391,10 +402,10 @@ export function ProjectChannelChatProvider({
   );
 
   useEffect(() => {
-    if (state?.link) {
+    if (isMain && state?.link) {
       syncSidebarCliDuty(state);
     }
-  }, [state, syncSidebarCliDuty]);
+  }, [isMain, state, syncSidebarCliDuty]);
 
   useEffect(() => {
     if (!activeChannelId || !socket) return;
@@ -442,13 +453,15 @@ export function ProjectChannelChatProvider({
     }
 
     function handleCliAgentsUpdated(payload: {
+      buildId?: number;
       channelId?: number;
       cliDuty?: ProjectChannelCliDutySummary;
       lumineDutyMode?: LumineDutyMode;
       lumineCliActive?: boolean;
     }) {
       if (Number(payload?.channelId) !== Number(activeChannelId)) return;
-      if (!payload?.cliDuty) return;
+      if (!cliBuildId || Number(payload.buildId) !== cliBuildId || !payload.cliDuty) return;
+      if (!isMain) return applyBranchDuty(payload.cliDuty);
       const nextLumineCliActive =
         typeof payload.lumineCliActive === 'boolean'
           ? payload.lumineCliActive
@@ -558,6 +571,9 @@ export function ProjectChannelChatProvider({
       socket.off('chat_message_deleted', handleChatMessageDeleted);
     };
   }, [
+    applyBranchDuty,
+    cliBuildId,
+    isMain,
     activeBuildId,
     activeChannelId,
     loadBuildChannelBatteryOffers,
@@ -674,8 +690,8 @@ export function ProjectChannelChatProvider({
   });
 
   const askQueue = useMemo(
-    () => resolveAskQueue(orderedMessages, liveRunsByMessageId, state?.cliDuty),
-    [liveRunsByMessageId, orderedMessages, state?.cliDuty]
+    () => resolveAskQueue(orderedMessages, liveRunsByMessageId, roomDuty),
+    [liveRunsByMessageId, orderedMessages, roomDuty]
   );
   const hasActiveLumineRun = askQueue.count > 0;
 
@@ -718,6 +734,7 @@ export function ProjectChannelChatProvider({
 
   const applyCliDutyResponse = useCallback((res: any) => {
     if (!res || !Array.isArray(res.agents)) return;
+    if (!isMain) return applyBranchDuty(res);
     const nextCliDuty: ProjectChannelCliDutySummary = {
       defaultCliAgentId: res.defaultCliAgentId ?? null,
       agents: res.agents
@@ -727,7 +744,7 @@ export function ProjectChannelChatProvider({
         ? res.lumineCliActive
         : computeLumineCliActiveFromCliDuty(nextCliDuty);
     setState((prev) =>
-      prev
+      prev && prev.build.id === cliBuildId && !prev.roomPermissions?.isBranchRoom
         ? {
             ...prev,
             cliDuty: nextCliDuty,
@@ -744,16 +761,16 @@ export function ProjectChannelChatProvider({
           }
         : prev
     );
-  }, []);
+  }, [applyBranchDuty, cliBuildId, isMain]);
 
   const handleSetDefaultRunner = useCallback(
     async (defaultCliAgentId: number | null) => {
-      if (!activeBuildId || cliDutyBusy) return;
+      if (!isMain || !cliBuildId || cliDutyBusy) return;
       setCliDutyBusy(true);
       setActionError('');
       try {
         const res = await setBuildChannelDefaultRunner({
-          buildId: activeBuildId,
+          buildId: cliBuildId,
           defaultCliAgentId
         });
         applyCliDutyResponse(res);
@@ -768,7 +785,7 @@ export function ProjectChannelChatProvider({
       }
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps -- stable context helpers
-    [activeBuildId, applyCliDutyResponse, cliDutyBusy]
+    [cliBuildId, applyCliDutyResponse, cliDutyBusy, isMain]
   );
 
   const handleAssignCliAgent = useCallback(
@@ -778,13 +795,14 @@ export function ProjectChannelChatProvider({
       dailyTaskLimit?: number | null;
       setAsDefault?: boolean;
     }) => {
-      if (!activeBuildId) return null;
+      if (!cliBuildId) return null;
       setCliDutyBusy(true);
       setActionError('');
       try {
         const res = await assignBuildChannelCliAgent({
-          buildId: activeBuildId,
-          ...input
+          ...input,
+          buildId: cliBuildId,
+          setAsDefault: isMain && input.setAsDefault
         });
         applyCliDutyResponse(res);
         return res?.agent || null;
@@ -793,7 +811,7 @@ export function ProjectChannelChatProvider({
       }
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps -- stable context helpers
-    [activeBuildId, applyCliDutyResponse]
+    [cliBuildId, applyCliDutyResponse, isMain]
   );
 
   const handleUpdateCliAgent = useCallback(
@@ -802,13 +820,13 @@ export function ProjectChannelChatProvider({
       isEnabled?: boolean;
       dailyTaskLimit?: number | null;
     }) => {
-      if (!activeBuildId || cliDutyBusy) return;
+      if (!cliBuildId || cliDutyBusy) return;
       setCliDutyBusy(true);
       setActionError('');
       try {
         const res = await updateBuildChannelCliAgent({
-          buildId: activeBuildId,
-          ...input
+          ...input,
+          buildId: cliBuildId
         });
         applyCliDutyResponse(res);
       } catch (err: any) {
@@ -822,17 +840,17 @@ export function ProjectChannelChatProvider({
       }
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps -- stable context helpers
-    [activeBuildId, applyCliDutyResponse, cliDutyBusy]
+    [cliBuildId, applyCliDutyResponse, cliDutyBusy]
   );
 
   const handleRemoveCliAgent = useCallback(
     async (agentId: number) => {
-      if (!activeBuildId || cliDutyBusy) return;
+      if (!cliBuildId || cliDutyBusy) return;
       setCliDutyBusy(true);
       setActionError('');
       try {
         const res = await removeBuildChannelCliAgent({
-          buildId: activeBuildId,
+          buildId: cliBuildId,
           agentId
         });
         applyCliDutyResponse(res);
@@ -847,7 +865,7 @@ export function ProjectChannelChatProvider({
       }
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps -- stable context helpers
-    [activeBuildId, applyCliDutyResponse, cliDutyBusy]
+    [cliBuildId, applyCliDutyResponse, cliDutyBusy]
   );
 
   const handleLoadBatteryOffers = useCallback(async () => {
@@ -1038,7 +1056,9 @@ export function ProjectChannelChatProvider({
         ? Number(state.activeBranch.branchBuildId)
         : buildId;
     return {
-      state,
+      state: isMain ? state : { ...state, cliDuty: roomDuty, lumineCliActive: false },
+      branchAgentsFailed,
+      refreshBranchAgents: branchId ? refreshBranchAgents : undefined,
       activeSubchannelId: normalizedSubchannelId,
       viewerUserId,
       messagesById,
@@ -1339,6 +1359,11 @@ export function ProjectChannelChatProvider({
   }, [
     actionBusyId,
     actionError,
+    branchAgentsFailed,
+    branchId,
+    refreshBranchAgents,
+    roomDuty,
+    isMain,
     cliDutyBusy,
     dutySaving,
     handleAssignCliAgent,
