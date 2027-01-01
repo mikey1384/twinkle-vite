@@ -587,6 +587,7 @@ export default function ProjectChannel({
   const allMessages = React.useMemo(() => queueMessages(state), [state]);
   const liveRunsByMessageId = useProjectChannelLumineStream({
     channelId: state?.link?.channelId || 0,
+    subchannelId: state?.activeSubchannelId || 0,
     messages: allMessages
   });
   const askQueue = resolveAskQueue(allMessages, liveRunsByMessageId, state?.cliDuty);

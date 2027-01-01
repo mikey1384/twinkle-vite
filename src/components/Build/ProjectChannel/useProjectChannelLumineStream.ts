@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { socket as defaultSocket } from '~/constants/sockets/api';
 import {
   applyProjectChannelLumineStreamEvent,
@@ -20,16 +20,23 @@ export {
 
 export function useProjectChannelLumineStream({
   channelId,
-  messages,
+  subchannelId = 0,
+  messages: channelMessages,
   socketClient = defaultSocket
 }: {
   channelId: number;
+  subchannelId?: number;
   messages: ProjectChannelMessage[];
   socketClient?: {
     on: (event: string, listener: (...args: any[]) => void) => any;
     off: (event: string, listener: (...args: any[]) => void) => any;
   } | null;
 }): Map<number, ProjectChannelLiveRunState> {
+  const room = [channelId, subchannelId].join('/');
+  const liveRoom = useRef(room);
+  const messages = useMemo(() => channelMessages.filter((message) =>
+    message.channelId === channelId && Number(message.subchannelId ?? 0) === subchannelId
+  ), [channelId, subchannelId, channelMessages]);
   const [liveRunsByMessageId, setLiveRunsByMessageId] = useState<
     Map<number, ProjectChannelLiveRunState>
   >(() => reconcileLiveRunsWithMessages(new Map(), messages));
@@ -42,12 +49,13 @@ export function useProjectChannelLumineStream({
 
   // Clear stale state when switching channels
   useEffect(() => {
+    liveRoom.current = room;
     deletedMessageIdsRef.current = new Set();
     setLiveRunsByMessageId(() =>
       reconcileLiveRunsWithMessages(new Map(), messages)
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [channelId]);
+  }, [room]);
 
   // Seed from hydrated message.liveRun and prune entries once messages leave 'building'
   useEffect(() => {
@@ -80,7 +88,8 @@ export function useProjectChannelLumineStream({
           prev,
           payload,
           channelId,
-          terminalIds
+          terminalIds,
+          subchannelId
         )
       );
     }
@@ -109,7 +118,7 @@ export function useProjectChannelLumineStream({
       socketClient.off(PROJECT_CHANNEL_LUMINE_STREAM_EVENT, handleStreamEvent);
       socketClient.off('chat_message_deleted', handleChatMessageDeleted);
     };
-  }, [channelId, socketClient]);
+  }, [channelId, subchannelId, socketClient]);
 
-  return liveRunsByMessageId;
+  return liveRoom.current === room ? liveRunsByMessageId : new Map<number, ProjectChannelLiveRunState>();
 }

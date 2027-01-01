@@ -1,5 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import Icon from '~/components/Icon';
+import type { ProjectChannelChatContextValue } from './ChatContext';
+import { lazyWithRetry } from '~/helpers/lazyImportHelpers';
 import { getProjectChannelDisplayedMemberCount } from '~/helpers/projectChannelMemberCount';
 import RunnerSelectorPill from './RunnerSelectorPill';
 import BranchMainStatus from './BranchMainStatus';
@@ -38,6 +40,8 @@ import {
   versionPillClass
 } from './styles';
 
+const BranchSuggestionDialog = lazyWithRetry(() => import('./BranchSuggestionDialog'));
+
 export interface ConsolidatedChatMenuItem {
   key: string;
   label: React.ReactNode;
@@ -48,6 +52,7 @@ export interface ConsolidatedChatMenuItem {
 }
 
 export interface ConsolidatedChatHeaderExtras {
+  branchReview?: ProjectChannelChatContextValue['branchReview'];
   activeSubchannelId?: number;
   hasActiveLumineRun?: boolean;
   nativeMenuItems: ConsolidatedChatMenuItem[];
@@ -141,6 +146,9 @@ export default function ProjectStrip({
     surface === 'chat' ? chatHeaderExtras?.activeSubchannelId || 0 : 0,
     Boolean(chatHeaderExtras?.hasActiveLumineRun)
   );
+  const review = mainUpdate && activeBranch?.canSuggestToMain &&
+    chatHeaderExtras?.branchReview?.branchBuildId === activeBranch.branchBuildId
+    ? chatHeaderExtras.branchReview : undefined;
   const isBranchRoom = Boolean(activeBranch);
   const versionLabel = activeBranch
     ? activeBranch.status === 'archived'
@@ -304,12 +312,12 @@ export default function ProjectStrip({
           ) : null}
           {surface === 'chat' ? (
             <>
-              {isBranchRoom && activeBranch?.canSuggestToMain ? (
+              {review ? (
                 <button
                   type="button"
                   className={playBtnClass}
-                  onClick={onOpenStudio}
-                  title="Review draft and suggest saved revision to Main"
+                  onClick={() => review.open()}
+                  title="Review your saved changes in Team Chat"
                 >
                   <Icon icon="code-branch" />
                   Suggest to Main
@@ -542,6 +550,20 @@ export default function ProjectStrip({
           </div>
         </div>
       </div>
+      {review?.requested && state.link && mainUpdate && (
+        <React.Suspense fallback={<div role="status">Opening suggestion…</div>}>
+          <BranchSuggestionDialog
+            key={review.branchBuildId}
+            build={state.build}
+            link={state.link}
+            requestedRevision={review.requested.revisionHash}
+            branchBuildId={review.branchBuildId}
+            main={mainUpdate}
+            onOpen={onOpenStudio}
+            onClose={review.close}
+          />
+        </React.Suspense>
+      )}
       {mainUpdate && (
         <BranchMainStatus
           status={mainUpdate.status}

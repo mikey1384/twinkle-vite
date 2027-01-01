@@ -30,7 +30,11 @@ const SuggestionPlayModal = lazyWithRetry(
   () => import('../SuggestionPlayModal')
 );
 
-interface Team { channelName: string; channelId: number; bindingId: number }
+interface Team {
+  channelName: string;
+  channelId: number;
+  bindingId: number;
+}
 
 export default function BranchSubmitToOwnerPanel(
   props: React.ComponentProps<typeof SubmissionForm>
@@ -53,6 +57,7 @@ function SubmissionForm({
   ownerProfilePicUrl,
   ownerUsername,
   submittedAt = 0,
+  chatTarget,
   prepare,
   className
 }: {
@@ -64,6 +69,7 @@ function SubmissionForm({
   ownerProfilePicUrl?: string | null;
   ownerUsername?: string | null;
   submittedAt?: number;
+  chatTarget?: { channelId: number; bindingId: number; onRefresh: () => void };
   // What the editor can do to get the branch ready: update from Main, and have
   // Lumine combine what overlaps.
   prepare?: Parameters<typeof useSuggestionSteps>[0]['prepare'];
@@ -79,6 +85,8 @@ function SubmissionForm({
   const loadTarget = useAppContext(
     (v) => v.requestHelpers.loadContributionSubmissionTarget
   );
+  const targetLoader = useRef(loadTarget);
+  targetLoader.current = loadTarget;
   // undefined while looking, null when this project has no Team Chat to use.
   const [team, setTeam] = useState<Team | null | undefined>();
   const [lookupFailed, setLookupFailed] = useState(false);
@@ -88,10 +96,17 @@ function SubmissionForm({
   // With Team Chat on, a suggestion always goes to the project's main chat.
   // If we couldn't check, the server decides.
   const unsure = lookupFailed;
+  const wrongTeam = Boolean(
+    chatTarget &&
+    team !== undefined &&
+    (team?.channelId !== chatTarget.channelId ||
+      team?.bindingId !== chatTarget.bindingId)
+  );
 
   useEffect(() => {
     let active = true;
-    loadTarget({ buildId: rootBuildId, contributionBuildId: branchBuildId })
+    targetLoader
+      .current({ buildId: rootBuildId, contributionBuildId: branchBuildId })
       .then((result: { team: Team | null }) => {
         if (!active) return;
         setLookupFailed(false);
@@ -105,7 +120,7 @@ function SubmissionForm({
     return () => {
       active = false;
     };
-  }, [loadTarget, rootBuildId, branchBuildId, lookup]);
+  }, [rootBuildId, branchBuildId, lookup]);
 
   // Team Chat can be turned on or off, or this member added to it, while the
   // form is open. A reconnect may have missed either event.
@@ -143,6 +158,8 @@ function SubmissionForm({
     rootBuildId,
     branchBuildId,
     note,
+    expectedRevision: chatTarget ? revisionHash || undefined : undefined,
+    onStale: chatTarget?.onRefresh,
     prepare,
     onReady: (checkKey) => void send(checkKey)
   });
@@ -176,6 +193,36 @@ function SubmissionForm({
   });
   const ownerPresence = getBranchSubmitOwnerPresence(ownerChatStatus);
 
+  if (chatTarget && receipt)
+    return (
+      <div className={cx(panelClass, className)} role="status">
+        <strong>{receipt.destination}</strong>
+        <span>
+          {ownerCopy.ownerName} can review your changes. Main is unchanged.
+        </span>
+      </div>
+    );
+
+  if (wrongTeam)
+    return (
+      <div className={cx(panelClass, className)} role="alert">
+        Couldn’t confirm this Team Chat. Nothing was sent.
+        <button type="button" onClick={() => setLookup((count) => count + 1)}>
+          Try again
+        </button>
+      </div>
+    );
+
+  const preview = playing && (
+    <Suspense fallback={null}>
+      <SuggestionPlayModal
+        rootBuildId={rootBuildId}
+        branchBuildId={branchBuildId}
+        onClose={() => setPlaying(false)}
+      />
+    </Suspense>
+  );
+
   if (steps.step === 'agree' && steps.ready)
     return (
       <div className={cx(panelClass, className)} aria-live="polite">
@@ -197,15 +244,7 @@ function SubmissionForm({
             {error}
           </div>
         ) : null}
-        {playing && (
-          <Suspense fallback={null}>
-            <SuggestionPlayModal
-              rootBuildId={rootBuildId}
-              branchBuildId={branchBuildId}
-              onClose={() => setPlaying(false)}
-            />
-          </Suspense>
-        )}
+        {preview}
       </div>
     );
 
@@ -216,15 +255,21 @@ function SubmissionForm({
           <Icon icon="paper-plane" />
         </div>
         <div className={copyClass}>
-          <strong>Ready to send this update?</strong>
+          <strong>
+            {chatTarget
+              ? 'Share your changes for review'
+              : 'Ready to send this update?'}
+          </strong>
           <span>
-            {team === undefined
-              ? 'Finding where you can share…'
-              : team
-                ? `Everyone in ${team.channelName || 'Team Chat'} can read your note. ${ownerCopy.ownerName} can review your changes.`
-                : unsure
-                  ? `If Team Chat is on, everyone in it can read your note. If not, only ${ownerCopy.ownerName} gets it.`
-                  : `Only ${ownerCopy.ownerName} will get your note and changes.`}
+            {chatTarget && team
+              ? 'Everyone in Main can see your suggestion and note. Only the project owner can accept it.'
+              : team === undefined
+                ? 'Finding where you can share…'
+                : team
+                  ? `Everyone in ${team.channelName || 'Team Chat'} can read your note. ${ownerCopy.ownerName} can review your changes.`
+                  : unsure
+                    ? `If Team Chat is on, everyone in it can read your note. If not, only ${ownerCopy.ownerName} gets it.`
+                    : `Only ${ownerCopy.ownerName} will get your note and changes.`}
           </span>
         </div>
       </div>
@@ -271,8 +316,8 @@ function SubmissionForm({
       ) : null}
       {steps.switched && steps.step === 'idle' && !sentAt ? (
         <div className={stepClass} role="status">
-          Done! Your branch has {ownerCopy.ownerName}’s version now. Play it, then
-          send it when you’re ready.
+          Done! Your branch has {ownerCopy.ownerName}’s version now. Play it,
+          then send it when you’re ready.
         </div>
       ) : null}
       {STEP_TEXT[steps.step] ? (
@@ -280,7 +325,18 @@ function SubmissionForm({
           {STEP_TEXT[steps.step]}
         </div>
       ) : null}
-      <div className={actionClass}>
+      {preview}
+      <div className={cx(actionClass, chatTarget && chatActions)}>
+        {chatTarget && (
+          <button
+            className={previewButton}
+            type="button"
+            disabled={working}
+            onClick={() => setPlaying(true)}
+          >
+            <Icon icon="play" /> Preview branch
+          </button>
+        )}
         <div
           className={cx(
             personalizedButtonClass,
@@ -326,7 +382,8 @@ function SubmissionForm({
   );
 
   async function send(agreedCheckKey: string) {
-    if (sending || team === undefined) return;
+    if (sending || team === undefined || wrongTeam || (chatTarget && !team))
+      return;
     setSending(true);
     setError('');
     try {
@@ -385,6 +442,14 @@ function SubmissionForm({
         request.current = null;
         setLookup((count) => count + 1);
         // What they agreed to isn't what would be sent any more.
+        if (chatTarget && LOOK_AGAIN_CODES.has(err?.code)) {
+          steps.back();
+          chatTarget.onRefresh();
+          setError(
+            'The project changed. Check your branch again before sharing.'
+          );
+          return;
+        }
         if (LOOK_AGAIN_CODES.has(err?.code) && !lookedAgain.current) {
           lookedAgain.current = true;
           steps.start();
@@ -527,6 +592,30 @@ const actionClass = css`
   }
 `;
 
+const chatActions = css`
+  align-items: center;
+  gap: 0.8rem;
+  flex-wrap: wrap;
+  @media (max-width: ${mobileMaxWidth}) {
+    flex-direction: column;
+    align-items: stretch;
+  }
+`;
+
+const previewButton = css`
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+  color: #194ca8;
+  background: white;
+  border: 1px solid #97b6ea;
+  border-radius: 10px;
+  padding: 0.6rem 1rem;
+  font-weight: 700;
+  cursor: pointer;
+`;
+
 const personalizedButtonClass = css`
   position: relative;
   display: inline-flex;
@@ -580,4 +669,3 @@ const lookupFailedClass = css`
     }
   }
 `;
-

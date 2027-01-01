@@ -1260,6 +1260,7 @@ function MessageBody({
                   messageId={Number(messageId)}
                   content={content || ''}
                   projectMessage={projectChannelMsg}
+                  branchReview={projectChannelChat?.branchReview}
                   movieTake={
                     projectChannelMsg?.movieTake ||
                     readMovieTake(

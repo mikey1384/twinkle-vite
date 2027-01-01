@@ -33,12 +33,16 @@ export default function useSuggestionSteps({
   rootBuildId,
   branchBuildId,
   note,
+  expectedRevision,
+  onStale,
   prepare,
   onReady
 }: {
   rootBuildId: number;
   branchBuildId: number;
   note: string;
+  expectedRevision?: string;
+  onStale?: () => void;
   prepare?: Prepare | null;
   // Nothing to agree to: send it.
   onReady: (checkKey: string) => void;
@@ -119,7 +123,9 @@ export default function useSuggestionSteps({
     setError,
     start: () => {
       if (latest.current.prepare?.lumineRunActive) {
-        setError('Lumine is still working on your branch. Send it when it’s done.');
+        setError(
+          'Lumine is still working on your branch. Send it when it’s done.'
+        );
         return;
       }
       fix.current = { asked: false, ran: false };
@@ -142,7 +148,7 @@ export default function useSuggestionSteps({
       note: latest.current.note.trim()
     });
     if (!result?.check) throw new Error(result?.error || GIVE_UP);
-    return result.check;
+    return result;
   }
 
   // Each kind of help is tried once, so nothing here can go round in circles.
@@ -159,8 +165,17 @@ export default function useSuggestionSteps({
     setReady(null);
     setStep('checking');
     try {
-      const found = await ask();
+      const { check: found, revisionHash } = await ask();
       if (isOver()) return;
+      if (expectedRevision && revisionHash !== expectedRevision) {
+        onStale?.();
+        return stop(
+          'Your branch changed. Check the latest version before sharing.'
+        );
+      }
+      if (found.status === 'behind_main' || found.status === 'conflicts') {
+        onStale?.();
+      }
       if (found.status === 'behind_main') {
         const update = latest.current.prepare?.onUpdate;
         if (!mayUpdate || !update)
@@ -186,7 +201,11 @@ export default function useSuggestionSteps({
         (change: BranchCreatorChange) => !change.isPoint
       );
       if (changes.length) {
-        setReady({ checkKey: found.checkKey, changes, switching: found.switching });
+        setReady({
+          checkKey: found.checkKey,
+          changes,
+          switching: found.switching
+        });
         setStep('agree');
         return;
       }

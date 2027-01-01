@@ -401,3 +401,16 @@ test('Gate 2 P1-4 & P2-3: post-cancel late deltas ignored, /chat & InPlacePrevie
     /\[onUnlinked,\s*refreshState,\s*state\?\.link\?\.channelId,\s*studioBridge,\s*surface\]/
   );
 });
+
+test('Main and sibling branch progress cannot block Ask or Update in this branch', () => {
+  const event = { channelId: 5, messageId: 88, buildId: 9,
+    runRequestId: 'one', kind: 'status' as const, status: 'Reading', updatedAt: 123 };
+  const empty = new Map();
+  const apply = (subchannelId?: number, active = 7) =>
+    applyProjectChannelLumineStreamEvent(empty, { ...event, subchannelId }, 5, undefined, active);
+  assert.equal(apply(), empty);
+  assert.equal(apply(8), empty);
+  assert.equal(apply(7, 0), empty);
+  assert.equal(apply(7).size, 1);
+  assert.equal(apply(undefined, 0).size, 1);
+});

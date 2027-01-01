@@ -702,6 +702,7 @@ export default function ChannelHeader({
               : undefined
           }
           chatHeaderExtras={{
+            branchReview: projectChannel.branchReview,
             activeSubchannelId: projectChannel.activeSubchannelId,
             hasActiveLumineRun: projectChannel.hasActiveLumineRun,
             nativeMenuItems: consolidatedProjectNativeMenuItems,

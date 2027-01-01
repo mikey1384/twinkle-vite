@@ -77,11 +77,13 @@ export function applyProjectChannelLumineStreamEvent(
   prevMap: Map<number, ProjectChannelLiveRunState>,
   event: ProjectChannelLumineStreamEvent,
   activeChannelId: number,
-  terminalMessageIds?: ReadonlySet<number>
+  terminalMessageIds?: ReadonlySet<number>,
+  activeSubchannelId = 0
 ): Map<number, ProjectChannelLiveRunState> {
   if (
     !event ||
     Number(event.channelId) !== Number(activeChannelId) ||
+    Number(event.subchannelId ?? 0) !== activeSubchannelId ||
     !Number(event.messageId)
   ) {
     return prevMap;

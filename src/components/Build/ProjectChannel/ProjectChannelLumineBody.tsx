@@ -1,4 +1,5 @@
 import React from 'react';
+import type { ProjectChannelChatContextValue } from './ChatContext';
 import { css } from '@emotion/css';
 import { getTactileActionClass } from '~/components/ContentActions';
 import ReplyShow from '../ReplyShow';
@@ -58,6 +59,7 @@ export default function ProjectChannelLumineBody({
   messageId,
   content,
   projectMessage,
+  branchReview,
   movieTake = projectMessage?.movieTake,
   liveRun,
   buildId,
@@ -82,6 +84,7 @@ export default function ProjectChannelLumineBody({
   messageId: number;
   content: string;
   projectMessage?: ProjectChannelMessage | null;
+  branchReview?: ProjectChannelChatContextValue['branchReview'];
   movieTake?: ProjectChannelMessage['movieTake'];
   liveRun?: ProjectChannelLiveRunState | null;
   buildId?: number;
@@ -245,6 +248,17 @@ export default function ProjectChannelLumineBody({
           </RichText>
         </div>
       )}
+      {isChatSurface && branchReview && meta?.proposalStatus === 'preview_ready' &&
+      meta.kind === 'lumine_reply' && meta.branchBuildId === branchReview.branchBuildId &&
+      diff?.branchSuggestion?.branchBuildId === branchReview.branchBuildId &&
+      diff.branchSuggestion.revisionHash ? (
+        <div className={voteRowClass}>
+          <button type="button" className={previewActionBtnClass}
+            onClick={() => branchReview.open(diff.branchSuggestion?.revisionHash)}>
+            <Icon icon="code-branch" /> Review suggestion
+          </button>
+        </div>
+      ) : null}
       {movieTake ? (
         <MovieTakeCard
           key={movieTake.takeId}

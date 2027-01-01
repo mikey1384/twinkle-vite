@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useAppContext } from '~/contexts';
 import { socket } from '~/constants/sockets/api';
 import type { ProjectChannelState } from './types';
@@ -45,6 +45,7 @@ interface Snapshot {
   scope: string;
   status: State;
   version?: number;
+  revisionHash?: string;
 }
 interface Controls {
   scope: string;
@@ -85,9 +86,13 @@ export function useBranchMainUpdate(
     let recheck = false;
     let timer = 0;
     let value: Snapshot = { scope, status: 'checking' };
-    function show(status: State, version = value.version) {
+    function show(
+      status: State,
+      version = value.version,
+      revisionHash = value.revisionHash
+    ) {
       if (closed) return;
-      value = { scope, status, version };
+      value = { scope, status, version, revisionHash };
       setSnapshot(value);
     }
     function schedule(delay: number) {
@@ -126,7 +131,8 @@ export function useBranchMainUpdate(
           throw new Error('Missing branch status');
         show(
           uncertain && result.status === 'behind' ? 'failed' : result.status,
-          result.latestVersionNumber
+          result.latestVersionNumber,
+          typeof result.revisionHash === 'string' ? result.revisionHash : ''
         );
         if (result.status === 'busy') schedule(10000);
       } catch {
@@ -198,19 +204,22 @@ export function useBranchMainUpdate(
     };
   }, [scope, buildId, contributionBuildId]);
 
-  useEffect(() => {
+  const onCheck = useCallback(() => {
     if (scope && controls.current?.scope === scope) controls.current.check();
-  }, [scope, mainVersion, branchVersion, helperActive]);
+  }, [scope]);
+  useEffect(() => onCheck(), [onCheck, mainVersion, branchVersion, helperActive]);
 
   if (!scope) return null;
   const current = snapshot?.scope === scope ? snapshot : null;
   const status = current?.status ?? 'checking';
   return {
-    status: helperActive && status === 'behind' ? ('busy' as const) : status,
+    revisionHash: current?.revisionHash,
+    status:
+      helperActive && (status === 'behind' || status === 'current')
+        ? ('busy' as const)
+        : status,
     version: current?.version,
-    onCheck: () => {
-      if (controls.current?.scope === scope) controls.current.check();
-    },
+    onCheck,
     onUpdate: () => {
       if (!helperActive && controls.current?.scope === scope)
         controls.current.update();

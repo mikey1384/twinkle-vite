@@ -31,6 +31,7 @@ import {
   applyProjectChannelUpdatedEvent,
   type ProjectChannelUpdatedSocketPayload
 } from './publishStateHelpers';
+import { chatUpdateTarget } from './useBranchMainUpdate';
 import { useProjectChannelLumineStream } from './useProjectChannelLumineStream';
 import { buildWatchLumineCodeRouteTarget } from './watchLumineCodeHelpers';
 import type {
@@ -120,6 +121,12 @@ export interface ProjectChannelChatContextValue {
     decision: 'approve' | 'dismiss'
   ) => Promise<void>;
   onOpenPlay: () => void;
+  branchReview?: {
+    branchBuildId: number;
+    open: (revisionHash?: string) => void;
+    close: () => void;
+    requested?: { revisionHash?: string };
+  };
   onOpenStudio: () => void;
   onWatchLumineCode: () => void;
   onOpenInPlacePreview: (
@@ -631,6 +638,7 @@ export function ProjectChannelChatProvider({
 
   const liveRunsByMessageId = useProjectChannelLumineStream({
     channelId: activeChannelId,
+    subchannelId: normalizedSubchannelId,
     messages: orderedMessages
   });
 
@@ -992,6 +1000,12 @@ export function ProjectChannelChatProvider({
     [activeBuildId, normalizedSubchannelId]
   );
 
+  const [review, setReview] = useState<{ scope: string; revisionHash?: string }>();
+  const reviewBranchId = state?.roomPermissions?.canSuggestToMain && state.activeBranch?.canSuggestToMain
+    ? chatUpdateTarget(state, viewerUserId, normalizedSubchannelId) : 0;
+  const reviewScope = [viewerUserId, activeChannelId, normalizedSubchannelId, reviewBranchId].join('/');
+  useEffect(() => { setReview(undefined); }, [reviewScope]);
+
   const contextValue = useMemo<ProjectChannelChatContextValue | null>(() => {
     if (!state?.link) return null;
     const buildId = state.build.id;
@@ -1105,6 +1119,12 @@ export function ProjectChannelChatProvider({
       onVoteShareholderAsk: handleVoteShareholderAsk,
       onDecideShareholderAsk: handleDecideShareholderAsk,
       onOpenPlay: () => navigate(`/app/${buildId}`),
+      branchReview: reviewBranchId ? {
+        branchBuildId: reviewBranchId,
+        open: (revisionHash) => setReview({ scope: reviewScope, revisionHash }),
+        close: () => setReview(undefined),
+        requested: review?.scope === reviewScope ? review : undefined
+      } : undefined,
       onOpenStudio: () => navigate(`/build/${activeTargetBuildId}`),
       onWatchLumineCode: handleWatchLumineCode,
       onOpenInPlacePreview: handleOpenInPlacePreview,
@@ -1338,6 +1358,9 @@ export function ProjectChannelChatProvider({
     liveRunsByMessageId,
     messagesById,
     navigate,
+    review,
+    reviewBranchId,
+    reviewScope,
     normalizedSubchannelId,
     state,
     viewerUserId

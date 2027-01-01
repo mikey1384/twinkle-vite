@@ -35,6 +35,7 @@ export type ProjectChannelVoteKind =
   | 'playtest_bug';
 
 export interface ProjectChannelDiffSummary {
+  branchSuggestion?: { branchBuildId: number; revisionHash: string };
   hasScreenshot?: boolean;
   showId?: number;
   filesChanged: number;
@@ -70,6 +71,7 @@ export interface ProjectChannelLiveRunState {
 }
 
 export interface ProjectChannelLumineStreamEvent {
+  subchannelId?: number;
   channelId: number;
   buildId: number;
   messageId: number;
