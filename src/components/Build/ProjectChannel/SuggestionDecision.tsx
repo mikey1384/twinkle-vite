@@ -4,7 +4,8 @@ import { useNavigate } from 'react-router-dom';
 import { useAppContext } from '~/contexts';
 import { lazyWithRetry } from '~/helpers/lazyImportHelpers';
 import SuggestionDecisionView, {
-  type SuggestionAnswer
+  type SuggestionAnswer,
+  type SuggestionProject
 } from './SuggestionDecisionView';
 import type { ProjectChannelMessage } from './types';
 
@@ -17,12 +18,16 @@ const SuggestionPlayModal = lazyWithRetry(
 // server, so nothing here pretends a press worked: it looks again after each.
 export default function SuggestionDecision({
   suggestion,
+  project,
+  title,
   messageId,
   isCreator,
   viewerUserId,
   onRefresh
 }: {
   suggestion: NonNullable<ProjectChannelMessage['branchSuggestion']>;
+  project?: SuggestionProject;
+  title?: React.ReactNode;
   messageId: number;
   isCreator: boolean;
   viewerUserId: number;
@@ -44,9 +49,11 @@ export default function SuggestionDecision({
   };
 
   return (
-    <div className={wrapClass}>
+    <div className={title ? undefined : wrapClass}>
       <SuggestionDecisionView
         suggestion={suggestion}
+        project={project}
+        title={title}
         isCreator={isCreator}
         viewerUserId={viewerUserId}
         busy={busy}

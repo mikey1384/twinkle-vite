@@ -59,7 +59,7 @@ const ENTRY = `
   window.showPrivate = (suggestion, viewer, submission) => root.render(<MemoryRouter><PrivateCard key={JSON.stringify([suggestion, submission, viewer])} channelId={9} messageId={11}
     content="Profile page" myId={viewer} sender={{ id: 4, username: 'snowball3' }} suggestionCard={suggestion || undefined}
     submission={{ rootBuildId: 2, branchBuildId: 33, ownerUserId: 3, contributorUserId: 4, title: 'Red Square', branchLabel: 'Branch 5', changedFiles: [{ path: '/a.js', status: 'updated' }], status: 'open', eventTimeMs: 1, ...submission }} /></MemoryRouter>);
-  window.showCard = (suggestion, viewer) => root.render(<MemoryRouter><Card key={JSON.stringify(suggestion) + viewer} suggestion={suggestion} messageId={11}
+  window.showCard = (suggestion, viewer, project) => root.render(<MemoryRouter><Card key={JSON.stringify([{ ...suggestion, pictureUrl: '' }, project, viewer])} suggestion={suggestion} project={project} messageId={11}
     viewerUserId={viewer} isFounder={viewer === 3} onAskLumine={() => {}} /></MemoryRouter>);`;
 const BOARD = { what: 'Speedrun leaderboard', yours: 'counts records', theirs: 'counts crowns', isPoint: false };
 const CARD = {
@@ -279,6 +279,45 @@ for (const width of [720, 375])
     await s.page.close();
   });
 
+test('on a phone every answer is a full touch target inside the card, and a long name stays clear of Play', async () => {
+  const s = await open({ width: 320 });
+  await s.page.addStyleTag({ content: 'html{font-size:8px!important}#root{container-type:inline-size}' });
+  const card = (more, viewer = 3) => s.page.evaluate(([given, who]) => window.showCard(given, who, { title: 'The very long adventure of a small red square in a big blue world' }), [{ ...CARD, pictureUrl: undefined, ...more }, viewer]);
+  const accept = (state) => ({ accept: { state, kept: ['Speedrun leaderboard'], left: [], paidBy: 'branch_owner' } });
+  for (const [more, names] of [[{}, ['Accept, keep mine', 'Accept, use theirs', 'Decline']], [accept('waiting_energy'), ['Cover it with my battery']], [{ status: 'closed', ...accept('accepted') }, ['Play the draft']]]) {
+    await card(more);
+    for (const name of names) assert.ok((await s.button(name).boundingBox()).height >= 44, name);
+    assert.ok(await s.fits());
+  }
+  await card({});
+  const title = await s.page.locator('button [aria-hidden] > span').boundingBox();
+  const play = await s.page.locator('button').getByText('Play it', { exact: true }).boundingBox();
+  assert.ok(title.y + title.height <= play.y, `${title.y + title.height} ${play.y}`);
+  await s.page.close();
+});
+
+test('a picture that arrives after the card never moves the chat', async () => {
+  const PIXEL = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
+  const s = await open();
+  await s.page.route('**/ok-*.png', (route) => route.fulfill({ body: PIXEL, contentType: 'image/png' }));
+  const show = async (pictureUrl, project, more) => {
+    await s.page.evaluate(([card, app]) => window.showCard(card, 9, app), [{ ...CARD, creatorChanges: { items: [], isComplete: true }, pictureUrl, ...more }, project]);
+    await s.page.waitForTimeout(100);
+    return s.page.evaluate(() => document.getElementById('root').offsetHeight);
+  };
+  const accepted = { status: 'closed', accept: { state: 'accepted', kept: [], left: [], paidBy: 'branch_owner' } };
+  for (const more of [{}, accepted, { status: 'closed' }])
+    for (const project of [{ title: 'Red Square', thumbnailUrl: '/ok-cover.png' }, { title: 'Red Square', thumbnailUrl: '/gone.png' }, undefined]) {
+      const empty = await show(undefined, project, more);
+      assert.equal(await s.page.locator('button').getByText('Play it', { exact: true }).count(), more.status ? 0 : 1);
+      assert.equal(await show('/gone-picture.png', project, more), empty, 'a picture that fails');
+      assert.equal(await show('/ok-picture.png', project, more), empty, 'a picture that arrives');
+      await s.page.locator('img[data-shown="true"]').waitFor();
+    }
+  assert.deepEqual(s.problems, []);
+  await s.page.close();
+});
+
 for (const width of [720, 375])
   test(`a private message has the same choice in place of Merge (${width}px)`, async () => {
     const working = { ...CARD, accept: { state: 'working', kept: ['Speedrun leaderboard'], left: [], paidBy: 'branch_owner' } };
@@ -289,7 +328,7 @@ for (const width of [720, 375])
       await s.page.waitForTimeout(200);
       assert.ok(await s.fits(), name);
       await s.shot(`private-${name}`);
-      return (await s.page.getByRole('button').allInnerTexts()).map((text) => text.trim()).filter(Boolean);
+      return (await s.page.getByRole('button').evaluateAll((all) => all.map((one) => one.getAttribute('aria-label') || one.innerText.trim()))).filter(Boolean);
     };
     const ask = await show('1-ask', CARD);
     for (const name of ['Accept, keep mine', 'Accept, use theirs', 'Play it', 'Decline', 'Replace Main']) assert.ok(ask.includes(name), `${name}: ${ask}`);

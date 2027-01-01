@@ -263,7 +263,7 @@ function decide(extra, viewerUserId = 3) {
   const sent = [];
   const create = React.createElement;
   React.createElement = (type, given, ...children) => {
-    if (type === 'button') buttons.push({ ...given, text: [children, given.children].flat(9).join('') });
+    if (type === 'button') buttons.push({ ...given, text: given['aria-label'] || [children, given.children].flat(9).filter((part) => typeof part === 'string').join('') });
     return create(type, given, ...children);
   };
   try {
@@ -297,7 +297,7 @@ test('the creator picks whose version stays, in one press', () => {
   assert.match(one.html, /It also changes your speedrun leaderboard/);
   assert.match(one.html, /Yours: counts records\. Theirs: counts crowns\./);
   assert.doesNotMatch(one.html, /profile page/i);
-  assert.deepEqual(one.names, ['Accept, keep mine', 'Accept, use theirs', 'Play it', 'Decline']);
+  assert.deepEqual(one.names, ['Play it', 'Accept, keep mine', 'Accept, use theirs', 'Decline']);
   one.press('Accept, keep mine');
   one.press('Accept, use theirs');
   // What the suggestion is for is always taken; the default payer is its maker.
@@ -306,7 +306,7 @@ test('the creator picks whose version stays, in one press', () => {
     { choices: ['theirs', 'theirs'], payer: 'branch_owner' }
   ]);
   const none = decide({ creatorChanges: { items: [], isComplete: true } });
-  assert.deepEqual(none.names, ['Accept', 'Play it', 'Decline']);
+  assert.deepEqual(none.names, ['Play it', 'Accept', 'Decline']);
   none.press('Accept');
   assert.deepEqual(none.sent, [{ choices: [], payer: 'branch_owner' }]);
   assert.doesNotMatch(none.html, /also changes/);

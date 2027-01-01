@@ -465,6 +465,7 @@ export default function BuildContributionSubmission({
       {hasDecision && suggestionCard ? (
         <SuggestionDecision
           suggestion={suggestionCard}
+          project={{ title }}
           messageId={messageId}
           isCreator={isOwner}
           viewerUserId={Number(myId)}

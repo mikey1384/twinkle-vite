@@ -1626,6 +1626,7 @@ export default function ProjectChannel({
                 state.permissions.isFounder ? state.batteryOffers : null
               }
               buildId={state.build.id}
+              project={state.build}
               buildIsPublic={state.build.isPublic}
               publishedArtifactVersionId={state.build.publishedArtifactVersionId}
               ownerUserId={state.build.ownerId}

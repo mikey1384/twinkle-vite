@@ -1,6 +1,12 @@
 import React, { useState } from 'react';
 import { css, cx } from '@emotion/css';
-import { projectActionTouchTarget } from './styles';
+import Icon from '~/components/Icon';
+import {
+  approvePrimaryBtnClass,
+  playBtnClass,
+  projectActionTouchTarget,
+  secondaryActionBtnClass
+} from './styles';
 import type { ProjectChannelMessage } from './types';
 
 type Suggestion = NonNullable<ProjectChannelMessage['branchSuggestion']>;
@@ -11,8 +17,16 @@ export interface SuggestionAnswer {
   payer: 'branch_owner' | 'creator';
 }
 
+// The project the suggestion is for, so the card has its look from the start.
+export interface SuggestionProject {
+  title: string;
+  thumbnailUrl?: string | null;
+}
+
 export default function SuggestionDecisionView({
   suggestion,
+  project,
+  title,
   isCreator,
   viewerUserId,
   busy = '',
@@ -23,6 +37,9 @@ export default function SuggestionDecisionView({
   onPlayDraft
 }: {
   suggestion: Suggestion;
+  project?: SuggestionProject;
+  // With a title this is the whole card, so its picture reaches the edges.
+  title?: React.ReactNode;
   // The creator, looking at a suggestion for their own project.
   isCreator: boolean;
   viewerUserId: number;
@@ -35,7 +52,9 @@ export default function SuggestionDecisionView({
 }) {
   const [chosen, setChosen] = useState<Record<number, Choice>>({});
   const [coverIt, setCoverIt] = useState(false);
-  const [pictureFailed, setPictureFailed] = useState(false);
+  const [failedPicture, setFailedPicture] = useState('');
+  const [failedCover, setFailedCover] = useState('');
+  const [shownPicture, setShownPicture] = useState('');
   const { accept, status } = suggestion;
   const maker = suggestion.contributorUsername || 'your teammate';
   const creator = suggestion.ownerUsername || 'the creator';
@@ -55,82 +74,125 @@ export default function SuggestionDecisionView({
     status !== 'closed';
   const locked = Boolean(busy);
   const payer = coverIt ? 'creator' : 'branch_owner';
+  const picture =
+    suggestion.pictureUrl && suggestion.pictureUrl !== failedPicture
+      ? suggestion.pictureUrl
+      : '';
+  const cover =
+    project?.thumbnailUrl && project.thumbnailUrl !== failedCover
+      ? project.thumbnailUrl
+      : '';
 
   return (
     <>
-      {suggestion.pictureUrl && !pictureFailed && renderPicture()}
-      {accept ? renderProgress() : isOpen ? renderChanges() : null}
-      {isFirstAnswer && asked.length > 0 && (
-        <label className={coverClass}>
-          <input
-            type="checkbox"
-            checked={coverIt}
-            disabled={locked}
-            onChange={(event) => setCoverIt(event.target.checked)}
-          />
-          <span>
-            Use my battery if Lumine has to switch it. Otherwise it uses {maker}’s.
-          </span>
-        </label>
-      )}
-      <div className={actionsClass}>
-        {isFirstAnswer && renderAnswers()}
-        {canDecide &&
-          (accept?.state === 'waiting_energy' || accept?.state === 'failed') &&
-          renderCarryOn()}
-        {!isCreator &&
-          isMaker &&
-          isOpen &&
-          accept?.state === 'waiting_energy' &&
-          accept.paidBy === 'branch_owner' && (
-            <Action
-              main
+      {(suggestion.canAccept || suggestion.pictureUrl) && renderStage()}
+      <div className={title ? bodyClass : undefined}>
+        {title}
+        {accept ? renderProgress() : isOpen ? renderChanges() : null}
+        {isFirstAnswer && asked.length > 0 && (
+          <label className={coverClass}>
+            <input
+              type="checkbox"
+              checked={coverIt}
               disabled={locked}
-              onClick={() => onAccept({ payer: 'branch_owner' })}
+              onChange={(event) => setCoverIt(event.target.checked)}
+            />
+            <span>
+              Use my battery if Lumine has to switch it. Otherwise it uses {maker}’s.
+            </span>
+          </label>
+        )}
+        <div className={actionsClass}>
+          {isFirstAnswer && renderAnswers()}
+          {canDecide &&
+            (accept?.state === 'waiting_energy' || accept?.state === 'failed') &&
+            renderCarryOn()}
+          {!isCreator &&
+            isMaker &&
+            isOpen &&
+            accept?.state === 'waiting_energy' &&
+            accept.paidBy === 'branch_owner' && (
+              <Action
+                main
+                disabled={locked}
+                onClick={() => onAccept({ payer: 'branch_owner' })}
+              >
+                Try again
+              </Action>
+            )}
+          {accept?.state === 'accepted' && isCreator && (
+            <button
+              type="button"
+              className={cx(playBtnClass, actionClass)}
+              onClick={onPlayDraft}
             >
-              Try again
+              <Icon icon="play" />
+              Play the draft
+            </button>
+          )}
+          {canDecide && accept?.state !== 'accepted' && (
+            <Action disabled={locked} onClick={onDecline}>
+              Decline
             </Action>
           )}
-        {accept?.state === 'accepted' && isCreator && (
-          <Action main onClick={onPlayDraft}>
-            Play the draft
-          </Action>
-        )}
-        {canPlay && <Action onClick={onPlay}>Play it</Action>}
-        {canDecide && accept?.state !== 'accepted' && (
-          <Action disabled={locked} onClick={onDecline}>
-            Decline
-          </Action>
+        </div>
+        {error && (
+          <p className={errorClass} role="alert">
+            {error}
+          </p>
         )}
       </div>
-      {error && (
-        <p className={errorClass} role="alert">
-          {error}
-        </p>
-      )}
     </>
   );
 
-  function renderPicture() {
-    const picture = (
-      <img
-        src={suggestion.pictureUrl}
-        alt={`${maker}’s version`}
-        loading="lazy"
-        onError={() => setPictureFailed(true)}
-      />
+  // The picture is taken after the suggestion is sent, so it can arrive a minute
+  // later or never. The project's own cover holds its place until then, also on
+  // a card that is settled by the time it comes, so the chat never moves.
+  function renderStage() {
+    const stage = (
+      <>
+        {cover ? (
+          <img
+            src={cover}
+            alt=""
+            loading="lazy"
+            onError={() => setFailedCover(cover)}
+          />
+        ) : (
+          <span className={coverTitleClass} aria-hidden="true">
+            <span>{project?.title}</span>
+          </span>
+        )}
+        {picture && (
+          <img
+            key={picture}
+            className={pictureClass}
+            data-shown={shownPicture === picture}
+            src={picture}
+            alt={`${maker}’s version`}
+            loading="lazy"
+            onLoad={() => setShownPicture(picture)}
+            onError={() => setFailedPicture(picture)}
+          />
+        )}
+      </>
     );
+    const className = cx(stageClass, Boolean(title) && edgeStageClass);
     return canPlay ? (
       <button
         type="button"
-        className={pictureClass}
+        className={className}
         onClick={onPlay}
         aria-label="Play it"
       >
-        {picture}
+        {stage}
+        <span className={cx(playBtnClass, stagePlayClass)}>
+          <Icon icon="play" />
+          Play it
+        </span>
       </button>
     ) : (
-      <div className={cx(pictureClass, stillPictureClass)}>{picture}</div>
+      <div className={className}>{stage}</div>
     );
   }
 
@@ -325,7 +387,10 @@ function Action({
   return (
     <button
       type="button"
-      className={cx(actionClass, main && mainActionClass)}
+      className={cx(
+        main ? approvePrimaryBtnClass : secondaryActionBtnClass,
+        actionClass
+      )}
       disabled={disabled}
       onClick={onClick}
     >
@@ -351,29 +416,98 @@ function joinNames(names: string[]) {
     : names[0] || '';
 }
 
-const stillPictureClass = css`
-  && {
-    cursor: default;
-  }
+const bodyClass = css`
+  padding: 1.1rem 1.3rem 1.3rem;
 `;
 
-const pictureClass = css`
+const stageClass = css`
+  position: relative;
   display: block;
   width: 100%;
-  max-width: 46rem;
+  max-width: 48rem;
+  aspect-ratio: 16 / 9;
   padding: 0;
-  border: 1px solid var(--tw-line, #e2e8f0);
-  border-radius: 10px;
-  background: none;
+  border: 0;
+  border-radius: 1.2rem;
+  background: #312e81;
   overflow: hidden;
-  cursor: pointer;
   img {
-    display: block;
+    position: absolute;
+    inset: 0;
     width: 100%;
-    aspect-ratio: 16 / 9;
+    height: 100%;
     object-fit: cover;
     object-position: top;
   }
+  button& {
+    cursor: pointer;
+    &:focus-visible {
+      outline: 3px solid var(--tw-accent, #418ceb);
+      outline-offset: 2px;
+    }
+    &:active > span:last-child {
+      transform: translateY(1px);
+      box-shadow: 0 1px 0 #166534;
+    }
+    @media (hover: hover) and (pointer: fine) {
+      &:hover > span:last-child {
+        background: #166534;
+      }
+    }
+  }
+`;
+
+const edgeStageClass = css`
+  border-radius: 1.5rem 1.5rem 0 0;
+`;
+
+const pictureClass = css`
+  opacity: 0;
+  transition: opacity 0.35s ease;
+  &[data-shown='true'] {
+    opacity: 1;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
+`;
+
+const coverTitleClass = css`
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.6rem 1.6rem 5rem;
+  color: #ffffff;
+  font-size: 2.2rem;
+  font-weight: 800;
+  line-height: 1.2;
+  text-align: center;
+  overflow-wrap: anywhere;
+  /* A long name stays clear of Play on a narrow card. */
+  > span {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+  }
+`;
+
+// Team Chat's buttons, in a row that wraps: a full touch target on phones, and
+// long words go onto a second line instead of out of the card.
+const actionClass = css`
+  ${projectActionTouchTarget};
+  white-space: normal;
+  @container (max-width: 520px) {
+    width: auto;
+  }
+`;
+
+const stagePlayClass = css`
+  position: absolute;
+  left: 1.2rem;
+  bottom: 1.2rem;
 `;
 
 const warnClass = css`
@@ -456,39 +590,6 @@ const actionsClass = css`
   margin-top: 0.9rem;
   &:empty {
     display: none;
-  }
-`;
-
-const actionClass = css`
-  ${projectActionTouchTarget};
-  min-height: 36px;
-  padding: 0.5rem 1.2rem;
-  border: 1px solid var(--tw-line-strong, #cbd5e1);
-  border-radius: 10px;
-  background: var(--tw-surface, #ffffff);
-  color: var(--tw-ink-2, #1e293b);
-  font-size: 1.35rem;
-  font-weight: 700;
-  cursor: pointer;
-  &:disabled {
-    opacity: 0.55;
-    cursor: default;
-  }
-  @media (hover: hover) and (pointer: fine) {
-    &:not(:disabled):hover {
-      background: var(--tw-well-hover, #f1f5f9);
-    }
-  }
-`;
-
-const mainActionClass = css`
-  border-color: #1f5fc4;
-  background: #1f5fc4;
-  color: #fff;
-  @media (hover: hover) and (pointer: fine) {
-    &:not(:disabled):hover {
-      background: #194fa4;
-    }
   }
 `;
 

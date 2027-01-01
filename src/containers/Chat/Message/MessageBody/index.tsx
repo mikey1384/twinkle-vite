@@ -1399,6 +1399,7 @@ function MessageBody({
               <TeamBranchSuggestion
                 key={messageId}
                 suggestion={teamSuggestion}
+                project={projectChannelChat?.state?.build}
                 messageId={Number(messageId)}
                 isFounder={canManageMainSuggestion}
                 viewerUserId={myId}

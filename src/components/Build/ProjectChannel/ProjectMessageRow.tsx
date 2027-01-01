@@ -1,6 +1,7 @@
 import AiFrame from '~/components/Avatar/AiFrame';
 import UsernameText from '~/components/Texts/UsernameText';
 import { isAddedReply, type AskQueue } from './askQueue';
+import type { SuggestionProject } from './SuggestionDecisionView';
 import TeamBranchSuggestion from './TeamBranchSuggestion';
 import React from 'react';
 import Icon from '~/components/Icon';
@@ -70,6 +71,7 @@ export default function ProjectMessageRow({
   cliDuty,
   batteryOffers,
   buildId,
+  project,
   buildIsPublic,
   publishedArtifactVersionId,
   ownerUserId = 0,
@@ -105,6 +107,7 @@ export default function ProjectMessageRow({
   cliDuty?: ProjectChannelCliDutySummary | null;
   batteryOffers?: TeamBatteryOffersViewerPayload | null;
   buildId?: number;
+  project?: SuggestionProject;
   buildIsPublic?: boolean;
   publishedArtifactVersionId?: number;
   ownerUserId?: number;
@@ -350,6 +353,7 @@ export default function ProjectMessageRow({
           <TeamBranchSuggestion
             key={message.id}
             suggestion={message.branchSuggestion}
+            project={project}
             messageId={message.id}
             isFounder={isFounder}
             viewerUserId={viewerUserId}

@@ -596,6 +596,7 @@ export default function InPlacePreviewModal({
                 key={msg.id}
                 surface="studio"
                 message={msg}
+                project={state.build}
                 liveRun={liveRunsByMessageId?.get(msg.id) || msg.liveRun}
                 cliDuty={state.permissions.isFounder ? state.cliDuty : null}
                 batteryOffers={
