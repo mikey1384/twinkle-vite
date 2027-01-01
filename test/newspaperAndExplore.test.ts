@@ -423,3 +423,45 @@ test('viewed newspaper editions are kept by viewer, day and run', () => {
     editions: { a: { edition: null } }
   });
 });
+
+test('link-only announcements keep the embed and channel while hiding markup in headings', () => {
+  const embed = '![](https://www.twin-kle.com/subjects/37717)';
+  const source = {
+    category: 'announcement',
+    eventKey: 'announcement:55',
+    url: '/chat/123/announcements',
+    headline: embed,
+    summary: embed
+  };
+  for (const doc of [
+    { pages: [{ key: 'front', announcements: [source] }] },
+    { announcements: [source] }
+  ]) {
+    const item = normalizeNewspaperEdition(doc)?.pages[0].announcements[0];
+    assert.equal(item?.headline, 'Shared on Twinkle');
+    assert.equal(item.announcementSubjectId, 37717);
+    assert.equal(item.url, source.url);
+    assert.equal(item.summary, embed);
+    assert.equal(item.key, source.eventKey);
+    assert.equal(source.headline, embed);
+  }
+  for (const href of [
+    'https://other.example/subjects/37717',
+    '//other.example/subjects/37717',
+    '/subjects/0',
+    '/subjects/9007199254740993',
+    '/subjects/1/more'
+  ]) {
+    const headline = `![](${href})`;
+    const item = normalizeNewspaperEdition({
+      announcements: [{ ...source, headline, summary: headline }]
+    })?.pages[0].announcements[0];
+    assert.equal(item?.headline, 'Shared on Twinkle');
+    assert.equal(item.announcementSubjectId, undefined);
+  }
+  const ordinary = normalizeNewspaperEdition({
+    announcements: [{ ...source, headline: 'See the highlights!' }]
+  })?.pages[0].announcements[0];
+  assert.equal(ordinary?.headline, 'See the highlights!');
+  assert.equal(ordinary.announcementSubjectId, undefined);
+});

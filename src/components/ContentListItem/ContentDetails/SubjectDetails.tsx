@@ -1,7 +1,11 @@
 import React from 'react';
 import SubjectPrestigeBadge from '~/components/SubjectPrestigeBadge';
 
+// Only omit the repeated title when the enclosing story already displays it.
+export const HeadlinedSubjectId = React.createContext<number | null>(null);
+
 export default function SubjectDetails({
+  contentId,
   prestigeLevel,
   prestigeQualifiedCommenters,
   sparkPoints,
@@ -10,6 +14,7 @@ export default function SubjectDetails({
   title,
   uploaderName
 }: {
+  contentId: number;
   prestigeLevel?: number;
   prestigeQualifiedCommenters?: number;
   sparkPoints?: number;
@@ -18,6 +23,7 @@ export default function SubjectDetails({
   title: string;
   uploaderName: React.ReactNode;
 }) {
+  const headlinedId = React.useContext(HeadlinedSubjectId);
   return (
     <div className="title">
       {Number(prestigeLevel) >= 1 ? (
@@ -31,7 +37,7 @@ export default function SubjectDetails({
           />
         </span>
       ) : null}
-      <p>{title}</p>
+      {headlinedId !== contentId && <p>{title}</p>}
       {uploaderName && (
         <small className="subject-author">
           Posted by {uploaderName}

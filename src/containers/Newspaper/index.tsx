@@ -7,10 +7,13 @@ import {
   useSearchParams
 } from 'react-router-dom';
 import { css } from '@emotion/css';
+import { HeadlinedSubjectId } from '~/components/ContentListItem/ContentDetails/SubjectDetails';
 import ErrorBoundary from '~/components/ErrorBoundary';
 import Icon from '~/components/Icon';
 import Loading from '~/components/Loading';
 import RichText from '~/components/Texts/RichText';
+import { useContentState } from '~/helpers/hooks';
+import { getPlainPreviewText } from '~/helpers/stringHelpers';
 import { mobileMaxWidth, tabletMaxWidth } from '~/constants/css';
 import { useAppContext, useExploreContext, useKeyContext } from '~/contexts';
 import type { SavedNewspaperEdition } from '~/contexts/Explore/savedNewspaper';
@@ -597,19 +600,49 @@ function storySource(
   };
 }
 
-function StoryCard({
-  story,
-  viewer,
-  isLead = false,
-  onOpenStory,
-  onVisitStory
-}: {
+interface StoryCardProps {
   story: NormalizedNewspaperStory;
   viewer: { userId?: number | null; username?: string | null };
   isLead?: boolean;
   onOpenStory: OpenStory;
   onVisitStory: OpenStory;
-}) {
+}
+
+function StoryCard(props: StoryCardProps) {
+  const subjectId = props.story.announcementSubjectId;
+  return subjectId ? (
+    <AnnouncementStory {...props} subjectId={subjectId} />
+  ) : (
+    <StoryBody {...props} />
+  );
+}
+
+// RichText already loads this embed with the viewer’s permissions. Read the
+// same state, so the heading never fetches or persists a second title.
+function AnnouncementStory(props: StoryCardProps & { subjectId: number }) {
+  const subject = useContentState({
+    contentType: 'subject',
+    contentId: props.subjectId
+  });
+  const title =
+    subject.loaded &&
+    !subject.notFound &&
+    !subject.unpublished &&
+    !subject.isDeleted &&
+    !subject.secretHidden
+      ? getPlainPreviewText(subject.title || subject.topic)
+      : '';
+  return <StoryBody {...props} subjectTitle={title} />;
+}
+
+function StoryBody({
+  story,
+  viewer,
+  isLead = false,
+  onOpenStory,
+  onVisitStory,
+  subjectTitle
+}: StoryCardProps & { subjectTitle?: string }) {
   const yours = isStoryByViewer(story, viewer);
   const source = storySource(story, onOpenStory, onVisitStory);
   const kicker = CATEGORY_LABELS[story.category] || 'Twinkle Story';
@@ -641,7 +674,7 @@ function StoryCard({
         ) : null}
       </div>
 
-      <h3>{story.headline}</h3>
+      <h3>{subjectTitle || story.headline}</h3>
 
       {story.authorUsername ? (
         <div style={{ fontSize: '12.5px', fontWeight: 700, color: '#475569' }}>
@@ -662,9 +695,13 @@ function StoryCard({
 
       {story.summary ? (
         <div className={storySummaryClass}>
-          <RichText contentType="newspaper" contentId={0}>
-            {story.summary}
-          </RichText>
+          <HeadlinedSubjectId.Provider
+            value={subjectTitle ? story.announcementSubjectId ?? null : null}
+          >
+            <RichText contentType="newspaper" contentId={0}>
+              {story.summary}
+            </RichText>
+          </HeadlinedSubjectId.Provider>
         </div>
       ) : null}
 

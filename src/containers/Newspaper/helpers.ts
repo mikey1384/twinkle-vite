@@ -40,6 +40,7 @@ export interface NormalizedNewspaperStory {
   pageKey: string;
   category: string;
   headline: string;
+  announcementSubjectId?: number;
   summary: string;
   sourceQuote: string;
   url: string;
@@ -130,8 +131,19 @@ export function getStoryPicture(
 
 function normalizeStory(raw: any, pageKey: string): NormalizedNewspaperStory | null {
   if (!raw || typeof raw !== 'object') return null;
-  const headline = toText(raw.headline, 240);
-  if (!headline) return null;
+  const originalHeadline = toText(raw.headline, 240);
+  if (!originalHeadline) return null;
+  const category = toText(raw.category, 60) || 'subject';
+  const summary = toText(raw.summary, 2000);
+  // A link-only announcement has the same embed in its title and rich body.
+  // Preserve the body and the channel destination, even for an archived issue.
+  const embed = category === 'announcement'
+    ? /^!\[[^\]]*\]\(([^\s]+)\)$/.exec(originalHeadline)
+    : null;
+  const headline = embed ? 'Shared on Twinkle' : originalHeadline;
+  const path = embed && summary === originalHeadline && parseStoryTarget(embed[1])?.path;
+  const subjectId = path && /^\/subjects\/([1-9]\d*)\/?(?:[?#].*)?$/.exec(path)?.[1];
+
 
   const rawAttachment =
     raw.attachment && typeof raw.attachment === 'object' ? raw.attachment : null;
@@ -185,11 +197,14 @@ function normalizeStory(raw: any, pageKey: string): NormalizedNewspaperStory | n
     : [];
 
   return {
-    key: toText(raw.eventKey, 200) || `${pageKey}:${headline}`,
+    key: toText(raw.eventKey, 200) || `${pageKey}:${originalHeadline}`,
     pageKey,
-    category: toText(raw.category, 60) || 'subject',
+    category,
     headline,
-    summary: toText(raw.summary, 2000),
+    ...(subjectId && Number.isSafeInteger(Number(subjectId))
+      ? { announcementSubjectId: Number(subjectId) }
+      : {}),
+    summary,
     sourceQuote: toText(raw.sourceQuote, 600),
     url: toText(raw.url, 500),
     occurredAt,

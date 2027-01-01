@@ -105,6 +105,7 @@ export default function ContentDetails({
       )}
       {contentType === 'subject' && (
         <SubjectDetails
+          contentId={contentId}
           prestigeLevel={prestigeLevel}
           prestigeQualifiedCommenters={prestigeQualifiedCommenters}
           sparkPoints={sparkPoints}
