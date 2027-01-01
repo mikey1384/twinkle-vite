@@ -225,6 +225,11 @@
       "destination": "/lumine.html"
     },
     {
+      "source": "/app{/}?",
+      "has": [{ "type": "host", "value": "^www\\.twin-kle\\.com$" }],
+      "destination": "/api/public-document"
+    },
+    {
       "source": "/:kind(subjects|app)/:docid([1-9][0-9]{0,9}){/}?",
       "missing": [{ "type": "query", "key": "_twinkleStatic" }],
       "has": [{ "type": "host", "value": "^www\\.twin-kle\\.com$" }],

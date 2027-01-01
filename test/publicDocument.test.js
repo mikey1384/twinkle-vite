@@ -146,5 +146,35 @@ test('the deployed function resolves the rewrite destination and never borrows a
     (await run('/api/public-document?_docKind=app&_docId=4x')).status,
     404
   );
+  // Missing IDs keep the signed-out React shell without consulting the API,
+  // even if the caller supplies an ID through the query string.
+  const { rewrites } = JSON.parse(
+    readFileSync(new URL('../vercel.json', import.meta.url), 'utf8')
+  );
+  const missingId = rewrites.find((rule) => rule.source === '/app{/}?');
+  assert.equal(missingId.destination, '/api/public-document');
+  assert.ok(
+    rewrites.indexOf(missingId) <
+      rewrites.findIndex((rule) => rule.destination === '/twinkle.html')
+  );
+  const hostRule = new RegExp(
+    missingId.has.find((h) => h.type === 'host').value
+  );
+  assert.ok(hostRule.test(req.headers.host));
+  assert.ok(!hostRule.test('www.lumine.network'));
+  for (const path of [
+    '/app',
+    '/app/',
+    '/app/?docid=42&host=www.twin-kle.com'
+  ]) {
+    for (const method of ['GET', 'HEAD']) {
+      const response = await run(path, method);
+      assert.equal(response.status, 404);
+      assert.equal(response.headers['X-Robots-Tag'], 'noindex');
+      assert.match(response.headers['Cache-Control'], /no-store/);
+      if (method === 'HEAD') assert.equal(response.body, undefined);
+      else assert.ok(response.body.includes(html));
+    }
+  }
   assert.equal(calls.length, 4);
 });
