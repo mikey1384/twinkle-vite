@@ -59,7 +59,7 @@ export function describeSettledTrades({
     const summary = reclaimedItems
       .map((r) => `${r.quantity}× ${r.itemName}`)
       .join(', ');
-    notes.push(`Returned expired listings to your Satchel: ${summary}.`);
+    notes.push(`Returned expired listings to your bag: ${summary}.`);
   }
   if (refundedCoins > 0) {
     notes.push(

@@ -65,6 +65,8 @@ import { faBookOpen } from '@fortawesome/pro-solid-svg-icons/faBookOpen';
 import { faBookmark } from '@fortawesome/pro-solid-svg-icons/faBookmark';
 import { faBookmark as farBookmark } from '@fortawesome/pro-regular-svg-icons/faBookmark';
 import { faBrain } from '@fortawesome/pro-solid-svg-icons/faBrain';
+import { faBackpack } from '@fortawesome/pro-solid-svg-icons/faBackpack';
+import { faGavel } from '@fortawesome/pro-solid-svg-icons/faGavel';
 import { faBriefcase } from '@fortawesome/pro-solid-svg-icons/faBriefcase';
 import { faCameraAlt } from '@fortawesome/pro-solid-svg-icons/faCameraAlt';
 import { faCameraSlash } from '@fortawesome/pro-solid-svg-icons/faCameraSlash';
@@ -337,6 +339,8 @@ library.add(
   farBookmark,
   farCircle,
   faBrain,
+  faBackpack,
+  faGavel,
   faBriefcase,
   faCode,
   faCodeBranch,

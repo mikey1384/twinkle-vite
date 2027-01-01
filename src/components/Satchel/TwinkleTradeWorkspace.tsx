@@ -301,7 +301,7 @@ export default function TwinkleTradeWorkspace({
       setLoadError(
         err?.message ||
           err?.response?.data?.error ||
-          'Could not load your Satchel. Please try again.'
+          'Could not load your bag. Please try again.'
       );
     } finally {
       read.end();
@@ -617,7 +617,7 @@ export default function TwinkleTradeWorkspace({
   }
 
   function handleChangeSatchelSub(nextSub: SatchelSubMode) {
-    // "My Bag" pressed while a sought material is open: back to the bag itself.
+    // "Items" pressed while a sought material is open: back to the bag itself.
     if (selection?.sought) setSelection(null);
     setSatchelSub(nextSub);
     // The Forge opens on the recipe they last had, not the last one jumped to.
@@ -745,7 +745,7 @@ export default function TwinkleTradeWorkspace({
         <h2>Sign in to open Twinkle Trade</h2>
         <p>
           Buy and sell Project Shares, AI Cards, and Materials &amp; Catalysts,
-          or manage your Satchel and Forge Bench.
+          or manage your bag and Forge Bench.
         </p>
         <Button color="theme" onClick={() => onOpenSigninModal()}>
           Sign In to Trade
@@ -821,7 +821,7 @@ export default function TwinkleTradeWorkspace({
         )}
         onClick={() => switchSection('auction')}
       >
-        <Icon icon="shopping-bag" />
+        <Icon icon="gavel" />
         <span className="tab-label-long">Auction House</span>
         <span className="tab-label-short">Auction</span>
       </button>
@@ -840,8 +840,8 @@ export default function TwinkleTradeWorkspace({
         )}
         onClick={() => switchSection('satchel')}
       >
-        <Icon icon="briefcase" />
-        <span>Satchel</span>
+        <Icon icon="backpack" />
+        <span>Bag</span>
         <span className="tab-badge">{data?.satchel?.totalStacks ?? 0}</span>
       </button>
 
@@ -877,6 +877,7 @@ export default function TwinkleTradeWorkspace({
         <TradeFeedPanel
           key={userId || 'signed-out'}
           satchelItems={items}
+          recipes={catalogRecipes}
           onBuyMaterial={(itemSlug) => jumpToBuyOnAH(itemSlug)}
           onSellMaterial={jumpToSellOnAH}
           onInspectCard={handleInspectCard}
@@ -947,7 +948,7 @@ export default function TwinkleTradeWorkspace({
                 <div
                   className={satchelSubToggleCls}
                   role="tablist"
-                  aria-label="Satchel views"
+                  aria-label="Bag views"
                 >
                   <button
                     type="button"
@@ -962,8 +963,8 @@ export default function TwinkleTradeWorkspace({
                     )}
                     onClick={() => handleChangeSatchelSub('bag')}
                   >
-                    <Icon icon="briefcase" />
-                    <span>My Bag</span>
+                    <Icon icon="backpack" />
+                    <span>Items</span>
                   </button>
                   <button
                     type="button"
@@ -997,7 +998,7 @@ export default function TwinkleTradeWorkspace({
 
               {loading ? (
                 <div style={{ padding: '3.5rem 0' }}>
-                  <Loading text="Opening your Satchel..." />
+                  <Loading text="Opening your bag..." />
                 </div>
               ) : loadError ? (
                 <div className={errorBannerCls} role="alert">
@@ -1061,7 +1062,7 @@ export default function TwinkleTradeWorkspace({
                       value={search}
                       onChange={(e) => setSearch(e.target.value)}
                       placeholder="Filter materials..."
-                      aria-label="Filter satchel materials"
+                      aria-label="Filter your items"
                     />
                   </div>
 
@@ -1085,7 +1086,7 @@ export default function TwinkleTradeWorkspace({
                         alt=""
                         className="empty-chest"
                       />
-                      <h4>Your Satchel is ready for adventure</h4>
+                      <h4>Your bag is ready for adventure</h4>
                       <p>
                         Win Word Battles, defeat Arena Bosses, distill AI Cards,
                         or buy materials on the Auction House to craft Word
@@ -1097,7 +1098,7 @@ export default function TwinkleTradeWorkspace({
                         style={{ width: 'auto', marginTop: '0.6rem' }}
                         onClick={() => switchSection('auction')}
                       >
-                        <Icon icon="shopping-bag" />
+                        <Icon icon="gavel" />
                         <span>Browse Auction House</span>
                       </button>
                     </div>
@@ -1107,7 +1108,7 @@ export default function TwinkleTradeWorkspace({
                         {filteredItems.length === 0 ? (
                           <div className={emptyFilterCls}>
                             {items.length === 0
-                              ? 'Your Satchel is empty.'
+                              ? 'Your bag is empty.'
                               : 'No materials match that filter.'}
                           </div>
                         ) : (
@@ -1417,7 +1418,7 @@ export default function TwinkleTradeWorkspace({
                                       recipes={catalogRecipes}
                                       ownedBySlug={ownedBySlug}
                                       mode="view"
-                                      headingNote="vs. your Satchel"
+                                      headingNote="vs. your bag"
                                       onSelectRecipe={jumpToRecipe}
                                     />
                                   ) : selectedItem.quantity > 0 ? (
@@ -1437,7 +1438,7 @@ export default function TwinkleTradeWorkspace({
                                     <p className="insp-open-hint">
                                       {selectedItem.tradable
                                         ? 'Craft with this in the Forge, sell it on the Auction House, or trade with friends.'
-                                        : 'Soulbound — kept safely in your Twinkle Satchel.'}
+                                        : 'Soulbound — kept safely in your bag.'}
                                     </p>
                                   )}
                                 </div>

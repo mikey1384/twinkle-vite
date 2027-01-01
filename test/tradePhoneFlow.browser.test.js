@@ -41,7 +41,7 @@ function book() {
 }
 const requestHelpers = {
   loadTradeFeed: async (a) => { s.feedReads.push(a); await wait(); if (s.failFeed) throw new Error('down'); return structuredClone(a.cursor ? s.feedMore : s.feed); },
-  loadForgeState: async () => ({ satchel: { items: s.bag || [], inkDustBalance: 0 }, recipes: [] }),
+  loadForgeState: async () => ({ satchel: { items: s.bag || [], inkDustBalance: 0, recipeViews: s.recipeViews }, recipes: [] }),
   loadMyListedAICards: async () => ({ cards: [] }), getMyAICardOffers: async () => ({ offers: [] }), getIncomingCardOffers: async () => ({ offers: [] }),
   loadAuctionHouseCommodities: async () => { s.reads++; s.reading++; await wait(); s.reading--; if (s.failReads) throw new Error('Could not reach the market.'); return { commodities: book(), recipes: [], feeRatePercent: 0, listingDurationHours: 48, updatedAt: 1 }; },
   loadMyAuctionHouseActivity: async () => { const uid = window.userId || 7; await wait(); if (s.slowOrders) await new Promise((r) => setTimeout(r, s.slowOrders)); if (uid !== 7) return { activeListings: [], pastListings: [], recentTrades: [], reclaimedItems: [], buyOrders: [] }; return { ...(s.refund ? { coins: s.refund } : {}), activeListings: [], pastListings: [], recentTrades: [], reclaimedItems: [], buyOrders: structuredClone(s.orders) }; },
@@ -56,7 +56,7 @@ const requestHelpers = {
   },
   instantSellAuctionHouseItem: async (a) => { const duplicate = s.sells.some((x) => x.clientRequestId === a.clientRequestId); s.sells.push(a); await wait(); if (s.dropReply) throw new Error('Network error.'); return { duplicate, coins: s.coins, filledQty: a.quantity, totalCoinsEarned: 32 }; },
   cancelAuctionHouseBuyOrder: async (id) => { s.cancels.push(id); await wait(); const o = s.orders.find((x) => x.id === id); o.status = 'cancelled'; s.coins += o.escrowedCoins; return { coins: s.coins, refundedCoins: o.escrowedCoins }; },
-  loadMarketPriceHistory: async (p) => { const day = 86400; const start = 1797000000; return { assetType: 'material', scope: 'material', requestedWindow: p.window, effectiveWindow: p.window, medianPrice: 15, p25Price: 10, p75Price: 20, saleCount: 106, totalVolumeCoins: 25600, lowSample: false, series: [8, 13, 18, 11, 30, 31].map((m, i) => ({ dayStart: start + i * day * 2, medianPrice: m, minPrice: 5, maxPrice: m + 5, tradeCount: 5, totalQty: 9, volumeCoins: 90 })), recentSales: [], generatedAt: start }; }
+  loadMarketPriceHistory: async (p) => { const day = 86400; const start = 1797000000; return { assetType: 'material', scope: 'material', requestedWindow: p.window, effectiveWindow: p.window, medianPrice: 15, p25Price: 10, p75Price: 20, saleCount: 106, totalVolumeCoins: 25600, lowSample: false, series: [8, 13, 18, 11, 30, 31].map((m, i) => ({ dayStart: start + i * day * 2, medianPrice: m, minPrice: 5, maxPrice: m + 5, tradeCount: 5, totalQty: 9, volumeCoins: 90 })), recentSales: [], generatedAt: start, ...(s.prices?.[p.itemSlug] || {}) }; }
 };
 window.switchUser = (id) => { window.userId = id; bump(); };
 const actions = { onSetUserState: ({ userId, newState }) => { if (userId !== (window.userId || 7)) return; window.coins = newState.twinkleCoins; bump(); } };
@@ -72,12 +72,12 @@ import React from 'react';
 import { createRoot } from 'react-dom/client';
 import { MemoryRouter, useLocation, useNavigate } from 'react-router-dom';
 import { library } from '@fortawesome/fontawesome-svg-core';
-import { faArrowsRotate, faArrowUp, faBolt, faBriefcase, faChartLine, faChartPie, faCheck, faChevronDown, faChevronLeft, faChevronUp, faCircleCheck, faCoins, faCubes, faExchangeAlt, faHandshake, faShoppingBag, faSpinner, faTag } from '@fortawesome/pro-solid-svg-icons';
+import { faArrowsRotate, faArrowUp, faBackpack, faGavel, faBolt, faBriefcase, faChartLine, faChartPie, faCheck, faChevronDown, faChevronLeft, faChevronUp, faCircleCheck, faCoins, faCubes, faExchangeAlt, faHandshake, faShoppingBag, faSpinner, faTag } from '@fortawesome/pro-solid-svg-icons';
 import AuctionHousePanel from './src/components/Satchel/AuctionHousePanel';
 import TwinkleTradeWorkspace from './src/components/Satchel/TwinkleTradeWorkspace';
 import { parseTradeSearchParams } from './src/containers/Explore/Trade/queryParams';
 import { useTradeItemRoute } from './src/containers/Explore/Trade/useTradeItemRoute';
-library.add(faArrowsRotate, faArrowUp, faBolt, faBriefcase, faChartLine, faChartPie, faCheck, faChevronDown, faChevronLeft, faChevronUp, faCircleCheck, faCoins, faCubes, faExchangeAlt, faHandshake, faShoppingBag, faSpinner, faTag);
+library.add(faArrowsRotate, faArrowUp, faBackpack, faGavel, faBolt, faBriefcase, faChartLine, faChartPie, faCheck, faChevronDown, faChevronLeft, faChevronUp, faCircleCheck, faCoins, faCubes, faExchangeAlt, faHandshake, faShoppingBag, faSpinner, faTag);
 const noop = () => {};
 const done = async () => {};
 function Page() {
@@ -106,7 +106,7 @@ async function compile() {
     stdin: { contents: fixture, resolveDir: repo, loader: 'tsx' },
     bundle: true, write: false, format: 'iife', platform: 'browser', jsx: 'transform',
     alias: { 'react-sanitized-html': path.join(repo, 'src/shims/react-sanitized-html.tsx') },
-    loader: { '.gif': 'dataurl', '.png': 'dataurl', '.svg': 'dataurl', '.jpg': 'dataurl', '.webp': 'dataurl', '.mp3': 'dataurl' },
+    loader: { '.gif': 'dataurl', '.png': 'dataurl', '.svg': 'dataurl', '.jpg': 'dataurl', '.webp': 'dataurl', '.ttf': 'dataurl', '.mp3': 'dataurl' },
     define: { 'process.env.NODE_ENV': '"development"', 'import.meta.env': '{}' },
     plugins: [{
       name: 'trade-fixture',
@@ -602,5 +602,135 @@ test('In My Bag opens items ready to sell, and leaving it goes back to buying', 
       await page.screenshot({ path: path.join(process.env.TRADE_SHOTS, `bag-${width}.png`) });
     }
     assert.deepEqual(page.errors, []);
+  }));
+});
+
+// Runs in the page after feedPage(): prices, recipes and facts for the cards.
+function cardFacts() {
+  const s = window.server;
+  const ing = (name, quantity) => ({ itemSlug: name.toLowerCase().replace(/[ -]/g, '_'), name, rarity: 'common', iconKey: name.toLowerCase().replace(/[ -]/g, '_'), quantity });
+  const recipe = (slug, name, rarity, sortOrder, ingredients, outputItemSlug = null) => ({ slug, name, category: 'x', rarity, outputType: outputItemSlug ? 'satchel_item' : 'word_battle_black_card', outputItemSlug, description: '', sortOrder, ingredients });
+  s.recipeViews = [
+    recipe('common', 'Common Word Battle Black Card', 'common', 1, [ing('Ink Dust', 100), ing('Parchment Essence', 8)]),
+    recipe('elite', 'Elite Word Battle Black Card', 'epic', 2, [ing('Elite Prism', 3), ing('Boss Lexicon Core', 25)]),
+    recipe('ingot', 'Bound Ink Ingot', 'uncommon', 3, [ing('Ink Dust', 60), ing('Parchment Essence', 6)], 'bound_ink_ingot'),
+    recipe('dew', 'Hourglass Dew', 'uncommon', 4, [ing('Ink Dust', 8)], 'hourglass_dew'),
+    recipe('lens', 'Scholar’s Lens', 'rare', 5, [ing('Ink Dust', 12)], 'scholars_lens')
+  ];
+  for (const item of s.items) Object.assign(item, { iconKey: item.itemSlug, dropSources: [{ key: 'word_battle', label: 'Word Battles', detail: 'Lv4 and up' }] });
+  s.bag.push({ itemSlug: 'ink_dust', name: 'Ink Dust', tradable: true, quantity: 69, availableQuantity: 69, lockedQuantity: 0, category: 'reagent', rarity: 'common', iconKey: 'ink_dust', flavorText: 'Fine dust left behind by beaten words.' });
+  const rarity = { elite_prism: 'epic', prismatic_lexicon_heart: 'legendary', rare_spark: 'rare', syntax_crystal: 'rare', boss_lexicon_core: 'epic' };
+  for (const item of s.items) item.rarity = rarity[item.itemSlug] || 'common';
+  for (const row of s.feed.rows) for (const item of row.items) if (item.itemSlug) Object.assign(item, { iconKey: item.itemSlug, rarity: rarity[item.itemSlug] || 'common' });
+  s.prices = {
+    ink_dust: { medianPrice: 18, p25Price: 10, p75Price: 20, saleCount: 126 },
+    elite_prism: { medianPrice: 250000, p25Price: 250000, p75Price: 250000, saleCount: 2, lowSample: true },
+    prismatic_lexicon_heart: { medianPrice: null, p25Price: null, p75Price: null, saleCount: 0, lowSample: true }
+  };
+}
+
+test('a material in the feed opens its card: price, how many I own, what it makes', { timeout: 60000 }, async (t) => {
+  const bundle = await compile();
+  const shots = process.env.TRADE_SHOTS;
+  if (shots) mkdirSync(shots, { recursive: true });
+  const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH });
+  t.after(() => browser.close());
+  const setup = `(${feedPage})(); (${cardFacts})();`;
+  const fits = async (page, card) => {
+    await page.waitForTimeout(200); // the card has settled
+    const box = await card.boundingBox();
+    const view = page.viewportSize();
+    return box.x >= 0 && box.y >= 0 && box.x + box.width <= view.width && box.y + box.height <= view.height;
+  };
+
+  const page = await open(browser, bundle, 1280, 800, true, setup);
+  const feed = page.getByTestId('trade-feed');
+  const card = (name) => page.getByRole('dialog', { name: `About ${name}` });
+  const prism = feed.getByRole('button', { name: 'Elite Prism details' }).last();
+  await prism.waitFor();
+  assert.equal(await page.evaluate(() => window.server.reads), 0, 'nothing is read before anyone asks');
+
+  // A pointer passing over opens nothing and asks for nothing.
+  await prism.hover();
+  await page.mouse.move(1270, 790);
+  await page.waitForTimeout(700);
+  assert.equal(await card('Elite Prism').count(), 0);
+  assert.equal(await page.evaluate(() => window.server.reads), 0);
+
+  // Few sales: an estimate, and it says so.
+  await prism.hover();
+  await card('Elite Prism').getByText('Estimated price').waitFor();
+  await card('Elite Prism').getByText('From only 2 sales').waitFor();
+  assert.match(await card('Elite Prism').innerText(), /You own\s+4\s+Worth about 1M/);
+  assert.match(await card('Elite Prism').innerText(), /Elite Word Battle Black Card\s+Still needs 25 Boss Lexicon Core\s+4 \/ 3/);
+  assert.equal(await fits(page, card('Elite Prism')), true);
+  if (shots) await page.screenshot({ path: path.join(shots, 'card-prism-1280.png') });
+
+  // The pointer can move onto the card, and leaving closes it.
+  await card('Elite Prism').hover();
+  await page.waitForTimeout(400);
+  assert.equal(await card('Elite Prism').count(), 1);
+  await page.mouse.move(1270, 790);
+  await card('Elite Prism').waitFor({ state: 'detached' });
+
+  // Never sold, never owned: no invented price.
+  await feed.getByRole('button', { name: 'Prismatic Lexicon Heart details' }).last().hover();
+  await card('Prismatic Lexicon Heart').getByText('No recent sales').waitFor();
+  assert.match(await card('Prismatic Lexicon Heart').innerText(), /You own\s+0\s+None yet/);
+  await page.mouse.move(1270, 790);
+  await card('Prismatic Lexicon Heart').waitFor({ state: 'detached' });
+  assert.equal(await page.evaluate(() => window.server.reads), 1, 'one read serves every card');
+
+  // Plenty of sales. The ready recipe comes first; the rest are one press away.
+  await feed.getByRole('button', { name: 'Ink Dust details' }).last().hover();
+  const dust = card('Ink Dust');
+  await dust.getByText('Most sell for 10–20').waitFor();
+  await dust.getByText('Best offer').waitFor();
+  assert.equal(await fits(page, dust), true);
+  if (shots) await page.screenshot({ path: path.join(shots, 'card-dust-1280.png') });
+  // The card grew while it loaded, right above a pointer that never moved.
+  await page.waitForTimeout(700);
+  assert.equal(await dust.isVisible(), true, 'stays open under a still pointer');
+  assert.equal(await dust.getByText('Common Word Battle Black Card').count(), 1);
+  await dust.getByRole('button', { name: 'Show all 4' }).click();
+  await dust.getByText('Bound Ink Ingot').waitFor();
+  await dust.getByText('Hourglass Dew').waitFor();
+  assert.equal(await fits(page, dust), true);
+  await page.keyboard.press('Escape');
+  await dust.waitFor({ state: 'detached' });
+
+  // By keyboard, Escape gives the focus back.
+  await prism.focus();
+  await page.keyboard.press('Enter');
+  await card('Elite Prism').waitFor();
+  await page.keyboard.press('Escape');
+  await card('Elite Prism').waitFor({ state: 'detached' });
+  assert.equal(await prism.evaluate((el) => el === document.activeElement), true);
+
+  // In a grouped post, hover opens the card and a press still opens the item.
+  const pill = feed.getByRole('button', { name: /^12 Rare Spark/ });
+  await page.mouse.move(1270, 5);
+  await pill.hover();
+  await card('Rare Spark').waitFor();
+  await pill.click();
+  await page.waitForFunction(() => window.search.includes('tab=auction') || window.search.includes('item=rare_spark'));
+  assert.equal(await card('Rare Spark').count(), 0);
+  assert.deepEqual(page.errors, []);
+  await page.close();
+
+  await Promise.all([320, 390].map(async (width) => {
+    const phone = await open(browser, bundle, width, 760, true, setup);
+    const name = phone.getByRole('button', { name: 'Elite Prism details' }).last();
+    await name.click();
+    const shown = phone.getByRole('dialog', { name: 'About Elite Prism' });
+    await shown.getByText('Estimated price').waitFor();
+    await shown.getByText('Found in').waitFor();
+    assert.equal(await fits(phone, shown), true, `fits ${width}px`);
+    if (shots) await phone.screenshot({ path: path.join(shots, `card-${width}.png`) });
+    await phone.mouse.click(width - 4, 4);
+    await shown.waitFor({ state: 'detached' });
+    assert.equal(await phone.evaluate(() => window.search), '', 'a tap on the name goes nowhere');
+    assert.deepEqual(phone.errors, []);
+    await phone.close();
   }));
 });

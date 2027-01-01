@@ -111,7 +111,7 @@ export default function Collect({
                   width: '100%'
                 }}
               >
-                Auction House, Satchel &amp; Shares
+                Auction House, Bag &amp; Shares
               </p>
             </div>
           </div>

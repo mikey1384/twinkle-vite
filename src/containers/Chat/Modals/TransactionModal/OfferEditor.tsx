@@ -301,7 +301,7 @@ export default function OfferEditor({
             Cards <span aria-hidden="true">+</span>
           </button>
           <button type="button" onClick={() => onChoose('material')}>
-            <Icon icon="briefcase" />
+            <Icon icon="backpack" />
             Materials <span aria-hidden="true">+</span>
           </button>
           <button type="button" onClick={() => onChoose('group')}>

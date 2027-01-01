@@ -47,7 +47,7 @@ function soundFor(drop: LootDrop) {
 // WoW × Dragon Quest post-battle loot chest:
 // - Named RPG spoils for Coins, XP, and Word Master points
 // - Staggered Satchel material, Battery, and Black Card slots with rarity beams,
-//   inline "Added to Satchel" / "Tradable" badges, Forge progress pills, and dark tooltips
+//   inline "Added to your bag" / "Tradable" badges, Forge progress pills, and dark tooltips
 // - Zero deflating "Nothing else dropped" messages!
 export default function LootWindow({
   summary,
@@ -217,7 +217,7 @@ export default function LootWindow({
                 setSatchelOpen(true);
               }}
             >
-              Open Satchel
+              Open Bag
             </button>
             <button
               type="button"
@@ -338,7 +338,7 @@ function DropSlot({
 
           {drop.kind === 'satchel_item' && (
             <div className={slotTagRowCls}>
-              <span className={satchelTagCls}>Added to Satchel</span>
+              <span className={satchelTagCls}>Added to your bag</span>
               {drop.tradable && (
                 <span className={tradableTagCls}>Tradable ✓</span>
               )}
@@ -386,7 +386,7 @@ function DropSlot({
         <div className={tooltipBoxCls}>
           <p>{drop.flavorText}</p>
           <span className="tip-foot">
-            Held in Satchel: {drop.newBalance} ·{' '}
+            In your bag: {drop.newBalance} ·{' '}
             {drop.tradable
               ? 'Craft now, trade with friends, or save for future recipes'
               : 'Soulbound collection item'}

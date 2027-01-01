@@ -196,7 +196,7 @@ export default function AssetList({
           >
             {onRemove && (
               <div className="asset-heading">
-                <b>Satchel material</b>
+                <b>Material</b>
                 <button
                   type="button"
                   className="remove"
@@ -241,7 +241,7 @@ export default function AssetList({
                     <span className="mat-unavail">No longer available</span>
                   ) : (
                     !onRemove && (
-                      <span className="mat-kind">Satchel Material</span>
+                      <span className="mat-kind">Material</span>
                     )
                   )}
                 </div>

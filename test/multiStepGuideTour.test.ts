@@ -36,9 +36,9 @@ const read = (path: string) => readFileSync(join(here, '../src', path), 'utf8');
 const NEW_TARGETS = {
   'ai-cards-my-cards': 'My cards',
   'ai-cards-saved': 'Saved',
-  'satchel-entry': 'Satchel & Forge',
+  'satchel-entry': 'Bag & Forge',
   'forge-recipes': 'The Forge',
-  'satchel-materials': 'Satchel',
+  'satchel-materials': 'Bag',
   'auction-house-tab': 'Auction House'
 } as const;
 
@@ -50,7 +50,7 @@ const DISTILL_TOUR = [
   },
   {
     target: 'satchel-materials',
-    caption: 'Distilled Ink Dust and Essences land in your Satchel.',
+    caption: 'Distilled Ink Dust and Essences land in your bag.',
     navigateTo: '/ai-cards?panel=satchel'
   },
   {

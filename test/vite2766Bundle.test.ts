@@ -791,11 +791,11 @@ test('G2 P2/P2: the reveal is a personal receipt only for this member’s grant,
   const { default: Reveal } = loadReveal();
   const items = distillation.getAICardDistillationYield({ level: 1, quality: 'common' })!.items;
   const spectator = renderToStaticMarkup(React.createElement(Reveal, { ritual: buildDistillRitual(items, 'presentation') }));
-  assert.doesNotMatch(spectator, /your Satchel/);
+  assert.doesNotMatch(spectator, /your bag/);
   assert.doesNotMatch(spectator, /held/);
   assert.match(spectator, /\+3 Ink Dust/);
   const legacy = renderToStaticMarkup(React.createElement(Reveal, { ritual: { kind: 'distill', essenceSlug: 'ink_dust', essenceName: 'Ink Dust', quantity: 3, iconKey: 'ink_dust' } }));
-  assert.doesNotMatch(legacy, /your Satchel/, 'a ritual without a source is never a receipt');
+  assert.doesNotMatch(legacy, /your bag/, 'a ritual without a source is never a receipt');
 
   const replay = buildDistillRitual(
     distillation.withCurrentHoldings(
@@ -805,7 +805,7 @@ test('G2 P2/P2: the reveal is a personal receipt only for this member’s grant,
     'grant'
   );
   const receipt = renderToStaticMarkup(React.createElement(Reveal, { ritual: replay }));
-  assert.match(receipt, /Distilled into your Satchel/);
+  assert.match(receipt, /Distilled into your bag/);
   assert.match(receipt, /12 held/);
   assert.doesNotMatch(receipt, /40/, 'the historical balance is never shown as held');
 });
@@ -914,7 +914,7 @@ test('G2 P1/P2: a lost Forge craft replays its original ID after a remount, even
   assert.equal(sent.length, 2);
   assert.equal(sent[1].clientRequestId, sent[0].clientRequestId);
   tree = render();
-  assert.match(markup(tree), /Now in your Satchel \(1 held\)/, 'current holding, not the historical balanceAfter');
+  assert.match(markup(tree), /Now in your bag \(1 held\)/, 'current holding, not the historical balanceAfter');
   assert.equal(cta(tree).props.disabled, true, 'settled: a new craft needs ingredients again');
 
   // with enough ingredients, a definite answer ends the request: next craft is new

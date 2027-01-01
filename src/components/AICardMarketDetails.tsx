@@ -81,7 +81,7 @@ export function DistilledValue({ card }: { card: Partial<Card> }) {
       </div>
       <div style={{ marginTop: 'var(--ai-card-value-gap, 0.5rem)' }}>
         <b>
-          {yieldSpec ? formatDistillItems(yieldSpec.items) : 'Satchel materials'}
+          {yieldSpec ? formatDistillItems(yieldSpec.items) : 'Materials'}
         </b>
       </div>
       <div style={{ fontSize: '0.9em', color: Color.darkGray() }}>

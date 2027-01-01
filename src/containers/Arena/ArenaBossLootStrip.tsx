@@ -53,8 +53,8 @@ export default function ArenaBossLootStrip({
               </div>
               <p className="loot-sub">
                 {loot.firstDefeat
-                  ? 'Added to your Twinkle Satchel for slaying this Arena Boss!'
-                  : 'Bonus Satchel haul added for defeating this Arena Boss.'}
+                  ? 'Added to your bag for slaying this Arena Boss!'
+                  : 'Bonus items added to your bag for defeating this Arena Boss.'}
               </p>
             </div>
           </div>
@@ -64,7 +64,7 @@ export default function ArenaBossLootStrip({
             onClick={() => setSatchelOpen(true)}
           >
             <Icon icon="hammer" />
-            <span>Open Satchel &amp; Forge</span>
+            <span>Open Bag &amp; Forge</span>
           </button>
         </div>
 
@@ -126,7 +126,7 @@ export default function ArenaBossLootStrip({
           onClick={() => setSatchelOpen(true)}
         >
           <Icon icon="hammer" />
-          <span>Open Satchel &amp; Forge</span>
+          <span>Open Bag &amp; Forge</span>
         </button>
       </div>
 

@@ -229,7 +229,7 @@ export default function AICards() {
                       onClick={handleOpenSatchelPanel}
                     >
                       <Icon icon="hammer" />
-                      <span>Satchel &amp; Forge</span>
+                      <span>Bag &amp; Forge</span>
                     </Button>
                   </span>
                 ) : null}

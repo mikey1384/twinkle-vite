@@ -211,7 +211,7 @@ export default function MyTradesPanel({
       const res = await cancelAuctionHouseListing(listingId);
       setNotice(
         res.returnedQuantity > 0
-          ? `Cancelled listing and returned ${res.returnedQuantity}× ${itemName} to your Satchel (0 fee).`
+          ? `Cancelled listing and returned ${res.returnedQuantity}× ${itemName} to your bag (0 fee).`
           : `Listing updated.`
       );
       await Promise.all([refresh(), onMutated()]);

@@ -205,7 +205,7 @@ export function describeRecipeOutput(recipe: CatalogRecipe): string {
   if (makesBlackCard(recipe.outputType)) return 'Black AI Card';
   if (recipe.category === 'battle_consumable') return 'Battle Craft';
   if (recipe.category === 'catalyst_transmute') return 'Catalyst';
-  return 'Satchel item';
+  return 'Item';
 }
 
 export function recipeOutputIconKey(recipe: CatalogRecipe): string {

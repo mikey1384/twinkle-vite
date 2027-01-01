@@ -92,7 +92,7 @@ export function buildDistillRitual(
     source,
     kind: 'distill',
     essenceSlug: lead?.itemSlug || 'elite_prism',
-    essenceName: lead?.itemName || 'Satchel Essence',
+    essenceName: lead?.itemName || 'Essence',
     quantity: lead?.quantity || 1,
     iconKey: lead?.iconKey || lead?.itemSlug || 'elite_prism',
     items

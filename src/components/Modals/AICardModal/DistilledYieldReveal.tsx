@@ -101,7 +101,7 @@ export default function DistilledYieldReveal({
       data-distill-reveal={isReceipt ? 'receipt' : 'presentation'}
     >
       <div className="reveal-title">
-        {isReceipt ? 'Distilled into your Satchel' : 'This card was distilled into'}
+        {isReceipt ? 'Distilled into your bag' : 'This card was distilled into'}
       </div>
       <ul className="reveal-list">
         {items.map((item) => {

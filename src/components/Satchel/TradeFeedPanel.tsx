@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { css, cx } from '@emotion/css';
 import Button from '~/components/Button';
 import FilterBar from '~/components/FilterBar';
@@ -16,6 +16,8 @@ import {
   type AuctionCategory
 } from './AuctionHousePanel';
 import { getSatchelIconUri } from './itemArt';
+import MaterialRecipePopover from './MaterialRecipePopover';
+import { buildOwnedBySlug } from './recipeProgress';
 import {
   describeFeedRow,
   feedAction,
@@ -25,7 +27,8 @@ import {
   type TradeFeedPage,
   type TradeFeedRow
 } from './tradeFeed';
-import type { SatchelItem } from './types';
+import useMaterialCatalog from './useMaterialCatalog';
+import type { CatalogRecipe, SatchelItem } from './types';
 
 type FeedFilter = 'all' | AuctionCategory;
 
@@ -36,6 +39,8 @@ const FILTERS: Array<{ key: FeedFilter; label: string }> = [
   { key: 'project_shares', label: 'Shares' }
 ];
 const REFRESH_MS = 60_000;
+// The same pause as the member names beside it.
+const CARD_HOVER_MS = 500;
 
 interface FeedState extends TradeFeedPage {
   pagesLoaded: number;
@@ -47,6 +52,7 @@ let lastFeed: { userId: number; filter: FeedFilter; feed: FeedState } | null =
 
 export default function TradeFeedPanel({
   satchelItems,
+  recipes,
   onBuyMaterial,
   onSellMaterial,
   onInspectCard,
@@ -54,6 +60,7 @@ export default function TradeFeedPanel({
   onOpenMyTrades
 }: {
   satchelItems: SatchelItem[];
+  recipes: CatalogRecipe[];
   onBuyMaterial: (itemSlug: string) => void;
   onSellMaterial: (itemSlug: string) => void;
   onInspectCard: (cardId: number) => void;
@@ -62,6 +69,11 @@ export default function TradeFeedPanel({
 }) {
   const userId = Number(useKeyContext((v) => v.myState.userId)) || 0;
   const loadTradeFeed = useAppContext((v) => v.requestHelpers.loadTradeFeed);
+  const { commodityBySlug, loadCatalog } = useMaterialCatalog(userId);
+  const ownedBySlug = useMemo(
+    () => buildOwnedBySlug(satchelItems),
+    [satchelItems]
+  );
   const [filter, setFilter] = useState<FeedFilter>(() =>
     lastFeed?.userId === userId ? lastFeed.filter : 'all'
   );
@@ -270,6 +282,42 @@ export default function TradeFeedPanel({
     );
   }
 
+  // Hover or tap a material for its card, like the member names.
+  function renderMaterial(
+    item: TradeFeedItem,
+    children: React.ReactNode,
+    trigger: Pick<
+      React.ComponentProps<typeof MaterialRecipePopover>,
+      'as' | 'className' | 'tabbable'
+    >
+  ) {
+    const itemSlug = item.itemSlug || '';
+    const owned = satchelItems.find((each) => each.itemSlug === itemSlug);
+    const known = commodityBySlug[itemSlug] || owned;
+    return (
+      <MaterialRecipePopover
+        item={{
+          ...known,
+          rarity: item.rarity || known?.rarity || 'common',
+          itemSlug,
+          name: known?.name || item.label,
+          iconKey: item.iconKey || known?.iconKey || itemSlug
+        }}
+        recipes={recipes}
+        ownedBySlug={ownedBySlug}
+        ownedItem={owned}
+        hoverDelayMs={CARD_HOVER_MS}
+        onWanted={loadCatalog}
+        {...trigger}
+        ariaLabel={
+          trigger.as === 'hover' ? undefined : `${known?.name || item.label} details`
+        }
+      >
+        {children}
+      </MaterialRecipePopover>
+    );
+  }
+
   function renderRow(row: TradeFeedRow) {
     const [item] = row.items;
     const single = row.count === 1;
@@ -277,7 +325,14 @@ export default function TradeFeedPanel({
     const action = feedAction(row, userId, canSell(item));
     return (
       <li key={row.id} className={rowCls} data-kind={row.kind}>
-        <ItemArt item={item} />
+        {item.itemSlug ? (
+          renderMaterial(item, <ItemArt item={item} />, {
+            className: artTriggerCls,
+            tabbable: false
+          })
+        ) : (
+          <ItemArt item={item} />
+        )}
         <div className="copy">
           <div className="line">
             <UsernameText
@@ -285,7 +340,12 @@ export default function TradeFeedPanel({
               user={row.member as any}
               displayedName={row.member.id === userId ? 'You' : undefined}
             />{' '}
-            {verb} <b>{what}</b>
+            {verb}{' '}
+            {isOneMaterial(row) ? (
+              renderMaterial(item, what, { as: 'text', className: nameCls })
+            ) : (
+              <b>{what}</b>
+            )}
           </div>
           <div className="detail">
             {detail}
@@ -304,18 +364,30 @@ export default function TradeFeedPanel({
           </div>
           {!single && (
             <div className="items">
-              {row.items.map((each, i) => (
-                <button
-                  key={i}
-                  type="button"
-                  aria-label={`${feedItemName(each)}, ${feedPrice(each)}`}
-                  onClick={() => handleOpen(row, each)}
-                >
-                  <span>{feedItemName(each)}</span>
-                  <Icon icon="coins" style={{ color: '#d97706' }} />
-                  {addCommasToNumber(each.priceCoins)}
-                </button>
-              ))}
+              {row.items.map((each, i) => {
+                const pill = (
+                  <button
+                    key={i}
+                    type="button"
+                    aria-label={`${feedItemName(each)}, ${feedPrice(each)}`}
+                    onClick={() => handleOpen(row, each)}
+                  >
+                    <span>{feedItemName(each)}</span>
+                    <Icon icon="coins" style={{ color: '#d97706' }} />
+                    {addCommasToNumber(each.priceCoins)}
+                  </button>
+                );
+                return each.itemSlug ? (
+                  <React.Fragment key={i}>
+                    {renderMaterial(each, pill, {
+                      as: 'hover',
+                      className: 'pill'
+                    })}
+                  </React.Fragment>
+                ) : (
+                  pill
+                );
+              })}
               {row.count > row.items.length && (
                 <span className="rest">
                   and {addCommasToNumber(row.count - row.items.length)} more
@@ -340,6 +412,16 @@ export default function TradeFeedPanel({
   }
 }
 
+// "8 Ink Dust", even when it went at several prices.
+function isOneMaterial(row: TradeFeedRow) {
+  const slug = row.items[0].itemSlug;
+  return (
+    !!slug &&
+    row.count === row.items.length &&
+    row.items.every((item) => item.itemSlug === slug)
+  );
+}
+
 function ItemArt({ item }: { item: TradeFeedItem }) {
   if (item.aiCard) {
     return (
@@ -357,6 +439,37 @@ function ItemArt({ item }: { item: TradeFeedItem }) {
     </div>
   );
 }
+
+const focusRing = `
+  &:focus-visible {
+    outline: 2px solid var(--tw-accent, #418ceb);
+    outline-offset: 2px;
+    border-radius: 4px;
+  }
+`;
+
+const nameCls = css`
+  font-weight: 700;
+  cursor: pointer;
+  touch-action: manipulation;
+  ${focusRing}
+  @media (hover: hover) and (pointer: fine) {
+    &:hover {
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+  }
+`;
+
+const artTriggerCls = css`
+  flex: 0 0 44px;
+  align-self: flex-start;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  ${focusRing}
+`;
 
 const rootCls = css`
   &:focus {
@@ -449,6 +562,10 @@ const rowCls = css`
     align-items: center;
     gap: 6px;
     margin-top: 8px;
+  }
+  .items .pill {
+    display: inline-flex;
+    max-width: 100%;
   }
   .items button {
     display: inline-flex;

@@ -183,7 +183,7 @@ export default function ReviewModal({
         )}
         {mode === 'trade' && (terms.give.materials?.length || 0) > 0 && (
           <p className={noticeClass}>
-            Your offered Satchel materials are held in escrow until{' '}
+            Your offered materials are held in escrow until{' '}
             {partnerName} accepts or you withdraw the offer.
           </p>
         )}

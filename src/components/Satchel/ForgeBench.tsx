@@ -594,8 +594,8 @@ export default function ForgeBench({
                 </h4>
                 <p>
                   {typeof revealResult.grantedItem.heldNow === 'number'
-                    ? `Now in your Satchel (${revealResult.grantedItem.heldNow.toLocaleString('en-US')} held).`
-                    : `Added to your Satchel (${Number(
+                    ? `Now in your bag (${revealResult.grantedItem.heldNow.toLocaleString('en-US')} held).`
+                    : `Added to your bag (${Number(
                         revealResult.grantedItem.balanceAfter
                       ).toLocaleString('en-US')} held right after this craft).`}
                 </p>
@@ -988,7 +988,7 @@ export default function ForgeBench({
                       aria-label={
                         craftableRecipeSlug
                           ? `Open Forge recipe for ${ing.name} (${ing.available} of ${ing.required} available)`
-                          : `Inspect ${ing.name} in Satchel (${ing.available} of ${ing.required} available)`
+                          : `Inspect ${ing.name} in your bag (${ing.available} of ${ing.required} available)`
                       }
                       onClick={() => {
                         if (craftableRecipeSlug) {

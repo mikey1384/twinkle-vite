@@ -98,7 +98,7 @@ const TAILORED_SCRIPTS: Record<string, BossIntroScript> = {
         id: 'stakes',
         kicker: 'THE STAKES',
         expression: 'intense',
-        line: 'Clear the win line under real timing and you claim the boss chest. Take me down strictly Solo to unlock rare Satchel catalyst rolls!'
+        line: 'Clear the win line under real timing and you claim the boss chest. Take me down strictly Solo to unlock rare catalyst rolls!'
       },
       {
         id: 'ready',
@@ -132,7 +132,7 @@ const TAILORED_SCRIPTS: Record<string, BossIntroScript> = {
         id: 'stakes',
         kicker: 'THE STAKES',
         expression: 'intense',
-        line: 'The bell rings the instant you start. Listening plays once, no replays — and clearing this paper Solo puts rare Satchel catalysts on the line.'
+        line: 'The bell rings the instant you start. Listening plays once, no replays — and clearing this paper Solo puts rare catalysts on the line.'
       },
       {
         id: 'ready',
@@ -200,7 +200,7 @@ const TAILORED_SCRIPTS: Record<string, BossIntroScript> = {
         id: 'stakes',
         kicker: 'THE STAKES',
         expression: 'intense',
-        line: 'Pinnacle-tier timed exam. Beat the win threshold Solo for high-tier Satchel catalyst drop odds!'
+        line: 'Pinnacle-tier timed exam. Beat the win threshold Solo for high-tier catalyst drop odds!'
       },
       {
         id: 'ready',
@@ -234,7 +234,7 @@ const TAILORED_SCRIPTS: Record<string, BossIntroScript> = {
         id: 'stakes',
         kicker: 'THE STAKES',
         expression: 'intense',
-        line: 'Pinnacle-tier 수능 showdown. Conquer the win line Solo to roll for rare Satchel catalysts!'
+        line: 'Pinnacle-tier 수능 showdown. Conquer the win line Solo to roll for rare catalysts!'
       },
       {
         id: 'ready',
@@ -298,7 +298,7 @@ const TAILORED_SCRIPTS: Record<string, BossIntroScript> = {
         id: 'stakes',
         kicker: 'THE STAKES',
         expression: 'intense',
-        line: 'Clear the win threshold under the real timer — and go Solo if you want bonus Satchel catalyst rolls.'
+        line: 'Clear the win threshold under the real timer — and go Solo if you want bonus catalyst rolls.'
       },
       {
         id: 'ready',
@@ -330,7 +330,7 @@ const TAILORED_SCRIPTS: Record<string, BossIntroScript> = {
         id: 'stakes',
         kicker: 'THE STAKES',
         expression: 'intense',
-        line: 'Reach the win line in timed mode to open the boss chest — Solo runs roll for rare Satchel catalysts too.'
+        line: 'Reach the win line in timed mode to open the boss chest — Solo runs roll for rare catalysts too.'
       },
       {
         id: 'ready',
@@ -362,7 +362,7 @@ const TAILORED_SCRIPTS: Record<string, BossIntroScript> = {
         id: 'stakes',
         kicker: 'THE STAKES',
         expression: 'intense',
-        line: 'Hit the win target for boss loot, and try going Solo for a shot at rare Satchel catalysts.'
+        line: 'Hit the win target for boss loot, and try going Solo for a shot at rare catalysts.'
       },
       {
         id: 'ready',
@@ -394,7 +394,7 @@ const TAILORED_SCRIPTS: Record<string, BossIntroScript> = {
         id: 'stakes',
         kicker: 'THE STAKES',
         expression: 'intense',
-        line: 'Beat the win line in timed battle mode — Solo victories roll bonus Satchel catalyst drops.'
+        line: 'Beat the win line in timed battle mode — Solo victories roll bonus catalyst drops.'
       },
       {
         id: 'ready',
@@ -426,7 +426,7 @@ const TAILORED_SCRIPTS: Record<string, BossIntroScript> = {
         id: 'stakes',
         kicker: 'THE STAKES',
         expression: 'intense',
-        line: 'Reach the win line under real timing, and run Solo to unlock rare Satchel catalyst rolls.'
+        line: 'Reach the win line under real timing, and run Solo to unlock rare catalyst rolls.'
       },
       {
         id: 'ready',
@@ -490,7 +490,7 @@ const TAILORED_SCRIPTS: Record<string, BossIntroScript> = {
         id: 'stakes',
         kicker: 'THE STAKES',
         expression: 'intense',
-        line: 'Prestige-tier exam with real section clocks. Passing Solo unlocks rare Satchel catalyst drops!'
+        line: 'Prestige-tier exam with real section clocks. Passing Solo unlocks rare catalyst drops!'
       },
       {
         id: 'ready',
@@ -522,7 +522,7 @@ const TAILORED_SCRIPTS: Record<string, BossIntroScript> = {
         id: 'stakes',
         kicker: 'THE STAKES',
         expression: 'intense',
-        line: 'Prestige-tier timed battle — pass strictly Solo to unlock rare Satchel catalyst rolls!'
+        line: 'Prestige-tier timed battle — pass strictly Solo to unlock rare catalyst rolls!'
       },
       {
         id: 'ready',
@@ -554,7 +554,7 @@ const TAILORED_SCRIPTS: Record<string, BossIntroScript> = {
         id: 'stakes',
         kicker: 'THE STAKES',
         expression: 'intense',
-        line: 'Prestige-tier Arena exam. Beat the win line Solo for rare Satchel catalyst drop chances!'
+        line: 'Prestige-tier Arena exam. Beat the win line Solo for rare catalyst drop chances!'
       },
       {
         id: 'ready',
@@ -618,7 +618,7 @@ const TAILORED_SCRIPTS: Record<string, BossIntroScript> = {
         id: 'stakes',
         kicker: 'THE STAKES',
         expression: 'intense',
-        line: 'Pinnacle-tier logic battle! Defeat me Solo for top-shelf Satchel catalyst drop odds.'
+        line: 'Pinnacle-tier logic battle! Defeat me Solo for top-shelf catalyst drop odds.'
       },
       {
         id: 'ready',
@@ -650,7 +650,7 @@ const TAILORED_SCRIPTS: Record<string, BossIntroScript> = {
         id: 'stakes',
         kicker: 'THE STAKES',
         expression: 'intense',
-        line: 'Clear the 800+ win line under real timing, and run Solo for rare Satchel catalyst drops.'
+        line: 'Clear the 800+ win line under real timing, and run Solo for rare catalyst drops.'
       },
       {
         id: 'ready',
@@ -682,7 +682,7 @@ const TAILORED_SCRIPTS: Record<string, BossIntroScript> = {
         id: 'stakes',
         kicker: 'THE STAKES',
         expression: 'intense',
-        line: 'Beat the win line in timed battle mode — go Solo to unlock rare Satchel catalyst drop rolls!'
+        line: 'Beat the win line in timed battle mode — go Solo to unlock rare catalyst drop rolls!'
       },
       {
         id: 'ready',
@@ -746,7 +746,7 @@ const TAILORED_SCRIPTS: Record<string, BossIntroScript> = {
         id: 'stakes',
         kicker: 'THE STAKES',
         expression: 'intense',
-        line: 'Clear the win threshold for boss loot — and go Solo to roll bonus Satchel catalysts!'
+        line: 'Clear the win threshold for boss loot — and go Solo to roll bonus catalysts!'
       },
       {
         id: 'ready',
@@ -778,7 +778,7 @@ const TAILORED_SCRIPTS: Record<string, BossIntroScript> = {
         id: 'stakes',
         kicker: 'THE STAKES',
         expression: 'intense',
-        line: 'Reach the win score to open the boss chest — and Solo wins get a bonus chance at rare Satchel catalysts!'
+        line: 'Reach the win score to open the boss chest — and Solo wins get a bonus chance at rare catalysts!'
       },
       {
         id: 'ready',
@@ -810,7 +810,7 @@ const TAILORED_SCRIPTS: Record<string, BossIntroScript> = {
         id: 'stakes',
         kicker: 'THE STAKES',
         expression: 'intense',
-        line: 'Beat the win line for boss loot, and try Solo for a chance at rare Satchel catalysts!'
+        line: 'Beat the win line for boss loot, and try Solo for a chance at rare catalysts!'
       },
       {
         id: 'ready',
@@ -842,7 +842,7 @@ const TAILORED_SCRIPTS: Record<string, BossIntroScript> = {
         id: 'stakes',
         kicker: 'THE STAKES',
         expression: 'intense',
-        line: 'Clear the win target under the clock — Solo runs also roll rare Satchel catalyst drops.'
+        line: 'Clear the win target under the clock — Solo runs also roll rare catalyst drops.'
       },
       {
         id: 'ready',
@@ -874,7 +874,7 @@ const TAILORED_SCRIPTS: Record<string, BossIntroScript> = {
         id: 'stakes',
         kicker: 'THE STAKES',
         expression: 'intense',
-        line: 'Hit the win line for boss loot, and conquer Solo for rare Satchel catalyst drop chances.'
+        line: 'Hit the win line for boss loot, and conquer Solo for rare catalyst drop chances.'
       },
       {
         id: 'ready',
@@ -906,7 +906,7 @@ const TAILORED_SCRIPTS: Record<string, BossIntroScript> = {
         id: 'stakes',
         kicker: 'THE STAKES',
         expression: 'intense',
-        line: 'Beat the win line in timed battle mode — Solo victories roll bonus Satchel catalyst drops.'
+        line: 'Beat the win line in timed battle mode — Solo victories roll bonus catalyst drops.'
       },
       {
         id: 'ready',
@@ -938,7 +938,7 @@ const TAILORED_SCRIPTS: Record<string, BossIntroScript> = {
         id: 'stakes',
         kicker: 'THE STAKES',
         expression: 'intense',
-        line: 'Clear the win threshold for boss loot — go Solo for bonus rare Satchel catalyst rolls!'
+        line: 'Clear the win threshold for boss loot — go Solo for bonus rare catalyst rolls!'
       },
       {
         id: 'ready',
@@ -970,7 +970,7 @@ const TAILORED_SCRIPTS: Record<string, BossIntroScript> = {
         id: 'stakes',
         kicker: 'THE STAKES',
         expression: 'intense',
-        line: 'Hit the win line under the timer, and play Solo to unlock rare Satchel catalyst rolls.'
+        line: 'Hit the win line under the timer, and play Solo to unlock rare catalyst rolls.'
       },
       {
         id: 'ready',
@@ -1002,7 +1002,7 @@ const TAILORED_SCRIPTS: Record<string, BossIntroScript> = {
         id: 'stakes',
         kicker: 'THE STAKES',
         expression: 'intense',
-        line: 'Reach the win score for boss loot — and Solo runs unlock rare Satchel catalyst rolls!'
+        line: 'Reach the win score for boss loot — and Solo runs unlock rare catalyst rolls!'
       },
       {
         id: 'ready',
@@ -1034,7 +1034,7 @@ const TAILORED_SCRIPTS: Record<string, BossIntroScript> = {
         id: 'stakes',
         kicker: 'THE STAKES',
         expression: 'intense',
-        line: 'Beat the win line for boss loot, and run Solo for a chance at rare Satchel catalysts.'
+        line: 'Beat the win line for boss loot, and run Solo for a chance at rare catalysts.'
       },
       {
         id: 'ready',
@@ -1066,7 +1066,7 @@ const TAILORED_SCRIPTS: Record<string, BossIntroScript> = {
         id: 'stakes',
         kicker: 'THE STAKES',
         expression: 'intense',
-        line: 'Hit the win score for boss loot, and go Solo to roll bonus rare Satchel catalysts!'
+        line: 'Hit the win score for boss loot, and go Solo to roll bonus rare catalysts!'
       },
       {
         id: 'ready',
@@ -1098,7 +1098,7 @@ const TAILORED_SCRIPTS: Record<string, BossIntroScript> = {
         id: 'stakes',
         kicker: 'THE STAKES',
         expression: 'intense',
-        line: 'Reach the win target under real timing — Solo wins roll bonus rare Satchel catalysts!'
+        line: 'Reach the win target under real timing — Solo wins roll bonus rare catalysts!'
       },
       {
         id: 'ready',
@@ -1130,7 +1130,7 @@ const TAILORED_SCRIPTS: Record<string, BossIntroScript> = {
         id: 'stakes',
         kicker: 'THE STAKES',
         expression: 'intense',
-        line: 'Clear the win score for boss loot, and go Solo for a shot at rare Satchel catalysts!'
+        line: 'Clear the win score for boss loot, and go Solo for a shot at rare catalysts!'
       },
       {
         id: 'ready',
@@ -1172,7 +1172,7 @@ export function getBossIntroScript(
         id: 'stakes',
         kicker: 'THE STAKES',
         expression: 'intense',
-        line: 'Clear the win line to claim the boss chest — and take it strictly Solo to unlock rare Satchel catalyst rolls!'
+        line: 'Clear the win line to claim the boss chest — and take it strictly Solo to unlock rare catalyst rolls!'
       },
       {
         id: 'ready',

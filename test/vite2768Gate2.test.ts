@@ -565,7 +565,7 @@ test('partial odds never show an invented drop table, and a missing balanceAfter
     outcome: { outcomeKey: 'material', message: 'Jackpot! You won 1 Solar Relic!', data: { materialGrant: grant } }
   }));
   assert.match(html, /×1 Solar Relic/);
-  assert.doesNotMatch(html, /Now in Satchel/);
+  assert.doesNotMatch(html, /Now in your bag/);
 });
 
 test('the reply field takes 300 emoji (code points), not 150 UTF-16 pairs, and clamps at input time', () => {

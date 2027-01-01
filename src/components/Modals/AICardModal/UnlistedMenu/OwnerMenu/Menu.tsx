@@ -438,7 +438,7 @@ export default function Menu({
               </div>
               <p className="distill-warn-text">
                 The card is <b>permanently consumed</b> and can’t be burned for
-                XP afterward. Materials go to your Satchel.
+                XP afterward. Materials go to your bag.
               </p>
               {craftBadges.map((badge) => (
                 <span key={`${badge.kind}-${badge.buildId}-${badge.craftedAt}`} className={craftedBurnWarningClass}>

@@ -226,7 +226,7 @@ test('BonusOutcome celebrates ink_dust and material wins (never the loss badge)'
   assert.match(dust, /data-bonus-outcome="ink_dust"/);
   assert.match(dust, /You won 15 Ink Dust!/);
   assert.match(dust, /\+15 Ink Dust/);
-  assert.match(dust, /Now in Satchel: <b>230<\/b>/);
+  assert.match(dust, /Now in your bag: <b>230<\/b>/);
   assert.doesNotMatch(dust, /Too bad|−500/);
 
   const relic = render({
@@ -238,7 +238,7 @@ test('BonusOutcome celebrates ink_dust and material wins (never the loss badge)'
   assert.match(relic, /Legendary drop/);
   assert.match(relic, /Jackpot! You won 1 Solar Relic!/);
   assert.match(relic, /×1 Solar Relic/);
-  assert.match(relic, /Now in Satchel: <b>3<\/b>/);
+  assert.match(relic, /Now in your bag: <b>3<\/b>/);
   assert.match(relic, /<i style="--ray:0deg"/, 'rare+ drops get the golden burst');
   assert.doesNotMatch(relic, /Too bad|−500/);
 

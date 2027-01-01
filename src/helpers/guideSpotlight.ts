@@ -90,9 +90,9 @@ export const TWINKLE_GUIDE_TARGET_LABELS: Record<TwinkleGuideTargetId, string> =
   'ai-cards-entry': 'AI Cards',
   'ai-cards-my-cards': 'My cards',
   'ai-cards-saved': 'Saved',
-  'satchel-entry': 'Satchel & Forge',
+  'satchel-entry': 'Bag & Forge',
   'forge-recipes': 'The Forge',
-  'satchel-materials': 'Satchel',
+  'satchel-materials': 'Bag',
   'auction-house-tab': 'Auction House',
   'lumine-build-entry': 'Build',
   'daily-reflection-entry': "Today's Q",
@@ -363,7 +363,7 @@ export function friendlyTwinklePageName(rawPath: string): string {
   if (path === '/daily-reflection?mode=pictures') return 'Daily Reflection · My pictures';
   if (path === '/build') return 'Lumine Build';
   if (path === '/ai-cards?panel=forge') return 'The Forge';
-  if (path === '/ai-cards?panel=satchel') return 'Satchel';
+  if (path === '/ai-cards?panel=satchel') return 'Bag';
   if (path === '/ai-cards?panel=auction-house') return 'Auction House';
   if (path === '/ai-cards?mine=1') return 'My AI Cards';
   if (path === '/ai-cards?saved=1') return 'Saved AI Cards';

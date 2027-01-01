@@ -66,7 +66,7 @@ function loadSpotlightModule(dockState: any, extraDeps: Record<string, any> = {}
     },
     '~/helpers/guideSpotlight': {
       TWINKLE_GUIDE_TARGET_LABELS: {
-        'satchel-entry': 'Satchel & Forge',
+        'satchel-entry': 'Bag & Forge',
         'forge-recipes': 'The Forge'
       },
       findGuideSpotlightTargetElement: (id: string) =>
@@ -290,7 +290,7 @@ test('desktop tour overlap nudges dock away instead of minimizing, and waits for
       });
       await mod.startGuideTour({
         steps: [
-          { target: 'satchel-entry', caption: 'Tap **Satchel & Forge**!' },
+          { target: 'satchel-entry', caption: 'Tap **Bag & Forge**!' },
           { target: 'forge-recipes', caption: 'Check **The Forge**!' }
         ],
         assistant: 'Ciel',
@@ -584,12 +584,12 @@ test('Peek Pill subtitle prioritizes Ciel live commentary and Working on it over
   assert.equal(
     formatAssistantPeekSubtitle({
       voicePhase: 'text',
-      replyText: 'Start by tapping **Satchel & Forge** to inspect your dust!',
+      replyText: 'Start by tapping **Bag & Forge** to inspect your dust!',
       replying: false,
       guideSpotlightActive: true,
-      guideTargetLabel: 'Satchel & Forge'
+      guideTargetLabel: 'Bag & Forge'
     }),
-    'Start by tapping Satchel & Forge to inspect your dust!'
+    'Start by tapping Bag & Forge to inspect your dust!'
   );
   assert.equal(
     formatAssistantPeekSubtitle({
@@ -597,7 +597,7 @@ test('Peek Pill subtitle prioritizes Ciel live commentary and Working on it over
       replyText: '',
       replying: true,
       guideSpotlightActive: true,
-      guideTargetLabel: 'Satchel & Forge'
+      guideTargetLabel: 'Bag & Forge'
     }),
     'Working on it…'
   );
@@ -607,9 +607,9 @@ test('Peek Pill subtitle prioritizes Ciel live commentary and Working on it over
       replyText: '',
       replying: false,
       guideSpotlightActive: true,
-      guideTargetLabel: 'Satchel & Forge'
+      guideTargetLabel: 'Bag & Forge'
     }),
-    'Tap Satchel & Forge'
+    'Tap Bag & Forge'
   );
   assert.equal(
     formatAssistantPeekSubtitle({
@@ -617,7 +617,7 @@ test('Peek Pill subtitle prioritizes Ciel live commentary and Working on it over
       voiceSpeaking: true,
       replyText: 'Ignored during voice',
       guideSpotlightActive: true,
-      guideTargetLabel: 'Satchel & Forge'
+      guideTargetLabel: 'Bag & Forge'
     }),
     'Speaking'
   );

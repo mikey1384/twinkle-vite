@@ -318,6 +318,9 @@ function toPopoverItem(item: AuctionHouseCommodity): RecipePopoverItem {
     name: item.name,
     rarity: item.rarity,
     iconKey: item.iconKey,
+    category: item.category,
+    lowestUnitPrice: item.lowestUnitPrice,
+    highestBuyOrderPrice: item.highestBuyOrderPrice,
     flavorText: item.flavorText,
     dropSources: item.dropSources,
     disenchantQty: item.disenchantQty,
@@ -1416,7 +1419,7 @@ function MemberAuctionHousePanel({
         message: `Sold ${filled}× ${itemName} instantly for ${addCommasToNumber(
           Number(result?.totalCoinsEarned) || 0
         )} Coins!${
-          leftover > 0 ? ` The other ${leftover} stayed in your Satchel.` : ''
+          leftover > 0 ? ` The other ${leftover} stayed in your bag.` : ''
         }`
       });
       if (isViewing(slug)) setInstantQty(1);
@@ -1555,7 +1558,7 @@ function MemberAuctionHousePanel({
         title: 'Listing cancelled',
         message:
           returned > 0
-            ? `${addCommasToNumber(returned)}× ${listing.itemName} went back to your Satchel.`
+            ? `${addCommasToNumber(returned)}× ${listing.itemName} went back to your bag.`
             : 'That listing was already closed.'
       };
     });
@@ -2931,7 +2934,7 @@ function MemberAuctionHousePanel({
                                         Post a buy order: you set Coins aside, and when
                                         someone sells to you, the{' '}
                                         {selectedCommodity.name} goes to your
-                                        Satchel.
+                                        bag.
                                       </>
                                     ) : (
                                       'Choose your price and set Coins aside. Anyone can sell to you at that price for the next 7 days.'
@@ -3429,8 +3432,8 @@ function MemberAuctionHousePanel({
                                   mode="buy"
                                   headingNote={
                                     maxBuyableFromBook > 0
-                                      ? `vs. your Satchel + ${buyQty} bought`
-                                      : 'vs. your Satchel'
+                                      ? `vs. your bag + ${buyQty} bought`
+                                      : 'vs. your bag'
                                   }
                                   maxBuyable={maxBuyableFromBook}
                                   buyBusy={tradeBlocked}

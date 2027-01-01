@@ -206,7 +206,7 @@ export default function useCharacters({
                 maxLength={400}
                 value={draft.looks}
                 disabled={Boolean(busy)}
-                placeholder="A small red fox who walks on two legs. Yellow raincoat, green satchel."
+                placeholder="A small red fox who walks on two legs. Yellow raincoat, green bag."
                 onChange={(e) =>
                   write(id, { looks: e.target.value, requestId: undefined })
                 }

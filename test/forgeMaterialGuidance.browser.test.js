@@ -39,7 +39,7 @@ const FOUND_IN = {
     { key: 'word_battle', label: 'Word Battles', detail: 'Every win · Lv1 2–3 · Lv2 2–4 · Lv3 3–5 · Lv4 4–6 · Lv5 6–9' },
     { key: 'arena_boss', label: 'Arena Bosses', detail: 'Every Arena Boss defeat' },
     { key: 'ai_card_distill', label: 'Distilling', detail: 'Blue Common ×3, Superior ×6, Rare ×18 · Pink Common ×8, Superior ×16, Rare ×55 · Orange Common ×12, Superior ×24, Elite ×30 · Magenta Common ×18, Superior ×35, Rare ×45 · Gold Common ×40, Superior ×15 · Black Common ×35, Rare ×40' },
-    { key: 'disenchant', label: 'Disenchanting', detail: 'Break down any of 13 Satchel items' },
+    { key: 'disenchant', label: 'Disenchanting', detail: 'Break down any of 13 items' },
     { key: 'vocab_roulette', label: 'Bonus Chance Roulette', detail: '16% per spin · ×12–20' }
   ],
   silent_letter_fossil: [
@@ -86,7 +86,7 @@ const requestHelpers = {
   forgeRecipe: async () => {
     await s.craftHeld;
     if (s.craft === 'lost') throw { isTransportError: true, message: 'No answer.' };
-    if (s.craft === 'refunded') throw { status: 409, code: 'FORGE_MINT_FAILED_REFUNDED', message: 'All of your materials were safely returned to your Satchel.' };
+    if (s.craft === 'refunded') throw { status: 409, code: 'FORGE_MINT_FAILED_REFUNDED', message: 'All of your materials were safely returned to your bag.' };
     return { card: { id: 5, word: 'owl', style: 'word battle' } };
   },
   loadAuctionHouseCommodities: async () => { s.marketReads++; const reply = s.marketDown ? null : market(); await s.marketHeld; if (!reply) throw new Error('down'); return reply; },
@@ -134,7 +134,7 @@ async function compile() {
     stdin: { contents: fixture, resolveDir: repo, loader: 'tsx' },
     bundle: true, write: false, format: 'iife', platform: 'browser', jsx: 'transform',
     alias: { 'react-sanitized-html': path.join(repo, 'src/shims/react-sanitized-html.tsx') },
-    loader: { '.gif': 'dataurl', '.png': 'dataurl', '.svg': 'dataurl', '.jpg': 'dataurl', '.webp': 'dataurl', '.mp3': 'dataurl' },
+    loader: { '.gif': 'dataurl', '.png': 'dataurl', '.svg': 'dataurl', '.jpg': 'dataurl', '.webp': 'dataurl', '.ttf': 'dataurl', '.mp3': 'dataurl' },
     define: { 'process.env.NODE_ENV': '"development"', 'import.meta.env': '{}' },
     plugins: [{
       name: 'forge-fixture',
@@ -207,7 +207,7 @@ for (const width of [1280, 390]) {
     assert.equal(await page.getByLabel('Quantity to disenchant').count(), 0);
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'no sideways scroll');
     // The bag itself still opens on something they own.
-    await page.getByRole('tab', { name: 'My Bag' }).click();
+    await page.getByRole('tab', { name: 'Items' }).click();
     assert.notEqual(await page.locator('.insp-titles h4').innerText(), 'Parchment Essence');
     assert.deepEqual(page.errors, []);
     await page.close();
@@ -219,8 +219,8 @@ for (const width of [1280, 390]) {
     await page.waitForTimeout(500);
     await shoot(page, `tap-empty-satchel-${width}`);
     await assertOpened(page, 'Parchment Essence', 0);
-    await page.getByRole('tab', { name: 'My Bag' }).click();
-    await page.getByText('Your Satchel is ready for adventure').waitFor();
+    await page.getByRole('tab', { name: 'Items' }).click();
+    await page.getByText('Your bag is ready for adventure').waitFor();
     await page.close();
   });
 }
@@ -307,7 +307,7 @@ test('while the market loads or fails, the bench never says none are for sale', 
   await holdMarket(page);
   await page.evaluate(() => { window.server.marketDown = true; });
   await mainTab(page, /My Trades/);
-  await mainTab(page, /^Satchel/);
+  await mainTab(page, /^Bag/);
   await page.getByText('Required Materials').waitFor();
   await unknown();
   // Where it drops is not market news, so that stays.
@@ -337,7 +337,7 @@ test('an opened unowned material is gone after another main tab', async () => {
   await row(page, 'Parchment Essence').click();
   await assertOpened(page, 'Parchment Essence', 0);
   await mainTab(page, /My Trades/);
-  await mainTab(page, /^Satchel/);
+  await mainTab(page, /^Bag/);
   await assertOpened(page, 'Ink Dust', 31);
   await page.close();
 });
@@ -348,7 +348,7 @@ test('it is gone after a jump to a recipe', async () => {
   await assertOpened(page, 'Parchment Essence', 0);
   await page.locator('#trade-panel-satchel').getByText('Common Word Battle Black Card').click();
   await page.getByText('Required Materials').waitFor();
-  await page.getByRole('tab', { name: 'My Bag' }).click();
+  await page.getByRole('tab', { name: 'Items' }).click();
   await assertOpened(page, 'Ink Dust', 31);
   await page.close();
 });
@@ -441,7 +441,7 @@ test('the next member with an empty Satchel sees their own empty bag', async () 
   await row(page, 'Parchment Essence').click();
   await assertOpened(page, 'Parchment Essence', 0);
   await signIn(page, 8, { owned: {} });
-  await page.getByText('Your Satchel is ready for adventure').waitFor();
+  await page.getByText('Your bag is ready for adventure').waitFor();
   assert.deepEqual(page.errors, []);
   await page.close();
 });
@@ -451,7 +451,7 @@ test('a late market reply from an earlier visit is ignored', async () => {
   await page.evaluate(() => { window.releaseEarlier = window.releaseMarket; });
   await mainTab(page, /My Trades/);
   await page.evaluate(() => { Object.assign(window.server, { marketHeld: null, marketDown: true }); });
-  await mainTab(page, /^Satchel/);
+  await mainTab(page, /^Bag/);
   await page.getByText('Required Materials').waitFor();
   await assertMarketUnknown(page);
   await land(page, 'releaseEarlier');
@@ -547,7 +547,7 @@ for (const width of [1280, 390]) {
     assert.ok(button.width >= 44 && button.height >= 44, 'comfortable to tap');
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'no sideways scroll');
     // Looking around, and a reload of the Satchel, are the same visit.
-    await page.getByRole('tab', { name: 'My Bag' }).click();
+    await page.getByRole('tab', { name: 'Items' }).click();
     await benchTab(page);
     await assertNotice(page, true);
     await page.evaluate(() => window.reloadSatchel());
@@ -573,7 +573,7 @@ test('refund notice: the × closes it for good', async () => {
   const page = await openForge({ owned: ENOUGH, jobs: [blackCard()] });
   await closeNotice(page).click();
   await assertNotice(page, false);
-  await page.getByRole('tab', { name: 'My Bag' }).click();
+  await page.getByRole('tab', { name: 'Items' }).click();
   await benchTab(page);
   await assertNotice(page, false);
   await page.close();
@@ -681,14 +681,14 @@ async function assertToldOnce(page) {
 test('refund notice: not beside "Retry last craft", once after the retry was refunded', async () => {
   const page = await retryLostCraft();
   await land(page, 'releaseCraft');
-  await page.getByText('All of your materials were safely returned to your Satchel.').waitFor();
+  await page.getByText('All of your materials were safely returned to your bag.').waitFor();
   assert.equal(await page.getByRole('button', { name: 'Retry last craft' }).count(), 0);
   await assertToldOnce(page);
 });
 
 test('refund notice: once, though they left the bench before the retry was refunded', async () => {
   const page = await retryLostCraft();
-  await page.getByRole('tab', { name: 'My Bag' }).click();
+  await page.getByRole('tab', { name: 'Items' }).click();
   await land(page, 'releaseCraft');
   await benchTab(page);
   await assertToldOnce(page);
@@ -769,7 +769,7 @@ test('refund notice: signing out ends it, also for the same member signing back 
 
 test('refund notice, 390px: a jump from the bag to a recipe lands on it', async () => {
   const page = await openForge({ owned: ENOUGH, width: 390 });
-  await page.getByRole('tab', { name: 'My Bag' }).click();
+  await page.getByRole('tab', { name: 'Items' }).click();
   await page.evaluate((jobs) => { window.server.jobs = jobs; window.reloadSatchel(); }, [blackCard()]);
   await settle(page);
   const jump = async () => {
@@ -783,7 +783,7 @@ test('refund notice, 390px: a jump from the bag to a recipe lands on it', async 
   assert.ok(await inView(closeNotice(page)), 'the notice is on screen');
   // Without it, the jump goes to the recipe as before.
   await closeNotice(page).click();
-  await page.getByRole('tab', { name: 'My Bag' }).click();
+  await page.getByRole('tab', { name: 'Items' }).click();
   await jump();
   assert.ok(await inView(page.locator('.anvil-desc')), 'the recipe is on screen');
   await page.close();

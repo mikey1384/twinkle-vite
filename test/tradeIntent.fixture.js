@@ -97,7 +97,7 @@ export async function compile() {
     stdin: { contents: page, resolveDir: repo, loader: 'tsx' },
     bundle: true, write: false, format: 'iife', platform: 'browser', jsx: 'transform', logLevel: 'error',
     alias: { 'react-sanitized-html': path.join(repo, 'src/shims/react-sanitized-html.tsx') },
-    loader: { '.gif': 'dataurl', '.png': 'dataurl', '.svg': 'dataurl', '.jpg': 'dataurl', '.webp': 'dataurl', '.mp3': 'dataurl' },
+    loader: { '.gif': 'dataurl', '.png': 'dataurl', '.svg': 'dataurl', '.jpg': 'dataurl', '.webp': 'dataurl', '.ttf': 'dataurl', '.mp3': 'dataurl' },
     define: { 'process.env.NODE_ENV': '"development"', 'import.meta.env': '{}' },
     plugins: [{
       name: 'trade-intent-fixture',

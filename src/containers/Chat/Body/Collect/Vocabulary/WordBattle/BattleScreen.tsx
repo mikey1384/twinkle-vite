@@ -1965,7 +1965,7 @@ export default function BattleScreen({
             revealed &&
             phase === 'question' &&
             (Object.keys(pouch).length > 0 || pouchNotice) && (
-              <div className={pouchBarCls} role="group" aria-label="Satchel battle items">
+              <div className={pouchBarCls} role="group" aria-label="Battle items in your bag">
                 {(
                   [
                     {

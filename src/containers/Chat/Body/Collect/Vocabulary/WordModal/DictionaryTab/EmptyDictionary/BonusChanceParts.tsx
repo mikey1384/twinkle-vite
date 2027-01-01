@@ -310,7 +310,7 @@ function SatchelBalance({ grant }: { grant: MaterialGrant }) {
   if (typeof grant.balanceAfter !== 'number') return null;
   return (
     <span className={balancePillCls}>
-      Now in Satchel: <b>{addCommasToNumber(grant.balanceAfter)}</b>
+      Now in your bag: <b>{addCommasToNumber(grant.balanceAfter)}</b>
     </span>
   );
 }

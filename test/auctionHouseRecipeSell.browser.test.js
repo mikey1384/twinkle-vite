@@ -141,7 +141,7 @@ async function compileFixture() {
     alias: {
       'react-sanitized-html': path.join(repo, 'src/shims/react-sanitized-html.tsx')
     },
-    loader: { '.gif': 'dataurl', '.png': 'dataurl', '.svg': 'dataurl', '.jpg': 'dataurl', '.webp': 'dataurl', '.mp3': 'dataurl' },
+    loader: { '.gif': 'dataurl', '.png': 'dataurl', '.svg': 'dataurl', '.jpg': 'dataurl', '.webp': 'dataurl', '.ttf': 'dataurl', '.mp3': 'dataurl' },
     define: { 'process.env.NODE_ENV': '"development"', 'import.meta.env': '{}' },
     plugins: [{
       name: 'auction-house-fixture',
@@ -203,10 +203,10 @@ test('Auction House: live recipe completion, buy-to-complete, recipe popover, 1-
     await page.getByRole('button', { name: /^What it makes/ }).click();
     const buyQty = page.locator('#ah-buy-qty');
     await buyQty.fill('11');
-    await page.getByText('vs. your Satchel + 11 bought').waitFor();
+    await page.getByText('vs. your bag + 11 bought').waitFor();
     assert.equal(await completes.count(), 0, 'not complete at 11');
     await page.getByRole('button', { name: 'Increase buy quantity' }).click();
-    await page.getByText('vs. your Satchel + 12 bought').waitFor();
+    await page.getByText('vs. your bag + 12 bought').waitFor();
     await completes.waitFor();
     if (shots) await page.screenshot({ path: path.join(shots, '01-buy-completes.png'), fullPage: true });
     await page.getByRole('button', { name: 'Decrease buy quantity' }).click();
@@ -227,7 +227,7 @@ test('Auction House: live recipe completion, buy-to-complete, recipe popover, 1-
     //    outside click closes it, without changing the selected row.
     const sealChip = page.getByRole('button', { name: /Arcane Lexicon Seal crafts 2 recipes/ });
     await sealChip.hover();
-    const popover = page.getByRole('dialog', { name: 'Arcane Lexicon Seal recipes' });
+    const popover = page.getByRole('dialog', { name: 'About Arcane Lexicon Seal' });
     await popover.waitFor();
     assert.ok((await popover.innerText()).includes('Rare Word Battle Black Card'));
     assert.ok((await popover.innerText()).includes('Found in'));

@@ -87,7 +87,7 @@ each('what the Forge made is on screen, and a second tap is not primed', async (
   await forge.click();
   assert.ok(await onScreen(page, page.getByText('FORGE COMPLETE')));
 
-  await tab(page, 'My Bag').click();
+  await tab(page, 'Items').click();
   await page.getByRole('button', { name: /Elite Prism/ }).first().click();
   const amount = page.getByLabel('Quantity to disenchant');
   await amount.fill('3');

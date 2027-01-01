@@ -116,7 +116,7 @@ export default function SelectMaterialsModal({
       setChosen(next);
       if (adjusted) {
         setClampedNotice(
-          'Adjusted selection to match the latest available Satchel quantities.'
+          'Adjusted selection to match the amounts in your bag now.'
         );
       }
     } catch {
@@ -266,7 +266,7 @@ export default function SelectMaterialsModal({
           <div className={emptyCls}>
             {items.length === 0
               ? type === 'offer'
-                ? 'You have no tradable materials in your Satchel yet. Win Word Battles to earn Ink Dust, Shards, and Relics!'
+                ? 'You have no tradable materials in your bag yet. Win Word Battles to earn Ink Dust, Shards, and Relics!'
                 : `${partnerName} has no available tradable materials right now.`
               : 'No materials match your search.'}
           </div>

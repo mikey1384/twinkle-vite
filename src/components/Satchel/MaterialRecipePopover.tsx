@@ -3,41 +3,42 @@ import React, {
   useEffect,
   useId,
   useLayoutEffect,
-  useMemo,
   useRef,
   useState
 } from 'react';
 import { createPortal } from 'react-dom';
-import { css, cx } from '@emotion/css';
+import { css, keyframes } from '@emotion/css';
 import { Z_INDEX } from '~/constants/zIndex';
 import { modalStack } from '~/helpers/modalStack';
-import { addCommasToNumber } from '~/helpers/stringHelpers';
-import { getSatchelIconUri, getSatchelRarityLightMeta } from './itemArt';
-import { MaterialFacts } from './MaterialRecipeInspector';
-import { computeRecipeProgress, recipeOutputIconKey } from './recipeProgress';
-import type { CatalogRecipe, MaterialDropSource } from './types';
+import MaterialCard, { type MaterialCardItem } from './MaterialCard';
+import type { CatalogRecipe, SatchelItem } from './types';
 
-export interface RecipePopoverItem {
-  itemSlug: string;
-  name: string;
-  rarity: string;
-  iconKey: string;
-  flavorText?: string;
-  dropSources?: MaterialDropSource[];
-  disenchantQty?: number;
-  disenchantIntoName?: string | null;
-}
+export type RecipePopoverItem = MaterialCardItem;
 
 const HOVER_OPEN_MS = 140;
 const HOVER_CLOSE_MS = 180;
+// A pointer only crossing the trigger asks for nothing.
+const HOVER_LOAD_MS = 120;
+const GAP = 6;
+// About the tallest the card gets.
+const ROOM_WANTED = 440;
 
-// A trigger (the "⚒ Crafts N" chip or an item icon) that opens a recipe card
-// on hover (mouse) or tap (touch/keyboard). The card is portaled above modals,
-// stays inside the viewport, and closes on outside click, Escape or scroll.
+// Opens a material's card on hover (mouse) or tap (touch/keyboard). The card is
+// portaled above modals, stays inside the viewport, and closes on outside
+// click, Escape or scroll. `as`:
+//  - 'button' (default): a chip or an item icon.
+//  - 'text': the material's name inside a sentence; it wraps like text.
+//  - 'hover': the child already does something when pressed. Its press stays,
+//    and the card opens on hover only.
 export default function MaterialRecipePopover({
   item,
   recipes,
   ownedBySlug,
+  ownedItem,
+  as = 'button',
+  hoverDelayMs = HOVER_OPEN_MS,
+  tabbable = true,
+  onWanted,
   className,
   style,
   ariaLabel,
@@ -48,32 +49,47 @@ export default function MaterialRecipePopover({
   // Omit when the viewer's own Satchel isn't known (e.g. browsing a trade
   // partner's items); the card then lists recipes without progress.
   ownedBySlug?: Record<string, number>;
+  ownedItem?: SatchelItem;
+  as?: 'button' | 'text' | 'hover';
+  hoverDelayMs?: number;
+  // False for a second trigger to the same card beside a tabbable one.
+  tabbable?: boolean;
+  // The card is about to open: time to load what it shows.
+  onWanted?: () => void;
   className?: string;
   style?: React.CSSProperties;
   ariaLabel?: string;
   children: React.ReactNode;
 }) {
   const [open, setOpen] = useState(false);
-  const [position, setPosition] = useState<{ top: number; left: number } | null>(
-    null
-  );
-  const triggerRef = useRef<HTMLButtonElement>(null);
+  // Above the trigger the card is held by its bottom edge, so it grows away
+  // from the pointer as its price and facts arrive.
+  const [position, setPosition] = useState<{
+    left: number;
+    top?: number;
+    bottom?: number;
+  } | null>(null);
+  const triggerRef = useRef<HTMLElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const openTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const closeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const loadTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const panelId = useId();
 
   const clearTimers = useCallback(() => {
     if (openTimerRef.current) clearTimeout(openTimerRef.current);
     if (closeTimerRef.current) clearTimeout(closeTimerRef.current);
+    if (loadTimerRef.current) clearTimeout(loadTimerRef.current);
     openTimerRef.current = null;
     closeTimerRef.current = null;
+    loadTimerRef.current = null;
   }, []);
 
   useEffect(() => clearTimers, [clearTimers]);
 
   useLayoutEffect(() => {
     if (!open) return;
+    let side: 'below' | 'above' | undefined;
     updatePosition();
     const observer = new ResizeObserver(updatePosition);
     if (panelRef.current) observer.observe(panelRef.current);
@@ -98,16 +114,24 @@ export default function MaterialRecipePopover({
         margin,
         Math.min(trigger.left, window.innerWidth - panel.width - margin)
       );
-      const below = trigger.bottom + 6;
-      const above = trigger.top - panel.height - 6;
-      const top =
-        below + panel.height <= window.innerHeight - margin
-          ? below
-          : above >= margin
-            ? above
-            : Math.max(margin, window.innerHeight - panel.height - margin);
+      const roomBelow = window.innerHeight - margin - (trigger.bottom + GAP);
+      const roomAbove = trigger.top - GAP - margin;
+      // The side is picked once, for the full card: a small one that is still
+      // loading must not jump across later.
+      side ??=
+        roomBelow >= ROOM_WANTED || roomBelow >= roomAbove ? 'below' : 'above';
+      const fits = panel.height <= (side === 'below' ? roomBelow : roomAbove);
+      const next = !fits
+        ? { left, top: Math.max(margin, window.innerHeight - panel.height - margin) }
+        : side === 'below'
+          ? { left, top: trigger.bottom + GAP }
+          : { left, bottom: window.innerHeight - trigger.top + GAP };
       setPosition((prev) =>
-        prev?.top === top && prev.left === left ? prev : { top, left }
+        prev?.top === next.top &&
+        prev?.bottom === next.bottom &&
+        prev?.left === next.left
+          ? prev
+          : next
       );
     }
 
@@ -140,61 +164,79 @@ export default function MaterialRecipePopover({
     }
   }, [open]);
 
-  const showProgress = !!ownedBySlug;
-  const progress = useMemo(
-    () =>
-      open
-        ? computeRecipeProgress({
-            recipes,
-            ownedBySlug: ownedBySlug || {},
-            focusSlug: item.itemSlug
-          })
-        : [],
-    [open, recipes, ownedBySlug, item.itemSlug]
-  );
-  const meta = getSatchelRarityLightMeta(item.rarity);
-  const ownedCount = ownedBySlug?.[item.itemSlug] || 0;
+  const hoverProps = {
+    onPointerEnter: (event: React.PointerEvent) => {
+      if (event.pointerType !== 'mouse') return;
+      clearTimers();
+      if (open) return;
+      if (onWanted) loadTimerRef.current = setTimeout(onWanted, HOVER_LOAD_MS);
+      openTimerRef.current = setTimeout(show, hoverDelayMs);
+    },
+    onPointerLeave: (event: React.PointerEvent) => {
+      if (event.pointerType === 'mouse') scheduleClose();
+    }
+  };
+  const pressProps = {
+    'aria-label': ariaLabel,
+    'aria-expanded': open,
+    'aria-controls': open ? panelId : undefined,
+    'aria-haspopup': 'dialog' as const,
+    tabIndex: tabbable ? 0 : -1,
+    onClick: (event: React.MouseEvent) => {
+      event.stopPropagation();
+      toggle();
+    }
+  };
 
   return (
     <>
-      <button
-        ref={triggerRef}
-        type="button"
-        className={className}
-        style={style}
-        aria-label={ariaLabel}
-        aria-expanded={open}
-        aria-controls={open ? panelId : undefined}
-        aria-haspopup="dialog"
-        onClick={(event) => {
-          event.stopPropagation();
-          clearTimers();
-          setPosition(null);
-          setOpen((value) => !value);
-        }}
-        onKeyDown={(event) => event.stopPropagation()}
-        onPointerEnter={(event) => {
-          if (event.pointerType !== 'mouse') return;
-          clearTimers();
-          openTimerRef.current = setTimeout(() => {
-            setPosition(null);
-            setOpen(true);
-          }, HOVER_OPEN_MS);
-        }}
-        onPointerLeave={(event) => {
-          if (event.pointerType !== 'mouse') return;
-          scheduleClose();
-        }}
-      >
-        {children}
-      </button>
+      {as === 'hover' ? (
+        <span
+          ref={triggerRef as React.RefObject<HTMLSpanElement>}
+          className={className}
+          style={style}
+          onClickCapture={hide}
+          {...hoverProps}
+        >
+          {children}
+        </span>
+      ) : as === 'text' ? (
+        <span
+          ref={triggerRef as React.RefObject<HTMLSpanElement>}
+          role="button"
+          className={className}
+          style={style}
+          onKeyDown={(event) => {
+            event.stopPropagation();
+            if (event.key !== 'Enter' && event.key !== ' ') return;
+            event.preventDefault();
+            if (!event.repeat) toggle();
+          }}
+          {...pressProps}
+          {...hoverProps}
+        >
+          {children}
+        </span>
+      ) : (
+        <button
+          ref={triggerRef as React.RefObject<HTMLButtonElement>}
+          type="button"
+          className={className}
+          style={style}
+          onKeyDown={(event) => event.stopPropagation()}
+          {...pressProps}
+          {...hoverProps}
+        >
+          {children}
+        </button>
+      )}
       {open &&
         createPortal(
           <div
             ref={panelRef}
             id={panelId}
             role="dialog"
-            aria-label={`${item.name} recipes`}
+            aria-label={`About ${item.name}`}
             className={panelCls}
             onPointerEnter={(event) => {
               if (event.pointerType === 'mouse') clearTimers();
@@ -204,111 +246,18 @@ export default function MaterialRecipePopover({
             }}
             onClick={(event) => event.stopPropagation()}
             style={{
-              top: position?.top ?? 0,
-              left: position?.left ?? 0,
+              ...(position || { top: 0, left: 0 }),
               visibility: position ? 'visible' : 'hidden',
               zIndex: modalStack.getOverlayZIndexAboveModals(
                 Z_INDEX.popoverElevated
               )
             }}
           >
-            <div className="pop-head">
-              <div
-                className="pop-icon"
-                style={{ background: meta.bg, borderColor: meta.border }}
-              >
-                <img src={getSatchelIconUri(item.iconKey)} alt="" />
-              </div>
-              <div className="pop-title">
-                <span className="pop-name">{item.name}</span>
-                <span className="pop-badges">
-                  <span
-                    className="pop-rarity"
-                    style={{ color: meta.color, background: meta.badgeBg }}
-                  >
-                    {meta.label}
-                  </span>
-                  {showProgress && (
-                    <span className="pop-owned">
-                      You own {addCommasToNumber(ownedCount)}
-                    </span>
-                  )}
-                </span>
-              </div>
-            </div>
-            {item.flavorText && <p className="pop-desc">{item.flavorText}</p>}
-            {progress.length > 0 && (
-              <>
-                <div className="pop-label">Used to craft</div>
-                <div className="pop-recipes">
-                  {progress.map((entry) => {
-                    const focus = entry.ingredients.find((i) => i.isFocus);
-                    const othersShort = entry.ingredients.filter(
-                      (i) => !i.isFocus && !i.satisfiedBefore
-                    ).length;
-                    const rMeta = getSatchelRarityLightMeta(entry.recipe.rarity);
-                    return (
-                      <div
-                        key={entry.recipe.slug}
-                        className={cx(
-                          'pop-recipe',
-                          showProgress && entry.readyBefore && 'ready'
-                        )}
-                      >
-                        <div
-                          className="pop-recipe-icon"
-                          style={{
-                            background: rMeta.bg,
-                            borderColor: rMeta.border
-                          }}
-                        >
-                          <img
-                            src={getSatchelIconUri(
-                              recipeOutputIconKey(entry.recipe)
-                            )}
-                            alt=""
-                          />
-                        </div>
-                        <div className="pop-recipe-main">
-                          <span className="pop-recipe-name">
-                            {entry.recipe.name}
-                          </span>
-                          <span className="pop-recipe-sub">
-                            {!showProgress
-                              ? `needs ${entry.focusRequired} ${item.name}`
-                              : entry.readyBefore
-                              ? 'Ready to forge'
-                              : `needs ${entry.focusRequired} ${item.name}${
-                                  othersShort > 0
-                                    ? ` + ${othersShort} other ingredient${
-                                        othersShort === 1 ? '' : 's'
-                                      } short`
-                                    : ''
-                                }`}
-                          </span>
-                        </div>
-                        {showProgress && (
-                          <span
-                            className={cx(
-                              'pop-recipe-count',
-                              focus?.satisfiedBefore && 'ok'
-                            )}
-                          >
-                            {addCommasToNumber(focus?.owned || 0)} /{' '}
-                            {addCommasToNumber(entry.focusRequired)}
-                          </span>
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
-              </>
-            )}
-            <MaterialFacts
-              compact
-              dropSources={item.dropSources}
-              disenchantQty={item.disenchantQty}
-              disenchantIntoName={item.disenchantIntoName}
+            <MaterialCard
+              item={item}
+              recipes={recipes}
+              ownedBySlug={ownedBySlug}
+              ownedItem={ownedItem}
             />
           </div>,
           document.getElementById('outer-layer') || document.body
@@ -316,142 +265,45 @@ export default function MaterialRecipePopover({
     </>
   );
 
+  function show() {
+    setPosition(null);
+    setOpen(true);
+  }
+
+  function hide() {
+    clearTimers();
+    setOpen(false);
+  }
+
+  function toggle() {
+    clearTimers();
+    if (open) return setOpen(false);
+    onWanted?.();
+    show();
+  }
+
   function scheduleClose() {
-    if (openTimerRef.current) clearTimeout(openTimerRef.current);
-    openTimerRef.current = null;
-    if (closeTimerRef.current) clearTimeout(closeTimerRef.current);
+    clearTimers();
     closeTimerRef.current = setTimeout(() => setOpen(false), HOVER_CLOSE_MS);
   }
 }
 
+const appear = keyframes`
+  from { opacity: 0; transform: translateY(4px); }
+`;
+
 const panelCls = css`
   position: fixed;
-  width: min(34rem, calc(100vw - 16px));
+  width: min(320px, calc(100vw - 16px));
   max-height: calc(100vh - 16px);
   overflow-y: auto;
-  display: flex;
-  flex-direction: column;
-  gap: 0.9rem;
-  padding: 1.3rem 1.4rem;
   background: #ffffff;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--tw-line, #e2e8f0);
   border-radius: 14px;
   box-shadow: 0 12px 32px rgba(15, 23, 42, 0.16);
-  color: #0f172a;
-  font-size: 1.3rem;
-  outline: none;
-  .pop-head {
-    display: flex;
-    gap: 0.9rem;
-    align-items: center;
-  }
-  .pop-icon {
-    flex: 0 0 auto;
-    width: 3.6rem;
-    height: 3.6rem;
-    border-radius: 9px;
-    border: 1px solid;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    img {
-      width: 2.2rem;
-      height: 2.2rem;
-      image-rendering: pixelated;
-    }
-  }
-  .pop-title {
-    display: flex;
-    flex-direction: column;
-    gap: 0.25rem;
-    min-width: 0;
-  }
-  .pop-name {
-    font-weight: 800;
-    font-size: 1.45rem;
-  }
-  .pop-badges {
-    display: flex;
-    gap: 0.5rem;
-    flex-wrap: wrap;
-  }
-  .pop-rarity,
-  .pop-owned {
-    font-weight: 700;
-    font-size: 1.15rem;
-    padding: 0.1rem 0.7rem;
-    border-radius: 999px;
-  }
-  .pop-owned {
-    background: #f1f5f9;
-    color: #334155;
-  }
-  .pop-desc {
-    margin: 0;
-    color: #475569;
-    line-height: 1.45;
-  }
-  .pop-label {
-    font-size: 1.1rem;
-    font-weight: 800;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: #64748b;
-  }
-  .pop-recipes {
-    display: flex;
-    flex-direction: column;
-    gap: 0.6rem;
-  }
-  .pop-recipe {
-    display: flex;
-    gap: 0.8rem;
-    align-items: center;
-    padding: 0.8rem 0.9rem;
-    border: 1px solid #e2e8f0;
-    border-radius: 10px;
-    background: #f8fafc;
-    &.ready {
-      background: #f0fdf4;
-      border-color: #bbf7d0;
-    }
-  }
-  .pop-recipe-icon {
-    flex: 0 0 auto;
-    width: 2.8rem;
-    height: 2.8rem;
-    border-radius: 7px;
-    border: 1px solid;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    img {
-      width: 1.7rem;
-      height: 1.7rem;
-      image-rendering: pixelated;
-    }
-  }
-  .pop-recipe-main {
-    display: flex;
-    flex-direction: column;
-    gap: 0.15rem;
-    flex: 1 1 auto;
-    min-width: 0;
-  }
-  .pop-recipe-name {
-    font-weight: 700;
-  }
-  .pop-recipe-sub {
-    font-size: 1.15rem;
-    color: #64748b;
-  }
-  .pop-recipe-count {
-    flex: 0 0 auto;
-    font-weight: 800;
-    color: #475569;
-    font-variant-numeric: tabular-nums;
-    &.ok {
-      color: #15803d;
-    }
+  text-align: left;
+  animation: ${appear} 0.14s ease-out;
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
   }
 `;
