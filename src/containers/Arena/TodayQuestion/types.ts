@@ -5,6 +5,8 @@ export interface Profile { revision?: number; goal: string; subject: string; gra
 export type PromptVisual = (DiagramVisual & { alt: string }) | { kind: 'image'; src: string; alt: string };
 export interface Prompt {
   prompt: string; passage?: string; choices?: string[];
+  // a typed answer that must be a number
+  numberOnly?: boolean;
   visual?: PromptVisual;
   choiceVisuals?: (PromptVisual | null)[];
   audio?: { src: string; label: string };

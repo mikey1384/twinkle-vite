@@ -36,6 +36,8 @@ async function compile() {
   if (bundle) return bundle;
   const stubs = {
     '~/contexts': `import React,{createContext,useContext} from 'react';const C=createContext({});export const FixtureProvider=C.Provider;export const useAppContext=s=>s(useContext(C));export const useKeyContext=useAppContext;export const useNotiContext=useAppContext;export const useChatContext=useAppContext;`,
+    // the shared agent button brings most of the app with it
+    '~/components/Buttons/AskAgentButton': `export default function AskAgentButton(){return null;}`,
     '~/helpers': `export const buildTodayStatsPatchFromDailyTaskStatus=dailyTaskStatus=>({dailyTaskStatus});`,
     '~/helpers/websiteAgentPage': `export const WEBSITE_AGENT_NO_PLAY_ATTRIBUTE='data-twinkle-agent-no-play';export const WEBSITE_AGENT_OFF_LIMITS_ATTRIBUTE='data-twinkle-agent-off-limits';`
   };
