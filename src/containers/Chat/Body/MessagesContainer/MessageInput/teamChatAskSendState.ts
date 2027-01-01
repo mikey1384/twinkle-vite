@@ -103,21 +103,21 @@ function describeAskRunner(
   if (mode === 'queue') {
     return {
       label: name,
-      statusHint: `Queue with ${name} once · Reply visible in ${roomLabel}`,
-      replyNote: `Queued · one reply in ${roomLabel}`
+      statusHint: `${name} gets each message you send, one after another · Replies visible in ${roomLabel}`,
+      replyNote: `Queued · replies in ${roomLabel}`
     };
   }
   if (mode === 'wait') {
     return {
       label: name,
-      statusHint: `Wait for ${name} · Reply visible in ${roomLabel}`,
-      replyNote: `Waits · one reply in ${roomLabel}`
+      statusHint: `${name} answers each message you send once it’s back · Replies visible in ${roomLabel}`,
+      replyNote: `Waits · replies in ${roomLabel}`
     };
   }
   return {
     label: name,
-    statusHint: `Ask ${name} once · Reply visible in ${roomLabel}`,
-    replyNote: `One reply in ${roomLabel}`
+    statusHint: `${name} answers each message you send · Replies visible in ${roomLabel}`,
+    replyNote: `Replies in ${roomLabel}`
   };
 }
 
@@ -125,12 +125,15 @@ export function resolveTeamChatArmedRunner({
   cliDuty,
   askQueue,
   selectedRunner,
-  roomLabel = 'Main'
+  roomLabel = 'Main',
+  isLoadingHelpers = false
 }: {
   cliDuty?: ProjectChannelCliDutySummary | null;
   askQueue?: AskQueue | null;
   selectedRunner?: SelectedAskSendRunner | null;
   roomLabel?: string;
+  // The switch can be on before this room's helpers have loaded.
+  isLoadingHelpers?: boolean;
 }): ResolvedAskSendRunner {
   const enabledAgents = (cliDuty?.agents || []).filter((a) => a.isEnabled);
   const queueAgent = askQueue?.agent || null;
@@ -181,6 +184,20 @@ export function resolveTeamChatArmedRunner({
       replyNote: 'Choose before sending',
       statusHint: 'Your CLI is unavailable. Choose who should answer or turn off Ask Lumine.',
       canChooseRunner: true,
+      unavailable: true
+    };
+  }
+
+  // Not known yet, so don't spend the owner's battery on a guess.
+  if (isLoadingHelpers) {
+    return {
+      runnerKind: 'builtin',
+      targetAgentId: null,
+      queueDraft: false,
+      label: 'Checking CLI…',
+      replyNote: 'One moment',
+      statusHint: 'Checking who can answer in this room.',
+      canChooseRunner: false,
       unavailable: true
     };
   }
@@ -284,7 +301,6 @@ export function beginArmedSendSubmit({
   return {
     nextState: {
       ...state,
-      // Keep `armed: true` until server ack confirms matching clientNonce!
       pendingSubmit: {
         clientNonce,
         text: trimmed,
@@ -310,7 +326,7 @@ export function applyAskSendServerAck({
   receipt?: TeamChatAskIntentReceipt | null;
 }): {
   nextState: TeamChatAskSendState;
-  consumedArmed: boolean;
+  matched: boolean;
 } {
   const matchesPending =
     Boolean(clientNonce) &&
@@ -336,19 +352,19 @@ export function applyAskSendServerAck({
       nextState: failedDispatch
         ? { ...state, failedDispatch }
         : state,
-      consumedArmed: false
+      matched: false
     };
   }
 
   return {
     nextState: {
+      // The switch stays as the owner left it: on until they turn it off.
       ...state,
-      armed: false,
       pendingSubmit: null,
       postFailureNotice: '',
       failedDispatch
     },
-    consumedArmed: true
+    matched: true
   };
 }
 

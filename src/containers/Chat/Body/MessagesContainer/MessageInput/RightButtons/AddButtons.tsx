@@ -147,10 +147,10 @@ export default function AddButtons({
             type="button"
             role="switch"
             aria-checked={askLumineArmed}
-            aria-label="Ask Lumine on this message"
+            aria-label="Ask Lumine about each message"
             aria-describedby={askLumineArmed ? askLumineHintId : undefined}
             data-testid="composer-ask-lumine-switch"
-            title="Ask Lumine on this message"
+            title="Ask Lumine about each message"
             disabled={disabled || askLumineDisabled}
             onClick={onToggleAskLumine}
             className={cx(composerAskLumineToggleClass, 'unselectable')}

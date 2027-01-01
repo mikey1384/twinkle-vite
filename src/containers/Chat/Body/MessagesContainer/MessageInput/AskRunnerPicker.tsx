@@ -13,11 +13,12 @@ import type {
   SelectedAskSendRunner
 } from './teamChatAskSendState';
 
-// The left half of the Ask Lumine control while it is on: who answers this
-// message and where the reply shows. It is a menu when there is a choice.
+// The left half of the Ask Lumine control while it is on: who answers your
+// messages and where the replies show. It is a menu when there is a choice.
 export default function AskRunnerPicker({
   agents,
   armed,
+  busy = false,
   disabled,
   hintId,
   locked,
@@ -27,6 +28,8 @@ export default function AskRunnerPicker({
 }: {
   agents: ProjectChannelCliAgent[];
   armed: boolean;
+  // Lumine is still answering, so a message sent now doesn't ask.
+  busy?: boolean;
   // Follows the switch beside it.
   disabled: boolean;
   // The switch is described by this text.
@@ -37,10 +40,14 @@ export default function AskRunnerPicker({
   roomLabel: string;
   runner: ResolvedAskSendRunner;
 }) {
+  const note = busy ? 'Busy · just posts' : runner.replyNote;
+  const hint = busy
+    ? 'Lumine is still answering. What you send now just posts.'
+    : runner.statusHint;
   return (
     <>
       <span id={hintId} role="status" className={composerSrOnlyClass}>
-        {armed ? runner.statusHint : ''}
+        {armed ? hint : ''}
       </span>
       {armed ? renderSegment() : null}
     </>
@@ -51,20 +58,20 @@ export default function AskRunnerPicker({
       return (
         <span
           className={composerAskRunnerSegmentClass}
-          title={runner.statusHint}
+          title={hint}
           data-testid="composer-ask-runner"
         >
           {renderText(false)}
         </span>
       );
     }
-    if (disabled) {
+    if (disabled || busy) {
       return (
         <button
           type="button"
           disabled
           className={composerAskRunnerSegmentClass}
-          title={runner.statusHint}
+          title={hint}
           data-testid="composer-ask-runner-picker"
         >
           {renderText(true)}
@@ -77,18 +84,18 @@ export default function AskRunnerPicker({
         heading={
           <span className={composerAskRunnerHeadingClass}>
             <b>Who answers?</b>
-            <small>The reply shows in {roomLabel}.</small>
+            <small>Replies show in {roomLabel}.</small>
           </span>
         }
-        label="Who answers this message"
+        label="Who answers your messages"
         items={getItems()}
         renderTrigger={({ onToggle, triggerProps }) => (
           <button
             type="button"
             {...triggerProps}
-            aria-label={`${runner.label}, ${runner.replyNote}. Change who answers`}
+            aria-label={`${runner.label}, ${note}. Change who answers`}
             className={composerAskRunnerSegmentClass}
-            title={runner.statusHint}
+            title={hint}
             data-testid="composer-ask-runner-picker"
             // Keep the phone keyboard open while choosing
             onMouseDown={(event) => event.preventDefault()}
@@ -108,7 +115,7 @@ export default function AskRunnerPicker({
           <span>{runner.label}</span>
           {hasMenu ? <Icon icon="chevron-down" /> : null}
         </span>
-        <span data-runner-line="note">{runner.replyNote}</span>
+        <span data-runner-line="note">{note}</span>
       </>
     );
   }

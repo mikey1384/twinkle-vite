@@ -56,6 +56,7 @@ const codex = { id: 8, agentName: 'Codex', isEnabled: true, isOnline: false };
 function render({
   agents = [claude],
   armed = true,
+  busy = false,
   disabled = false,
   askQueue = null,
   locked = false,
@@ -69,7 +70,7 @@ function render({
   });
   return renderToStaticMarkup(
     React.createElement(AskRunnerPicker, {
-      agents, armed, disabled, hintId: 'hint', locked, onSelect, roomLabel, runner
+      agents, armed, busy, disabled, hintId: 'hint', locked, onSelect, roomLabel, runner
     })
   );
 }
@@ -80,19 +81,19 @@ test('the runner shows only while Ask Lumine is on, with who answers and where',
   assert.doesNotMatch(off, /Claude|<button/);
 
   const on = render();
-  assert.match(on, /Ask Claude once · Reply visible in Main/);
-  assert.match(on, />One reply in Main</);
+  assert.match(on, /Claude answers each message you send · Replies visible in Main/);
+  assert.match(on, />Replies in Main</);
   assert.match(on, /aria-expanded="false"/);
-  assert.match(on, /aria-label="Claude, One reply in Main\. Change who answers"/);
+  assert.match(on, /aria-label="Claude, Replies in Main\. Change who answers"/);
 });
 
 test('waiting, queued and branch replies keep their own wording', () => {
   assert.match(
     render({ agents: [{ ...claude, isOnline: false }], roomLabel: '반딧불이' }),
-    />Waits · one reply in 반딧불이</
+    />Waits · replies in 반딧불이</
   );
   const queued = render({ askQueue: { agent: claude, sourceIds: new Set() } });
-  assert.match(queued, />Queued · one reply in Main</);
+  assert.match(queued, />Queued · replies in Main</);
   assert.doesNotMatch(queued, /aria-hidden/);
   assert.doesNotMatch(queued, /<button/);
 });
@@ -105,7 +106,7 @@ test('the menu names the room, marks the current runner and passes the pick on',
     onSelect: (pick) => picks.push(pick)
   });
   const labels = menuItems.map((item) => renderToStaticMarkup(item.label));
-  assert.match(renderToStaticMarkup(menuHeading), /The reply shows in Fireflies\./);
+  assert.match(renderToStaticMarkup(menuHeading), /Replies show in Fireflies\./);
   assert.equal(labels.length, 3);
   assert.match(labels[1], /Claude.*, selected/);
   assert.match(labels[2], /Codex.*Offline/);
@@ -125,6 +126,13 @@ test('there is no menu without a choice or while a failed send awaits retry', ()
   const locked = render({ locked: true });
   assert.match(locked, /Claude/);
   assert.doesNotMatch(locked, /<button/);
+});
+
+test('while Lumine is answering it says messages just post, and waits to change who answers', () => {
+  const html = render({ busy: true });
+  assert.match(html, />Busy · just posts</);
+  assert.match(html, /What you send now just posts/);
+  assert.match(html, /disabled=""/);
 });
 
 test('the picker is disabled with the switch, and the switch reads its hint', () => {

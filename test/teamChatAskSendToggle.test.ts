@@ -22,7 +22,9 @@ import { teamChatLumineAccess } from '../src/components/Build/ProjectChannel/tea
 import {
   askDraftKey,
   emptyAskDraft,
+  loadAskSwitches,
   reduceAskDrafts,
+  saveAskSwitches,
   type AskDrafts
 } from '../src/contexts/Input/teamChatAskDrafts';
 
@@ -65,7 +67,7 @@ test('composer Ask Lumine toggle defaults OFF, toggles cleanly, and auto-disarms
   assert.equal(isReplyTargetLumineMessage({ id: 11 }, messagesById), false);
 });
 
-test('armed toggle is consumed ONLY on matching server ack, preserves draft + armed switch on post failure, and reuses clientNonce on retry', () => {
+test('the switch stays on through sends and failures, keeps the draft, and reuses clientNonce on retry', () => {
   let state = toggleArmedState(createInitialTeamChatAskSendState(), true);
   const runner = resolveTeamChatArmedRunner({
     cliDuty: {
@@ -111,14 +113,14 @@ test('armed toggle is consumed ONLY on matching server ack, preserves draft + ar
   // Still armed until confirmed server ack arrives!
   assert.equal(state.armed, true);
 
-  // 2. Unrelated/mismatched ack does NOT consume armed toggle
+  // 2. Unrelated/mismatched ack changes nothing
   const mismatchedAck = applyAskSendServerAck({
     state,
     clientNonce: 'some-other-nonce',
     messageId: 999,
     receipt: null
   });
-  assert.equal(mismatchedAck.consumedArmed, false);
+  assert.equal(mismatchedAck.matched, false);
   assert.equal(mismatchedAck.nextState.armed, true);
 
   // 3. Definite post failure preserves armed=true AND pendingSubmit.clientNonce!
@@ -144,7 +146,7 @@ test('armed toggle is consumed ONLY on matching server ack, preserves draft + ar
   assert.equal(nonceSeq, 1, 'must reuse existing nonce for identical post retry');
   state = retrySubmit.nextState;
 
-  // 5. Server confirms saved message, but dispatch failed -> consumes armed toggle,
+  // 5. Server confirms saved message, but dispatch failed -> keeps the switch on,
   // clears pendingSubmit, and sets failedDispatch pointing to the saved sourceMessageId (no repost!)
   const ackWithDispatchFail = applyAskSendServerAck({
     state,
@@ -170,9 +172,9 @@ test('armed toggle is consumed ONLY on matching server ack, preserves draft + ar
       failureMessage: 'Selected CLI helper is paused.'
     }
   });
-  assert.equal(ackWithDispatchFail.consumedArmed, true);
+  assert.equal(ackWithDispatchFail.matched, true);
   state = ackWithDispatchFail.nextState;
-  assert.equal(state.armed, false);
+  assert.equal(state.armed, true);
   assert.equal(state.pendingSubmit, null);
   assert.equal(state.failedDispatch?.intentId, 12);
   assert.equal(state.failedDispatch?.sourceMessageId, 501);
@@ -321,9 +323,67 @@ test('save results reach the original room after leaving and cannot affect a new
   assert.equal(drafts.branch.pendingSubmit?.saveFailed, true);
   assert.equal(drafts.branch.pendingSubmit?.clientNonce, 'a');
   drafts = reduceAskDrafts(drafts, save);
-  assert.equal((drafts.branch || emptyAskDraft).armed, false);
+  assert.equal(drafts.branch.armed, true);
+  assert.equal(drafts.branch.pendingSubmit, null);
   assert.equal(drafts.main, armed);
+  // Turned off while the message was on its way: the save doesn't turn it back on
+  assert.equal((reduceAskDrafts(off, save).branch || emptyAskDraft).armed, false);
   drafts = reduceAskDrafts(drafts, { type: 'edit', key: 'branch', update: submit('b') });
   assert.equal(reduceAskDrafts(drafts, save), drafts);
   assert.equal(drafts.branch.pendingSubmit?.clientNonce, 'b');
+});
+
+test('a switch left on is still on after a reload, with who answers, until it is turned off', (t) => {
+  const store = new Map<string, string>();
+  const original = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+  Object.defineProperty(globalThis, 'localStorage', {
+    configurable: true,
+    value: {
+      getItem: (key: string) => store.get(key) ?? null,
+      setItem: (key: string, value: string) => void store.set(key, value)
+    }
+  });
+  t.after(() => original
+    ? Object.defineProperty(globalThis, 'localStorage', original)
+    : delete (globalThis as any).localStorage);
+
+  const change = (drafts: AskDrafts, key: string, update: any) => {
+    const next = reduceAskDrafts(drafts, { type: 'edit', key, update });
+    saveAskSwitches(drafts, next);
+    return next;
+  };
+  const flip = (prev: any) => toggleArmedState(prev, true);
+  assert.deepEqual(loadAskSwitches(), {});
+  let drafts = change({}, '5/47/0/2', flip);
+  drafts = change(drafts, '5/47/4/81', (prev: any) => ({
+    ...flip(prev), selectedRunner: { runnerKind: 'cli', targetAgentId: 31 }
+  }));
+  const reloaded = loadAskSwitches();
+  assert.equal(reloaded['5/47/0/2'].armed, true);
+  assert.equal(reloaded['5/47/0/2'].selectedRunner, null);
+  assert.equal(reloaded['5/47/4/81'].selectedRunner?.targetAgentId, 31);
+  // Another tab that never saw the branch room keeps it when it saves its own
+  const otherTab = change({}, '5/90/0/3', flip);
+  assert.equal(Object.keys(loadAskSwitches()).length, 3);
+  change(otherTab, '5/90/0/3', flip);
+  // Only the switch and who answers are kept, never an unsent message
+  const sending = beginArmedSendSubmit({
+    state: reloaded['5/47/0/2'], text: 'private words', channelId: 47, subchannelId: 0,
+    runner: resolveTeamChatArmedRunner({}), makeNonce: () => 'n'
+  }).nextState;
+  drafts = change(reloaded, '5/47/0/2', sending);
+  assert.doesNotMatch([...store.values()].join(), /private words/);
+  change(drafts, '5/47/0/2', flip);
+  assert.deepEqual(Object.keys(loadAskSwitches()), ['5/47/4/81']);
+  store.set('teamChatAskSwitches', 'broken');
+  assert.deepEqual(loadAskSwitches(), {});
+});
+
+test('a branch room still loading its helpers never falls back to paid Lumine', () => {
+  const loading = resolveTeamChatArmedRunner({ isLoadingHelpers: true });
+  assert.equal(loading.unavailable, true);
+  const picked = resolveTeamChatArmedRunner({
+    isLoadingHelpers: true, selectedRunner: { runnerKind: 'builtin', targetAgentId: null }
+  });
+  assert.equal(picked.unavailable, undefined);
 });

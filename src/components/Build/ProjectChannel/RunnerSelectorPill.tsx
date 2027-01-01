@@ -732,7 +732,7 @@ export default function RunnerSelectorPill({
           </div>
           <div className={popoverSubClass}>
             {isPersonalBranch
-              ? 'Use your own CLI subscription to edit this draft. Turn on Ask Lumine, then choose your AI for each message. Main stays unchanged.'
+              ? 'Use your own CLI subscription to edit this draft. Turn on Ask Lumine, then choose your AI. Main stays unchanged.'
               : branchNotice
                 ? `You’re viewing ${activeRoomLabel}. Offers apply to the project owner on Main only.`
                 : isFounder

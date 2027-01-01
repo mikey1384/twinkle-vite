@@ -329,18 +329,18 @@ export default function MessageInput({
     setCheckingDelivery(false);
   }, [askKey]);
 
-  useEffect(() => {
-    if (isDirectReplyToLumine) {
-      setAskSendState((prev) => (prev.armed ? { ...prev, armed: false } : prev));
-    }
-  }, [isDirectReplyToLumine, setAskSendState]);
-
   const askLumineToggleShown =
     canAskTeamLumine && !isAIChannel && !isDirectReplyToLumine;
   const askLumineRoomLabel = teamChatLumineAccess?.roomLabel || 'Main';
+  const isLoadingAskHelpers = Boolean(
+    teamChatLumineAccess?.isBranchRoom &&
+      !projectChannelChat?.state?.cliDuty &&
+      !projectChannelChat?.branchAgentsFailed
+  );
   const resolvedArmedRunner = useMemo(
     () =>
       resolveTeamChatArmedRunner({
+        isLoadingHelpers: isLoadingAskHelpers,
         cliDuty: projectChannelChat?.state?.cliDuty,
         askQueue: projectChannelChat?.askQueue,
         selectedRunner: askSendState.selectedRunner,
@@ -350,7 +350,8 @@ export default function MessageInput({
       projectChannelChat?.state?.cliDuty,
       projectChannelChat?.askQueue,
       askSendState.selectedRunner,
-      askLumineRoomLabel
+      askLumineRoomLabel,
+      isLoadingAskHelpers
     ]
   );
   const askRunnerUnavailable = Boolean(
@@ -750,6 +751,8 @@ export default function MessageInput({
       const isArmedTeamChatSubmit =
         askLumineToggleShown &&
         askSendStateRef.current.armed &&
+        // Lumine takes one at a time. This one is an ordinary message.
+        !isAskLumineBusy &&
         !isDirectReplyToLumine;
       let lumineAskIntentEnvelope: Record<string, any> | null = null;
       if (isArmedTeamChatSubmit) {
@@ -878,6 +881,7 @@ export default function MessageInput({
       setAskSendState,
       askRunnerUnavailable,
       askLumineToggleShown,
+      isAskLumineBusy,
       isDirectReplyToLumine
     ]
   );
@@ -1439,10 +1443,11 @@ export default function MessageInput({
         {!aiInputDisabled && isRightButtonsShown && (
           <RightButtons
             askLumineArmed={askLumineToggleShown && askSendState.armed}
-            askLumineDisabled={isAskLumineBusy || checkingDelivery}
+            askLumineDisabled={checkingDelivery}
             askLumineRunnerPicker={(switchState) => (
               <AskRunnerPicker
                 {...switchState}
+                busy={isAskLumineBusy}
                 agents={enabledCliAgents}
                 armed={askSendState.armed}
                 locked={isAskRunnerLocked(askSendState, inputText)}
@@ -1481,7 +1486,7 @@ export default function MessageInput({
             onSetUploadModalShown={setUploadModalShown}
             onToggleAskLumine={() =>
               setAskSendState((prev) =>
-                toggleArmedState(prev, askLumineToggleShown && !isAskLumineBusy)
+                toggleArmedState(prev, askLumineToggleShown)
               )
             }
             onWandButtonClick={handleOpenWandModal}

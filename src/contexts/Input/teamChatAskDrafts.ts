@@ -5,11 +5,12 @@ import {
   applyAskSendPostFailure,
   applyAskSendServerAck,
   createInitialTeamChatAskSendState,
+  type SelectedAskSendRunner,
   type TeamChatAskSendState
 } from '~/containers/Chat/Body/MessagesContainer/MessageInput/teamChatAskSendState';
 
-// The same lifetime as an unsent chat draft. Never persist an authorization to
-// spend Energy in browser storage or share it across accounts, tabs or builds.
+// An unsent Ask lives as long as an unsent chat draft. The switch and who
+// answers are remembered on this device, per account and room, until turned off.
 export const emptyAskDraft = createInitialTeamChatAskSendState();
 export type AskDrafts = Record<string, TeamChatAskSendState>;
 
@@ -26,6 +27,54 @@ type AskDraftAction =
   | { type: 'edit'; key: string; update: SetStateAction<TeamChatAskSendState> }
   | { type: 'saved'; clientNonce: string; messageId: number; receipt: TeamChatAskIntentReceipt | null }
   | { type: 'failed'; clientNonce: string; errorMessage?: string };
+
+const STORAGE_KEY = 'teamChatAskSwitches';
+
+function readSwitches(): Record<string, SelectedAskSendRunner | true> {
+  try {
+    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
+    return saved && typeof saved === 'object' ? saved : {};
+  } catch {
+    return {};
+  }
+}
+
+// Only rooms whose switch is on are stored: who answers, or true for the
+// project's default.
+export function loadAskSwitches(): AskDrafts {
+  const drafts: AskDrafts = {};
+  for (const [key, runner] of Object.entries(readSwitches())) {
+    drafts[key] = {
+      ...emptyAskDraft,
+      armed: true,
+      selectedRunner:
+        runner !== true && ['builtin', 'cli'].includes(runner?.runnerKind)
+          ? { runnerKind: runner.runnerKind, targetAgentId: Number(runner.targetAgentId) || null }
+          : null
+    };
+  }
+  return drafts;
+}
+
+// Writes just the rooms that changed here, so another tab's rooms are kept.
+export function saveAskSwitches(previous: AskDrafts, next: AskDrafts) {
+  const changed = [...new Set([...Object.keys(previous), ...Object.keys(next)])].filter(
+    (key) =>
+      Boolean(previous[key]?.armed) !== Boolean(next[key]?.armed) ||
+      (next[key]?.armed && previous[key]?.selectedRunner !== next[key].selectedRunner)
+  );
+  if (!changed.length) return;
+  const saved = readSwitches();
+  for (const key of changed) {
+    if (next[key]?.armed) saved[key] = next[key].selectedRunner || true;
+    else delete saved[key];
+  }
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(saved));
+  } catch {
+    // the switch still works for this visit
+  }
+}
 
 // A server response can arrive after the composer unmounts or another room
 // opens. Route it to the original submission, never to the visible composer.

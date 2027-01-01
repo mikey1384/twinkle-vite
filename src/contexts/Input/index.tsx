@@ -1,8 +1,12 @@
-import React, { useReducer, ReactNode, useMemo, useRef } from 'react';
+import React, { useEffect, useReducer, ReactNode, useMemo, useRef } from 'react';
 import { createContext } from '../selectableContext';
 import InputActions from './actions';
 import InputReducer from './reducer';
-import { reduceAskDrafts } from './teamChatAskDrafts';
+import {
+  loadAskSwitches,
+  reduceAskDrafts,
+  saveAskSwitches
+} from './teamChatAskDrafts';
 
 export const InputContext = createContext({});
 export const initialInputState = {
@@ -37,7 +41,16 @@ export const initialInputState = {
 };
 
 export function InputContextProvider({ children }: { children: ReactNode }) {
-  const [askDrafts, dispatchAskDraft] = useReducer(reduceAskDrafts, {});
+  const [askDrafts, dispatchAskDraft] = useReducer(
+    reduceAskDrafts,
+    undefined,
+    loadAskSwitches
+  );
+  const savedAskDraftsRef = useRef(askDrafts);
+  useEffect(() => {
+    saveAskSwitches(savedAskDraftsRef.current, askDrafts);
+    savedAskDraftsRef.current = askDrafts;
+  }, [askDrafts]);
   const [inputState, inputDispatch] = useReducer(
     InputReducer,
     initialInputState

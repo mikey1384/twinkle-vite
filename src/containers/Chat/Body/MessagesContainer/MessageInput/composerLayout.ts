@@ -56,7 +56,7 @@ export function getComposerActionCount({
         rightCount += 1; // Attach video
       }
       if (hasAskLumineToggle) {
-        rightCount += 1; // One-message Ask Lumine switch
+        rightCount += 1; // Ask Lumine switch
       }
       if (hasWandButton) {
         rightCount += 1; // Open Wand card
