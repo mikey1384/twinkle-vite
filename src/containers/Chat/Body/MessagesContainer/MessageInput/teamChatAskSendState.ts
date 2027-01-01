@@ -20,6 +20,7 @@ export interface ResolvedAskSendRunner {
   statusHint: string;
   replyNote: string;
   canChooseRunner: boolean;
+  unavailable?: boolean;
 }
 
 export interface PendingArmedSubmit {
@@ -170,6 +171,18 @@ export function resolveTeamChatArmedRunner({
         canChooseRunner: enabledAgents.length > 0
       };
     }
+    // A restored CLI selection must never silently turn into a paid built-in
+    // request while the branch roster loads or after the helper was removed.
+    return {
+      runnerKind: 'cli',
+      targetAgentId: selectedRunner.targetAgentId,
+      queueDraft: false,
+      label: cliDuty ? 'Choose an AI' : 'Checking CLI…',
+      replyNote: 'Choose before sending',
+      statusHint: 'Your CLI is unavailable. Choose who should answer or turn off Ask Lumine.',
+      canChooseRunner: true,
+      unavailable: true
+    };
   }
 
   // Default to project's enabled default CLI agent, else Built-in Lumine
@@ -354,9 +367,8 @@ export function applyAskSendPostFailure({
   return {
     ...state,
     pendingSubmit: { ...state.pendingSubmit, saveFailed: true },
-    // Keep armed ON and keep pendingSubmit (with same clientNonce) so retry
-    // or lost-ack reconciliation never reposts!
-    armed: true,
+    // Preserve the switch as it is now, including an explicit off while
+    // waiting. Keep the nonce so a retry can reconcile a lost response.
     postFailureNotice:
       errorMessage ||
       'Message not sent. Your draft is kept. Tap Send to retry or Check delivery.'

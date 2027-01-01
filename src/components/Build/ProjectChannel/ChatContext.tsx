@@ -22,7 +22,7 @@ import React, {
 } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { socket } from '~/constants/sockets/api';
-import { useAppContext, useChatContext, useKeyContext } from '~/contexts';
+import { useAppContext, useChatContext, useInputContext, useKeyContext } from '~/contexts';
 import CliGuideModal from './CliGuideModal';
 import InPlacePreviewModal from './InPlacePreviewModal';
 import { errorBannerClass } from './styles';
@@ -48,21 +48,6 @@ import type {
   TeamChatAskIntentReceipt
 } from './types';
 
-export interface TeamChatAskIntentOutcomeListener {
-  onSaved?: (payload: {
-    clientNonce: string;
-    messageId: number;
-    receipt: TeamChatAskIntentReceipt | null;
-  }) => void;
-  onSaveFailed?: (payload: {
-    clientNonce: string;
-    content: string;
-    channelId: number;
-    subchannelId?: number;
-    error?: any;
-  }) => void;
-}
-
 import { mergeReply, queueMessages, resolveAskQueue } from './askQueue';
 
 export interface ProjectChannelChatContextValue {
@@ -78,9 +63,6 @@ export interface ProjectChannelChatContextValue {
   onClearActionError: () => void;
   onShowActionError: (message: string) => void;
   onUpsertMessage: (message: ProjectChannelMessage) => void;
-  registerAskIntentOutcomeListener: (
-    listener: TeamChatAskIntentOutcomeListener
-  ) => () => void;
   notifyAskIntentSaved: (payload: {
     clientNonce: string;
     messageId: number;
@@ -272,44 +254,7 @@ export function ProjectChannelChatProvider({
   const revokeBuildChannelBatteryOffer = useAppContext(
     (v) => v.requestHelpers.revokeBuildChannelBatteryOffer
   );
-  const askIntentListenersRef = useRef<Set<TeamChatAskIntentOutcomeListener>>(
-    new Set()
-  );
-  const registerAskIntentOutcomeListener = useCallback(
-    (listener: TeamChatAskIntentOutcomeListener) => {
-      askIntentListenersRef.current.add(listener);
-      return () => {
-        askIntentListenersRef.current.delete(listener);
-      };
-    },
-    []
-  );
-  const notifyAskIntentSaved = useCallback(
-    (payload: {
-      clientNonce: string;
-      messageId: number;
-      receipt: TeamChatAskIntentReceipt | null;
-    }) => {
-      for (const listener of askIntentListenersRef.current) {
-        listener.onSaved?.(payload);
-      }
-    },
-    []
-  );
-  const notifyAskIntentSaveFailed = useCallback(
-    (payload: {
-      clientNonce: string;
-      content: string;
-      channelId: number;
-      subchannelId?: number;
-      error?: any;
-    }) => {
-      for (const listener of askIntentListenersRef.current) {
-        listener.onSaveFailed?.(payload);
-      }
-    },
-    []
-  );
+  const dispatchAskDraft = useInputContext((v) => v.dispatchAskDraft);
 
   const [state, setState] = useState<ProjectChannelState | null>(initialState);
   const branchId = personalBranchBuildId(state, viewerUserId, normalizedSubchannelId);
@@ -1070,9 +1015,14 @@ export function ProjectChannelChatProvider({
       onClearActionError: () => setActionError(''),
       onShowActionError: (msg: string) => setActionError(msg),
       onUpsertMessage: handleUpsertMessage,
-      registerAskIntentOutcomeListener,
-      notifyAskIntentSaved,
-      notifyAskIntentSaveFailed,
+      notifyAskIntentSaved: (payload) =>
+        dispatchAskDraft({ type: 'saved', ...payload }),
+      notifyAskIntentSaveFailed: ({ clientNonce, error }) =>
+        dispatchAskDraft({
+          type: 'failed',
+          clientNonce,
+          errorMessage: typeof error?.message === 'string' ? error.message : undefined
+        }),
       onRetryAskIntent: async ({
         intentId,
         targetRunner,

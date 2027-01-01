@@ -1,7 +1,5 @@
-import {
-  useCanAskTeamLumine,
-  useTeamChatLumineAccess
-} from '~/components/Build/ProjectChannel/teamChatLumineAccess';
+import { askDraftKey, emptyAskDraft } from '~/contexts/Input/teamChatAskDrafts';
+import { useTeamChatLumineAccess } from '~/components/Build/ProjectChannel/teamChatLumineAccess';
 import { useProjectChannelChat } from '~/components/Build/ProjectChannel/ChatContext';
 import { v4 as uuidv4 } from 'uuid';
 import React, {
@@ -80,9 +78,7 @@ import {
 import {
   applyAskSendPostFailure,
   applyAskSendRetryResult,
-  applyAskSendServerAck,
   beginArmedSendSubmit,
-  createInitialTeamChatAskSendState,
   isAskRunnerLocked,
   isReplyTargetLumineMessage,
   resolveTeamChatArmedRunner,
@@ -284,24 +280,36 @@ export default function MessageInput({
   const projectChannelChat = useProjectChannelChat();
   // Asking while sending starts app work, which a movie has none of. There,
   // Lumine is asked from a message.
-  const mayAskTeamLumine = useCanAskTeamLumine(selectedChannelId, subchannelId);
-  const canAskTeamLumine =
-    mayAskTeamLumine &&
-    projectChannelChat?.state?.build.projectKind !== 'movie';
   const isArchivedBranchSubchannel = Boolean(
     Number(subchannelId || 0) > 0 &&
       projectChannelChat?.state?.roomPermissions?.isArchived &&
       Number(projectChannelChat?.state?.roomPermissions?.subchannelId || 0) ===
         Number(subchannelId || 0)
   );
+  const askKey =
+    !isAIChannel &&
+    !isArchivedBranchSubchannel &&
+    projectChannelChat?.viewerUserId === myId &&
+    projectChannelChat?.state?.build.projectKind !== 'movie'
+      ? askDraftKey(myId, teamChatLumineAccess)
+      : '';
+  const canAskTeamLumine = Boolean(askKey);
   const effectiveIsRestrictedChannel =
     isRestrictedChannel || isArchivedBranchSubchannel;
   const showEnergy = isAIChannel || canAskTeamLumine;
   const openWand = useCommentOpenWand({
     disabled: isAIChannel || videoAndWandHidden
   });
-  const [askSendState, setAskSendState] = useState<TeamChatAskSendState>(() =>
-    createInitialTeamChatAskSendState()
+  // Read the exact authorized room during render, even on the first frame
+  // after switching rooms. A missing access snapshot hides the draft.
+  const askSendState: TeamChatAskSendState = useInputContext(
+    (v) => v.askDrafts[askKey] || emptyAskDraft
+  );
+  const dispatchAskDraft = useInputContext((v) => v.dispatchAskDraft);
+  const setAskSendState = useCallback(
+    (update: React.SetStateAction<TeamChatAskSendState>) =>
+      dispatchAskDraft({ type: 'edit', key: askKey, update }),
+    [askKey, dispatchAskDraft]
   );
   const [retryingAskIntent, setRetryingAskIntent] = useState(false);
   const [checkingDelivery, setCheckingDelivery] = useState(false);
@@ -315,68 +323,17 @@ export default function MessageInput({
     [canAskTeamLumine, replyTarget, projectChannelChat?.messagesById]
   );
 
-  // Reset armed toggle & transient Ask state on actor/room/access change
+  // Only the progress indicators belong to this mounted composer.
   useEffect(() => {
-    setAskSendState(createInitialTeamChatAskSendState());
     setRetryingAskIntent(false);
     setCheckingDelivery(false);
-  }, [myId, selectedChannelId, subchannelId, canAskTeamLumine]);
+  }, [askKey]);
 
-  // Auto-disarm if replying directly to a Lumine message (direct reply already asks Lumine)
   useEffect(() => {
-    if (isDirectReplyToLumine && askSendStateRef.current.armed) {
+    if (isDirectReplyToLumine) {
       setAskSendState((prev) => (prev.armed ? { ...prev, armed: false } : prev));
     }
-  }, [isDirectReplyToLumine]);
-
-  // Consume armed toggle ONLY on confirmed server ack for matching clientNonce;
-  // restore draft & keep armed switch on definite post failure!
-  useEffect(() => {
-    if (!canAskTeamLumine || !projectChannelChat?.registerAskIntentOutcomeListener) {
-      return;
-    }
-    return projectChannelChat.registerAskIntentOutcomeListener({
-      onSaved: ({ clientNonce, messageId, receipt }) => {
-        setAskSendState((prev) => {
-          const { nextState } = applyAskSendServerAck({
-            state: prev,
-            clientNonce,
-            messageId,
-            receipt
-          });
-          return nextState;
-        });
-      },
-      onSaveFailed: ({
-        clientNonce,
-        content,
-        channelId: failedChannelId,
-        subchannelId: failedSubchannelId,
-        error
-      }) => {
-        if (
-          Number(failedChannelId) !== Number(prevChannelId.current) ||
-          Number(failedSubchannelId || 0) !== Number(prevSubchannelId.current || 0)
-        ) {
-          return;
-        }
-        setAskSendState((prev) =>
-          applyAskSendPostFailure({
-            state: prev,
-            clientNonce,
-            errorMessage:
-              typeof error?.message === 'string' && error.message.trim()
-                ? error.message
-                : undefined
-          })
-        );
-        if (content && stringIsEmpty(textRef.current)) {
-          handleSetText(content);
-        }
-      }
-    });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [canAskTeamLumine, projectChannelChat]);
+  }, [isDirectReplyToLumine, setAskSendState]);
 
   const askLumineToggleShown =
     canAskTeamLumine && !isAIChannel && !isDirectReplyToLumine;
@@ -395,6 +352,9 @@ export default function MessageInput({
       askSendState.selectedRunner,
       askLumineRoomLabel
     ]
+  );
+  const askRunnerUnavailable = Boolean(
+    askLumineToggleShown && askSendState.armed && resolvedArmedRunner.unavailable
   );
   const enabledCliAgents = useMemo(
     () =>
@@ -567,7 +527,19 @@ export default function MessageInput({
   useEffect(() => {
     handleSetText(textForThisChannel);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [textForThisChannel]);
+  }, [textForThisChannel, selectedChannelId, subchannelId]);
+
+  // A save failure may arrive while this room is unmounted. Restore the
+  // original text on return only if a newer draft does not already exist.
+  const failedSubmit = askSendState.pendingSubmit?.saveFailed
+    ? askSendState.pendingSubmit
+    : null;
+  useEffect(() => {
+    if (failedSubmit && stringIsEmpty(textRef.current)) {
+      handleSetText(failedSubmit.text);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [failedSubmit]);
 
   useEffect(() => {
     if (!deviceIsMobileOS) {
@@ -642,6 +614,9 @@ export default function MessageInput({
       const messageText =
         typeof overrideText === 'string' ? overrideText : inputText;
       if (loading) return { sent: false, reason: 'loading' };
+      if (askRunnerUnavailable) {
+        return { sent: false, reason: 'disabled' };
+      }
       if (aiInputDisabled) return { sent: false, reason: 'disabled' };
       if (stringIsEmpty(messageText)) return { sent: false, reason: 'empty' };
       const postingBlocked =
@@ -886,7 +861,7 @@ export default function MessageInput({
       isAIActuallyStreaming,
       isOwner,
       isOwnerPostingOnly,
-      isRestrictedChannel,
+      effectiveIsRestrictedChannel,
       selectedChannelId,
       selectedTab,
       subchannelId,
@@ -900,6 +875,8 @@ export default function MessageInput({
       inputText,
       // Enter right after picking who answers must send with that pick
       resolvedArmedRunner,
+      setAskSendState,
+      askRunnerUnavailable,
       askLumineToggleShown,
       isDirectReplyToLumine
     ]
@@ -1102,7 +1079,11 @@ export default function MessageInput({
           : {})
       });
       if (receipt) {
-        setAskSendState((prev) => applyAskSendRetryResult({ state: prev, receipt }));
+        setAskSendState((prev) =>
+          prev.failedDispatch?.intentId === failed.intentId
+            ? applyAskSendRetryResult({ state: prev, receipt })
+            : prev
+        );
       }
     } finally {
       setRetryingAskIntent(false);
@@ -1125,24 +1106,28 @@ export default function MessageInput({
         subchannelId
       });
       if (res?.found && res.receipt) {
-        setAskSendState((prev) => {
-          const { nextState } = applyAskSendServerAck({
-            state: prev,
-            clientNonce: pending.clientNonce,
-            messageId: res.receipt!.sourceMessageId || 0,
-            receipt: res.receipt!
-          });
-          return nextState;
+        projectChannelChat.notifyAskIntentSaved({
+          clientNonce: pending.clientNonce,
+          messageId: res.receipt.sourceMessageId || 0,
+          receipt: res.receipt
         });
-        if (textRef.current.trim() === pending.text) {
+        if (
+          isMountedRef.current &&
+          askSendStateRef.current.pendingSubmit?.clientNonce === pending.clientNonce &&
+          textRef.current.trim() === pending.text
+        ) {
           handleSetText('');
         }
       } else {
-        setAskSendState((prev) => ({
-          ...prev,
-          postFailureNotice:
-            'That message was not saved yet. Your draft is still here — tap Send to try again.'
-        }));
+        setAskSendState((prev) =>
+          prev.pendingSubmit?.clientNonce === pending.clientNonce
+            ? {
+                ...prev,
+                postFailureNotice:
+                  'That message was not saved yet. Your draft is still here — tap Send to try again.'
+              }
+            : prev
+        );
       }
     } finally {
       setCheckingDelivery(false);
@@ -1441,6 +1426,7 @@ export default function MessageInput({
                 isAIActuallyStreaming ||
                 coolingDown ||
                 isExceedingCharLimit ||
+                askRunnerUnavailable ||
                 aiUsageBlocked ||
                 (isAIChannel && !!banned?.aiChat)
               }

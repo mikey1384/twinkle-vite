@@ -2,6 +2,7 @@ import React, { useReducer, ReactNode, useMemo, useRef } from 'react';
 import { createContext } from '../selectableContext';
 import InputActions from './actions';
 import InputReducer from './reducer';
+import { reduceAskDrafts } from './teamChatAskDrafts';
 
 export const InputContext = createContext({});
 export const initialInputState = {
@@ -36,6 +37,7 @@ export const initialInputState = {
 };
 
 export function InputContextProvider({ children }: { children: ReactNode }) {
+  const [askDrafts, dispatchAskDraft] = useReducer(reduceAskDrafts, {});
   const [inputState, inputDispatch] = useReducer(
     InputReducer,
     initialInputState
@@ -54,11 +56,13 @@ export function InputContextProvider({ children }: { children: ReactNode }) {
   const contextValue = useMemo(
     () => ({
       state: inputState,
+      askDrafts,
+      dispatchAskDraft,
       actions: memoizedActions,
       getInputStateValue,
       getInputState
     }),
-    [getInputState, getInputStateValue, inputState, memoizedActions]
+    [askDrafts, getInputState, getInputStateValue, inputState, memoizedActions]
   );
   return (
     <InputContext.Provider value={contextValue}>{children}</InputContext.Provider>

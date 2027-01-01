@@ -290,22 +290,24 @@ export function usePinnedLumineRowProps(
       ? projectChannelChat.state
       : null;
   const activeSubchannelId = Number(projectChannelChat?.activeSubchannelId || 0);
+  const branchAgentsFailed = projectChannelChat?.branchAgentsFailed;
   const badgeState = useMemo(
     () =>
       resolveLumineSidebarBadgeState({
         projectChannel,
         projectChannelState,
         activeSubchannelId,
+        branchAgentsFailed,
         viewerUserId
       }),
-    [activeSubchannelId, projectChannel, projectChannelState, viewerUserId]
+    [activeSubchannelId, branchAgentsFailed, projectChannel, projectChannelState, viewerUserId]
   );
 
   return {
     badgeState,
     viewerUserId,
     activeSubchannelId,
-    branchAgentsFailed: projectChannelChat?.branchAgentsFailed,
+    branchAgentsFailed,
     refreshBranchAgents: projectChannelChat?.refreshBranchAgents,
     activeRoomLabel:
       projectChannelState?.roomPermissions?.roomLabel ||

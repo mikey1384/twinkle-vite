@@ -99,7 +99,8 @@ export interface LumineSidebarBadgeState {
   isFounder: boolean;
   isOnline: boolean;
   lumineCliActive: boolean;
-  label: 'Lumine CLI' | 'Studio AI' | 'Listening' | 'Offline';
+  label: 'Lumine CLI' | 'Studio AI' | 'Listening' | 'Offline'
+    | 'CLI connected' | 'CLI offline' | 'CLI paused' | 'Checking…' | 'Check CLI';
   showCodeIcon: boolean;
   showChevron: boolean;
   interaction: 'runner_selector' | 'cli_guide' | 'static';
@@ -110,15 +111,54 @@ export interface LumineSidebarBadgeState {
   buildTitle: string;
 }
 
+// Branch helpers are chosen per message. Report pickup availability without
+// assigning a default or implying the connected helper will answer every send.
+function branchConnection(
+  duty: ProjectChannelCliDutySummary | null,
+  failed: boolean
+): Pick<LumineSidebarBadgeState, 'label' | 'activeAgentName' | 'tooltip' | 'lumineCliActive'> {
+  const idle = { activeAgentName: null, lumineCliActive: false };
+  if (failed) {
+    return { ...idle, label: 'Check CLI', tooltip: 'Couldn’t check your branch helpers. Open to retry.' };
+  }
+  if (!duty) {
+    return { ...idle, label: 'Checking…', tooltip: 'Checking your branch helpers' };
+  }
+  const enabled = duty.agents.filter((agent) => agent.isEnabled);
+  const connected = enabled.filter((agent) => agent.isOnline === true);
+  if (connected.length) {
+    const name = connected.length === 1 ? connected[0].agentName : null;
+    return {
+      activeAgentName: name,
+      lumineCliActive: true,
+      label: 'CLI connected',
+      tooltip: (name ? name + ' is connected.' : connected.length + ' helpers connected.') +
+        ' Turn on Ask Lumine and choose who answers your message.'
+    };
+  }
+  if (enabled.some((agent) => agent.activeWatcherCount > 0)) {
+    return { ...idle, label: 'Listening', tooltip: 'Listening only. Automatic pickup is off.' };
+  }
+  if (enabled.length) {
+    return { ...idle, label: 'CLI offline', tooltip: 'Open to connect your branch helper' };
+  }
+  if (duty.agents.length) {
+    return { ...idle, label: 'CLI paused', tooltip: 'Open to resume your branch helper' };
+  }
+  return { ...idle, label: 'Studio AI', tooltip: 'Connect your own CLI to this branch' };
+}
+
 export function resolveLumineSidebarBadgeState({
   projectChannel,
   projectChannelState,
   activeSubchannelId,
+  branchAgentsFailed = false,
   viewerUserId
 }: {
   projectChannel?: ProjectChannelSidebarSummary | null;
   projectChannelState?: ProjectChannelState | null;
   activeSubchannelId?: number;
+  branchAgentsFailed?: boolean;
   viewerUserId?: number | null;
 }): LumineSidebarBadgeState {
   const normalizedViewerId = Number(viewerUserId || 0);
@@ -143,7 +183,12 @@ export function resolveLumineSidebarBadgeState({
   const subchannelId = activeSubchannelId ?? projectChannelState?.roomPermissions?.subchannelId ?? 0;
   if (subchannelId || projectChannelState?.roomPermissions?.isBranchRoom) {
     const branchId = personalBranchBuildId(projectChannelState, normalizedViewerId, subchannelId);
-    const duty = projectChannelState?.cliDuty;
+    const duty = branchId && projectChannelState?.cliDuty
+      ? personalBranchDuty(projectChannelState.cliDuty, branchId, normalizedViewerId)
+      : null;
+    const connection = branchId
+      ? branchConnection(duty, branchAgentsFailed)
+      : { label: 'Studio AI' as const, activeAgentName: null, lumineCliActive: false, tooltip: undefined };
     const canExplainOffers = Boolean(
       projectChannelState?.roomPermissions?.isBranchRoom &&
       projectChannelState.roomPermissions.subchannelId === subchannelId &&
@@ -155,15 +200,12 @@ export function resolveLumineSidebarBadgeState({
       isFounder: false,
       buildId: branchId || projectChannelState?.build.id || 0,
       buildTitle: projectChannelState?.roomPermissions?.roomLabel || 'this branch',
-      cliDuty: branchId && duty ? personalBranchDuty(duty, branchId, normalizedViewerId) : null,
-      activeAgentName: null,
-      isOnline: true,
-      lumineCliActive: false,
-      label: 'Studio AI',
-      showCodeIcon: false,
+      cliDuty: duty,
+      ...connection,
+      isOnline: connection.lumineCliActive || connection.label === 'Studio AI',
+      showCodeIcon: connection.lumineCliActive,
       showChevron,
-      interaction: showChevron ? 'runner_selector' : 'static',
-      tooltip: branchId ? 'Connect your own CLI to this branch' : undefined
+      interaction: showChevron ? 'runner_selector' : 'static'
     };
   }
   const isFounder = projectChannelState?.permissions

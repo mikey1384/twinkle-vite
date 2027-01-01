@@ -645,6 +645,26 @@ test('only the owner of the selected editable branch sees their own draft helper
   assert.equal(owner.isFounder, false);
   assert.equal(owner.interaction, 'runner_selector');
   assert.deepEqual(owner.cliDuty, { defaultCliAgentId: null, agents: [agent] });
+  assert.equal(owner.label, 'CLI connected');
+  assert.equal(owner.activeAgentName, 'Codex');
+  assert.equal(owner.lumineCliActive, true);
+  assert.match(owner.tooltip || '', /choose who answers/i);
+  const personal = (changes: object) => badge({
+    cliDuty: { ...state.cliDuty, agents: [{ ...agent, isOnline: false, ...changes },
+      ...state.cliDuty.agents.slice(1)] }
+  });
+  assert.equal(personal({ activeWatcherCount: 1 }).label, 'Listening');
+  assert.equal(personal({ activeWatcherCount: 1 }).lumineCliActive, false);
+  assert.equal(personal({ activeWatcherCount: 0 }).label, 'CLI offline');
+  assert.equal(personal({ isEnabled: false, isOnline: true }).label, 'CLI paused');
+  assert.equal(personal({ buildId: 22, isOnline: true }).label, 'Studio AI');
+  assert.equal(badge({ cliDuty: undefined }).label, 'Checking…');
+  const failed = resolveLumineSidebarBadgeState({
+    viewerUserId: 12, activeSubchannelId: 4, projectChannelState: state,
+    branchAgentsFailed: true
+  });
+  assert.equal(failed.label, 'Check CLI');
+  assert.equal(failed.lumineCliActive, false);
   for (const closed of [
     badge({}, 15), badge({ permissions: { isFounder: true } }, 2),
     badge({}, 12, 5), badge({}, 12, 0), badge({ roomPermissions: undefined }),
@@ -655,6 +675,8 @@ test('only the owner of the selected editable branch sees their own draft helper
     badge({ activeBranch: { ...state.activeBranch, isEditable: false } })
   ]) {
     assert.equal(closed.isPersonalBranch, false);
+    assert.equal(closed.label, 'Studio AI');
+    assert.equal(closed.activeAgentName, null);
     assert.equal(closed.cliDuty, null);
   }
 });

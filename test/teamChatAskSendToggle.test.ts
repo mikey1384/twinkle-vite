@@ -19,6 +19,13 @@ import {
 } from '../src/containers/Chat/Body/MessagesContainer/MessageInput/composerLayout';
 import { teamChatLumineAccess } from '../src/components/Build/ProjectChannel/teamChatLumineAccess';
 
+import {
+  askDraftKey,
+  emptyAskDraft,
+  reduceAskDrafts,
+  type AskDrafts
+} from '../src/contexts/Input/teamChatAskDrafts';
+
 const viteRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 test('composer Ask Lumine toggle defaults OFF, toggles cleanly, and auto-disarms on direct reply to Lumine', () => {
@@ -241,12 +248,11 @@ test('composerLayout stacks cleanly when Ask Lumine switch is shown beside Wand,
   assert.match(chatHelperSrc, /lumineAutoPrompt,\s*\n\s*askIntentReceipt/);
   assert.match(chatHelperSrc, /\.\.\.\(lumineAskIntent \? \{ lumineAskIntent \} : \{\}\)/);
 
-  // Verify MessageInput resets on actor/room change and wires both Enter & Send to handleSendMsg
+  // Verify both Enter and Send go through the same handler.
   const messageInputSrc = fs.readFileSync(
     path.join(viteRoot, 'src/containers/Chat/Body/MessagesContainer/MessageInput/index.tsx'),
     'utf8'
   );
-  assert.match(messageInputSrc, /\[myId, selectedChannelId, subchannelId, canAskTeamLumine\]/);
   assert.match(messageInputSrc, /onSendMsg=\{handleSendMsg\}/);
   assert.match(messageInputSrc, /onClick=\{handleSendMsg\}/);
 
@@ -258,4 +264,66 @@ test('composerLayout stacks cleanly when Ask Lumine switch is shown beside Wand,
   const newStyles = stylesSrc.slice(stylesSrc.indexOf('composerAskLumineToggleClass'));
   assert.match(newStyles, /@media \(hover: hover\) and \(pointer: fine\)/);
   assert.match(newStyles, /@media \(prefers-reduced-motion: reduce\)/);
+});
+
+test('an unsent Ask and its helper follow only the authorized room and actor', () => {
+  const room = {
+    channelId: 47, subchannelId: 4, ownerUserId: 12,
+    buildId: 81, roomLabel: 'My branch'
+  };
+  const branch = askDraftKey(12, room);
+  assert.ok(branch);
+  const selectedRunner = { runnerKind: 'cli' as const, targetAgentId: 31 };
+  const drafts = reduceAskDrafts({}, {
+    type: 'edit', key: branch,
+    update: prev => ({ ...toggleArmedState(prev, true), selectedRunner })
+  });
+  assert.equal(askDraftKey(2, room), '');
+  assert.equal(askDraftKey(12, null), '');
+  for (const changes of [
+    { subchannelId: 0, buildId: 22 }, { subchannelId: 5 }, { channelId: 46 },
+    { buildId: 82 }, { ownerUserId: 2 }
+  ]) {
+    const key = askDraftKey(changes.ownerUserId || 12, { ...room, ...changes });
+    assert.equal((drafts[key] || emptyAskDraft).armed, false);
+  }
+  const restored = drafts[askDraftKey(12, { ...room, roomLabel: 'Renamed' })];
+  assert.equal(restored.armed, true);
+  assert.equal(restored.selectedRunner?.targetAgentId, 31);
+  assert.equal(resolveTeamChatArmedRunner({ selectedRunner }).unavailable, true);
+  assert.equal(resolveTeamChatArmedRunner({
+    selectedRunner, cliDuty: { defaultCliAgentId: null, agents: [] }
+  }).unavailable, true);
+  const off = reduceAskDrafts(drafts, {
+    type: 'edit', key: branch, update: prev => toggleArmedState(prev, true)
+  });
+  assert.equal(off[branch].armed, false);
+});
+
+test('save results reach the original room after leaving and cannot affect a new ask', () => {
+  const armed = toggleArmedState(emptyAskDraft, true);
+  const runner = resolveTeamChatArmedRunner({});
+  const submit = (nonce: string) => beginArmedSendSubmit({
+    state: armed, runner, text: 'Test', channelId: 47, subchannelId: 4,
+    makeNonce: () => nonce
+  }).nextState;
+  let drafts: AskDrafts = { branch: submit('a'), main: armed };
+  const save = { type: 'saved' as const, clientNonce: 'a', messageId: 25, receipt: null };
+  assert.equal(reduceAskDrafts(drafts, { ...save, clientNonce: '' }), drafts);
+  const off = reduceAskDrafts(drafts, {
+    type: 'edit', key: 'branch', update: prev => toggleArmedState(prev, true)
+  });
+  assert.equal(reduceAskDrafts(off, {
+    type: 'failed', clientNonce: 'a'
+  }).branch.armed, false);
+  drafts = reduceAskDrafts(drafts, { type: 'failed', clientNonce: 'a' });
+  assert.equal(drafts.branch.armed, true);
+  assert.equal(drafts.branch.pendingSubmit?.saveFailed, true);
+  assert.equal(drafts.branch.pendingSubmit?.clientNonce, 'a');
+  drafts = reduceAskDrafts(drafts, save);
+  assert.equal((drafts.branch || emptyAskDraft).armed, false);
+  assert.equal(drafts.main, armed);
+  drafts = reduceAskDrafts(drafts, { type: 'edit', key: 'branch', update: submit('b') });
+  assert.equal(reduceAskDrafts(drafts, save), drafts);
+  assert.equal(drafts.branch.pendingSubmit?.clientNonce, 'b');
 });
