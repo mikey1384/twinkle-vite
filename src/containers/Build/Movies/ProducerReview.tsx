@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import Icon from '~/components/Icon';
 import {
   approvePrimaryBtnClass,
@@ -576,6 +576,24 @@ export function ProducerInbox({
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [openId, setOpenId] = useState(0);
+  const { key, search } = useLocation();
+  const rawId = new URLSearchParams(search).get('proposal');
+  const proposalId =
+    rawId && /^[1-9]\d*$/.test(rawId) && Number.isSafeInteger(Number(rawId))
+      ? Number(rawId)
+      : 0;
+  const requested = useRef(0);
+  const linkedRow = useRef<HTMLDivElement>(null);
+  const [scrollId, setScrollId] = useState(0);
+
+  useEffect(() => {
+    if (!scrollId || scrollId !== openId) return;
+    const frame = requestAnimationFrame(() => {
+      linkedRow.current?.scrollIntoView({ block: 'center' });
+      setScrollId(0);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [scrollId, openId]);
 
   const epochRef = useRef(0);
   const loadSeqRef = useRef(0);
@@ -647,7 +665,10 @@ export function ProducerInbox({
         setError('');
       }
       try {
-        const res = (await requestRef.current(userId, '/producer/inbox')) as {
+        const path = proposalId
+          ? '/producer/inbox?proposal=' + proposalId
+          : '/producer/inbox';
+        const res = (await requestRef.current(userId, path)) as {
           producer?: unknown;
           items?: unknown;
           production?: unknown;
@@ -696,6 +717,18 @@ export function ProducerInbox({
         setLoadFailed(false);
         setItems(pending);
         const pendingIds = new Set(pending.map((entry) => entry.id));
+        // Consume the link once per navigation, after the authorized inbox
+        // arrives. Polling and Refresh must respect a subsequent manual close.
+        const target = requested.current;
+        if (target) {
+          requested.current = 0;
+          if (pendingIds.has(target)) {
+            setOpenId(target);
+            setScrollId(target);
+          } else {
+            setNotice('This shot is no longer waiting for review.');
+          }
+        }
         setReturnNotes((prev) => {
           const keys = Object.keys(prev);
           if (keys.length === 0) return prev;
@@ -747,7 +780,7 @@ export function ProducerInbox({
         }
       }
     },
-    [userId, stabilizeProductionItems]
+    [userId, stabilizeProductionItems, proposalId]
   );
 
   useEffect(() => {
@@ -773,8 +806,15 @@ export function ProducerInbox({
   }, [userId]);
 
   useEffect(() => {
+    requested.current = proposalId;
+    setOpenId(0);
+    setScrollId(0);
+    setNotice('');
+  }, [key, proposalId, userId]);
+
+  useEffect(() => {
     void loadInbox();
-  }, [loadInbox, refreshKey]);
+  }, [key, loadInbox, refreshKey]);
 
   const hasActiveProduction = production.items.some(
     (item) => item.stage === 'rendering' || item.stage === 'checking'
@@ -1190,7 +1230,7 @@ export function ProducerInbox({
         const who = item.ownerName || 'A teammate';
         return (
           <React.Fragment key={item.id}>
-            <div className="row">
+            <div className="row" ref={scrollId === item.id ? linkedRow : null}>
               <div>
                 <b>{item.title}</b>
                 <span>
@@ -1202,7 +1242,11 @@ export function ProducerInbox({
                 type="button"
                 className={secondaryActionBtnClass}
                 aria-expanded={open}
-                onClick={() => setOpenId(open ? 0 : item.id)}
+                onClick={() => {
+                  requested.current = 0;
+                  setScrollId(0);
+                  setOpenId(open ? 0 : item.id);
+                }}
               >
                 {open ? 'Close' : 'Look'}
               </button>

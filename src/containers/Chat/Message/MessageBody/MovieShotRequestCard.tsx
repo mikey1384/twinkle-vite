@@ -67,7 +67,13 @@ export default function MovieShotRequestCard({
             size="md"
             icon="film"
             onClick={() =>
-              navigate('/build/movies' + (mine ? '/' + request.buildId : ''))
+              navigate(
+                mine
+                  ? '/build/movies/' + request.buildId
+                  : shots.length
+                    ? '/build/movies?proposal=' + shots[0].id
+                    : '/build/movies'
+              )
             }
           >
             Open it
