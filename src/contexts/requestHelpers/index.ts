@@ -825,6 +825,7 @@ registerMethods('notification', [
 
 registerMethods('management', [
   'answerAccountClosing',
+  'answerParentProof',
   'loadBuildReviewRequests',
   'loadBuildReviewRequest',
   'decideBuildReviewRequest',
@@ -1505,6 +1506,7 @@ registerMethods('user', [
   'loadMadeApp',
   'createChildAccount',
   'answerParentLink',
+  'askForParentProof',
   'stopParentLink',
   'stopMyParentLink',
   'loadHagwonBranches',

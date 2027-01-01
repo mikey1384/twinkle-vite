@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import Card from './Card';
 import ParentReplyCard, { type ParentReply } from './ParentReplyCard';
 import ParentFeedbackCard, { type ParentFeedback } from './ParentFeedbackCard';
+import ParentProofCard, { type ParentProof } from './ParentProofCard';
 import AccountClosingCard, { type AccountClosing } from './AccountClosingCard';
 import BranchCheckerCard, { type BranchChecker } from './BranchCheckerCard';
 import ParentHagwonCard, { type ParentHagwon } from './ParentHagwonCard';
@@ -27,6 +28,7 @@ interface RequestItem {
   branchChecker?: BranchChecker | null;
   parentHagwon?: ParentHagwon | null;
   accountClosing?: AccountClosing | null;
+  parentProof?: ParentProof | null;
 }
 
 export default function ApprovalRequest({
@@ -185,6 +187,20 @@ export default function ApprovalRequest({
     return item.accountClosing ? (
       <AccountClosingCard
         closing={item.accountClosing}
+        requestId={requestId}
+        onChanged={() => setUpdates((count) => count + 1)}
+        onAnswered={(nextStatus) => {
+          handleConfirmedStatus(nextStatus);
+          setUpdates((count) => count + 1);
+        }}
+      />
+    ) : null;
+  }
+
+  if (item.type === 'parentProof') {
+    return item.parentProof ? (
+      <ParentProofCard
+        proof={item.parentProof}
         requestId={requestId}
         onChanged={() => setUpdates((count) => count + 1)}
         onAnswered={(nextStatus) => {

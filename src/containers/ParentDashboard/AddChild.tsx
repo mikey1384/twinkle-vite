@@ -5,7 +5,7 @@ import ToolRow from './ToolRow';
 import ChildTools, { type KeptForChild } from './ChildTools';
 import MakeChild from './MakeChild';
 import { makeChildText } from './makeChildText';
-import { checkedText, openedText } from './OpenTwinkle';
+import { checkedText, openedText, provenText } from './OpenTwinkle';
 
 export interface ParentLink {
   id: number;
@@ -23,6 +23,8 @@ export interface ParentLink {
   // false: nobody has used this child's account yet
   used?: boolean;
   canInviteParent?: boolean;
+  // a new password, deleting the account and inviting a parent wait for 'ok'
+  proof?: 'ok' | 'needed' | 'asked' | 'no';
 }
 
 export interface MadeChild {
@@ -112,6 +114,7 @@ export default function AddChild({
   const finishCheck = useAppContext((v) => v.requestHelpers.finishChildCheck);
   const [opened, setOpened] = useState<string[]>([]);
   const [checked, setChecked] = useState(false);
+  const [proven, setProven] = useState(false);
   const [cardError, setCardError] = useState({ childUserId: 0, code: '' });
   // no answer about their card yet: they can ask again
   const [unanswered, setUnanswered] = useState<'' | 'unanswered' | 'waitAMinute'>('');
@@ -133,11 +136,12 @@ export default function AddChild({
     let current = true;
     let answered = true;
     setUnanswered('');
-    finishCheck({ returned })
+    finishCheck({ returned, childUserId: checkedChildId })
       .then((done: any) => {
         if (!current) return;
         if (done.opened?.length) showOpened(done.opened);
         if (done.checked?.length) showChecked();
+        if (returned === 'finished' && !done.opened?.length && !done.checked?.length) showProven();
       })
       .catch((err: any) => {
         if (!current || returned !== 'finished') return;
@@ -306,6 +310,7 @@ export default function AddChild({
                   kept={kept[link.id] || {}}
                   cardError={link.child?.userId === cardError.childUserId ? cardError.code : ''}
                   onKeep={(next) => onKeep(link.id, next)}
+                  onLinks={onLinks}
                   onLogInAsChild={onLogInAsChild}
                 >
                   <ToolRow
@@ -345,6 +350,11 @@ export default function AddChild({
         {checked ? (
           <p className="pd-status-ok" role="status">
             {checkedText(lang)}
+          </p>
+        ) : null}
+        {proven ? (
+          <p className="pd-status-ok" role="status">
+            {provenText(lang)}
           </p>
         ) : null}
         {opened.length ? (
@@ -424,6 +434,19 @@ export default function AddChild({
   function showChecked() {
     setChecked(true);
     reloadLinks();
+  }
+
+  // the card was for a child they are connected to already
+  function showProven() {
+    loadLinks()
+      .then(({ links }: any) => {
+        onLinks(links);
+        const proof = links.find((link: ParentLink) => link.child?.userId === checkedChildId)?.proof;
+        setProven(proof === 'ok');
+        // an older approval answered for a card that didn't pass
+        if (proof && proof !== 'ok') setCardError({ childUserId: checkedChildId, code: 'not_passed' });
+      })
+      .catch(() => {});
   }
 
   function reloadLinks() {

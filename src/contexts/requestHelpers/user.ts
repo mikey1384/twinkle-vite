@@ -4273,6 +4273,8 @@ export default function userRequestHelpers({
     // the approval that is ready to use, or null, and the children it opened
     async finishChildCheck(asked: {
       returned: 'finished' | 'left' | null;
+      // the check was for this child, who has an account
+      childUserId?: number;
     }) {
       return parentLinkRequest(
         'post',
@@ -4365,6 +4367,10 @@ export default function userRequestHelpers({
       return parentLinkRequest('post', '/user/signup/child', child);
     },
     // the parent's side, and the child's
+    // no card to confirm with: we look ourselves
+    async askForParentProof(linkId: number) {
+      return parentLinkRequest('post', 'links/proof/ask', { linkId });
+    },
     async stopParentLink(linkId: number) {
       return parentLinkRequest('post', 'links/stop', { linkId });
     },

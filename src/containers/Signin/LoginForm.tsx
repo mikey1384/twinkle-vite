@@ -208,6 +208,8 @@ export default function LoginForm({
         getErrorMessage(error, OFFLINE),
         typeof error === 'string' || error?.status === 401
           ? '아이디와 비밀번호를 확인해 주세요.'
+          : error?.code === 'parent_set_password'
+            ? '부모님이 새 비밀번호를 정하셨습니다. 부모님께 새 비밀번호를 여쭤보세요. 부모님이 바꾸신 게 아니라면 선생님께 말씀드리거나 mikey@twin-kle.com으로 알려 주세요.'
           : error?.isTransportError
             ? OFFLINE_KO
             : '로그인하지 못했습니다. 잠시 후 다시 시도해 주세요.'

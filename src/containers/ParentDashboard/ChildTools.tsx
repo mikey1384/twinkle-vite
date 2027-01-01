@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useAppContext } from '~/contexts';
 import type { ParentLink } from './AddChild';
 import ChildAccounts from './ChildAccounts';
@@ -31,6 +31,7 @@ export default function ChildTools({
   kept,
   cardError,
   onKeep,
+  onLinks,
   onLogInAsChild,
   children
 }: {
@@ -41,6 +42,7 @@ export default function ChildTools({
   // why the card check they came back from didn't pass
   cardError: string;
   onKeep: (kept: KeptForChild) => void;
+  onLinks: (links: ParentLink[]) => void;
   onLogInAsChild?: (username: string) => void;
   // the row that ends the connection
   children: React.ReactNode;
@@ -49,6 +51,7 @@ export default function ChildTools({
     (v) => v.requestHelpers.setChildPassword
   );
   const makeCode = useAppContext((v) => v.requestHelpers.makeOtherParentCode);
+  const askForProof = useAppContext((v) => v.requestHelpers.askForParentProof);
   const [open, setOpen] = useState<Tool | ''>(link.closing ? 'closing' : '');
   // as it is now: asking or undoing here changes it before the page reloads
   const [closing, setClosing] = useState(link.closing || null);
@@ -58,6 +61,20 @@ export default function ChildTools({
   const [error, setError] = useState('');
   const active = link.state === 'active';
   const closed = active && closing === 'closing';
+  // an account being deleted already shows its date and the way back instead
+  const proof = active && link.child && link.proof && link.proof !== 'ok' ? link.proof : null;
+
+  // something else on the page changed it
+  useEffect(() => setClosing(link.closing || null), [link.closing]);
+
+  // back from a card check that didn't pass: the reason is inside a row, unless
+  // a teen's own panel above shows it
+  const firstTool: Tool = link.canSetPassword ? 'password' : link.canInviteParent ? 'invite' : 'closing';
+  const showCardError = Boolean(proof && cardError && !link.needsCard);
+  useEffect(() => {
+    if (showCardError) setOpen(firstTool);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [showCardError]);
 
   return (
     <>
@@ -77,7 +94,7 @@ export default function ChildTools({
         {/* a closing account can't be signed in to: only its date and the way back stay */}
         {closed ? null : renderTools()}
         {active && (closed || open === 'closing') ? (
-          <ChildClosing lang={lang} linkId={link.id} onState={setClosing} onCancel={() => setOpen('')} />
+          proof && !closing ? renderProof() : <ChildClosing lang={lang} linkId={link.id} onState={setClosing} onCancel={() => setOpen('')} />
         ) : null}
       </div>
       {done ? (
@@ -106,14 +123,18 @@ export default function ChildTools({
             {renderRow('pause', SETTING_COPY[lang].pause, <ChildSettings t={t} lang={lang} linkId={link.id} kind="pause" />)}
           </>
         ) : null}
-        {link.canSetPassword ? renderRow('password', t.passOpen, renderPassword()) : null}
+        {link.canSetPassword ? renderRow('password', t.passOpen, proof ? renderProof() : renderPassword()) : null}
         {link.canInviteParent ? (
-          <ToolRow label={t.inviteOpen} open={open === 'invite'} disabled={busy} onClick={handleInvite}>
-            <div className="pd-child-tool">
-              <p>{t.inviteLead}</p>
-              <output className="pd-invite-code">{code}</output>
-              <p className="pd-card-note">{t.inviteNote}</p>
-            </div>
+          <ToolRow label={t.inviteOpen} open={open === 'invite'} disabled={busy} onClick={proof ? () => toggle('invite') : handleInvite}>
+            {proof ? (
+              renderProof()
+            ) : (
+              <div className="pd-child-tool">
+                <p>{t.inviteLead}</p>
+                <output className="pd-invite-code">{code}</output>
+                <p className="pd-card-note">{t.inviteNote}</p>
+              </div>
+            )}
           </ToolRow>
         ) : null}
         {active ? <ChildAccounts lang={lang} linkId={link.id} /> : null}
@@ -121,6 +142,18 @@ export default function ChildTools({
         {/* its panel is drawn by the caller, so asking doesn't load it again */}
         {active ? renderRow('closing', closing ? CLOSING_COPY[lang].see : CLOSING_COPY[lang].open, null, true) : null}
       </>
+    );
+  }
+
+  function renderProof() {
+    return (
+      <OpenTwinkle
+        proof={proof || undefined}
+        lang={lang}
+        childUserId={link.child!.userId}
+        cardError={cardError}
+        onAskUs={async () => onLinks((await askForProof(link.id)).links)}
+      />
     );
   }
 

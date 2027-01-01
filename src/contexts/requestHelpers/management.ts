@@ -1255,6 +1255,16 @@ export default function managementRequestHelpers({
         return handleError(error);
       }
     },
+    async answerParentProof(answer: { itemId: number; yes: boolean }) {
+      try {
+        const {
+          data: { status }
+        } = await request.put(`${URL}/management/approval/parentProof`, answer, auth());
+        return status;
+      } catch (error) {
+        return handleError(error);
+      }
+    },
     async loadApprovalItemById(approvalId: number) {
       try {
         const { data: approvalItem } = await request.get(
