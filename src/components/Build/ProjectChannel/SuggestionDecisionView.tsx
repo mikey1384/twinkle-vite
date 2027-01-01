@@ -238,6 +238,9 @@ export default function SuggestionDecisionView({
 
   function renderProgress() {
     if (!accept) return null;
+    const startedText = accept.hasProgress
+      ? 'Lumine did part of it before the battery ran out. If the project stays the same, the next try carries on from there. Nothing was added to the draft yet.'
+      : '';
     const kept = accept.kept.map(lowerFirst);
     const keptText = joinNames(kept);
     const whose = isCreator ? 'your' : `${creator}’s`;
@@ -268,16 +271,17 @@ export default function SuggestionDecisionView({
           ? accept.paidBy === 'creator'
             ? [
                 `Waiting for ${isCreator ? 'your' : `${creator}’s`} AI Energy`,
-                'There isn’t enough right now. Nothing has changed yet.'
+                startedText || 'There isn’t enough right now. Nothing has changed yet.'
               ]
             : isMaker
               ? [
                   'You need more AI Energy',
-                  `${creator} said yes, and wants to keep their ${keptText}. Lumine needs your AI Energy to switch it. Press Try again when you have more.`
+                  `${creator} said yes, and wants to keep their ${keptText}. ${startedText || 'Lumine needs your AI Energy to switch it.'} Press Try again when you have more.`
                 ]
               : [
                   `Waiting for ${maker}`,
-                  'They don’t have enough AI Energy for Lumine to switch it. Nothing has changed yet.'
+                  startedText ||
+                    'They don’t have enough AI Energy for Lumine to switch it. Nothing has changed yet.'
                 ]
           : accept.state === 'needs_branch_owner'
             ? [

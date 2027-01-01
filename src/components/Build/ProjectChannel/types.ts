@@ -384,6 +384,8 @@ export interface ProjectChannelMessage {
       kept: string[];
       left: string[];
       paidBy: 'branch_owner' | 'creator';
+      // Lumine did part of it, and the next try carries on from there.
+      hasProgress?: boolean;
       // False when the maker's newer work kept their branch as it was.
       branchUpdated?: boolean;
     };

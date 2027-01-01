@@ -259,6 +259,9 @@ for (const width of [720, 375])
     await show('5-waiting-creator', accept('waiting_energy'));
     await show('6-waiting-maker', accept('waiting_energy'), 4);
     assert.equal(await s.button('Try again').count(), 1);
+    await show('5b-part-done', accept('waiting_energy', { hasProgress: true }));
+    await s.page.getByText('carries on from there').waitFor();
+    assert.equal(await s.button('Cover it with my battery').count(), 1);
     // On the creator's battery there is nothing for its maker to pay.
     await show('6b-creator-pays', accept('waiting_energy', { paidBy: 'creator' }), 4);
     assert.equal(await s.button('Try again').count(), 0);
