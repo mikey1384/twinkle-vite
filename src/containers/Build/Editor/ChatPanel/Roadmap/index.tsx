@@ -72,8 +72,10 @@ export function useRoadmapSurfaces({
   publishControl,
   latestUserMessageAt = 0,
   proposalAnswered = false,
+  slim = false,
   messages
 }: {
+  slim?: boolean;
   // The chat, to tell whether the kid replied to a stop confirmation.
   messages?: Array<{
     id?: number | string | null;
@@ -188,6 +190,7 @@ export function useRoadmapSurfaces({
         view={view}
         canAct={canAct}
         updated={Boolean(resolveReplanNotice(view, memory))}
+        slim={slim}
         onOpen={openPlan}
       />
     ) : null;
@@ -287,6 +290,7 @@ export function useRoadmapSurfaces({
     isRoadmap: Boolean(view),
     view,
     panelNode,
+    needsAttention: surfaces.strip || Boolean(view?.current?.stall),
     planNode,
     planOpenerRef,
     planOpened: Boolean(planNode) && planOpened,

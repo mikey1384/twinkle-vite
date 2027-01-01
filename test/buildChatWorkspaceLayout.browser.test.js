@@ -20,10 +20,20 @@ import React, {useState, useRef} from 'react';
 import {createRoot} from 'react-dom/client';
 import {MemoryRouter} from 'react-router-dom';
 import {library} from '@fortawesome/fontawesome-svg-core';
-import {faBolt, faRobot, faLock, faUsers, faGlobe, faChevronDown, faChevronRight, faArrowLeft, faSliders, faSparkles, faCheck, faFlag, faTimes, faWrench, faHourglassHalf, faWandMagicSparkles, faInfoCircle, faUpload, faPaperPlane, faLayerGroup, faGear, faCompress, faExpand, faSpinner} from '@fortawesome/pro-solid-svg-icons';
+import {faBolt, faRobot, faLock, faUsers, faGlobe, faChevronDown, faChevronRight, faArrowLeft, faSliders, faSparkles, faCheck, faFlag, faTimes, faWrench, faHourglassHalf, faWandMagicSparkles, faInfoCircle, faUpload, faPaperPlane, faLayerGroup, faGear, faCompress, faExpand, faSpinner, faEye, faClockRotateLeft, faRotateRight, faUsersLine, faComments, faCodeBranch, faCopy, faVolume, faPause, faTimesCircle, faChevronUp, faExclamationTriangle} from '@fortawesome/pro-solid-svg-icons';
 import ChatPanel from './src/containers/Build/Editor/ChatPanel';
-library.add(faBolt, faRobot, faLock, faUsers, faGlobe, faChevronDown, faChevronRight, faArrowLeft, faSliders, faSparkles, faCheck, faFlag, faTimes, faWrench, faHourglassHalf, faWandMagicSparkles, faInfoCircle, faUpload, faPaperPlane, faLayerGroup, faGear, faCompress, faExpand, faSpinner);
+import Shell from './src/components/ArtifactWorkspace/ArtifactWorkspaceShell';
+library.add(faBolt, faRobot, faLock, faUsers, faGlobe, faChevronDown, faChevronRight, faArrowLeft, faSliders, faSparkles, faCheck, faFlag, faTimes, faWrench, faHourglassHalf, faWandMagicSparkles, faInfoCircle, faUpload, faPaperPlane, faLayerGroup, faGear, faCompress, faExpand, faSpinner, faEye, faClockRotateLeft, faRotateRight, faUsersLine, faComments, faCodeBranch, faCopy, faVolume, faPause, faTimesCircle, faChevronUp, faExclamationTriangle);
 const noop = () => {};
+const now = Math.floor(Date.now() / 1000);
+const CHAT = [
+ ['user','make a room escape game with a clock puzzle'],
+ ['assistant','Your room is ready. You start in an old study with a locked desk, a stopped clock and a strange painting.'],
+ ['user','add a second room'],
+ ['assistant','Done! The bookcase now slides open to a hidden workshop.\\n\\nTry this: set the clock to **7:45**, then look behind the painting.'],
+ ['user','can the key be harder to find?'],
+ ['assistant','I moved the key inside the music box. Players have to play the right three notes first. Want a hint button too?']
+].map(([role,content],i)=>({id:i+1,role,content,createdAt:now-3600+i*300,codeGenerated:null}));
 const options = ['auto', 'light', 'medium', 'heavy'].map((mode,i) => ({model:['auto','gpt-6.1-terra','claude-sonnet-5-6','claude-opus-5-6'][i], mode, label:mode, description:mode, defaultReasoningEffort:'medium', supportedReasoningEfforts:['medium'], typicalCallEnergyUnits:1000, handoffReserveEnergyUnits:1000}));
 const policy = {energyPercent:57, energySegments:5, energySegmentsRemaining:2.85, energyUnitsRemaining:684000, dailyEnergyUnits:1200000};
 const copilot = {limits:{maxProjectBytes:10000000,maxPublishedBuildStorageBytes:100000000,maxRuntimeFileStorageBytes:10000000,maxFilesPerProject:100,maxFileLines:2000,maxRuntimeFileBytes:1000000},usage:{currentProjectBytes:2000,projectBytesRemaining:9998000,publishedBuildStorageBytes:10000,publishedBuildStorageRemaining:99990000,publishedBuildCount:1,runtimeFileStorageBytes:1000,runtimeFileStorageRemaining:9999000,runtimeFileCount:2,projectFileCount:4}};
@@ -39,23 +49,35 @@ function Fixture() {
  const chatScrollRef=useRef(null), chatEndRef=useRef(null);
  window.setLayoutCase=patch=>setConfig(previous=>({...previous,...patch}));
  window.chatGeometry=()=>({height:chatScrollRef.current.clientHeight,top:chatScrollRef.current.scrollTop,scrollHeight:chatScrollRef.current.scrollHeight});
+ window.wordsShown=()=>{const room=chatScrollRef.current.getBoundingClientRect(),lines=new Set(),last=new Set();const walk=document.createTreeWalker(chatScrollRef.current,NodeFilter.SHOW_TEXT);for(let node;(node=walk.nextNode());){if(!node.data.trim()||/ago$|just now/i.test(node.data))continue;const range=document.createRange();range.selectNodeContents(node);for(const line of range.getClientRects())if(line.width>2&&line.top>=room.top-1&&line.bottom<=room.bottom+1){lines.add(Math.round(line.top));if(/music box/.test(node.data))last.add(Math.round(line.top));}}return {lines:lines.size,newest:last.size};};
  window.scrollChat=top=>{chatScrollRef.current.scrollTop=top;};
  window.actions ||= [];
- window.fixtureContext={requestHelpers:{setLumineHeaderMinimized:async value=>({lumineHeaderMinimized:value}),prepareBuildChatAppReferences:async()=>({apps:[]})},user:{state:{myState:{lumineHeaderMinimized:false}},actions:{onSetLumineHeaderMinimized:noop}}};
+ window.fixtureContext={requestHelpers:{loadLatestBuildReplyShow:async()=>null,setLumineHeaderMinimized:async value=>({lumineHeaderMinimized:value}),prepareBuildChatAppReferences:async()=>({apps:[]})},user:{state:{myState:{lumineHeaderMinimized:false}},actions:{onSetLumineHeaderMinimized:noop}}};
+ const [sheetOpen,setSheetOpen]=useState(true); window.setSheetOpen=setSheetOpen;
+ const inSheet=chat=>!config.phone?chat():<Shell mode="page" title="Room Escape" badge="Draft" onReload={noop} versionNav={{onHistory:noop,historyLabel:'Version history'}} tabs={['Preview','Code','Changes','Manual'].map(label=>({id:label.toLowerCase(),label}))} activeTabId="preview" onTabChange={noop} enableFullscreen
+  mobileSheetInitialSize={config.opensHalf?'half':'tall'} mobileSheetOpen={sheetOpen} onMobileSheetOpenChange={setSheetOpen} mobileChatTriggerLabel="Lumine" stageSlot={<div style={{height:'100%',background:'#14110f',color:'#d8c39a',padding:20,font:'700 17px Arial'}}>The Watchmaker's Study</div>} conversationSlot={({narrow,closeSheet,sheetSize})=>chat({sheetSize,peoplePanel:<div/>,versionsPanel:<div/>,onSeeApp:narrow?closeSheet:undefined})} />;
  return <MemoryRouter><main style={{height:config.height,width:config.width,display:'grid',gridTemplateRows:'minmax(0,1fr)',border:'1px solid #e3e7ef',borderRadius:12,overflow:'hidden'}}>
- <ChatPanel buildId={42} isOwner={config.owner} runMode="user" generating={config.generating} generatingStatus={null} assistantStatusSteps={[]} runEvents={[]} pageFeedbackEvents={[]} runError={null} activeStreamMessageIds={[]}
- messages={Array.from({length:10},(_,i)=>({id:i+1,role:i%2?'assistant':'user',content:i%2?'I saved the daily puzzle and the adventure map. The next step is the reward screen.':'Please keep going with the next part.',createdAt:800+i,codeGenerated:null}))}
+ {inSheet(extra=><ChatPanel {...extra} buildId={42} isOwner={config.owner} runMode="user" generating={config.generating} generatingStatus={null} assistantStatusSteps={[]} runEvents={[]} pageFeedbackEvents={[]} runError={null} activeStreamMessageIds={[]}
+ messages={config.phone?CHAT:Array.from({length:10},(_,i)=>({id:i+1,role:i%2?'assistant':'user',content:i%2?'I saved the daily puzzle and the adventure map. The next step is the reward screen.':'Please keep going with the next part.',createdAt:800+i,codeGenerated:null}))}
  executionPlan={makePlan(config)} copilotPolicy={copilot} aiUsagePolicy={policy}
  lumineModelSelectionControl={{value:mode,savedValue:mode,modelOptions:options,loading:false,error:'',onSave:value=>{window.actions.push(['mode',value]);setMode(value);}}}
  lumineChatVisibilityControl={{value:visibility,savedValue:visibility,loading:false,error:'',choiceRecorded:true,onSave:value=>{window.actions.push(['visibility',value]);setVisibility(value);}}}
  chatScrollRef={chatScrollRef} chatEndRef={chatEndRef} onChatScroll={noop} draftMessage={draft} onDraftMessageChange={setDraft}
  draftAppReferences={refs} onDraftAppReferencesChange={setRefs} draftCommentFeedback={feedback} onDraftCommentFeedbackChange={setFeedback}
  onSendMessage={async message=>{window.actions.push(['message',message]);return true;}} onContinueScopedPlan={noop} onCancelScopedPlan={noop} onRoadmapAction={async request=>{window.actions.push(['plan',request]);setConfig(previous=>({...previous,generating:true}));}}
- onAcceptFollowUpPrompt={noop} onDismissFollowUpPrompt={noop} onOpenBuildChatUpload={noop} uploadInFlight={false} runtimeUploadsModalShown={false} runtimeUploadAssets={[]} runtimeUploadsNextCursor={null} runtimeUploadsLoading={false} runtimeUploadsLoadingMore={false} runtimeUploadsError="" runtimeUploadDeletingId={null} onOpenRuntimeUploadsManager={()=>window.actions.push(['uploads'])} onCloseRuntimeUploadsManager={noop} onLoadMoreRuntimeUploads={noop} onDeleteRuntimeUpload={noop} onCreateGeneratedRuntimeAsset={noop} twinkleCoins={10000} purchasingGenerationReset={false} generationResetError="" onPurchaseGenerationReset={noop} onStopGeneration={noop} onFixRuntimeObservationMessage={noop} onDeleteMessage={noop}/>
+ onAcceptFollowUpPrompt={noop} onDismissFollowUpPrompt={noop} onOpenBuildChatUpload={noop} uploadInFlight={false} runtimeUploadsModalShown={false} runtimeUploadAssets={[]} runtimeUploadsNextCursor={null} runtimeUploadsLoading={false} runtimeUploadsLoadingMore={false} runtimeUploadsError="" runtimeUploadDeletingId={null} onOpenRuntimeUploadsManager={()=>window.actions.push(['uploads'])} onCloseRuntimeUploadsManager={noop} onLoadMoreRuntimeUploads={noop} onDeleteRuntimeUpload={noop} onCreateGeneratedRuntimeAsset={noop} twinkleCoins={10000} purchasingGenerationReset={false} generationResetError="" onPurchaseGenerationReset={noop} onStopGeneration={noop} onFixRuntimeObservationMessage={noop} onDeleteMessage={noop}/>)}
  </main></MemoryRouter>;
 }
 createRoot(document.getElementById('root')).render(<Fixture/>);
 `;
+
+// The page can't fetch the site's imported tokens here, so they are put in place.
+function siteStyles(file = path.join(repo, 'src/styles.css')) {
+  return readFileSync(file, 'utf8').replace(
+    /@import '(\.[^']+)';/g,
+    (_, next) => siteStyles(path.join(path.dirname(file), next))
+  );
+}
 
 let compiled;
 async function bundle() {
@@ -64,19 +86,29 @@ async function bundle() {
   // Services, unopened auxiliary panels and message rendering have no live effects.
   const nullComponent = 'export default function Empty(){return null;}';
   const stubs = {
-    '~/contexts': `export const useAppContext=fn=>fn(window.fixtureContext); export const useKeyContext=fn=>fn({myState:{userId:1}}); export const useViewContext=fn=>fn({state:{aiFeaturesDisabled:false,aiDisabledNotice:''}});`,
-    '~/helpers': `export const isMobile=()=>false; export const isTablet=()=>false;`,
+    '~/contexts': `export const useAppContext=fn=>fn(window.fixtureContext); export const useKeyContext=fn=>fn({myState:{userId:1}}); export const useViewContext=fn=>fn({state:{aiFeaturesDisabled:false,aiDisabledNotice:'',audioKey:''},actions:{onSetAudioKey(){}}});`,
+    '~/components/ContentActions': `export {default as TactileActionButton,getTactileActionClass} from '~/components/ContentActions/TactileActionButton';`,
+    '~/helpers/hooks': `import {useState} from 'react'; export const useLazyLoad=()=>{}; export const useOutsideClick=()=>{}; export const useOutsideTap=()=>{};`,
+    '~/helpers': `export const isMobile=()=>false; export const isTablet=()=>false; export const throttle=fn=>fn;`,
     '~/theme/hooks/useRoleColor': `export const useRoleColor=()=>({color:'blue',rgba:'#2563eb',getColor:()=> '#2563eb'});`,
     '~/components/ErrorBoundary': `export default function ErrorBoundary({children}){return children;}`,
     '~/components/LumineRescueEntry': nullComponent,
     '~/components/AiEnergyDashboardModal': nullComponent,
     '~/components/Modals/RechargeAiEnergyConfirmModal': nullComponent,
+    // What a message can embed. None do here; the bubbles and text are real.
+    './EmbeddedComponent': nullComponent,
+    './EmbeddedComponent/InternalComponent/AICardComponent/AICardGroupComponent': nullComponent,
+    '~/components/Texts/UsernameText': nullComponent,
+    '~/components/Emoji/StandardEmojiImage': nullComponent,
+    '~/components/Emoji/TwinkleEmojiImage': nullComponent,
+    '~/components/PdfAttachment/Link': nullComponent,
+    './LazyCodeBlockWrapper': nullComponent,
+    '~/helpers/assistantVoice': `export const useUserReadAloudVoice=()=>'zero';`,
     './RuntimeUploadsModal': nullComponent,
     './BranchSendToOwnerStrip': nullComponent,
     '../BranchMainUpdateNotice': nullComponent,
     '../ThreeVendorUpgradeNotice': nullComponent,
-    './AppReferencePicker': nullComponent,
-    './Transcript': `import React from 'react';export default function Transcript({messages,chatEndRef,roadmapCard}){return <div>{messages.map(m=><p key={m.id} style={{padding:12,border:'1px solid #e3e7ef',borderRadius:12,background:m.role==='assistant'?'#f8fafc':'#eef6ff',lineHeight:1.5}}>{m.content}</p>)}{roadmapCard}<div ref={chatEndRef}/></div>;}`
+    './AppReferencePicker': nullComponent
   };
   const result = await build({
     stdin: { contents: fixture, resolveDir: repo, loader: 'tsx' },
@@ -85,6 +117,7 @@ async function bundle() {
     format: 'iife',
     platform: 'browser',
     jsx: 'transform',
+    loader: { '.png': 'dataurl', '.jpg': 'dataurl', '.svg': 'dataurl', '.webp': 'dataurl', '.gif': 'dataurl', '.mp3': 'dataurl', '.woff2': 'dataurl', '.ttf': 'dataurl' },
     define: {
       'process.env.NODE_ENV': '"development"',
       'import.meta.env': '{}'
@@ -140,6 +173,221 @@ async function settle(page, config) {
   );
 }
 
+// A 360px Android phone. The workspace is 499px tall, 259px once the keyboard
+// is open. Lumine's words used to get 43px of it.
+for (const [engine, browserType] of Object.entries({ chromium, webkit })) {
+  test(
+    `On a phone most of the sheet is the conversation (${engine})`,
+    { timeout: 60000 },
+    async () => {
+      const browser = await browserType.launch({ timeout: 10000 });
+      const rows = {};
+      try {
+        const page = await browser.newPage({
+          viewport: { width: 360, height: 640 },
+          deviceScaleFactor: 2
+        });
+        page.setDefaultTimeout(5000);
+        const errors = [];
+        page.on('pageerror', (error) => errors.push(error.message));
+        await page.route('**/*', (route) =>
+          route.request().url() === 'http://localhost:3000/'
+            ? route.fulfill({
+                contentType: 'text/html',
+                body: '<!doctype html><div id="root"></div><div id="outer-layer"></div>'
+              })
+            : route.abort()
+        );
+        await page.goto('http://localhost:3000/');
+        await page.addStyleTag({
+          content:
+            siteStyles() +
+            'body{margin:0;padding:6px;font-family:Arial}*{box-sizing:border-box}#root .aw-sheet-handle{background:#fff}'
+        });
+        await page.addScriptTag({ content: await bundle() });
+        await page.getByRole('textbox', { name: 'Message Lumine' }).waitFor();
+        const phone = { phone: true, width: 348, height: 499, stalled: true };
+        const shot = async (name) => {
+          await page.waitForTimeout(260);
+          const chat = await page.evaluate(() => window.chatGeometry());
+          const sheet = await page.locator('aside').boundingBox();
+          rows[name] = {
+            chat: chat.height,
+            sheet: Math.round(sheet.height),
+            ...(await page.evaluate(() => window.wordsShown()))
+          };
+          const box = await page
+            .getByRole('textbox', { name: 'Message Lumine' })
+            .boundingBox();
+          const main = await page.locator('main').boundingBox();
+          rows[name].inputShown =
+            box.y >= main.y && box.y + box.height <= main.y + main.height;
+          rows[name].tabsApart = await page.evaluate(() =>
+            [...document.querySelectorAll('aside [role="tablist"] button, aside [aria-label="Switch communication mode"] button')]
+              .every((tab) => tab.scrollWidth <= tab.clientWidth + 1)
+          );
+          rows[name].atEnd = chat.top + chat.height >= chat.scrollHeight - 2;
+          if (artifacts) {
+            mkdirSync(artifacts, { recursive: true });
+            await page.locator('main').screenshot({
+              path: path.join(artifacts, `${engine}-phone-${name}.png`)
+            });
+          }
+        };
+        await settle(page, phone);
+        await shot('reading');
+        const input = page.getByRole('textbox', { name: 'Message Lumine' });
+        await input.focus();
+        await settle(page, { height: 259 });
+        await shot('typing');
+        await input.blur();
+        await settle(page, { height: 499, width: 308 });
+        await shot('small');
+        await settle(page, { height: 499, width: 348 });
+        if (baseline) return;
+        const handle = page.getByRole('button', {
+          name: /^(Shrink|Enlarge) conversation$/
+        });
+        const drag = async (by) => {
+          const box = await handle.boundingBox();
+          const y = box.y + box.height / 2;
+          await page.mouse.move(180, y);
+          await page.mouse.down();
+          await page.mouse.move(180, y + by / 2, { steps: 4 });
+          await page.mouse.move(180, y + by, { steps: 4 });
+          await page.waitForTimeout(150);
+          await page.mouse.up();
+        };
+        await drag(170);
+        await shot('half');
+        await settle(page, { stalled: false });
+        await shot('half-no-choice');
+        await settle(page, { stalled: true });
+        await drag(-170);
+        await shot('tall-again');
+        assert.deepEqual(rows['tall-again'], rows.reading);
+        await handle.click();
+        await shot('tapped');
+        assert.equal(rows.tapped.sheet, rows.half.sheet, 'a tap shrinks it');
+        await drag(240);
+        await page.getByRole('button', { name: 'Lumine', exact: true }).click();
+        await handle.click();
+        await page.getByRole('button', { name: 'See app' }).click();
+        await page.locator('aside').waitFor({ state: 'hidden' });
+        const open = async (next) => {
+          await page.evaluate((value) => window.setSheetOpen(value), next);
+          await page
+            .locator('aside')
+            .waitFor({ state: next ? 'visible' : 'hidden' });
+        };
+        const sheetState = () =>
+          page.locator('aside').evaluate((aside) => ({
+            size: aside.dataset.size,
+            height: aside.style.height,
+            dragging: aside.dataset.dragging || ''
+          }));
+        const fresh = { size: 'tall', height: '', dragging: '' };
+        await open(true);
+        assert.deepEqual(await sheetState(), fresh, 'it opens tall again');
+
+        // It can close in the middle of a drag; the handle still works after.
+        const grip = await handle.boundingBox();
+        await page.mouse.move(180, grip.y + 8);
+        await page.mouse.down();
+        await page.mouse.move(180, grip.y + 90, { steps: 4 });
+        await open(false);
+        await page.mouse.up();
+        await open(true);
+        assert.deepEqual(await sheetState(), fresh, 'no left-over drag');
+        await page.waitForTimeout(260);
+        await handle.click();
+        assert.equal((await sheetState()).size, 'half', 'a tap still works');
+        await handle.click();
+
+        // A short phone, then a sideways one: settings are there until typing.
+        const settings = page.getByRole('button', {
+          name: 'Settings',
+          exact: true
+        });
+        for (const [name, view] of Object.entries({
+          'short-phone': { height: 322, width: 363 },
+          sideways: { height: 250, width: 655 }
+        })) {
+          await page.setViewportSize({ width: view.width + 12, height: 640 });
+          await settle(page, view);
+          await shot(name);
+          assert.ok(rows[name].tabsApart, `${name}: the tabs fit`);
+          assert.ok(rows[name].inputShown, `${name}: message box is shown`);
+          const room = await page.locator('aside').boundingBox();
+          const spot = await settings.boundingBox();
+          assert.ok(spot, `${name}: settings are there`);
+          assert.ok(
+            spot.x + spot.width <= room.x + room.width,
+            `${name}: settings fit`
+          );
+          await input.focus();
+          await settings.waitFor({ state: 'hidden' });
+          await input.blur();
+          await settings.waitFor({ state: 'visible' });
+        }
+
+        // Closing it in the middle of typing does not leave settings hidden.
+        await input.focus();
+        await settings.waitFor({ state: 'hidden' });
+        await open(false);
+        await open(true);
+        await settings.waitFor({ state: 'visible' });
+
+        // Turning the phone moves the settings row, not what is open in it.
+        await settings.click();
+        const dialog = page.getByRole('dialog');
+        await dialog.waitFor();
+        await dialog.evaluate((node) => (node.dataset.same = 'yes'));
+        await settle(page, { height: 499, width: 348 });
+        assert.equal(
+          await dialog.evaluate((node) => node.dataset.same),
+          'yes',
+          'settings stay open'
+        );
+        await page.keyboard.press('Escape');
+        await dialog.waitFor({ state: 'hidden' });
+        await settings.waitFor({ state: 'visible' });
+
+        // Other screens open at half with no close button: a tap closes them.
+        await page.setViewportSize({ width: 360, height: 640 });
+        await settle(page, { ...phone, opensHalf: true });
+        await page
+          .getByRole('button', { name: /^Collapse conversation$/ })
+          .click();
+        await page.locator('aside').waitFor({ state: 'hidden' });
+        for (const [name, least] of Object.entries({
+          reading: 220,
+          typing: 80,
+          small: 220,
+          half: 85,
+          'half-no-choice': 120
+        })) {
+          assert.ok(rows[name].chat >= least, `${name}: ${rows[name].chat}`);
+          assert.ok(rows[name].newest >= 2, `${name}: ${rows[name].newest} lines of the newest reply`);
+          assert.ok(rows[name].inputShown, `${name}: message box is shown`);
+          assert.ok(rows[name].tabsApart, `${name}: the tabs fit`);
+          assert.ok(rows[name].atEnd, `${name}: the newest words are shown`);
+        }
+        assert.deepEqual(errors, []);
+      } finally {
+        await browser.close();
+        if (artifacts) {
+          mkdirSync(artifacts, { recursive: true });
+          writeFileSync(
+            path.join(artifacts, `${engine}-phone.json`),
+            JSON.stringify(rows, null, 1)
+          );
+        }
+      }
+    }
+  );
+}
+
 for (const [engine, browserType] of Object.entries({ chromium, webkit })) {
   test(
     `Lumine gives chat and plan usable space and preserves actions (${engine})`,
@@ -172,7 +420,7 @@ for (const [engine, browserType] of Object.entries({ chromium, webkit })) {
         await page.goto('http://localhost:3000/');
         await page.addStyleTag({
           content:
-            readFileSync(path.join(repo, 'src/styles.css'), 'utf8') +
+            siteStyles() +
             'body{margin:0;padding:12px;background:#f1f5f9;font-family:Arial}*{box-sizing:border-box}'
         });
         await page.addScriptTag({ content: script });

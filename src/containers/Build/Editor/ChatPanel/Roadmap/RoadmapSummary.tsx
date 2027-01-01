@@ -35,6 +35,14 @@ const summaryClass = css`
     grid-column: 2;
     grid-row: 1 / 3;
   }
+  &[data-slim] {
+    margin-top: 0.5rem;
+    padding: 0 1rem;
+    min-height: 36px;
+    > svg {
+      grid-row: 1;
+    }
+  }
   &:hover {
     background: #eef4ff;
   }
@@ -48,11 +56,14 @@ export default function RoadmapSummary({
   view,
   canAct,
   updated,
+  slim = false,
   onOpen
 }: {
   view: RoadmapView;
   canAct: boolean;
   updated: boolean;
+  /** One line, for the phone sheet. The plan itself shows its title. */
+  slim?: boolean;
   onOpen: (event: React.MouseEvent<HTMLButtonElement>) => void;
 }) {
   const stalled = Boolean(view.current?.stall);
@@ -67,13 +78,14 @@ export default function RoadmapSummary({
     <button
       type="button"
       className={summaryClass}
+      data-slim={slim || undefined}
       aria-label={`Open build plan: ${view.title}. ${status}`}
       onClick={onOpen}
     >
       <b style={stalled ? { color: Color.darkAmber() } : undefined}>
         Build plan · {status}
       </b>
-      <span title={view.title}>{view.title}</span>
+      {slim ? null : <span title={view.title}>{view.title}</span>}
       <Icon icon="chevron-right" />
     </button>
   );

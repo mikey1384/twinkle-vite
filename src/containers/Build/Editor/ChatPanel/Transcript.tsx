@@ -59,6 +59,8 @@ interface TranscriptProps {
     message: ChatMessage
   ) => Promise<boolean> | boolean;
   onDeleteMessage: (message: ChatMessage) => void;
+  inSheet?: boolean;
+  tight?: boolean;
 }
 
 const Transcript = React.memo(function Transcript({
@@ -96,7 +98,9 @@ const Transcript = React.memo(function Transcript({
   ideaCard,
   secretCard,
   onFixRuntimeObservationMessage,
-  onDeleteMessage
+  onDeleteMessage,
+  inSheet = false,
+  tight = false
 }: TranscriptProps) {
   const normalizedRunError =
     !generating && typeof runError === 'string' ? runError.trim() : '';
@@ -168,7 +172,7 @@ const Transcript = React.memo(function Transcript({
       className={css`
         display: flex;
         flex-direction: column;
-        gap: 1rem;
+        gap: ${inSheet ? '1.4rem' : '1rem'};
       `}
     >
       {shouldShowRunFailureNotice ? (
@@ -193,6 +197,8 @@ const Transcript = React.memo(function Transcript({
           isOwner={isOwner}
           onFixRuntimeObservationMessage={onFixRuntimeObservationMessage}
           onDeleteMessage={onDeleteMessage}
+          inSheet={inSheet}
+          metaTucked={inSheet && tight && index === messages.length - 1}
         />
       ))}
       {runtimeDebugSnapshot ? (
@@ -233,10 +239,18 @@ const Transcript = React.memo(function Transcript({
       ) : null}
       {ideaCard}
       {secretCard}
-      <div ref={chatEndRef} />
+      <div
+        ref={chatEndRef}
+        className={inSheet ? sheetEndClass : undefined}
+      />
     </div>
   );
 });
+
+// The marker is not a message: no gap of its own.
+const sheetEndClass = css`
+  margin-top: -1.4rem;
+`;
 
 export default Transcript;
 

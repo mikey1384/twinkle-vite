@@ -15,6 +15,7 @@ import type {
   ArtifactWorkspaceShellProps,
   ArtifactWorkspaceTab
 } from './types';
+import useSheetDrag from './useSheetDrag';
 
 export const DEFAULT_CONVERSATION_WIDTH_KEY =
   'twinkle.artifact.conversationWidth';
@@ -126,6 +127,7 @@ export default function ArtifactWorkspaceShell({
   mobileChatTriggerIcon = 'comment',
   mobileSheetOpen: controlledSheetOpen,
   onMobileSheetOpenChange,
+  mobileSheetInitialSize = 'half',
   onMobileChatTriggerClick,
   hideMobileChatTrigger = false,
   stageSlot,
@@ -206,6 +208,16 @@ export default function ArtifactWorkspaceShell({
     narrow,
     sheetOpen: isSheetOpen,
     fullscreen: isFullscreen
+  });
+  const closeSheet = () => setSheetOpen(false);
+  const opensTall = mobileSheetInitialSize === 'tall';
+  const sheet = useSheetDrag({
+    open: narrow && showConversation,
+    initialSize: mobileSheetInitialSize,
+    // A conversation that opens at half has no close button of its own, so a
+    // tap on the handle closes it.
+    onTap: opensTall ? undefined : closeSheet,
+    onClose: closeSheet
   });
 
   const showTabs = shouldRenderWorkspaceTabs(tabs, mode, isExpanded);
@@ -427,7 +439,8 @@ export default function ArtifactWorkspaceShell({
       ? conversationSlot({
           narrow,
           visible: showConversation,
-          closeSheet: () => setSheetOpen(false),
+          closeSheet,
+          sheetSize: sheet.size,
           portalContainer
         })
       : conversationSlot;
@@ -464,13 +477,18 @@ export default function ArtifactWorkspaceShell({
   const workspaceBody = (
     <ArtifactWorkspacePortalContext.Provider value={portalContainer}>
       {isExpanded && hasConversation ? (
-        <aside hidden={!showConversation} aria-label={conversationAriaLabel}>
+        <aside
+          ref={sheet.asideRef}
+          hidden={!showConversation}
+          data-size={narrow ? sheet.size : undefined}
+          aria-label={conversationAriaLabel}
+        >
           {narrow && (
             <button
               type="button"
               className="aw-sheet-handle"
-              aria-label={`Collapse ${conversationAriaLabel.toLowerCase()}`}
-              onClick={() => setSheetOpen(false)}
+              aria-label={`${!opensTall ? 'Collapse' : sheet.size === 'tall' ? 'Shrink' : 'Enlarge'} ${conversationAriaLabel.toLowerCase()}`}
+              {...sheet.handleProps}
             >
               <span className="aw-sheet-pill" aria-hidden="true" />
             </button>

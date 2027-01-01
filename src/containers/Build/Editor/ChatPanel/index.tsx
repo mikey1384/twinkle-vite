@@ -12,9 +12,11 @@ import SecretPromptBubble from './SecretPromptBubble';
 import { BUILT_IN_AI_PROMPT } from './SecretNotice';
 import { latestSecretRequest, resolveSecretCard } from './helpers/appSecretRequest';
 import useAppReferences from './hooks/useAppReferences';
+import { MovableNode, MovableSlot, useMovableHost } from './MovableNode';
 import useChatPanelSpace from './hooks/useChatPanelSpace';
 import Header from './Header';
 import RuntimeUploadsModal from './RuntimeUploadsModal';
+import SheetTabs from './SheetTabs';
 import Transcript from './Transcript';
 import { useRoadmapSurfaces } from './Roadmap';
 import RoadmapWorkspace from './Roadmap/RoadmapWorkspace';
@@ -176,6 +178,11 @@ const mainUpdateNoticePlacementClass = css`
 `;
 
 type CommunicationMode = ChatPanelCommunicationMode;
+// Three names and the way back to the app fit the smallest phones in words.
+function withoutIcons<T extends { icon?: unknown }>(options: T[]) {
+  return options.map((option) => ({ ...option, icon: undefined }));
+}
+
 const LUMINE_BOTTOM_SCROLL_THRESHOLD = 120;
 const IDEA_CARD_TOP_GAP = 12;
 // Persisted in place of a px scrollTop when the user was at the bottom, so a
@@ -278,9 +285,18 @@ export default function ChatPanel({
   onPurchaseGenerationReset,
   onStopGeneration,
   onFixRuntimeObservationMessage,
-  onDeleteMessage
+  onDeleteMessage,
+  onSeeApp,
+  sheetSize = 'tall'
 }: ChatPanelProps) {
-  const { panelRef, compact, short } = useChatPanelSpace();
+  const { panelRef, compact, short, tight, tightest, wide, typing } =
+    useChatPanelSpace();
+  const isSheet = Boolean(onSeeApp);
+  // On a phone, settings and the like give their room to the words while
+  // someone types or keeps the app in view. At full height they always show.
+  const stepAside = isSheet && tight && (typing || sheetSize === 'half');
+  const headerHost = useMovableHost();
+  const headerInRow = isSheet && !stepAside && tightest && wide;
   const normalizedWorkshopScale = Number.isFinite(workshopScale)
     ? Math.max(0.96, Math.min(1.25, workshopScale))
     : 1;
@@ -578,6 +594,7 @@ export default function ChatPanel({
     latestUserMessageAt,
     proposalAnswered,
     messages,
+    slim: isSheet,
     isOwner,
     disabled: aiInputDisabled,
     onSendRoadmapAction: onRoadmapAction,
@@ -814,6 +831,8 @@ export default function ChatPanel({
       container.scrollTop = container.scrollHeight;
     });
     observer.observe(content);
+    // The keyboard and the phone sheet change the room, not the words.
+    observer.observe(container);
     return () => observer.disconnect();
   }, [activeCommunicationMode, chatScrollRef]);
 
@@ -981,6 +1000,34 @@ export default function ChatPanel({
     });
   }
 
+  // Out of sight, not gone: its open dialog survives the keyboard.
+  const headerNode = (
+    <MovableNode host={headerHost}>
+      <div style={{ display: stepAside ? 'none' : 'contents' }}>
+        <Header
+          compact={compact}
+          short={short || isSheet}
+          copilotPolicy={copilotPolicy}
+          aiUsagePolicy={aiUsagePolicy}
+          lumineChatVisibilityControl={lumineChatVisibilityControl}
+          lumineModelSelectionControl={lumineModelSelectionControl}
+          pageFeedbackEvents={pageFeedbackEvents}
+          twinkleCoins={twinkleCoins}
+          purchasingGenerationReset={purchasingGenerationReset}
+          generationResetError={generationResetError}
+          generationResetUi={generationResetUi}
+          limitsExpanded={limitsExpanded}
+          minimized={lumineHeaderMinimized}
+          onPurchaseGenerationReset={onPurchaseGenerationReset}
+          onOpenRuntimeUploadsManager={onOpenRuntimeUploadsManager}
+          onToggleLimitsExpanded={handleToggleLimitsExpanded}
+          onToggleMinimized={handleToggleMinimized}
+        />
+      </div>
+    </MovableNode>
+  );
+  const headerSlot = <MovableSlot host={headerHost} />;
+
   return (
     <div
       ref={panelRef}
@@ -1003,7 +1050,26 @@ export default function ChatPanel({
             overflow: 'hidden'
           }}
         >
-          {mainProjectNavigationShown ? (
+          {onSeeApp ? (
+            <SheetTabs
+              onSeeApp={onSeeApp}
+              toolbar={
+                headerInRow && isOwner && activeStudioChannelView !== 'branches'
+                  ? headerSlot
+                  : null
+              }
+            >
+              {studioChannelNavOptions.length > 1 ? (
+                <SegmentedToggle
+                  value={activeStudioChannelView}
+                  options={withoutIcons(studioChannelNavOptions)}
+                  onChange={setStudioChannelView}
+                  ariaLabel="Switch studio channel or branches"
+                  size="sm"
+                />
+              ) : null}
+            </SheetTabs>
+          ) : mainProjectNavigationShown ? (
             <div className={communicationHeaderClass}>
               <MainProjectButton
                 className={desktopOnlyMainButtonClass}
@@ -1043,27 +1109,7 @@ export default function ChatPanel({
             <div className={peoplePaneClass}>{versionsPanel}</div>
           ) : (
             <>
-              {isOwner ? (
-                <Header
-                  compact={compact}
-                  short={short}
-                  copilotPolicy={copilotPolicy}
-                  aiUsagePolicy={aiUsagePolicy}
-                  lumineChatVisibilityControl={lumineChatVisibilityControl}
-                  lumineModelSelectionControl={lumineModelSelectionControl}
-                  pageFeedbackEvents={pageFeedbackEvents}
-                  twinkleCoins={twinkleCoins}
-                  purchasingGenerationReset={purchasingGenerationReset}
-                  generationResetError={generationResetError}
-                  generationResetUi={generationResetUi}
-                  limitsExpanded={limitsExpanded}
-                  minimized={lumineHeaderMinimized}
-                  onPurchaseGenerationReset={onPurchaseGenerationReset}
-                  onOpenRuntimeUploadsManager={onOpenRuntimeUploadsManager}
-                  onToggleLimitsExpanded={handleToggleLimitsExpanded}
-                  onToggleMinimized={handleToggleMinimized}
-                />
-              ) : null}
+              {isOwner && !headerInRow ? headerSlot : null}
               {generating ? (
                 <div
                   style={{
@@ -1129,7 +1175,26 @@ export default function ChatPanel({
               </button>
             </div>
           ) : null}
-          {mainProjectNavigationShown ? (
+          {onSeeApp ? (
+            <SheetTabs
+              onSeeApp={onSeeApp}
+              toolbar={
+                headerInRow && activeCommunicationMode === 'lumine'
+                  ? headerSlot
+                  : null
+              }
+            >
+              {communicationOptions.length > 1 ? (
+                <SegmentedToggle
+                  value={activeCommunicationMode}
+                  options={withoutIcons(communicationOptions)}
+                  onChange={handleCommunicationModeChange}
+                  ariaLabel="Switch communication mode"
+                  size="sm"
+                />
+              ) : null}
+            </SheetTabs>
+          ) : mainProjectNavigationShown ? (
             <div className={communicationHeaderClass}>
               <MainProjectButton
                 className={desktopOnlyMainButtonClass}
@@ -1207,26 +1272,10 @@ export default function ChatPanel({
                 onDismiss={threeUpgradeNoticeControl.onDismiss}
               />
             ) : null}
-            <Header
-              compact={compact}
-              short={short}
-              copilotPolicy={copilotPolicy}
-              aiUsagePolicy={aiUsagePolicy}
-              lumineChatVisibilityControl={lumineChatVisibilityControl}
-              lumineModelSelectionControl={lumineModelSelectionControl}
-              pageFeedbackEvents={pageFeedbackEvents}
-              twinkleCoins={twinkleCoins}
-              purchasingGenerationReset={purchasingGenerationReset}
-              generationResetError={generationResetError}
-              generationResetUi={generationResetUi}
-              limitsExpanded={limitsExpanded}
-              minimized={lumineHeaderMinimized}
-              onPurchaseGenerationReset={onPurchaseGenerationReset}
-              onOpenRuntimeUploadsManager={onOpenRuntimeUploadsManager}
-              onToggleLimitsExpanded={handleToggleLimitsExpanded}
-              onToggleMinimized={handleToggleMinimized}
-            />
-            {roadmap.panelNode}
+            {headerInRow ? null : headerSlot}
+            {isSheet && (tightest || (stepAside && !roadmap.needsAttention))
+              ? null
+              : roadmap.panelNode}
             <div
               ref={chatScrollRef}
               onScroll={handleLumineScroll}
@@ -1234,6 +1283,8 @@ export default function ChatPanel({
             >
               <Transcript
                 messages={messages}
+                inSheet={isSheet}
+                tight={stepAside}
                 runMode={runMode}
                 generating={generating}
                 generatingStatus={generatingStatus}
@@ -1346,7 +1397,7 @@ export default function ChatPanel({
               } : undefined}
               onSecretDetected={onSecretDetected}
               onOpenAppSecrets={onOpenAppSecrets}
-              compact={short}
+              compact={short || isSheet}
               AI_FEATURES_DISABLED={AI_FEATURES_DISABLED}
               aiInputDisabled={aiInputDisabled}
               aiInputDisabledNotice={aiInputDisabledNotice}
@@ -1403,6 +1454,13 @@ export default function ChatPanel({
         onLoadMoreRuntimeUploads={onLoadMoreRuntimeUploads}
         onLoadMoreRuntimeUploadsForBuild={onLoadMoreRuntimeUploadsForBuild}
       />
+      {(
+        unifiedProjectChannelActive && unifiedProjectChannelPanel
+          ? isOwner && activeStudioChannelView !== 'branches'
+          : activeCommunicationMode === 'lumine'
+      )
+        ? headerNode
+        : null}
     </div>
   );
 }

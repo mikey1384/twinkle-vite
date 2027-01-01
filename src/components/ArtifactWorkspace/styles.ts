@@ -367,7 +367,7 @@ const sharedChromeStyles = `
   .aw-sheet-handle {
     flex-shrink: 0;
     width: 100%;
-    min-height: 44px;
+    min-height: 24px;
     border: 0;
     padding: 0;
     background: transparent;
@@ -375,7 +375,7 @@ const sharedChromeStyles = `
     align-items: center;
     justify-content: center;
     cursor: pointer;
-    touch-action: pan-y;
+    touch-action: none;
     border-radius: 20px 20px 0 0;
     &:hover {
       background: rgba(148, 163, 184, 0.08);
@@ -516,10 +516,16 @@ export const inlineExpandableShellCls = css`
       box-shadow: 0 -8px 28px rgba(16, 28, 53, 0.16);
       overflow: hidden;
       z-index: 4;
+      &[data-size='tall'] {
+        height: calc(100% - 6px);
+      }
     }
     @media (prefers-reduced-motion: no-preference) {
       aside:not([hidden]) {
         animation: artifact-sheet 0.22s ease-out;
+        &:not([data-dragging]) {
+          transition: height 0.18s ease-out;
+        }
       }
       @keyframes artifact-sheet {
         from {
@@ -595,10 +601,16 @@ export const pageWorkspaceShellCls = css`
       box-shadow: 0 -8px 28px rgba(16, 28, 53, 0.16);
       overflow: hidden;
       z-index: 4;
+      &[data-size='tall'] {
+        height: calc(100% - 6px);
+      }
     }
     @media (prefers-reduced-motion: no-preference) {
       aside:not([hidden]) {
         animation: artifact-sheet 0.22s ease-out;
+        &:not([data-dragging]) {
+          transition: height 0.18s ease-out;
+        }
       }
       @keyframes artifact-sheet {
         from {

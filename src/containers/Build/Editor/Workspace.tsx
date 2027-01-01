@@ -235,6 +235,7 @@ export default function Workspace({
         defaultConversationWidth={DEFAULT_BUILD_CHAT_PANEL_WIDTH}
         minConversationWidth={MIN_BUILD_CHAT_PANEL_WIDTH}
         mobileSheetOpen={mobileSheetOpen}
+        mobileSheetInitialSize="tall"
         onMobileSheetOpenChange={handleMobileSheetChange}
         mobileChatTriggerLabel={
           chatPanelProps.unifiedProjectChannelActive
@@ -268,12 +269,16 @@ export default function Workspace({
           </>
         }
         conversationSlot={
-          communicationPanelShown ? (
-            <ChatPanel
-              {...chatPanelProps}
-              workshopScale={buildWorkshopScale}
-            />
-          ) : undefined
+          communicationPanelShown
+            ? ({ narrow, closeSheet, sheetSize }) => (
+                <ChatPanel
+                  {...chatPanelProps}
+                  workshopScale={buildWorkshopScale}
+                  onSeeApp={narrow ? closeSheet : undefined}
+                  sheetSize={sheetSize}
+                />
+              )
+            : undefined
         }
         stageSlot={
           <div className={stageWrapperClass}>

@@ -222,6 +222,9 @@ export const shellFrameClass = css`
   border: 1px solid var(--ui-border, #e2e8f0);
   overflow: hidden;
   background: #ffffff;
+  aside .aw-sheet-handle {
+    background: #ffffff;
+  }
 `;
 
 export const pageClass = css`

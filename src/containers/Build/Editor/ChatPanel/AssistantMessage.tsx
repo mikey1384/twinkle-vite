@@ -34,6 +34,7 @@ interface AssistantMessageProps {
   isOwner: boolean;
   onFixRuntimeObservationMessage: (message: ChatMessage) => Promise<boolean> | boolean;
   isStreamingTarget: boolean;
+  readingToolsOutside?: boolean;
 }
 
 const dotAnimation = css`
@@ -82,7 +83,8 @@ export default function AssistantMessage({
   statusStepEntries,
   isOwner,
   onFixRuntimeObservationMessage,
-  isStreamingTarget
+  isStreamingTarget,
+  readingToolsOutside = false
 }: AssistantMessageProps) {
   const [showDiff, setShowDiff] = useState(true);
 
@@ -104,17 +106,11 @@ export default function AssistantMessage({
 
   const hasCodePayload = Boolean(message.codeGenerated || message.artifactVersionId);
   const hasChanges = diffStats && (diffStats.added > 0 || diffStats.removed > 0);
-  const rawVisibleMessageContent = isBuildAssistantPlaceholderContent(
-    message.content
-  )
-    ? ''
-    : appSecretRequest(message, isStreamingTarget)?.content ?? message.content;
+  const rawVisibleMessageContent = rawVisibleContent(message, isStreamingTarget);
   const runtimeObservationResolved = Boolean(
     message.runtimeObservationResolved
   );
-  const visibleMessageContent = runtimeObservationResolved
-    ? stripRuntimeObservationResolvedHeader(rawVisibleMessageContent)
-    : rawVisibleMessageContent;
+  const visibleMessageContent = visibleContent(message, isStreamingTarget);
   const hasStreamingCodePreview =
     generating &&
     isStreamingTarget &&
@@ -399,6 +395,7 @@ export default function AssistantMessage({
           isAIMessage
           isStreaming={isStreamingTarget}
           aiActionPlacement="inline"
+          hideDictation={readingToolsOutside}
           maxLines={15}
         >
           {visibleMessageContent}
@@ -491,6 +488,20 @@ export default function AssistantMessage({
       ) : null}
     </div>
   );
+}
+
+function rawVisibleContent(message: ChatMessage, streaming: boolean) {
+  return isBuildAssistantPlaceholderContent(message.content)
+    ? ''
+    : (appSecretRequest(message, streaming)?.content ?? message.content);
+}
+
+// The words a reader sees, which are also the ones to copy or read aloud.
+export function visibleContent(message: ChatMessage, streaming = false) {
+  const content = rawVisibleContent(message, streaming);
+  return message.runtimeObservationResolved
+    ? stripRuntimeObservationResolvedHeader(content)
+    : content;
 }
 
 function stripRuntimeObservationResolvedHeader(content: string) {

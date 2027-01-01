@@ -1,12 +1,13 @@
 import React, { useRef, useState } from 'react';
-import { css } from '@emotion/css';
+import { css, cx } from '@emotion/css';
 import Icon from '~/components/Icon';
 import RichText from '~/components/Texts/RichText';
 import { Color } from '~/constants/css';
 import { useLazyLoad } from '~/helpers/hooks';
 import { timeSince } from '~/helpers/timeStampHelpers';
-import AssistantMessage from './AssistantMessage';
+import AssistantMessage, { visibleContent } from './AssistantMessage';
 import NoticeRow from './NoticeRow';
+import ReadingTools from './ReadingTools';
 import useMessageInView from './hooks/useMessageInView';
 import {
   BuildCurrentActivity,
@@ -18,6 +19,30 @@ import {
 import { isBuildAssistantPlaceholderContent } from './helpers/utils';
 import AppReferenceChips from './AppReferenceChips';
 import { parseBuildAppReferenceMessage } from '../helpers/appReferences';
+
+const metaClass = css`
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  max-width: 100%;
+  margin-top: 0.25rem;
+  font-size: var(--build-workshop-message-meta-font-size);
+  color: var(--chat-text);
+`;
+
+// Stays from the first Listen on, so Pause, Resume and any notice are there.
+const tuckedMetaClass = css`
+  &:not(
+      :has(
+          [aria-pressed='true'],
+          [aria-busy='true'],
+          [aria-label='Download voice audio'],
+          .voice-notice
+        )
+    ) {
+    display: none;
+  }
+`;
 
 interface MessageRowProps {
   message: ChatMessage;
@@ -38,6 +63,9 @@ interface MessageRowProps {
     message: ChatMessage
   ) => Promise<boolean> | boolean;
   onDeleteMessage: (message: ChatMessage) => void;
+  inSheet?: boolean;
+  // Words only: the time and tools step away until they are in use.
+  metaTucked?: boolean;
 }
 
 export default function MessageRow({
@@ -56,7 +84,9 @@ export default function MessageRow({
   activeStreamMessageIds,
   isOwner,
   onFixRuntimeObservationMessage,
-  onDeleteMessage
+  onDeleteMessage,
+  inSheet = false,
+  metaTucked = false
 }: MessageRowProps) {
   const panelRef = useRef<HTMLDivElement | null>(null);
   const { componentRef, inView } = useMessageInView();
@@ -157,7 +187,9 @@ export default function MessageRow({
           ) : (
           <div
             className={css`
-              max-width: 85%;
+              max-width: ${inSheet && message.role === 'assistant'
+                ? '100%'
+                : '85%'};
               padding: 0.85rem 1.05rem;
               border-radius: 12px;
               background: ${
@@ -195,6 +227,7 @@ export default function MessageRow({
                 isOwner={isOwner}
                 onFixRuntimeObservationMessage={onFixRuntimeObservationMessage}
                 isStreamingTarget={isStreamingTarget}
+                readingToolsOutside={inSheet}
               />
             ) : (
               <>
@@ -209,17 +242,28 @@ export default function MessageRow({
             )}
           </div>
           )}
-          <span
-            className={css`
-              font-size: var(--build-workshop-message-meta-font-size);
-              color: var(--chat-text);
-              opacity: 0.5;
-              margin-top: 0.25rem;
-              padding: 0 0.5rem;
-            `}
+          <div
+            className={cx(metaClass, metaTucked && tuckedMetaClass)}
           >
-            {timeSince(message.createdAt)}
-          </span>
+            <span
+              className={css`
+                opacity: 0.5;
+                padding: 0 0.5rem;
+              `}
+            >
+              {timeSince(message.createdAt)}
+            </span>
+            {inSheet &&
+            message.role === 'assistant' &&
+            !isNotice &&
+            !isStreamingTarget &&
+            hasMeaningfulAssistantContent ? (
+              <ReadingTools
+                messageId={message.id}
+                text={visibleContent(message)}
+              />
+            ) : null}
+          </div>
         </div>
       ) : (
         <div

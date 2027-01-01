@@ -495,6 +495,9 @@ export interface ChatPanelProps {
     message: ChatMessage
   ) => Promise<boolean> | boolean;
   onDeleteMessage: (message: ChatMessage) => void;
+  /** Set on phones, where the chat is a sheet over the app. */
+  onSeeApp?: () => void;
+  sheetSize?: 'half' | 'tall';
 }
 
 export type { BuildRuntimeUploadGroup };

@@ -30,10 +30,14 @@ export interface ArtifactWorkspaceVersionNav {
   versionLabel?: string;
 }
 
+export type ArtifactWorkspaceSheetSize = 'half' | 'tall';
+
 export interface ArtifactWorkspaceConversationContext {
   narrow: boolean;
   visible: boolean;
   closeSheet: () => void;
+  /** How much of the workspace the phone sheet covers. */
+  sheetSize: ArtifactWorkspaceSheetSize;
   portalContainer: HTMLDivElement | null;
 }
 
@@ -112,6 +116,8 @@ export interface ArtifactWorkspaceShellProps {
   mobileChatTriggerIcon?: string;
   mobileSheetOpen?: boolean;
   onMobileSheetOpenChange?: (open: boolean) => void;
+  /** The size it opens at. Dragging the handle moves between sizes. */
+  mobileSheetInitialSize?: ArtifactWorkspaceSheetSize;
   onMobileChatTriggerClick?: () => void;
   hideMobileChatTrigger?: boolean;
 
