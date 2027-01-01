@@ -5171,12 +5171,14 @@ export default function buildRequestHelpers({
     async loadBuildContribution({
       buildId,
       contributionBuildId,
+      mainStatusOnly,
       collapseKey,
       maxRetries,
       totalTimeoutMs
     }: {
       buildId: number;
       contributionBuildId: number;
+      mainStatusOnly?: boolean;
       collapseKey?: string | null;
       maxRetries?: number;
       totalTimeoutMs?: number;
@@ -5184,11 +5186,10 @@ export default function buildRequestHelpers({
       try {
         const { data } = await request.get(
           `${URL}/build/${buildId}/contributions/${contributionBuildId}`,
-          getBuildRequestConfig({
-            collapseKey,
-            maxRetries,
-            totalTimeoutMs
-          })
+          {
+            ...getBuildRequestConfig({ collapseKey, maxRetries, totalTimeoutMs }),
+            ...(mainStatusOnly ? { params: { mainStatusOnly: 1 } } : {})
+          }
         );
         return data;
       } catch (error) {
@@ -5225,6 +5226,7 @@ export default function buildRequestHelpers({
     async updateBuildContributionFromMain({
       buildId,
       contributionBuildId,
+      fromBranchChat,
       assetTransferOperationId,
       projectFiles,
       baseFilesHash,
@@ -5232,6 +5234,7 @@ export default function buildRequestHelpers({
     }: {
       buildId: number;
       contributionBuildId: number;
+      fromBranchChat?: boolean;
       assetTransferOperationId?: string;
       projectFiles?: Array<{ path: string; content?: string }>;
       baseFilesHash?: string | null;
@@ -5242,6 +5245,7 @@ export default function buildRequestHelpers({
         const { data } = await request.post(
           `${URL}/build/${buildId}/contributions/${contributionBuildId}/update-from-main`,
           {
+            ...(fromBranchChat ? { fromBranchChat: true } : {}),
             ...(projectFiles ? { projectFiles, baseFilesHash } : {}),
             ...(stopActiveRun ? { stopActiveRun: true } : {}),
             ...(assetTransferOperationId ? { assetTransferOperationId } : {})

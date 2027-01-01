@@ -2,6 +2,8 @@ import React, { useEffect, useRef, useState } from 'react';
 import Icon from '~/components/Icon';
 import { getProjectChannelDisplayedMemberCount } from '~/helpers/projectChannelMemberCount';
 import RunnerSelectorPill from './RunnerSelectorPill';
+import BranchMainStatus from './BranchMainStatus';
+import { useBranchMainUpdate } from './useBranchMainUpdate';
 import ShareholderAskSettings from './ShareholderAskSettings';
 import type {
   LumineDutyMode,
@@ -46,6 +48,8 @@ export interface ConsolidatedChatMenuItem {
 }
 
 export interface ConsolidatedChatHeaderExtras {
+  activeSubchannelId?: number;
+  hasActiveLumineRun?: boolean;
   nativeMenuItems: ConsolidatedChatMenuItem[];
   isSearchActive?: boolean;
   searchInput?: React.ReactNode;
@@ -131,11 +135,17 @@ export default function ProjectStrip({
   }, [overflowOpen]);
 
   const activeBranch = state.activeBranch || null;
+  const mainUpdate = useBranchMainUpdate(
+    state,
+    viewerUserId,
+    surface === 'chat' ? chatHeaderExtras?.activeSubchannelId || 0 : 0,
+    Boolean(chatHeaderExtras?.hasActiveLumineRun)
+  );
   const isBranchRoom = Boolean(activeBranch);
   const versionLabel = activeBranch
     ? activeBranch.status === 'archived'
       ? `Merged · v${activeBranch.latestVersionNumber || 1}`
-      : `Branch v${activeBranch.latestVersionNumber || 1}`
+      : `Branch v${mainUpdate?.version || activeBranch.latestVersionNumber || 1}`
     : state.build.projectKind === 'movie'
       ? 'Movie'
       : state.build.latestVersionNumber > 0
@@ -396,7 +406,7 @@ export default function ProjectStrip({
                         onOpenStudio();
                       }}
                     >
-                      Open Studio &rarr;
+                      {isBranchRoom ? 'Open Branch' : 'Open Studio'} &rarr;
                     </button>
                   ) : onOpenInChat && state.channel ? (
                     <button
@@ -532,6 +542,14 @@ export default function ProjectStrip({
           </div>
         </div>
       </div>
+      {mainUpdate && (
+        <BranchMainStatus
+          status={mainUpdate.status}
+          onCheck={mainUpdate.onCheck}
+          onUpdate={mainUpdate.onUpdate}
+          onOpen={onOpenStudio}
+        />
+      )}
       {state.link &&
       state.build.projectKind !== 'movie' &&
       state.permissions.isFounder &&

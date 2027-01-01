@@ -702,6 +702,8 @@ export default function ChannelHeader({
               : undefined
           }
           chatHeaderExtras={{
+            activeSubchannelId: projectChannel.activeSubchannelId,
+            hasActiveLumineRun: projectChannel.hasActiveLumineRun,
             nativeMenuItems: consolidatedProjectNativeMenuItems,
             isSearchActive,
             searchInput: (
