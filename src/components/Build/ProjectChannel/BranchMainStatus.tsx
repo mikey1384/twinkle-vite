@@ -63,7 +63,7 @@ export default function BranchMainStatus({
           : faArrowDownToBracket;
 
   return (
-    <div className={row} data-state={status}>
+    <div className={statusRowClass} data-state={status}>
       <div
         className="branch-copy"
         role="status"
@@ -100,7 +100,8 @@ export default function BranchMainStatus({
   );
 }
 
-const row = css`
+// Also the look of the bar that publishes Main (ProjectUpdateBar).
+export const statusRowClass = css`
   --ink: #193976;
   --tone: #2254c5;
   --tint: #f1f6ff;
@@ -164,6 +165,10 @@ const row = css`
     white-space: nowrap;
     &:hover {
       background: #1549bd;
+    }
+    &:disabled {
+      pointer-events: none;
+      opacity: 0.65;
     }
     &:focus-visible {
       outline: 3px solid #7e40d2;

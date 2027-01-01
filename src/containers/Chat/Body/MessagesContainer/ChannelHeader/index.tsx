@@ -192,6 +192,15 @@ export default function ChannelHeader({
   );
   const pins = useChatPins();
   const projectChannel = useProjectChannelChat();
+  // Moves when Lumine finishes or saves a version here, so the header can look
+  // at the draft again.
+  const draftActivityKey = useMemo(() => {
+    let newest = 0;
+    for (const { meta } of projectChannel?.messagesById?.values() || []) {
+      newest = Math.max(newest, Number(meta?.artifactVersionId || 0));
+    }
+    return `${newest}:${projectChannel?.hasActiveLumineRun ? 1 : 0}`;
+  }, [projectChannel?.messagesById, projectChannel?.hasActiveLumineRun]);
   const {
     actions: { onLoadChatSubject, onSetIsSearchActive },
     requests: { loadChatSubject },
@@ -705,6 +714,7 @@ export default function ChannelHeader({
             branchReview: projectChannel.branchReview,
             activeSubchannelId: projectChannel.activeSubchannelId,
             hasActiveLumineRun: projectChannel.hasActiveLumineRun,
+            draftActivityKey,
             nativeMenuItems: consolidatedProjectNativeMenuItems,
             isSearchActive,
             searchInput: (

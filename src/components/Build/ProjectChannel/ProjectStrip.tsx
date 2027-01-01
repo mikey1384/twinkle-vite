@@ -6,6 +6,8 @@ import { getProjectChannelDisplayedMemberCount } from '~/helpers/projectChannelM
 import RunnerSelectorPill from './RunnerSelectorPill';
 import BranchMainStatus from './BranchMainStatus';
 import { useBranchMainUpdate } from './useBranchMainUpdate';
+import ProjectUpdateBar from './ProjectUpdateBar';
+import { canUpdateFromChat } from './projectUpdate';
 import ShareholderAskSettings from './ShareholderAskSettings';
 import type {
   LumineDutyMode,
@@ -55,6 +57,7 @@ export interface ConsolidatedChatHeaderExtras {
   branchReview?: ProjectChannelChatContextValue['branchReview'];
   activeSubchannelId?: number;
   hasActiveLumineRun?: boolean;
+  draftActivityKey?: string;
   nativeMenuItems: ConsolidatedChatMenuItem[];
   isSearchActive?: boolean;
   searchInput?: React.ReactNode;
@@ -572,6 +575,17 @@ export default function ProjectStrip({
           onOpen={onOpenStudio}
         />
       )}
+      {chatHeaderExtras &&
+      surface === 'chat' &&
+      canUpdateFromChat(state, chatHeaderExtras.activeSubchannelId) ? (
+        <ProjectUpdateBar
+          key={state.build.id}
+          buildId={state.build.id}
+          publishedArtifactVersionId={state.build.publishedArtifactVersionId}
+          managesRewards={state.permissions.isFounder}
+          draftActivityKey={chatHeaderExtras.draftActivityKey || ''}
+        />
+      ) : null}
       {state.link &&
       state.build.projectKind !== 'movie' &&
       state.permissions.isFounder &&
