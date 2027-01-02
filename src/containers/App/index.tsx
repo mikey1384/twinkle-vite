@@ -557,7 +557,12 @@ export default function App() {
   usePublicDocument(location.pathname, location.search, Number(userId || 0));
   useOwnerTraceRoute(Number(userId || 0));
   useAccountAssistantSync();
-  useUiLang(Number(userId || 0), userType, limitedAccountKind);
+  useUiLang(
+    Boolean(myState.loggedIn),
+    Number(userId || 0),
+    userType,
+    limitedAccountKind
+  );
   const [sessionCredentialUnavailable, setSessionCredentialUnavailable] =
     useState(() => Boolean(userId && !readAuthToken().token));
   const awaitingCanonicalSession = Boolean(

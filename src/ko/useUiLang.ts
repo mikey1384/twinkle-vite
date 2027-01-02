@@ -21,12 +21,16 @@ export function wantedUiLang(
 }
 
 export function useUiLang(
+  // the session has answered: before that the page knows who is here but not
+  // that they are a supermod, and would turn Korean off and on again, loading
+  // the page each time (2027-01-02)
+  known: boolean,
   userId: number,
   userType?: string | null,
   limitedAccountKind?: string | null
 ) {
   useEffect(() => {
-    if (!userId) return;
+    if (!known || !userId) return;
     let choice: string | null = null;
     try {
       choice = window.localStorage.getItem(choiceKey(userId));
@@ -41,7 +45,7 @@ export function useUiLang(
     // to load, loading again and again would not help
     if (wanted === (savedUiLang() || 'en')) return;
     if (saveUiLang(wanted)) window.location.reload();
-  }, [limitedAccountKind, userId, userType]);
+  }, [known, limitedAccountKind, userId, userType]);
 }
 
 export function switchUiLang(userId: number) {
