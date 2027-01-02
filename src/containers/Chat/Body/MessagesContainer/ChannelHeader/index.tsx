@@ -152,6 +152,7 @@ export default function ChannelHeader({
   onSetInviteUsersModalShown,
   onSetLeaveConfirmModalShown,
   onSetSettingsModalShown,
+  onManageBranchPosting,
   onSetBuyTopicModalShown,
   onSetTopicSelectorModalShown,
   partner,
@@ -175,6 +176,7 @@ export default function ChannelHeader({
   onSetInviteUsersModalShown: (arg0: boolean) => void;
   onSetLeaveConfirmModalShown: (arg0: boolean) => void;
   onSetSettingsModalShown: (arg0: boolean) => void;
+  onManageBranchPosting?: () => void;
   onSetBuyTopicModalShown: (arg0: boolean) => void;
   onSetTopicSelectorModalShown: (arg0: boolean) => void;
   partner?: { id: number; username: string } | null;
@@ -421,6 +423,7 @@ export default function ChannelHeader({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [notificationSettings, selectedChannelId, userId]);
 
+  const canManageBranchPosting = !!onManageBranchPosting;
   const menuProps = useMemo(() => {
     const result: any[] = [];
 
@@ -559,6 +562,17 @@ export default function ChannelHeader({
       ),
       onClick: () => onSetSettingsModalShown(true)
     });
+    if (canManageBranchPosting) {
+      channelItems.push({
+        label: (
+          <>
+            <Icon icon="comments" />
+            <span style={{ marginLeft: '1rem' }}>Who can post in this branch</span>
+          </>
+        ),
+        onClick: onManageBranchPosting
+      });
+    }
     pushSection(...channelItems);
     const team = currentChannel.projectChannel?.teamMembership;
     if (team && Number(currentChannel.creatorId) === Number(userId)) {
@@ -595,6 +609,7 @@ export default function ChannelHeader({
     notificationMuteSaving,
     notificationSettings,
     notificationsMuted,
+    canManageBranchPosting,
     partner?.username,
     partnerBlockable,
     partnerBlocked,

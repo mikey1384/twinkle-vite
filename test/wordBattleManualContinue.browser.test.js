@@ -106,6 +106,7 @@ async function compile() {
     platform: 'browser',
     alias: { '~': path.join(repo, 'src') },
     loader: {
+      '.ttf': 'dataurl',
       '.png': 'dataurl',
       '.svg': 'dataurl',
       '.webp': 'dataurl',

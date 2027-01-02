@@ -351,8 +351,11 @@ export default function BuildEditor({
   const onUpdateTodayStats = useNotiContext(
     (v) => v.actions.onUpdateTodayStats
   );
+  // A chat its owner is still alone in doesn't take Lumine's place.
   const initialProjectChannelId = Number(
-    (build as any)?.projectChannelSummary?.channelId || 0
+    (!(build as any)?.projectChannelSummary?.alone &&
+      (build as any)?.projectChannelSummary?.channelId) ||
+      0
   );
   const [hasLinkedProjectChannel, setHasLinkedProjectChannel] = useState(
     () => initialProjectChannelId > 0
@@ -2263,7 +2266,7 @@ export default function BuildEditor({
             (build as any)?.archivedForumThreadCount || 0
           ),
           onStateLoaded: (loadedState) => {
-            if (loadedState?.link?.channelId) {
+            if (loadedState?.link?.channelId && !loadedState.teamChatDefault) {
               setHasLinkedProjectChannel(true);
             }
           },

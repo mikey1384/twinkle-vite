@@ -34,6 +34,10 @@ function environment(file = 'SelectNewOwnerModal.tsx', initial = {}) {
     uuid: { v1: () => 'upload-id' },
     // the site name (Twinkle, or Lumine on lumine.network)
     '~/constants/siteBrand': { SITE_NAME: 'Twinkle', SITE_FULL_NAME: 'Twinkle Network' },
+    '~/components/Texts/UsernameText': Leaf,
+    // an ordinary chat: no Team Chat controls (teamPosting.browser.test.js has them)
+    '~/components/TeamPosting/useTeamPosting': () => ({ posting: null, loading: false, apply() {} }),
+    '~/components/TeamPosting/TeamPostingSettings': Object.assign(() => null, { teamPostingDraftOf() {}, teamPostingDraftChanged: () => false }),
     './useChatDialogRequest': hook, '../useChatDialogRequest': hook,
     './chatFormStyles': {}, '../chatFormStyles': {}
   };

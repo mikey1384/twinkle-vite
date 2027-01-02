@@ -507,6 +507,14 @@ export const composerAskLumineSwitchTrackClass = css`
   }
 `;
 
+export const teamChatNoteClass = css`
+  margin: 0;
+  padding: 0.4rem 0.8rem 0.6rem;
+  color: var(--chat-muted-text, #64748b);
+  font-size: 1.5rem;
+  line-height: 1.4;
+`;
+
 export const composerAskLumineBannerClass = css`
   display: flex;
   align-items: center;

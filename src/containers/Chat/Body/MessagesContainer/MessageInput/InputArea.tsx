@@ -52,6 +52,7 @@ export default function InputArea({
   inputText,
   topicPostingNotice,
   topicPostingChecking = false,
+  noticeOnMain = false,
   isOwnerPostingOnly,
   isOwner,
   loading,
@@ -72,6 +73,8 @@ export default function InputArea({
   topicPostingNotice: string;
   // the topic's rule is still loading: never clear what was typed
   topicPostingChecking?: boolean;
+  // a Team Chat's rule, which is about the whole room and not a topic
+  noticeOnMain?: boolean;
   isOwnerPostingOnly: boolean;
   isOwner: boolean;
   isMain: boolean;
@@ -85,7 +88,7 @@ export default function InputArea({
   // What the inline error shows; may also cover text sent from outside the box.
   lengthNotice?: string | null;
 }) {
-  const noticeShown = !!topicPostingNotice && !isMain;
+  const noticeShown = !!topicPostingNotice && (!isMain || noticeOnMain);
   // The text as it is now, for files that finish uploading later.
   const textRef = useRef(inputText);
   textRef.current = inputText;

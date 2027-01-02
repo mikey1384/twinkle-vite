@@ -24,6 +24,12 @@ import useChatDialogRequest from '../useChatDialogRequest';
 import { chatFormActionStyle, chatFormClass, chatFormModalClass } from '../chatFormStyles';
 import { css } from '@emotion/css';
 import { SITE_NAME } from '~/constants/siteBrand';
+import useTeamPosting from '~/components/TeamPosting/useTeamPosting';
+import TeamPostingSettings, {
+  teamPostingDraftChanged,
+  teamPostingDraftOf,
+  type TeamPostingDraft
+} from '~/components/TeamPosting/TeamPostingSettings';
 
 export default function SettingsModal({
   channelId,
@@ -110,6 +116,18 @@ export default function SettingsModal({
     useState(canChangeSubject);
   const [editedOnlyOwnerCanPost, setEditedOnlyOwnerCanPost] =
     useState(onlyOwnerCanPost);
+  // A Team Chat's own controls take the place of the "only the owner" switch.
+  const saveTeamPosting = useAppContext((v) => v.requestHelpers.saveTeamPosting);
+  const teamPosting = useTeamPosting({
+    channelId: isTeamChat && userIsChannelOwner ? channelId : 0
+  });
+  const [postingEdit, setPostingEdit] = useState<TeamPostingDraft | null>(null);
+  const postingDraft =
+    teamPosting.posting && (postingEdit || teamPostingDraftOf(teamPosting.posting));
+  const postingChanged =
+    !!teamPosting.posting &&
+    !!postingDraft &&
+    teamPostingDraftChanged(postingDraft, teamPosting.posting);
   const currentTheme = theme || 'logoBlue';
   const saveRequest = useChatDialogRequest(userId + ':' + channelId);
   const isSubmitting = saveRequest.busy;
@@ -169,6 +187,7 @@ export default function SettingsModal({
     const channelNameDidNotChange = editedChannelName === (customChannelNames[channelId] || channelName || '');
     return (
       (channelNameDidNotChange &&
+        !postingChanged &&
         (description || '') === editedDescription &&
         isPublic === editedIsPublic &&
         isClosed === editedIsClosed &&
@@ -202,6 +221,7 @@ export default function SettingsModal({
     thumbPath,
     currentThumbUrl,
     newThumbUri,
+    postingChanged,
     userIsChannelOwner
   ]);
 
@@ -289,10 +309,14 @@ export default function SettingsModal({
                   onChange={event => setEditedIsClosed(!event.target.checked)} />Anyone can invite members</label>
                 {editedIsPublic && !isPublicGroupPilot && <p className="field-hint">Public groups always allow new members to join.</p>}
               </div>
-              <div className="setting">
+              {teamPosting.posting && postingDraft ? <div className="team-posting">
+                <TeamPostingSettings posting={teamPosting.posting} draft={postingDraft} members={members}
+                  disabled={isSubmitting} onDraft={setPostingEdit} onPosting={teamPosting.apply} />
+              </div> : teamPosting.loading ? <p className="field-hint" role="status">Checking who can post…</p>
+              : <div className="setting">
                 <label><input type="checkbox" role="switch" checked={Boolean(editedOnlyOwnerCanPost)} disabled={isSubmitting}
                   onChange={event => setEditedOnlyOwnerCanPost(event.target.checked)} />Only the owner can post on Main</label>
-              </div>
+              </div>}
               {!isTeamChat && <div className="setting">
                 <label><input type="checkbox" role="switch" checked={editedCanChangeSubject === 'all'} disabled={isSubmitting || !canChangeSubject}
                   onChange={event => setEditedCanChangeSubject(event.target.checked ? 'all' : 'owner')} />Anyone can add topics</label>
@@ -690,6 +714,18 @@ export default function SettingsModal({
         }
       }
       if (!isCurrent()) return;
+      if (postingChanged && postingDraft) {
+        teamPosting.apply(
+          await saveTeamPosting({
+            channelId,
+            subchannelId: 0,
+            mode: postingDraft.mode,
+            posterIds: postingDraft.posters.map(({ id }) => id),
+            slowMode: postingDraft.slowMode
+          })
+        );
+        if (!isCurrent()) return;
+      }
       await onDone({
         editedChannelName: !userIsChannelOwner && editedChannelName === channelName ? null : editedChannelName,
         editedDescription,
@@ -698,7 +734,9 @@ export default function SettingsModal({
           editedIsPublic && projectChannel?.channelKind === 'studio_private'
             ? false
             : editedIsClosed,
-        editedOnlyOwnerCanPost,
+        editedOnlyOwnerCanPost: postingDraft
+          ? postingDraft.mode === 'owner'
+          : editedOnlyOwnerCanPost,
         editedCanChangeSubject,
         editedTheme: selectedTheme,
         newThumbPath: path || (currentThumbUrl ? thumbPath : null),
@@ -713,6 +751,7 @@ const settingsClass = css`
   .permission-settings { display: flex; flex-direction: column; gap: 10px; }
   h3 { margin: 0 0 10px; font-size: calc(16 * var(--px)); color: #253247; }
   .permission-settings h3 { margin-bottom: 0; }
+  .team-posting { padding-top: 14px; border-top: 1px solid var(--tw-line, #e2e8f0); }
   .management-actions { display: flex; gap: 8px; flex-wrap: wrap; padding-top: 12px; border-top: 1px solid #dce3ed; }
   textarea { display: block; width: 100%; min-height: 90px; padding: 10px 12px; border: 1px solid #b8c4d4; border-radius: 10px; background: #fff; color: #253247; font: inherit; font-size: calc(16 * var(--px)); line-height: 1.5; resize: vertical; scroll-margin-block: 120px 84px; }
   textarea:focus-visible { outline: 2px solid #334155; outline-offset: 2px; }

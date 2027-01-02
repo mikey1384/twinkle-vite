@@ -42,6 +42,7 @@ import {
 } from '~/helpers/conceptLab';
 import { dispatchConceptLabCommand } from '~/helpers/conceptLabStore';
 import ConceptLabCard from '~/components/ConceptLab/ConceptLabCard';
+import { teamPostingFailedText } from '~/components/TeamPosting/useTeamPosting';
 import { isWebsiteAgentEnabledFor } from '~/constants/defaultValues';
 import { getUserChatSquareColors } from '~/containers/Chat/Chess/helpers/theme';
 
@@ -641,6 +642,8 @@ export default function Content({
             >
               {parsedSettings?.saveFailedReason === 'topic_posting_restricted'
                 ? "Not sent: you can't post in this topic. Copy it if you want to keep it."
+                : String(parsedSettings?.saveFailedReason || '').startsWith('team_posting_')
+                  ? teamPostingFailedText(parsedSettings.saveFailedReason.slice(13))
                 : parsedSettings?.saveFailedReason === 'chat_accept_first'
                   ? 'Not sent: you can’t message this member right now. You may need to be friends first.'
                   : parsedSettings?.saveFailedReason === 'feature_locked'

@@ -61,6 +61,9 @@ export type BattleEvent =
   | { kind: 'guard_break'; weakHit: boolean; focusGained: boolean }
   | { kind: 'counter_break'; moveName: string; damage: number; swift?: boolean }
   // A surprise parry: right hits back; a miss costs a heart and heals it.
+  // A regular's last word: right ends it; a miss is its desperation attack
+  // (shielded: an Aegis Feather took most of it).
+  | { kind: 'last_word'; correct: boolean; timedOut?: boolean; halfHearts?: number; healed?: number; shielded?: boolean }
   | { kind: 'parry'; correct: boolean; timedOut?: boolean; damage?: number; halfHearts?: number; healed?: number }
   // The monster is dazed: its next turn is your free strike.
   | { kind: 'stun' }
@@ -82,6 +85,9 @@ export interface BattleMeter {
   stunned?: boolean;
   // A win streak's harder monster (absent on a normal one).
   hunt?: { level: string; hp: number; time: number; manyToday?: boolean };
+  // A regular's monster has a last word at 0 HP ('missed': its desperation
+  // attack landed).
+  lastWord?: 'waiting' | 'said' | 'missed';
   // Battle Flow Big Wins: server-tracked Momentum, Boss Guard & Stagger state.
   flow?: BattleFlowMeter;
 }
@@ -148,7 +154,7 @@ export function hpBand(mhp: number, mmax: number): 'high' | 'mid' | 'low' {
 // A: the word it attacked with (its turn).
 export function eventLine(
   event: BattleEvent,
-  { word, attacker, focus }: { word: string; attacker?: string; focus: number }
+  { word, attacker, focus, php }: { word: string; attacker?: string; focus: number; php?: number }
 ): string | null {
   if (event.kind === 'attack' && event.heldDamage) {
     const line = eventLine({ ...event, heldDamage: undefined }, { word, attacker, focus });
@@ -199,6 +205,11 @@ export function eventLine(
     case 'parry':
       if (event.correct) return `Parried! You strike ${W} back for ${event.damage || 0}!`;
       return `${event.timedOut ? 'Too slow!' : 'Missed!'} ${W} hits you${event.healed ? ` and recovers ${event.healed} HP` : ''}.`;
+    case 'last_word':
+      if (event.correct) return `${W} has nothing left to say!`;
+      if (event.shielded) return `DESPERATION ATTACK! Your Aegis Feather holds. You have ${heartsText(php ?? 1)} left.`;
+      if (php === 0) return `DESPERATION ATTACK! ${W} knocks you out!`;
+      return `DESPERATION ATTACK! ${W} leaves you on half a heart!`;
     case 'stun':
       return `${W} is seeing stars! It loses its next turn.`;
     case 'card': {
@@ -247,6 +258,61 @@ export function freeStrikeLine(word: string) {
 export const FIRST_BATTLE_TIP = 'Tip: answer right to attack. On its turn, answer right to dodge!';
 
 // A win streak's harder monster says so under the encounter line.
+export function heartsText(halfHearts: number) {
+  if (halfHearts <= 1) return 'half a heart';
+  const whole = Math.floor(halfHearts / 2);
+  return `${whole}${halfHearts % 2 ? '½' : ''} ${halfHearts > 2 ? 'hearts' : 'heart'}`;
+}
+
+// What a missed last word would do right now, said before the member answers.
+export function lastWordDanger({
+  php,
+  questionsLeft,
+  shielded
+}: {
+  php: number;
+  questionsLeft?: number;
+  shielded?: boolean;
+}) {
+  const over = questionsLeft === 0 ? ' No questions are left, so it would get away.' : '';
+  if (shielded) {
+    return php > 2
+      ? { tag: 'MISS: LOSE 1 HEART', line: `Miss it and you lose 1 heart. Your Aegis Feather blocks the rest.${over}` }
+      : { tag: 'MISS: HALF A HEART', line: `Miss it and your Aegis Feather leaves you half a heart.${over}` };
+  }
+  if (php <= 1) return { tag: 'MISS: KNOCKED OUT', line: 'Miss it and you’re knocked out!' };
+  return { tag: 'MISS: HALF A HEART', line: `Miss it and you drop to half a heart!${over}` };
+}
+
+// Where a missed last word left things.
+export function lastWordAftermath(
+  { php, mhp, questionsLeft, status }: { php: number; mhp: number; questionsLeft?: number; status?: string },
+  word: string
+) {
+  const W = word.toUpperCase();
+  if (php <= 0) return `${W} knocked you out.`;
+  const left = `You’re still standing on ${heartsText(php)}`;
+  return questionsLeft === 0 || status === 'lost'
+    ? `${left}, but you have no questions left. ${W} gets away.`
+    : `${left}. ${W} has ${mhp} HP. Finish it!`;
+}
+
+// A win after taking a desperation attack.
+export function survivorLines({ php }: { php: number }) {
+  return php <= 1
+    ? { title: 'WON ON HALF A HEART!', line: 'It gave you everything it had. You won on half a heart!' }
+    : { title: 'YOU TOOK IT AND WON!', line: 'You took its desperation attack and still won!' };
+}
+
+export function openingTip(meter: BattleMeter) {
+  return [
+    meter.hunt ? huntTip(meter.hunt) : '',
+    meter.lastWord === 'waiting' ? 'At 0 HP it gets a last word. Miss that and you drop to half a heart!' : ''
+  ]
+    .filter(Boolean)
+    .join(' ');
+}
+
 export function huntTip(hunt: NonNullable<BattleMeter['hunt']>) {
   const parts = [
     hunt.hp > 0 ? `+${hunt.hp} HP` : '',
@@ -267,6 +333,7 @@ export function eventHoldMs(event: BattleEvent) {
   if (event.kind === 'card') return event.outcome === 'counter' || event.outcome === 'parry' ? 2600 : 2200;
   if (event.kind === 'guard_break' || event.kind === 'counter_break') return 1150;
   if (event.kind === 'stun') return 1300;
+  if (event.kind === 'last_word') return 300;
   if (event.kind === 'parry') return event.correct ? 1150 : 300;
   if (event.kind === 'attack' && (event.crit || event.overdrive || event.staggered)) return 950;
   return 650;
@@ -292,6 +359,13 @@ export function applyEvent(meter: BattleMeter, event: BattleEvent): BattleMeter 
         ...meter,
         mhp: Math.min(meter.mmax, Math.max(0, meter.mhp - (event.damage || 0) + (event.healed || 0))),
         php: Math.max(0, meter.php - (event.halfHearts || 0))
+      };
+    case 'last_word':
+      return {
+        ...meter,
+        mhp: event.correct ? 0 : event.healed || 0,
+        php: Math.max(0, meter.php - (event.halfHearts || 0)),
+        lastWord: event.correct ? 'said' : 'missed'
       };
     case 'hit':
       return { ...meter, php: Math.max(0, meter.php - event.halfHearts) };

@@ -23,6 +23,7 @@ import {
   commandTelegraphCls,
   commandWeaknessCls,
   counterTagChipCls,
+  DesperationBanner,
   FlowImpactStamp,
   FlowStamp,
   hitStopFlashCls,
@@ -35,6 +36,9 @@ import {
 } from './BattleFlowHud';
 import CardPopup from './CardPopup';
 import ParryWindow, { ParryChallenge, ParryResult } from './ParryWindow';
+import LastWordWindow, { LastWordChallenge, LastWordResult } from './LastWordWindow';
+import { createReadTimes, ReadKey } from './readTimes';
+import { MeaningPanel, RecapWordView, WordMeaningView, WordRecap } from './WordMeaning';
 import BattleLogModal from './BattleLogModal';
 import ExploringScene, { EncounterFlash, useExplorePhase } from './ExploringScene';
 import LootWindow from './LootWindow';
@@ -60,7 +64,10 @@ import {
   TIER_TAGS,
   turnFlagText,
   answerVerdict,
-  huntTip
+  lastWordAftermath,
+  lastWordDanger,
+  openingTip,
+  survivorLines
 } from './turns';
 import { ServerLoot, summarizeLoot } from './loot';
 import { getSatchelIconUri } from '~/components/Satchel/itemArt';
@@ -150,7 +157,15 @@ export interface BattleState {
     claimReasons?: string[];
     revealHoldMs?: number;
     aegisShielded?: boolean;
+    // What the word really means, right or wrong (older servers leave it out).
+    meaning?: WordMeaningView;
+    // It is about to be asked outright, so it comes after that question.
+    meaningLater?: boolean;
+    // `rationale` is only the dictionary meaning again.
+    rationaleFromDictionary?: boolean;
   };
+  // A finished battle: every word in it.
+  recap?: RecapWordView[];
   stale?: boolean;
   aegisActive?: boolean;
   // Monster Den: a rematch (practice, never pays), the identity pool's
@@ -180,6 +195,10 @@ export interface BattleState {
   parryPending?: boolean;
   parry?: ParryChallenge;
   parried?: ParryResult;
+  // A regular's last word, the same way.
+  lastWordPending?: boolean;
+  lastWord?: LastWordChallenge;
+  lastWordSaid?: LastWordResult;
 }
 
 export interface RehuntEscape {
@@ -204,6 +223,8 @@ export interface BattleApi {
   }) => Promise<BattleState>;
   // No answer opens the surprise parry; an answer (-1: out of time) ends it.
   parry?: (args: { playId: number; answer?: number; elapsedMs?: number }) => Promise<BattleState>;
+  // The same for a last word (0-3, or -1: out of time).
+  lastWord?: (args: { playId: number; answer?: number; elapsedMs?: number }) => Promise<BattleState>;
   continueBattle?: (args: {
     playId: number;
     questionIndex?: number;
@@ -301,6 +322,8 @@ export default function BattleScreen({
   const userId = useKeyContext((v) => v.myState.userId);
   const onSetUserState = useAppContext((v) => v.user.actions.onSetUserState);
   const loadSatchel = useAppContext((v) => v.requestHelpers?.loadSatchel);
+  const recordReads = useAppContext((v) => v.requestHelpers?.recordWordBattleReads);
+  const [readTimes] = useState(() => createReadTimes());
   const applyBattleConsumable = useAppContext(
     (v) => v.requestHelpers?.useBattleConsumable
   );
@@ -330,9 +353,16 @@ export default function BattleScreen({
   // (card effects and stuns stay up long enough to read; a tap moves on).
   const skipTap = useRef(0);
   const skipWaiters = useRef(new Set<() => void>());
+  // Next, under a right answer's meaning: works at once, and cuts short what is
+  // left of the turn's show.
+  const [nextReady, setNextReady] = useState(false);
+  const nextPressed = useRef(false);
+  const nextWaiter = useRef<(() => void) | null>(null);
+  const nextArmedAt = useRef(0);
   const holdOrTap = useCallback(
     (ms: number) =>
       new Promise<void>((resolve) => {
+        if (nextPressed.current) return resolve();
         let done = false;
         const finish = () => {
           if (done) return;
@@ -349,6 +379,27 @@ export default function BattleScreen({
     skipTap.current++;
     for (const finish of [...skipWaiters.current]) finish();
   }, []);
+  const pressNext = useCallback(() => {
+    if (nextPressed.current || Date.now() < nextArmedAt.current) return;
+    nextPressed.current = true;
+    readTimes.done();
+    playBattleSound('select');
+    skipLine();
+    nextWaiter.current?.();
+  }, [readTimes, skipLine]);
+  useEffect(() => {
+    if (!nextReady) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.repeat || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
+      if (event.key !== 'Enter' && event.key !== ' ') return;
+      const interactive = (event.target as HTMLElement | null)?.closest?.('button, a, input, textarea, select');
+      if (interactive && !interactive.matches(':disabled')) return;
+      event.preventDefault();
+      pressNext();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [nextReady, pressNext]);
   const [pose, setPose] = useState<MonsterPose>('idle');
   const [entered, setEntered] = useState(false);
   const [ranAway, setRanAway] = useState(false);
@@ -404,6 +455,15 @@ export default function BattleScreen({
   const [parryBusy, setParryBusy] = useState(false);
   const parryAnswerRef = useRef<((answer: { answer: number; elapsedMs: number }) => void) | null>(null);
   const parryContinueRef = useRef<(() => void) | null>(null);
+  const [lastWord, setLastWord] = useState<LastWordChallenge | null>(null);
+  const [lastWordResult, setLastWordResult] = useState<LastWordResult | null>(null);
+  const [lastWordBusy, setLastWordBusy] = useState(false);
+  const [lastWordAfter, setLastWordAfter] = useState('');
+  const sceneRef = useRef<HTMLDivElement | null>(null);
+  // Every heart a desperation attack took breaks at once: [from, to).
+  const [brokenHearts, setBrokenHearts] = useState<[number, number] | null>(null);
+  const lastWordAnswerRef = useRef<((answer: { answer: number; elapsedMs: number }) => void) | null>(null);
+  const lastWordContinueRef = useRef<(() => void) | null>(null);
   const [hitFlash, setHitFlash] = useState(false);
   const [streakPulse, setStreakPulse] = useState(false);
   const hidden = useDocumentHidden();
@@ -477,6 +537,42 @@ export default function BattleScreen({
     };
   }, [practice, loadSatchel, userId]);
 
+  // How long each meaning is read (readTimes.ts): counted from when it shows
+  // until Next, and sent apart from the battle's own requests.
+  const readKey: ReadKey | null = answerReveal?.meaning
+    ? `${answerReveal.correct ? 'r' : 'w'}${Number(answerReveal.questionIndex) || 0}`
+    : parryResult?.meaning
+      ? 'p'
+      : lastWordResult
+        ? 'l'
+        : null;
+  useEffect(() => {
+    if (!readKey) return;
+    readTimes.show(readKey);
+    return () => readTimes.drop(readKey);
+  }, [readKey, readTimes]);
+  const sendReadsRef = useRef<() => void>(() => undefined);
+  sendReadsRef.current = () => {
+    if (practice || rehunt || !recordReads || !playIdRef.current) return;
+    const reads = readTimes.take();
+    if (reads) void recordReads({ playId: playIdRef.current, reads });
+  };
+  useEffect(() => {
+    const onVisibility = () => {
+      readTimes.setHidden(document.hidden);
+      if (document.hidden) sendReadsRef.current();
+    };
+    const onLeave = () => sendReadsRef.current();
+    document.addEventListener('visibilitychange', onVisibility);
+    window.addEventListener('pagehide', onLeave);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibility);
+      window.removeEventListener('pagehide', onLeave);
+      readTimes.done();
+      sendReadsRef.current();
+    };
+  }, [readTimes]);
+
   useEffect(() => {
     mounted.current = true;
     const urls = audioUrls.current;
@@ -500,7 +596,7 @@ export default function BattleScreen({
       const tapAtStart = skipTap.current;
       for (let i = 1; i <= text.length; i++) {
         if (!mounted.current) return;
-        if (skipTap.current !== tapAtStart) {
+        if (skipTap.current !== tapAtStart || nextPressed.current) {
           setTyped(text);
           break;
         }
@@ -533,6 +629,11 @@ export default function BattleScreen({
         const [defeated, dropped] = defeatLines(word);
         await say(defeated, 700);
         if (!mounted.current) return;
+        if (state.battle?.lastWord === 'missed') {
+          playBattleSound('streakUp');
+          await say(survivorLines(state.battle).line, 700);
+          if (!mounted.current) return;
+        }
         const streakLine = streakEscalationLine(state.huntStreak);
         if (streakLine) {
           setStreakPulse(true);
@@ -672,8 +773,8 @@ export default function BattleScreen({
           }
         }
         if (cancelled) return;
-        if (state.status === 'active' && state.parryPending && api.parry) {
-          // Reopened at a surprise parry: it comes before the next question.
+        if (state.status === 'active' && ((state.parryPending && api.parry) || (state.lastWordPending && api.lastWord))) {
+          // Reopened at a surprise parry or a last word: it comes first.
           playIdRef.current = state.playId || 0;
           if (state.battle) setMeter(state.battle);
           if (state.huntStreak) setHuntStreak(state.huntStreak);
@@ -748,7 +849,7 @@ export default function BattleScreen({
           for (const text of opening) await say(text, 450);
           // The gentle first v2 battle: a one-line tip under the encounter.
           if (state.battle?.firstBattle) setTip(FIRST_BATTLE_TIP);
-          else if (state.battle?.hunt) setTip(huntTip(state.battle.hunt));
+          else if (state.battle) setTip(openingTip(state.battle));
         }
         await askQuestion(state.question, {
           resumedAgoMs: state.servedAgoMs || 0,
@@ -904,10 +1005,15 @@ export default function BattleScreen({
     const pending = manualContinueRef.current;
     if (!pending || continuingRef.current || !mounted.current) return;
     continuingRef.current = true;
+    readTimes.done();
     playBattleSound('select');
     let nextState = pending.state;
-    if (nextState.status === 'active' && nextState.parryPending && api.parry) {
-      // The connection dropped at the parry: back to it.
+    if (
+      nextState.status === 'active' &&
+      ((nextState.parryPending && api.parry) || (nextState.lastWordPending && api.lastWord))
+    ) {
+      // The connection dropped at the parry or last word, or it follows a
+      // review: on to it.
       setManualContinue(null);
       continuingRef.current = false;
       await advanceDeferredStateRef.current(nextState);
@@ -1006,7 +1112,7 @@ export default function BattleScreen({
       return;
     }
     await finish(nextState);
-  }, [api, askQuestion, finish, waitUntilVisible]);
+  }, [api, askQuestion, finish, readTimes, waitUntilVisible]);
 
   useEffect(() => {
     if (!manualContinue) return;
@@ -1118,8 +1224,9 @@ export default function BattleScreen({
       if (!mounted.current) return null;
       setBurst(null);
       setLostHeart(-1);
-      if (!event.correct) {
-        // A wrong answer never moves on by itself.
+      // A wrong answer never moves on by itself, and nor does a meaning to read
+      // (one that finished the monster goes straight to the win).
+      if (!event.correct || (next.parried.meaning && next.status === 'active')) {
         await continued;
         parryContinueRef.current = null;
         if (!mounted.current) return null;
@@ -1127,6 +1234,112 @@ export default function BattleScreen({
     }
     setPose('idle');
     setParryResult(null);
+    if (next.battle) setMeter(next.battle);
+    return next;
+  }
+
+  // A regular's last word (server: helpers/wordBattle/lastWord.ts): at 0 HP the
+  // monster shows two hard words with a meaning each, and the member says which
+  // meanings are right. Returns like playParry.
+  async function playLastWord(state: BattleState): Promise<BattleState | null> {
+    setPhase('talk');
+    setQuestion(null);
+    setRevealed(false);
+    setAnswerReveal(null);
+    setVerdict(null);
+    setTip('');
+    setTurnFlag(null);
+    setPose('attack');
+    playBattleSound('telegraph');
+    await say(`${word.toUpperCase()} isn't done. It has a last word, and it's charging everything it has!`, 500);
+    // The server's clock starts when it opens: never on a hidden tab.
+    await waitUntilVisible();
+    if (!mounted.current) return null;
+    let next: BattleState;
+    try {
+      next = await api.lastWord!({ playId: playIdRef.current });
+      if (!mounted.current) return null;
+      if (next.lastWord) {
+        const answered = new Promise<{ answer: number; elapsedMs: number }>((resolve) => {
+          lastWordAnswerRef.current = resolve;
+        });
+        setLastWordBusy(false);
+        setLastWordResult(null);
+        if (next.battle) setMeter(next.battle);
+        setLastWord(next.lastWord);
+        const { answer, elapsedMs } = await answered;
+        lastWordAnswerRef.current = null;
+        if (!mounted.current) return null;
+        setLastWordBusy(true);
+        next = await api.lastWord!({ playId: playIdRef.current, answer, elapsedMs });
+        if (!mounted.current) return null;
+      }
+    } catch (error) {
+      console.error(error);
+      if (!mounted.current) return null;
+      setLastWord(null);
+      setLastWordBusy(false);
+      manualContinueArmedAtRef.current = Date.now() + 250;
+      setManualContinue({
+        state,
+        isFinal: false,
+        busy: false,
+        error: 'Connection hiccup — tap Continue to carry on.',
+        reason: 'continue_error'
+      });
+      return null;
+    }
+    setLastWordBusy(false);
+    setLastWord(null);
+    const event = next.events?.find((e) => e.kind === 'last_word');
+    if (next.lastWordSaid && event?.kind === 'last_word') {
+      // Both meanings stay up until Next, whatever the answer was.
+      const continued = new Promise<void>((resolve) => {
+        lastWordContinueRef.current = resolve;
+      });
+      setLastWordResult(next.lastWordSaid);
+      const before = meterRef.current;
+      const after = before && applyEvent(before, event);
+      const php = next.battle?.php ?? after?.php ?? 1;
+      if (after) setMeter(after);
+      setLastWordAfter(event.correct ? '' : lastWordAftermath({ ...(next.battle || after || { php, mhp: event.healed || 0 }), status: next.status }, word));
+      if (next.lastWordSaid.aegisShielded) setAegisActive(false);
+      if (event.correct) {
+        setPose('hit');
+        playBattleSound('crit');
+      } else {
+        // Its desperation attack: everything at once, while the meanings are
+        // already up and Next already works.
+        setPose('attack');
+        // A phone may have scrolled past the hearts to fit the question.
+        requestAnimationFrame(() => sceneRef.current?.scrollIntoView?.({ block: 'start' }));
+        setFlowStamp({
+          kind: 'desperation',
+          title: 'DESPERATION ATTACK!',
+          sub: php <= 0 ? 'KNOCKED OUT' : event.shielded ? 'YOUR FEATHER HOLDS' : 'HALF A HEART LEFT'
+        });
+        playBattleSound('counterBreak');
+        if (!prefersReducedMotion()) {
+          if (before) setBrokenHearts([Math.floor(php / 2), Math.ceil(before.php / 2)]);
+          setHitFlash(true);
+          setShake(true);
+          setTimeout(() => {
+            if (!mounted.current) return;
+            setShake(false);
+            setHitFlash(false);
+          }, 450);
+        }
+      }
+      await say(eventLine(event, { word, focus: 0, php }) || '', eventHoldMs(event));
+      if (!mounted.current) return null;
+      setBrokenHearts(null);
+      await continued;
+      lastWordContinueRef.current = null;
+      if (!mounted.current) return null;
+      setFlowStamp(null);
+    }
+    setPose('idle');
+    setLastWordResult(null);
     if (next.battle) setMeter(next.battle);
     return next;
   }
@@ -1139,6 +1352,12 @@ export default function BattleScreen({
       const afterParry = await playParry(state);
       if (!afterParry || !mounted.current) return;
       state = afterParry;
+      receivedAtMs = Date.now();
+    }
+    if (state.status === 'active' && state.lastWordPending && api.lastWord) {
+      const afterLastWord = await playLastWord(state);
+      if (!afterLastWord || !mounted.current) return;
+      state = afterLastWord;
       receivedAtMs = Date.now();
     }
     let nextState = state;
@@ -1234,6 +1453,7 @@ export default function BattleScreen({
     const q = questionRef.current;
     if (!q || submittingRef.current || !playIdRef.current) return;
     submittingRef.current = true;
+    nextPressed.current = false;
     const rawElapsedMs = Math.max(0, Date.now() - revealAtRef.current);
     const elapsedMs = timedOutLocally
       ? Math.max(rawElapsedMs, q.timeLimitMs)
@@ -1289,6 +1509,8 @@ export default function BattleScreen({
         });
         return;
       }
+      await untilNext();
+      if (!mounted.current) return;
       await advanceDeferredState(state, answerReceivedAtMs);
       return;
     }
@@ -1302,6 +1524,7 @@ export default function BattleScreen({
       if (result.correct) {
         setPose('hit');
         setBurst(isFinal ? 'CRITICAL!' : 'HIT!');
+        offerNext(state);
         playBattleSound('hit');
         await say(hitLine(q.type, word, isFinal && state.status === 'won'), 500);
       } else {
@@ -1317,7 +1540,7 @@ export default function BattleScreen({
             correct: false,
             timedOut: effectiveTimedOut,
             rightAnswer,
-            rationale: result.rationale,
+            rationale: result.rationaleFromDictionary && result.meaning ? undefined : result.rationale,
             events: [],
             side: q.side
           })
@@ -1342,8 +1565,31 @@ export default function BattleScreen({
       if (!mounted.current) return;
       setPose('idle');
       setLostHeart(-1);
+      await untilNext();
+      if (!mounted.current) return;
     }
     await advanceDeferredState(state, answerReceivedAtMs);
+  }
+
+  // A right answer's meaning waits for Next. The blow that ends the battle goes
+  // straight to the win: the end screen lists the meanings.
+  const nextOffered = useRef(false);
+  function offerNext(state: BattleState) {
+    nextOffered.current = Boolean(state.answered?.correct && state.answered.meaning && state.status === 'active');
+    if (!nextOffered.current) return;
+    nextArmedAt.current = Date.now() + 250;
+    setNextReady(true);
+  }
+  async function untilNext() {
+    if (nextOffered.current && !nextPressed.current) {
+      await new Promise<void>((resolve) => {
+        nextWaiter.current = resolve;
+      });
+    }
+    nextWaiter.current = null;
+    nextOffered.current = false;
+    nextPressed.current = false;
+    if (mounted.current) setNextReady(false);
   }
 
   // Engine 2: the server's events for this answer, in order. The right
@@ -1352,6 +1598,13 @@ export default function BattleScreen({
   async function playTurn(state: BattleState, q: BattleQuestion, timedOutLocally = false) {
     const reduced = prefersReducedMotion();
     const pace = (ms: number) => (reduced ? Math.min(ms, 900) : ms) / speed;
+    // A wait Next cuts short (a tap on the battle text doesn't).
+    const beat = (ms: number) =>
+      new Promise<void>((resolve) => {
+        if (nextPressed.current) return resolve();
+        nextWaiter.current = resolve;
+        void wait(ms).then(resolve);
+      });
     if (state.answered) {
       const effectiveTimedOut = Boolean(
         state.answered.timedOut || (!state.answered.correct && timedOutLocally)
@@ -1362,23 +1615,25 @@ export default function BattleScreen({
         correct: !!state.answered.correct,
         timedOut: effectiveTimedOut,
         rightAnswer,
-        rationale: state.answered.rationale,
+        rationale: state.answered.rationaleFromDictionary && state.answered.meaning ? undefined : state.answered.rationale,
         events: state.events || [],
         side: q.side
       });
       setVerdict(nextVerdict);
+      offerNext(state);
     }
     setTip('');
     // The command window stays up with the right answer marked while the
     // turn plays: the card saves hearts, not learning. On wrong answers,
     // submit() holds indefinitely after the turn's events until manual Continue.
-    await wait(pace(450));
+    await beat(pace(450));
     if (!mounted.current) return;
     let local: BattleMeter | null = meterRef.current;
     const attacker = q.attacker?.word;
     const focusAfter = state.battle?.focus ?? 0;
     for (const event of state.events || []) {
       if (!mounted.current) return;
+      if (nextPressed.current) break;
       const before = local;
       local = local ? applyEvent(local, event) : local;
       const showMeters = () => {
@@ -1491,7 +1746,7 @@ export default function BattleScreen({
           // the line used to appear after the card left and vanish in 0.3 s).
           const narration = line ? say(line, 0) : Promise.resolve();
           narrated = true;
-          await wait(pace(1000));
+          await beat(pace(1000));
           if (!mounted.current) return;
           if (event.outcome === 'block') playBattleSound('block');
           if (event.outcome === 'counter') playBattleSound('beam');
@@ -1505,7 +1760,7 @@ export default function BattleScreen({
               setTimeout(() => mounted.current && setShake(false), 450);
             }
           }
-          await wait(pace(eventHoldMs(event) - 1000));
+          await beat(pace(eventHoldMs(event) - 1000));
           if (!mounted.current) return;
           await narration;
           if (!mounted.current) return;
@@ -1742,9 +1997,11 @@ export default function BattleScreen({
         {liveAnnouncement}
       </div>
       <div
+        ref={sceneRef}
         className={cx(
           sceneCls,
           playerDodge && sceneDodgeCls,
+          (lastWord || lastWordResult || parryResult?.meaning || answerReveal?.meaning) && sceneShortCls,
           !practice && streakSceneClass(huntStreak?.tier),
           hitFlash && hitStopFlashCls
         )}
@@ -1764,7 +2021,11 @@ export default function BattleScreen({
                     key={i}
                     src={slot === 'full' ? HEART : slot === 'half' ? HEART_HALF : HEART_EMPTY}
                     alt=""
-                    className={cx(heartCls, heartV2Cls, i === lostHeart && heartLostCls)}
+                    className={cx(
+                      heartCls,
+                      heartV2Cls,
+                      (i === lostHeart || (brokenHearts && i >= brokenHearts[0] && i < brokenHearts[1])) && heartLostCls
+                    )}
                   />
                 ))}
               </div>
@@ -1835,6 +2096,21 @@ export default function BattleScreen({
               </div>
             )}
             <BossGuardMeter flow={meter?.flow} paused={hidden} />
+            {meter?.lastWord === 'waiting' && (
+              <span
+                className={lastWordTagCls}
+                title={lastWordDanger({ php: meter.php, shielded: aegisActive }).line}
+                data-testid="battle-last-word-tag"
+              >
+                LAST WORD
+                {/* The red line waits for the last word: it covers the monster. */}
+                {lastWord ? (
+                  <small>{lastWordDanger({ php: meter.php, shielded: aegisActive }).tag}</small>
+                ) : (
+                  <span className={srOnlyCls}>. {lastWordDanger({ php: meter.php, shielded: aegisActive }).line}</span>
+                )}
+              </span>
+            )}
           </div>
           {onClose && (
             <button type="button" className={closeCls} onClick={onClose} aria-label="Close">
@@ -1850,7 +2126,13 @@ export default function BattleScreen({
             ranAway && ranAwayCls
           )}
         >
-          <div className={cx((meter?.stunned || meter?.flow?.staggered) && !ranAway && dazedCls, hidden && pausedCls)}>
+          <div
+            className={cx(
+              (meter?.stunned || meter?.flow?.staggered) && !ranAway && dazedCls,
+              lastWord && desperateCls,
+              hidden && pausedCls
+            )}
+          >
             <MonsterSprite word={word} level={level} pose={pose} scale={monsterScale} still={hidden} />
           </div>
           {meter?.stunned && !ranAway && (
@@ -1881,6 +2163,7 @@ export default function BattleScreen({
             paused={hidden}
           />
         )}
+        {lastWord && <DesperationBanner paused={hidden} />}
         {isTelegraphTurn && question?.telegraph && !cardEvent && !stunStamp && !flowStamp ? (
           <TelegraphBanner moveName={question.telegraph.moveName} exam={question.telegraph.exam} paused={hidden} />
         ) : (
@@ -1922,7 +2205,30 @@ export default function BattleScreen({
             if (answer >= 0) playBattleSound('select');
             parryAnswerRef.current?.({ answer, elapsedMs });
           }}
-          onContinue={() => parryContinueRef.current?.()}
+          onContinue={() => {
+            readTimes.done();
+            parryContinueRef.current?.();
+          }}
+        />
+      )}
+
+      {(lastWord || lastWordResult) && (
+        <LastWordWindow
+          challenge={lastWord}
+          result={lastWordResult}
+          busy={lastWordBusy}
+          onAnswer={(answer, elapsedMs) => {
+            if (answer >= 0) playBattleSound('select');
+            lastWordAnswerRef.current?.({ answer, elapsedMs });
+          }}
+          danger={meter ? lastWordDanger({ ...meter, shielded: aegisActive }).line : undefined}
+          aftermath={lastWordAfter}
+          onContinue={() => {
+            // Next never waits for the attack's line to finish.
+            readTimes.done();
+            skipLine();
+            lastWordContinueRef.current?.();
+          }}
         />
       )}
 
@@ -1948,11 +2254,13 @@ export default function BattleScreen({
             {question.side === 'monster' && question.attacker && !isTelegraphTurn && (
               <span className={commandTagCls}>{TIER_TAGS[question.attacker.tier] || ''}</span>
             )}
-            {manualContinue ? (
+            {manualContinue || nextReady ? (
               <span className={reviewNoTimerPillCls} data-testid="battle-review-no-timer">
-                {manualContinue.reason === 'continue_error'
-                  ? 'NEXT TURN · NO TIMER'
-                  : 'REVIEW ANSWER · NO TIMER'}
+                {!manualContinue
+                  ? 'READ · NO TIMER'
+                  : manualContinue.reason === 'continue_error'
+                    ? 'NEXT TURN · NO TIMER'
+                    : 'REVIEW ANSWER · NO TIMER'}
               </span>
             ) : (
               <div className={timerCls} aria-hidden>
@@ -2034,6 +2342,23 @@ export default function BattleScreen({
                   {verdict.rationale}
                 </div>
               )}
+            </div>
+          )}
+          {answerReveal?.meaning && (
+            <MeaningPanel
+              meaning={answerReveal.meaning}
+              action={
+                nextReady && (
+                  <button type="button" className={nextBtnCls} data-testid="battle-next" onClick={pressNext}>
+                    Next →
+                  </button>
+                )
+              }
+            />
+          )}
+          {answerReveal?.meaningLater && (
+            <div className={hintCls} data-testid="battle-meaning-later">
+              Its meaning is coming up in a question. You’ll read it after that.
             </div>
           )}
           {revealed && question.choices && (
@@ -2275,6 +2600,12 @@ export default function BattleScreen({
         </div>
       )}
 
+      {finished?.status === 'won' && finished.battle?.lastWord === 'missed' && (phase === 'loot' || phase === 'done') && (
+        <div className={survivorCls} data-testid="battle-survivor">
+          <strong>{survivorLines(finished.battle).title}</strong>
+          You took its desperation attack and finished the fight.
+        </div>
+      )}
       {!practice &&
         finished &&
         ((finished.status === 'won' && (phase === 'loot' || phase === 'done')) ||
@@ -2312,6 +2643,16 @@ export default function BattleScreen({
             {practice || !hasMeaning ? 'Done ▶' : 'See what it means ▶'}
           </button>
         </div>
+      )}
+      {phase === 'done' && finished?.recap && (
+        <WordRecap
+          words={finished.recap}
+          onVisible={(visible) => {
+            // Never in view counts too, as 0.
+            readTimes.show('end');
+            if (!visible) readTimes.done();
+          }}
+        />
       )}
       {logOpen && logSource && (
         <BattleLogModal
@@ -2431,6 +2772,14 @@ const sceneCls = css`
   overflow: hidden;
   @media (max-width: 480px) {
     height: 300px;
+  }
+`;
+
+// Meanings to read and the last word's choices need the room.
+const sceneShortCls = css`
+  height: 240px;
+  @media (max-width: 480px) {
+    height: 150px;
   }
 `;
 
@@ -2893,6 +3242,11 @@ const claimReasonCls = css`
 `;
 
 const manualContinueFooterCls = css`
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  padding-bottom: 8px;
+  background: #0f0b1a;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -3404,6 +3758,76 @@ const burstBigCls = css`
   @media (max-width: 480px) {
     font-size: 20px;
   }
+`;
+
+const lastWordTagCls = css`
+  font-family: ${PIXEL_FONT};
+  font-size: 7px;
+  padding: 3px 5px;
+  color: #1c0b2e;
+  background: #c27bff;
+  white-space: nowrap;
+  text-align: center;
+  small {
+    display: block;
+    margin: 3px -5px -3px;
+    padding: 3px 4px;
+    font-family: Arial, sans-serif;
+    font-size: 10px;
+    font-weight: bold;
+    line-height: 1.1;
+    color: #ffffff;
+    background: #a3122f;
+  }
+`;
+
+// Charging its desperation attack (transform only: this runs for a while).
+const desperateCls = css`
+  animation: last-word-charge 0.5s steps(2) infinite;
+  @keyframes last-word-charge {
+    0%,
+    100% {
+      transform: translateX(-2px) scale(1);
+    }
+    50% {
+      transform: translateX(2px) scale(1.06);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+`;
+
+const survivorCls = css`
+  padding: 10px 12px;
+  text-align: center;
+  font-size: 14px;
+  line-height: 1.5;
+  color: #fff3c4;
+  background: #4a1626;
+  border: 3px solid #ffd34d;
+  strong {
+    display: block;
+    font-family: ${PIXEL_FONT};
+    font-size: 13px;
+    font-weight: normal;
+    color: #ffd34d;
+  }
+`;
+
+const nextBtnCls = css`
+  flex: none;
+  align-self: flex-start;
+  min-width: 84px;
+  min-height: 48px;
+  padding: 10px 12px;
+  font-family: ${PIXEL_FONT};
+  font-size: 11px;
+  color: #3b2200;
+  background: #ffd34d;
+  border: 2px solid #ffffff;
+  cursor: pointer;
+  touch-action: manipulation;
 `;
 
 const tipCls = css`

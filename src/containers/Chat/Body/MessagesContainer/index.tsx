@@ -55,6 +55,9 @@ import {
 import { User } from '~/types';
 import CallScreens from './CallScreens';
 import Content from './Content';
+import TeamPostingModal from '~/components/TeamPosting/TeamPostingModal';
+import useTeamPosting, { ALONE_NOTE } from '~/components/TeamPosting/useTeamPosting';
+import { isLumineTeamChat } from '../../LeftMenu/helpers/topicNavigation';
 import Modals from './Modals';
 import type {
   DeleteModalState,
@@ -593,6 +596,19 @@ export default function MessagesContainer({
     currentChannel.twoPeople,
     currentChannel.members
   ]);
+
+  // Who can post in this Team Chat, or in the branch room that is open.
+  const teamPosting = useTeamPosting({
+    channelId: isLumineTeamChat(currentChannel) ? selectedChannelId : 0,
+    subchannelId: Number(subchannelId || 0),
+    lastOwnPostAt: lastOwnMessageAt(subchannel || currentChannel, userId),
+    staleKey: currentChannel.teamPostingCheck
+  });
+  const [branchPostingModalShown, setBranchPostingModalShown] = useState(false);
+  const closedNotice = topicPostingNotice || teamPosting.notice;
+  // The old switch, where the server has no newer rule for this chat.
+  const isOwnerPostingOnly =
+    !teamPosting.posting && !!currentChannel.isOwnerPostingOnly;
 
   // The tab and topic shown above this chat, for Zero and Ciel; never the
   // messages themselves or a game board.
@@ -1864,6 +1880,11 @@ export default function MessagesContainer({
     },
     onSetBuyTopicModalShown: setBuyTopicModalShown,
     onSetSettingsModalShown: setSettingsModalShown,
+    // a branch's owner decides who can post in its room
+    onManageBranchPosting:
+      teamPosting.posting?.canManage && teamPosting.posting.subchannelId > 0
+        ? () => setBranchPostingModalShown(true)
+        : undefined,
     onSetTopicSelectorModalShown,
     onSearch: handleSearch,
     playerRegionOptions,
@@ -1895,7 +1916,8 @@ export default function MessagesContainer({
     isRestrictedChannel:
       !!isRestrictedChannel ||
       !!topicPostingNotice ||
-      (currentChannel.isOwnerPostingOnly &&
+      teamPosting.blocked ||
+      (isOwnerPostingOnly &&
         selectedTab !== 'topic' &&
         currentChannel.creatorId !== userId),
     isSearching: searching,
@@ -1941,10 +1963,18 @@ export default function MessagesContainer({
     isBanned:
       isZeroChannel || isCielChannel ? !!banned?.aiChat : !!banned?.chat,
     isOwner: Number(currentChannel.creatorId) === Number(userId),
-    topicPostingNotice,
-    topicPostingChecking,
+    topicPostingNotice: closedNotice,
+    topicPostingChecking: topicPostingChecking || teamPosting.waiting,
+    noticeOnMain: !!teamPosting.notice,
     topicPostingCheckFailed: postingCheckFailed,
-    isOwnerPostingOnly: currentChannel.isOwnerPostingOnly,
+    isOwnerPostingOnly,
+    teamChatNote:
+      teamPosting.posting &&
+      currentChannel.projectChannel?.channelKind === 'studio_private' &&
+      Number(currentChannel.creatorId) === Number(userId) &&
+      currentChannel.allMemberIds?.length === 1
+        ? ALONE_NOTE
+        : '',
     innerRef: ChatInputRef,
     currentlyStreamingAIMsgId: currentChannel.currentlyStreamingAIMsgId,
     loading: pageLoading || chatRecoveryBlocksInteraction,
@@ -2081,6 +2111,15 @@ export default function MessagesContainer({
         }
         onRetryCatchUp={() => handleRetryChatRecovery()}
       />
+      {branchPostingModalShown && teamPosting.posting?.canManage && (
+        <TeamPostingModal
+          key={`${selectedChannelId}:${teamPosting.posting.subchannelId}`}
+          posting={teamPosting.posting}
+          members={currentChannel.members || []}
+          onPosting={teamPosting.apply}
+          onHide={() => setBranchPostingModalShown(false)}
+        />
+      )}
       <Modals
         boardCountdownObj={boardCountdownObj}
         buyTopicModalShown={buyTopicModalShown}
@@ -2293,4 +2332,20 @@ export default function MessagesContainer({
     });
     onSetOmokModalShown(true);
   }
+}
+
+// When this person's newest message in the room was sent, for slow mode.
+function lastOwnMessageAt(room: any, userId: number) {
+  for (const id of room?.messageIds || []) {
+    const message = room.messagesObj?.[id];
+    if (
+      Number(message?.userId) === Number(userId) &&
+      !message.isNotification &&
+      !message.isLumineSender &&
+      !message.settings?.saveFailed
+    ) {
+      return Number(message.timeStamp || 0);
+    }
+  }
+  return 0;
 }

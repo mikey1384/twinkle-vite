@@ -1,5 +1,6 @@
 import { css, cx } from '@emotion/css';
 import React, { useEffect, useRef } from 'react';
+import { MeaningPanel, WordMeaningView } from './WordMeaning';
 
 export interface ParryChallenge {
   word: string;
@@ -16,6 +17,7 @@ export interface ParryResult {
   choices: string[];
   correctIndex: number;
   aegisShielded?: boolean;
+  meaning?: WordMeaningView;
 }
 
 const PIXEL_FONT = "'Press Start 2P', monospace";
@@ -23,7 +25,7 @@ const PIXEL_FONT = "'Press Start 2P', monospace";
 const ARM_MS = 200;
 
 // The surprise parry's own command window: one word, two meanings, a few
-// seconds. After a miss the right meaning stays until Continue.
+// seconds. Then the word's full meaning stays until Next.
 export default function ParryWindow({
   challenge,
   result,
@@ -89,9 +91,10 @@ export default function ParryWindow({
           {choice}
         </button>
       ))}
-      {result && !result.correct && (
+      {result?.meaning && <MeaningPanel meaning={result.meaning} />}
+      {result && (!result.correct || result.meaning) && (
         <button type="button" className={continueCls} onClick={onContinue} data-testid="battle-parry-continue">
-          Continue
+          Next →
         </button>
       )}
     </div>
@@ -160,6 +163,8 @@ const dimCls = css`
   color: #b9b3c9;
 `;
 const continueCls = css`
+  position: sticky;
+  bottom: 0;
   min-height: 4.4rem;
   padding: 1rem;
   font-family: ${PIXEL_FONT};

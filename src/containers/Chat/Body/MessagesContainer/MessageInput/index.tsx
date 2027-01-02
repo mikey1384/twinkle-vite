@@ -73,6 +73,7 @@ import {
   composerAskLumineBannerTextClass,
   composerAskLumineDismissBtnClass,
   composerRowClass,
+  teamChatNoteClass,
   composerRowContainerClass
 } from './composerStyles';
 import {
@@ -158,6 +159,8 @@ export default function MessageInput({
   isZeroChannel,
   topicPostingNotice,
   topicPostingChecking = false,
+  noticeOnMain = false,
+  teamChatNote = '',
   topicPostingCheckFailed = false,
   isOwnerPostingOnly,
   isOwner,
@@ -200,6 +203,9 @@ export default function MessageInput({
   topicPostingNotice: string;
   // the rule is still being read (typed text is kept)
   topicPostingChecking?: boolean;
+  noticeOnMain?: boolean;
+  // one line above the message box: what to know before writing here
+  teamChatNote?: string;
   // the rule couldn't be read; the member may type, the server decides
   topicPostingCheckFailed?: boolean;
   isOwnerPostingOnly: boolean;
@@ -1342,6 +1348,9 @@ export default function MessageInput({
           />
         </div>
       ) : null}
+      {teamChatNote && !topicPostingNotice ? (
+        <p className={teamChatNoteClass}>{teamChatNote}</p>
+      ) : null}
       <div className={composerRowContainerClass} data-welcome-tour="chat-input">
         <div
           className={composerRowClass}
@@ -1396,6 +1405,7 @@ export default function MessageInput({
           isRestrictedChannel={effectiveIsRestrictedChannel}
           topicPostingNotice={topicPostingNotice}
           topicPostingChecking={topicPostingChecking}
+          noticeOnMain={noticeOnMain}
           isOwnerPostingOnly={isOwnerPostingOnly}
           isOwner={isOwner}
           innerRef={innerRef}

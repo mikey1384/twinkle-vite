@@ -9,12 +9,16 @@ import { chatFormClass, chatFormModalClass } from '../chatFormStyles';
 
 // Picks who can post in a topic from this chat's own members: the loaded
 // members are listed with their faces, and typing 3+ letters searches the
-// whole group (the same member search as "Change channel owner").
+// whole group (the same member search as "Change channel owner"). A Team Chat
+// picks its posters here too, and with `single` the one person to mute.
 export default function TopicPostersModal({
   channelId,
   members,
   selected: initialSelected,
   alwaysAllowedIds,
+  title = 'Chosen members',
+  hint,
+  single = false,
   onDone,
   onHide
 }: {
@@ -22,6 +26,9 @@ export default function TopicPostersModal({
   members: TopicPoster[];
   selected: TopicPoster[];
   alwaysAllowedIds: number[];
+  title?: string;
+  hint?: string;
+  single?: boolean;
   onDone: (posters: TopicPoster[]) => void;
   onHide: () => void;
 }) {
@@ -95,8 +102,8 @@ export default function TopicPostersModal({
       modalLevel={3}
       priority
       size="md"
-      title="Chosen members"
-      aria-label="Choose who can post in this topic"
+      title={title}
+      aria-label={hint ? title : 'Choose who can post in this topic'}
       className={chatFormModalClass}
       style={{ width: 'min(520px, calc(100vw - 24px))', maxWidth: '100%' }}
       bodyPadding={0}
@@ -106,8 +113,12 @@ export default function TopicPostersModal({
           <Button variant="ghost" onClick={onHide}>
             Cancel
           </Button>
-          <Button color={doneColor} onClick={() => onDone(selected)}>
-            Done
+          <Button
+            color={doneColor}
+            disabled={single && !selected.length}
+            onClick={() => onDone(selected)}
+          >
+            {single ? 'Next' : 'Done'}
           </Button>
         </>
       }
@@ -143,7 +154,9 @@ export default function TopicPostersModal({
               }}
             />
             <p id={`${inputId}-hint`} className="field-hint">
-              {selected.length
+              {hint
+                ? hint
+                : selected.length
                 ? `${selected.length} chosen. The topic's owner and the chat owner can always post.`
                 : "Tick who can post. The topic's owner and the chat owner can always post."}
             </p>
@@ -182,8 +195,8 @@ export default function TopicPostersModal({
                     chat
                   />
                   <input
-                    type="checkbox"
-                    aria-label={`${person.username} can post`}
+                    type={single ? 'radio' : 'checkbox'}
+                    aria-label={single ? person.username : `${person.username} can post`}
                     checked={selectedIds.has(person.id)}
                     onChange={() => handleToggle(person)}
                   />
@@ -229,6 +242,7 @@ export default function TopicPostersModal({
   }
 
   function handleToggle(person: TopicPoster) {
+    if (single) return setSelected([person]);
     setSelected((prev) =>
       prev.some((item) => item.id === person.id)
         ? prev.filter((item) => item.id !== person.id)

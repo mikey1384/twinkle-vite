@@ -73,6 +73,20 @@ export interface BattleLogTurn {
   claimReviews?: Array<SavedWordBattleChallengeReview | null>;
 }
 
+// The monster's last word, if it came to that.
+export interface BattleLogLastWord {
+  questionIndex: number;
+  // 0 both right, 1 only the first, 2 only the second, 3 neither.
+  picked: number | null;
+  correctIndex: number;
+  correct: boolean;
+  timedOut: boolean;
+  words: Array<{ word: string; shown: string; right: boolean }>;
+  // Half-hearts a miss cost and left.
+  halfHearts?: number;
+  left?: number;
+}
+
 export interface BattleLogSession {
   mode: WordBattleLogMode;
   playId: number;
@@ -84,6 +98,7 @@ export interface BattleLogSession {
   hearts: number;
   updatedAt: number;
   turns: BattleLogTurn[];
+  lastWord?: BattleLogLastWord;
 }
 
 export interface BattleLogPayload {

@@ -1434,3 +1434,42 @@ export const chatMessageWrapperClass = css`
   padding: 0.7rem 1.6rem;
   width: 100%;
 `;
+
+// The Team Chat of a project nobody else has joined: no frame of its own.
+export const emptyTeamChatClass = css`
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  min-width: 0;
+  padding: 1.4rem;
+  font-size: 1.6rem;
+  line-height: 1.5;
+  h3 {
+    margin: 0;
+    font-size: 1.8rem;
+    font-weight: 700;
+  }
+  p {
+    margin: 0;
+    color: var(--chat-muted-text, #64748b);
+  }
+  summary {
+    padding: 12px 0;
+    color: #2563eb;
+    cursor: pointer;
+  }
+  ~ div input,
+  ~ div button[type='submit'] {
+    min-height: 44px;
+    font-size: 1.6rem;
+  }
+`;
+
+export const teamChatNoteClass = css`
+  flex-shrink: 0;
+  margin: 0;
+  padding: 1rem 1.4rem;
+  color: var(--chat-muted-text, #64748b);
+  font-size: 1.5rem;
+  line-height: 1.45;
+`;

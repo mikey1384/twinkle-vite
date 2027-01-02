@@ -57,8 +57,13 @@ import {
   lumineAvatarImgClass,
   projectChannelRootClass,
   sendBtnClass,
-  studioComposerOuterClass
+  studioComposerOuterClass,
+  emptyTeamChatClass,
+  teamChatNoteClass
 } from './styles';
+import useTeamPosting, {
+  ALONE_NOTE
+} from '~/components/TeamPosting/useTeamPosting';
 import {
   getTeamChatRequestErrorInfo,
   isAlreadyActiveTeamChatError,
@@ -593,11 +598,27 @@ export default function ProjectChannel({
   const askQueue = resolveAskQueue(allMessages, liveRunsByMessageId, state?.cliDuty);
   const hasActiveChannelRun = askQueue.count > 0;
 
+  // Someone working alone keeps Lumine's own chat in front. If a teammate joins
+  // while they work, it stays there until the project is opened again.
+  const startedAlone = useRef(0);
   useEffect(() => {
-    if (state) {
-      studioBridge?.onStateLoaded?.(state);
-    }
+    if (!state) return;
+    if (state.teamChatDefault) startedAlone.current = state.build.id;
+    studioBridge?.onStateLoaded?.(
+      startedAlone.current === state.build.id
+        ? { ...state, teamChatDefault: state.teamChatDefault || 'alone' }
+        : state
+    );
   }, [state, studioBridge]);
+
+  const [postingCheck, setPostingCheck] = useState(0);
+  const teamPosting = useTeamPosting({
+    channelId: state?.link?.channelId || 0,
+    lastOwnPostAt: [...(state?.messages || [])]
+      .reverse()
+      .find((row) => row.userId === myUserId && !row.meta)?.timeStamp,
+    staleKey: postingCheck
+  });
 
   async function handleActivateStudioChannel() {
     const targetBuildId = state?.build.id || buildId;
@@ -822,6 +843,8 @@ export default function ProjectChannel({
       });
       setComposerText('');
       setReplyTarget(null);
+      // The first message made the chat itself.
+      if (!state.link) return void (await refreshState(true));
       if (res?.message) {
         setState((prev) => {
           if (!prev) return prev;
@@ -841,6 +864,7 @@ export default function ProjectChannel({
         setError(String(res.lumineAutoPrompt.errorMessage));
       }
     } catch (err: any) {
+      if (err?.code === 'team_chat_posting_restricted') setPostingCheck(Date.now());
       setError(
         err?.response?.data?.error ||
           err?.message ||
@@ -1349,6 +1373,30 @@ export default function ProjectChannel({
     state.build.archivedForumThreadCount ??
     0;
 
+  if (!state.link && state.teamChatDefault) {
+    return (
+      <div
+        className={`${projectChannelRootClass}${className ? ` ${className}` : ''}`}
+        style={{ height: 'auto' }}
+        data-testid="empty-team-chat"
+      >
+        <div className={emptyTeamChatClass}>
+          <h3>Team Chat</h3>
+          <p>{ALONE_NOTE}</p>
+          <p>Lumine stays quiet here until you ask.</p>
+          {state.eligibleGroups.length > 0 ? (
+            <details>
+              <summary>Use a Twinkle Chat group instead</summary>
+              {renderGroupLink()}
+            </details>
+          ) : null}
+        </div>
+        {error ? <div className={errorBannerClass}>{error}</div> : null}
+        {renderComposer()}
+      </div>
+    );
+  }
+
   if (!state.link) {
     return (
       <div
@@ -1405,42 +1453,7 @@ export default function ProjectChannel({
                   ? 'Starting Team Channel...'
                   : 'Start Team Channel'}
               </button>
-              {state.eligibleGroups.length > 0 ? (
-                <div className={activationLinkSectionClass}>
-                  <label
-                    htmlFor={`pc-link-group-${state.build.id}`}
-                    className={activationLinkLabelClass}
-                  >
-                    Or link an existing Twinkle Chat group
-                  </label>
-                  <ChoiceMenu
-                    id={`pc-link-group-${state.build.id}`}
-                    label="Choose a Twinkle Chat group to link"
-                    placeholder="Choose a group"
-                    value={selectedGroupId}
-                    disabled={actionBusyId === 'link-group'}
-                    choices={state.eligibleGroups.map((g) => ({
-                      value: g.channelId,
-                      label: g.channelName,
-                      detail: `${g.memberCount} ${
-                        g.memberCount === 1 ? 'member' : 'members'
-                      }`
-                    }))}
-                    onChange={setSelectedGroupId}
-                  />
-                  <button
-                    type="button"
-                    className={activationSecondaryBtnClass}
-                    disabled={actionBusyId === 'link-group' || !selectedGroupId}
-                    onClick={handleLinkExistingGroup}
-                    data-testid="link-existing-group-btn"
-                  >
-                    {actionBusyId === 'link-group'
-                      ? 'Linking Group...'
-                      : 'Link Existing Group'}
-                  </button>
-                </div>
-              ) : null}
+              {state.eligibleGroups.length > 0 ? renderGroupLink() : null}
             </>
           ) : (
             (() => {
@@ -1673,7 +1686,7 @@ export default function ProjectChannel({
               onInspectDiff={handleInspectDiff}
               onToggleVote={handleToggleVote}
               onReply={
-                state.permissions.canWrite
+                state.permissions.canWrite && !teamPosting.blocked
                   ? (targetMsg) => {
                       setReplyTarget(targetMsg);
                       composerInputRef.current?.focus();
@@ -1685,19 +1698,86 @@ export default function ProjectChannel({
         )}
       </ProjectMessageList>
 
-      {state.permissions.canWrite ? (
-        <div className={studioComposerOuterClass}>
-          {replyTarget ? (
-            <StudioReplyBar
-              replyTarget={replyTarget}
-              isFounder={Boolean(
-                !isMovie &&
-                  (state.permissions.isFounder || state.permissions.isCeo)
-              )}
-              cliDuty={state.permissions.isFounder ? state.cliDuty : null}
-              onClear={() => setReplyTarget(null)}
-            />
-          ) : null}
+      {(state.teamChatDefault || teamPosting.posting) &&
+      state.permissions.isFounder &&
+      state.link.channelKind === 'studio_private' &&
+      state.channel?.memberCount === 1 ? (
+        <p className={teamChatNoteClass}>{ALONE_NOTE}</p>
+      ) : null}
+      {state.permissions.canWrite ? renderComposer() : null}
+
+      <CliGuideModal
+        isOpen={cliGuideState.open}
+        buildId={state.build.id}
+        projectTitle={state.build.title}
+        agentLabel={cliGuideState.agentLabel}
+        onClose={() => setCliGuideState({ open: false, agentLabel: null })}
+      />
+    </div>
+  );
+
+  function renderGroupLink() {
+    if (!state) return null;
+    return (
+      <div className={activationLinkSectionClass}>
+        <label
+          htmlFor={`pc-link-group-${state.build.id}`}
+          className={activationLinkLabelClass}
+        >
+          {state.teamChatDefault
+            ? 'Choose one of your groups'
+            : 'Or link an existing Twinkle Chat group'}
+        </label>
+        <ChoiceMenu
+          id={`pc-link-group-${state.build.id}`}
+          label="Choose a Twinkle Chat group to link"
+          placeholder="Choose a group"
+          value={selectedGroupId}
+          disabled={actionBusyId === 'link-group'}
+          choices={state.eligibleGroups.map((g) => ({
+            value: g.channelId,
+            label: g.channelName,
+            detail: `${g.memberCount} ${
+              g.memberCount === 1 ? 'member' : 'members'
+            }`
+          }))}
+          onChange={setSelectedGroupId}
+        />
+        <button
+          type="button"
+          className={activationSecondaryBtnClass}
+          disabled={actionBusyId === 'link-group' || !selectedGroupId}
+          onClick={handleLinkExistingGroup}
+          data-testid="link-existing-group-btn"
+        >
+          {actionBusyId === 'link-group'
+            ? 'Linking Group...'
+            : 'Link Existing Group'}
+        </button>
+      </div>
+    );
+  }
+
+  function renderComposer() {
+    if (!state) return null;
+    return (
+      <div className={studioComposerOuterClass}>
+        {replyTarget ? (
+          <StudioReplyBar
+            replyTarget={replyTarget}
+            isFounder={Boolean(
+              !isMovie &&
+                (state.permissions.isFounder || state.permissions.isCeo)
+            )}
+            cliDuty={state.permissions.isFounder ? state.cliDuty : null}
+            onClear={() => setReplyTarget(null)}
+          />
+        ) : null}
+        {teamPosting.notice ? (
+          <p role="status" className={teamChatNoteClass}>
+            {teamPosting.notice}
+          </p>
+        ) : (
           <form className={composerWrapClass} onSubmit={handleSendMessage}>
             <input
               ref={composerInputRef}
@@ -1706,7 +1786,11 @@ export default function ProjectChannel({
               value={composerText}
               onChange={(e) => setComposerText(e.target.value)}
               placeholder={
-                replyTarget ? 'Write a reply...' : 'Message your team...'
+                replyTarget
+                  ? 'Write a reply...'
+                  : state.teamChatDefault
+                    ? 'Write in Team Chat...'
+                    : 'Message your team...'
               }
               disabled={sending}
             />
@@ -1719,18 +1803,10 @@ export default function ProjectChannel({
               Send
             </button>
           </form>
-        </div>
-      ) : null}
-
-      <CliGuideModal
-        isOpen={cliGuideState.open}
-        buildId={state.build.id}
-        projectTitle={state.build.title}
-        agentLabel={cliGuideState.agentLabel}
-        onClose={() => setCliGuideState({ open: false, agentLabel: null })}
-      />
-    </div>
-  );
+        )}
+      </div>
+    );
+  }
 }
 
 // A refresh in the background leaves the group somebody picked alone.

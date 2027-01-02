@@ -11,6 +11,7 @@ import {
   buildWordBattleChallengeKey,
   isWordBattleChallengeSettled,
   wordBattleChallengeButtonLabel,
+  type BattleLogLastWord,
   type BattleLogPayload,
   type BattleLogSession,
   type BattleLogTurn,
@@ -18,6 +19,7 @@ import {
   type WordBattleChallengeResult,
   type WordBattleLogMode
 } from './wordBattleChallengeStore';
+import { heartsText } from './turns';
 
 const PIXEL_FONT = "'Press Start 2P', monospace";
 
@@ -259,14 +261,18 @@ export default function BattleLogModal({
             ) : activeSession ? (
               <div className={turnListCls}>
                 {activeSession.turns.map((turn, displayIdx) => (
-                  <TurnCard
-                    key={`${activeSession.playId}-${turn.questionIndex}`}
-                    session={activeSession}
-                    turn={turn}
-                    displayNumber={displayIdx + 1}
-                    reviews={reviews}
-                    onChallenge={(nextTarget) => setChallengeTarget(nextTarget)}
-                  />
+                  <React.Fragment key={`${activeSession.playId}-${turn.questionIndex}`}>
+                    <TurnCard
+                      session={activeSession}
+                      turn={turn}
+                      displayNumber={displayIdx + 1}
+                      reviews={reviews}
+                      onChallenge={(nextTarget) => setChallengeTarget(nextTarget)}
+                    />
+                    {activeSession.lastWord?.questionIndex === turn.questionIndex && (
+                      <LastWordCard said={activeSession.lastWord} />
+                    )}
+                  </React.Fragment>
                 ))}
               </div>
             ) : (
@@ -287,6 +293,52 @@ export default function BattleLogModal({
         />
       )}
     </>
+  );
+}
+
+function LastWordCard({ said }: { said: BattleLogLastWord }) {
+  const [first, second] = said.words;
+  const choices = ['Both are right', `Only ${first?.word} is right`, `Only ${second?.word} is right`, 'Both are wrong'];
+  return (
+    <article className={cx(turnCardCls, said.correct ? turnRightCls : turnWrongCls)} data-testid="wb-log-last-word">
+      <div className={turnHeadCls}>
+        <div className={turnHeadLeftCls}>
+          <span className={turnNumCls}>LAST WORD</span>
+        </div>
+        <span className={cx(resultChipCls, said.correct ? resultPassCls : resultMissCls)}>
+          {said.correct ? '✓ PASS' : said.timedOut ? '⏱ TIMED OUT' : '✗ MISS'}
+        </span>
+      </div>
+      {!said.correct && (
+        <div className={promptCls}>
+          Desperation attack!{' '}
+          {said.left ? `It left you on ${heartsText(said.left)}.` : 'It knocked you out.'}
+        </div>
+      )}
+      <div className={choicesListCls}>
+        {said.words.map(({ word, shown, right }) => (
+          <div key={word} className={choiceRowCls}>
+            <span className={choiceTextCls}>
+              <b>{word}</b>: {shown}
+            </span>
+            <span className={cx(miniTagCls, right ? miniTagGoodCls : miniTagBadCls)}>{right ? 'Right' : 'Wrong'}</span>
+          </div>
+        ))}
+        {[...new Set([said.correctIndex, said.picked])].map((i) =>
+          i === null ? null : (
+            <div key={i} className={cx(choiceRowCls, i === said.correctIndex ? choiceKeyCls : choiceWrongPickCls)}>
+              <span className={choiceTextCls}>{choices[i]}</span>
+              <span className={choiceTagsCls}>
+                {i === said.picked && (
+                  <span className={cx(miniTagCls, said.correct ? miniTagGoodCls : miniTagBadCls)}>Your pick</span>
+                )}
+                {i === said.correctIndex && <span className={cx(miniTagCls, miniTagKeyCls)}>Correct</span>}
+              </span>
+            </div>
+          )
+        )}
+      </div>
+    </article>
   );
 }
 

@@ -16,7 +16,12 @@ import {
   pickMissedClaimReasons,
   revealHoldDurationMs,
   turnFlagText,
-  huntTip
+  huntTip,
+  openingTip,
+  heartsText,
+  lastWordAftermath,
+  lastWordDanger,
+  survivorLines
 } from '../src/containers/Chat/Body/Collect/Vocabulary/WordBattle/turns';
 
 const meter: BattleMeter = {
@@ -375,4 +380,28 @@ test('a parry moves both meters and says what happened', () => {
   assert.deepEqual([applyEvent(meter, miss).mhp, applyEvent(meter, miss).php], [6, 4]);
   assert.match(eventLine(hit, { word: 'wave', focus: 0 })!, /WAVE back for 2/);
   assert.match(eventLine(miss, { word: 'wave', focus: 0 })!, /Too slow!.*recovers 1 HP/);
+});
+
+test('a last word: right ends it, a miss is its desperation attack, and the danger is said first', () => {
+  const meter = { mhp: 0, mmax: 8, php: 6, pmax: 6, focus: 0, lastWord: 'waiting' } as any;
+  const right = { kind: 'last_word', correct: true } as const;
+  const miss = { kind: 'last_word', correct: false, halfHearts: 5, healed: 2 } as const;
+  assert.deepEqual([applyEvent(meter, right).mhp, applyEvent(meter, right).php], [0, 6]);
+  assert.deepEqual([applyEvent(meter, miss).mhp, applyEvent(meter, miss).php, applyEvent(meter, miss).lastWord], [2, 1, 'missed']);
+  assert.match(eventLine(miss, { word: 'wave', focus: 0, php: 1 })!, /DESPERATION ATTACK! WAVE leaves you on half a heart/);
+  assert.match(eventLine(miss, { word: 'wave', focus: 0, php: 0 })!, /knocks you out/);
+  assert.match(eventLine({ ...miss, shielded: true }, { word: 'wave', focus: 0, php: 4 })!, /Feather holds. You have 2 hearts left/);
+  assert.match(lastWordDanger({ php: 6, questionsLeft: 1 }).line, /^Miss it and you drop to half a heart!$/);
+  assert.match(lastWordDanger({ php: 6, questionsLeft: 0 }).line, /No questions are left, so it would get away/);
+  assert.match(lastWordDanger({ php: 1, questionsLeft: 0 }).line, /knocked out/);
+  assert.match(lastWordDanger({ php: 6, shielded: true }).line, /lose 1 heart/);
+  assert.match(lastWordDanger({ php: 1, shielded: true }).line, /leaves you half a heart/);
+  assert.match(lastWordAftermath({ php: 1, mhp: 2, questionsLeft: 1 }, 'wave'), /half a heart. WAVE has 2 HP. Finish it!/);
+  assert.match(lastWordAftermath({ php: 1, mhp: 2, questionsLeft: 0 }, 'wave'), /no questions left. WAVE gets away/);
+  // The server says it is over, whatever the count of questions says.
+  assert.match(lastWordAftermath({ php: 1, mhp: 2, questionsLeft: 1, status: 'lost' }, 'wave'), /WAVE gets away/);
+  assert.match(survivorLines({ php: 1 }).line, /won on half a heart/);
+  assert.deepEqual([1, 2, 3, 4, 5].map(heartsText), ['half a heart', '1 heart', '1½ hearts', '2 hearts', '2½ hearts']);
+  assert.match(openingTip(meter), /last word/);
+  assert.equal(openingTip({ ...meter, lastWord: undefined }), '');
 });

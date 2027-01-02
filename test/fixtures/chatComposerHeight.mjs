@@ -29,9 +29,12 @@ function mainScroll() {
     export default function (MessagesRef) { ${body} return handleScrollToBottom; }`;
 }
 
-export async function compileChat() {
+export async function compileChat({
+  entry = 'chatComposerHeight.tsx',
+  socket = stubs.socket
+} = {}) {
   const { outputFiles } = await build({
-    entryPoints: [path.join(repo, 'test/fixtures/chatComposerHeight.tsx')],
+    entryPoints: [path.join(repo, 'test/fixtures', entry)],
     bundle: true,
     write: false,
     outdir: path.join(repo, 'out'),
@@ -59,7 +62,12 @@ export async function compileChat() {
           stub(/\?url$/, 'url');
           stub(/^main-scroll$/, 'main-scroll');
           b.onLoad({ filter: /.*/, namespace: 'stub' }, ({ path: name }) => ({
-            contents: name === 'main-scroll' ? mainScroll() : stubs[name],
+            contents:
+              name === 'main-scroll'
+                ? mainScroll()
+                : name === 'socket'
+                  ? socket
+                  : stubs[name],
             loader: name === 'main-scroll' ? 'ts' : 'js',
             resolveDir: repo
           }));

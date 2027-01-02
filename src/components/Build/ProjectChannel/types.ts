@@ -544,6 +544,9 @@ export interface ProjectChannelState {
     memberCount: number;
     isPrivateGroup: boolean;
   }>;
+  // The owner's, for a project with a Team Chat from the start: 'empty' until
+  // it is made, 'alone' while nobody else has joined. Older servers send nothing.
+  teamChatDefault?: 'empty' | 'alone';
   canRequestTeamChat?: boolean;
   pendingTeamChatRequest?: {
     messageId: number;

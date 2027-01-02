@@ -16,7 +16,8 @@ export type FlowStamp =
   | { kind: 'guard_break'; title: string; sub: string }
   | { kind: 'counter_break'; title: string; sub: string }
   | { kind: 'overdrive'; title: string; sub: string }
-  | { kind: 'parry'; title: string; sub: string };
+  | { kind: 'parry'; title: string; sub: string }
+  | { kind: 'desperation'; title: string; sub: string };
 
 // Compact 3-pip Momentum flame row inside the existing YOU panel (0 extra
 // height outside the battle scene).
@@ -128,6 +129,16 @@ export function TelegraphBanner({
   );
 }
 
+// The same warning while a last word is on screen: what a miss will do.
+export function DesperationBanner({ paused = false }: { paused?: boolean }) {
+  return (
+    <div className={cx(telegraphBannerCls, desperationBannerCls, paused && pausedAnimCls)} data-testid="battle-desperation-charge">
+      <span className={telegraphHeadCls}>⚠ DESPERATION ATTACK CHARGING!</span>
+      <span className={telegraphSubCls}>RIGHT ANSWER STOPS IT</span>
+    </div>
+  );
+}
+
 // Compact Hunt Streak aura badge tucked cleanly at bottom-left of the scene.
 export function HuntStreakBadge({
   streak,
@@ -169,7 +180,8 @@ export function FlowImpactStamp({ stamp }: { stamp: FlowStamp }) {
         impactStampCls,
         stamp.kind === 'guard_break' && impactBreakCls,
         (stamp.kind === 'counter_break' || stamp.kind === 'parry') && impactCounterCls,
-        stamp.kind === 'overdrive' && impactOverdriveCls
+        stamp.kind === 'overdrive' && impactOverdriveCls,
+        stamp.kind === 'desperation' && impactDesperationCls
       )}
       data-testid={`battle-stamp-${stamp.kind}`}
     >
@@ -437,6 +449,17 @@ const telegraphBannerCls = css`
   }
 `;
 
+// Low in the scene, clear of the hearts and HP bar above it.
+const desperationBannerCls = css`
+  top: auto;
+  bottom: 8px;
+  width: max-content;
+  @media (max-width: 480px) {
+    top: auto;
+    bottom: 5px;
+  }
+`;
+
 const telegraphHeadCls = css`
   font-family: ${PIXEL_FONT};
   font-size: 8.5px;
@@ -599,6 +622,12 @@ const impactStampCls = css`
     animation: none;
     transform: translateX(-50%) rotate(-3deg);
   }
+`;
+
+const impactDesperationCls = css`
+  color: #ffffff;
+  background: #a3122f;
+  border-color: #ffd34d;
 `;
 
 const impactBreakCls = css`

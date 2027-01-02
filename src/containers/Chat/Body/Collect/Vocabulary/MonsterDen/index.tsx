@@ -61,6 +61,7 @@ export default function MonsterDen({
   const answerWordBattle = useAppContext((v) => v.requestHelpers.answerWordBattle);
   const continueWordBattle = useAppContext((v) => v.requestHelpers.continueWordBattle);
   const parryWordBattle = useAppContext((v) => v.requestHelpers.parryWordBattle);
+  const lastWordBattle = useAppContext((v) => v.requestHelpers.lastWordBattle);
   const loadWordBattleAudio = useAppContext((v) => v.requestHelpers.loadWordBattleAudio);
   const onUnlockWordDefinitions = useChatContext((v) => v.actions.onUnlockWordDefinitions);
   const [header, setHeader] = useState<{
@@ -180,9 +181,10 @@ export default function MonsterDen({
       answer: (args) => answerWordBattle(args),
       continueBattle: (args) => continueWordBattle(args),
       parry: (args) => parryWordBattle(args),
+      lastWord: (args) => lastWordBattle(args),
       loadAudio: (args) => loadWordBattleAudio(args)
     }),
-    [answerWordBattle, continueWordBattle, loadWordBattleAudio, parryWordBattle, startWordBattle]
+    [answerWordBattle, continueWordBattle, lastWordBattle, loadWordBattleAudio, parryWordBattle, startWordBattle]
   );
   const rehuntApi: BattleApi = useMemo(
     () => ({

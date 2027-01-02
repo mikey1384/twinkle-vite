@@ -1146,7 +1146,7 @@ export default function CollaborationPanel({
             activeRunState: lumineRunActive ? 'running' : 'idle',
             archivedForumThreadCount,
             onStateLoaded: (loadedState) => {
-              if (loadedState?.link?.channelId) {
+              if (loadedState?.link?.channelId && !loadedState.teamChatDefault) {
                 onProjectChannelLinked?.();
               }
             },

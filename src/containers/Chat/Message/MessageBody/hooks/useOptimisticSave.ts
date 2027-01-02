@@ -69,6 +69,7 @@ export default function useOptimisticSave({
   const onChangeTopicSettings = useChatContext(
     (v) => v.actions.onChangeTopicSettings
   );
+  const onSetChannelState = useChatContext((v) => v.actions.onSetChannelState);
   const projectChannelChat = useProjectChannelChat();
   useEffect(() => {
     if (!message.id && hasChessBoardState) {
@@ -208,6 +209,25 @@ export default function useOptimisticSave({
                 ...(message.settings || {}),
                 saveFailed: true,
                 saveFailedReason: 'topic_posting_restricted'
+              }
+            }
+          });
+          return;
+        }
+        // The same for a Team Chat's rules: read them again and keep the text.
+        if (error?.code === 'team_chat_posting_restricted') {
+          onSetChannelState({
+            channelId,
+            newState: { teamPostingCheck: Date.now() }
+          });
+          onSetMessageState({
+            channelId,
+            messageId: tempMessageId,
+            newState: {
+              settings: {
+                ...(message.settings || {}),
+                saveFailed: true,
+                saveFailedReason: `team_posting_${error.teamPosting?.reason || 'closed'}`
               }
             }
           });

@@ -149,7 +149,9 @@ export default function chatRequestHelpers({
         (data.card && typeof data.card === 'object') ||
         errorCode.startsWith('zero_ciel_ai_') ||
         // who can post in this topic: the reply carries the topic's rule
-        errorCode === 'topic_posting_restricted')
+        errorCode === 'topic_posting_restricted' ||
+        // the same for a Team Chat
+        errorCode === 'team_chat_posting_restricted')
     ) {
       return Promise.reject({
         status,
@@ -1298,6 +1300,54 @@ export default function chatRequestHelpers({
           `${URL}/chat/topic/posting?channelId=${channelId}&topicId=${topicId}`,
           auth()
         );
+        return data;
+      } catch (error) {
+        return handleError(error);
+      }
+    },
+    // Who can post in a project's Team Chat. An older server has no such
+    // address, which reads the same as the controls being off.
+    async loadTeamPosting({
+      channelId,
+      subchannelId
+    }: {
+      channelId: number;
+      subchannelId: number;
+    }) {
+      try {
+        const { data } = await request.get(
+          `${URL}/chat/team-posting?channelId=${channelId}&subchannelId=${subchannelId}`,
+          auth()
+        );
+        return data;
+      } catch (error: any) {
+        if (error?.response?.status === 404) return { enabled: false };
+        return handleError(error);
+      }
+    },
+    async saveTeamPosting(params: {
+      channelId: number;
+      subchannelId: number;
+      mode: 'everyone' | 'chosen' | 'owner';
+      posterIds: number[];
+      slowMode: boolean;
+    }) {
+      try {
+        const { data } = await request.put(`${URL}/chat/team-posting`, params, auth());
+        return data;
+      } catch (error) {
+        return handleError(error);
+      }
+    },
+    // length null unmutes
+    async muteTeamChatMember(params: {
+      channelId: number;
+      subchannelId: number;
+      mutedUserId: number;
+      length: 'hour' | 'day' | 'undone' | null;
+    }) {
+      try {
+        const { data } = await request.put(`${URL}/chat/team-posting/mute`, params, auth());
         return data;
       } catch (error) {
         return handleError(error);
@@ -3733,6 +3783,8 @@ export default function chatRequestHelpers({
           {
             wordId,
             engine: 2,
+            // this website can play a last word
+            lastWordReady: true,
             ...(seenForm ? { seenForm } : {}),
             ...(practice ? { practice: true } : {}),
             // the member saw that today's full-pay battles are used up
@@ -3783,7 +3835,7 @@ export default function chatRequestHelpers({
             ...(rehunt ? { rehunt: true } : {}),
             ...(manualWrongContinue ? { manualWrongContinue: true } : {}),
             ...(deferNextQuestion ? { deferNextQuestion: true } : {}),
-            ...(parryReady ? { parryReady: true } : {})
+            ...(parryReady ? { parryReady: true, lastWordReady: true } : {})
           },
           auth()
         );
@@ -3805,6 +3857,48 @@ export default function chatRequestHelpers({
       try {
         const { data } = await request.post(
           `${URL}/chat/vocabulary/battle/parry`,
+          { playId, lastWordReady: true, ...(typeof answer === 'number' ? { answer, elapsedMs } : {}) },
+          auth()
+        );
+        return data;
+      } catch (error) {
+        return handleError(error);
+      }
+    },
+    // How long a battle's word meanings were read: times only, once per
+    // battle. keepalive lets it finish after the page is gone. Never fails
+    // the page.
+    async recordWordBattleReads({ playId, reads }: { playId: number; reads: Record<string, number> }) {
+      try {
+        if (typeof fetch === 'function') {
+          const { headers } = auth() as { headers?: Record<string, any> };
+          await fetch(`${URL}/chat/vocabulary/battle/reads`, {
+            method: 'POST',
+            keepalive: true,
+            headers: { ...(headers || {}), 'Content-Type': 'application/json' },
+            body: JSON.stringify({ playId, reads })
+          });
+          return;
+        }
+        await request.post(`${URL}/chat/vocabulary/battle/reads`, { playId, reads }, auth());
+      } catch {
+        // telemetry
+      }
+    },
+    // A regular's last word: no answer opens it, an answer (0-3, or -1: out of
+    // time) ends it.
+    async lastWordBattle({
+      playId,
+      answer,
+      elapsedMs
+    }: {
+      playId: number;
+      answer?: number;
+      elapsedMs?: number;
+    }) {
+      try {
+        const { data } = await request.post(
+          `${URL}/chat/vocabulary/battle/last-word`,
           { playId, ...(typeof answer === 'number' ? { answer, elapsedMs } : {}) },
           auth()
         );
@@ -3829,6 +3923,7 @@ export default function chatRequestHelpers({
           `${URL}/chat/vocabulary/battle/continue`,
           {
             playId,
+            lastWordReady: true,
             ...(typeof questionIndex === 'number' ? { questionIndex } : {}),
             ...(practice ? { practice: true } : {}),
             ...(rehunt ? { rehunt: true } : {})
