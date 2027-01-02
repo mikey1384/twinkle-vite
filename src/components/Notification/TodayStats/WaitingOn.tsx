@@ -43,6 +43,7 @@ function ago(seconds?: number | null) {
 
 export function trackerTitle(tracker: Tracker) {
   if (tracker.kind === 'approval') return APPROVAL_TITLES[tracker.title] || 'Request';
+  if (tracker.kind === 'memberShowing') return 'Show your work';
   return tracker.title;
 }
 

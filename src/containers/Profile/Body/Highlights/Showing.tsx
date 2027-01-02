@@ -1,13 +1,20 @@
 import React, { useState } from 'react';
+import { uiLang } from '~/ko';
 import { mobileNavClearanceClass } from '../mobileNavClearance';
 import type { HighlightsApi, Showings } from './model';
 
-const WAITING = {
-  needs_parent:
-    'If you’re under 14, a connected parent has to say yes first. Open Connect a parent in your menu. If you’re 14 or older, get your birthdate approved instead.',
-  parent_asked: 'Waiting for your parent to say yes on their parent page.',
-  parent_no: 'Your parent said no for now, so it isn’t shown.'
-};
+function waitingFor(state: Showings['items'][number]['state']) {
+  switch (state) {
+    case 'needs_parent':
+      return 'If you’re under 14, a connected parent has to say yes first. Open Connect a parent in your menu. If you’re 14 or older, get your birthdate approved instead.';
+    case 'parent_asked':
+      return 'Waiting for your parent to say yes on their parent page.';
+    case 'parent_no':
+      return 'Your parent said no for now, so it isn’t shown.';
+    default:
+      return '';
+  }
+}
 
 // Their own work that was picked for other people to see, and their say in it:
 // with their name, or not at all (Mikey, 2027-01-02).
@@ -41,7 +48,7 @@ export default function Showing({
         {items.map((item) => (
           <div className="showing-item" key={item.id}>
             <div>
-              <h3>{item.subject.en}</h3>
+              <h3>{item.subject[uiLang]}</h3>
               <fieldset className="showing-choices" disabled={busy}>
                 <label>
                   <input
@@ -62,10 +69,8 @@ export default function Showing({
                   Don’t show it
                 </label>
               </fieldset>
-              {item.state in WAITING ? (
-                <p className="showing-wait">
-                  {WAITING[item.state as keyof typeof WAITING]}
-                </p>
+              {waitingFor(item.state) ? (
+                <p className="showing-wait">{waitingFor(item.state)}</p>
               ) : null}
               {item.state === 'on' || item.week ? (
                 <dl className="showing-nums">
@@ -98,17 +103,17 @@ export default function Showing({
                     ) : null}
                     <span>
                       <b>{item.member.username}</b>
-                      {item.member.since.en}
+                      {item.member.since[uiLang]}
                     </span>
                   </div>
-                  <em>{item.subject.en}</em>
-                  <strong>{item.title.en}</strong>
+                  <em>{item.subject[uiLang]}</em>
+                  <strong>{item.title[uiLang]}</strong>
                 </div>
               )}
               {item.state === 'on' ? (
                 <a
                   className="showing-link"
-                  href={item.url}
+                  href={uiLang === 'ko' ? item.url.replace('/en/', '/') : item.url}
                   target="_blank"
                   rel="noreferrer"
                 >
