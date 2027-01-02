@@ -23,6 +23,24 @@ interface List {
   branch: { branchKey: string; name: string };
   students: Student[];
 }
+// /hagwon-check#sample (and /hagwon-ask#sample): made-up names and buttons that
+// reach nobody, so Mikey can see what staff and parents see (2027-01-02).
+export const isSample = () => window.location.hash === '#sample';
+const SAMPLE: List = {
+  branch: { branchKey: 'sample', name: 'Sample' },
+  students: [
+    { userId: 1, username: 'sunny_reader', name: '김하늘', birthYear: 2016, freeUntil: Math.floor(Date.now() / 1000) + 5 * 86_400, parentAsked: true },
+    { userId: 2, username: 'robot_maker', name: '이도윤', birthYear: 2015, freeUntil: Math.floor(Date.now() / 1000) + 8 * 86_400 },
+    { userId: 3, username: 'bluewhale7', name: null, birthYear: null, freeUntil: null }
+  ]
+};
+export function SampleNote({ lang }: { lang: 'ko' | 'en' }) {
+  return (
+    <p role="note" style={{ maxWidth: 540, margin: '0 auto 12px', fontSize: 14 }}>
+      {lang === 'ko' ? '예시 화면입니다. 이름은 지어낸 것이고, 버튼을 눌러도 아무에게도 전달되지 않습니다.' : 'This is a sample. The names are made up, and the buttons reach no one.'}
+    </p>
+  );
+}
 const FULL_PAGE = '/management/hagwon-students';
 const SEEN_AFTER = 3000;
 
@@ -30,6 +48,7 @@ export default function HagwonCheck() {
   const loadHagwonCheck = useAppContext((v) => v.requestHelpers.loadHagwonCheck);
   const answerHagwonCheck = useAppContext((v) => v.requestHelpers.answerHagwonCheck);
   const keepHagwonCheckStep = useAppContext((v) => v.requestHelpers.keepHagwonCheckStep);
+  const [sample] = useState(isSample);
   const [token] = useState(() => new URLSearchParams(window.location.hash.slice(1)).get('token') || '');
   const [visit] = useState(makeVisit);
   const [lang, setLang] = useState(detectSavedParentLang);
@@ -47,7 +66,7 @@ export default function HagwonCheck() {
 
   useEffect(() => {
     let active = true;
-    loadHagwonCheck(token)
+    (sample ? Promise.resolve(SAMPLE) : loadHagwonCheck(token))
       .then((data: List) => {
         if (!active) return;
         setList(data);
@@ -112,6 +131,7 @@ export default function HagwonCheck() {
             ))}
           </div>
         </header>
+        {sample ? <SampleNote lang={lang} /> : null}
         <section>{renderContent()}</section>
       </main>
     </ErrorBoundary>
@@ -246,7 +266,7 @@ export default function HagwonCheck() {
   }
 
   function keep(step: string) {
-    if (kept.current.has(step)) return;
+    if (sample || kept.current.has(step)) return;
     kept.current.add(step);
     // never in the way of their answer
     keepHagwonCheckStep({ token, step, visit, phone: window.matchMedia('(pointer: coarse)').matches }).catch(() => {});
@@ -256,7 +276,9 @@ export default function HagwonCheck() {
     setBusy(true);
     setNotice('');
     try {
-      const result = await answerHagwonCheck({ token, userIds: ids, yes });
+      const result = sample
+        ? { branch: SAMPLE.branch, students: students.filter((s) => !ids.includes(s.userId)), answered: ids, changed: [], failed: [], branchOnly: [] }
+        : await answerHagwonCheck({ token, userIds: ids, yes });
       setList({ branch: result.branch, students: result.students });
       setAnswered(answered + result.answered.length);
       const missed = result.changed.length + result.failed.length + result.branchOnly.length;

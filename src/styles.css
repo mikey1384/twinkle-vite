@@ -425,3 +425,9 @@ ul {
     display: none !important;
   }
 }
+
+/* Korean breaks between words, not inside one */
+html[lang='ko'] body {
+  word-break: keep-all;
+  overflow-wrap: break-word;
+}

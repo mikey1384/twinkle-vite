@@ -62,6 +62,7 @@ const sectionTitles = new Map([
   ['settings', 'Settings'],
   ['mcp', 'Lumine Connections'], ['auth', 'Sign In'], ['lumine-app', 'Lumine Sign In'],
   ['showcase', 'Showcase'], ['domain', 'Domain'], ['domains', 'Domains'],
+  ['guide', '트윈클 사용 설명서'],
   ['parents', 'Parents'], ['parent', 'Parents'], ['billing', 'Billing'],
   ['lumine-pass', 'Twinkle Family Membership'], ['pass', 'Twinkle Family Membership'],
   ['made', 'Made with Lumine'],

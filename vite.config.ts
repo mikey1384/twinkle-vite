@@ -1,5 +1,6 @@
 import { emotionAlias, hoverStyles } from './scripts/hoverStyles';
 import { injectAnalyticsRoutes } from './scripts/analyticsBootstrap.mjs';
+import koPlugin from './scripts/ko/plugin.mjs';
 import react from '@vitejs/plugin-react-swc';
 import { defineConfig, loadEnv, type Plugin } from 'vite';
 import { resolve } from 'path';
@@ -117,6 +118,7 @@ export default defineConfig(({ command, mode }) => {
         }
       : undefined,
     plugins: [
+      koPlugin(),
       react({ jsxImportSource: '~/jsx' }), // Draws Twinkle's emoji in any text.
       { name: 'inline-analytics-routes', transformIndexHtml: { order: 'pre', handler: injectAnalyticsRoutes } },
       hostPages(),

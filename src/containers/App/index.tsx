@@ -160,6 +160,7 @@ import useAccountAssistantSync from './hooks/useAccountAssistantSync';
 import usePhoneLandscape from '~/helpers/hooks/usePhoneLandscape';
 import { useOwnerTraceRoute } from '~/helpers/hooks/useOwnerTrace';
 import { usePublicDocument } from '~/helpers/hooks/usePublicDocument';
+import { useUiLang } from '~/ko/useUiLang';
 import { noteOwnerWakeWork } from '~/helpers/ownerTrace';
 import { NavigationRouteReadyObserver } from './navigationFeedback';
 import {
@@ -298,6 +299,7 @@ const LinkPage = lazyWithRetry(loadLinkPage);
 const PlaylistPage = lazyWithRetry(() => import('~/containers/PlaylistPage'));
 const Privacy = lazyWithRetry(() => import('~/containers/Privacy'));
 const Magazine = lazyWithRetry(() => import('~/containers/Magazine'));
+const Guide = lazyWithRetry(() => import('~/containers/Guide'));
 const MagazineArticle = lazyWithRetry(
   () => import('~/containers/Magazine/ArticleRedirect')
 );
@@ -555,6 +557,7 @@ export default function App() {
   usePublicDocument(location.pathname, location.search, Number(userId || 0));
   useOwnerTraceRoute(Number(userId || 0));
   useAccountAssistantSync();
+  useUiLang(Number(userId || 0), userType, limitedAccountKind);
   const [sessionCredentialUnavailable, setSessionCredentialUnavailable] =
     useState(() => Boolean(userId && !readAuthToken().token));
   const awaitingCanonicalSession = Boolean(
@@ -2153,6 +2156,7 @@ export default function App() {
                   }
                 />
                 <Route path="/management/*" element={<Management />} />
+                <Route path="/guide" element={<Guide />} />
                 <Route path="/magazine/:issue?" element={<Magazine />} />
                 <Route
                   path="/magazine/:issue/:story"

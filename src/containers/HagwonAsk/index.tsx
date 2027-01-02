@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import Button from '~/components/Button';
 import ErrorBoundary from '~/components/ErrorBoundary';
 import { useAppContext } from '~/contexts';
-import { pageClass } from '~/containers/HagwonCheck';
+import { isSample, pageClass, SampleNote } from '~/containers/HagwonCheck';
 import AskBranch, { type Ask } from '~/containers/ParentDashboard/AskBranch';
 import { detectSavedParentLang, saveParentLang } from '~/containers/ParentDashboard/parentLang';
 
@@ -10,7 +10,13 @@ import { detectSavedParentLang, saveParentLang } from '~/containers/ParentDashbo
 // branch hasn't confirmed them. No sign-in, and opening it sends nothing: only
 // the button does (mail scanners open links).
 
+const sampleAsk = (askedAt: number | null) => ({
+  child: 'sunny_reader',
+  ask: { branch: 'Sample', freeUntil: Math.floor(Date.now() / 1000) + 5 * 86_400, askedAt, canAsk: !askedAt }
+});
+
 export default function HagwonAsk() {
+  const [sample] = useState(isSample);
   const loadHagwonAsk = useAppContext((v) => v.requestHelpers.loadHagwonAsk);
   const sendHagwonAsk = useAppContext((v) => v.requestHelpers.sendHagwonAsk);
   const [token] = useState(() => new URLSearchParams(window.location.hash.slice(1)).get('token') || '');
@@ -22,7 +28,7 @@ export default function HagwonAsk() {
 
   useEffect(() => {
     let active = true;
-    loadHagwonAsk(token)
+    (sample ? Promise.resolve(sampleAsk(null)) : loadHagwonAsk(token))
       .then((data: { child: string; ask: Ask | null }) => {
         if (!active) return;
         setNotice(data);
@@ -60,6 +66,7 @@ export default function HagwonAsk() {
             ))}
           </div>
         </header>
+        {sample ? <SampleNote lang={lang} /> : null}
         <section>{renderContent()}</section>
       </main>
     </ErrorBoundary>
@@ -106,7 +113,7 @@ export default function HagwonAsk() {
       <>
         <strong>{notice.child}</strong>
         <h1>{t('재원 확인 요청', 'Ask the branch to confirm')}</h1>
-        <AskBranch lang={lang} ask={notice.ask} send={async () => setNotice(await sendHagwonAsk(token))} />
+        <AskBranch lang={lang} ask={notice.ask} send={async () => setNotice(sample ? sampleAsk(Math.floor(Date.now() / 1000)) : await sendHagwonAsk(token))} />
       </>
     );
   }

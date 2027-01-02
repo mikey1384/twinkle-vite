@@ -4204,6 +4204,17 @@ export default function userRequestHelpers({
     async loadSignupHagwonAnswer() {
       return parentLinkRequest('get', 'hagwon');
     },
+    // Zero or Ciel explains anything on Twinkle to a parent account
+    async askTwinkleGuide(body: {
+      question: string;
+      who: 'Zero' | 'Ciel';
+      about?: string;
+      aboutText?: string;
+      pages: { id: string; name: string }[];
+      turns: { question: string; answer: string }[];
+    }) {
+      return parentLinkRequest('post', 'guide/ask', body);
+    },
     async loadChildHagwon(linkId: number) {
       return parentLinkRequest('post', 'links/hagwon', { linkId });
     },

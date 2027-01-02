@@ -34,6 +34,7 @@ import CheerDrawer from './CheerDrawer';
 import FeedbackDrawer from './FeedbackDrawer';
 import ExploreShowcase from './ExploreShowcase';
 import GrowthCard from './GrowthCard';
+import AskGuide from '~/containers/Guide/AskGuide';
 import MagazineGuide from './MagazineGuide';
 import {
   detectParentLang,
@@ -662,9 +663,17 @@ export default function ParentDashboard({
     } catch (err: any) {
       if (!mountedRef.current || seq !== fetchSeqRef.current) return;
       if (err?.code === 'parent_session_invalid' || err?.status === 403 || err?.status === 404) {
-        retireParentSession(err?.message || 'Sign-in link expired.');
+        retireParentSession(
+          lang === 'ko'
+            ? '로그인 링크가 만료되었습니다. 다시 로그인해 주세요.'
+            : err?.message || 'Sign-in link expired.'
+        );
       } else {
-        setError(err?.message || 'Could not load Parent Dashboard.');
+        setError(
+          lang === 'ko'
+            ? '학부모 페이지를 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.'
+            : err?.message || 'Could not load Parent Dashboard.'
+        );
       }
     } finally {
       if (mountedRef.current && seq === fetchSeqRef.current) {
@@ -1718,6 +1727,7 @@ export default function ParentDashboard({
 
         <section className="pd-sec">
           <div className="pd-shell">
+            {actsAsParent ? <AskGuide lang={lang} /> : null}
             <MagazineGuide t={t} lang={lang} learning={d.learningSnapshots} />
           </div>
         </section>
@@ -2006,6 +2016,7 @@ export default function ParentDashboard({
             </div>
           ) : null}
           {addChild}
+          {actsAsParent ? <AskGuide lang={lang} /> : null}
           <MagazineGuide t={t} lang={lang} />
           {feedbackCard}
         </main>

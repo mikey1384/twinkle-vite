@@ -1,4 +1,22 @@
+import { uiLang } from '~/ko';
+
+const AGO_KO: [number, string][] = [
+  [31536000, '년'],
+  [2592000, '개월'],
+  [86400, '일'],
+  [3600, '시간'],
+  [60, '분'],
+  [1, '초']
+];
+
+function agoInKorean(dateText: string | number) {
+  const seconds = Math.floor(Date.now() / 1000 - Number(dateText));
+  const unit = AGO_KO.find(([size]) => seconds >= size);
+  return unit ? `${Math.floor(seconds / unit[0])}${unit[1]} 전` : '방금';
+}
+
 export function timeSince(dateText: string | number) {
+  if (uiLang === 'ko') return agoInKorean(dateText);
   const date = new Date(Number(dateText) * 1000);
   const now = new Date();
   const seconds = Math.floor((now.getTime() - date.getTime()) / 1000);
@@ -62,6 +80,7 @@ export function formatDate(dateText: string | number) {
 }
 
 export function timeSinceShort(dateText: string | number) {
+  if (uiLang === 'ko') return agoInKorean(dateText);
   const date = new Date(Number(dateText) * 1000);
   const now = new Date();
   const seconds = Math.floor((now.getTime() - date.getTime()) / 1000);

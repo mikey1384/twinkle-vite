@@ -103,7 +103,7 @@ export default function ParentHagwonCard({
             <>
               {hagwon.passphrase ? null : <p>You can wait: free access starts by itself if {hagwon.branch} confirms.</p>}
               <p>
-                Yes gives {hagwon.child} the free full version for 14 days and stops any family plan charges. It ends then unless {hagwon.branch} confirms.
+                Yes gives {hagwon.child} the free full version for 14 days and stops any family plan charges. It ends then unless {hagwon.branch} confirms. You’ll get a message at least three days before, with a button for 14 more days.
               </p>
             </>
           ) : null}

@@ -1,3 +1,4 @@
+import '~/ko/dates';
 async function loadPolyfills() {
   if (!window.IntersectionObserver) {
     await import('intersection-observer');
@@ -188,6 +189,7 @@ import { faRecycle } from '@fortawesome/pro-solid-svg-icons/faRecycle';
 import { faRedo } from '@fortawesome/pro-solid-svg-icons/faRedo';
 import { faRepeat } from '@fortawesome/pro-solid-svg-icons/faRepeat';
 import { faReply } from '@fortawesome/pro-solid-svg-icons/faReply';
+import { faLanguage } from '@fortawesome/pro-solid-svg-icons/faLanguage';
 import { faRightFromBracket } from '@fortawesome/pro-solid-svg-icons/faRightFromBracket';
 import { faRobot } from '@fortawesome/pro-solid-svg-icons/faRobot';
 import { faRocket } from '@fortawesome/pro-solid-svg-icons/faRocket';
@@ -460,6 +462,7 @@ library.add(
   faRedo,
   faRepeat,
   faReply,
+  faLanguage,
   faRightFromBracket,
   faRobot,
   faRocket,

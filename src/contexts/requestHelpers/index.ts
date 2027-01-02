@@ -1467,6 +1467,7 @@ registerMethods('user', [
   'connectChildByName',
   'loadMyParentLinks',
   'loadSignupHagwonAnswer',
+  'askTwinkleGuide',
   'loadChildHagwon',
   'askChildBranch',
   'loadHagwonAsk',

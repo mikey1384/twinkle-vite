@@ -126,7 +126,8 @@ function Nav({
   variant,
   tabKind,
   exactActive,
-  guideTarget
+  guideTarget,
+  mobileLabel
 }: {
   alert?: boolean;
   className?: string;
@@ -144,6 +145,8 @@ function Nav({
   tabKind?: 'pinned' | 'dynamic';
   exactActive?: boolean;
   guideTarget?: string;
+  // The name under the icon in the phone's bottom bar.
+  mobileLabel?: string;
 }) {
   const AI_FEATURES_DISABLED = useViewContext(
     (v) => v.state.aiFeaturesDisabled
@@ -446,6 +449,15 @@ function Nav({
             .nav-label {
               display: none;
             }
+            .nav-mobile-label {
+              font-size: 1.05rem;
+              font-weight: 600;
+              line-height: 1;
+              white-space: nowrap;
+            }
+            ${mobileLabel
+              ? 'flex-direction: column; gap: 0.35rem; font-size: 2.2rem;'
+              : ''}
             padding: 0.5rem 0.7rem;
             background: transparent;
             box-shadow: none;
@@ -498,6 +510,9 @@ function Nav({
           >
             {children}
           </span>
+        ) : null}
+        {mobileLabel ? (
+          <span className="nav-mobile-label">{mobileLabel}</span>
         ) : null}
       </Link>
     </div>

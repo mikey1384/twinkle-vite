@@ -13,6 +13,8 @@ import { isMikeyOperator } from '~/constants/defaultValues';
 import { css } from '@emotion/css';
 import { useAppContext, useChatContext, useKeyContext } from '~/contexts';
 import { teardownChatPushOnLogout } from '~/helpers/desktopNotifications';
+import canSwitchUiLang from '~/ko/canSwitchUiLang';
+import { switchUiLang, switchUiLangLabel } from '~/ko/useUiLang';
 import { trackEvent } from '~/helpers/analytics';
 import { QuickAskMenuRow } from './QuickAsk/QuickAskButton';
 
@@ -33,6 +35,7 @@ export default function MobileMenu({ onClose }: { onClose: () => void }) {
   const onResetChat = useChatContext((v) => v.actions.onResetChat);
   const username = useKeyContext((v) => v.myState.username);
   const userId = useKeyContext((v) => v.myState.userId);
+  const userType = useKeyContext((v) => v.myState.userType);
   const canConnectParent = useKeyContext((v) => !!v.myState.canConnectParent);
   const [connectParentShown, setConnectParentShown] = useState(false);
   const [alertModalShown, setAlertModalShown] = useState(false);
@@ -113,6 +116,49 @@ export default function MobileMenu({ onClose }: { onClose: () => void }) {
                 <Icon icon="child" />
                 <span style={{ marginLeft: '0.7rem' }}>Connect a parent</span>
               </div>
+            )}
+            {(canSwitchUiLang(userId, userType)) && (
+              <>
+                <div
+                  className={css`
+                    font-weight: bold;
+                    border-top: 1px solid var(--ui-border);
+                    background: #fff;
+                    width: 100%;
+                    text-align: center;
+                    color: ${Color.darkerGray()};
+                    font-size: 2rem;
+                    padding: 1rem;
+                    margin-top: 1rem;
+                  `}
+                  onClick={() => switchUiLang(userId)}
+                >
+                  <Icon icon="language" />
+                  <span style={{ marginLeft: '0.7rem' }}>
+                    {switchUiLangLabel}
+                  </span>
+                </div>
+                <div
+                  className={css`
+                    font-weight: bold;
+                    border-top: 1px solid var(--ui-border);
+                    background: #fff;
+                    width: 100%;
+                    text-align: center;
+                    color: ${Color.darkerGray()};
+                    font-size: 2rem;
+                    padding: 1rem;
+                    margin-top: 1rem;
+                  `}
+                  onClick={() => {
+                    onClose();
+                    navigate('/guide');
+                  }}
+                >
+                  <Icon icon="book" />
+                  <span style={{ marginLeft: '0.7rem' }}>사용 설명서</span>
+                </div>
+              </>
             )}
             {username && (
               <div

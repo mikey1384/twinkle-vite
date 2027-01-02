@@ -1939,6 +1939,7 @@ export default function MainNavs({
         return (
           <Nav
             key="home"
+            mobileLabel={homeLabel}
             to={homeNav}
             isHome
             isUsingChat={!!chatMatch}
@@ -1951,6 +1952,7 @@ export default function MainNavs({
         return (
           <Nav
             key="explore"
+            mobileLabel={exploreLabel}
             to="/explore"
             className="mobile"
             imgLabel="search"
@@ -1960,6 +1962,7 @@ export default function MainNavs({
         return (
           <Nav
             key="missions"
+            mobileLabel={missionsLabel}
             to={missionLinkTarget}
             className="mobile"
             imgLabel="mission-peak"
@@ -1970,6 +1973,7 @@ export default function MainNavs({
         return (
           <Nav
             key="chat"
+            mobileLabel={chatLabel}
             to={chatButtonPath}
             className="mobile"
             imgLabel="comments"
@@ -1980,6 +1984,7 @@ export default function MainNavs({
         return (
           <Nav
             key="build"
+            mobileLabel={buildLabel}
             to={buildLinkTarget}
             className="mobile"
             imgLabel="rocket-launch"

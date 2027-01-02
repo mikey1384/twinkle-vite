@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { uiLang } from '~/ko';
 import { css } from '@emotion/css';
 import { Link } from 'react-router-dom';
 import Button from '~/components/Button';
@@ -43,7 +44,7 @@ function Preference({ email }: { email: string }) {
   const [failed, setFailed] = useState(false);
   const [saving, setSaving] = useState(false);
   const [ageConfirmed, setAgeConfirmed] = useState(false);
-  const copy = twinkleWorldCopy();
+  const copy = twinkleWorldCopy(uiLang === 'ko' ? 'ko' : undefined);
 
   useEffect(() => {
     let active = true;

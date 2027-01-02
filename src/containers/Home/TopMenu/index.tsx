@@ -8,6 +8,7 @@ import React, {
 } from 'react';
 import ErrorBoundary from '~/components/ErrorBoundary';
 import InputPanel from './InputPanel';
+import WelcomeCard from './WelcomeCard';
 import { CHAT_ID_BASE_NUMBER } from '~/constants/defaultValues';
 import {
   useAppContext,
@@ -265,11 +266,17 @@ export default function TopMenu({
           }
         `}
       >
-        <p>
-          {username ? `Hi, ${username}!` : 'Hi there!'} What do you want to do
-          today?
-        </p>
-        <InputPanel onInputModalButtonClick={onInputModalButtonClick} />
+        {!!userId && (
+          <p>
+            {username ? `Hi, ${username}!` : 'Hi there!'} What do you want to do
+            today?
+          </p>
+        )}
+        {userId ? (
+          <InputPanel onInputModalButtonClick={onInputModalButtonClick} />
+        ) : (
+          <WelcomeCard />
+        )}
         {!!userId && showDailyRewardBoostStrip && (
           <DailyRewardBoostStrip
             allowCompactToggle

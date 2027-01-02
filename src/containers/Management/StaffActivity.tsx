@@ -52,6 +52,15 @@ export default function StaffActivity() {
   return (
     <article className={cardClass}>
       <h2>What branch staff did</h2>
+      <p className="small">
+        <a href="/hagwon-check#sample" target="_blank" rel="noreferrer">
+          See the page staff get
+        </a>
+        {' · '}
+        <a href="/hagwon-ask#sample" target="_blank" rel="noreferrer">
+          See the page parents get
+        </a>
+      </p>
       {staff ? (
         <>
           {groups(staff).map(([branch, people]) => (

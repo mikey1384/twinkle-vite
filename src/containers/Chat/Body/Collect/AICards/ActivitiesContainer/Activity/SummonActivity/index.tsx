@@ -1,3 +1,4 @@
+import { uiLang } from '~/ko';
 import React, { useMemo } from 'react';
 import AICard from '~/components/AICard';
 import Icon from '~/components/Icon';
@@ -21,7 +22,7 @@ export default function SummonActivity({ card }: { card: any }) {
     [card.timeStamp]
   );
   const displayedDate = useMemo(
-    () => moment.unix(card.timeStamp).format('MMM D'),
+    () => moment.unix(card.timeStamp).format(uiLang === 'ko' ? 'MMM D일' : 'MMM D'),
     [card.timeStamp]
   );
   const displayedStyle = useMemo(() => {

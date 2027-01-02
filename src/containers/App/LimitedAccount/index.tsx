@@ -10,6 +10,7 @@ import Waiting from './Waiting';
 const Learner = lazyWithRetry(() => import('./Learner'));
 
 const Magazine = lazyWithRetry(() => import('~/containers/Magazine'));
+const Guide = lazyWithRetry(() => import('~/containers/Guide'));
 const MagazineArticle = lazyWithRetry(
   () => import('~/containers/Magazine/ArticleRedirect')
 );
@@ -18,7 +19,7 @@ const ParentDashboard = lazyWithRetry(
 );
 
 // The whole website for a grown-up outside the children's community (server:
-// auth/limitedAccounts.ts). A parent has the parent page and the magazine;
+// auth/limitedAccounts.ts). A parent has the parent page, the guide and the magazine;
 // someone who is waiting, or a Learner, has the learning pages; someone turned
 // down has one page. Every other address leads there, but for the pages opened
 // from an email.
@@ -79,6 +80,7 @@ export default function LimitedAccount({
 
 const magazinePages = (
   <>
+    <Route path="/guide" element={<Guide canOpen={false} />} />
     <Route path="/magazine/:issue?" element={<Magazine />} />
     <Route path="/magazine/:issue/:story" element={<MagazineArticle />} />
     <Route path="/magazine/:issue/ko/:story" element={<MagazineArticle />} />

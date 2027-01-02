@@ -46,6 +46,7 @@ const detailGroups = new Map([
 ]);
 const sections = [
   'arena',
+  'guide',
   'build',
   'grammarbles',
   'chat',
