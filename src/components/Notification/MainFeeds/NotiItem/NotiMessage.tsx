@@ -12,6 +12,8 @@ import Button from '~/components/Button';
 import FriendButton from '~/components/FriendButton';
 import ContentLink from '~/components/ContentLink';
 import { useAppContext } from '~/contexts';
+import { ko } from '~/ko';
+import { NoticeInKorean } from '~/ko/InKorean';
 import { useContributionInviteStatusUpdater } from '~/helpers/hooks/useContributionInviteStatusUpdater';
 import { resolveColorValue } from '~/theme/resolveColor';
 import {
@@ -245,7 +247,7 @@ function NotiMessage({
   const truncatedActionText = useMemo(
     () =>
       truncateText({
-        text: actionObj.content,
+        text: (actionObj.content || '').replace(/\*\*(.+?)\*\*/g, '$1'),
         limit: 100
       }),
     [actionObj.content]
@@ -283,7 +285,7 @@ function NotiMessage({
       return (
         <>
           <span style={{ color: infoColorValue, fontWeight: 'bold' }}>
-            {summary}
+            <NoticeInKorean text={summary} />
           </span>
           {summaryNamesApp(summary, buildTitle) ? null : (
             <>
@@ -664,9 +666,9 @@ function NotiMessage({
             }}
             label={`${
               isReply
-                ? 'comment'
+                ? ko('comment')
                 : isSubjectResponse
-                  ? 'subject'
+                  ? ko('subject')
                   : getNotificationContentTypeLabel({
                       contentType: targetObj.contentType,
                       isTask,

@@ -10,7 +10,9 @@ const root = path.resolve(__dirname, '../..');
 const base = 'src/containers/Chat/Modals/';
 const source = file => readFileSync(path.join(root, file), 'utf8');
 function compile(file, deps, globals = {}) {
-  deps = { '~/components/Modal/Footer': ModalFooter, ...deps };
+  // no Korean loaded: our words come back as they are
+  const ko = { ko: text => text, uiLang: 'en' };
+  deps = { '~/components/Modal/Footer': ModalFooter, '~/ko': ko, ...deps };
   const module = { exports: {} };
   const code = transformSync(source(file), { loader: 'tsx', format: 'cjs', jsx: 'transform' }).code;
   new Function('require', 'module', 'exports', ...Object.keys(globals), code)(name => {

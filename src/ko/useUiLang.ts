@@ -53,7 +53,3 @@ export function switchUiLang(userId: number) {
   }
   if (saveUiLang(next)) window.location.reload();
 }
-
-// each in its own language, so it reads to whoever needs it
-export const switchUiLangLabel =
-  uiLang === 'ko' ? 'English' : '한국어로 보기';

@@ -39,7 +39,7 @@ export function koIs(label: unknown, text: string): boolean {
 // A sentence with gaps: "{0} sent you {1} coins". Korean may move a gap or leave
 // one out (a plural "s").
 export function koMix(text: string, ...gaps: ReactNode[]): ReactNode {
-  const parts = ko(text).split(/\{(\d+)\}/);
+  const parts = forBots(ko(text), gaps).split(/\{(\d+)\}/);
   return createElement(
     Fragment,
     null,
@@ -48,7 +48,72 @@ export function koMix(text: string, ...gaps: ReactNode[]): ReactNode {
 }
 
 export function koFill(text: string, ...gaps: unknown[]): string {
-  return ko(text).replace(/\{(\d+)\}/g, (_, n) => String(gaps[Number(n)]));
+  return forBots(ko(text), gaps).replace(/\{(\d+)\}/g, (_, n) =>
+    String(gaps[Number(n)])
+  );
+}
+
+// People are 님, our bots are not (Mikey, 2027-01-02), and without it the
+// particle follows how the name sounds: "{0}님이" is "Zero가" and "Ciel이".
+const BOTS: Record<string, [string, string]> = {
+  Zero: ['가는를와', '로'],
+  Ciel: ['이은을과', '로'],
+  Lumine: ['가는를와', '로']
+};
+function botName(gap: any): string {
+  const name =
+    typeof gap === 'string'
+      ? gap
+      : gap?.props?.user?.username ||
+        gap?.props?.username ||
+        gap?.props?.label ||
+        gap?.props?.children;
+  if (typeof name === 'string') {
+    const plain = name.trim().replace(/^@/, '');
+    return Object.hasOwn(BOTS, plain) ? plain : '';
+  }
+  return gap?.props && name && !Array.isArray(name) ? botName(name) : '';
+}
+export function forBots(korean: string, gaps: unknown[]): string {
+  return korean.replace(
+    /\{(\d+)\}\s?님(으로|[이은을과])?/g,
+    (all, n, particle = '') => {
+      const bot = botName(gaps[Number(n)]);
+      if (!bot) return all;
+      const [four, toward] = BOTS[bot];
+      return `{${n}}${
+        particle === '으로'
+          ? toward
+          : particle
+            ? four['이은을과'.indexOf(particle)]
+            : ''
+      }`;
+    }
+  );
+}
+
+/** 님 after a person's name, and nothing after a bot's. */
+export const nim = (username?: string | null, particle = '') =>
+  forBots(`{0}님${particle}`, [username || '']).slice(3);
+
+// Our sentences reach the screen in more ways than the build can follow, so
+// src/jsx asks here too: only a whole sentence of ours, word for word. Short
+// labels stay out, because a member may have written the same word.
+const sentences = phrases && new Map<string, string>();
+if (phrases && sentences) {
+  for (const [text, korean] of Object.entries(phrases)) {
+    if (
+      korean &&
+      text.length > 13 &&
+      text.split(' ').length > 2 &&
+      !/\{\d+\}|\.tsx\|/.test(text)
+    ) {
+      sentences.set(text, korean);
+    }
+  }
+}
+export function koSentence(text: string): string {
+  return (text.length > 13 && sentences?.get(text.trim())) || text;
 }
 
 /** For dates people read: toLocaleDateString(koLocale('en-US'), …). */

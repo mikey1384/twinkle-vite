@@ -1,3 +1,4 @@
+import { ko } from '~/ko';
 import React from 'react';
 import { css } from '@emotion/css';
 import AiFrame from '~/components/Avatar/AiFrame';
@@ -35,7 +36,7 @@ export default function StudioChatTrigger({
       <span className="bubble">
         <b>{name}</b>{' '}
         <span className="line">
-          {line}
+          {ko(line)}
           {working ? (
             <span className="dots" aria-hidden="true">
               <i />

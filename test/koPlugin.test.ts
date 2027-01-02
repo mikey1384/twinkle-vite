@@ -4,7 +4,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import ts from 'typescript';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { ko, koFill, koMix } from '../src/ko';
+import { forBots, ko, koFill, koMix, nim } from '../src/ko';
 // @ts-expect-error plain module
 import { SKIP, wrapStrings } from '../scripts/ko/plugin.mjs';
 // @ts-expect-error plain module
@@ -111,4 +111,18 @@ test('words shown in Korean still match where the code compares them', () => {
   const out = wrapStrings("setNotice((old) => (old === 'Changes saved.' ? '' : old)); if (key === 'Escape') stop();", 'a.tsx', { 'Changes saved.': '저장했어요' }).code;
   assert.match(out, /__koIs\(old, "Changes saved\."\)/);
   assert.match(out, /key === 'Escape'/);
+});
+
+test('people are 님, our bots are not', () => {
+  assert.equal(forBots('{0}님에게 묻기', ['Ciel']), '{0}에게 묻기');
+  assert.equal(forBots('{0}님에게 묻기', ['snowball3']), '{0}님에게 묻기');
+  assert.equal(forBots('{0}님이 {1}님을', ['Zero', 'Ciel']), '{0}가 {1}을');
+  assert.equal(forBots('{0}님이', [createElement('b', { user: { username: 'Lumine' } } as any)]), '{0}가');
+  assert.equal(nim('Ann', '이') + nim('Ciel', '이') + nim('Zero', '이') + nim('Zero'), '님이이가');
+});
+
+test('words in a variable that is only ever shown are wrapped, others are not', () => {
+  assert.match(wrap("const A = () => { const s = on ? 'Save' : 'Home'; return <p>{s}</p>; }"), /__ko\("Save"\) : __ko\("Home"\)/);
+  const sent = "const A = () => { const s = on ? 'Save' : 'Home'; send(s); return <p>{s}</p>; }";
+  assert.equal(wrap(sent), sent);
 });

@@ -45,6 +45,8 @@ import {
   resolveRichTextCollapseThreshold,
   shouldShowRichTextFully
 } from './helpers/overflow';
+import { uiLang } from '~/ko';
+import { PostInKorean } from '~/ko/InKorean';
 import { createStringRevision } from '~/helpers/stringRevision';
 import {
   queueBlockPreviewClamp,
@@ -1306,4 +1308,36 @@ function RichText({
   }
 }
 
-export default memo(RichText);
+// What members write; stories are English to learn from and stay as they are.
+const POSTS = new Set([
+  'build',
+  'comment',
+  'dailyReflection',
+  'subject',
+  'url',
+  'video'
+]);
+function RichTextForReader(props: React.ComponentProps<typeof RichText>) {
+  if (
+    uiLang !== 'ko' ||
+    props.isStreaming ||
+    typeof props.children !== 'string' ||
+    !POSTS.has(props.contentType || '')
+  ) {
+    return <RichText {...props} />;
+  }
+  return (
+    <PostInKorean text={props.children}>
+      {(shown) => (
+        <RichText
+          {...props}
+          key={shown === props.children ? 'original' : 'korean'}
+        >
+          {shown}
+        </RichText>
+      )}
+    </PostInKorean>
+  );
+}
+
+export default memo(RichTextForReader);

@@ -1477,6 +1477,7 @@ registerMethods('user', [
   'loadMyParentLinks',
   'loadSignupHagwonAnswer',
   'askTwinkleGuide',
+      'putInKorean',
   'loadChildHagwon',
   'askChildBranch',
   'loadHagwonAsk',

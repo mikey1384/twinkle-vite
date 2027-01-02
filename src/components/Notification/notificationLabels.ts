@@ -1,8 +1,16 @@
+import { ko } from '~/ko';
+
 export const DAILY_GOAL_COMPLETION_LABEL = 'daily goal completion';
 export const DAILY_TASKS_BONUS_LABEL = 'Daily Tasks bonus';
 export const SHARED_SYSTEM_PROMPT_LABEL = 'shared system prompt';
 
-export function getNotificationContentTypeLabel({
+export function getNotificationContentTypeLabel(
+  target: Parameters<typeof englishLabel>[0]
+) {
+  return ko(englishLabel(target));
+}
+
+function englishLabel({
   contentType,
   isTask = false,
   passType
@@ -44,17 +52,19 @@ export function getRecommendationTargetLabel({
   rootTargetType?: string;
   rootType?: string;
   isTask?: boolean;
-}) {
-  if (rootType === 'build') return 'Build';
-  if (rootType === 'meetupQuestStep') return 'Bridge Builder milestone';
-  if (rootType === 'xpChange') return DAILY_TASKS_BONUS_LABEL;
-  if (rootType === 'dailyReflection') return 'daily reflection';
+}): string {
+  if (rootType === 'build') return ko('Build');
+  if (rootType === 'meetupQuestStep') return ko('Bridge Builder milestone');
+  if (rootType === 'xpChange') return ko(DAILY_TASKS_BONUS_LABEL);
+  if (rootType === 'dailyReflection') return ko('daily reflection');
   if (rootType === 'pass') {
-    return rootTargetType === 'achievement'
-      ? 'achievement'
-      : isTask
-        ? 'task accomplishment'
-        : 'mission accomplishment';
+    return ko(
+      rootTargetType === 'achievement'
+        ? 'achievement'
+        : isTask
+          ? 'task accomplishment'
+          : 'mission accomplishment'
+    );
   }
   return getNotificationContentTypeLabel({
     contentType: rootType,

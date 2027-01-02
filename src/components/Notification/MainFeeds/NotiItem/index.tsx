@@ -1,3 +1,4 @@
+import { nim, uiLang } from '~/ko';
 import React, { useMemo, memo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { css } from '@emotion/css';
@@ -165,7 +166,8 @@ function NotiItem({
           <UsernameText
             user={user}
             color={resolveColorValue(linkColor) || linkColor}
-          />{' '}
+          />
+          {uiLang === 'ko' ? nim(user?.username) : ''}{' '}
         </div>
       );
     }

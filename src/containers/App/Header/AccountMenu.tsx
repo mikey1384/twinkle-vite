@@ -22,10 +22,7 @@ import { trackEvent } from '~/helpers/analytics';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useRoleColor } from '~/theme/hooks/useRoleColor';
 import canSwitchUiLang from '~/ko/canSwitchUiLang';
-import {
-  switchUiLang,
-  switchUiLangLabel
-} from '~/ko/useUiLang';
+import LangSwitch from '~/ko/LangSwitch';
 import { QuickAskHeaderButton } from '../QuickAsk/QuickAskButton';
 
 const logInLabel = 'Log In';
@@ -154,22 +151,6 @@ export default function AccountMenu({
               gap: '0.8rem'
             }}
           >
-            <Icon icon="language" />
-            <span>{switchUiLangLabel}</span>
-          </div>
-        ),
-        onClick: () => switchUiLang(userId)
-      });
-      result.push({
-        label: (
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: '0.8rem'
-            }}
-          >
             <Icon icon="book" />
             <span>사용 설명서</span>
           </div>
@@ -202,6 +183,9 @@ export default function AccountMenu({
       className="desktop"
       style={{ display: 'flex', alignItems: 'center', flexShrink: 0 }}
     >
+      {userId && canSwitchUiLang(userId, userType) ? (
+        <LangSwitch userId={userId} />
+      ) : null}
       <QuickAskHeaderButton />
       {connectParentShown && (
         <ConnectParentModal onHide={() => setConnectParentShown(false)} />

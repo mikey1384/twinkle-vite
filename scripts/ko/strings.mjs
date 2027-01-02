@@ -101,6 +101,20 @@ export function findStrings(code, fileName) {
     push({ start: edge(children[0], 0), end: edge(children.at(-1), 1), text, kind: 'mix', gaps, drop });
   };
   const SPOKEN = /\b(?:month|weekday): '(?:long|short)'|\b(?:dateStyle|timeStyle):|\bhour: '/;
+  // const status = saved ? 'Saved' : 'Saving': words for sure when every use of
+  // it in this file is on screen
+  const uses = new Map();
+  const collect = (node) => {
+    if (ts.isIdentifier(node)) {
+      const p = node.parent;
+      if (!((ts.isVariableDeclaration(p) && p.name === node) || (ts.isPropertyAccessExpression(p) && p.name === node) || (ts.isPropertyAssignment(p) && p.name === node) || ts.isJsxAttribute(p))) {
+        const at = ts.isJsxExpression(p) && (ts.isJsxAttribute(p.parent) ? ATTRIBUTES.has(p.parent.name.getText(file)) : true);
+        uses.set(node.text, (uses.get(node.text) ?? true) && at);
+      }
+    }
+    ts.forEachChild(node, collect);
+  };
+  collect(file);
   const visit = (node) => {
     // dates people read: ('en-US', { month: 'long' })
     if ((ts.isCallExpression(node) || ts.isNewExpression(node)) && /(?:toLocale(?:Date|Time)?String|DateTimeFormat)$/.test(node.expression.getText(file))) {
@@ -130,6 +144,11 @@ export function findStrings(code, fileName) {
       const list = ts.isAsExpression(node.initializer) ? node.initializer.expression : node.initializer;
       const words = ts.isObjectLiteralExpression(list) ? list.properties.map((p) => p.initializer) : ts.isArrayLiteralExpression(list) ? list.elements : [];
       for (const word of words) if (word) shown(word, 'value', (text) => /^[A-Z]/.test(text));
+    } else if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.initializer && uses.get(node.name.text) && !NOT_WORDS.test(node.name.text)) {
+      shown(node.initializer, 'value');
+    } else if (ts.isBinaryExpression(node) && node.operatorToken.kind === K.EqualsToken && ts.isIdentifier(node.left) && isLabel(node.left.text)) {
+      // let label = …; if (today) label = 'Today'
+      shown(node.right, 'value');
     } else if (ts.isReturnStatement(node) && node.expression && !SENT.test(fileName)) {
       // getActionLabel() may answer one word
       let maker = node.parent;

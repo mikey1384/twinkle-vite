@@ -4254,6 +4254,10 @@ export default function userRequestHelpers({
       return parentLinkRequest('get', 'hagwon');
     },
     // Zero or Ciel explains anything on Twinkle to a parent account
+    // posts and app notices for teachers (src/ko/InKorean.tsx)
+    async putInKorean(texts: string[]) {
+      return parentLinkRequest('post', '/user/in-korean', { texts });
+    },
     async askTwinkleGuide(body: {
       question: string;
       who: 'Zero' | 'Ciel';

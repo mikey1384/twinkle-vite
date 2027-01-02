@@ -14,7 +14,7 @@ import { css } from '@emotion/css';
 import { useAppContext, useChatContext, useKeyContext } from '~/contexts';
 import { teardownChatPushOnLogout } from '~/helpers/desktopNotifications';
 import canSwitchUiLang from '~/ko/canSwitchUiLang';
-import { switchUiLang, switchUiLangLabel } from '~/ko/useUiLang';
+import LangSwitch from '~/ko/LangSwitch';
 import { trackEvent } from '~/helpers/analytics';
 import { QuickAskMenuRow } from './QuickAsk/QuickAskButton';
 
@@ -75,6 +75,9 @@ export default function MobileMenu({ onClose }: { onClose: () => void }) {
               overflow-y: scroll;
             `}`}
           >
+            {userId && canSwitchUiLang(userId, userType) ? (
+              <LangSwitch wide userId={userId} />
+            ) : null}
             <ProfileWidget />
             <QuickAskMenuRow onOpen={onClose} />
             <HomeMenuItems style={{ marginTop: '1rem' }} onClose={onClose} />
@@ -119,25 +122,6 @@ export default function MobileMenu({ onClose }: { onClose: () => void }) {
             )}
             {(canSwitchUiLang(userId, userType)) && (
               <>
-                <div
-                  className={css`
-                    font-weight: bold;
-                    border-top: 1px solid var(--ui-border);
-                    background: #fff;
-                    width: 100%;
-                    text-align: center;
-                    color: ${Color.darkerGray()};
-                    font-size: 2rem;
-                    padding: 1rem;
-                    margin-top: 1rem;
-                  `}
-                  onClick={() => switchUiLang(userId)}
-                >
-                  <Icon icon="language" />
-                  <span style={{ marginLeft: '0.7rem' }}>
-                    {switchUiLangLabel}
-                  </span>
-                </div>
                 <div
                   className={css`
                     font-weight: bold;

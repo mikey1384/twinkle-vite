@@ -75,6 +75,7 @@ import {
   takeOwnerTraceTap
 } from '~/helpers/ownerTrace';
 import { homeFeedHydrationPacer } from './hydrationPacer';
+import { uiLang } from '~/ko';
 import { useContentDwellTracker } from '~/helpers/hooks/useContentDwellTracker';
 
 const SHOWCASE_CARD_CLASS = 'home-feed-card--showcase';
@@ -1893,7 +1894,7 @@ const cardClass = css`
   /* room for the Ask corner button, only when it actually shows (it hides
      itself for members without the agent) */
   &:has(.home-feed-card__ask button) .heading {
-    padding-right: 11.5rem;
+    padding-right: ${uiLang === 'ko' ? '15rem' : '11.5rem'};
     @media (max-width: ${mobileMaxWidth}) {
       padding-right: 5.2rem;
     }

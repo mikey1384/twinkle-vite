@@ -5,6 +5,7 @@ import { ForkHistoryTrigger } from '~/components/Modals/BuildForkHistoryModal';
 import UsernameText from '~/components/Texts/UsernameText';
 import { truncateText } from '~/helpers/stringHelpers';
 import ContentLink from '~/components/ContentLink';
+import { ko, nim, uiLang } from '~/ko';
 import { cardLevelHash, wordLevelHash } from '~/constants/defaultValues';
 import { useKeyContext } from '~/contexts';
 import { returnTheme } from '~/helpers';
@@ -95,6 +96,9 @@ export default function HeadingText({
     contentLabel = 'subject';
   }
   const contentLinkColor = Color[contentColor]();
+  if (uiLang === 'ko') {
+    return renderKoreanHeading();
+  }
   if (compactFeed) {
     return renderCompactFeedHeading();
   }
@@ -378,6 +382,146 @@ export default function HeadingText({
       );
     default:
       return <span>Error</span>;
+  }
+
+  // One Korean sentence for each, as the pieces come in another order
+  // (the English sentences are built piece by piece below and above).
+  function renderKoreanHeading() {
+    const who = (user = uploader) => (
+      <>
+        {renderCompactUser(user)}
+        {nim(user?.username, '이')}
+      </>
+    );
+    const line = (did: string, target?: React.ReactNode) => (
+      <>
+        {who()} {renderCompactAction(did)}
+        {target ? <>: {target}</> : null}
+      </>
+    );
+    const link = (fallback?: string) =>
+      renderCompactContentLink(contentObj, contentType, fallback);
+    const root = () =>
+      isSubjectComment
+        ? renderCompactContentLink(targetObj.subject, 'subject', '주제글')
+        : rootType && rootType !== 'user'
+          ? renderCompactContentLink(rootObj, rootType, ko(contentLabel))
+          : null;
+    switch (contentType) {
+      case 'comment': {
+        const target = targetObj?.comment;
+        if (target && !target.notFound) {
+          const shown = root();
+          return (
+            <>
+              {who()} {renderCompactUser(target.uploader)}
+              {nim(target.uploader?.username)}의{' '}
+              {target.replyId
+                ? '답글'
+                : rootType === 'user'
+                  ? '프로필 메시지'
+                  : '댓글'}
+              에 {renderCompactAction('답글을 달았어요')}
+              {shown ? <>: {shown}</> : null}
+            </>
+          );
+        }
+        if (rootType === 'user') return line('프로필에 메시지를 남겼어요');
+        return line(
+          isSubjectComment ? '주제글에 답했어요' : '댓글을 달았어요',
+          root()
+        );
+      }
+      case 'url':
+        return line('링크를 공유했어요', link());
+      case 'subject':
+        return line(
+          '주제글을 올렸어요',
+          <>
+            {link('주제글')}
+            {rootObj.id ? (
+              <>
+                {' · '}
+                {renderCompactContentLink(rootObj, rootType, ko(contentLabel))}
+              </>
+            ) : null}
+          </>
+        );
+      case 'video':
+        return line('영상을 올렸어요', link('영상'));
+      case 'picture':
+        return line('사진을 올렸어요');
+      case 'pass':
+        return contentObj.rootType === 'mission'
+          ? line(
+              '미션을 완료했어요',
+              <ContentLink
+                content={{
+                  id: rootObj.id,
+                  missionType: rootObj.missionType,
+                  rootMissionType: rootObj.rootMission?.missionType
+                }}
+                contentType="mission"
+                style={{ color: Color.orange() }}
+                theme={theme}
+                label={rootObj.title || '미션'}
+              />
+            )
+          : line(
+              '업적을 달성했어요',
+              <ContentLink
+                content={{ id }}
+                contentType="pass"
+                rootType="achievement"
+                style={{ color: Color.orange() }}
+                theme={theme}
+                label={rootObj.title || '업적'}
+              />
+            );
+      case 'aiStory':
+        return line(
+          `레벨 ${contentObj.difficulty} AI 스토리를 통과했어요`,
+          link('AI 스토리')
+        );
+      case 'aiCard':
+        return line('AI 카드를 소환했어요');
+      case 'build': {
+        const actor = feedActivityType ? feedUploader || uploader : uploader;
+        return (
+          <>
+            {who(actor)}{' '}
+            {renderCompactAction(
+              ko(
+                feedActivityType
+                  ? getBuildActivityText(feedActivityType)
+                  : 'published app'
+              )
+            )}
+            : {renderBuildContentLink()}
+          </>
+        );
+      }
+      case 'bounty':
+        return line('바운티를 받았어요');
+      case 'xpChange':
+        return line('오늘의 목표를 모두 마쳤어요');
+      case 'arenaChallenge':
+        return line(ko(arenaChallengeHeadline(contentObj)));
+      case 'domainLaunch':
+        return line('진짜 웹사이트를 열었어요');
+      case 'spotlightMoment':
+        return line('스포트라이트에 올랐어요');
+      case 'newspaperEdition':
+        return <>{renderCompactAction('Twinkle Newspaper')}</>;
+      case 'meetupQuestStep':
+        return line('크루와 함께 브리지 빌더 단계를 달성했어요');
+      case 'sharedTopic':
+        return line('시스템 프롬프트를 만들었어요', link('시스템 프롬프트'));
+      case 'dailyReflection':
+        return line('데일리 리플렉션을 공유했어요');
+      default:
+        return <span>{ko('Error')}</span>;
+    }
   }
 
   function renderCompactFeedHeading() {
