@@ -2,6 +2,8 @@ import PagePin from '~/components/PagePin';
 import React, { useMemo, useRef } from 'react';
 import WritingProvenanceBadge from '~/components/WritingProvenanceBadge';
 import Playlist from '~/components/Playlist';
+import BookFinder from './BookFinder';
+import { isNovelNotes } from './novelNotes';
 import { useParams } from 'react-router-dom';
 import { css } from '@emotion/css';
 import { mobileMaxWidth } from '~/constants/css';
@@ -53,7 +55,11 @@ export default function Content() {
       )}
       <WritingProvenanceBadge editedAt={editedAt} isAiPolished={isAiPolished} />
       <div style={{ marginTop: '1rem' }}>
-        <Playlist playlistId={contentId} />
+        {isNovelNotes(videos || []) ? (
+          <BookFinder playlistId={Number(contentId)} />
+        ) : (
+          <Playlist playlistId={contentId} />
+        )}
       </div>
     </div>
   );

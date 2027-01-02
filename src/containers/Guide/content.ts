@@ -158,6 +158,17 @@ export const GUIDE_CHAPTERS: GuideChapter[] = [
           '재생목록 주소를 복사해 보내면 바로 그 목록이 열려요.'
         ],
         link: '/videos'
+      },
+      {
+        id: 'novel-notes',
+        name: 'Novel Notes',
+        what: '수업에서 읽는 책을 선생님이 영상으로 설명해 줘요. 책마다 모여 있어요.',
+        open: 'Novel Notes 재생목록',
+        steps: [
+          '책 제목으로 찾거나 세션을 골라 보세요.',
+          '공유를 누르면 그 책만 열리는 주소를 학부모님께 보낼 수 있어요.'
+        ],
+        link: '/playlists/2492'
       }
     ]
   },

@@ -761,5 +761,13 @@
  "This was deleted": "삭제되었어요",
  "It no longer shows on Twinkle.": "이제 Twinkle에 보이지 않아요.",
  "Body/BottomInterface.tsx|Remove": "삭제",
- "Guide in Korean": "사용 설명서"
+ "Guide in Korean": "사용 설명서",
+ "Find a book": "책 찾기",
+ "See all books": "모든 책 보기",
+ "Could not load the videos. Please reload the page.": "영상을 불러오지 못했어요. 페이지를 새로고침해 주세요.",
+ "No book matches that. Try fewer letters.": "맞는 책이 없어요. 글자를 줄여서 다시 찾아보세요.",
+ "Session {0}": "세션 {0}",
+ "Session {0}, Part {1}": "세션 {0}, {1}부",
+ "PlaylistPage/BookFinder.tsx|Part {0}": "{0}부",
+ "PlaylistPage/BookFinder.tsx|Watch": "보기"
 }
