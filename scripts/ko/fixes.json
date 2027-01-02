@@ -760,5 +760,6 @@
  "That didn't go through. Please try again.": "처리하지 못했어요. 다시 시도해 주세요.",
  "This was deleted": "삭제되었어요",
  "It no longer shows on Twinkle.": "이제 Twinkle에 보이지 않아요.",
- "Body/BottomInterface.tsx|Remove": "삭제"
+ "Body/BottomInterface.tsx|Remove": "삭제",
+ "Guide in Korean": "사용 설명서"
 }

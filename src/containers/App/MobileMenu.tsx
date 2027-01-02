@@ -11,12 +11,63 @@ import { useSpring, animated } from '@react-spring/web';
 import { Color } from '~/constants/css';
 import { isMikeyOperator } from '~/constants/defaultValues';
 import { css } from '@emotion/css';
+import type { IconProp } from '@fortawesome/fontawesome-svg-core';
 import { useAppContext, useChatContext, useKeyContext } from '~/contexts';
 import { teardownChatPushOnLogout } from '~/helpers/desktopNotifications';
 import canSwitchUiLang from '~/ko/canSwitchUiLang';
 import LangSwitch from '~/ko/LangSwitch';
 import { trackEvent } from '~/helpers/analytics';
 import { QuickAskMenuRow } from './QuickAsk/QuickAskButton';
+
+// Last, under the notices, in line with the rows above, and clear of the phone's
+// own bar.
+const logoutClass = css`
+  display: flex;
+  align-items: center;
+  gap: 2.7rem;
+  width: 100%;
+  margin: 1rem 0 calc(1rem + env(safe-area-inset-bottom, 0px));
+  padding: 1.6rem 2.4rem;
+  border: 1px solid var(--ui-border);
+  border-width: 1px 0;
+  background: #fff;
+  color: ${Color.cranberry()};
+  font-size: 2rem;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+  > svg {
+    width: 1.3em;
+  }
+`;
+
+// A row of HomeMenuItems, which styles it.
+function MenuRow({
+  icon,
+  label,
+  to,
+  onPick
+}: {
+  icon: IconProp;
+  label: string;
+  to?: string;
+  onPick: () => void;
+}) {
+  const { pathname } = useLocation();
+  return (
+    <nav className={to && pathname === to ? 'active' : ''} onClick={onPick}>
+      <a href={to || '#'} onClick={(event) => event.preventDefault()}>
+        <div className="homemenu__item">
+          <div className="selection" />
+          <div className="icon">
+            <Icon icon={icon} size="1x" />
+          </div>
+          <div className="label">{label}</div>
+        </div>
+      </a>
+    </nav>
+  );
+}
 
 export default function MobileMenu({ onClose }: { onClose: () => void }) {
   const location = useLocation();
@@ -80,88 +131,40 @@ export default function MobileMenu({ onClose }: { onClose: () => void }) {
             ) : null}
             <ProfileWidget />
             <QuickAskMenuRow onOpen={onClose} />
-            <HomeMenuItems style={{ marginTop: '1rem' }} onClose={onClose} />
-            <Notification location="home" />
-            {isMikeyOperator(userId) && (
-              <div
-                className={css`
-                  font-weight: bold;
-                  border-top: 1px solid var(--ui-border);
-                  background: #fff;
-                  width: 100%;
-                  text-align: center;
-                  color: ${Color.darkerGray()};
-                  font-size: 2rem;
-                  padding: 1rem;
-                  margin-top: 1rem;
-                `}
-                onClick={() => navigate('/parent')}
-              >
-                <Icon icon="child" />
-                <span style={{ marginLeft: '0.7rem' }}>Parent page</span>
-              </div>
-            )}
-            {canConnectParent && (
-              <div
-                className={css`
-                  font-weight: bold;
-                  border-top: 1px solid var(--ui-border);
-                  background: #fff;
-                  width: 100%;
-                  text-align: center;
-                  color: ${Color.darkerGray()};
-                  font-size: 2rem;
-                  padding: 1rem;
-                  margin-top: 1rem;
-                `}
-                onClick={() => setConnectParentShown(true)}
-              >
-                <Icon icon="child" />
-                <span style={{ marginLeft: '0.7rem' }}>Connect a parent</span>
-              </div>
-            )}
-            {(canSwitchUiLang(userId, userType)) && (
-              <>
-                <div
-                  className={css`
-                    font-weight: bold;
-                    border-top: 1px solid var(--ui-border);
-                    background: #fff;
-                    width: 100%;
-                    text-align: center;
-                    color: ${Color.darkerGray()};
-                    font-size: 2rem;
-                    padding: 1rem;
-                    margin-top: 1rem;
-                  `}
-                  onClick={() => {
+            <HomeMenuItems style={{ marginTop: '1rem' }} onClose={onClose}>
+              {isMikeyOperator(userId) ? (
+                <MenuRow
+                  icon="child"
+                  label="Parent page"
+                  to="/parent"
+                  onPick={() => navigate('/parent')}
+                />
+              ) : null}
+              {canConnectParent ? (
+                <MenuRow
+                  icon="child"
+                  label="Connect a parent"
+                  onPick={() => setConnectParentShown(true)}
+                />
+              ) : null}
+              {canSwitchUiLang(userId, userType) ? (
+                <MenuRow
+                  icon="question-circle"
+                  label="Guide in Korean"
+                  to="/guide"
+                  onPick={() => {
                     onClose();
                     navigate('/guide');
                   }}
-                >
-                  <Icon icon="book" />
-                  <span style={{ marginLeft: '0.7rem' }}>사용 설명서</span>
-                </div>
-              </>
-            )}
+                />
+              ) : null}
+            </HomeMenuItems>
+            <Notification location="home" />
             {username && (
-              <div
-                className={css`
-                  font-weight: bold;
-                  border-top: 1px solid var(--ui-border);
-                  background: #fff;
-                  width: 100%;
-                  text-align: center;
-                  color: ${Color.cranberry()};
-                  font-size: 2rem;
-                  padding: 1rem;
-                  margin-top: 1rem;
-                `}
-                onClick={handleLogout}
-              >
+              <button type="button" className={logoutClass} onClick={handleLogout}>
                 <Icon icon="right-from-bracket" />
-                <span style={{ marginLeft: '0.7rem' }}>Log out</span>
-              </div>
+                <span>Log out</span>
+              </button>
             )}
           </AnimatedDiv>
         );

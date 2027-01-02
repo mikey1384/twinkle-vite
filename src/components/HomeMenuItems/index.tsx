@@ -31,8 +31,11 @@ const deviceIsMobile = isMobile(navigator);
 
 export default function HomeMenuItems({
   style = {},
+  children,
   onClose
 }: {
+  /** more rows, under the last one (the phone menu's) */
+  children?: React.ReactNode;
   style?: React.CSSProperties;
   onClose?: () => void;
 }) {
@@ -157,6 +160,10 @@ export default function HomeMenuItems({
                 padding-left: 0.2rem;
                 color: ${Color.darkerGray()};
                 flex: 0 0 auto;
+                /* one width, so every label starts at the same spot */
+                box-sizing: content-box;
+                width: 1.3em;
+                text-align: center;
               }
               > .label {
                 padding-left: 0.4rem;
@@ -416,6 +423,7 @@ export default function HomeMenuItems({
             </a>
           </nav>
         )}
+        {children}
         <div
           style={{
             fontSize: '1.1rem',

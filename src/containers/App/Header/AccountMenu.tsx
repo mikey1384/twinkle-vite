@@ -148,8 +148,8 @@ export default function AccountMenu({
               gap: '0.8rem'
             }}
           >
-            <Icon icon="book" />
-            <span>사용 설명서</span>
+            <Icon icon="question-circle" />
+            <span>Guide in Korean</span>
           </div>
         ),
         onClick: () => navigate('/guide')

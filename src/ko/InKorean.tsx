@@ -130,6 +130,13 @@ function useReader() {
   );
 }
 
+// An app's own wording ("shared a daily reflection") is part of the site like any
+// button, so its Korean needs no mark. A line that quotes a headline, a title or
+// someone's words does (Mikey, 2027-01-02).
+export function quotesSomeone(text: string) {
+  return /[“”"「『]|(^|\s)[‘'][^’']+[’'](?=$|[\s.,!?])/.test(text);
+}
+
 /** A short line from an app, in Korean once it is ready. */
 export function NoticeInKorean({
   text,
@@ -156,6 +163,7 @@ export function NoticeInKorean({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [text, wanted]);
   if (!wanted || !korean || korean === text) return <>{children(text)}</>;
+  if (!quotesSomeone(text)) return <>{children(korean)}</>;
   return (
     <>
       {children(original ? text : korean)}{' '}
