@@ -10,6 +10,8 @@ import Groups from './Groups';
 import Store from './Store';
 import Stories from './Stories';
 import FamilyCard from './FamilyCard';
+import PickedWorkCard from './PickedWorkCard';
+import Trailblazers from './Trailblazers';
 import LocalContext from './Context';
 import Achievements from './Achievements';
 import { container, Left, Center, Right } from './Styles';
@@ -50,6 +52,8 @@ function Home({
               {section === 'store' && <Store />}
               {section === 'story' && (
                 <>
+                  <PickedWorkCard />
+                  <Trailblazers />
                   <FamilyCard />
                   <Stories />
                 </>

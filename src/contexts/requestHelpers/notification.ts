@@ -115,7 +115,7 @@ export default function notificationRequestHelpers({
             unclaimedVaultXP,
             unclaimedVaultCount
           }
-        } = await request.get(`${URL}/notification?karmaReversals=1${query}`, binding.config);
+        } = await request.get(`${URL}/notification?karmaReversals=1&showings=1${query}`, binding.config);
         binding.assertStillBound();
         return {
           currentChatSubject,
@@ -266,7 +266,7 @@ export default function notificationRequestHelpers({
         const {
           data: { loadMoreNotifications, notifications }
         } = await request.get(
-          `${URL}/notification?karmaReversals=1&lastId=${lastId}${
+          `${URL}/notification?karmaReversals=1&showings=1&lastId=${lastId}${
             cursorTimeStamp ? `&lastTimeStamp=${cursorTimeStamp}` : ''
           }`,
           auth()

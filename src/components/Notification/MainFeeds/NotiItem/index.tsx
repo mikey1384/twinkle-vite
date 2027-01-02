@@ -41,6 +41,9 @@ const NAME_ALONE = new Set([
   'karmaReversal'
 ]);
 
+// news about themselves: nobody did it to them
+const NO_SENDER = new Set(['pass', 'fail', 'memberShowing', 'memberShowingSeen']);
+
 const buildAppItemClass = css`
   position: relative;
   cursor: pointer;
@@ -174,7 +177,7 @@ function NotiItem({
     actionObj.contentType === 'ownerReview' &&
     targetObj.reviewStatus === 'pending';
   const userLabel = useMemo(() => {
-    if (actionObj.contentType !== 'pass' && actionObj.contentType !== 'fail') {
+    if (!NO_SENDER.has(actionObj.contentType)) {
       return (
         <div style={{ display: 'inline' }}>
           <UsernameText

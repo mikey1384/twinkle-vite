@@ -162,19 +162,29 @@ export function consentChange(
 
 type Said = Record<'ko' | 'en', string>;
 export interface Showings {
-  coinsPerViewer: number;
-  paidViewersPerDay: number;
   items: Array<{
     id: number;
+    // the title they were picked with
+    honor: Said | null;
+    // once a day for each parent who sees it and each other member who opens
+    // it: harder work pays more
+    reward: Record<'parent' | 'member', { coins: number; xp: number; aDay: number }>;
     subject: Said;
     title: Said;
     current: boolean;
     url: string;
     show: boolean | null;
     state: 'ask' | 'off' | 'on' | 'needs_parent' | 'parent_asked' | 'parent_no';
+    // a parent's yes is needed first: connect one, or ask the connected one
+    needs?: 'connect' | 'parent' | null;
+    // a picture of the app they made
+    imageUrl?: string | null;
+    // or the newest result on the story
+    score?: { right: number; total: number } | null;
     member: { username: string; pictureUrl: string | null; since: Said };
     today: number;
     week: number;
     coinsToday: number;
+    xpToday: number;
   }>;
 }

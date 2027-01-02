@@ -3870,6 +3870,12 @@ export default function userRequestHelpers({
     async loadShowings() {
       return (await request.get(`${URL}/user/showings`, auth())).data;
     },
+    async loadTrailblazers() {
+      return (await request.get(`${URL}/user/showings/trailblazers`, auth())).data;
+    },
+    async openTrailblazer(slug: string) {
+      return (await request.post(`${URL}/user/showings/opened`, { slug }, auth())).data;
+    },
     async chooseShowing(id: number, show: boolean) {
       return (await request.post(`${URL}/user/showings/${id}`, { show }, auth())).data;
     },

@@ -131,6 +131,10 @@ function NotiMessage({
     contentType: string;
     dayIndex?: number;
     path?: string;
+    coins?: number;
+    xp?: number;
+    viewers?: number;
+    honor?: { ko: string; en: string } | null;
     id: number;
     achievementTitle: string;
     missionTitle: string;
@@ -1239,6 +1243,34 @@ function NotiMessage({
         </>
       );
     }
+    // Their work was picked for other people to see, and how many parents saw
+    // it yesterday (twinkle-api helpers/parentWeek/showing.ts).
+    case 'memberShowing':
+      return (
+        <>
+          <b style={{ color: Color.brownOrange() }}>
+            {targetObj.honor ? `You’re this week’s ${targetObj.honor[uiLang]}!` : 'Your work was picked!'}
+          </b>{' '}
+          Show your work with your name and get {Number(targetObj.coins).toLocaleString()} Coins and{' '}
+          {Number(targetObj.xp).toLocaleString()} XP for each parent who sees it.{' '}
+          <Link to={targetObj.path || '/'} style={{ color: targetLinkColor, fontWeight: 'bold' }}>
+            See it and choose
+          </Link>
+        </>
+      );
+    case 'memberShowingSeen':
+      return (
+        <>
+          <b style={{ color: Color.brownOrange() }}>
+            {Number(targetObj.viewers) === 1 ? '1 person saw your work' : `${targetObj.viewers} people saw your work`}
+          </b>{' '}
+          yesterday. You got {Number(targetObj.coins).toLocaleString()} Coins and{' '}
+          {Number(targetObj.xp).toLocaleString()} XP.{' '}
+          <Link to={targetObj.path || '/'} style={{ color: targetLinkColor, fontWeight: 'bold' }}>
+            See more
+          </Link>
+        </>
+      );
     case 'pass': {
       const message =
         targetObj.contentType === 'mission'

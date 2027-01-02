@@ -28,7 +28,7 @@ export default function Showing({
   // no highlight card under it
   alone: boolean;
 }) {
-  const [{ items, coinsPerViewer, paidViewersPerDay }, setShowings] =
+  const [{ items }, setShowings] =
     useState(initial);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -41,14 +41,20 @@ export default function Showing({
         <h2 id="showing-title">Currently showing</h2>
         <p>
           Your work was picked for other people to see. If you show it, your
-          name and picture go with it, and anyone can open it. You get{' '}
-          {coinsPerViewer} Coins for each parent on Twinkle who sees it, up to{' '}
-          {paidViewersPerDay} a day. You can change this any time.
+          name and picture go with it, and anyone can open it. You can change this any time.
         </p>
         {items.map((item) => (
           <div className="showing-item" key={item.id}>
             <div>
-              <h3>{item.subject[uiLang]}</h3>
+              <h3>{(item.honor || item.subject)[uiLang]}</h3>
+              <p>
+                {item.reward.parent.coins.toLocaleString()} Coins and {item.reward.parent.xp.toLocaleString()} XP for each
+                parent who sees it, up to {item.reward.parent.aDay} a day.
+              </p>
+              <p>
+                {item.reward.member.coins.toLocaleString()} Coins and {item.reward.member.xp.toLocaleString()} XP for each
+                member who opens it, up to {item.reward.member.aDay} a day.
+              </p>
               <fieldset className="showing-choices" disabled={busy}>
                 <label>
                   <input
@@ -85,6 +91,10 @@ export default function Showing({
                   <div>
                     <dt>Coins today</dt>
                     <dd>{item.coinsToday.toLocaleString()}</dd>
+                  </div>
+                  <div>
+                    <dt>XP today</dt>
+                    <dd>{item.xpToday.toLocaleString()}</dd>
                   </div>
                 </dl>
               ) : null}

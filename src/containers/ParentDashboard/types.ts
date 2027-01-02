@@ -43,6 +43,8 @@ export interface StudentsWeek {
   items: Array<{
     slug: string;
     kind: string;
+    // the title the member was picked with
+    honor?: Record<ParentLang, string>;
     member: ShownMember;
     subject: Said;
     title: Said;
