@@ -5,18 +5,24 @@ import type { DashboardPayload, StudentsWeek } from './types';
 const TEXT = {
   ko: {
     title: '다른 학생들의 기록',
-    lead: '학생마다 시작한 날부터 지금까지의 기록입니다.',
-    together: (name?: string) => (name ? `${name} 님과 함께` : '자녀분과 함께')
+    lead: '트윈클닷컴 회원들이 실제로 푼 문제와 만든 앱입니다.',
+    right: '맞힌 답',
+    play: '직접 해 보기',
+    more: '전체 기록 보기',
+    together: '자녀분과 함께 해 보세요!'
   },
   en: {
     title: 'How other students got there',
-    lead: 'What each of them did, from the day they started.',
-    together: (name?: string) => (name ? `Together with ${name}` : 'Together with your child')
+    lead: 'Real questions twin-kle.com members answered, and apps they made.',
+    right: 'Their answer, correct',
+    play: 'Play it yourself',
+    more: 'See the full record',
+    together: 'Try this with your child!'
   }
 };
 
-// How other students got where they are, and where this parent's own child can
-// pick it up. Nobody is named, and nothing asks the parent to share.
+// Other members' real work, how they got there, and where this parent's own
+// child can pick it up. Nothing asks the parent to share.
 export default function StudentsThisWeek({
   lang,
   week,
@@ -37,16 +43,63 @@ export default function StudentsThisWeek({
       <h2 id="pd-students-title">{text.title}</h2>
       <p>{text.lead}</p>
       <ul className="pd-students-work">
-        {week.items.map(({ slug, kind, subject, title, first, next, url }) => (
+        {week.items.map(({ slug, kind, subject, title, question, app, steps, first, next, url }) => (
           <li key={slug}>
-            <a href={url[lang]} target="_blank" rel="noreferrer">
-              <span>{subject[lang]}</span>
-              <b>{title[lang]}</b>
-            </a>
-            <p>
-              <b>{text.together(dashboard?.child.username)}</b>
-              {(started.has(kind) ? next : first)[lang]}
-            </p>
+            {app ? (
+              <a className="pd-work-show" href={app.playUrl} target="_blank" rel="noreferrer">
+                <img src={app.imageUrl} alt={app.title} loading="lazy" />
+              </a>
+            ) : question ? (
+              <div className="pd-work-show">
+                <figure className="pd-work-paper">
+                  <figcaption>{question.when[lang]}</figcaption>
+                  {/* checked by the server: plain tags and math only */}
+                  <div lang={question.lang} dangerouslySetInnerHTML={{ __html: question.promptHtml }} />
+                  <ol lang={question.lang}>
+                    {question.choicesHtml.map((choice, index) => (
+                      <li key={index} className={index === question.answer ? 'is-right' : undefined}>
+                        <i aria-hidden="true">{'ABCDE'[index]}</i>
+                        <span dangerouslySetInnerHTML={{ __html: choice }} />
+                        {index === question.answer ? <em lang={lang}>{text.right}</em> : null}
+                      </li>
+                    ))}
+                  </ol>
+                </figure>
+              </div>
+            ) : null}
+            <div className="pd-work-told">
+              <p className="pd-work-subject">{subject[lang]}</p>
+              <h3>{title[lang]}</h3>
+              {steps?.length ? (
+                <ol className="pd-work-steps">
+                  {steps.map((step) => (
+                    <li key={step.when[lang]} className={step.alone ? 'is-alone' : undefined}>
+                      <time>{step.when[lang]}</time>
+                      <span>{step.how[lang]}</span>
+                      {step.total ? (
+                        <b>
+                          {step.right}/{step.total}
+                        </b>
+                      ) : null}
+                    </li>
+                  ))}
+                </ol>
+              ) : null}
+              <p className="pd-work-links">
+                {app ? (
+                  <a href={app.playUrl} target="_blank" rel="noreferrer">
+                    {text.play}
+                  </a>
+                ) : null}
+                <a href={url[lang]} target="_blank" rel="noreferrer">
+                  {text.more}
+                </a>
+              </p>
+              <div className="pd-work-together">
+                <b>{text.together}</b>
+                <span>{(started.has(kind) ? next : first)[lang]}</span>
+              </div>
+            </div>
           </li>
         ))}
       </ul>

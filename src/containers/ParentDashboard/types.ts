@@ -42,6 +42,11 @@ export interface StudentsWeek {
     first: Said;
     next: Said;
     url: Said;
+    // the real work: a question they answered, or the app they made
+    question?: { promptHtml: string; choicesHtml: string[]; answer: number; lang: ParentLang; when: Said };
+    app?: { title: string; imageUrl: string; playUrl: string };
+    // from the first try to the latest
+    steps?: Array<{ when: Said; how: Said; right?: number; total?: number; alone?: boolean }>;
   }>;
 }
 
