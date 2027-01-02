@@ -19,7 +19,7 @@ import { setAnalyticsUser, trackEvent } from '~/helpers/analytics';
 import { useAppContext } from '~/contexts';
 import { SITE_NAME } from '~/constants/siteBrand';
 const createDevAccountLabel = 'Create dev account';
-const iForgotMyPasswordLabel = 'I forgot my password';
+const iForgotMyPasswordLabel = 'I forgot my username or password';
 
 export default function Main({
   onShowForgotPasswordForm,

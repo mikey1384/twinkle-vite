@@ -78,6 +78,9 @@ const WEBSITE_AGENT_TAB_ID = `${Date.now().toString(36)}-${Math.random()
   .toString(36)
   .slice(2, 10)}`;
 
+const batteryEmptyMessage =
+  'Your AI battery is empty, so the call ended. It refills every day.';
+
 export default function useAISocket({
   activeChatChannelIdRef,
   usingChatRef,
@@ -846,9 +849,11 @@ export default function useAISocket({
 
     function handleAICallMaxDurationReached(meta?: { callId?: string }) {
       if (!aiVoiceSession.matches(meta?.callId)) return;
+      // said here and where they were talking: a call that just stops looks broken
+      showToast({ message: batteryEmptyMessage });
       onSetAICallEnding(false);
       onSetAICall(null);
-      void endAiVoiceCall(false).catch(() => {});
+      void endAiVoiceCall(false, batteryEmptyMessage).catch(() => {});
     }
 
     function handleAIVoiceSessionStarted({

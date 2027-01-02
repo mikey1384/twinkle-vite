@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import usePendingAction from '~/helpers/hooks/usePendingAction';
+import BothLanguages from '~/components/BothLanguages';
 import Input from '~/components/Texts/Input';
 import Button from '~/components/Button';
 import { useAppContext } from '~/contexts';
@@ -8,9 +9,11 @@ import { getErrorMessage } from '~/helpers/errorMessageHelpers';
 import { useNavigate } from 'react-router-dom';
 
 export default function PasswordForm({
-  resetToken
+  resetToken,
+  username
 }: {
   resetToken: string;
+  username: string;
 }) {
   const { pendingAction, runAction } = usePendingAction();
   const navigate = useNavigate();
@@ -22,12 +25,19 @@ export default function PasswordForm({
 
   return (
     <div>
-      <p>Please enter your new password</p>
+      <p>
+        <BothLanguages
+          en={`New password for ${username}`}
+          ko="새 비밀번호를 정해 주세요"
+        />
+      </p>
       <div style={{ marginTop: '1rem' }}>
         <Input
           autoFocus
           value={password}
-          placeholder="Enter your new Password"
+          aria-label="New password · 새 비밀번호"
+          autoComplete="new-password"
+          placeholder="New password · 새 비밀번호"
           onChange={(text) => {
             setErrorMsg('');
             setPassword(text.trim());
@@ -63,7 +73,7 @@ export default function PasswordForm({
           color="blue"
           onClick={handleSubmit}
         >
-          Confirm
+          <BothLanguages inline en="Save" ko="저장" />
         </Button>
       </div>
     </div>
@@ -75,7 +85,7 @@ export default function PasswordForm({
 
   async function handleSubmitRequest() {
     if (!isValidPassword(password)) {
-      return setErrorMsg('Passwords need to be at least 5 characters long');
+      return setErrorMsg('At least 5 characters, please. · 5자 이상으로 정해 주세요.');
     }
     try {
       const { profilePicUrl, userId, username } = await changePassword({

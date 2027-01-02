@@ -2635,6 +2635,36 @@ export default function userRequestHelpers({
         return handleError(error);
       }
     },
+    // one email with every account on the address; the answer never says
+    // whether there is one
+    async recoverByEmail(email: string) {
+      try {
+        const { data } = await request.put(
+          `${URL}/user/account/recover`,
+          { email },
+          auth()
+        );
+        return data;
+      } catch (error) {
+        return handleError(error);
+      }
+    },
+    async askForAccountHelp(ask: {
+      userId: number;
+      email: string;
+      text: string;
+    }) {
+      try {
+        const { data } = await request.post(
+          `${URL}/user/account/recover/help`,
+          ask,
+          auth()
+        );
+        return data;
+      } catch (error) {
+        return handleError(error);
+      }
+    },
     async sendVerificationEmail({
       email,
       which,

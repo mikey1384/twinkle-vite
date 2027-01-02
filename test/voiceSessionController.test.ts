@@ -205,3 +205,16 @@ test('a call error releases audio but keeps text gated until final persistence i
   await ending;
   assert.equal(f.controller.getSnapshot().phase, 'text');
 });
+
+test('a call the voice service never picked up says it may be tried again', async () => {
+  const f = fixture();
+  const call = f.controller.start({ channelId: 1 });
+  f.microphones[0].resolve(f.stream().media);
+  await new Promise((done) => setTimeout(done));
+  f.connections[0].result.resolve({ started: false, error: 'No answer', retry: true });
+  await new Promise((done) => setTimeout(done));
+  f.ends[0].result.resolve();
+  await assert.rejects(call, { message: 'No answer', retry: true });
+  // over before the second try starts
+  assert.equal(f.controller.getSnapshot().phase, 'text');
+});

@@ -120,7 +120,16 @@ export async function startAiVoiceCall(
     throw new Error(
       'Finish the current reply or choice before starting voice.'
     );
-  await aiVoiceSession.start({ channelId, topicId, ...options });
+  const call = { channelId, topicId, ...options };
+  try {
+    await aiVoiceSession.start(call);
+  } catch (error: any) {
+    // The voice service didn't pick up: once more, quietly. Only when the
+    // failed call is fully over, so two never run at the same time.
+    if (!error?.retry || aiVoiceSession.getSnapshot().phase !== 'text')
+      throw error;
+    await aiVoiceSession.start(call);
+  }
   if (aiVoiceSession.getSnapshot().phase === 'voice')
     trackEvent('voice_call_start', { has_topic: Boolean(topicId) });
 }

@@ -39,6 +39,7 @@ export function createVoiceSessionController(deps: {
     started: boolean;
     assistantName?: 'Zero' | 'Ciel';
     error?: string;
+    retry?: boolean;
   }>;
   disconnect(callId: string, handoff: boolean): Promise<void>;
   stopPlayback(): void;
@@ -146,8 +147,9 @@ export function createVoiceSessionController(deps: {
         const result = await deps.connect({ ...input, callId });
         if (!matches(callId) || state.phase !== 'connecting') return;
         if (!result.started)
-          throw new Error(
-            result.error || 'Unable to connect. You can keep typing.'
+          throw Object.assign(
+            new Error(result.error || 'Unable to connect. You can keep typing.'),
+            { retry: Boolean(result.retry) }
           );
         set({
           phase: 'voice',

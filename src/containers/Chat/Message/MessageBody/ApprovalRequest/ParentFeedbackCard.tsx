@@ -15,10 +15,10 @@ import ShownAppDetails, { type ShownApp } from './ShownAppDetails';
 // their learning page, to say why they are here.
 export interface ParentFeedback {
   from: string;
-  kind: 'idea' | 'problem' | 'other' | 'parent' | 'teacher' | 'build' | 'app';
+  kind: 'idea' | 'problem' | 'other' | 'parent' | 'teacher' | 'build' | 'app' | 'account';
   text: string;
   sentAt: number;
-  answer: 'reply' | 'read' | '';
+  answer: 'reply' | 'read' | 'letin' | '';
   reply: string;
   seenAt: number | null;
   byEmail?: boolean;
@@ -29,6 +29,13 @@ export interface ParentFeedback {
     level: string;
     birthday: string;
     signupReason: SignupReason | null;
+  } | null;
+  // someone who can't get into an account that has no email
+  account?: {
+    username: string;
+    joinedAt: number;
+    lastActive: number;
+    branch: string;
   } | null;
   // the app they show with this note
   app?: ShownApp | null;
@@ -50,6 +57,14 @@ const LEARNER_TITLES: Record<string, string> = {
   other: 'Told us why they’re here'
 };
 
+// with the year: how old an account is helps tell whose it is
+const day = (seconds: number) =>
+  new Date(seconds * 1000).toLocaleDateString('en-US', {
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric'
+  });
+
 const TITLES: Record<string, string> = {
   idea: 'A parent has an idea',
   problem: 'A parent had a problem',
@@ -69,27 +84,49 @@ export default function ParentFeedbackCard({
 }) {
   const answerParentFeedback = useAppContext((v) => v.requestHelpers.answerParentFeedback);
   const [reply, setReply] = useState('');
-  const [submitting, setSubmitting] = useState<'reply' | 'read' | null>(null);
+  const [submitting, setSubmitting] = useState<'reply' | 'read' | 'letin' | null>(null);
   const [failed, setFailed] = useState('');
   const waiting = status === 'pending';
-  const { learner } = feedback;
+  const { learner, account } = feedback;
 
   return (
     <ErrorBoundary componentPath="Chat/Message/ApprovalRequest/ParentFeedbackCard">
       <BuildMessageCard
         bannerIcon="comment"
-        bannerText={learner ? 'Not in the community' : 'From a parent'}
-        title={(learner ? LEARNER_TITLES : TITLES)[feedback.kind] || TITLES.other}
+        bannerText={
+          account
+            ? 'Locked out'
+            : learner
+              ? 'Not in the community'
+              : 'From a parent'
+        }
+        title={
+          account
+            ? `Can’t get into ${account.username}`
+            : (learner ? LEARNER_TITLES : TITLES)[feedback.kind] || TITLES.other
+        }
         chips={
           <BuildMessageCardChip icon={waiting ? 'clock' : 'check'} muted={!waiting}>
-            {waiting ? 'New' : feedback.answer === 'reply' ? 'Answered' : 'Read'}
+            {waiting ? 'New' : feedback.answer === 'letin' ? 'Let in' : feedback.answer === 'reply' ? 'Answered' : 'Read'}
           </BuildMessageCardChip>
         }
         actions={
           waiting ? (
             <>
+              {account ? (
+                <GameCTAButton
+                  variant="success"
+                  size="md"
+                  icon="key"
+                  loading={submitting === 'letin'}
+                  disabled={!!submitting}
+                  onClick={() => handleAnswer('letin')}
+                >
+                  Let them in
+                </GameCTAButton>
+              ) : null}
               <GameCTAButton
-                variant="success"
+                variant={account ? 'neutral' : 'success'}
                 size="md"
                 icon="paper-plane"
                 loading={submitting === 'reply'}
@@ -119,6 +156,13 @@ export default function ParentFeedbackCard({
           {feedback.app ? (
             <ShownAppDetails app={feedback.app} requestId={requestId} />
           ) : null}
+          {account ? (
+            <p>
+              Joined {day(account.joinedAt)}. Last here{' '}
+              {day(account.lastActive)}.
+              {account.branch ? ` Branch: ${account.branch}.` : ''}
+            </p>
+          ) : null}
           {learner ? (
             <div>
               {learnerFacts(learner).map(({ name, text }) => (
@@ -131,7 +175,7 @@ export default function ParentFeedbackCard({
           {waiting ? (
             <div>
               <Textarea
-                aria-label={learner ? 'Answer to this person' : 'Answer to the parent'}
+                aria-label={learner || account ? 'Answer to this person' : 'Answer to the parent'}
                 placeholder="Write back (optional)"
                 minRows={2}
                 maxRows={12}
@@ -140,16 +184,22 @@ export default function ParentFeedbackCard({
                 disabled={!!submitting}
                 onChange={(event) => setReply(event.target.value)}
               />
-              <p>
+              {account ? (
+                <p>
+                  Let them in saves this email on the account and sends it a
+                  link to choose a new password. An answer goes to the same
+                  email.
+                </p>
+              ) : <p>
                 Your answer shows on their {learner ? 'learning' : 'parent'} page
                 {feedback.byEmail ? ' and goes to them by email.' : '. They have no email with us.'}
-              </p>
+              </p>}
             </div>
           ) : feedback.answer === 'reply' ? (
             <>
               <p>You answered:</p>
               <blockquote>{feedback.reply}</blockquote>
-              <p>{feedback.seenAt ? `They opened it ${when(feedback.seenAt)}.` : 'They haven’t opened it yet.'}</p>
+              {account ? null : <p>{feedback.seenAt ? `They opened it ${when(feedback.seenAt)}.` : 'They haven’t opened it yet.'}</p>}
             </>
           ) : null}
           {failed ? <p role="alert">{failed}</p> : null}
@@ -158,7 +208,7 @@ export default function ParentFeedbackCard({
     </ErrorBoundary>
   );
 
-  async function handleAnswer(answer: 'reply' | 'read') {
+  async function handleAnswer(answer: 'reply' | 'read' | 'letin') {
     setSubmitting(answer);
     setFailed('');
     try {

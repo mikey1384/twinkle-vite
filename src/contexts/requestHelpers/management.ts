@@ -1224,7 +1224,7 @@ export default function managementRequestHelpers({
       }
     },
     // a parent's idea or feedback: write back, or mark it read
-    async answerParentFeedback(answer: { itemId: number; answer: 'reply' | 'read'; text?: string }) {
+    async answerParentFeedback(answer: { itemId: number; answer: 'reply' | 'read' | 'letin'; text?: string }) {
       try {
         const {
           data: { status }

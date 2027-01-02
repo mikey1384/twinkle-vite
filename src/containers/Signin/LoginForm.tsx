@@ -153,7 +153,10 @@ export default function LoginForm({
           onClick={onShowForgotPasswordForm}
           className={linkButtonClass}
         >
-          {say('I forgot my password', '비밀번호를 잊으셨습니까?')}
+          {say(
+            'I forgot my username or password',
+            '아이디나 비밀번호를 잊으셨습니까?'
+          )}
         </button>
         {(googleCandidates.length > 0 && googleIdToken) || googleNoAccount ? (
           <GoogleResult
