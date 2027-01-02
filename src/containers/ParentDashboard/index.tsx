@@ -44,11 +44,13 @@ import {
 } from './copy';
 import ParentBetaBar from './ParentBetaBar';
 import ParentHeader from './ParentHeader';
+import StudentsThisWeek from './StudentsThisWeek';
 import type {
   CheerKind,
   ConciergeNote,
   DashboardPayload,
-  DashboardPreferences
+  DashboardPreferences,
+  StudentsWeek
 } from './types';
 import { useOffenseBetaGate } from '~/helpers/hooks/useOffenseBetaGate';
 import './parentDashboard.css';
@@ -337,6 +339,7 @@ export default function ParentDashboard({
   const [grown, setGrown] = useState<string[]>([]);
   // approved children who are still making their account
   const [finishing, setFinishing] = useState<string[]>([]);
+  const [studentsWeek, setStudentsWeek] = useState<StudentsWeek | null>(null);
   // the link their child sent them
   const connectWithCode = useAppContext(
     (v) => v.requestHelpers.connectChildWithCode
@@ -605,6 +608,7 @@ export default function ParentDashboard({
         setLinks([]);
         setGrown([]);
         setFinishing([]);
+        setStudentsWeek(null);
         setInviteError('');
         setMakingChild(false);
         setMadeChild(null);
@@ -720,6 +724,7 @@ export default function ParentDashboard({
           setLinks(res.links);
           setGrown(Array.isArray(res.grown) ? res.grown : []);
           setFinishing(Array.isArray(res.finishing) ? res.finishing : []);
+          setStudentsWeek(res.studentsWeek || null);
           loaded = true;
           setLinksLoaded(true);
         })
@@ -1212,6 +1217,7 @@ export default function ParentDashboard({
   function renderDashboard(d: DashboardPayload) {
     const startsPlan = actsAsParent && d.plan.card === 'start';
     const childName = d.child.username;
+    const childLink = links.find((link) => link.child?.userId === d.child.userId);
     const unusedLink = links.find(
       (link) => link.used === false && link.child?.userId === d.child.userId
     );
@@ -1320,7 +1326,7 @@ export default function ParentDashboard({
                 {hasApps ? t.heroTitlePost : t.heroTitleEmptyPost}
               </h1>
               {d.activity ? (
-                <ChildActivity lang={lang} dashboard={d} />
+                <ChildActivity lang={lang} dashboard={d} learner={childLink?.needsCard} />
               ) : (
                 <p className="pd-hero-sub">{t.heroLead}</p>
               )}
@@ -1727,6 +1733,7 @@ export default function ParentDashboard({
 
         <section className="pd-sec">
           <div className="pd-shell">
+            <StudentsThisWeek lang={lang} week={d.studentsWeek} dashboard={d} />
             {actsAsParent ? <AskGuide lang={lang} /> : null}
             <MagazineGuide t={t} lang={lang} learning={d.learningSnapshots} />
           </div>
@@ -2016,6 +2023,7 @@ export default function ParentDashboard({
             </div>
           ) : null}
           {addChild}
+          <StudentsThisWeek lang={lang} week={studentsWeek} />
           {actsAsParent ? <AskGuide lang={lang} /> : null}
           <MagazineGuide t={t} lang={lang} />
           {feedbackCard}

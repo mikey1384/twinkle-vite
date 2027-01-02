@@ -13,6 +13,38 @@ export interface DashboardPreferences {
   updatedAt: number | null;
 }
 
+type Said = Record<ParentLang, string>;
+
+// A finished mock exam. new: unseen questions, no AI help, natural pace.
+export interface ExamResult {
+  at: number;
+  exam: Said;
+  right: number;
+  total: number;
+  answered: number;
+  // essays or spoken answers, marked apart, aren't counted here
+  partly?: true;
+  kind: 'new' | 'practice' | 'helped';
+}
+
+// How other students got where they are, approved before any parent sees it.
+// Each story opens a public page. Nobody is named.
+export interface StudentsWeek {
+  from: string;
+  to: string;
+  url: Said;
+  items: Array<{
+    slug: string;
+    kind: string;
+    subject: Said;
+    title: Said;
+    // what a child who hasn't started this, or who has, can do next
+    first: Said;
+    next: Said;
+    url: Said;
+  }>;
+}
+
 export interface DashboardPayload {
   version: string;
   lang: ParentLang;
@@ -66,6 +98,12 @@ export interface DashboardPayload {
   };
   // missing before the server sends it; newest day first
   activity?: Array<{ date: string; kinds: Array<{ kind: string; count: number | null }> }>;
+  // missing before the server sends them; oldest first
+  exams?: ExamResult[];
+  // the page this parent made of them; missing when they can't share
+  examsShared?: Said | null;
+  // missing until a week is approved
+  studentsWeek?: StudentsWeek | null;
   // null until the new-member missions launch
   missions?: Array<{ key: string; done: number; total: number }> | null;
   portfolio: Array<{

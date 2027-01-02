@@ -1449,6 +1449,8 @@ registerMethods('user', [
   'startGuardianCheck',
   'loadParentOffer',
   'makeApprovedParentAccount',
+  'shareChildRecord',
+  'stopChildShare',
   'finishGuardianCheck',
   'loadUserReferrals',
   'verifyPassphrase',

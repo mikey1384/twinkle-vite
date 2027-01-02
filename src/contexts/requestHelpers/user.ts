@@ -3855,6 +3855,12 @@ export default function userRequestHelpers({
         { token }
       );
     },
+    async shareChildRecord(childUserId: number) {
+      return parentLinkRequest('post', 'links/share', { childUserId });
+    },
+    async stopChildShare(childUserId: number) {
+      return parentLinkRequest('post', 'links/share/stop', { childUserId });
+    },
     async makeApprovedParentAccount(account: {
       token: string;
       username: string;

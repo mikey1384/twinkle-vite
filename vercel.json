@@ -130,6 +130,10 @@
   ],
   "rewrites": [
     {
+      "source": "/week/:path*",
+      "destination": "https://api.twinkle.network/week/:path*"
+    },
+    {
       "source": "/m/1/alzebra",
       "destination": "https://api.twinkle.network/telemetry/m/1/alzebra"
     },
