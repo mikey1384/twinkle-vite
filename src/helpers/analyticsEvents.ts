@@ -183,6 +183,7 @@ export const analyticsEventSchemas = {
   video_play: { video_id: number },
   search: {
     search_filter: oneOf(
+      'all',
       'subjects',
       'videos',
       'links',

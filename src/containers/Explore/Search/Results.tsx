@@ -1,29 +1,25 @@
 import { countBand } from '~/helpers/analyticsEvents';
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import Button from '~/components/Button';
 import Loading from '~/components/Loading';
 import ContentListItem from '~/components/ContentListItem';
 import LoadMoreButton from '~/components/Buttons/LoadMoreButton';
-import Link from '~/components/Link';
 import { stringIsEmpty } from '~/helpers/stringHelpers';
 import { trackEvent } from '~/helpers/analytics';
 import { Color } from '~/constants/css';
 import { useAppContext, useExploreContext, useKeyContext } from '~/contexts';
-import { User } from '~/types';
+import { mergeResults, SEARCH_TYPES, type SearchType } from './mergeResults';
 
-export default function Results({
-  filter,
-  searchText
-}: {
-  filter: string;
-  searchText: string;
-}) {
+// every kind of post is searched at once, so the page keeps one list
+const filter = 'all';
+
+export default function Results({ searchText }: { searchText: string }) {
   const searchContent = useAppContext((v) => v.requestHelpers.searchContent);
   const resultObj = useExploreContext((v) => v.state.search.resultObj);
   const viewerId = Number(useKeyContext((v) => v.myState.userId) || 0);
   const page = useExploreContext((v) => v.state.search.pages?.[filter]);
   const cached = page?.viewerId === viewerId && page?.text === searchText;
-  const loadMoreButton = cached && page.loadMoreButton;
+  const more: SearchType[] = cached ? page.more || [] : [];
   const onLoadSearchResults = useExploreContext(
     (v) => v.actions.onLoadSearchResults
   );
@@ -47,10 +43,7 @@ export default function Results({
 
     async function doSearch() {
       try {
-        const { results, loadMoreButton } = await searchContent({
-          filter: filter === 'links' ? 'url' : filter.slice(0, -1),
-          searchText
-        });
+        const { results, more } = await searchTypes(SEARCH_TYPES);
         if (version !== requestVersion.current) return;
         trackEvent('search', {
           search_filter: filter,
@@ -59,7 +52,7 @@ export default function Results({
         onLoadSearchResults({
           filter,
           results,
-          loadMoreButton,
+          more,
           searchText,
           viewerId
         });
@@ -70,19 +63,9 @@ export default function Results({
       }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [filter, searchText, searching, viewerId, retry]);
+  }, [searchText, searching, viewerId, retry]);
 
-  const availableFilters = useMemo(
-    () =>
-      ['videos', 'links', 'subjects'].filter(
-        (availableFilter) => availableFilter !== filter
-      ),
-    [filter]
-  );
-
-  const resultsShown = useMemo(() => {
-    return !searching && searchText.length > 1;
-  }, [searchText.length, searching]);
+  const resultsShown = !searching && searchText.length > 1;
 
   return (
     <div
@@ -101,11 +84,11 @@ export default function Results({
         ))}
       {resultsShown &&
         (resultObj[filter] || []).map(
-          (result: { id: number; contentType: string; uploader: User }) => (
+          (result: any) => (
             <div
-              key={result.id}
-              data-scroll-anchor-id={`explore-search:${filter}:${result.contentType}:${result.id}`}
-              data-scroll-anchor-secondary-id={String(result.id)}
+              key={`${result.contentType}:${result.id}`}
+              data-scroll-anchor-id={`explore-search:${result.contentType}:${result.id}`}
+              data-scroll-anchor-secondary-id={`${result.contentType}:${result.id}`}
               data-scroll-anchor-content-key={`${result.contentType}:${result.id}`}
             >
               <ContentListItem
@@ -115,41 +98,21 @@ export default function Results({
             </div>
           )
         )}
-      {!searching && resultObj[filter]?.length === 0 && (
-        <div
+      {resultsShown && resultObj[filter]?.length === 0 && (
+        <p
           style={{
-            marginTop: '5rem',
-            fontSize: '2.5rem',
+            margin: '5rem 0',
+            fontSize: '2rem',
             fontWeight: 'bold',
             color: Color.darkerGray(),
-            justifyContent: 'center',
-            display: 'flex',
-            flexDirection: 'column'
+            textAlign: 'center',
+            overflowWrap: 'anywhere'
           }}
         >
-          <div style={{ textAlign: 'center' }}>
-            <p>{`No ${filter} found`}</p>
-            <div
-              style={{ marginTop: '5rem', fontSize: '2rem', lineHeight: 1.7 }}
-            >
-              Search {`"${searchText}"`} for:
-              <div style={{ marginTop: '2rem' }}>
-                {availableFilters.map((availableFilter, index) => (
-                  <p style={{ textTransform: 'capitalize' }} key={index}>
-                    <Link
-                      style={{ cursor: 'pointer' }}
-                      to={`../${availableFilter}`}
-                    >
-                      {availableFilter}
-                    </Link>
-                  </p>
-                ))}
-              </div>
-            </div>
-          </div>
-        </div>
+          Nothing found for “{searchText.trim()}”
+        </p>
       )}
-      {!searching && loadMoreButton && (
+      {!searching && more.length > 0 && (
         <div style={{ paddingBottom: '8rem' }}>
           <LoadMoreButton
             filled
@@ -161,18 +124,28 @@ export default function Results({
     </div>
   );
 
+  async function searchTypes(types: readonly SearchType[], shown: any[] = []) {
+    const pages = await Promise.all(
+      types.map(async (type) => {
+        const shownResults = shown.filter((r) => r.contentType === type);
+        const { results, loadMoreButton } = await searchContent({
+          filter: type,
+          searchText,
+          ...(shownResults.length ? { shownResults } : {})
+        });
+        return { type, results, loadMoreButton };
+      })
+    );
+    return mergeResults(pages);
+  }
+
   async function loadMoreSearchResults() {
     const version = requestVersion.current;
     try {
       setLoadingMore(true);
-      const { results: moreResults, loadMoreButton } = await searchContent({
-        filter:
-          filter === 'links' ? 'url' : filter.substring(0, filter.length - 1),
-        searchText,
-        shownResults: resultObj[filter] || []
-      });
+      const next = await searchTypes(more, resultObj[filter] || []);
       if (version !== requestVersion.current) return;
-      onLoadMoreSearchResults({ results: moreResults, filter, loadMoreButton });
+      onLoadMoreSearchResults({ filter, ...next });
     } catch (error) {
       console.error('Failed to load more search results:', error);
     } finally {

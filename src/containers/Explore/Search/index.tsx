@@ -1,7 +1,5 @@
 import React, { useMemo } from 'react';
 import { stringIsEmpty } from '~/helpers/stringHelpers';
-import { css } from '@emotion/css';
-import TopFilter from './TopFilter';
 import Results from './Results';
 import SearchBox from './Box';
 import ErrorBoundary from '~/components/ErrorBoundary';
@@ -44,16 +42,9 @@ export default function Search({
           innerRef={innerRef}
         />
         {!isStringEmpty && (
-          <>
-            <TopFilter
-              className={css`
-                width: 100%;
-                margin-top: 16px;
-              `}
-              selectedFilter={category}
-            />
-            <Results searchText={searchText} filter={category} />
-          </>
+          <div style={{ marginTop: '16px' }}>
+            <Results searchText={searchText} />
+          </div>
         )}
       </div>
     </ErrorBoundary>

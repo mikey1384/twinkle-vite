@@ -679,7 +679,7 @@ export default function ExploreReducer(
           },
           pages: {
             ...state.search.pages,
-            [action.filter]: { viewerId: action.viewerId, text: action.searchText, loadMoreButton: action.loadMoreButton }
+            [action.filter]: { viewerId: action.viewerId, text: action.searchText, more: action.more }
           }
         }
       };
@@ -696,7 +696,7 @@ export default function ExploreReducer(
           },
           pages: {
             ...state.search.pages,
-            [action.filter]: { ...state.search.pages[action.filter], loadMoreButton: action.loadMoreButton }
+            [action.filter]: { ...state.search.pages[action.filter], more: action.more }
           }
         }
       };

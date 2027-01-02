@@ -97,7 +97,7 @@ export default function Explore({ category }: { category: ExploreCategory }) {
   });
   const itemsReady = useExploreContext((v) => {
     if (searching) {
-      const page = v.state.search.pages?.[category];
+      const page = v.state.search.pages?.all;
       return page?.viewerId === viewerId && page.text === searchText;
     }
     switch (category) {

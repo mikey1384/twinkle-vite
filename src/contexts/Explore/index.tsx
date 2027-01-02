@@ -51,9 +51,7 @@ export const initialExploreState = {
   },
   search: {
     resultObj: {
-      subjects: [],
-      links: [],
-      videos: []
+      all: []
     },
     pages: {},
     searchText: ''

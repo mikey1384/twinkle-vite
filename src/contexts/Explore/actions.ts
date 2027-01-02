@@ -395,17 +395,17 @@ export default function ExploreActions(dispatch: Dispatch) {
     onLoadMoreSearchResults({
       filter,
       results,
-      loadMoreButton
+      more
     }: {
       filter: string;
       results: object[];
-      loadMoreButton: boolean;
+      more: string[];
     }) {
       return dispatch({
         type: 'LOAD_MORE_SEARCH_RESULTS',
         filter,
         results,
-        loadMoreButton
+        more
       });
     },
     onLoadPlaylists({
@@ -447,13 +447,13 @@ export default function ExploreActions(dispatch: Dispatch) {
       viewerId,
       filter,
       results,
-      loadMoreButton,
+      more,
       searchText
     }: {
       viewerId: number;
       filter: string;
       results: object[];
-      loadMoreButton: boolean;
+      more: string[];
       searchText: string;
     }) {
       return dispatch({
@@ -461,7 +461,7 @@ export default function ExploreActions(dispatch: Dispatch) {
         viewerId,
         filter,
         results,
-        loadMoreButton,
+        more,
         searchText
       });
     },

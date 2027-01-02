@@ -3238,7 +3238,7 @@ export default function contentRequestHelpers({
     }) {
       try {
         const { data } = await request.get(
-          `${URL}/content/search?filter=${filter}&searchText=${searchText}${
+          `${URL}/content/search?filter=${filter}&searchText=${encodeURIComponent(searchText)}${
             limit ? `&limit=${limit}` : ''
           }${
             shownResults
