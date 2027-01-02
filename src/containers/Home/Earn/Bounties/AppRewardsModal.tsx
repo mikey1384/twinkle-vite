@@ -84,10 +84,13 @@ export function AppAskButton({
 export default function AppRewardsModal({
   app,
   slot = 'card',
+  favorite,
   onHide
 }: {
   app: EarnHubApp;
   slot?: BountySlot;
+  // phones: the star lives here, not on every row
+  favorite?: React.ReactNode;
   onHide: () => void;
 }) {
   const openApp = useOpenBountyApp();
@@ -122,6 +125,7 @@ export default function AppRewardsModal({
           <Button variant="ghost" onClick={onHide}>
             Close
           </Button>
+          {favorite}
           {/* the agent window opens over the page, so the modal closes */}
           <AskAgentButton
             label="How do I earn the rewards?"

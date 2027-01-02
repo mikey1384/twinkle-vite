@@ -12,7 +12,7 @@ import ArenaButton from './ArenaButton';
 import CoverPage from './CoverPage';
 import { openArenaCompanion } from './ExamCompanionChoice';
 import ExamScope from './ExamScope';
-import RewardOffer from './RewardOffer';
+import { RewardSummary } from './RewardOffer';
 import MasteryProgress from './MasteryProgress';
 import { TodayArenaGoals } from './AIStory/Game/ArenaGoals';
 import AskAgentButton from '~/components/Buttons/AskAgentButton';
@@ -275,7 +275,8 @@ export default function Battles({
                       {exam.name}{exam.nameEn !== exam.name && <> <small>{exam.nameEn}</small></>}
                     </strong>
                     <ExamScope examKey={exam.key} />
-                    {exam.mastery && <MasteryProgress progress={exam.mastery} />}
+                    {/* Hard only, or once it has begun: new students have not met it yet */}
+                    {exam.mastery && (modes[exam.key] === 'hard' || exam.mastery.clears > 0 || !!exam.mastery.completed || !!exam.mastery.pending) && <MasteryProgress progress={exam.mastery} />}
                     {exam.ageLevel != null && <p className={introCls}>Age level: {exam.ageLevel >= 19 ? 'Adult' : exam.ageLevel}</p>}
                     {exam.access && <div className={cooldownCls} role="status">
                       <p>{exam.access.message}</p>
@@ -345,7 +346,7 @@ export default function Battles({
                               {option.items} questions · {option.minutes} min
                             </span>
                             {option.rewards?.[modes[exam.key] || 'normal'] && (
-                              <RewardOffer offer={option.rewards[modes[exam.key] || 'normal']} length={option.length} compact />
+                              <RewardSummary offer={option.rewards[modes[exam.key] || 'normal']} length={option.length} />
                             )}
                           </button>
                         );
@@ -528,11 +529,19 @@ const cooldownCls = css`
 `;
 
 const lengthCls = css`
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: center;
-  gap: 1rem;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 18rem;
+  align-content: center;
+  gap: 0.2rem 1rem;
+  text-align: left;
+  > b {
+    align-self: end;
+  }
+  > div {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    align-self: center;
+  }
   padding: 0.7rem 1rem;
   border: 2px solid ${ARENA.line};
   border-radius: 8px;

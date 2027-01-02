@@ -26,8 +26,8 @@ import { AppAskButton, AppRewardsButton } from './AppRewardsModal';
 // member still has left in it today. The button opens the published app page
 // (/app/:id) for everyone — including the app's own creator, who would land in
 // the workspace editor if this pointed at /build/:id. When the server ranks
-// the App Store, the card also carries its rank and this week's players; on
-// phones this same card is the compact ranked row.
+// the App Store, the card also carries its rank and this week's players.
+// Phones use it for "Recommended for you" only; the list is PhoneAppRow.
 export default function AppCard({
   app,
   rank,
@@ -104,9 +104,11 @@ export default function AppCard({
         {note && <div className={noteClass}>{note}</div>}
         {playersLine && <div className={playersClass}>{playersLine}</div>}
         <div className={statusClass}>{status.line}</div>
-        <div className={barClass} role="img" aria-label={status.line}>
-          <i style={{ width: `${Math.round(status.ratio * 100)}%` }} />
-        </div>
+        {status.ratio > 0 && (
+          <div className={barClass} role="img" aria-label={status.line}>
+            <i style={{ width: `${Math.round(status.ratio * 100)}%` }} />
+          </div>
+        )}
         <AppRewardsButton app={app} slot={slot} />
       </div>
       <div className={actionsClass}>

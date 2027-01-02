@@ -7,6 +7,7 @@ import Button from '~/components/Button';
 import AskAgentButton from '~/components/Buttons/AskAgentButton';
 import AppCard from './AppCard';
 import AppRow from './AppRow';
+import PhoneAppRow from './PhoneAppRow';
 import TopPickCard from './TopPickCard';
 import YourAppCard from './YourAppCard';
 import RecentAppTile from './RecentAppTile';
@@ -115,9 +116,13 @@ export default function Bounties({
             <Loading style={{ height: '12rem' }} />
           ) : !ranked ? (
             <div className={shelfClass}>
-              {apps.map((app) => (
-                <AppCard key={app.buildId} app={app} />
-              ))}
+              {apps.map((app) =>
+                isPhone ? (
+                  <PhoneAppRow key={app.buildId} app={app} />
+                ) : (
+                  <AppCard key={app.buildId} app={app} />
+                )
+              )}
               <YourAppCard />
             </div>
           ) : isPhone ? (
@@ -131,7 +136,7 @@ export default function Bounties({
                 />
               )}
               {(showAll ? apps : apps.slice(0, PHONE_FIRST_ROWS)).map((app) => (
-                <AppCard
+                <PhoneAppRow
                   key={app.buildId}
                   app={app}
                   rank={app.popularity?.rank}

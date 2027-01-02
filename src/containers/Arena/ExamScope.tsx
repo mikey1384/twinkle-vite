@@ -25,8 +25,8 @@ export default function ExamScope({ examKey }: { examKey: string }) {
 
 const scopeCls = css`
   display: flex;
-  flex-direction: column;
-  gap: 0.2rem;
+  flex-wrap: wrap;
+  gap: 0 0.8rem;
   margin: 0;
   padding: 0.8rem 1rem;
   border-radius: 6px;

@@ -9,7 +9,8 @@ import type { EarnHubApp, EarnHubRule } from './useEarnHub';
 const n = (value: number) => value.toLocaleString('en-US');
 
 function amount(xp: number, coins: number) {
-  return [xp > 0 && `${n(xp)} XP`, coins > 0 && `${n(coins)} Coins`]
+  const coinsText = `${n(coins)} Coins`;
+  return [xp > 0 && `${n(xp)} XP`, coins > 0 && coinsText]
     .filter(Boolean)
     .join(' + ');
 }
@@ -96,18 +97,19 @@ export function getAppStatus(app: EarnHubApp): { line: string; ratio: number } {
         ? 'open'
         : 'closed';
   if (!left) {
-    if (rematch === 'open')
-      return {
-        line: paid
-          ? `You earned ${paid} today · the daily rematch is still open`
-          : 'The daily rematch is open today',
-        ratio: paid ? 1 : 0
-      };
-    if (paid)
-      return {
-        line: `You earned ${paid} today${rematch === 'closed' ? ' · come back tomorrow' : ''}`,
-        ratio: 1
-      };
+    if (rematch === 'open') {
+      const lineText = paid
+        ? `You earned ${paid} today · the daily rematch is still open`
+        : 'The daily rematch is open today';
+      return { line: lineText, ratio: paid ? 1 : 0 };
+    }
+    if (paid) {
+      const lineText =
+        rematch === 'closed'
+          ? `You earned ${paid} today · come back tomorrow`
+          : `You earned ${paid} today`;
+      return { line: lineText, ratio: 1 };
+    }
     if (rematch === 'unknown') return { line: "See today's rewards", ratio: 0 };
     // Closed without a claim here: the day's XP from all apps is used up.
     return claimed || app.today.capReached
@@ -116,17 +118,19 @@ export function getAppStatus(app: EarnHubApp): { line: string; ratio: number } {
   }
   // Nothing paid yet (even after a zero-pay solve): still "Earn up to".
   if (paid) {
+    const earnedXPText = `${n(day.earnedXP)} of ${n(day.totalXP)} XP`;
+    const earnedCoinsText = `${n(day.earnedCoins)} of ${n(day.totalCoins)} Coins`;
     const parts = [
-      day.totalXP > 0 && `${n(day.earnedXP)} of ${n(day.totalXP)} XP`,
-      day.totalCoins > 0 &&
-        `${n(day.earnedCoins)} of ${n(day.totalCoins)} Coins`
+      day.totalXP > 0 && earnedXPText,
+      day.totalCoins > 0 && earnedCoinsText
     ].filter(Boolean);
     const ratio =
       day.totalXP > 0
         ? day.earnedXP / day.totalXP
         : day.earnedCoins / Math.max(1, day.totalCoins);
+    const lineText = `Earned ${parts.join(' · ')} today`;
     return {
-      line: `Earned ${parts.join(' · ')} today`,
+      line: lineText,
       ratio: Math.min(1, ratio)
     };
   }
@@ -138,10 +142,8 @@ export function getAppStatus(app: EarnHubApp): { line: string; ratio: number } {
       rule.attemptsToday > 0 &&
       !rule.earnedToday
   );
-  return {
-    line: `Earn up to ${amount(day.totalXP, day.totalCoins)} today${
-      tried ? ' · not solved yet' : ''
-    }`,
-    ratio: 0
-  };
+  const lineText = tried
+    ? `Earn up to ${amount(day.totalXP, day.totalCoins)} today · not solved yet`
+    : `Earn up to ${amount(day.totalXP, day.totalCoins)} today`;
+  return { line: lineText, ratio: 0 };
 }

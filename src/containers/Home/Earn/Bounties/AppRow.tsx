@@ -18,7 +18,7 @@ import { useBountySeen, useOpenBountyApp } from './bountyTracking';
 import { AppAskButton, AppRewardsButton } from './AppRewardsModal';
 
 // One line of the desktop "See all apps" list: rank, picture, who made it,
-// what it pays and how many played this week. Phones use AppCard rows instead.
+// what it pays and how many played this week. Phones use PhoneAppRow.
 export default function AppRow({ app }: { app: EarnHubApp }) {
   const openApp = useOpenBountyApp();
   const seenRef = useBountySeen(app, 'row');
