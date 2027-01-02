@@ -395,7 +395,10 @@ test('Studio Channel Overhaul: distinct Chat Left Sidebar rows, pinned Lumine in
   // 1. Distinct Chat Left Sidebar row + Lumine sender preview + zero gradients
   assert.match(leftChannelSrc, /inset 3px 0 0 #4f46e5/);
   assert.match(leftChannelSrc, /background-color: #4f46e5;/);
-  assert.match(leftChannelSrc, /Studio<\/span>/);
+  assert.match(
+    leftChannelSrc,
+    /\{isMovieChannel \? 'Movie' : 'Studio'\}\s*<\/span>/
+  );
   assert.match(leftChannelSrc, /isLuminePreviewMessage/);
   assert.match(leftChannelSrc, /lumineSender\s*\?\s*'Lumine'/);
   assert.doesNotMatch(leftChannelSrc, /linear-gradient/);
