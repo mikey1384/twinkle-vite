@@ -103,7 +103,7 @@ export default function UsernameHistoryModal({
                   </div>
                   {myId === userId && (
                     <Button
-                      color="red"
+                      color="danger"
                       variant="ghost"
                       style={{ padding: 0, marginLeft: '1rem' }}
                       onClick={() => setUsernameToDelete(username)}

@@ -132,7 +132,6 @@ function PublicGroupCard({
       {path ? (
         <Button
           className="public-group-card__open"
-          color="logoBlue"
           variant="solid"
           tone="raised"
           size="sm"

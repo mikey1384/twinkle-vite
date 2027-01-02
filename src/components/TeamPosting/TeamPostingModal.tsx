@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import Modal from '~/components/Modal';
 import ModalFooter from '~/components/Modal/Footer';
 import Button from '~/components/Button';
-import { useAppContext, useKeyContext } from '~/contexts';
+import { useAppContext } from '~/contexts';
 import { chatFormClass, chatFormModalClass } from '~/containers/Chat/Modals/chatFormStyles';
 import TeamPostingSettings, {
   teamPostingDraftChanged,
@@ -23,7 +23,6 @@ export default function TeamPostingModal({
   onHide: () => void;
 }) {
   const saveTeamPosting = useAppContext((v) => v.requestHelpers.saveTeamPosting);
-  const doneColor = useKeyContext((v) => v.theme.done.color);
   const [draft, setDraft] = useState(() => teamPostingDraftOf(posting));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -61,7 +60,6 @@ export default function TeamPostingModal({
         <ModalFooter>
           <Button variant="ghost" disabled={saving} onClick={onHide}>Cancel</Button>
           <Button
-            color={doneColor}
             loading={saving}
             disabled={saving || !teamPostingDraftChanged(draft, posting)}
             onClick={handleSave}

@@ -127,7 +127,6 @@ export default function useVersionHistory({
         title: 'Restore this version?',
         description: RESTORE_STOPS_LUMINE_TEXT,
         descriptionFontSize: '1.1rem',
-        confirmButtonColor: 'orange',
         confirmButtonLabel: 'Restore',
         modalOverModal: true
       });

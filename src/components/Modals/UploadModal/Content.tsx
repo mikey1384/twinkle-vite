@@ -74,7 +74,6 @@ export default function UploadModalContent({
             <Button
               variant="soft"
               tone="raised"
-              color="logoBlue"
               onClick={onFileUploadSelect}
               style={{
                 display: 'flex',
@@ -121,7 +120,7 @@ export default function UploadModalContent({
             <Button
               variant="soft"
               tone="raised"
-              color="pink"
+              color="partner"
               onClick={onAIGenerateSelect}
               style={{
                 display: 'flex',

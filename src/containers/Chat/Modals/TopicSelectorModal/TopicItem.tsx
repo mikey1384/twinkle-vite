@@ -187,7 +187,6 @@ function TopicItem({
         {canEditTopic && (
           <Button
             aria-label="Topic settings"
-            color="darkerGray"
             style={chatTopicActionStyle}
             variant="ghost"
             onClick={() => setIsEditing(true)}
@@ -206,7 +205,7 @@ function TopicItem({
             <Button
               aria-label={isPinned ? 'Unpin topic' : 'Pin topic'}
               aria-pressed={isPinned}
-              color="darkerGray"
+              color="neutral"
               style={chatTopicActionStyle}
               variant={isPinned ? 'soft' : 'ghost'}
               onClick={handlePinTopic}
@@ -219,7 +218,6 @@ function TopicItem({
         {isBasicallyOwner && !hideFeatureButton && (
           <Button
             aria-label={isFeatured ? 'Featured topic' : 'Feature topic'}
-            color="darkerGray"
             style={chatTopicActionStyle}
             disabledOpacity={1}
             variant="ghost"
@@ -233,7 +231,7 @@ function TopicItem({
         {directDeleteButtonShown && (
           <Button
             aria-label="Delete topic"
-            color="red"
+            color="danger"
             style={chatTopicActionStyle}
             variant="ghost"
             onClick={() => setDeleteConfirmShown(true)}
@@ -245,7 +243,6 @@ function TopicItem({
         {currentTopicId !== id && (
           <Button
             aria-label="Open topic"
-            color="darkerGray"
             style={chatTopicActionStyle}
             variant="ghost"
             onClick={handleSelectTopic}

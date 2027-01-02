@@ -459,7 +459,6 @@ export default function Payment() {
         </div>
         <div className={actionsClass}>
           <Button
-            color="darkerGray"
             variant="outline"
             loading={refreshing}
             onClick={handleRefresh}
@@ -468,7 +467,6 @@ export default function Payment() {
             Refresh
           </Button>
           <Button
-            color="logoBlue"
             variant="soft"
             loading={portalLoading}
             disabled={!hasStripeCustomer}
@@ -510,7 +508,6 @@ export default function Payment() {
             </label>
             {paymentDue ? (
               <Button
-                color="logoBlue"
                 variant="soft"
                 loading={toggleLoading}
                 onClick={() => handleTogglePayment(true)}
@@ -629,7 +626,6 @@ export default function Payment() {
               ) : null}
             </div>
             <Button
-              color="logoBlue"
               loading={infraCheckoutLoading}
               disabled={Boolean(infraCharge?.configError)}
               style={{ flexShrink: 0, whiteSpace: 'nowrap' }}

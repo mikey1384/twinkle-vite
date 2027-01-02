@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { css } from '@emotion/css';
-import Button from '~/components/Button';
+import Button, { type ButtonColor } from '~/components/Button';
 import Icon from '~/components/Icon';
 import { Color } from '~/constants/css';
 import {
@@ -350,47 +350,47 @@ export default function RoadmapPanel({
   const stallChoices: Array<{
     action: RoadmapAction;
     label: string;
-    color: string;
+    color: ButtonColor;
   }> =
     stall?.reason === 'unverified'
       ? [
           {
             action: 'mark_done',
             label: 'It works, mark it done',
-            color: 'green'
+            color: 'success'
           },
           {
             action: 'replan_milestone',
             label: 'Re-plan it into smaller steps',
-            color: 'violet'
+            color: 'plan'
           },
           {
             action: 'keep_trying',
             label: 'Keep trying anyway',
-            color: 'violet'
+            color: 'plan'
           },
           {
             action: 'next_milestone',
             label: 'Move on to the next milestone',
-            color: 'darkerGray'
+            color: 'neutral'
           }
         ]
       : [
-          { action: 'keep_trying', label: 'Keep trying', color: 'violet' },
+          { action: 'keep_trying', label: 'Keep trying', color: 'plan' },
           {
             action: 'mark_done',
             label: 'It works, mark it done',
-            color: 'green'
+            color: 'success'
           },
           {
             action: 'replan_milestone',
             label: 'Re-plan it into smaller steps',
-            color: 'violet'
+            color: 'plan'
           },
           {
             action: 'next_milestone',
             label: 'Move on to the next milestone',
-            color: 'darkerGray'
+            color: 'neutral'
           }
         ];
   const fixingNote = stalled ? '' : current?.fixingNote || '';
@@ -546,7 +546,7 @@ export default function RoadmapPanel({
             ) : null}
             {canAct && !generating && !stall ? (
               <Button
-                color="violet"
+                color="plan"
                 variant="solid"
                 uppercase={false}
                 stretch

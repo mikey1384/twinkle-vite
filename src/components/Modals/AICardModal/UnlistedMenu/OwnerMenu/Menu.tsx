@@ -330,7 +330,7 @@ export default function Menu({
           }}
           title="Distill this card?"
           confirmButtonLabel="Distill"
-          confirmButtonColor="purple"
+          confirmButtonColor="theme"
           disabled={isDistilling || distillRefreshing || !previewIsCurrent}
           descriptionFontSize="1.5rem"
           description={

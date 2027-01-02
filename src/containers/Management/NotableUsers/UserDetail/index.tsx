@@ -173,7 +173,6 @@ export default function UserDetail() {
             <div className={emptyStateClass}>
               <div>{error}</div>
               <Button
-                color="logoBlue"
                 variant="soft"
                 onClick={() => setReloadKey((k) => k + 1)}
               >

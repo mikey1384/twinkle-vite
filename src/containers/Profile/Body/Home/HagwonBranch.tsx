@@ -159,7 +159,6 @@ export default function HagwonBranch() {
               Cancel
             </Button>
             <Button
-              color="logoBlue"
               disabled={
                 !picked || saving || (needsName && name.trim().length < 2)
               }

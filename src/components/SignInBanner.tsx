@@ -117,7 +117,7 @@ export default function SignInBanner({
         <Button
           variant="soft"
           tone="raised"
-          color="green"
+          color="success"
           uppercase={false}
           onClick={onOpenSigninModal}
         >

@@ -93,18 +93,18 @@ export default function MeetupBranchCard({ branchId }: { branchId: number }) {
               ? `Merged into "${branch.mergedIntoName}"`
               : 'Marked not real'}
           </b>
-          <Button size="sm" variant="ghost" color="darkGray" onClick={() => setChanging(true)}>
+          <Button size="sm" variant="ghost" onClick={() => setChanging(true)}>
             Change decision
           </Button>
         </div>
       ) : (
         <>
           <div style={{ display: 'flex', gap: '0.6rem', flexWrap: 'wrap' }}>
-            <Button loading={pendingAction === 'official'} size="sm" color="green" disabled={busy} onClick={() => review('official')}>
+            <Button loading={pendingAction === 'official'} size="sm" color="success" disabled={busy} onClick={() => review('official')}>
               <Icon icon="check" style={{ marginRight: '0.5rem' }} />
               Make official
             </Button>
-            <Button loading={pendingAction === 'reject'} size="sm" variant="soft" color="red" disabled={busy} onClick={() => review('reject')}>
+            <Button loading={pendingAction === 'reject'} size="sm" variant="soft" color="danger" disabled={busy} onClick={() => review('reject')}>
               Not a real branch
             </Button>
           </div>
@@ -134,7 +134,6 @@ export default function MeetupBranchCard({ branchId }: { branchId: number }) {
                 loading={pendingAction === 'merge'}
                 size="sm"
                 variant="soft"
-                color="logoBlue"
                 disabled={busy || !mergeInto}
                 onClick={() => review('merge')}
               >

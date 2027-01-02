@@ -21,7 +21,6 @@ export default function AppTransferModal({
   onHide: () => void;
 }) {
   const userId = useKeyContext((v) => v.myState.userId);
-  const doneColor = useKeyContext((v) => v.theme.done.color);
   const isOwner = Number(build.userId) === userId;
   const [partner, setPartner] = useState<UserSearchResult | null>(
     isOwner ? null : { id: build.userId, username: build.username }
@@ -83,7 +82,6 @@ export default function AppTransferModal({
                 Cancel
               </Button>
               <Button
-                color={doneColor}
                 disabled={!partner}
                 onClick={() => setStarted(true)}
               >
@@ -105,14 +103,14 @@ export default function AppTransferModal({
               }}
             >
               <Button
-                color={doneColor}
+                color="theme"
                 variant={mode === 'want' ? 'solid' : 'soft'}
                 onClick={() => setMode('want')}
               >
                 Sell or trade
               </Button>
               <Button
-                color={doneColor}
+                color="theme"
                 variant={mode === 'send' ? 'solid' : 'soft'}
                 onClick={() => setMode('send')}
               >

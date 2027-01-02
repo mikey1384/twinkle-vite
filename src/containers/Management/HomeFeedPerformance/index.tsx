@@ -232,11 +232,10 @@ function HomeFeedFactor() {
               </button>
             ))}
           </div>
-          <Button color="darkerGray" variant="outline" onClick={handleRefresh}>
+          <Button variant="outline" onClick={handleRefresh}>
             Refresh
           </Button>
           <Button
-            color="darkerGray"
             variant="outline"
             loading={exportingFormat === 'csv'}
             onClick={() => handleExport('csv')}
@@ -245,7 +244,6 @@ function HomeFeedFactor() {
             CSV
           </Button>
           <Button
-            color="darkerGray"
             variant="outline"
             loading={exportingFormat === 'json'}
             onClick={() => handleExport('json')}
@@ -254,7 +252,7 @@ function HomeFeedFactor() {
             JSON
           </Button>
           <Button
-            color="red"
+            color="danger"
             variant="outline"
             loading={clearing}
             onClick={handleClear}
@@ -269,7 +267,7 @@ function HomeFeedFactor() {
         {!loading && error ? (
           <div className={emptyStateClass}>
             <div>{error}</div>
-            <Button color="logoBlue" variant="soft" onClick={handleRefresh}>
+            <Button variant="soft" onClick={handleRefresh}>
               Try Again
             </Button>
           </div>
@@ -642,7 +640,6 @@ function PerformanceExportButtons({
   return (
     <>
       <Button
-        color="darkerGray"
         variant="outline"
         loading={exportingFormat === 'csv'}
         onClick={() => handleExport('csv')}
@@ -651,7 +648,6 @@ function PerformanceExportButtons({
         CSV
       </Button>
       <Button
-        color="darkerGray"
         variant="outline"
         loading={exportingFormat === 'json'}
         onClick={() => handleExport('json')}
@@ -754,7 +750,6 @@ function EffortLevelFactor() {
             ))}
           </div>
           <Button
-            color="darkerGray"
             variant="outline"
             onClick={() => setReloadKey((key) => key + 1)}
           >
@@ -770,7 +765,6 @@ function EffortLevelFactor() {
           <div className={emptyStateClass}>
             <div>{error}</div>
             <Button
-              color="logoBlue"
               variant="soft"
               onClick={() => setReloadKey((key) => key + 1)}
             >
@@ -951,7 +945,6 @@ function AiCardIssuesFactor() {
             ))}
           </div>
           <Button
-            color="darkerGray"
             variant="outline"
             onClick={() => setReloadKey((key) => key + 1)}
           >
@@ -966,7 +959,6 @@ function AiCardIssuesFactor() {
           <div className={emptyStateClass}>
             <div>{error}</div>
             <Button
-              color="logoBlue"
               variant="soft"
               onClick={() => setReloadKey((key) => key + 1)}
             >
@@ -1165,7 +1157,6 @@ function GrammarFactor() {
             ))}
           </div>
           <Button
-            color="darkerGray"
             variant="outline"
             onClick={() => setReloadKey((key) => key + 1)}
           >
@@ -1181,7 +1172,6 @@ function GrammarFactor() {
           <div className={emptyStateClass}>
             <div>{error}</div>
             <Button
-              color="logoBlue"
               variant="soft"
               onClick={() => setReloadKey((key) => key + 1)}
             >

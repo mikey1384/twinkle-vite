@@ -130,14 +130,13 @@ export default function CheckinLinkPage() {
                 </GameCTAButton>
                 <Button
                   variant="ghost"
-                  color="darkGray"
                   onClick={() => onOpenSigninModal()}
                 >
                   I already have an account
                 </Button>
               </>
             ) : (
-              <Button color="logoBlue" onClick={() => onOpenSigninModal()}>
+              <Button onClick={() => onOpenSigninModal()}>
                 Sign in to check in
               </Button>
             )}

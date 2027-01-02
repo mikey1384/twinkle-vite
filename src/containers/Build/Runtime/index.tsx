@@ -2891,7 +2891,7 @@ export default function BuildRuntime({
                   variant="compact"
                   buttonVariant="ghost"
                   icon="share"
-                  color="logoBlue"
+                  color="theme"
                   iconSize="1x"
                   linkPath={`/app/${build.id}`}
                   siteAddress={build.publicAddress}
@@ -2955,7 +2955,7 @@ export default function BuildRuntime({
                 description={`Close ${build.title || 'this app'}? It will stop running and start over next time you open it.`}
                 descriptionFontSize="1.7rem"
                 confirmButtonLabel="Close app"
-                confirmButtonColor="rose"
+                confirmButtonColor="danger"
                 onConfirm={handleConfirmCloseApp}
                 onHide={() => setCloseConfirmShown(false)}
               />

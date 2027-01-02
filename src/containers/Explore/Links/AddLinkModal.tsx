@@ -13,12 +13,8 @@ import {
   finalizeEmoji
 } from '~/helpers/stringHelpers';
 import { useAppContext, useExploreContext } from '~/contexts';
-import { useRoleColor } from '~/theme/hooks/useRoleColor';
 
 export default function AddLinkModal({ onHide }: { onHide: () => void }) {
-  const { color: doneColor } = useRoleColor('done', {
-    fallback: 'blue'
-  });
   const uploadContent = useAppContext((v) => v.requestHelpers.uploadContent);
   const onUploadLink = useExploreContext((v) => v.actions.onUploadLink);
   const submittingRef = useRef(false);
@@ -156,7 +152,6 @@ export default function AddLinkModal({ onHide }: { onHide: () => void }) {
             Cancel
           </Button>
           <Button
-            color={doneColor}
             onClick={handleSubmit}
             disabled={submitDisabled() || submitting}
             loading={submitting}

@@ -157,7 +157,6 @@ export default function BonusView({
               variant="solid"
               loading={bonusSubmitting}
               disabled={bonusSelectedChoiceIndex === undefined}
-              color="logoBlue"
               onClick={onConfirm}
             >
               Confirm

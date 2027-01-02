@@ -96,7 +96,7 @@ export default function ConnectParentModal({ onHide }: { onHide: () => void }) {
             </p>
             <div className="row">
               <Button
-                color="green"
+                color="success"
                 variant="solid"
                 disabled={busy}
                 onClick={() => run(() => answer({ linkId: link.id, yes: true }))}
@@ -141,7 +141,7 @@ export default function ConnectParentModal({ onHide }: { onHide: () => void }) {
                       14, we’ll check with you first before it ends for good.
                     </p>
                     <Button
-                      color="red"
+                      color="danger"
                       variant="solid"
                       disabled={busy}
                       onClick={() =>
@@ -192,7 +192,7 @@ export default function ConnectParentModal({ onHide }: { onHide: () => void }) {
                 <h3>Send this link to your parent</h3>
                 <output className="link">{link}</output>
                 <div className="row">
-                  <Button color="logoBlue" variant="solid" onClick={handleSend}>
+                  <Button variant="solid" onClick={handleSend}>
                     {copied ? 'Copied' : canShare ? 'Send it' : 'Copy link'}
                   </Button>
                   <Button variant="soft" onClick={() => setLink('')}>
@@ -214,7 +214,6 @@ export default function ConnectParentModal({ onHide }: { onHide: () => void }) {
                 </p>
                 <div className="row">
                   <Button
-                    color="logoBlue"
                     variant="solid"
                     disabled={busy}
                     onClick={() =>

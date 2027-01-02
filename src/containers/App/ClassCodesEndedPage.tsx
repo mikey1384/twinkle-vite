@@ -26,7 +26,6 @@ export default function ClassCodesEndedPage() {
         </p>
         <Button
           variant="solid"
-          color="logoBlue"
           size="lg"
           onClick={() => (userId ? navigate('/') : onOpenSigninModal())}
         >

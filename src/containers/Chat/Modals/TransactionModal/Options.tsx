@@ -21,7 +21,7 @@ export default function Options({
       <Button
         variant={selectedOption === 'want' ? 'solid' : 'soft'}
         tone="raised"
-        color="logoBlue"
+        color="theme"
         onClick={() => onSelectOption('want')}
       >
         I want to see what {partnerName} has (Trade)
@@ -30,7 +30,7 @@ export default function Options({
         variant={selectedOption === 'offer' ? 'solid' : 'soft'}
         tone="raised"
         style={{ marginTop: '1rem' }}
-        color="pink"
+        color="theme"
         onClick={() => onSelectOption('offer')}
       >
         {`I want to show ${partnerName} what I have`}
@@ -39,7 +39,7 @@ export default function Options({
         variant={selectedOption === 'send' ? 'solid' : 'soft'}
         tone="raised"
         style={{ marginTop: '1rem' }}
-        color="green"
+        color="theme"
         onClick={() => onSelectOption('send')}
       >
         {`I want to send ${partnerName} something`}

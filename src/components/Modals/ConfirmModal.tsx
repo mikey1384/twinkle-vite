@@ -1,8 +1,6 @@
 import React, { useId, useRef, useState } from 'react';
 import Modal from '~/components/Modal';
-import Button from '~/components/Button';
-import { Color } from '~/constants/css';
-import { useRoleColor } from '~/theme/hooks/useRoleColor';
+import Button, { type ButtonColor } from '~/components/Button';
 
 const areYouSureLabel = 'Are you sure?';
 const cancelLabel = 'Cancel';
@@ -15,7 +13,7 @@ export default function ConfirmModal({
   onHide,
   title,
   onConfirm,
-  confirmButtonColor = '',
+  confirmButtonColor = 'theme',
   confirmButtonLabel = confirmLabel,
   isReverseButtonOrder,
   modalOverModal: _modalOverModal = false,
@@ -28,7 +26,7 @@ export default function ConfirmModal({
   onHide: () => void;
   title: any;
   onConfirm: () => void;
-  confirmButtonColor?: string;
+  confirmButtonColor?: ButtonColor;
   confirmButtonLabel?: string;
   isReverseButtonOrder?: boolean;
   modalOverModal?: boolean;
@@ -36,15 +34,9 @@ export default function ConfirmModal({
   // mount inside this element instead of #modal (a fixed page above it)
   portalTarget?: HTMLElement;
 }) {
-  const { colorKey: doneColorKey } = useRoleColor('done', {
-    fallback: 'blue'
-  });
   const id = useId();
   const [submitting, setSubmitting] = useState(false);
   const submittingRef = useRef(false);
-  const appliedConfirmColor =
-    confirmButtonColor ||
-    (doneColorKey && doneColorKey in Color ? doneColorKey : 'blue');
   const handleClose = () => {
     if (!submittingRef.current) onHide();
   };
@@ -70,7 +62,7 @@ export default function ConfirmModal({
               loading={submitting}
               disabled={disabled}
               style={{ marginRight: '0.8rem' }}
-              color={appliedConfirmColor}
+              color={confirmButtonColor}
               onClick={handleConfirm}
             >
               {confirmButtonLabel}
@@ -92,7 +84,7 @@ export default function ConfirmModal({
             <Button
               loading={submitting}
               disabled={disabled}
-              color={appliedConfirmColor}
+              color={confirmButtonColor}
               onClick={handleConfirm}
             >
               {confirmButtonLabel}

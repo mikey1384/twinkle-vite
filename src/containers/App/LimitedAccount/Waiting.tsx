@@ -45,7 +45,6 @@ export default function Waiting({ onLogout }: { onLogout: () => void }) {
         <div>
           {!declined && (
             <Button
-              color="logoBlue"
               variant="solid"
               onClick={() => window.location.reload()}
             >

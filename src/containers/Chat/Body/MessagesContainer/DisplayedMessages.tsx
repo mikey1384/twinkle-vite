@@ -1096,7 +1096,7 @@ export default function DisplayedMessages({
                 <Button
                   size="sm"
                   shape="pill"
-                  color={displayedThemeColor || profileTheme}
+                  theme={displayedThemeColor || profileTheme}
                   uppercase={false}
                   onClick={pins?.leaveHistory}
                 >

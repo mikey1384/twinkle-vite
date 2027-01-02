@@ -100,7 +100,6 @@ export default function RewardSettingsModal({
             </Button>
             {presentation.state === 'needs_review' && (
               <Button
-                color="logoBlue"
                 loading={busy}
                 disabled={!canSend}
                 onClick={handleSubmit}
@@ -112,7 +111,7 @@ export default function RewardSettingsModal({
               <>
                 <Button
                   variant="outline"
-                  color="logoBlue"
+                  color="theme"
                   disabled={busy}
                   onClick={() => setDiffOpen(true)}
                 >
@@ -120,7 +119,7 @@ export default function RewardSettingsModal({
                 </Button>
                 <Button
                   variant="ghost"
-                  color="redOrange"
+                  color="danger"
                   disabled={busy}
                   onClick={() =>
                     setConfirmingDecline({
@@ -132,7 +131,6 @@ export default function RewardSettingsModal({
                   No thanks
                 </Button>
                 <Button
-                  color="logoBlue"
                   loading={busy}
                   disabled={busy}
                   onClick={() => handleAccept()}
@@ -151,7 +149,7 @@ export default function RewardSettingsModal({
                   Keep thinking
                 </Button>
                 <Button
-                  color="redOrange"
+                  color="danger"
                   loading={busy}
                   disabled={busy}
                   onClick={handleDecline}
@@ -164,7 +162,6 @@ export default function RewardSettingsModal({
               (['removed', 'check_changes'].includes(presentation.state) &&
                 (settings.canPublish || hasUnsavedChanges))) && (
               <Button
-                color="logoBlue"
                 disabled={busy || agentEditing}
                 onClick={onPublish}
               >
@@ -437,7 +434,6 @@ export default function RewardSettingsModal({
           onClose={() => setDiffOpen(false)}
           footer={(diff) => (
             <Button
-              color="logoBlue"
               loading={busy}
               disabled={
                 busy ||

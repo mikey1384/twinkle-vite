@@ -317,7 +317,6 @@ export default function MyTopicsManager() {
                     {sharedSearchActive && (
                       <Button
                         variant="soft"
-                        color="logoBlue"
                         tone="raised"
                         onClick={() => setSharedSearchText('')}
                         style={{

@@ -24,7 +24,7 @@ export default function RewardReason({
     <Button
       aria-pressed={reasonId === selectedReasonId}
       disabled={disabled}
-      color={reason.color}
+      color={reasonId === selectedReasonId ? 'theme' : 'neutral'}
       onClick={() => {
         if (!disabled) onSelectReasonId(reasonId);
       }}

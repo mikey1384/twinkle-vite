@@ -82,7 +82,7 @@ export default function HelpChat() {
         {helpers.map((one) => (
           <Button
             key={one.userId}
-            color="logoBlue"
+            color="theme"
             variant={open?.userId === one.userId ? 'solid' : 'soft'}
             onClick={() => {
               setError('');
@@ -115,7 +115,7 @@ export default function HelpChat() {
               value={text}
               onChange={(e) => setText(e.target.value)}
             />
-            <Button color="green" variant="solid" type="submit" disabled={busy || !text.trim()}>
+            <Button color="success" variant="solid" type="submit" disabled={busy || !text.trim()}>
               Send
             </Button>
           </form>

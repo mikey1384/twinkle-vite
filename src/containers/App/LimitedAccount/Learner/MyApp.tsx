@@ -169,7 +169,6 @@ export default function MyApp() {
         {renderFailed()}
         <Button
           type="submit"
-          color="logoBlue"
           variant="solid"
           loading={busy === 'ask'}
           disabled={Boolean(busy) || working || !message.trim()}
@@ -241,7 +240,6 @@ export default function MyApp() {
                 </label>
               )}
               <Button
-                color="logoBlue"
                 variant="solid"
                 loading={busy === 'show'}
                 disabled={Boolean(busy) || !note.trim()}
@@ -296,7 +294,6 @@ export default function MyApp() {
                 ) : (
                   <Button
                     type="submit"
-                    color="logoBlue"
                     variant="solid"
                     loading={busy === 'ask'}
                     disabled={Boolean(busy) || !message.trim()}
@@ -325,7 +322,6 @@ export default function MyApp() {
     }
     return (
       <Button
-        color="logoBlue"
         variant="soft"
         size="sm"
         aria-expanded={showing}

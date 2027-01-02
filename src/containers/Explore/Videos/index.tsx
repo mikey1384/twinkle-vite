@@ -101,7 +101,7 @@ export default function Videos() {
                   onClick: onOpenAddPlaylistModal,
                   variant: 'soft' as const,
                   tone: 'raised' as const,
-                  color: 'darkerGray',
+                  color: 'neutral',
                   disabled: !canEditPlaylists
                 }
               ]}

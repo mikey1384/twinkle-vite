@@ -54,7 +54,7 @@ export default function BottomNavButtons({
             disabled={nextButtonDisabled}
             style={{ fontSize: '1.7rem' }}
             onClick={currentSlide + 1 === slideCount ? onFinish : onNext}
-            color={currentSlide + 1 === slideCount ? 'brownOrange' : 'green'}
+            color={currentSlide + 1 === slideCount ? 'theme' : 'success'}
           >
             {currentSlide + 1 === slideCount ? finishLabel : nextLabel}
           </Button>

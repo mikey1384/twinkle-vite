@@ -301,7 +301,6 @@ export default function MemberMission({ mission }: { mission: any }) {
                     // the same blue for everyone, on the side "next" is
                     <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '1.4rem' }}>
                       <Button
-                        color="logoBlue"
                         variant="solid"
                         size="lg"
                         trailingIcon="arrow-right"

@@ -21,7 +21,6 @@ export default function TitleSelectionModal({
   onHide: () => void;
 }) {
   const userId = useKeyContext((v) => v.myState.userId);
-  const doneColor = useKeyContext((v) => v.theme.done.color);
   const loadUserTitles = useAppContext((v) => v.requestHelpers.loadUserTitles);
   const onSetUserState = useAppContext((v) => v.user.actions.onSetUserState);
   const updateUserTitle = useAppContext(
@@ -109,7 +108,6 @@ export default function TitleSelectionModal({
           <Button
             disabled={selectedTitle === currentTitle}
             loading={submitting}
-            color={doneColor}
             onClick={handleConfirm}
           >
             {confirmLabel}

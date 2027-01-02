@@ -105,7 +105,7 @@ export default function StepGuide({
                 <p ref={lineRef} tabIndex={-1} role="status">
                   {line}
                 </p>
-                <Button color="logoBlue" variant="solid" size="lg" loading={busy} disabled={disabled} onClick={onPress}>
+                <Button variant="solid" size="lg" loading={busy} disabled={disabled} onClick={onPress}>
                   {button}
                 </Button>
               </div>

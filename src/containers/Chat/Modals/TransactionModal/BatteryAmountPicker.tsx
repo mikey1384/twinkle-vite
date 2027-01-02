@@ -192,7 +192,7 @@ export default function BatteryAmountPicker({
             Cancel
           </Button>
           <Button
-            color="green"
+            color="success"
             variant="solid"
             disabled={empty}
             onClick={() => onDone(units)}

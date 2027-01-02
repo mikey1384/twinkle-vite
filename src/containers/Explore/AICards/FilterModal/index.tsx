@@ -8,7 +8,6 @@ import QualityFilter from './QualityFilter';
 import StyleFilter from './StyleFilter';
 import WordFilter from './WordFilter';
 import EngineFilter from './EngineFilter';
-import { useRoleColor } from '~/theme/hooks/useRoleColor';
 
 export default function FilterModal({
   filters,
@@ -21,9 +20,6 @@ export default function FilterModal({
   onHide: () => void;
   onApply: (queryString: string) => void;
 }) {
-  const { color: doneColor } = useRoleColor('done', {
-    fallback: 'blue'
-  });
   const [dropdownShown, setDropdownShown] = useState(false);
   const [selectedWord, setSelectedWord] = useState(filters.word || '');
   const [selectedOwner, setSelectedOwner] = useState(filters.owner);
@@ -162,7 +158,7 @@ export default function FilterModal({
           >
             Close
           </Button>
-          <Button color={doneColor} onClick={handleApply}>
+          <Button onClick={handleApply}>
             Apply
           </Button>
         </footer>

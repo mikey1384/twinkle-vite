@@ -17,8 +17,6 @@ import { useSearch } from '~/helpers/hooks';
 import { useAppContext } from '~/contexts';
 import { objectify } from '~/helpers';
 import { css } from '@emotion/css';
-import { useRoleColor } from '~/theme/hooks/useRoleColor';
-import { Color } from '~/constants/css';
 
 export default function AddPlaylistModal({
   existingVideoIds = [],
@@ -35,11 +33,6 @@ export default function AddPlaylistModal({
   onUploadPlaylist: (arg: any) => void;
   title?: string;
 }) {
-  const doneRole = useRoleColor('done', { fallback: 'blue' });
-  const doneColor = useMemo(
-    () => doneRole.getColor() || Color.blue(),
-    [doneRole]
-  );
   const loadUploads = useAppContext((v) => v.requestHelpers.loadUploads);
   const searchContent = useAppContext((v) => v.requestHelpers.searchContent);
   const uploadPlaylist = useAppContext((v) => v.requestHelpers.uploadPlaylist);
@@ -264,7 +257,6 @@ export default function AddPlaylistModal({
           {section === 2 ? (
             <Button
               loading={isUploading}
-              color={doneColor}
               disabled={isUploading}
               onClick={handleFinish}
             >
@@ -272,7 +264,6 @@ export default function AddPlaylistModal({
             </Button>
           ) : (
             <Button
-              color={doneColor}
               disabled={
                 (section === 0 &&
                   (stringIsEmpty(title) ||

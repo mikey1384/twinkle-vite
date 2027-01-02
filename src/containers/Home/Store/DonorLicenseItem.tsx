@@ -280,7 +280,6 @@ export default function DonorLicenseItem({
                 />
               </div>
               <Button
-                color="brownOrange"
                 variant="solid"
                 tone="raised"
                 shape="rounded"

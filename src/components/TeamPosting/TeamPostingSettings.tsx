@@ -162,7 +162,6 @@ export default function TeamPostingSettings({
                 <Button
                   key={value}
                   variant="soft"
-                  color="logoBlue"
                   uppercase={false}
                   style={chatFormActionStyle}
                   disabled={busy}

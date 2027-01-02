@@ -335,7 +335,7 @@ export default function PromotionCTA({
             }
             onHide={() => setConfirmShown(false)}
             disabled={!canAffordUnlock || unlocking}
-            confirmButtonColor="orange"
+            confirmButtonColor="theme"
             confirmButtonLabel="Unlock"
             onConfirm={async () => {
               setConfirmShown(false);

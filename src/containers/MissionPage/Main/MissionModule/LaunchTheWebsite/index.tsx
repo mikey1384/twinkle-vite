@@ -1,7 +1,9 @@
 import React, { useMemo } from 'react';
 import ErrorBoundary from '~/components/ErrorBoundary';
 import Icon from '~/components/Icon';
-import MultiStepContainer from '../components/MultiStepContainer';
+import MultiStepContainer, {
+  type StepButton
+} from '../components/MultiStepContainer';
 import LetsLaunch from './LetsLaunch';
 import MakeAccount from './MakeAccount';
 import FinalizeYourCode from './FinalizeYourCode';
@@ -26,7 +28,6 @@ export default function LaunchTheWebsite({
 }) {
   const missions = useKeyContext((v) => v.myState.missions);
   const username = useKeyContext((v) => v.myState.username);
-  const doneColor = useKeyContext((v) => v.theme.done.color);
   const updateMissionStatus = useAppContext(
     (v) => v.requestHelpers.updateMissionStatus
   );
@@ -38,9 +39,9 @@ export default function LaunchTheWebsite({
     [missions, task?.missionType]
   );
   const { makeAccountOkayPressed, connectReplToGitHubOkayPressed } = taskState;
-  const firstButton = {
+  const firstButton: StepButton = {
     label: 'Save and move on',
-    color: doneColor,
+    color: 'theme',
     variant: 'soft',
     tone: 'raised',
     onClick: async (onNext: () => void) => {
@@ -49,11 +50,11 @@ export default function LaunchTheWebsite({
     }
   };
 
-  const SecondButton = useMemo(() => {
+  const SecondButton = useMemo<StepButton>(() => {
     if (!makeAccountOkayPressed) {
       return {
         label: 'Okay',
-        color: 'logoBlue',
+        color: 'theme',
         noArrow: true,
         variant: 'soft',
         tone: 'raised',
@@ -68,18 +69,18 @@ export default function LaunchTheWebsite({
     }
     return {
       label: 'I made an account',
-      color: 'green',
+      color: 'success',
       variant: 'soft',
       tone: 'raised'
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [makeAccountOkayPressed, task.id]);
 
-  const FourthButton = useMemo(() => {
+  const FourthButton = useMemo<StepButton>(() => {
     if (!connectReplToGitHubOkayPressed) {
       return {
         label: 'Okay',
-        color: 'logoBlue',
+        color: 'theme',
         noArrow: true,
         disabled: deviceIsMobile,
         variant: 'soft',
@@ -90,7 +91,7 @@ export default function LaunchTheWebsite({
     }
     return {
       label: 'Yes',
-      color: 'green',
+      color: 'success',
       disabled: deviceIsMobile,
       variant: 'soft',
       tone: 'raised'
@@ -151,7 +152,7 @@ export default function LaunchTheWebsite({
             SecondButton,
             {
               label: 'Yes I did',
-              color: 'green',
+              color: 'success',
               variant: 'soft',
               tone: 'raised',
               disabled: deviceIsMobile

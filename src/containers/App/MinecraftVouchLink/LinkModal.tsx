@@ -82,12 +82,12 @@ export default function LinkModal({
             >
               Not now
             </Button>
-            <Button color="green" loading={linking} onClick={handleLink}>
+            <Button color="success" loading={linking} onClick={handleLink}>
               {retry ? 'Try again' : `Link ${mc}`}
             </Button>
           </>
         ) : (
-          <Button color="blue" onClick={onHide}>
+          <Button onClick={onHide}>
             {outcome?.kind === 'linked' ? 'Done' : 'OK'}
           </Button>
         )

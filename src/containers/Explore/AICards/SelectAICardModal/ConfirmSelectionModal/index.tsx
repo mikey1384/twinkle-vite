@@ -5,7 +5,6 @@ import Button from '~/components/Button';
 import Details from './Details';
 import FinalConfirm from './FinalConfirm';
 import { useAppContext } from '~/contexts';
-import { useRoleColor } from '~/theme/hooks/useRoleColor';
 
 const cancelLabel = 'Cancel';
 
@@ -22,9 +21,6 @@ export default function ConfirmSelectionModal({
   selectedCardIds: number[];
   onConfirm: () => void;
 }) {
-  const { color: doneColor } = useRoleColor('done', {
-    fallback: 'blue'
-  });
   const getHigherAICardBids = useAppContext(
     (v) => v.requestHelpers.getHigherAICardBids
   );
@@ -66,7 +62,6 @@ export default function ConfirmSelectionModal({
           <Button
             disabled={!price}
             loading={confirmingPrice}
-            color={doneColor}
             onClick={handleClickSetPrice}
           >
             Set Price

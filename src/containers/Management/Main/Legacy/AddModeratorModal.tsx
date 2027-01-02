@@ -8,7 +8,6 @@ import Icon from '~/components/Icon';
 import { useAppContext, useManagementContext, useKeyContext } from '~/contexts';
 import { Color } from '~/constants/css';
 import { capitalize } from '~/helpers/stringHelpers';
-import { useRoleColor } from '~/theme/hooks/useRoleColor';
 import UserSearchInput, {
   type UserSearchResult
 } from '~/components/UserSearchInput';
@@ -23,11 +22,6 @@ export default function AddModeratorModal({
   onHide: () => void;
 }) {
   const [loading, setLoading] = useState(false);
-  const doneRole = useRoleColor('done', { fallback: 'blue' });
-  const doneColor = useMemo(
-    () => doneRole.getColor() || Color.blue(),
-    [doneRole]
-  );
   const level = useKeyContext((v) => v.myState.level);
   const addModerators = useAppContext((v) => v.requestHelpers.addModerators);
   const onEditModerators = useManagementContext(
@@ -91,7 +85,7 @@ export default function AddModeratorModal({
                 variant="solid"
                 tone="raised"
                 text={user.userType || 'Not Selected'}
-                color="darkerGray"
+                color="neutral"
                 onDropdownShown={setDropdownShown}
                 menuProps={dropdownMenu}
               />
@@ -153,7 +147,7 @@ export default function AddModeratorModal({
           >
             Cancel
           </Button>
-          <Button loading={loading} color={doneColor} onClick={handleSubmit}>
+          <Button loading={loading} onClick={handleSubmit}>
             Done
           </Button>
         </footer>

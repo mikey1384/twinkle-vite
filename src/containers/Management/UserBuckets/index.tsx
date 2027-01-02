@@ -155,7 +155,7 @@ export default function UserBuckets() {
           </div>
           <div className={actionsClass}>
             <Button
-              color="logoBlue"
+              color="theme"
               variant="outline"
               loading={loading}
               onClick={() => loadBuckets()}
@@ -179,7 +179,6 @@ export default function UserBuckets() {
               placeholder="New bucket name"
             />
             <Button
-              color="logoBlue"
               variant="solid"
               loading={pendingAction === 'handleCreateBucket'}
               disabled={busy || !newBucketLabel.trim()}
@@ -251,7 +250,6 @@ export default function UserBuckets() {
             )}
           </div>
           <Button
-            color="logoBlue"
             variant="soft"
             loading={pendingAction === 'handleMigrateLegacy'}
             onClick={handleMigrateLegacy}
@@ -282,7 +280,7 @@ export default function UserBuckets() {
               >
                 {buckets.length > 1 ? (
                   <Button
-                    color="logoBlue"
+                    color="theme"
                     variant="outline"
                     disabled={busy}
                     onClick={() => setMergeMode((value) => !value)}
@@ -293,7 +291,7 @@ export default function UserBuckets() {
                 ) : null}
                 {selectedBucket.isBanned ? (
                   <Button
-                    color="green"
+                    color="success"
                     variant="solid"
                     loading={pendingAction === 'ban:false'}
                     onClick={() => handleSetBan(false)}
@@ -303,7 +301,7 @@ export default function UserBuckets() {
                   </Button>
                 ) : (
                   <Button
-                    color={banScopeDraft === 'signup' ? 'orange' : 'rose'}
+                    color="danger"
                     variant="solid"
                     loading={pendingAction === 'ban:true'}
                     disabled={busy || ruleCount === 0}
@@ -367,7 +365,6 @@ export default function UserBuckets() {
                     />
                   </div>
                   <Button
-                    color="logoBlue"
                     variant="solid"
                     loading={pendingAction === 'handleMergeBuckets'}
                     disabled={busy || !mergeTargetId || !mergeName.trim()}
@@ -377,7 +374,6 @@ export default function UserBuckets() {
                     Merge buckets
                   </Button>
                   <Button
-                    color="darkerGray"
                     variant="outline"
                     disabled={busy}
                     onClick={() => {
@@ -406,7 +402,6 @@ export default function UserBuckets() {
                       }}
                     />
                     <Button
-                      color="logoBlue"
                       variant="soft"
                       loading={pendingAction === 'handleRenameBucket'}
                       disabled={
@@ -500,7 +495,6 @@ export default function UserBuckets() {
               {selectedBucket.isBanned ? (
                 <div style={{ marginTop: '0.8rem' }}>
                   <Button
-                    color="logoBlue"
                     variant="soft"
                     loading={pendingAction === 'ban:true'}
                     disabled={
@@ -607,7 +601,7 @@ export default function UserBuckets() {
                         </div>
                         <Button
                           loading={pendingAction === 'remove:' + Number(rule.id)}
-                          color="rose"
+                          color="danger"
                           variant="outline"
                           disabled={busy}
                           onClick={() => handleRemoveRule(Number(rule.id))}
@@ -653,7 +647,6 @@ export default function UserBuckets() {
                     />
                     <Button
                       loading={pendingAction === 'handleAddEmail'}
-                      color="logoBlue"
                       variant="soft"
                       disabled={busy || !emailDraft.trim()}
                       onClick={handleAddEmail}
@@ -684,7 +677,6 @@ export default function UserBuckets() {
                     />
                     <Button
                       loading={pendingAction === 'handleAddIp'}
-                      color="logoBlue"
                       variant="soft"
                       disabled={busy || !ipDraft.trim()}
                       onClick={handleAddIp}
@@ -737,7 +729,6 @@ export default function UserBuckets() {
                     />
                     <Button
                       loading={pendingAction === 'handleAddDevice'}
-                      color="logoBlue"
                       variant="soft"
                       disabled={busy || !deviceDraft.trim()}
                       onClick={handleAddDevice}

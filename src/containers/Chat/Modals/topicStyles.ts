@@ -16,7 +16,8 @@ export function chatTopicButtonStyle(themeColor: string): CSSProperties {
     return 1.05 / (luminance + 0.05) >= 4.5 ? '#fff' : '#000';
   }
   return {
-    color: 'var(--chat-topic-button-text)',
+    // the words on the shared Button; its greyed-out look keeps its own
+    '--tw-accent-fg': readableText(general.bg),
     '--chat-topic-button-text': readableText(general.bg),
     '--chat-topic-button-hover-text': readableText(general.hoverBg)
   } as CSSProperties;

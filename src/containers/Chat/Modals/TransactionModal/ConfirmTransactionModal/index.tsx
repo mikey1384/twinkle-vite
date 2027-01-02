@@ -5,7 +5,6 @@ import Modal from '~/components/Modal';
 import LegacyModalLayout from '~/components/Modal/LegacyModalLayout';
 import Button from '~/components/Button';
 import Details from './Details';
-import { useKeyContext } from '~/contexts';
 import { User } from '~/types';
 
 const cancelLabel = 'Cancel';
@@ -42,7 +41,6 @@ export default function ConfirmTransactionModal({
   partner: User;
   groupObjs: Record<number, any>;
 }) {
-  const doneColor = useKeyContext((v) => v.theme.done.color);
 
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
@@ -177,7 +175,6 @@ export default function ConfirmTransactionModal({
           </Button>
           <Button
             loading={submitting}
-            color={doneColor}
             onClick={handleConfirm}
           >
             {confirmLabel}

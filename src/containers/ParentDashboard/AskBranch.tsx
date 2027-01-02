@@ -33,7 +33,7 @@ export default function AskBranch({ lang, ask, send }: { lang: ParentLang; ask: 
       ) : null}
       {ask.canAsk ? (
         <>
-          <Button variant="solid" color="logoBlue" stretch loading={busy} style={{ minHeight: 52 }} onClick={handleAsk}>
+          <Button variant="solid" stretch loading={busy} style={{ minHeight: 52 }} onClick={handleAsk}>
             {text.askButton(branch)}
           </Button>
           <p style={{ margin: 0, color: 'var(--tw-muted)' }}>{text.askHow}</p>

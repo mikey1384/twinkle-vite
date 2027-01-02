@@ -1,8 +1,6 @@
 import React from 'react';
 import Modal from '~/components/Modal';
 import Button from '~/components/Button';
-import { Color } from '~/constants/css';
-import { useRoleColor } from '~/theme/hooks/useRoleColor';
 
 export default function AlertModal({
   isOpen = true,
@@ -17,9 +15,6 @@ export default function AlertModal({
   title: string;
   content: string | React.ReactNode;
 }) {
-  const { colorKey: doneColorKey } = useRoleColor('done', {
-    fallback: 'blue'
-  });
 
   return (
     <Modal
@@ -32,7 +27,7 @@ export default function AlertModal({
       footer={
         <Button
           variant="ghost"
-          color={doneColorKey && doneColorKey in Color ? doneColorKey : 'blue'}
+          color="theme"
           onClick={onHide}
         >
           OK

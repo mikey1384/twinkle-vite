@@ -826,7 +826,6 @@ export default function ProjectSharesAuctionTab({
                     {lot.isMine ? (
                       <Button
                         variant="outline"
-                        color="darkerGray"
                         tone="flat"
                         uppercase={false}
                         loading={busyKey === `cancel-list:${lot.id}`}
@@ -840,7 +839,6 @@ export default function ProjectSharesAuctionTab({
                         <Button
                           variant="solid"
                           tone="flat"
-                          color="logoBlue"
                           uppercase={false}
                           agentOwnTap
                           loading={busyKey === `buy:${lot.id}`}
@@ -853,7 +851,6 @@ export default function ProjectSharesAuctionTab({
                         {Number(lot.founderUserId) !== Number(userId) && (
                           <Button
                             variant="outline"
-                            color="darkerGray"
                             tone="flat"
                             uppercase={false}
                             disabled={Boolean(busyKey)}
@@ -975,7 +972,6 @@ export default function ProjectSharesAuctionTab({
         <Button
           size="sm"
           variant="outline"
-          color="darkerGray"
           onClick={() => void refreshMarket()}
         >
           Try again
@@ -1014,7 +1010,6 @@ export default function ProjectSharesAuctionTab({
         <Button
           variant="solid"
           tone="flat"
-          color="logoBlue"
           uppercase={false}
           disabled={Boolean(busyKey)}
           onClick={openListForm}
@@ -1024,7 +1019,6 @@ export default function ProjectSharesAuctionTab({
         </Button>
         <Button
           variant="outline"
-          color="darkerGray"
           tone="flat"
           uppercase={false}
           disabled={loading}
@@ -1074,7 +1068,6 @@ export default function ProjectSharesAuctionTab({
           <Button
             size="sm"
             variant="outline"
-            color="darkerGray"
             uppercase={false}
             onClick={() => void refreshMarket(true)}
           >
@@ -1102,7 +1095,6 @@ export default function ProjectSharesAuctionTab({
               </div>
               <Button
                 variant="outline"
-                color="darkerGray"
                 tone="flat"
                 size="sm"
                 uppercase={false}
@@ -1128,7 +1120,6 @@ export default function ProjectSharesAuctionTab({
               </div>
               <Button
                 variant="outline"
-                color="darkerGray"
                 tone="flat"
                 size="sm"
                 uppercase={false}
@@ -1303,7 +1294,6 @@ export default function ProjectSharesAuctionTab({
                               type="button"
                               size="sm"
                               variant="outline"
-                              color="darkerGray"
                               tone="flat"
                               style={{ marginTop: '0.6rem', minHeight: '44px' }}
                               uppercase={false}
@@ -1335,7 +1325,6 @@ export default function ProjectSharesAuctionTab({
                     type="submit"
                     variant="solid"
                     tone="raised"
-                    color="logoBlue"
                     uppercase={false}
                     loading={busyKey === 'list-submit'}
                     disabled={!canList || loading || Boolean(busyKey)}
@@ -1413,7 +1402,6 @@ export default function ProjectSharesAuctionTab({
                 type="submit"
                 variant="solid"
                 tone="raised"
-                color="logoBlue"
                 uppercase={false}
                 agentOwnTap
                 loading={busyKey === 'bid-submit'}
@@ -1516,7 +1504,7 @@ export default function ProjectSharesAuctionTab({
                 type="submit"
                 variant="solid"
                 tone="raised"
-                color="green"
+                color="success"
                 uppercase={false}
                 loading={busyKey === 'sell-bid-submit'}
                 disabled={!canSellNow || Boolean(busyKey)}

@@ -13,7 +13,6 @@ import { useSearch } from '~/helpers/hooks';
 import { stringIsEmpty } from '~/helpers/stringHelpers';
 import { objectify } from '~/helpers';
 import { useAppContext, useExploreContext } from '~/contexts';
-import { useRoleColor } from '~/theme/hooks/useRoleColor';
 
 export default function EditPlaylistModal({
   modalType,
@@ -26,9 +25,6 @@ export default function EditPlaylistModal({
   onHide: () => void;
   playlistId: number;
 }) {
-  const { color: doneColor } = useRoleColor('done', {
-    fallback: 'blue'
-  });
   const editPlaylistVideos = useAppContext(
     (v) => v.requestHelpers.editPlaylistVideos
   );
@@ -327,7 +323,6 @@ export default function EditPlaylistModal({
               Cancel
             </Button>
             <Button
-              color={doneColor}
               onClick={handleSave}
               disabled={
                 Object.keys(removedVideoIds).length === numPlaylistVids &&

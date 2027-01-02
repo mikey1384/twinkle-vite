@@ -31,7 +31,6 @@ export default function InviteUsersModal({ selectedChannelId, onDone, onHide, cu
   selectedChannelId: number;
 }) {
   const userId = useKeyContext((v) => v.myState.userId);
-  const doneColor = useKeyContext((v) => v.theme.done.color);
   const [selectedUsers, setSelectedUsers] = useState<ChatInvitePerson[]>([]);
   const request = useChatDialogRequest(userId + ':' + selectedChannelId);
   const overInvitationLimit =
@@ -54,7 +53,7 @@ export default function InviteUsersModal({ selectedChannelId, onDone, onHide, cu
       </main>
       <ModalFooter>
         <Button variant="ghost" disabled={request.busy} onClick={onHide}>Cancel</Button>
-        <Button color={doneColor}
+        <Button
           loading={request.busy}
           disabled={!selectedUsers.length || overInvitationLimit} aria-busy={request.busy} aria-describedby={request.error ? request.errorId : undefined} aria-label={request.busy ? 'Inviting people' : 'Invite selected people'}
           onClick={handleDone}>{request.busy ? 'Inviting…' : 'Invite people'}</Button>

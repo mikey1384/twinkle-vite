@@ -5,7 +5,6 @@ import Button from '~/components/Button';
 import { Color } from '~/constants/css';
 import { SITE_NAME } from '~/constants/siteBrand';
 import { useAppContext } from '~/contexts';
-import { useRoleColor } from '~/theme/hooks/useRoleColor';
 import {
   appLinkGate,
   authorizeAppLinkRequest,
@@ -175,9 +174,6 @@ export default function useAppLinkConfirm({
   const armedAtRef = useRef(0);
   const lastPressAtRef = useRef(0);
   const cancelRef = useRef<HTMLButtonElement | null>(null);
-  const { colorKey: doneColorKey } = useRoleColor('done', { fallback: 'blue' });
-  const confirmColor =
-    doneColorKey && doneColorKey in Color ? doneColorKey : 'blue';
 
   useLayoutEffect(() => {
     if (!session) return;
@@ -355,7 +351,6 @@ export default function useAppLinkConfirm({
         key={session.id}
         unchecked={session.mode === 'unchecked'}
         site={session.site}
-        confirmColor={confirmColor}
         onClose={() => finish(false)}
       />
     ) : (
@@ -363,7 +358,6 @@ export default function useAppLinkConfirm({
         key={session.id}
         site={session.site}
         armed={armed}
-        confirmColor={confirmColor}
         cancelRef={cancelRef}
         onCancel={() => finish(false)}
         onOpen={handleOpen}
@@ -384,14 +378,12 @@ function siteHeadline(site: AppLinkSite) {
 export function AppLinkSheet({
   site,
   armed,
-  confirmColor,
   cancelRef,
   onCancel,
   onOpen
 }: {
   site: AppLinkSite;
   armed: boolean;
-  confirmColor: string;
   cancelRef?: React.Ref<HTMLButtonElement>;
   onCancel: () => void;
   onOpen: (event?: React.MouseEvent) => void;
@@ -426,7 +418,6 @@ export function AppLinkSheet({
           <Button
             aria-disabled={!armed}
             className={armed ? undefined : paleClass}
-            color={confirmColor}
             onClick={onOpen}
           >
             Open
@@ -457,7 +448,6 @@ export function AppLinkBlockedNote({
   unchecked = false,
   blockedTitle = `This site can't be opened from ${SITE_NAME} apps`,
   modalKey = 'AppLinkBlockedModal',
-  confirmColor,
   onClose
 }: {
   site: AppLinkSite;
@@ -466,7 +456,6 @@ export function AppLinkBlockedNote({
   // posted links say "This site is blocked on Twinkle." (PostedLinkGuard)
   blockedTitle?: string;
   modalKey?: string;
-  confirmColor: string;
   onClose: () => void;
 }) {
   const title = unchecked
@@ -485,7 +474,7 @@ export function AppLinkBlockedNote({
       priority
       closeOnBackdropClick
       footer={
-        <Button color={confirmColor} onClick={onClose}>
+        <Button onClick={onClose}>
           OK
         </Button>
       }

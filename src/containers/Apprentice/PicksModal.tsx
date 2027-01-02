@@ -7,7 +7,6 @@ import Icon from '~/components/Icon';
 import Loading from '~/components/Loading';
 import { useAppContext } from '~/contexts';
 import { Color } from '~/constants/css';
-import { useRoleColor } from '~/theme/hooks/useRoleColor';
 import {
   APPRENTICE_MAX_PICKS,
   type ApprenticeChoice,
@@ -38,8 +37,6 @@ export default function PicksModal({
   const loadApprenticeChoices = useAppContext(
     (v) => v.requestHelpers.loadApprenticeChoices
   );
-  const doneRole = useRoleColor('done', { fallback: 'blue' });
-  const doneColor = doneRole.getColor() || Color.blue();
   const [tab, setTab] = useState<Tab>('build');
   const [choices, setChoices] = useState(givenChoices || null);
   const [loadError, setLoadError] = useState('');
@@ -90,7 +87,7 @@ export default function PicksModal({
           <Button variant="ghost" onClick={onHide}>
             Cancel
           </Button>
-          <Button color={doneColor} onClick={() => onDone(selected)}>
+          <Button onClick={() => onDone(selected)}>
             Done
           </Button>
         </>

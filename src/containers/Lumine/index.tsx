@@ -114,7 +114,6 @@ export default function Lumine() {
                     type="submit"
                     size="lg"
                     shape="pill"
-                    color="gold"
                     tone="raised"
                     disabled={!!starting}
                     loading={starting === 'idea'}

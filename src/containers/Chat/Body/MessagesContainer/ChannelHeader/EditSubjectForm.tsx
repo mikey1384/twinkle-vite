@@ -155,7 +155,7 @@ export default function EditSubjectForm({
               style={{ fontSize: '1.3rem' }}
               variant="soft"
               tone="raised"
-              color={displayedThemeColor}
+              theme={displayedThemeColor}
               onClick={() => setSubjectsModalShown(true)}
             >
               View Topics

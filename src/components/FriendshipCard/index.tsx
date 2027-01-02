@@ -188,7 +188,7 @@ export default function FriendshipCard({
             {nextDay ? (
               <p>You can make a new card on {nextDay}.</p>
             ) : (
-              <Button color="logoBlue" onClick={() => run('make')}>
+              <Button onClick={() => run('make')}>
                 Make our card
               </Button>
             )}

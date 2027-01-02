@@ -23,7 +23,7 @@ export default function PendingPaymentConfirmModal({
       title="Confirm coin payment"
       onHide={onHide}
       onConfirm={onConfirm}
-      confirmButtonColor="orange"
+      confirmButtonColor="theme"
       confirmButtonLabel="Confirm and Continue"
       description={
         <div

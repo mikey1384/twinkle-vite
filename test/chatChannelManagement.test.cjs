@@ -76,7 +76,7 @@ test('Settings restore acknowledgement survives refresh failure and rejects malf
   await restore(env.render()).props.onClick();
   let tree = env.render(); assert.equal(env.events.length, 0); assert.match(alerts(tree)[0].props.children, /Topic restored/);
   assert.equal(button(tree, 'Retry updating').props.variant, 'soft');
-  assert.equal(button(tree, 'Retry updating').props.color, 'logoBlue');
+  assert.equal(button(tree, 'Retry updating').props.color ?? 'theme', 'theme');
   assert.equal(deletedDialog(tree).props.header.props.style.fontSize, 'calc(20 * var(--px))'); // scales on big screens (10-24)
   assert.equal(restore(tree).props.disabled, true);
   env.requests.loadChatChannel = async () => { reads++; return { channel: { id: 7, pinnedTopicIds: [], topicObj: {} } }; };
@@ -95,7 +95,7 @@ test('Settings deletion guards dismissal while pending and closes both dialogs a
   assert.equal(confirmation.props.closeOnEscape, false); assert.equal(nodes(env.render(), node => node.type === Modal).length, 3);
   pending.resolve({ success: true }); await work; tree = env.render();
   assert.match(alerts(tree)[0].props.children, /Topic permanently deleted/);
-  assert.equal(button(tree, 'Retry updating').props.color, 'logoBlue');
+  assert.equal(button(tree, 'Retry updating').props.color ?? 'theme', 'theme');
   assert.ok(nodes(tree, node => node.type === 'h2' && node.props.children === 'Topic permanently deleted').length);
   find(tree, node => node.type === Modal && node.props['aria-label'] === 'Permanently delete topic').props.onClose();
   assert.equal(nodes(env.render(), node => node.type === Modal).length, 1); assert.equal(writes, 1);

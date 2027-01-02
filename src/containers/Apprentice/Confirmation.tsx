@@ -28,7 +28,7 @@ export default function Confirmation({
       </p>
       <Button
         variant="ghost"
-        color="logoBlue"
+        color="theme"
         style={{ marginTop: '1rem' }}
         onClick={onKeepEditing}
       >

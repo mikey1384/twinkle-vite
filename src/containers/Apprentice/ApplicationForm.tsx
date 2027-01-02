@@ -132,7 +132,6 @@ export default function ApplicationForm() {
           Sign in to start your application. Only you and Mikey will see it.
         </p>
         <Button
-          color="logoBlue"
           style={{ marginTop: '1.2rem' }}
           onClick={() => onOpenSigninModal()}
         >
@@ -177,7 +176,6 @@ export default function ApplicationForm() {
           it whenever you like.
         </p>
         <Button
-          color="logoBlue"
           onClick={() => {
             setOpen(true);
             recordApprenticeEvent('form_opened');

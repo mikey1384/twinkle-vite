@@ -278,7 +278,7 @@ export default function ContributorInvitePicker({
             </div>
           }
           descriptionFontSize="1.65rem"
-          confirmButtonColor="red"
+          confirmButtonColor="danger"
           confirmButtonLabel="Cancel Invite"
           onHide={() => setContributorToRemove(null)}
           onConfirm={() =>

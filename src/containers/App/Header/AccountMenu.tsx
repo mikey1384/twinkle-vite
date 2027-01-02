@@ -20,7 +20,6 @@ import useTabletOrientation from '~/helpers/hooks/useTabletOrientation';
 import { teardownChatPushOnLogout } from '~/helpers/desktopNotifications';
 import { trackEvent } from '~/helpers/analytics';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { useRoleColor } from '~/theme/hooks/useRoleColor';
 import canSwitchUiLang from '~/ko/canSwitchUiLang';
 import LangSwitch from '~/ko/LangSwitch';
 import { QuickAskHeaderButton } from '../QuickAsk/QuickAskButton';
@@ -55,8 +54,6 @@ export default function AccountMenu({
     () => location.pathname === `/users/${username}`,
     [location, username]
   );
-  const loginRole = useRoleColor('login', { fallback: 'green' });
-  const loginColorKey = loginRole.colorKey;
   const onLogout = useAppContext((v) => v.user.actions.onLogout);
   const recordLogout = useAppContext((v) => v.requestHelpers.recordLogout);
   const deletePushSubscription = useAppContext(
@@ -242,7 +239,6 @@ export default function AccountMenu({
           className={className}
           onClick={onOpenSigninModal}
           style={{ marginLeft: '1rem', height: '3.5rem' }}
-          color={loginColorKey}
           variant="soft"
           tone="raised"
         >

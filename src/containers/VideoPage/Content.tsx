@@ -197,7 +197,7 @@ export default function Content({
                   style={{ marginTop: '2rem', fontSize: '2rem' }}
                   variant="solid"
                   tone="raised"
-                  color="darkerGray"
+                  color="neutral"
                   onClick={() => setQuestionsBuilderShown(true)}
                 >
                   {addQuestionsLabel}

@@ -17,14 +17,12 @@ export default function EmailSubmitForm({
   email,
   onSetEmail,
   onSetEmailSent,
-  onSetDeliveryCheckToken,
-  submitButtonColor
+  onSetDeliveryCheckToken
 }: {
   email: string;
   onSetEmailSent: (value: boolean) => void;
   onSetDeliveryCheckToken: (value: string | null) => void;
   onSetEmail: (value: string) => void;
-  submitButtonColor: string;
 }) {
   const sendVerificationOTPEmail = useAppContext(
     (v) => v.requestHelpers.sendVerificationOTPEmail
@@ -88,9 +86,9 @@ export default function EmailSubmitForm({
         <Button
           disabled={!emailIsValid}
           loading={sendingEmail}
+          color="success"
           style={{ fontSize: '1.7rem' }}
           variant="solid"
-          color={submitButtonColor}
           onClick={() => handleConfirmEmail(email)}
         >
           {/* Button shows the spinner while loading */}

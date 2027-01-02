@@ -83,7 +83,7 @@ export default function GiftAppSettings({
           {viewerIsRecipient && viewerId > 0 && (
             <Button
               variant="soft"
-              color="rose"
+              color="danger"
               loading={ending}
               style={{ minHeight: 44 }}
               onClick={(event: React.MouseEvent) => {

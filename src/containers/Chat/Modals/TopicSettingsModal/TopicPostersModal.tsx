@@ -3,7 +3,7 @@ import { css } from '@emotion/css';
 import Modal from '~/components/Modal';
 import Button from '~/components/Button';
 import UserSearchResultRow from '~/components/UserSearchResultRow';
-import { useAppContext, useKeyContext } from '~/contexts';
+import { useAppContext } from '~/contexts';
 import type { TopicPoster } from '../../topicPosting';
 import { chatFormClass, chatFormModalClass } from '../chatFormStyles';
 
@@ -32,7 +32,6 @@ export default function TopicPostersModal({
   onDone: (posters: TopicPoster[]) => void;
   onHide: () => void;
 }) {
-  const doneColor = useKeyContext((v) => v.theme.done.color);
   const searchChannelMembers = useAppContext(
     (v) => v.requestHelpers.searchChannelMembers
   );
@@ -114,7 +113,6 @@ export default function TopicPostersModal({
             Cancel
           </Button>
           <Button
-            color={doneColor}
             disabled={single && !selected.length}
             onClick={() => onDone(selected)}
           >

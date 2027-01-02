@@ -293,7 +293,7 @@ export default function SubjectPanel({
                   tone="raised"
                   icon="chevron-down"
                   style={{ marginLeft: '1rem' }}
-                  color="darkerGray"
+                  color="neutral"
                   menuProps={[
                     ...(attributionItem ? [attributionItem] : []),
                     ...(editButtonShown ? [

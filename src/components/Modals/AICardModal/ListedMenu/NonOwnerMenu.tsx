@@ -74,7 +74,6 @@ export default function NonOwnerMenu({
           `}
           disabled={disabled}
           onClick={() => setQuote({ cardId, userId: myId, price })}
-          color="oceanBlue"
         >
           {!disabled && (
             <Icon

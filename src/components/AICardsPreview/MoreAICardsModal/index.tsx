@@ -56,7 +56,7 @@ export default function MoreAICardsModal({
         <footer>
           {exploreUrl && (
             <Button
-              color={themeColor || 'logoBlue'}
+              theme={themeColor}
               variant="solid"
               tone="raised"
               style={{ marginRight: '0.7rem' }}

@@ -6,7 +6,7 @@ import LegacyModalLayout from '~/components/Modal/LegacyModalLayout';
 import Button from '~/components/Button';
 import RichText from '~/components/Texts/RichText';
 import Icon from '~/components/Icon';
-import { useAppContext, useKeyContext, useChatContext } from '~/contexts';
+import { useAppContext, useChatContext } from '~/contexts';
 import {
   CIEL_TWINKLE_ID,
   ZERO_TWINKLE_ID,
@@ -30,8 +30,6 @@ export default function BookmarkModal({
   displayedThemeColor: string;
   bookmarkView: BookmarkView;
 }) {
-  const doneColor = useKeyContext((v) => v.theme.done.color);
-  const successColor = useKeyContext((v) => v.theme.success.color);
   const bookmarkChatMessage = useAppContext(
     (v) => v.requestHelpers.bookmarkChatMessage
   );
@@ -81,7 +79,7 @@ export default function BookmarkModal({
           {isCurrentlyBookmarked && (
             <Button
               loading={removingBookmark}
-              color="red"
+              color="danger"
               variant="ghost"
               style={{ marginRight: 'auto' }}
               onClick={handleRemoveBookmark}
@@ -94,14 +92,14 @@ export default function BookmarkModal({
             <Button
               loading={addingBookmark}
               variant="ghost"
-              color={doneColor}
+              color="theme"
               onClick={handleAddBookmark}
             >
               <Icon icon="bookmark" />
               <span style={{ marginLeft: '1rem' }}>Bookmark</span>
             </Button>
           )}
-          <Button color={successColor} onClick={handleReplyClick}>
+          <Button color="success" onClick={handleReplyClick}>
             <Icon icon="comment-alt" />
             <span style={{ marginLeft: '1rem' }}>Reply</span>
           </Button>

@@ -98,7 +98,7 @@ export default function ApplicationFormView({
             ))}
           </div>
         )}
-        <Button variant="soft" color="logoBlue" onClick={onOpenPicker}>
+        <Button variant="soft" onClick={onOpenPicker}>
           <Icon icon="plus" />
           <span style={{ marginLeft: '0.7rem' }}>Choose builds and posts</span>
         </Button>
@@ -135,7 +135,6 @@ export default function ApplicationFormView({
 
       <div className={footerClass}>
         <Button
-          color="logoBlue"
           loading={submitting}
           disabled={submitting || !canSubmit}
           onClick={onSubmit}

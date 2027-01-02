@@ -86,7 +86,6 @@ export default function SettingsModal({
   );
   const twinkleCoins = useKeyContext((v) => v.myState.twinkleCoins);
   const userId = useKeyContext((v) => v.myState.userId);
-  const doneColor = useKeyContext((v) => v.theme.done.color);
   const loadChatChannel = useAppContext(
     (v) => v.requestHelpers.loadChatChannel
   );
@@ -322,7 +321,7 @@ export default function SettingsModal({
                   onChange={event => setEditedCanChangeSubject(event.target.checked ? 'all' : 'owner')} />Anyone can add topics</label>
                 {!canChangeSubject && <>
                   <Button onClick={() => setConfirmModalShown(true)} variant="soft" uppercase={false}
-                    style={chatFormActionStyle} color="logoBlue" disabled={isSubmitting || insufficientFunds}>
+                    style={chatFormActionStyle} disabled={isSubmitting || insufficientFunds}>
                     <Icon icon="coins" /> Enable topics · {priceTable.chatSubject} coins
                   </Button>
                   {insufficientFunds && <p className="field-hint">You need {priceTable.chatSubject - twinkleCoins} more {SITE_NAME} Coins.</p>}
@@ -346,7 +345,7 @@ export default function SettingsModal({
         </main>
         <ModalFooter>
           <Button variant="ghost" disabled={isSubmitting} onClick={onHide}>Cancel</Button>
-          <Button loading={isSubmitting} color={doneColor}
+          <Button loading={isSubmitting}
             disabled={disabled} aria-busy={isSubmitting} aria-label={isSubmitting ? 'Saving channel settings' : 'Save channel settings'}
             aria-describedby={saveRequest.error ? saveRequest.errorId : undefined}
             onClick={handleSubmit}>{isSubmitting ? 'Saving…' : 'Save changes'}</Button>
@@ -395,7 +394,7 @@ export default function SettingsModal({
           >
             {!permanentDeleteTopic && topicAction.error && <div style={{ fontSize: 'calc(16 * var(--px))' }}>
               <p role="alert">{topicAction.confirmed ? 'Topic restored, but the view couldn’t update. Retry updating without restoring again.' : topicAction.error}</p>
-              <Button loading={topicAction.busy} variant="soft" color="logoBlue" style={chatFormActionStyle} uppercase={false} disabled={topicAction.busy}
+              <Button loading={topicAction.busy} variant="soft" style={chatFormActionStyle} uppercase={false} disabled={topicAction.busy}
                 onClick={() => handleRestoreTopic(topicActionLoadingId)}>{topicAction.confirmed ? 'Retry updating' : 'Retry restore'}</Button>
             </div>}
             {deletedTopicsLoading ? (
@@ -469,7 +468,7 @@ export default function SettingsModal({
                       `}
                     >
                       <Button
-                        color="green"
+                        color="success"
                         variant="soft"
                         disabled={
                           isSubmitting || topicAction.busy || topicAction.confirmed
@@ -483,7 +482,7 @@ export default function SettingsModal({
                         <span style={{ marginLeft: '0.5rem' }}>Restore</span>
                       </Button>
                       <Button
-                        color="red"
+                        color="danger"
                         variant="soft"
                         disabled={
                           isSubmitting || topicAction.busy || topicAction.confirmed
@@ -567,7 +566,7 @@ export default function SettingsModal({
             </main>
             <ModalFooter><Button variant="ghost" disabled={topicAction.busy}
               onClick={handleClosePermanentDelete}>{topicAction.confirmed ? 'Close' : 'Cancel'}</Button>
-              <Button loading={topicAction.busy} color={topicAction.confirmed ? 'logoBlue' : 'red'}
+              <Button loading={topicAction.busy} color={topicAction.confirmed ? 'theme' : 'danger'}
                 aria-busy={topicAction.busy} onClick={handlePermanentlyDeleteTopic}>
                 {topicAction.busy ? 'Working…' : topicAction.confirmed ? 'Retry updating' : 'Delete permanently'}
               </Button></ModalFooter>

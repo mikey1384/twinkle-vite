@@ -1,6 +1,6 @@
 import useWritingProvenance from '~/helpers/hooks/useWritingProvenance';
 import { WritingPolishButton, WritingPolishPreview } from '~/components/WritingPolish';
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   stringIsEmpty,
   addEmoji,
@@ -18,8 +18,6 @@ import { useContentState } from '~/helpers/hooks';
 import { uploadPostThumbnail } from '~/helpers/videoHelpers';
 import { v1 as uuidv1 } from 'uuid';
 import ThumbnailPicker from '~/components/ThumbnailPicker';
-import { useRoleColor } from '~/theme/hooks/useRoleColor';
-import { Color } from '~/constants/css';
 import type { UploadCompletionMeta } from '~/types';
 
 const cancelLabel = 'Cancel';
@@ -52,11 +50,6 @@ export default function SubjectInputForm({
   descriptionPlaceholder?: string;
   onSubmit: any;
 }) {
-  const doneRole = useRoleColor('done', { fallback: 'blue' });
-  const doneColor = useMemo(
-    () => doneRole.getColor() || Color.blue(),
-    [doneRole]
-  );
   const { fileUploadProgress, uploadingFile } = useContentState({
     contentType,
     contentId
@@ -226,7 +219,6 @@ export default function SubjectInputForm({
             </Button>
             <Button
               loading={submitting}
-              color={doneColor}
               style={{ fontSize: '1.7rem' }}
               onClick={handleSubmit}
               disabled={

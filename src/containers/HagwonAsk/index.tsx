@@ -89,7 +89,6 @@ export default function HagwonAsk() {
           <h1>{t('불러오지 못했습니다', 'We couldn’t load this')}</h1>
           <Button
             variant="solid"
-            color="logoBlue"
             stretch
             style={{ minHeight: 52 }}
             onClick={() => {

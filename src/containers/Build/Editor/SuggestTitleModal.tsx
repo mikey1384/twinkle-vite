@@ -56,7 +56,7 @@ export default function SuggestTitleModal({
       size="md"
       footer={
         sent ? (
-          <Button color="logoBlue" onClick={onHide}>
+          <Button onClick={onHide}>
             Done
           </Button>
         ) : (
@@ -70,7 +70,6 @@ export default function SuggestTitleModal({
               Cancel
             </Button>
             <Button
-              color="logoBlue"
               loading={sending}
               disabled={!canSend}
               onClick={handleSend}

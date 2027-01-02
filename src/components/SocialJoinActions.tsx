@@ -11,7 +11,6 @@ import {
   useWalkUp
 } from '~/helpers/hooks/useSocialWalkups';
 import { isActivityShown } from '~/helpers/presenceVisibility';
-import { useRoleColor } from '~/theme/hooks/useRoleColor';
 import {
   joinActions,
   primaryJoinAction,
@@ -146,7 +145,6 @@ export default function SocialJoinActions({
   const walkAwayFromMember = useAppContext(
     (v) => v.requestHelpers.walkAwayFromMember
   );
-  const buttonColor = useRoleColor('button', { fallback: 'logoBlue' }).colorKey;
   const blockedIds = useBlockedUsers().blockedIds;
   const navigate = useNavigate();
   const walkUp = useWalkUp();
@@ -253,7 +251,7 @@ export default function SocialJoinActions({
                     ? 'social-watch-secondary'
                     : undefined
                 }
-                color={isAccepted ? 'green' : buttonColor}
+                color={isAccepted ? 'success' : 'theme'}
                 variant={action.intent === 'watch' ? 'soft' : 'solid'}
                 tone="raised"
                 size="sm"

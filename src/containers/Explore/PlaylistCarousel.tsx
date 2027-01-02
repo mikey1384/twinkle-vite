@@ -125,7 +125,7 @@ export default function PlaylistCarousel({
             variant="solid"
             tone="raised"
             icon="chevron-down"
-            color="darkerGray"
+            color="neutral"
             listStyle={{ minWidth: '15rem' }}
             style={{ position: 'absolute', right: 0 }}
             menuProps={[

@@ -215,7 +215,6 @@ export default function ThumbnailModal({
           {canSendToOwner && onSaveAndSendToOwner ? (
             <Button
               loading={sendingToOwner}
-              color="logoBlue"
               variant="soft"
               disabled={saveDisabled || sendingToOwner || !croppedImageUrl}
               onClick={handleSaveAndSendToOwner}
@@ -234,7 +233,6 @@ export default function ThumbnailModal({
           ) : null}
           <Button
             loading={loading && !sendingToOwner}
-            color="logoBlue"
             disabled={saveDisabled || sendingToOwner}
             onClick={handleSave}
           >

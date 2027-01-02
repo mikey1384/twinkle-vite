@@ -7,8 +7,6 @@ import RewardLevelForm from '~/components/Forms/RewardLevelForm';
 import RewardLevelExplainer from '~/components/RewardLevelExplainer';
 import AlertModal from '~/components/Modals/AlertModal';
 import { useAppContext } from '~/contexts';
-import { Color } from '~/constants/css';
-import { useRoleColor } from '~/theme/hooks/useRoleColor';
 import {
   getCanonicalRewardLevelSnapshot,
   resolveCanonicalRewardLevelSnapshot
@@ -32,9 +30,6 @@ export default function RewardLevelModal({
   onSubmit: (params: object) => void;
   onHide: () => void;
 }) {
-  const { colorKey: doneColorKey } = useRoleColor('done', {
-    fallback: 'blue'
-  });
   const updateRewardLevel = useAppContext(
     (v) => v.requestHelpers.updateRewardLevel
   );
@@ -88,9 +83,7 @@ export default function RewardLevelModal({
             </Button>
             <Button
               loading={posting}
-              color={
-                doneColorKey && doneColorKey in Color ? doneColorKey : 'blue'
-              }
+              color="theme"
               onClick={submit}
             >
               {setLabel}

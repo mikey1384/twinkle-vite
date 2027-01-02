@@ -26,7 +26,7 @@ export default function AddToHomeScreenModal({
       title={`Add ${SITE_NAME} to your Home Screen`}
       onClose={onHide}
       footer={
-        <Button color="logoBlue" variant="solid" onClick={onHide}>
+        <Button variant="solid" onClick={onHide}>
           Got it
         </Button>
       }

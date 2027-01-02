@@ -7,7 +7,6 @@ import Icon from '~/components/Icon';
 import { Color } from '~/constants/css';
 import { capitalize } from '~/helpers/stringHelpers';
 import { useAppContext, useManagementContext } from '~/contexts';
-import { useRoleColor } from '~/theme/hooks/useRoleColor';
 
 export default function EditModeratorModal({
   accountTypes,
@@ -19,11 +18,6 @@ export default function EditModeratorModal({
   target: any;
 }) {
   const [submitting, setSubmitting] = useState(false);
-  const doneRole = useRoleColor('done', { fallback: 'blue' });
-  const doneColor = useMemo(
-    () => doneRole.getColor() || Color.blue(),
-    [doneRole]
-  );
   const changeAccountType = useAppContext(
     (v) => v.requestHelpers.changeAccountType
   );
@@ -88,7 +82,7 @@ export default function EditModeratorModal({
             variant="solid"
             tone="raised"
             text={selectedAccountType || 'Not Selected'}
-            color="darkerGray"
+            color="neutral"
             menuProps={editMenuItems}
             onDropdownShown={setDropdownShown}
           />
@@ -102,7 +96,6 @@ export default function EditModeratorModal({
             Cancel
           </Button>
           <Button
-            color={doneColor}
             loading={submitting}
             disabled={target.userType === selectedAccountType}
             onClick={handleSubmit}

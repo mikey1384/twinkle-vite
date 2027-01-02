@@ -64,7 +64,6 @@ export default function MeetupQuestCard({
       <div>
         <Button
           size="sm"
-          color="logoBlue"
           onClick={() =>
             navigate(
               isStory

@@ -283,13 +283,13 @@ export default function TopicSettingsModal({
             {deletionNeedsRefresh ? 'Close' : 'Cancel'}
           </Button>
           {deletionNeedsRefresh ? (
-            <Button color={displayedThemeColor}
+            <Button theme={displayedThemeColor}
               style={chatTopicButtonStyle(displayedThemeColor)} loading={pendingAction === 'delete'}
               disabled={!!pendingAction} onClick={handleDeleteTopic}>
               Retry refresh
             </Button>
           ) : (
-            <Button color={displayedThemeColor}
+            <Button theme={displayedThemeColor}
               style={chatTopicButtonStyle(displayedThemeColor)} loading={pendingAction === 'save'}
               disabled={isSubmitDisabled} onClick={handleSubmit}>
               {saveNeedsRetry ? 'Retry save' : 'Save'}
@@ -436,7 +436,7 @@ export default function TopicSettingsModal({
           <div style={{ borderTop: '1px solid #e2e8f0', paddingTop: 16 }}>
             <Button onClick={() => setConfirmModalShown(true)}
               disabled={formDisabled || instructionsBusy}
-              color="red" variant="ghost" uppercase={false}
+              color="danger" variant="ghost" uppercase={false}
               style={{ ...chatTopicActionStyle, color: '#b42318' }}>
               <Icon style={{ marginRight: 8 }} icon="trash-alt" />
               Delete Topic
@@ -477,7 +477,7 @@ export default function TopicSettingsModal({
                 disabled={!!pendingAction} onClick={() => setConfirmModalShown(false)}>
                 Cancel
               </Button>
-              <Button color="red"
+              <Button color="danger"
                 disabled={!!pendingAction} loading={pendingAction === 'delete'}
                 onClick={handleDeleteTopic}>
                 Delete Topic

@@ -92,6 +92,9 @@ export interface AccentPack {
   partnerBorder: string;
   partnerRing: string;
   tabInk?: string;
+  // Button words on the pale tint or white, where the theme's own ink is too
+  // light to read
+  buttonInk?: string;
 }
 
 type PartnerPack = Pick<
@@ -178,6 +181,7 @@ export const themeAccentRegistry: Record<ThemeName, AccentPack> = {
     lip: '#177a1b',
     fg: '#ffffff',
     ink: '#28b62c',
+    buttonInk: '#177a1b',
     tint: '#eaf8eb',
     tintHover: '#dcfce7',
     border: '#bbf7d0',
@@ -191,6 +195,7 @@ export const themeAccentRegistry: Record<ThemeName, AccentPack> = {
     lip: '#b85d00',
     fg: '#ffffff',
     ink: '#ff8c00',
+    buttonInk: '#b85d00',
     tint: '#fff7ed',
     tintHover: '#ffedd5',
     border: '#fed7aa',
@@ -298,6 +303,7 @@ export const themeAccentRegistry: Record<ThemeName, AccentPack> = {
     // white on gold is unreadable (1.4:1); this ink is 11:1
     fg: '#1b2333',
     ink: '#e5a800',
+    buttonInk: '#8a6100',
     tint: '#fffbe6',
     tintHover: '#fef3c7',
     border: '#f5d042',
@@ -328,6 +334,7 @@ export function getThemeAccentVars(theme: ThemeName): Record<string, string> {
     '--tw-accent-lip': a.lip,
     '--tw-accent-fg': a.fg,
     '--tw-accent-ink': a.ink,
+    '--tw-accent-button-ink': a.buttonInk || a.ink,
     '--tw-accent-tint': a.tint,
     '--tw-accent-tint-hover': a.tintHover,
     '--tw-accent-border': a.border,

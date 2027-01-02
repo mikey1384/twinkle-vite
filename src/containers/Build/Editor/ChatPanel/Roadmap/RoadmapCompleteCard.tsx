@@ -142,7 +142,7 @@ export default function RoadmapCompleteCard({
         <div className={actionsClass}>
           {publishControl ? (
             <Button
-              color="violet"
+              color="plan"
               variant="solid"
               uppercase={false}
               stretch
@@ -156,7 +156,6 @@ export default function RoadmapCompleteCard({
           ) : null}
           {onPlay ? (
             <Button
-              color="white"
               variant="outline"
               uppercase={false}
               stretch

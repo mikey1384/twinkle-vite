@@ -69,7 +69,7 @@ export default function StartNewSubjectPanel({
             <Button
               variant="soft"
               tone="raised"
-              color="black"
+              color="neutral"
               style={{ fontSize: '2rem' }}
               onClick={() =>
                 onSetSubjectFormShown({ contentId, contentType, shown: true })

@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { type ButtonColor } from '~/components/Button';
 import DropdownButton from '~/components/Buttons/DropdownButton';
 import Icon from '~/components/Icon';
 import { css } from '@emotion/css';
@@ -101,7 +102,7 @@ export default function ShareButton({
   size?: 'sm' | 'md' | 'lg';
   shape?: 'rounded' | 'pill';
   icon?: string;
-  color?: string;
+  color?: ButtonColor;
   iconSize?: string;
   stretch?: boolean;
   uppercase?: boolean;
@@ -131,13 +132,7 @@ export default function ShareButton({
     ambassadorHandle: username || undefined
   });
 
-  const resolvedColor =
-    copied
-      ? 'success'
-      : color ||
-        (buttonVariant === 'ghost' || buttonVariant === 'outline'
-          ? 'neutral'
-          : 'neutral');
+  const resolvedColor = copied ? 'success' : color || 'neutral';
 
   return (
     <DropdownButton

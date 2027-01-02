@@ -108,7 +108,7 @@ export default function RoadmapProposalStrip({
       </span>
       {canAct ? (
         <Button
-          color="violet"
+          color="plan"
           variant="solid"
           size="sm"
           uppercase={false}

@@ -16,7 +16,6 @@ import {
   roles
 } from '~/constants/defaultValues';
 import { Color } from '~/constants/css';
-import { useRoleColor } from '~/theme/hooks/useRoleColor';
 import UserSearchInput, {
   type UserSearchResult
 } from '~/components/UserSearchInput';
@@ -25,11 +24,6 @@ const searchUsersLabel = 'Search Users';
 
 export default function AddSupermodModal({ onHide }: { onHide: () => void }) {
   const [loading, setLoading] = useState(false);
-  const doneRole = useRoleColor('done', { fallback: 'blue' });
-  const doneColor = useMemo(
-    () => doneRole.getColor() || Color.blue(),
-    [doneRole]
-  );
   const level = useKeyContext((v) => v.myState.level);
   const addSupermods = useAppContext((v) => v.requestHelpers.addSupermods);
   const onEditSupermods = useManagementContext(
@@ -123,7 +117,7 @@ export default function AddSupermodModal({ onHide }: { onHide: () => void }) {
                 variant="solid"
                 tone="raised"
                 text={user.role || 'Not Selected'}
-                color="darkerGray"
+                color="neutral"
                 onDropdownShown={setDropdownShown}
                 menuProps={dropdownMenu}
               />
@@ -186,7 +180,7 @@ export default function AddSupermodModal({ onHide }: { onHide: () => void }) {
           >
             Cancel
           </Button>
-          <Button loading={loading} color={doneColor} onClick={handleSubmit}>
+          <Button loading={loading} onClick={handleSubmit}>
             Done
           </Button>
         </footer>

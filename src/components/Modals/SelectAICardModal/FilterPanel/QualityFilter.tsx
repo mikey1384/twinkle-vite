@@ -3,6 +3,7 @@ import DropdownButton from '~/components/Buttons/DropdownButton';
 import { Color, mobileMaxWidth } from '~/constants/css';
 import { capitalize } from '~/helpers/stringHelpers';
 import { css } from '@emotion/css';
+import { aiCardFilterInk } from '~/helpers/aiCardFilterInk';
 
 export default function QualityFilter({
   selectedQuality = 'any',
@@ -50,28 +51,15 @@ export default function QualityFilter({
     }));
   }, [onSelectQuality, selectedQuality]);
 
-  const buttonColor =
-    selectedQuality === 'superior'
-      ? 'green'
-      : selectedQuality === 'rare'
-      ? 'purple'
-      : selectedQuality === 'elite'
-      ? 'redOrange'
-      : selectedQuality === 'legendary'
-      ? 'gold'
-      : 'darkerGray';
-  const buttonVariant = buttonColor === 'darkerGray' ? 'solid' : 'soft';
-
   return (
     <div className={containerClass}>
       <div className="label">Quality</div>
       <div className={controlClass}>
         <DropdownButton
-          variant={buttonVariant}
+          variant="outline"
           tone="raised"
-          color={buttonColor}
           icon="caret-down"
-          text={capitalize(selectedQuality)}
+          text={<span style={{ color: aiCardFilterInk(selectedQuality) }}>{capitalize(selectedQuality)}</span>}
           onDropdownShown={onDropdownShown}
           menuProps={menuProps}
           stretch

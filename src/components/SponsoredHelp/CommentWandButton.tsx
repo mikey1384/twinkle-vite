@@ -10,7 +10,6 @@ import {
   OPEN_WAND_MAX_SPONSOR_CAP,
   type OpenWandContext
 } from '~/helpers/sponsoredHelp';
-import { useRoleColor } from '~/theme/hooks/useRoleColor';
 import { canMakeOpenWandCard, useWandConfig, type WandConfig } from './config';
 
 // The golden Wand button in comment boxes; builds on TactileActionButton's
@@ -74,14 +73,6 @@ export function CommentWandTrigger({
   onClick: () => void;
   onPointerDown?: React.PointerEventHandler<HTMLButtonElement>;
 }) {
-  const { colorKey: color } = useRoleColor('button', {
-    themeName: theme,
-    fallback: 'logoBlue'
-  });
-  const { colorKey: hoverColor } = useRoleColor('buttonHovered', {
-    themeName: theme,
-    fallback: 'logoBlue'
-  });
   const ariaLabel = 'Add a wand card for anyone who sees your comment';
 
   if (variant === 'composer') {
@@ -116,8 +107,7 @@ export function CommentWandTrigger({
         shape="rounded"
         size="sm"
         uppercase={false}
-        color={color}
-        hoverColor={hoverColor}
+        theme={theme}
         disabled={disabled}
         className={className}
         style={{
@@ -143,8 +133,7 @@ export function CommentWandTrigger({
       title="Add a wand card"
       variant="soft"
       tone="raised"
-      color={color}
-      hoverColor={hoverColor}
+      theme={theme}
       mobilePadding="0.5rem"
       disabled={disabled}
       className={className}

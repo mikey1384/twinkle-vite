@@ -40,13 +40,9 @@ export default function SelectAICardModal({
   const [loading, setLoading] = useState(false);
   const [selectedCardIds, setSelectedCardIds] = useState([]);
   const [loadMoreShown, setLoadMoreShown] = useState(false);
-  const { colorKey: doneColorKey } = useRoleColor('done', {
-    fallback: 'blue'
-  });
   const { colorKey: successColorKey } = useRoleColor('success', {
     fallback: 'green'
   });
-  const doneColor = doneColorKey || 'blue';
   const successColor = successColorKey || 'green';
   const loadFilteredAICards = useAppContext(
     (v) => v.requestHelpers.loadFilteredAICards
@@ -191,7 +187,6 @@ export default function SelectAICardModal({
               !selectedCardIds?.length ||
               selectedCardIds?.length > MAX_SELECTED_CARDS
             }
-            color={doneColor}
             onClick={() => setConfirmModalShown(true)}
           >
             {selectedCardIds?.length > MAX_SELECTED_CARDS

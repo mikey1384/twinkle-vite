@@ -547,12 +547,10 @@ const shouldTrackLiveNowShown = createLiveNowShownTracker({
 export default function LiveNow({
   apps,
   accentColor,
-  buttonColor,
   onPopupOpenChange
 }: {
   apps: LiveNowApp[];
   accentColor: string;
-  buttonColor: string;
   // Lets Today's Progress hold the list while a face's profile popup is open.
   onPopupOpenChange?: (open: boolean) => void;
 }) {
@@ -800,7 +798,6 @@ export default function LiveNow({
             </span>
             <LiveNowRowButton
               app={app}
-              buttonColor={buttonColor}
               pickerOpen={picker?.appId === app.appId}
               pickerVerb={picker?.appId === app.appId ? picker.verb : null}
               sending={sendingBuildId === app.appId}
@@ -842,7 +839,6 @@ export default function LiveNow({
           liveMembers={pickerLiveMembers}
           anchor={pickerAnchor(picker.appId, picker.verb)}
           insideRefs={[pickerRowRef]}
-          buttonColor={buttonColor}
           onChoose={handlePickerChoose}
           onOpenApp={handlePickerOpenApp}
           onDismiss={(how) => handlePickerDismiss(how, picker.id)}
@@ -1188,7 +1184,6 @@ export default function LiveNow({
 // moments (Mikey, 11-24).
 function LiveNowRowButton({
   app,
-  buttonColor,
   pickerOpen,
   pickerVerb,
   sending,
@@ -1198,7 +1193,6 @@ function LiveNowRowButton({
   onCancelChallenge
 }: {
   app: LiveNowApp;
-  buttonColor: string;
   pickerOpen: boolean;
   pickerVerb: JoinVerb | null;
   sending: boolean;
@@ -1271,7 +1265,7 @@ function LiveNowRowButton({
       : 'Play';
   const primary = (
     <Button
-      color={challengeAccepted ? 'green' : buttonColor}
+      color={challengeAccepted ? 'success' : 'theme'}
       variant={challengeAccepted ? 'solid' : 'soft'}
       tone="raised"
       size="sm"
@@ -1309,7 +1303,7 @@ function LiveNowRowButton({
       {primary}
       <Button
         className="live-watch"
-        color={buttonColor}
+        color="theme"
         variant="outline"
         tone="flat"
         size="sm"

@@ -999,7 +999,7 @@ export default function Chess({
       >
         {!deviceIsMobile && isFromModal && allowedThemeValues.length > 1 ? (
           <DropdownButton
-            color="darkerGray"
+            color="neutral"
             icon="palette"
             text={
               currentTheme
@@ -1024,7 +1024,7 @@ export default function Chess({
                 lineHeight: 1
               }}
               className={isFromModal ? undefined : 'menu-button'}
-              color="darkerGray"
+              color="neutral"
               icon={deviceIsMobile ? 'chevron-down' : 'ellipsis-h'}
               menuProps={dropdownProps}
               onDropdownShown={setHighlighted}
@@ -1042,7 +1042,7 @@ export default function Chess({
               lineHeight: 1
             }}
             className={isFromModal ? undefined : 'menu-button'}
-            color="darkerGray"
+            color="neutral"
             icon="palette"
             menuProps={getThemeMenu()}
             onDropdownShown={setHighlighted}
@@ -1083,7 +1083,7 @@ export default function Chess({
             }}
           >
             <DropdownButton
-              color="darkerGray"
+              color="neutral"
               icon="palette"
               text={`Theme: ${currentThemeLabel}`}
               variant="solid"

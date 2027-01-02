@@ -1199,7 +1199,6 @@ function NotiMessage({
               }}
             >
               <Button
-                color="logoBlue"
                 variant="soft"
                 size="sm"
                 loading={buildInviteActionLoading === 'accept'}
@@ -1209,7 +1208,6 @@ function NotiMessage({
                 Accept
               </Button>
               <Button
-                color="darkerGray"
                 variant="outline"
                 size="sm"
                 loading={buildInviteActionLoading === 'decline'}

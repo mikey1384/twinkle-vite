@@ -38,6 +38,7 @@ test('shared Button renders the action name on the native disabled/loading contr
   const mod = { exports: {} };
   const dependencies = {
     react: React, '@emotion/css': require('@emotion/css'), '~/components/Icon': () => null,
+    '~/theme': { getThemeAccentVars: () => ({}) },
     '~/constants/css': { mobileMaxWidth: '767px', borderRadius: '8px',
       Color: new Proxy({}, { get: () => () => '#334155' }) }
   };

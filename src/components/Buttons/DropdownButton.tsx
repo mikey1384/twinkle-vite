@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import Button, { type ButtonShape, type ButtonSize, type ButtonVariant } from '~/components/Button';
+import Button, { type ButtonColor, type ButtonShape, type ButtonSize, type ButtonVariant } from '~/components/Button';
 import DropdownList from '~/components/DropdownList';
 import Icon from '~/components/Icon';
 import ErrorBoundary from '~/components/ErrorBoundary';
@@ -34,7 +34,7 @@ export default function DropdownButton({
 }: {
   'aria-label'?: string;
   buttonStyle?: any;
-  color?: string;
+  color?: ButtonColor;
   className?: string;
   disabled?: boolean;
   isMenuShownWhenMounted?: boolean;
@@ -79,7 +79,7 @@ export default function DropdownButton({
   const isLegacyOverflowBrick =
     isIconOnly &&
     variant === 'solid' &&
-    (color === 'darkerGray' || !color) &&
+    (color === 'neutral' || !color) &&
     (icon === 'chevron-down' || icon === 'ellipsis-h' || icon === 'ellipsis-v');
   const useTactileIconTrigger = isIconOnly && !noBorderRadius;
   const resolvedVariant: ButtonVariant = isLegacyOverflowBrick
@@ -89,10 +89,7 @@ export default function DropdownButton({
     : variant || (isDropdownShown ? 'soft' : 'outline');
   const resolvedColor = isLegacyOverflowBrick
     ? 'neutral'
-    : color ||
-      (resolvedVariant === 'ghost' || resolvedVariant === 'outline'
-        ? 'neutral'
-        : 'darkerGray');
+    : color || 'neutral';
   const resolvedTone =
     resolvedVariant === 'ghost' || isLegacyOverflowBrick ? 'flat' : tone;
   const resolvedSize: ButtonSize =

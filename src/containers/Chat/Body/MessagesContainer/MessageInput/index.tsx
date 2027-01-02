@@ -53,7 +53,6 @@ import {
 import LocalContext from '../../../Context';
 import LeftButtons from './LeftButtons';
 import RightButtons from './RightButtons';
-import { useRoleColor } from '~/theme/hooks/useRoleColor';
 import { css } from '@emotion/css';
 import { mobileMaxWidth } from '~/constants/css';
 import AgentSuggestions, { readAgentSuggestions } from './AgentSuggestions';
@@ -419,12 +418,6 @@ export default function MessageInput({
     mediaQuery.addListener(handleViewportChange);
     return () => mediaQuery.removeListener(handleViewportChange);
   }, []);
-  const buttonRole = useRoleColor('button', { fallback: 'logoBlue' });
-  const buttonHoverRole = useRoleColor('buttonHovered', {
-    fallback: buttonRole.colorKey
-  });
-  const buttonColorKey = buttonRole.colorKey;
-  const buttonHoverColorKey = buttonHoverRole.colorKey || buttonColorKey;
   const nextDayTimeStamp = useNotiContext(
     (v) => v.state.todayStats.nextDayTimeStamp
   );
@@ -1360,8 +1353,6 @@ export default function MessageInput({
         {!isAIChannel &&
           (isTwoPeopleChannel || hasWordleButton || legacyTopicButtonShown) && (
             <LeftButtons
-              buttonColor={buttonColorKey}
-              buttonHoverColor={buttonHoverColorKey}
               hasWordleButton={hasWordleButton}
               nextDayTimeStamp={nextDayTimeStamp}
               isChessBanned={banned?.chess}
@@ -1469,7 +1460,6 @@ export default function MessageInput({
               />
             )}
             askLumineToggleShown={askLumineToggleShown}
-            buttonColor={buttonColorKey}
             currentTransactionId={currentTransactionId}
             inputText={inputText}
             currentlyStreamingAIMsgId={currentlyStreamingAIMsgId}
@@ -1673,7 +1663,7 @@ export default function MessageInput({
             variant="soft"
             tone="raised"
             size="sm"
-            color="darkerGray"
+            color="neutral"
             loading={aiUsagePolicyLoading}
             disabled={aiUsagePolicyLoading}
             onClick={() => loadAiUsagePolicy()}

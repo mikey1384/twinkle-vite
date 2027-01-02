@@ -625,7 +625,7 @@ export function RenameView({
         <Button variant="ghost" onClick={onCancel}>
           {t.renameCancel}
         </Button>
-        <Button color="logoBlue" loading={saving} disabled={!canSave} onClick={onSave}>
+        <Button loading={saving} disabled={!canSave} onClick={onSave}>
           {t.renameSave}
         </Button>
       </FlowFooter>

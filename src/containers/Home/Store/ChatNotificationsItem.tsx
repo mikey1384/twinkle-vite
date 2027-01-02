@@ -381,7 +381,6 @@ export default function ChatNotificationsItem({
                 />
                 {deviceIsMobile && deviceIsIos && !thisDevicePushSubscribed && (
                   <Button
-                    color="logoBlue"
                     size="sm"
                     uppercase={false}
                     variant="soft"
@@ -541,7 +540,7 @@ export default function ChatNotificationsItem({
                   </div>
                 </div>
                 <Button
-                  color="darkerGray"
+                  color="neutral"
                   disabled={preferencesLoading}
                   size="sm"
                   uppercase={false}
@@ -567,7 +566,7 @@ export default function ChatNotificationsItem({
                       </div>
                     </div>
                     <Button
-                      color="rose"
+                      color="neutral"
                       loading={mutedChannelSaving === conversation.channelId}
                       size="sm"
                       uppercase={false}

@@ -11,7 +11,6 @@ import { stringIsEmpty } from '~/helpers/stringHelpers';
 import VideoPlayer from '~/components/VideoPlayer';
 import { css } from '@emotion/css';
 import Icon from '~/components/Icon';
-import { useRoleColor } from '~/theme/hooks/useRoleColor';
 
 const Styles = {
   Player: css`
@@ -71,10 +70,6 @@ export default function QuestionsBuilder({
   title: string;
   videoCode: string;
 }) {
-  const successRole = useRoleColor('success', { fallback: 'green' });
-  const infoRole = useRoleColor('info', { fallback: 'logoBlue' });
-  const successColor = successRole.colorKey;
-  const infoColor = infoRole.colorKey;
   const [reorderModeOn, setReorderModeOn] = useState(false);
   const [questions, setQuestions] = useState<Record<string, any>>({});
   const [questionIds, setQuestionIds] = useState<any[]>([]);
@@ -208,19 +203,19 @@ export default function QuestionsBuilder({
                           label: `+ ${addLabel}`,
                           variant: 'solid',
                           onClick: onAddQuestion,
-                          color: successColor
+                          color: 'success'
                         },
                         {
                           label: reorderLabel,
                           variant: 'solid',
                           onClick: () => setReorderModeOn(true),
-                          color: infoColor
+                          color: 'theme'
                         },
                         {
                           label: resetLabel,
                           variant: 'solid',
                           onClick: onReset,
-                          color: 'orange'
+                          color: 'neutral'
                         }
                       ]}
                     />
@@ -232,7 +227,6 @@ export default function QuestionsBuilder({
                       }}
                     >
                       <Button
-                        color="logoBlue"
                         variant="soft"
                         tone="raised"
                         onClick={handleSave}
@@ -245,7 +239,6 @@ export default function QuestionsBuilder({
                         {saveLabel}
                       </Button>
                       <Button
-                        color="blue"
                         variant="soft"
                         tone="raised"
                         onClick={() => handleSave({ isSubmit: true })}

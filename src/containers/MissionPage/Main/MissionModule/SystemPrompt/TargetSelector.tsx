@@ -189,7 +189,7 @@ export default function TargetSelector({
 
         {!step2Complete && (
           <Button
-            color={appliedTarget === 'zero' ? 'logoBlue' : 'purple'}
+            color={appliedTarget === 'zero' ? 'zero' : 'ciel'}
             variant="solid"
             tone="raised"
             style={{
@@ -250,7 +250,6 @@ export default function TargetSelector({
   const browseSharedTopicsSection =
     !isMissionPassed && step2Complete && !hasSharedTopic ? (
       <Button
-        color="logoBlue"
         variant="solid"
         size="lg"
         tone="raised"
@@ -344,7 +343,7 @@ export default function TargetSelector({
         </div>
 
         <Button
-          color={sharedTarget === 'ciel' ? 'purple' : 'logoBlue'}
+          color={sharedTarget === 'ciel' ? 'ciel' : 'zero'}
           variant="solid"
           tone="raised"
           style={{
@@ -427,7 +426,7 @@ export default function TargetSelector({
               `}
             >
               <Button
-                color="logoBlue"
+                color="zero"
                 variant="solid"
                 size="lg"
                 tone="raised"
@@ -492,7 +491,7 @@ export default function TargetSelector({
               `}
             >
               <Button
-                color="purple"
+                color="ciel"
                 variant="solid"
                 size="lg"
                 tone="raised"

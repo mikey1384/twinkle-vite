@@ -201,7 +201,6 @@ export default function CheckinCard({
               </span>
               <Button
                 size="sm"
-                color="orange"
                 variant="soft"
                 onClick={() => {
                   trackMeetupQuestView('checkin_birthdate_open');
@@ -246,7 +245,6 @@ export default function CheckinCard({
           <Button
             size="sm"
             variant="ghost"
-            color="darkGray"
             loading={refreshBusy}
             onClick={reload}
           >
@@ -318,7 +316,7 @@ export default function CheckinCard({
                 <div style={{ marginTop: '1rem' }}>
                   <Button
                     size="sm"
-                    color="green"
+                    color="success"
                     variant="soft"
                     onClick={() => {
                       trackMeetupQuestView('invite_citadel_open');
@@ -412,7 +410,6 @@ export default function CheckinCard({
             `}
           >
             <Button
-              color="orange"
               variant="soft"
               onClick={() => setModal('parent')}
             >
@@ -425,7 +422,6 @@ export default function CheckinCard({
       {progress.canWitness && (
         <div style={{ marginTop: '1.4rem' }}>
           <Button
-            color="orange"
             variant="soft"
             onClick={() => setModal('teacher')}
           >
@@ -530,7 +526,6 @@ export default function CheckinCard({
         <>Add your birthdate for review so your check-ins can count.</>,
         <Button
           size="sm"
-          color="orange"
           variant="soft"
           onClick={() => {
             trackMeetupQuestView('checkin_birthdate_open');
@@ -600,7 +595,6 @@ export default function CheckinCard({
         </>,
         <Button
           size="sm"
-          color="logoBlue"
           variant="soft"
           onClick={() => setModal('together')}
         >

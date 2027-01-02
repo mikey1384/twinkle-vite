@@ -50,7 +50,6 @@ export default function CardCraftModal({
 }) {
   const userId = useKeyContext((v) => v.myState.userId);
   const username = useKeyContext((v) => v.myState.username);
-  const doneColor = useKeyContext((v) => v.theme.done.color);
   const loadFilteredAICards = useAppContext(
     (v) => v.requestHelpers.loadFilteredAICards
   );
@@ -124,7 +123,6 @@ export default function CardCraftModal({
           </Button>
           {selectedCard && !selectedProblem ? (
             <Button
-              color={doneColor}
               variant="solid"
               aria-describedby={cost ? priceId : undefined}
               aria-label={cost ? `Craft for ${cost}% AI Battery` : undefined}

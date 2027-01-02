@@ -193,7 +193,6 @@ export default function UserListModal({
                       <div style={{ display: 'flex' }}>
                         <Button
                           aria-label={`View ${user.username}'s profile`}
-                          color="logoBlue"
                           variant="solid"
                           style={{
                             fontSize: 'calc(14 * var(--px))',
@@ -209,7 +208,7 @@ export default function UserListModal({
                           aria-label={`Chat with ${user.username}`}
                           disabled={pendingUser !== null}
                           loading={pendingUser === user.id}
-                          color="green"
+                          color="success"
                           variant="solid"
                           style={{ fontSize: 'calc(14 * var(--px))', minHeight: 44, minWidth: 44 }}
                           onClick={() => handleTalkClick(user)}

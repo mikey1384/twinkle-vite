@@ -3,7 +3,6 @@ import Modal from '~/components/Modal';
 import Button from '~/components/Button';
 import StartScreen from './StartScreen';
 import SelectAttachmentScreen from './SelectAttachmentScreen';
-import { useRoleColor } from '~/theme/hooks/useRoleColor';
 
 const attachContentToSubjectLabel = 'Attach to your subject';
 const backLabel = 'Back';
@@ -35,8 +34,6 @@ export default function AttachContentModal({
   onHide: () => void;
   onAddWandCard?: () => void;
 }) {
-  const doneRole = useRoleColor('done', { fallback: 'blue' });
-  const doneColorKey = doneRole.colorKey;
   const [section, setSection] = useState('start');
   const [selected, setSelected] = useState<Record<string, any>>();
 
@@ -56,7 +53,6 @@ export default function AttachContentModal({
           {section !== 'start' && (
             <Button
               disabled={!selected}
-              color={doneColorKey}
               style={{ marginLeft: '0.7rem' }}
               onClick={() => onConfirm(selected)}
             >

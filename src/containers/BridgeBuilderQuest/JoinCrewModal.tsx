@@ -40,7 +40,7 @@ export default function JoinCrewModal({
           <Button variant="ghost" onClick={onHide} style={{ marginRight: '0.7rem' }}>
             Cancel
           </Button>
-          <Button color="logoBlue" loading={busy} disabled={busy} onClick={handleJoin}>
+          <Button loading={busy} disabled={busy} onClick={handleJoin}>
             Join
           </Button>
         </>

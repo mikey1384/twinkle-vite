@@ -9,8 +9,6 @@ import Table from '../Table';
 import { stringIsEmpty } from '~/helpers/stringHelpers';
 import { css } from '@emotion/css';
 import { useAppContext, useManagementContext } from '~/contexts';
-import { useRoleColor } from '~/theme/hooks/useRoleColor';
-import { Color } from '~/constants/css';
 
 export default function AddAccountTypeModal({
   onHide
@@ -18,11 +16,6 @@ export default function AddAccountTypeModal({
   onHide: () => void;
 }) {
   const { pendingAction, runAction } = usePendingAction();
-  const doneRole = useRoleColor('done', { fallback: 'blue' });
-  const doneColor = useMemo(
-    () => doneRole.getColor() || Color.blue(),
-    [doneRole]
-  );
   const addAccountType = useAppContext((v) => v.requestHelpers.addAccountType);
   const onAddAccountType = useManagementContext(
     (v) => v.actions.onAddAccountType
@@ -193,7 +186,7 @@ export default function AddAccountTypeModal({
           >
             Cancel
           </Button>
-          <Button loading={pendingAction === 'handleSubmit'} color={doneColor} disabled={disabled} onClick={handleSubmit}>
+          <Button loading={pendingAction === 'handleSubmit'} disabled={disabled} onClick={handleSubmit}>
             Done
           </Button>
         </footer>

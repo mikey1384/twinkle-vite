@@ -6,16 +6,11 @@ import Button from '~/components/Button';
 import Loading from '~/components/Loading';import { useAppContext, useHomeContext } from '~/contexts';
 import { css } from '@emotion/css';
 import { Color } from '~/constants/css';
-import { useRoleColor } from '~/theme/hooks/useRoleColor';
 
 const BodyRef = document.scrollingElement || document.documentElement;
 const showMeAnotherSubjectLabel = 'Show me another subject';
 
 export default function EarnXPFromSubjects() {
-  const showMeAnotherSubjectRole = useRoleColor('showMeAnotherSubjectButton', {
-    fallback: 'green'
-  });
-  const showMeAnotherSubjectButtonColor = showMeAnotherSubjectRole.colorKey;
   const onSetTopMenuSectionSection = useHomeContext(
     (v) => v.actions.onSetTopMenuSectionSection
   );
@@ -47,7 +42,6 @@ export default function EarnXPFromSubjects() {
               loading={loading}
               variant="soft"
               tone="raised"
-              color={showMeAnotherSubjectButtonColor}
               onClick={handleLoadAnotherSubjectClick}
               disabled={loading}
             >
@@ -59,8 +53,8 @@ export default function EarnXPFromSubjects() {
           </div>
           <div className={secondaryActionRow}>
             <Button
+              color="neutral"
               onClick={() => handleSetTopMenuSection('recommend')}
-              color="brownOrange"
               variant="soft"
               tone="raised"
             >
@@ -69,7 +63,7 @@ export default function EarnXPFromSubjects() {
             </Button>
             <Button
               onClick={() => handleSetTopMenuSection('reward')}
-              color="pink"
+              color="partner"
               variant="soft"
               tone="raised"
             >

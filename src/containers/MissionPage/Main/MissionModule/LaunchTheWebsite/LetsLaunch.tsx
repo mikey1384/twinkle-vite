@@ -109,7 +109,7 @@ export default function LetsLaunch({
             style={{ marginTop: '3rem' }}
             variant="soft"
             tone="raised"
-            color="green"
+            color="success"
             disabled={submitting}
             onClick={handleSubmit}
           >

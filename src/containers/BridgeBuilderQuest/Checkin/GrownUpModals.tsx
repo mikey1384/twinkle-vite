@@ -41,7 +41,7 @@ export function TeacherWitnessModal({ onHide }: { onHide: () => void }) {
             Close
           </Button>
           <Button
-            color="darkGray"
+            color="neutral"
             variant="soft"
             loading={ending}
             onClick={handleEnd}
@@ -148,7 +148,7 @@ export function ParentInviteModal({
       size="sm"
       footer={
         sent ? (
-          <Button color="logoBlue" onClick={onHide}>
+          <Button onClick={onHide}>
             OK
           </Button>
         ) : (
@@ -160,7 +160,7 @@ export function ParentInviteModal({
             >
               Cancel
             </Button>
-            <Button color="logoBlue" loading={busy} onClick={handleSend}>
+            <Button loading={busy} onClick={handleSend}>
               Send
             </Button>
           </>
@@ -222,7 +222,7 @@ export function ParentInviteModal({
                   key={lang}
                   size="sm"
                   variant={language === lang ? 'solid' : 'soft'}
-                  color="logoBlue"
+                  color="theme"
                   onClick={() => setLanguage(lang)}
                 >
                   {lang === 'ko' ? '한국어 email' : 'English email'}

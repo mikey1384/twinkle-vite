@@ -9,7 +9,6 @@ import { css } from '@emotion/css';
 import { Color } from '~/constants/css';
 import { isEqual } from 'lodash';
 import { useAppContext, useManagementContext } from '~/contexts';
-import { useRoleColor } from '~/theme/hooks/useRoleColor';
 import { BAN_DIMENSIONS } from '../constants/banDimensions';
 
 export default function EditBanStatusModal({
@@ -19,11 +18,6 @@ export default function EditBanStatusModal({
   onHide: () => void;
   target: any;
 }) {
-  const doneRole = useRoleColor('done', { fallback: 'blue' });
-  const doneColor = useMemo(
-    () => doneRole.getColor() || Color.blue(),
-    [doneRole]
-  );
   const updateBanStatus = useAppContext(
     (v) => v.requestHelpers.updateBanStatus
   );
@@ -103,7 +97,6 @@ export default function EditBanStatusModal({
             </Button>
             <Button
               loading={submitting}
-              color={doneColor}
               disabled={submitDisabled}
               onClick={handleSubmit}
             >

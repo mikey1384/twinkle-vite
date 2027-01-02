@@ -2,7 +2,6 @@ import React, { useId, useRef, useState } from 'react';
 import Button from '~/components/Button';
 import Icon from '~/components/Icon';
 import { Color } from '~/constants/css';
-import { useRoleColor } from '~/theme/hooks/useRoleColor';
 
 const hiddenFileInputStyle: React.CSSProperties = {
   position: 'fixed',
@@ -39,9 +38,6 @@ export default function FileUploadOption({
   allowMultipleGenericFileSelection = false
 }: FileUploadOptionProps) {
   const [isDragOver, setIsDragOver] = useState(false);
-  const { colorKey: buttonColorKey } = useRoleColor('button', {
-    fallback: 'logoBlue'
-  });
   const allowsMultiplePhotoSelection = Boolean(multiple && onFilesSelect);
   const allowsMultipleGenericFileSelection = Boolean(
     allowMultipleGenericFileSelection && multiple && onFilesSelect
@@ -169,11 +165,7 @@ export default function FileUploadOption({
               <Button
                 variant="soft"
                 tone="raised"
-                color={
-                  buttonColorKey && buttonColorKey in Color
-                    ? buttonColorKey
-                    : 'logoBlue'
-                }
+                color="theme"
                 onClick={handleChoosePhotosClick}
                 style={{ fontSize: '1.4rem', padding: '1rem 2rem' }}
               >
@@ -195,11 +187,7 @@ export default function FileUploadOption({
               <Button
                 variant="soft"
                 tone="raised"
-                color={
-                  buttonColorKey && buttonColorKey in Color
-                    ? buttonColorKey
-                    : 'logoBlue'
-                }
+                color="theme"
                 onClick={handleChooseFileClick}
                 style={{ fontSize: '1.4rem', padding: '1rem 2rem' }}
               >
@@ -225,11 +213,7 @@ export default function FileUploadOption({
             <Button
               variant="soft"
               tone="raised"
-              color={
-                buttonColorKey && buttonColorKey in Color
-                  ? buttonColorKey
-                  : 'logoBlue'
-              }
+              color="theme"
               onClick={handleChooseFileClick}
               style={{ fontSize: '1.4rem', padding: '1rem 2rem' }}
             >

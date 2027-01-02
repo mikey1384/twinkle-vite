@@ -213,7 +213,7 @@ export default function ModActivities() {
             </div>
             <Button
               style={{ marginTop: '2rem' }}
-              color="darkerGray"
+              color="neutral"
               variant="soft"
               onClick={handleRetry}
             >

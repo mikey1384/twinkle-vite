@@ -34,7 +34,6 @@ export default function BountySubjectPlayer({
           {title}
         </span>
         <Button
-          color="darkerGray"
           variant="ghost"
           size="sm"
           uppercase={false}

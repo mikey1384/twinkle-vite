@@ -1,10 +1,19 @@
 import React, { Children, useEffect, useMemo, useRef } from 'react';
 import usePendingAction from '~/helpers/hooks/usePendingAction';
-import Button from '~/components/Button';
+import Button, { type ButtonProps } from '~/components/Button';
 import ErrorBoundary from '~/components/ErrorBoundary';
 import Icon from '~/components/Icon';
 import { useAppContext, useKeyContext } from '~/contexts';
 import { scrollElementToCenter } from '~/helpers';
+
+export interface StepButton
+  extends Pick<ButtonProps, 'color' | 'variant' | 'tone' | 'disabled'> {
+  label?: React.ReactNode;
+  filled?: boolean;
+  skeuomorphic?: boolean;
+  noArrow?: boolean;
+  onClick?: (onNext: () => void) => any;
+}
 
 export default function MultiStepContainer({
   children,
@@ -13,7 +22,7 @@ export default function MultiStepContainer({
   taskType
 }: {
   children: React.ReactNode;
-  buttons?: object[];
+  buttons?: (StepButton | null | undefined)[];
   taskId: number;
   taskType: string;
 }) {
@@ -53,7 +62,7 @@ export default function MultiStepContainer({
         disabled={pendingAction !== null}
         variant="solid"
         tone="raised"
-        color="green"
+        color="success"
         onClick={handleGoNext}
       >
         <span>Next</span>
@@ -66,7 +75,7 @@ export default function MultiStepContainer({
         (buttonObj, index) =>
           index === selectedIndex && index < childrenArray.length - 1
       )
-      .map((buttonObj: any, index) => {
+      .map((buttonObj, index) => {
         if (!buttonObj) return null;
         const variant =
           buttonObj.variant ??
@@ -81,14 +90,14 @@ export default function MultiStepContainer({
           <Button
             loading={pendingAction === String(selectedIndex + 1)}
             key={index}
-            color={buttonObj.color || 'logoBlue'}
+            color={buttonObj.color}
             variant={variant}
             tone={tone}
             disabled={buttonObj.disabled || pendingAction !== null}
-            onClick={
+            onClick={() =>
               buttonObj.onClick
-                ? () => buttonObj.onClick(handleGoNext)
-                : handleGoNext
+                ? buttonObj.onClick(handleGoNext)
+                : handleGoNext()
             }
           >
             <span>{buttonObj.disabled ? 'Next' : buttonObj.label}</span>
@@ -136,7 +145,7 @@ export default function MultiStepContainer({
             variant="soft"
             tone="raised"
             style={{ marginTop: NextButton ? '7rem' : '3rem' }}
-            color="black"
+            color="neutral"
             onClick={() =>
               handleUpdateSelectedIndex(Math.max(selectedIndex - 1, 0))
             }

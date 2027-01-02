@@ -161,7 +161,6 @@ export function MyInfoCheckCard({
             `}
           >
             <Button
-              color="logoBlue"
               loading={pendingAction === 'answer'}
               disabled={busy || !ready}
               onClick={() =>
@@ -179,7 +178,6 @@ export function MyInfoCheckCard({
             </Button>
             <Button
               variant="ghost"
-              color="darkerGray"
               disabled={busy}
               onClick={() => setNoClass((value) => !value)}
             >
@@ -191,7 +189,7 @@ export function MyInfoCheckCard({
         </>
       ) : (
         <div>
-          <Button variant="ghost" color="logoBlue" onClick={() => setEditing(true)}>
+          <Button variant="ghost" color="theme" onClick={() => setEditing(true)}>
             Change my answer
           </Button>
         </div>
@@ -311,7 +309,6 @@ export function AdminInfoChecks({
                     </p>
                     <Button
                       size="sm"
-                      color="logoBlue"
                       loading={pendingAction === 'class:' + member.userId}
                       disabled={busy}
                       onClick={() => run(() => approveMeetupClass({
@@ -346,33 +343,33 @@ export function AdminInfoChecks({
             )}
             <div style={{ display: 'flex', gap: '0.6rem', flexWrap: 'wrap' }}>
               {!open && !noteOpen && (
-                <Button size="sm" color="orange" disabled={busy} onClick={() => setOpenFor(member.userId)}>
+                <Button size="sm" disabled={busy} onClick={() => setOpenFor(member.userId)}>
                   Ask who they are
                 </Button>
               )}
               {!open && noteOpen && (
-                <Button size="sm" color="orange" loading={pendingAction === `request:${member.userId}`} disabled={busy} onClick={() => act('request')}>
+                <Button size="sm" loading={pendingAction === `request:${member.userId}`} disabled={busy} onClick={() => act('request')}>
                   Ask {member.username}
                 </Button>
               )}
               {open?.status === 'answered' && (
                 <>
-                  <Button size="sm" color="green" loading={pendingAction === `accept:${member.userId}`} disabled={busy} onClick={() => act('accept')}>
+                  <Button size="sm" color="success" loading={pendingAction === `accept:${member.userId}`} disabled={busy} onClick={() => act('accept')}>
                     Accept
                   </Button>
                   {noteOpen ? (
-                    <Button size="sm" color="orange" loading={pendingAction === `ask-again:${member.userId}`} disabled={busy || !note.trim()} onClick={() => act('ask-again')}>
+                    <Button size="sm" loading={pendingAction === `ask-again:${member.userId}`} disabled={busy || !note.trim()} onClick={() => act('ask-again')}>
                       Ask again with this note
                     </Button>
                   ) : (
-                    <Button size="sm" color="orange" disabled={busy} onClick={() => setOpenFor(member.userId)}>
+                    <Button size="sm" disabled={busy} onClick={() => setOpenFor(member.userId)}>
                       Add a note / ask again
                     </Button>
                   )}
                 </>
               )}
               {open && (
-                <Button size="sm" variant="ghost" color="darkerGray" loading={pendingAction === `withdraw:${member.userId}`} disabled={busy} onClick={() => act('withdraw')}>
+                <Button size="sm" variant="ghost" loading={pendingAction === `withdraw:${member.userId}`} disabled={busy} onClick={() => act('withdraw')}>
                   Withdraw the question
                 </Button>
               )}
@@ -380,7 +377,6 @@ export function AdminInfoChecks({
                 <Button
                   size="sm"
                   variant="ghost"
-                  color="darkerGray"
                   disabled={busy}
                   onClick={() => {
                     setOpenFor(null);

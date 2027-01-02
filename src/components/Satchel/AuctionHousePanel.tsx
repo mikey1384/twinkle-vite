@@ -148,7 +148,6 @@ interface ThemeAccentPalette {
   tint: string;
   tintHover: string;
   border: string;
-  buttonColorKey: string;
 }
 
 const THEME_ACCENT_FALLBACKS: Record<string, ThemeAccentPalette> = {
@@ -159,8 +158,7 @@ const THEME_ACCENT_FALLBACKS: Record<string, ThemeAccentPalette> = {
     ink: '#2563eb',
     tint: '#eaf3fe',
     tintHover: '#dbeafe',
-    border: '#bfdbfe',
-    buttonColorKey: 'logoBlue'
+    border: '#bfdbfe'
   },
   green: {
     accent: '#28b62c',
@@ -169,8 +167,7 @@ const THEME_ACCENT_FALLBACKS: Record<string, ThemeAccentPalette> = {
     ink: '#15803d',
     tint: '#eaf8eb',
     tintHover: '#dcfce7',
-    border: '#bbf7d0',
-    buttonColorKey: 'green'
+    border: '#bbf7d0'
   },
   orange: {
     accent: '#f97316',
@@ -179,8 +176,7 @@ const THEME_ACCENT_FALLBACKS: Record<string, ThemeAccentPalette> = {
     ink: '#c2410c',
     tint: '#fff7ed',
     tintHover: '#ffedd5',
-    border: '#fed7aa',
-    buttonColorKey: 'orange'
+    border: '#fed7aa'
   },
   pink: {
     accent: '#ec4899',
@@ -189,8 +185,7 @@ const THEME_ACCENT_FALLBACKS: Record<string, ThemeAccentPalette> = {
     ink: '#be185d',
     tint: '#fdf2f8',
     tintHover: '#fce7f3',
-    border: '#fbcfe8',
-    buttonColorKey: 'pink'
+    border: '#fbcfe8'
   },
   black: {
     accent: '#1e293b',
@@ -199,8 +194,7 @@ const THEME_ACCENT_FALLBACKS: Record<string, ThemeAccentPalette> = {
     ink: '#1e293b',
     tint: '#f1f5f9',
     tintHover: '#e2e8f0',
-    border: '#cbd5e1',
-    buttonColorKey: 'black'
+    border: '#cbd5e1'
   },
   rose: {
     accent: '#df0066',
@@ -209,8 +203,7 @@ const THEME_ACCENT_FALLBACKS: Record<string, ThemeAccentPalette> = {
     ink: '#be123c',
     tint: '#fff1f5',
     tintHover: '#ffe4e6',
-    border: '#fecdd3',
-    buttonColorKey: 'rose'
+    border: '#fecdd3'
   },
   purple: {
     accent: '#8b2be2',
@@ -219,8 +212,7 @@ const THEME_ACCENT_FALLBACKS: Record<string, ThemeAccentPalette> = {
     ink: '#7e22ce',
     tint: '#f5f0ff',
     tintHover: '#ede9fe',
-    border: '#ddd6fe',
-    buttonColorKey: 'purple'
+    border: '#ddd6fe'
   },
   darkBlue: {
     accent: '#0046c3',
@@ -229,8 +221,7 @@ const THEME_ACCENT_FALLBACKS: Record<string, ThemeAccentPalette> = {
     ink: '#0046c3',
     tint: '#eef3ff',
     tintHover: '#dbeafe',
-    border: '#c7d7fe',
-    buttonColorKey: 'darkBlue'
+    border: '#c7d7fe'
   },
   vantaBlack: {
     accent: '#09090b',
@@ -239,8 +230,7 @@ const THEME_ACCENT_FALLBACKS: Record<string, ThemeAccentPalette> = {
     ink: '#09090b',
     tint: '#f4f4f5',
     tintHover: '#e4e4e7',
-    border: '#d4d4d8',
-    buttonColorKey: 'vantaBlack'
+    border: '#d4d4d8'
   },
   red: {
     accent: '#e53935',
@@ -249,8 +239,7 @@ const THEME_ACCENT_FALLBACKS: Record<string, ThemeAccentPalette> = {
     ink: '#c62828',
     tint: '#fef2f2',
     tintHover: '#fee2e2',
-    border: '#fecaca',
-    buttonColorKey: 'red'
+    border: '#fecaca'
   },
   gold: {
     accent: '#ffcb32',
@@ -259,8 +248,7 @@ const THEME_ACCENT_FALLBACKS: Record<string, ThemeAccentPalette> = {
     ink: '#422006',
     tint: '#fff8e1',
     tintHover: '#fef3c7',
-    border: '#fde68a',
-    buttonColorKey: 'gold'
+    border: '#fde68a'
   },
   platinum: {
     accent: '#687280',
@@ -269,8 +257,7 @@ const THEME_ACCENT_FALLBACKS: Record<string, ThemeAccentPalette> = {
     ink: '#3e4652',
     tint: '#f1f4f8',
     tintHover: '#e2e8f0',
-    border: '#cfd6e0',
-    buttonColorKey: 'platinum'
+    border: '#cfd6e0'
   }
 };
 
@@ -466,7 +453,6 @@ function MemberAuctionHousePanel({
   const { themeName: activeThemeName } = useRoleColor(undefined);
   const themePalette =
     THEME_ACCENT_FALLBACKS[activeThemeName] || THEME_ACCENT_FALLBACKS.logoBlue;
-  const accentButtonColorKey = themePalette.buttonColorKey;
   const themeFallbackVars = useMemo(
     () =>
       ({
@@ -1806,7 +1792,6 @@ function MemberAuctionHousePanel({
     <>
     <Button
       variant="outline"
-      color="darkerGray"
       tone="flat"
       uppercase={false}
       size="sm"
@@ -1850,7 +1835,6 @@ function MemberAuctionHousePanel({
         <span>{bookError}</span>
         <Button
           variant="outline"
-          color="darkerGray"
           tone="flat"
           uppercase={false}
           size="sm"
@@ -1980,7 +1964,6 @@ function MemberAuctionHousePanel({
             <span>{bookError}</span>
             <Button
               variant="outline"
-              color="darkerGray"
               tone="flat"
               uppercase={false}
               size="sm"
@@ -1999,7 +1982,6 @@ function MemberAuctionHousePanel({
             <div className={cx(itemBarCls, 'ah-item-bar')}>
               <Button
                 variant="ghost"
-                color="darkerGray"
                 tone="flat"
                 uppercase={false}
                 size="sm"
@@ -2030,7 +2012,7 @@ function MemberAuctionHousePanel({
                       variant={isActive ? 'soft' : 'outline'}
                       shape="pill"
                       size="sm"
-                      color={isActive ? accentButtonColorKey : 'darkerGray'}
+                      color={isActive ? 'theme' : 'neutral'}
                       tone="flat"
                       uppercase={false}
                       aria-pressed={isActive}
@@ -2049,7 +2031,6 @@ function MemberAuctionHousePanel({
                   variant="outline"
                   shape="pill"
                   size="sm"
-                  color="darkerGray"
                   tone="flat"
                   uppercase={false}
                   className={cx(filterChipBtnCls, 'rarity-more')}
@@ -2086,7 +2067,6 @@ function MemberAuctionHousePanel({
                         </p>
                         <Button
                           variant="outline"
-                          color="darkerGray"
                           tone="flat"
                           uppercase={false}
                           onClick={() => handleFilter('all')}
@@ -2659,8 +2639,8 @@ function MemberAuctionHousePanel({
                                           color={
                                             parsedSellUnitPrice ===
                                             sellReferencePrice
-                                              ? accentButtonColorKey
-                                              : 'darkerGray'
+                                              ? 'theme'
+                                              : 'neutral'
                                           }
                                           tone="flat"
                                           uppercase={false}
@@ -2698,8 +2678,8 @@ function MemberAuctionHousePanel({
                                             color={
                                               parsedSellUnitPrice ===
                                               sellReferencePrice - 1
-                                                ? accentButtonColorKey
-                                                : 'darkerGray'
+                                                ? 'theme'
+                                                : 'neutral'
                                             }
                                             tone="flat"
                                             uppercase={false}
@@ -2736,8 +2716,8 @@ function MemberAuctionHousePanel({
                                           color={
                                             parsedSellUnitPrice ===
                                             materialMedianPrice
-                                              ? accentButtonColorKey
-                                              : 'darkerGray'
+                                              ? 'theme'
+                                              : 'neutral'
                                           }
                                           tone="flat"
                                           uppercase={false}
@@ -2885,7 +2865,6 @@ function MemberAuctionHousePanel({
                                   <div className="ao-actions">
                                     <Button
                                       variant="solid"
-                                      color={accentButtonColorKey}
                                       tone="flat"
                                       uppercase={false}
                                       size="sm"
@@ -2904,7 +2883,6 @@ function MemberAuctionHousePanel({
                                     </Button>
                                     <Button
                                       variant="ghost"
-                                      color="darkerGray"
                                       tone="flat"
                                       uppercase={false}
                                       size="sm"
@@ -3053,8 +3031,8 @@ function MemberAuctionHousePanel({
                                             size="sm"
                                             color={
                                               active
-                                                ? accentButtonColorKey
-                                                : 'darkerGray'
+                                                ? 'theme'
+                                                : 'neutral'
                                             }
                                             tone="flat"
                                             uppercase={false}
@@ -3242,8 +3220,8 @@ function MemberAuctionHousePanel({
                                                     size="sm"
                                                     color={
                                                       isSelected
-                                                        ? accentButtonColorKey
-                                                        : 'darkerGray'
+                                                        ? 'theme'
+                                                        : 'neutral'
                                                     }
                                                     tone="flat"
                                                     uppercase={false}
@@ -3819,7 +3797,6 @@ function MemberAuctionHousePanel({
             {username && (
               <Button
                 variant="solid"
-                color={accentButtonColorKey}
                 tone="flat"
                 uppercase={false}
                 className={themeSolidBtnCls}
@@ -3835,7 +3812,6 @@ function MemberAuctionHousePanel({
             )}
             <Button
               variant="outline"
-              color="darkerGray"
               tone="flat"
               uppercase={false}
               className={themeOutlineBtnCls}
@@ -3859,7 +3835,6 @@ function MemberAuctionHousePanel({
             />
             <Button
               variant="outline"
-              color="darkerGray"
               tone="flat"
               uppercase={false}
               aria-expanded={cardFiltersOpen}
@@ -3879,7 +3854,6 @@ function MemberAuctionHousePanel({
               </span>
               <Button
                 variant="ghost"
-                color="darkerGray"
                 tone="flat"
                 uppercase={false}
                 className={clearFilterBtnCls}
@@ -3912,7 +3886,7 @@ function MemberAuctionHousePanel({
                       variant={isActive ? 'soft' : 'outline'}
                       shape="pill"
                       size="sm"
-                      color={isActive ? accentButtonColorKey : 'darkerGray'}
+                      color={isActive ? 'theme' : 'neutral'}
                       tone="flat"
                       uppercase={false}
                       aria-pressed={isActive}
@@ -3961,7 +3935,7 @@ function MemberAuctionHousePanel({
                         variant={isActive ? 'soft' : 'outline'}
                         shape="pill"
                         size="sm"
-                        color={isActive ? accentButtonColorKey : 'darkerGray'}
+                        color={isActive ? 'theme' : 'neutral'}
                         tone="flat"
                         uppercase={false}
                         aria-pressed={isActive}
@@ -4039,7 +4013,6 @@ function MemberAuctionHousePanel({
               <span>{cardsError}</span>
               <Button
                 variant="outline"
-                color="darkerGray"
                 tone="flat"
                 uppercase={false}
                 size="sm"
@@ -4066,7 +4039,6 @@ function MemberAuctionHousePanel({
                 {hasActiveCardFilters && (
                   <Button
                     variant="soft"
-                    color={accentButtonColorKey}
                     tone="flat"
                     uppercase={false}
                     size="sm"
@@ -4078,7 +4050,6 @@ function MemberAuctionHousePanel({
                 )}
                 <Button
                   variant="outline"
-                  color="darkerGray"
                   tone="flat"
                   uppercase={false}
                   size="sm"
@@ -4126,7 +4097,6 @@ function MemberAuctionHousePanel({
                   <span>{cardsError}</span>
                   <Button
                     variant="outline"
-                    color="darkerGray"
                     tone="flat"
                     uppercase={false}
                     size="sm"
@@ -4150,7 +4120,7 @@ function MemberAuctionHousePanel({
                 <div className={loadMoreRowCls}>
                   <LoadMoreButton
                     label="Load more cards"
-                    color={accentButtonColorKey}
+                    color="theme"
                     className={themeLoadMoreBtnCls}
                     loading={cardsLoadingMore}
                     onClick={() => void handleLoadMoreCards()}

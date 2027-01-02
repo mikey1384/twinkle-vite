@@ -193,7 +193,7 @@ export default function HistoryModal({
                             </p>
                           )}
                           <Button
-                            color={themeColor}
+                            theme={themeColor}
                             style={{
                               ...chatTopicButtonStyle(themeColor),
                               marginTop: 12,

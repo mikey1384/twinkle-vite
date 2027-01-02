@@ -44,12 +44,12 @@ export default function ProjectFileDraftActionModal({
           </Button>
           <Button
             variant="outline"
-            color="red"
+            color="danger"
             onClick={() => onChoose('discard')}
           >
             {copy.discardLabel}
           </Button>
-          <Button color="logoBlue" onClick={() => onChoose('save')}>
+          <Button onClick={() => onChoose('save')}>
             {copy.saveLabel}
           </Button>
         </div>

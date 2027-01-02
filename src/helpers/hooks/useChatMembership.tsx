@@ -42,19 +42,19 @@ export function useChatMembership() {
       title: 'Join the team for',
       description: joinTeamChatCopy,
       button: 'Join team',
-      color: 'logoBlue'
+      color: 'theme' as const
     },
     ask: {
       title: 'Ask to join the team for',
       description: askTeamCopy,
       button: 'Send join request',
-      color: 'logoBlue'
+      color: 'theme' as const
     },
     leave: {
       title: 'Leave the team for',
       description: leaveTeamChatCopy,
       button: 'Leave team',
-      color: 'red'
+      color: 'danger' as const
     }
   }[decision?.team.action || 'join'];
   return {

@@ -78,7 +78,7 @@ export default function Exams() {
         <h2 role="status">
           {score} of {round.total} right
         </h2>
-        <Button color="logoBlue" onClick={() => setRound(null)}>
+        <Button onClick={() => setRound(null)}>
           Practise more
         </Button>
       </>
@@ -112,13 +112,12 @@ export default function Exams() {
           {result ? (
             <>
               <b role="status">{result.correct ? 'Right!' : 'Not this time.'}</b>
-              <Button color="logoBlue" onClick={handleNext}>
+              <Button onClick={handleNext}>
                 {result.done ? 'See how I did' : 'Next'}
               </Button>
             </>
           ) : (
             <Button
-              color="logoBlue"
               loading={busy}
               disabled={busy || (!item.typed && (marked === null || marked === ''))}
               onClick={handleCheck}
@@ -154,7 +153,7 @@ export default function Exams() {
             <Button
               key={type}
               variant="outline"
-              color="logoBlue"
+              color="theme"
               disabled={busy}
               onClick={() => handleStart(type)}
             >

@@ -50,7 +50,6 @@ export default function SelectAICardModal({
   const [loadMoreShown, setLoadMoreShown] = useState(false);
   const userId = useKeyContext((v) => v.myState.userId);
   const username = useKeyContext((v) => v.myState.username);
-  const doneColor = useKeyContext((v) => v.theme.done.color);
   const successColor = useKeyContext((v) => v.theme.success.color);
   const loadFilteredAICards = useAppContext(
     (v) => v.requestHelpers.loadFilteredAICards
@@ -167,7 +166,6 @@ export default function SelectAICardModal({
               (!allowEmptySelection && !selectedCardIds?.length)
             }
             loading={submitting}
-            color={doneColor}
             onClick={() => {
               onSelectDone(selectedCardIds);
             }}

@@ -23,7 +23,7 @@ export default function RoadmapStopConfirm({
   return (
     <div className={rowClass}>
       <Button
-        color="rose"
+        color="danger"
         variant="solid"
         uppercase={false}
         className={roadmapButtonClass}
@@ -33,7 +33,6 @@ export default function RoadmapStopConfirm({
         Stop build plan
       </Button>
       <Button
-        color="white"
         variant="outline"
         uppercase={false}
         className={`${roadmapButtonClass} ${ghostButtonClass}`}

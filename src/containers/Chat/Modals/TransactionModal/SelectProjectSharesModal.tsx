@@ -138,7 +138,6 @@ export default function SelectProjectSharesModal({
           <Button
             variant="solid"
             tone="raised"
-            color="logoBlue"
             uppercase={false}
             onClick={handleConfirm}
           >

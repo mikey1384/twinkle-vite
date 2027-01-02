@@ -102,7 +102,6 @@ export default function CrewPanel({
         <Button
           loading={crewAction.pendingAction === 'branch'}
           variant="soft"
-          color="logoBlue"
           style={{ marginTop: '0.8rem' }}
           disabled={crewAction.busy || !branch.trim() || branch.trim() === me?.branch}
           onClick={() => {
@@ -214,7 +213,6 @@ export default function CrewPanel({
             {crew.chat && (
               <Button
                 size="sm"
-                color="logoBlue"
                 onClick={() => {
                   trackMeetupQuestView('crew_chat_open');
                   navigate(`/chat/${crew.chat?.pathId}`);
@@ -228,7 +226,7 @@ export default function CrewPanel({
               <Button
                 size="sm"
                 variant={manageShown ? 'solid' : 'soft'}
-                color="logoBlue"
+                color="theme"
                 aria-expanded={manageShown}
                 onClick={() => setManageShown((shown) => !shown)}
               >
@@ -241,7 +239,7 @@ export default function CrewPanel({
                 <Button
                   size="sm"
                   variant="ghost"
-                  color="red"
+                  color="danger"
                   onClick={() => setConfirmExit('disband')}
                 >
                   <Icon icon="trash-alt" style={{ marginRight: '0.5rem' }} />
@@ -251,7 +249,6 @@ export default function CrewPanel({
                 <Button
                   size="sm"
                   variant="ghost"
-                  color="darkGray"
                   onClick={() => setConfirmExit('leave')}
                 >
                   <Icon icon="sign-out-alt" style={{ marginRight: '0.5rem' }} />
@@ -302,7 +299,7 @@ export default function CrewPanel({
               ? `${nextFounder.username} becomes the founder when you leave. You can join another crew afterwards.`
               : 'You can join another crew afterwards. The founder can invite you back.'
           }
-          confirmButtonColor="red"
+          confirmButtonColor="danger"
           confirmButtonLabel={confirmExit === 'disband' ? 'Disband' : 'Leave'}
           onHide={() => setConfirmExit(null)}
           onConfirm={handleExit}
@@ -421,7 +418,6 @@ export default function CrewPanel({
                   <Button
                     loading={crewAction.pendingAction === 'nudge:' + member.userId}
                     size="sm"
-                    color="orange"
                     disabled={crewAction.busy}
                     style={{ marginLeft: 'auto' }}
                     onClick={() =>

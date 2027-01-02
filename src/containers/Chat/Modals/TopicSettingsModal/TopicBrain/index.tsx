@@ -226,7 +226,6 @@ export default function TopicBrain({
             <div className={topicSettingsActionsClass} style={{ marginTop: 12 }}>
               <Button
                 variant="ghost"
-                color="darkerGray"
                 style={chatTopicActionStyle}
                 disabled={controlsDisabled}
                 onClick={() => setHistoryShown(true)}
@@ -236,7 +235,6 @@ export default function TopicBrain({
               </Button>
               <Button
                 variant="ghost"
-                color="darkerGray"
                 style={chatTopicActionStyle}
                 disabled={controlsDisabled || !hasAnything}
                 loading={busy === 'download'}

@@ -84,7 +84,6 @@ export default function ConnectReplToGitHub({
                   <div style={{ textAlign: 'center', marginTop: '3rem' }}>
                     <Button
                       loading={pendingAction === 'handleUpdateSelectedIndex'}
-                      color="logoBlue"
                       variant="soft"
                       tone="raised"
                       onClick={() => handleUpdateSelectedIndex(0)}
@@ -98,7 +97,7 @@ export default function ConnectReplToGitHub({
                   style={{ marginTop: '5.5rem' }}
                   variant="solid"
                   tone="raised"
-                  color="darkerGray"
+                  color="neutral"
                   onClick={() => setNoPressed(true)}
                 >{`No, something's not working`}</Button>
               )}

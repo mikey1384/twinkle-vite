@@ -371,12 +371,12 @@ export default function DiscoveryMoment({
                 <Button variant="ghost" onClick={onDone}>
                   Keep collecting
                 </Button>
-                <Button variant="solid" color="orange" onClick={onOpenWord}>
+                <Button variant="solid" onClick={onOpenWord}>
                   Spin Bonus &amp; Battle!
                 </Button>
               </span>
             ) : (
-              <Button variant="solid" color="logoBlue" onClick={onDone}>
+              <Button variant="solid" onClick={onDone}>
                 Keep collecting
               </Button>
             )}

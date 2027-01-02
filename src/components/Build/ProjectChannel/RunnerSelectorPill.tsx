@@ -1093,7 +1093,7 @@ export default function RunnerSelectorPill({
                   key={preset}
                   type="button"
                   size="sm"
-                  color="logoBlue"
+                  color="theme"
                   variant={choice === preset ? 'solid' : 'outline'}
                   aria-pressed={choice === preset}
                   disabled={submitting}
@@ -1207,7 +1207,6 @@ export default function RunnerSelectorPill({
               <Button
                 type="submit"
                 size="sm"
-                color="logoBlue"
                 disabled={!agentName.trim() || submitting || busy}
                 buttonRef={(node) => {
                   if (node) node.dataset.testid = 'pc-assign-agent-submit-btn';
@@ -1221,7 +1220,7 @@ export default function RunnerSelectorPill({
           <Button
             type="button"
             variant="outline"
-            color="logoBlue"
+            color="theme"
             icon="plus"
             stretch
             onClick={() => setShowAssignForm(true)}

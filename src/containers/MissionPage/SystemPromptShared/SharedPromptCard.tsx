@@ -247,7 +247,6 @@ function SharedPromptCard({
             </div>
             <Button
               loading={commentSubmitting}
-              color="logoBlue"
               variant="soft"
               tone="raised"
               disabled={stringIsEmpty(commentText || '') || commentSubmitting}

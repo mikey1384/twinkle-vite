@@ -97,7 +97,6 @@ function UploadFileModal({
 }) {
   const userId = useKeyContext((v) => v.myState.userId);
   const fileUploadLvl = useKeyContext((v) => v.myState.fileUploadLvl);
-  const doneColor = useKeyContext((v) => v.theme.done.color);
   const uploadFile = useAppContext((v) => v.requestHelpers.uploadFile);
   const saveFileData = useAppContext((v) => v.requestHelpers.saveFileData);
   const checkIfAIFileSupported = useAppContext(
@@ -712,7 +711,6 @@ function UploadFileModal({
                       !selectedFile ||
                       shouldBlockForAiUnsupportedFile)
               }
-              color={doneColor}
               onClick={handleSubmit}
             >
               Upload

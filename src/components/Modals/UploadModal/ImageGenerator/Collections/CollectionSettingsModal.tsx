@@ -145,7 +145,7 @@ export default function CollectionSettingsModal({
             Cancel
           </Button>
           <Button
-            color={themeColor}
+            theme={themeColor}
             style={chatTopicButtonStyle(themeColor)}
             loading={pendingAction === 'save'}
             disabled={saveDisabled}
@@ -252,7 +252,7 @@ export default function CollectionSettingsModal({
           <Button
             onClick={() => setConfirmShown(true)}
             disabled={!!pendingAction}
-            color="red"
+            color="danger"
             variant="ghost"
             uppercase={false}
             style={{ ...chatTopicActionStyle, color: '#b42318' }}
@@ -315,7 +315,7 @@ export default function CollectionSettingsModal({
                 Cancel
               </Button>
               <Button
-                color="red"
+                color="danger"
                 disabled={!!pendingAction}
                 loading={pendingAction === 'delete'}
                 onClick={handleDelete}

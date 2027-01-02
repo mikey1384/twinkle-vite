@@ -12,8 +12,6 @@ import { returnImageFileFromUrl } from '~/helpers';
 import { useAppContext, useKeyContext } from '~/contexts';
 import { getLook, setLook } from '~/components/Avatar/looks';
 import { exceedsCharLimit, finalizeEmoji } from '~/helpers/stringHelpers';
-import { Color } from '~/constants/css';
-import { useRoleColor } from '~/theme/hooks/useRoleColor';
 import { convertToWebFriendlyFormat } from '~/helpers/imageHelpers';
 
 export default function ImageEditModal({
@@ -43,9 +41,6 @@ export default function ImageEditModal({
   const uploadFile = useAppContext((v) => v.requestHelpers.uploadFile);
   const uploadUserPic = useAppContext((v) => v.requestHelpers.uploadUserPic);
   const userId = useKeyContext((v) => v.myState.userId);
-  const { colorKey: doneColorKey } = useRoleColor('done', {
-    fallback: 'blue'
-  });
   const [uploading, setUploading] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
   const [crop, setCrop] = useState<{
@@ -139,9 +134,7 @@ export default function ImageEditModal({
             </Button>
             <Button
               disabled={!!captionExceedChatLimit}
-              color={
-                doneColorKey && doneColorKey in Color ? doneColorKey : 'blue'
-              }
+              color="theme"
               onClick={handleSubmit}
               loading={uploading}
             >

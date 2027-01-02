@@ -94,11 +94,11 @@ export default function PromotionModal({
               {pieceChoices.map(({ type, icon }) => (
                 <Button
                   key={type}
-                  variant="solid"
+                  variant={color === 'white' ? 'solid' : 'outline'}
                   aria-label={`Promote to ${type}`}
                   uppercase={false}
                   style={{ fontSize: 'calc(14 * var(--px))', color: color === 'black' ? '#222' : '#fff' }}
-                  color={color === 'white' ? 'darkerGray' : 'lighterGray'}
+                  color="neutral"
                   onClick={() => onPromote(type)}
                   className={css`
                     flex-direction: column;

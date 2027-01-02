@@ -7,7 +7,6 @@ import Input from '~/components/Texts/Input';
 import Icon from '~/components/Icon';
 import Button from '~/components/Button';
 import { useOutsideClick } from '~/helpers/hooks';
-import { useRoleColor } from '~/theme/hooks/useRoleColor';
 import {
   addEmoji,
   finalizeEmoji,
@@ -36,9 +35,6 @@ export default function EditTitleForm({
   style?: React.CSSProperties;
   title: string;
 }) {
-  const { colorKey: successColorKey } = useRoleColor('success', {
-    fallback: 'green'
-  });
   const [title, setTitle] = useState(props.title);
   const [error, setError] = useState('');
   const { pendingAction, runAction } = usePendingAction();
@@ -74,7 +70,7 @@ export default function EditTitleForm({
             style={{ marginLeft: '1rem', zIndex: 1000 }}
             disabled={saveDisabled}
             aria-label="Save title"
-            color={successColorKey || 'green'}
+            color="success"
             onClick={handleEditSubmit}
           >
             <Icon icon="check" size="lg" />

@@ -63,7 +63,7 @@ export default function RewindRequestButton({
               style={{ minHeight: 44, fontSize: 'calc(14 * var(--px))' }}
               aria-label="Cancel chess retry request"
               variant="ghost"
-              color="red"
+              color="danger"
             >
               Cancel
             </Button>
@@ -77,7 +77,7 @@ export default function RewindRequestButton({
               style={{ minHeight: 44, fontSize: 'calc(14 * var(--px))' }}
               aria-label="Accept chess retry request"
               variant="ghost"
-              color="green"
+              color="success"
             >
               <Icon icon="check" />
               <span style={{ marginLeft: '0.7rem' }}>Accept</span>
@@ -89,7 +89,7 @@ export default function RewindRequestButton({
               style={{ minHeight: 44, fontSize: 'calc(14 * var(--px))' }}
               aria-label="Decline chess retry request"
               variant="ghost"
-              color="red"
+              color="danger"
             >
               <Icon icon="xmark" />
               <span style={{ marginLeft: '0.7rem' }}>Decline</span>

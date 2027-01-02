@@ -329,7 +329,6 @@ export default function MyAvatarModal({
                 {blocker.recipe && (
                   <Button
                     variant="soft"
-                    color="logoBlue"
                     onClick={() => setRecipeSlug(blocker.recipe)}
                   >
                     <Icon icon="hammer" />
@@ -351,7 +350,6 @@ export default function MyAvatarModal({
           {/* The other page saves by itself. */}
           {(view === 'look' || changed) && (
             <Button
-              color="blue"
               variant="solid"
               disabled={!changed || !!blocker || busy}
               loading={saving}

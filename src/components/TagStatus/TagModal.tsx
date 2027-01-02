@@ -6,8 +6,6 @@ import TagForm from '~/components/Forms/TagForm';
 import AddPlaylistModal from '~/components/Modals/AddPlaylistModal';
 import { capitalize, hashify } from '~/helpers/stringHelpers';
 import { useAppContext } from '~/contexts';
-import { useRoleColor } from '~/theme/hooks/useRoleColor';
-import { Color } from '~/constants/css';
 
 function TagModal({
   currentPlaylists,
@@ -24,11 +22,6 @@ function TagModal({
   onAddPlaylist: (playlist: any) => any;
   onSubmit: (playlists: any[]) => any;
 }) {
-  const doneRole = useRoleColor('done', { fallback: 'blue' });
-  const doneColor = useMemo(
-    () => doneRole.getColor() || Color.blue(),
-    [doneRole]
-  );
   const addVideoToPlaylists = useAppContext(
     (v) => v.requestHelpers.addVideoToPlaylists
   );
@@ -121,7 +114,6 @@ function TagModal({
           <Button
             disabled={selectedPlaylists.length === 0}
             loading={posting}
-            color={doneColor}
             onClick={handleSubmit}
           >
             Done

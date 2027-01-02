@@ -100,7 +100,6 @@ export default function AiCards() {
             }}
           />
           <Button
-            color="logoBlue"
             loading={loading}
             disabled={regenerating}
             onClick={handleLoad}
@@ -205,7 +204,7 @@ export default function AiCards() {
 
             <div className={actionsRowClass}>
               <Button
-                color="green"
+                color="success"
                 loading={regenerating}
                 disabled={loading || regenerating || !promptDraft.trim()}
                 onClick={handleRegenerate}

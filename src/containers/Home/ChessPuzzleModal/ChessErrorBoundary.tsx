@@ -83,7 +83,7 @@ export default class ChessErrorBoundary extends Component<Props, State> {
               gap: 1rem;
             `}
           >
-            <Button onClick={this.handleRetry} color="logoBlue">
+            <Button onClick={this.handleRetry}>
               Try Again
             </Button>
             <Button

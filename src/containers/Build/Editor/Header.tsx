@@ -1192,7 +1192,7 @@ export default function Header({
           </span>
           <Button
             variant="outline"
-            color="logoBlue"
+            color="theme"
             size="sm"
             onClick={() =>
               navigate(

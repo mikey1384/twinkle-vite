@@ -89,7 +89,6 @@ export default function FinalStep({
         variant="solid"
         disabled={submitDisabled}
         style={{ marginTop: '5rem', fontSize: '1.7rem' }}
-        color="brownOrange"
         onClick={handleCompleteMission}
       >
         <Icon icon="bolt" />

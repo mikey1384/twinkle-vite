@@ -7,15 +7,10 @@ import Loading from '~/components/Loading';
 import Icon from '~/components/Icon';
 import { useAppContext, useContentContext, useHomeContext } from '~/contexts';
 import { Color, borderRadius } from '~/constants/css';
-import { useRoleColor } from '~/theme/hooks/useRoleColor';
 
 const BodyRef = document.scrollingElement || document.documentElement;
 
 export default function RewardPosts() {
-  const showAnotherPostRole = useRoleColor('showMeAnotherPostButton', {
-    fallback: 'green'
-  });
-  const showMeAnotherPostButtonColor = showAnotherPostRole.colorKey;
   const onSetTopMenuSectionSection = useHomeContext(
     (v) => v.actions.onSetTopMenuSectionSection
   );
@@ -76,7 +71,6 @@ export default function RewardPosts() {
               loading={skipping || loading}
               variant="soft"
               tone="raised"
-              color={showMeAnotherPostButtonColor}
               onClick={handleLoadAnotherPostClick}
               disabled={skipping || loading}
             >
@@ -88,7 +82,6 @@ export default function RewardPosts() {
         <div className={secondaryActionRow}>
           <Button
             onClick={() => handleSetTopMenuSection('subject')}
-            color="logoBlue"
             variant="soft"
             tone="raised"
           >
@@ -96,8 +89,8 @@ export default function RewardPosts() {
             <span>Answer Subjects</span>
           </Button>
           <Button
+            color="neutral"
             onClick={() => handleSetTopMenuSection('recommend')}
-            color="brownOrange"
             variant="soft"
             tone="raised"
           >

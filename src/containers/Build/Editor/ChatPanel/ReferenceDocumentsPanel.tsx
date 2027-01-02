@@ -234,7 +234,7 @@ export default function ReferenceDocumentsPanel({
             </div>
             {canEdit ? (
               <Button
-                color="rose"
+                color="danger"
                 variant="ghost"
                 loading={deletingId === document.id}
                 disabled={Boolean(deletingId) && deletingId !== document.id}

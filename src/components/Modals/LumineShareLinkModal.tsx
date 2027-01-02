@@ -124,7 +124,6 @@ export default function LumineShareLinkModal({
             <div className="result-actions">
               <Button
                 variant="solid"
-                color="logoBlue"
                 size="sm"
                 shape="rounded"
                 icon={copied ? 'check' : 'copy'}
@@ -174,7 +173,6 @@ export default function LumineShareLinkModal({
             <Button
               type="submit"
               variant="solid"
-              color="logoBlue"
               shape="rounded"
               stretch
               loading={creating}

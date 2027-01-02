@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import Button from '~/components/Button';
 import Modal from '~/components/Modal';
 import LegacyModalLayout from '~/components/Modal/LegacyModalLayout';
@@ -7,8 +7,6 @@ import ToPanel from './ToPanel';
 import { css } from '@emotion/css';
 import { User } from '~/types';
 import { useAppContext } from '~/contexts';
-import { useRoleColor } from '~/theme/hooks/useRoleColor';
-import { Color } from '~/constants/css';
 
 export default function ConvertModal({
   target,
@@ -24,11 +22,6 @@ export default function ConvertModal({
     (v) => v.requestHelpers.loadAchievementsByUserId
   );
   const achievementsObj = useAppContext((v) => v.user.state.achievementsObj);
-  const doneRole = useRoleColor('done', { fallback: 'blue' });
-  const doneColor = useMemo(
-    () => doneRole.getColor() || Color.blue(),
-    [doneRole]
-  );
 
   const [submitting, setSubmitting] = useState(false);
   const [loadingUserAchievements, setLoadingUserAchievements] = useState(false);
@@ -84,7 +77,7 @@ export default function ConvertModal({
           >
             Cancel
           </Button>
-          <Button loading={submitting} color={doneColor} onClick={handleSubmit}>
+          <Button loading={submitting} onClick={handleSubmit}>
             Convert
           </Button>
         </footer>

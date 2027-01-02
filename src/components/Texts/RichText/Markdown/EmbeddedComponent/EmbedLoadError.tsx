@@ -7,7 +7,6 @@ export default function EmbedLoadError({ onRetry }: { onRetry: () => void }) {
     <div className={embedLoadErrorClass}>
       <p role="alert">Couldn’t load this attachment.</p>
       <Button
-        color="logoBlue"
         variant="soft"
         aria-label="Retry attachment"
         style={{ minHeight: 44, fontSize: 'calc(14 * var(--px))', color: '#334155' }}

@@ -99,7 +99,7 @@ export default function BranchSendToOwnerStrip({
           size="md"
           footer={
             <Button
-              color={sentAt ? 'logoBlue' : undefined}
+              color={sentAt ? 'theme' : undefined}
               variant={sentAt ? undefined : 'ghost'}
               onClick={() => setModalShown(false)}
             >

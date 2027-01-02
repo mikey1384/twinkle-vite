@@ -247,13 +247,12 @@ export default function BridgeBuilderQuest({
                     margin-top: 1.4rem;
                   `}
                 >
-                  <Button color="green" onClick={openCreateCrew}>
+                  <Button color="success" onClick={openCreateCrew}>
                     <Icon icon="plus" style={{ marginRight: '0.6rem' }} />
                     Start a crew
                   </Button>
                   <Button
                     variant="soft"
-                    color="logoBlue"
                     onClick={() => {
                       trackMeetupQuestView('directory_view');
                       directoryRef.current?.scrollIntoView({
@@ -376,7 +375,6 @@ export default function BridgeBuilderQuest({
                       loading={pendingAction === 'dismiss:' + notice.crewId}
                       size="sm"
                       variant="ghost"
-                      color="darkGray"
                       onClick={() => handleDismissNotice(notice.crewId)}
                     >
                       OK
@@ -435,7 +433,6 @@ export default function BridgeBuilderQuest({
                 <Button
                   size="sm"
                   variant="ghost"
-                  color="darkGray"
                   onClick={() => setSearchParams({})}
                 >
                   <Icon icon="times" style={{ marginRight: '0.4rem' }} />
@@ -484,7 +481,7 @@ export default function BridgeBuilderQuest({
                     </p>
                   </div>
                   {!data.hasActiveCrew && (
-                    <Button color="green" onClick={openCreateCrew}>
+                    <Button color="success" onClick={openCreateCrew}>
                       <Icon icon="plus" style={{ marginRight: '0.6rem' }} />
                       Start a crew
                     </Button>
@@ -599,7 +596,6 @@ export default function BridgeBuilderQuest({
                           <Button
                             size="sm"
                             variant="soft"
-                            color="logoBlue"
                             onClick={() =>
                               setSearchParams({ crew: String(item.crewId) })
                             }
@@ -775,10 +771,10 @@ function InvitationCard({
         )}
       </div>
       <div style={{ display: 'flex', gap: '0.6rem', flexShrink: 0 }}>
-        <Button color="logoBlue" disabled={!!blocked} onClick={onJoin}>
+        <Button disabled={!!blocked} onClick={onJoin}>
           Join
         </Button>
-        <Button variant="ghost" color="darkGray" onClick={onDecline}>
+        <Button variant="ghost" onClick={onDecline}>
           Decline
         </Button>
       </div>

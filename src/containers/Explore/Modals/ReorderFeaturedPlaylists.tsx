@@ -6,7 +6,6 @@ import SortableListGroup from '~/components/SortableListGroup';
 import { objectify } from '~/helpers';
 import { isEqual } from 'lodash';
 import { useAppContext, useExploreContext } from '~/contexts';
-import { useRoleColor } from '~/theme/hooks/useRoleColor';
 
 export default function ReorderFeaturedPlaylists({
   onHide,
@@ -15,9 +14,6 @@ export default function ReorderFeaturedPlaylists({
   onHide: () => void;
   playlistIds: number[];
 }) {
-  const { color: doneColor } = useRoleColor('done', {
-    fallback: 'blue'
-  });
   const uploadFeaturedPlaylists = useAppContext(
     (v) => v.requestHelpers.uploadFeaturedPlaylists
   );
@@ -57,7 +53,6 @@ export default function ReorderFeaturedPlaylists({
               featuredPlaylists.map((playlist: { id: number }) => playlist.id)
             )}
             loading={isSubmitting}
-            color={doneColor}
             onClick={handleSubmit}
           >
             Done

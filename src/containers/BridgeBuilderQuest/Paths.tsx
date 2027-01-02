@@ -75,7 +75,6 @@ export function CrewPathCard({
       </div>
       <div style={{ marginTop: '1.2rem' }}>
         <Button
-          color="logoBlue"
           variant="soft"
           onClick={crew ? onOpen : onStart}
         >

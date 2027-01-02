@@ -1347,7 +1347,6 @@ function LumineChatVisibilitySettings({
                 Cancel
               </Button>
               <Button
-                color="logoBlue"
                 loading={control.loading}
                 disabled={control.loading || !changed}
                 onClick={handleSave}

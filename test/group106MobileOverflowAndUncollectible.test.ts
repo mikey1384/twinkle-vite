@@ -58,7 +58,7 @@ test('Report 2: Word Master private dictionary-only flow surfaces clear neutral 
 
   const input = read('src/containers/Chat/Body/Collect/Vocabulary/Input.tsx');
   assert.match(input, /isPrivateLookup\?:\s*boolean;/);
-  assert.match(input, /color=\{isPrivateLookup\s*\?\s*'neutral'\s*:\s*sendButtonColorKey\}/);
+  assert.match(input, /color=\{isPrivateLookup\s*\?\s*'neutral'\s*:\s*'success'\}/);
   assert.match(input, /shape="rounded"/);
   assert.match(input, /border-radius:\s*8px;/);
 

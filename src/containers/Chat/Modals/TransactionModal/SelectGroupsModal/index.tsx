@@ -47,7 +47,6 @@ export default function SelectGroupsModal({
   const searchGroupsForTrade = useAppContext(
     (v) => v.requestHelpers.searchGroupsForTrade
   );
-  const doneColor = useKeyContext((v) => v.theme.done.color);
   const successColor = useKeyContext((v) => v.theme.success.color);
 
   const { handleSearch, searching } = useSearch({
@@ -119,7 +118,6 @@ export default function SelectGroupsModal({
             Cancel
           </Button>
           <Button
-            color={doneColor}
             onClick={() => onSelectDone(selectedGroupIds)}
           >
             Done{selectedGroupIds.length ? ` (${selectedGroupIds.length})` : ''}

@@ -11,19 +11,12 @@ import UserSearchInput, {
 import { useAppContext, useManagementContext, useKeyContext } from '~/contexts';
 import { isEqual } from 'lodash';
 import { css } from '@emotion/css';
-import { useRoleColor } from '~/theme/hooks/useRoleColor';
-import { Color } from '~/constants/css';
 import { BAN_DIMENSIONS, EMPTY_BAN_STATUS } from '../constants/banDimensions';
 
 const searchUsersLabel = 'Search Users';
 
 export default function AddBanModal({ onHide }: { onHide: () => void }) {
   const level = useKeyContext((v) => v.myState.level);
-  const doneRole = useRoleColor('done', { fallback: 'blue' });
-  const doneColor = useMemo(
-    () => doneRole.getColor() || Color.blue(),
-    [doneRole]
-  );
   const [submitting, setSubmitting] = useState(false);
   const [selectedUser, setSelectedUser] = useState<Record<string, any>>({
     banned: null
@@ -131,7 +124,6 @@ export default function AddBanModal({ onHide }: { onHide: () => void }) {
             </Button>
             <Button
               loading={submitting}
-              color={doneColor}
               disabled={submitDisabled}
               onClick={handleSubmit}
             >

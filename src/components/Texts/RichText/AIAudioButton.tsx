@@ -114,10 +114,10 @@ function AIAudioButton({
           style={chatControlStyle}
           color={
             audio.error
-              ? 'redOrange'
+              ? 'danger'
               : audio.prepared
-                ? 'logoBlue'
-                : 'darkerGray'
+                ? 'theme'
+                : 'neutral'
           }
         >
           {!audio.preparing && (
@@ -135,7 +135,7 @@ function AIAudioButton({
             className={chatFocusClass}
             style={{ ...chatControlStyle, padding: 10 }}
             onClick={handleDownloadClick}
-            color="darkerGray"
+            color="neutral"
           >
             <Icon icon="download" />
           </Button>

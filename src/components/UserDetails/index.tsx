@@ -191,7 +191,7 @@ export default function UserDetails({
               variant="soft"
               size="lg"
               tone="raised"
-              color={profileThemeColorKey}
+              theme={profile.profileTheme}
               onClick={() => onSetBioEditModalShown?.(true)}
               style={{ fontWeight: 700 }}
             >

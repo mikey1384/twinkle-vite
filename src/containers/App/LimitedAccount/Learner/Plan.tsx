@@ -153,7 +153,6 @@ export default function Plan({ onPaid }: { onPaid: () => void }) {
           {renderFailed()}
           <Button
             type="submit"
-            color="logoBlue"
             variant="solid"
             loading={busy}
             disabled={busy || !agreed || !email.trim()}
@@ -163,7 +162,6 @@ export default function Plan({ onPaid }: { onPaid: () => void }) {
         </form>
       ) : (
         <Button
-          color="logoBlue"
           variant="soft"
           onClick={() => setAsking(true)}
         >

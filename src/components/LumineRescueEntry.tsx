@@ -185,7 +185,7 @@ export default function LumineRescueEntry({
               </Button>
               {status?.claimReady ? (
                 <Button
-                  color="green"
+                  color="success"
                   loading={redeeming}
                   onClick={handleRedeem}
                 >
@@ -193,7 +193,6 @@ export default function LumineRescueEntry({
                 </Button>
               ) : (
                 <Button
-                  color="logoBlue"
                   onClick={() => {
                     setModalShown(false);
                     navigate('/build?sayHi=lumine');

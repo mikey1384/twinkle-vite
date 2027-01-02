@@ -74,7 +74,7 @@ export default function CollectionPicturePicker({
             Cancel
           </Button>
           <Button
-            color={themeColor}
+            theme={themeColor}
             style={chatTopicButtonStyle(themeColor)}
             onClick={() => onDone(picked)}
           >

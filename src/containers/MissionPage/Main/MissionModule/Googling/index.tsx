@@ -4,7 +4,7 @@ import Button from '~/components/Button';
 import Icon from '~/components/Icon';
 import { stringIsEmpty } from '~/helpers/stringHelpers';
 import { scrollElementToCenter } from '~/helpers';
-import { useAppContext, useMissionContext, useKeyContext } from '~/contexts';
+import { useAppContext, useMissionContext } from '~/contexts';
 import { Color, borderRadius } from '~/constants/css';
 import { useAgentScreenState } from '~/helpers/websiteAgentScreenState';
 
@@ -21,7 +21,6 @@ export default function Googling({
   onSetMissionState: (arg0: { missionId: any; newState: any }) => void;
   style?: React.CSSProperties;
 }) {
-  const doneColor = useKeyContext((v) => v.theme.done.color);
   const uploadMissionAttempt = useAppContext(
     (v) => v.requestHelpers.uploadMissionAttempt
   );
@@ -126,7 +125,6 @@ export default function Googling({
             loading={submitDisabled}
             style={{ fontSize: '1.7rem' }}
             disabled={submitDisabled}
-            color={doneColor}
             variant="solid"
             onClick={handleSubmit}
           >

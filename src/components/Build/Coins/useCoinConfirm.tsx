@@ -3,7 +3,6 @@ import { css } from '@emotion/css';
 import Modal from '~/components/Modal';
 import Button from '~/components/Button';
 import { Color } from '~/constants/css';
-import { useRoleColor } from '~/theme/hooks/useRoleColor';
 import { coinConfirmText, type CoinConfirmRequest } from './coinConfirmText';
 import {
   COIN_CONFIRM_ARM_MS,
@@ -249,8 +248,6 @@ export default function useCoinConfirm({
   const cancelRef = useRef<HTMLButtonElement | null>(null);
   const armingRef = useRef<CoinConfirmArming | null>(null);
   const cancelSessionRef = useRef<() => void>(() => undefined);
-  const { colorKey: doneColorKey } = useRoleColor('done', { fallback: 'blue' });
-  const confirmColor = doneColorKey && doneColorKey in Color ? doneColorKey : 'blue';
   cancelSessionRef.current = () => resolve(false);
 
   useLayoutEffect(() => {
@@ -445,7 +442,6 @@ export default function useCoinConfirm({
                 aria-disabled={!armed}
                 aria-describedby={hintId}
                 className={armed ? undefined : paleClass}
-                color={confirmColor}
                 onClick={handleBuy}
               >
                 {text.confirmLabel}

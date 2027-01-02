@@ -121,8 +121,8 @@ export default function CloneButtons({
   }
 
   const targetConfig = {
-    zero: { label: 'Zero', color: 'logoBlue', icon: zero },
-    ciel: { label: 'Ciel', color: 'purple', icon: ciel }
+    zero: { label: 'Zero', color: 'zero' as const, icon: zero },
+    ciel: { label: 'Ciel', color: 'ciel' as const, icon: ciel }
   } as const;
   const cloneTargets: CloneTarget[] = ['zero', 'ciel'];
   const hasCloneForTarget = (clone?: { channelId: number; topicId: number }) =>

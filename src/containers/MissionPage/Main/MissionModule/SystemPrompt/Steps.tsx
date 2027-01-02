@@ -161,7 +161,6 @@ export default function Steps({ steps }: { steps: Step[] }) {
                       }}
                     >
                       <Button
-                        color="logoBlue"
                         variant="solid"
                         size="lg"
                         trailingIcon="arrow-right"

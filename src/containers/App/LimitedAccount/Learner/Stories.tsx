@@ -66,7 +66,7 @@ export default function Stories() {
             }}
           />
         ) : (
-          <Button color="logoBlue" onClick={() => setAsking(true)}>
+          <Button onClick={() => setAsking(true)}>
             Answer the questions
           </Button>
         )}

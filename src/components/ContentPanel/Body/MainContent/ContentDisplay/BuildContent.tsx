@@ -7,7 +7,6 @@ import { BuildTeamMembersTrigger } from '~/components/Modals/BuildTeamMembersMod
 import { useBuildTeamJoin } from '~/components/Build/hooks/useBuildTeamJoin';
 import Icon from '~/components/Icon';
 import { borderRadius, Color, mobileMaxWidth } from '~/constants/css';
-import { useRoleColor } from '~/theme/hooks/useRoleColor';
 import { css } from '@emotion/css';
 import {
   useAppContext,
@@ -131,7 +130,6 @@ export default function BuildContent({
     navigate
   });
   const {
-    status: collaborationStatus,
     label: collaborationRequestActionLabel,
     icon: collaborationRequestActionIcon
   } = team;
@@ -144,18 +142,6 @@ export default function BuildContent({
   );
   const thumbnailUrl = normalizedBuild.thumbnailUrl.trim();
   const hasThumbnail = Boolean(thumbnailUrl);
-  const { colorKey: playButtonColorKey } = useRoleColor('button', {
-    themeName: theme,
-    fallback: 'logoBlue'
-  });
-  const { colorKey: playButtonHoverColorKey } = useRoleColor('buttonHovered', {
-    themeName: theme,
-    fallback: playButtonColorKey || 'logoBlue'
-  });
-  const openAppButtonColorKey =
-    theme === 'gold' ? 'logoBlue' : playButtonColorKey;
-  const openAppButtonHoverColorKey =
-    theme === 'gold' ? 'darkBlue' : playButtonHoverColorKey;
   const appPath = useMemo(() => {
     return buildId ? `/app/${buildId}` : '';
   }, [buildId]);
@@ -326,7 +312,7 @@ export default function BuildContent({
         >
           {showForkAction ? (
             <Button
-              color="purple"
+              color="neutral"
               variant="soft"
               shape="pill"
               size="sm"
@@ -342,7 +328,7 @@ export default function BuildContent({
           ) : null}
           {showCollaborationRequestAction ? (
             <Button
-              color={collaborationStatus === 'accepted' ? 'logoBlue' : 'pink'}
+              color="theme"
               variant="soft"
               shape="pill"
               size="sm"
@@ -358,7 +344,6 @@ export default function BuildContent({
           ) : null}
           {showBuildWorkspaceAction ? (
             <Button
-              color="logoBlue"
               variant="soft"
               shape="pill"
               size="sm"
@@ -372,8 +357,7 @@ export default function BuildContent({
             </Button>
           ) : null}
           <Button
-            color={openAppButtonColorKey}
-            hoverColor={openAppButtonHoverColorKey}
+            theme={theme}
             variant="solid"
             tone="raised"
             shape="pill"
@@ -510,8 +494,7 @@ export default function BuildContent({
               </div>
             ) : null}
             <Button
-              color={playButtonColorKey}
-              hoverColor={playButtonHoverColorKey}
+              theme={theme}
               variant="solid"
               tone="raised"
               shape="pill"

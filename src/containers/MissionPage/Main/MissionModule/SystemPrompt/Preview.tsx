@@ -96,7 +96,7 @@ export default function SystemPromptPreview({
       <div className={sectionHeaderClass}>
         <div className={labelClass}>Chat Preview</div>
         <Button
-          color="rose"
+          color="danger"
           variant="ghost"
           disabled={!chatMessages.length}
           onClick={onClear}
@@ -273,7 +273,6 @@ export default function SystemPromptPreview({
         >
           <Button
             loading={sending}
-            color="logoBlue"
             variant="solid"
             size="lg"
             tone="raised"

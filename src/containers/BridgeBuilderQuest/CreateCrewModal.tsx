@@ -49,7 +49,7 @@ export default function CreateCrewModal({
       size="md"
       footer={
         done ? (
-          <Button color="logoBlue" onClick={onHide}>
+          <Button onClick={onHide}>
             Done
           </Button>
         ) : (
@@ -57,7 +57,7 @@ export default function CreateCrewModal({
             <Button variant="ghost" onClick={onHide} style={{ marginRight: '0.7rem' }}>
               Cancel
             </Button>
-            <Button color="green" loading={busy} disabled={busy} onClick={handleCreate}>
+            <Button color="success" loading={busy} disabled={busy} onClick={handleCreate}>
               {friends.length
                 ? `Start the crew and invite ${friends.length}`
                 : 'Start the crew'}

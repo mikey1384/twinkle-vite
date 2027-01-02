@@ -62,7 +62,7 @@ export default function AppReportPicker({
         {!shown ? (
           <>
             <p>{t.signInFirst}</p>
-            <Button color="blue" onClick={onSignIn}>
+            <Button onClick={onSignIn}>
               {t.signIn}
             </Button>
           </>
@@ -76,7 +76,7 @@ export default function AppReportPicker({
                 <Button
                   key={name}
                   variant={tab === name ? 'soft' : 'outline'}
-                  color={tab === name ? 'blue' : 'neutral'}
+                  color={tab === name ? 'theme' : 'neutral'}
                   aria-pressed={tab === name}
                   stretch
                   onClick={() => {

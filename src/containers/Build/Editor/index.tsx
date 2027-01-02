@@ -2568,7 +2568,7 @@ export default function BuildEditor({
             'Only the owner can make you CEO again. You stay on the team.'
           }
           descriptionFontSize="1.6rem"
-          confirmButtonColor="red"
+          confirmButtonColor="danger"
           confirmButtonLabel="Step down"
           onHide={() => {
             setStepDownConfirmShown(false);
@@ -2581,7 +2581,7 @@ export default function BuildEditor({
         <ConfirmModal
           title="Leave team?"
           descriptionFontSize="1.6rem"
-          confirmButtonColor="red"
+          confirmButtonColor="danger"
           confirmButtonLabel="Leave team"
           disabled={teamLeave.leaving}
           onHide={teamLeave.closeLeaveConfirm}

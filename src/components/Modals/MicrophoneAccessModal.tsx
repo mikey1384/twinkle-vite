@@ -261,7 +261,7 @@ function MicrophoneAccessModal({
         </main>
         <footer>
           {!showManualInstructions ? (
-            <Button loading={pendingAction === 'microphone'} color="blue" onClick={requestMicrophoneAccess}>
+            <Button loading={pendingAction === 'microphone'} onClick={requestMicrophoneAccess}>
               <Icon icon="microphone" />
               <span style={{ marginLeft: '0.7rem' }}>Enable Microphone</span>
             </Button>

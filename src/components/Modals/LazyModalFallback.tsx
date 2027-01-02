@@ -78,7 +78,6 @@ export default function LazyModalFallback({
               reload to get the latest version of {SITE_NAME}.
             </p>
             <Button
-              color="logoBlue"
               variant="solid"
               onClick={reloadForLazyImportRecovery}
             >

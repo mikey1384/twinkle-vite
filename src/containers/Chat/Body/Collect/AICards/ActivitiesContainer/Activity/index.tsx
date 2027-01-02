@@ -70,7 +70,7 @@ export default function Activity({
           <span style={{ fontSize: '1.3rem', color: Color.darkerGray() }}>
             This activity failed to load.
           </span>
-          <Button variant="outline" color="darkerGray" onClick={hydrateFeed}>
+          <Button variant="outline" onClick={hydrateFeed}>
             Retry
           </Button>
         </div>

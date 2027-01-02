@@ -125,14 +125,12 @@ function XPVideoPlayer({
   const rewardBoostLvl = useKeyContext((v) => v.myState.rewardBoostLvl);
   const userId = useKeyContext((v) => v.myState.userId);
   const twinkleXP = useKeyContext((v) => v.myState.twinkleXP);
-  const loginRole = useRoleColor('login', { fallback: 'green' });
   const byUserIndicatorRole = useRoleColor('byUserIndicator', {
     fallback: 'logoBlue'
   });
   const byUserIndicatorTextRole = useRoleColor('byUserIndicatorText', {
     fallback: 'white'
   });
-  const loginColor = loginRole.colorKey;
   const byUserIndicatorColor = useMemo(
     () =>
       byUserIndicatorRole.getColor(byUserIndicatorRole.defaultOpacity || 0.9) ||
@@ -674,7 +672,6 @@ function XPVideoPlayer({
           <Button
             onClick={onOpenSigninModal}
             style={{ marginTop: '1rem' }}
-            color={loginColor}
             variant="soft"
             tone="raised"
             shape="pill"

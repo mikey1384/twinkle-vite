@@ -142,7 +142,7 @@ export default function ImageModal({
           {extraActions}
           {downloadable && (
             <Button
-              color="orange"
+              color="neutral"
               loading={downloading}
               onClick={handleDownload}
             >
@@ -173,7 +173,6 @@ export default function ImageModal({
                 onChange={handleReplace}
               />
               <Button
-                color="purple"
                 loading={replacing}
                 onClick={() => fileInputRef.current?.click()}
               >
@@ -183,7 +182,6 @@ export default function ImageModal({
             </>
           )}
           <Button
-            color="blue"
             onClick={() => {
               setIsEditModalOpen(true);
               onEditEvent?.('opened');
@@ -219,7 +217,7 @@ export default function ImageModal({
               <Button
                 disabled={!!captionExceedChatLimit || writing.pending || !!writing.preview || !userIsUploader}
                 style={{ marginLeft: '1rem' }}
-                color="green"
+                color="success"
                 loading={submitting}
                 onClick={async () => {
                   setSubmitting(true);

@@ -253,7 +253,6 @@ export default function EmailsReviewPage() {
                       }}
                     >
                       <Button
-                        color="logoBlue"
                         variant="soft"
                         disabled={!!busyId}
                         onClick={() =>
@@ -271,7 +270,7 @@ export default function EmailsReviewPage() {
                       </Button>
                       {staleEdits && (
                         <Button
-                          color="darkerGray"
+                          color="neutral"
                           disabled={!!busyId}
                           onClick={() =>
                             setEdits((current) => ({
@@ -331,7 +330,6 @@ export default function EmailsReviewPage() {
                 }}
               >
                 <Button
-                  color="logoBlue"
                   variant="solid"
                   loading={pendingAction === `send:${draft.id}`}
                   disabled={!!busyId || staleEdits}
@@ -347,7 +345,7 @@ export default function EmailsReviewPage() {
                   </span>
                 </Button>
                 <Button
-                  color="darkerGray"
+                  color="neutral"
                   loading={pendingAction === `save:${draft.id}`}
                   disabled={!!busyId || staleEdits}
                   onClick={() =>
@@ -359,7 +357,7 @@ export default function EmailsReviewPage() {
                   Save changes
                 </Button>
                 <Button
-                  color="red"
+                  color="danger"
                   variant="soft"
                   loading={pendingAction === `discard:${draft.id}`}
                   disabled={!!busyId}

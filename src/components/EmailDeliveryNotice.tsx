@@ -209,7 +209,6 @@ export function EmailTypoBanner({
           <Button
             variant="soft"
             tone="raised"
-            color="logoBlue"
             onClick={() => onFix(fixed)}
           >
             {lang === 'ko' ? `${fixed} 사용하기` : `Use ${fixed}`}
@@ -380,7 +379,6 @@ export function EmailBounceBanner({
           <Button
             variant="soft"
             tone="raised"
-            color="rose"
             onClick={onUseAnotherEmail}
           >
             {buttonLabel}

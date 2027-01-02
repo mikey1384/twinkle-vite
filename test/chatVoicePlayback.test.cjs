@@ -244,7 +244,7 @@ test('chat copy fallback removes its textarea and restores focus; failed fallbac
 test('read-aloud controls wait for complete messages; shared Button forwards busy and description semantics', () => {
   const source = readFileSync(path.resolve(__dirname, '..', base + 'index.tsx'), 'utf8');
   assert.match(source, /!hideDictation\s*&&\s*!isStreaming\s*&&\s*\(isAIMessage \|\| \(readAloud && isReadAloudEligible\(text\)\)\)/); assert.match(source, /contentType === 'chat' \? \(\s*<ChatMessageTools/); assert.match(source, /audioShown=\{isAudioButtonShown\}/);
-  const Button = compile('src/components/Button.tsx', { react: { ...React, useMemo: fn => fn() }, '@emotion/css': { css: () => '', cx: () => '' }, '~/constants/css': { Color: new Proxy({}, { get: () => () => '#456' }), mobileMaxWidth: '767px' }, '~/components/Icon': () => null }).default;
+  const Button = compile('src/components/Button.tsx', { react: { ...React, useMemo: fn => fn() }, '@emotion/css': { css: () => '', cx: () => '' }, '~/constants/css': { Color: new Proxy({}, { get: () => () => '#456' }), mobileMaxWidth: '767px' }, '~/theme': { getThemeAccentVars: () => ({}) }, '~/components/Icon': () => null }).default;
   const html = renderToStaticMarkup(Button({ onClick() {}, 'aria-label': 'Preparing', 'aria-describedby': 'hint', 'aria-busy': true }));
   assert.match(html, /aria-describedby="hint"/); assert.match(html, /aria-busy="true"/);
   const loadingHtml = renderToStaticMarkup(Button({ onClick() {}, loading: true }));

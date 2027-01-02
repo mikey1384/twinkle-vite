@@ -74,7 +74,6 @@ export default function AppRow({ app }: { app: EarnHubApp }) {
       <div className={actionsClass}>
         <AppAskButton app={app} />
         <Button
-          color="logoBlue"
           variant="solid"
           tone="flat"
           shape="rounded"

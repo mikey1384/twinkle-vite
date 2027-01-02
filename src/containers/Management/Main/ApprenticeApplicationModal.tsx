@@ -122,7 +122,7 @@ export function ApprenticeApplicationModalView({
               Profile
             </Button>
           )}
-          <Button color="logoBlue" onClick={onHide}>
+          <Button onClick={onHide}>
             Close
           </Button>
         </>

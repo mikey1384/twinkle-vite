@@ -283,7 +283,6 @@ function TextMessage({
             {!!isReloadedSubject && !!numMsgs && numMsgs > 0 && (
               <div className={MessageStyle.relatedConversationsButton}>
                 <Button
-                  color="logoBlue"
                   variant="soft"
                   tone="raised"
                   onClick={() => onShowSubjectMsgsModal({ subjectId, content })}

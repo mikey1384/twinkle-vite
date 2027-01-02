@@ -383,7 +383,6 @@ export default function useAiCardSummonConfirm({
               aria-disabled={!armed}
               aria-describedby={hintId}
               className={armed ? undefined : paleClass}
-              color="logoBlue"
               onClick={handleSummon}
             >
               <Icon icon="bolt" style={{ marginRight: '0.7rem' }} />

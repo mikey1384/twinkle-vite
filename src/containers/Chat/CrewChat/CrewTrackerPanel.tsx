@@ -133,7 +133,6 @@ export default function CrewTrackerPanel({ crewId }: { crewId: number }) {
       <CrewAskButtons crew={crew} style={{ marginTop: '1.2rem' }} />
       <Button
         size="sm"
-        color="logoBlue"
         style={{ marginTop: '1.2rem', width: '100%' }}
         onClick={() => {
           trackMeetupQuestView('crew_panel_open');

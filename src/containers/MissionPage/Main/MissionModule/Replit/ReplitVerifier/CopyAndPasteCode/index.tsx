@@ -71,7 +71,7 @@ export default function CopyAndPasteCode({
             <Button
               variant="soft"
               tone="raised"
-              color="green"
+              color="success"
               style={{ marginTop: '3rem' }}
               onClick={() => setCodeCopied(true)}
             >

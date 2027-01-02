@@ -56,7 +56,6 @@ export default function WelcomeCard() {
       </div>
       <Button
         size="lg"
-        color="logoBlue"
         variant="solid"
         tone="raised"
         stretch

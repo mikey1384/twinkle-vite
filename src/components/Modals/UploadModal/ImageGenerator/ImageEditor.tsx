@@ -290,7 +290,6 @@ export default function ImageEditor({
             </Button>
             <Button
               onClick={handleSave}
-              color="blue"
               disabled={!isImageReady || !!imageLoadError}
             >
               Save Changes
@@ -433,7 +432,6 @@ export default function ImageEditor({
                   {imageLoadError}
                 </div>
                 <Button
-                  color="blue"
                   onClick={handleRetryImageLoad}
                   disabled={!imageUrl}
                 >

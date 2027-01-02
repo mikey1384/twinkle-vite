@@ -20,7 +20,6 @@ export default function MessageRewardModal({
   userToReward: any;
   onSubmit: (v: { reasonId: number; amount: number }) => void | Promise<void>;
 }) {
-  const doneColor = useKeyContext((v) => v.theme.done.color);
   const twinkleCoins = useKeyContext((v) => v.myState.twinkleCoins);
   const [selectedReasonId, setSelectedReasonId] = useState(0);
   const [rewardAmount, setRewardAmount] = useState(0);
@@ -175,7 +174,6 @@ export default function MessageRewardModal({
             {submitted ? 'Close' : 'Cancel'}
           </Button>
           <Button
-            color={doneColor}
             disabled={submitDisabled || pending || submitted}
             loading={pending}
             style={{ minHeight: '44px', fontSize: 'calc(14 * var(--px))' }}

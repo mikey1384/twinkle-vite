@@ -466,7 +466,7 @@ function SearchedComment({
                 variant="solid"
                 tone="raised"
                 icon="chevron-down"
-                color="darkerGray"
+                color="neutral"
                 menuProps={dropdownMenuItems}
               />
             </div>

@@ -31,7 +31,7 @@ export default function MakeOffer({
           }
         `}
         onClick={() => onSetOfferModalShown(true)}
-        color="green"
+        color="success"
         disabled={!myId}
       >
         <span

@@ -111,7 +111,6 @@ export default function CollaborationRequestModal({
           </Button>
           {pending ? (
             <Button
-              color="darkerGray"
               variant="outline"
               loading={loading}
               disabled={loading || unavailable}
@@ -123,7 +122,6 @@ export default function CollaborationRequestModal({
           {invited ? (
             <>
               <Button
-                color="darkerGray"
                 variant="outline"
                 loading={loading}
                 disabled={loading || unavailable}
@@ -132,7 +130,6 @@ export default function CollaborationRequestModal({
                 Decline
               </Button>
               <Button
-                color="logoBlue"
                 loading={loading}
                 disabled={loading || unavailable}
                 onClick={onAcceptInvite}
@@ -142,7 +139,6 @@ export default function CollaborationRequestModal({
             </>
           ) : accepted ? (
             <Button
-              color="logoBlue"
               loading={loading}
               disabled={loading || unavailable}
               onClick={onOpenWorkspace}
@@ -151,7 +147,6 @@ export default function CollaborationRequestModal({
             </Button>
           ) : !pending || canJoin ? (
             <Button
-              color="pink"
               loading={loading}
               disabled={loading || unavailable}
               onClick={onSubmitRequest}

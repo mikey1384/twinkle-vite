@@ -34,7 +34,6 @@ export default function TeacherNameModal({
           </Button>
           <Button
             style={{ marginLeft: '0.7rem' }}
-            color="blue"
             loading={saving}
             disabled={name.trim() === teacherName}
             onClick={handleSave}

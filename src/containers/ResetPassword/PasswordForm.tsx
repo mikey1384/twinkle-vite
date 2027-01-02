@@ -70,7 +70,6 @@ export default function PasswordForm({
           style={{ fontSize: '2rem' }}
           disabled={!!errorMsg || stringIsEmpty(password)}
           variant="solid"
-          color="blue"
           onClick={handleSubmit}
         >
           <BothLanguages inline en="Save" ko="저장" />

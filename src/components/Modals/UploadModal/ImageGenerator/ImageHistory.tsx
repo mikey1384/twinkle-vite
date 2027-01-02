@@ -201,7 +201,7 @@ export default function ImageHistory({
                 ? 'It will be gone from your images, and from Picture Day if you used it there.'
                 : 'It will be gone from your images.'
           }
-          confirmButtonColor="red"
+          confirmButtonColor="danger"
           confirmButtonLabel="Delete"
           onHide={() => {
             if (!deletingRef.current) setConfirmingDelete(null);

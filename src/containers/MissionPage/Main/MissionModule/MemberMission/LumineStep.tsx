@@ -125,7 +125,7 @@ export default function LumineStep({
         </div>
       )}
       {choosing && !apps ? null : choosing && launched(selected) ? (
-        <Button color="logoBlue" disabled={busy} onClick={() => onMaker({ type: 'look', buildId: appId })}>
+        <Button disabled={busy} onClick={() => onMaker({ type: 'look', buildId: appId })}>
           Look at my app
         </Button>
       ) : (

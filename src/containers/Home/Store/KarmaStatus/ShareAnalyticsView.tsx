@@ -350,7 +350,6 @@ export default function ShareAnalyticsView({
                   <Button
                     type="submit"
                     variant="solid"
-                    color="logoBlue"
                     size="sm"
                     shape="rounded"
                     loading={creating}
@@ -644,7 +643,6 @@ function PromotersSummaryBar({
       </div>
       <Button
         variant="soft"
-        color="logoBlue"
         size="sm"
         shape="rounded"
         trailingIcon="arrow-right"

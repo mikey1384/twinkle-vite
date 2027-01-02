@@ -183,7 +183,7 @@ export default function Bounties({
     return (
       <div className={seeAllClass}>
         <Button
-          color="logoBlue"
+          color="theme"
           variant="outline"
           shape="pill"
           size="md"

@@ -189,7 +189,7 @@ export default function ChessPuzzleModal({ onHide }: { onHide: () => void }) {
                   `}
                 >
                   <div>Failed to load puzzle: {error}</div>
-                  <Button onClick={handlePuzzleLoadRetry} color="logoBlue">
+                  <Button onClick={handlePuzzleLoadRetry}>
                     Try Again
                   </Button>
                 </div>

@@ -12,7 +12,6 @@ import { useSearch } from '~/helpers/hooks';
 import { stringIsEmpty } from '~/helpers/stringHelpers';
 import { isEqual } from 'lodash';
 import { useAppContext, useExploreContext } from '~/contexts';
-import { useRoleColor } from '~/theme/hooks/useRoleColor';
 
 export default function SelectFeaturedPlaylists({
   onHide,
@@ -21,9 +20,6 @@ export default function SelectFeaturedPlaylists({
   onHide: () => void;
   selectedPlaylists: any[];
 }) {
-  const { color: doneColor } = useRoleColor('done', {
-    fallback: 'blue'
-  });
   const loadPlaylistList = useAppContext(
     (v) => v.requestHelpers.loadPlaylistList
   );
@@ -202,7 +198,6 @@ export default function SelectFeaturedPlaylists({
             Cancel
           </Button>
           <Button
-            color={doneColor}
             onClick={handleSubmit}
             disabled={
               isEqual(selectedPlaylists, initialSelectedPlaylists) ||

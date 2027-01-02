@@ -115,7 +115,6 @@ export default function ParentWitnessPage() {
               <>
                 <p className={leadClass}>{t.intro}</p>
                 <Button
-                  color="logoBlue"
                   size="lg"
                   onClick={() => setStarted(true)}
                 >

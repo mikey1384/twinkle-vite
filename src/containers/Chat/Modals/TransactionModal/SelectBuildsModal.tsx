@@ -7,7 +7,7 @@ import LoadMoreButton from '~/components/Buttons/LoadMoreButton';
 import SearchInput from '~/components/Texts/SearchInput';
 import FilterBar from '~/components/FilterBar';
 import TradeBuilds, { type TradeBuild } from '~/components/Build/TradeBuilds';
-import { useAppContext, useKeyContext } from '~/contexts';
+import { useAppContext } from '~/contexts';
 
 export default function SelectBuildsModal({
   partnerId,
@@ -25,7 +25,6 @@ export default function SelectBuildsModal({
   const loadBuildsForTrade = useAppContext(
     (v) => v.requestHelpers.loadBuildsForTrade
   );
-  const doneColor = useKeyContext((v) => v.theme.done.color);
   const [selection, setSelection] = useState(selected);
   const [selectedTab, setSelectedTab] = useState(false);
   const [search, setSearch] = useState('');
@@ -84,7 +83,7 @@ export default function SelectBuildsModal({
           <Button variant="ghost" onClick={onHide}>
             Cancel
           </Button>
-          <Button color={doneColor} onClick={() => onDone(selection)}>
+          <Button onClick={() => onDone(selection)}>
             Done{selection.length ? ` (${selection.length})` : ''}
           </Button>
         </>
@@ -212,7 +211,7 @@ export default function SelectBuildsModal({
               return (
                 <Button
                   className="picker-select"
-                  color={doneColor}
+                  color="theme"
                   variant={isSelected ? 'solid' : 'soft'}
                   uppercase={false}
                   aria-label={`${isSelected ? 'Remove' : 'Select'} ${build.title}`}

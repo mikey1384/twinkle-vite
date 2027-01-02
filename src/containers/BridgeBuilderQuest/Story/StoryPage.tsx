@@ -265,13 +265,13 @@ function AdminReviewBar({
       >
         {story.status === 'submitted' && (
           <>
-            <Button color="green" loading={busy === 'publish'} disabled={!!busy} onClick={() => run('publish')}>
+            <Button color="success" loading={busy === 'publish'} disabled={!!busy} onClick={() => run('publish')}>
               <Icon icon="check" style={{ marginRight: '0.5rem' }} />
               Publish
             </Button>
             <Button
               variant="soft"
-              color="orange"
+              color="neutral"
               loading={busy === 'send-back'}
               disabled={!!busy || !note.trim()}
               onClick={() => run('send-back')}
@@ -282,10 +282,10 @@ function AdminReviewBar({
         )}
         {story.status === 'published' && (
           <>
-            <Button variant="soft" color="logoBlue" loading={busy === 'publish'} disabled={!!busy} onClick={() => run('publish')}>
+            <Button variant="soft" loading={busy === 'publish'} disabled={!!busy} onClick={() => run('publish')}>
               Add newly allowed photos
             </Button>
-            <Button variant="ghost" color="red" loading={busy === 'unpublish'} disabled={!!busy} onClick={() => run('unpublish')}>
+            <Button variant="ghost" color="danger" loading={busy === 'unpublish'} disabled={!!busy} onClick={() => run('unpublish')}>
               Unpublish
             </Button>
           </>

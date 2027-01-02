@@ -284,7 +284,6 @@ export default function Content({
             ))}
           </div>
           <Button
-            color="darkerGray"
             variant="outline"
             loading={downloading}
             onClick={onDownloadCSV}
@@ -292,7 +291,7 @@ export default function Content({
             <Icon icon="file-csv" />
             CSV
           </Button>
-          <Button color="logoBlue" variant="solid" onClick={onRefresh}>
+          <Button variant="solid" onClick={onRefresh}>
             Refresh
           </Button>
         </div>
@@ -310,7 +309,6 @@ export default function Content({
             placeholder="New bucket name"
           />
           <Button
-            color="logoBlue"
             variant="solid"
             loading={manualIdentitySavingKey === 'bucket:create'}
             onClick={onCreateBucket}
@@ -350,7 +348,7 @@ export default function Content({
       {!loading && error ? (
         <div className={emptyStateClass}>
           <div>{error}</div>
-          <Button color="logoBlue" variant="soft" onClick={onRefresh}>
+          <Button variant="soft" onClick={onRefresh}>
             Try Again
           </Button>
         </div>
@@ -441,7 +439,6 @@ export default function Content({
                         }
                       />
                       <Button
-                        color="logoBlue"
                         variant="solid"
                         loading={
                           manualIdentitySavingKey ===
@@ -490,7 +487,6 @@ export default function Content({
                             onKeyDown={handleIpKeyDown}
                           />
                           <Button
-                            color="logoBlue"
                             variant="solid"
                             loading={
                               manualIdentitySavingKey ===
@@ -881,7 +877,6 @@ export default function Content({
                     } · ${days === 1 ? 'Today' : `${days} days`} (UTC)`}
                     action={
                       <Button
-                        color="darkerGray"
                         variant="outline"
                         onClick={handleCloseAccountDetails}
                       >
@@ -997,7 +992,6 @@ export default function Content({
                   } ${shortenHash(selectedRiskGroup.riskKeyHash)}`}
                   action={
                     <Button
-                      color="darkerGray"
                       variant="outline"
                       onClick={onCloseRiskGroup}
                     >
@@ -1380,7 +1374,6 @@ function BucketActionModal({
                 placeholder="Bucket name"
               />
               <Button
-                color="logoBlue"
                 variant="solid"
                 loading={manualIdentitySavingKey.startsWith(
                   'bucket-action-create:'

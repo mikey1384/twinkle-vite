@@ -450,7 +450,7 @@ export default function AiEnergyDashboardModal({
           <div className={bodyCls}>
             <div className={sectionNavCls}>
               <Button
-                color="logoBlue"
+                color="theme"
                 variant={activeSection === 'overview' ? 'solid' : 'soft'}
                 tone="flat"
                 size="sm"
@@ -461,7 +461,7 @@ export default function AiEnergyDashboardModal({
                 Overview
               </Button>
               <Button
-                color="green"
+                color="theme"
                 variant={activeSection === 'usage' ? 'solid' : 'soft'}
                 tone="flat"
                 size="sm"
@@ -472,7 +472,7 @@ export default function AiEnergyDashboardModal({
                 Usage
               </Button>
               <Button
-                color="rose"
+                color="theme"
                 variant={activeSection === 'community' ? 'solid' : 'soft'}
                 tone="flat"
                 size="sm"
@@ -483,7 +483,7 @@ export default function AiEnergyDashboardModal({
                 Community
               </Button>
               <Button
-                color="orange"
+                color="theme"
                 variant={activeSection === 'leaderboard' ? 'solid' : 'soft'}
                 tone="flat"
                 size="sm"

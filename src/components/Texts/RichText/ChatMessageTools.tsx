@@ -23,7 +23,7 @@ export default function ChatMessageTools({ text, contentKey, voice, audioShown }
   return (
     <div role="group" aria-label="Message reading tools" style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'flex-start', gap: 6, flexWrap: 'wrap', minWidth: 0, marginTop: 8 }}>
       <Button aria-label={copyStatus === 'copied' ? 'Message copied' : 'Copy message'}
-        variant="soft" tone="raised" color="darkerGray" onClick={handleCopy}
+        variant="soft" tone="raised" color="neutral" onClick={handleCopy}
         style={{ minHeight: 44, minWidth: 44, padding: 10, borderRadius: 12, flexShrink: 0, fontSize: 'calc(14 * var(--px))' }}>
         <Icon icon={copyStatus === 'copied' ? 'check' : 'copy'} />
       </Button>

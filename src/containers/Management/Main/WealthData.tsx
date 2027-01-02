@@ -31,7 +31,7 @@ export default function WealthData() {
         loaded={usersLoaded}
         innerStyle={{ paddingLeft: 0, paddingRight: 0 }}
         button={
-          <Button loading={pendingAction === 'handleDownloadCSV'} color="darkerGray" variant="solid" tone="raised" onClick={handleDownloadCSV}>
+          <Button loading={pendingAction === 'handleDownloadCSV'} color="neutral" variant="solid" tone="raised" onClick={handleDownloadCSV}>
             <Icon icon="file-csv" />
           </Button>
         }
@@ -126,7 +126,7 @@ export default function WealthData() {
           <Button
             loading={pendingAction === 'handleDownloadCSV'}
             variant="ghost"
-            color={tableHeaderColor}
+            color="theme"
             onClick={handleDownloadCSV}
           >
             Download CSV

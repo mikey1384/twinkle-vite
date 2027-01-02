@@ -3,7 +3,9 @@ import ErrorBoundary from '~/components/ErrorBoundary';
 import MakeAccount from './MakeAccount';
 import CreateNewRepl from './CreateNewRepl';
 import CopyAndPasteCode from './CopyAndPasteCode';
-import MultiStepContainer from '../../components/MultiStepContainer';
+import MultiStepContainer, {
+  type StepButton
+} from '../../components/MultiStepContainer';
 import TaskComplete from '../../components/TaskComplete';
 import { useAppContext, useKeyContext } from '~/contexts';
 import { scrollElementToCenter } from '~/helpers';
@@ -34,11 +36,11 @@ export default function ReplitVerifier({
     createReplOkayPressed
   } = taskState;
 
-  const FirstButton = useMemo(() => {
+  const FirstButton = useMemo<StepButton>(() => {
     if (!makeAccountOkayPressed && !accountMade) {
       return {
         label: 'Okay',
-        color: 'logoBlue',
+        color: 'theme',
         variant: 'soft',
         tone: 'raised',
         noArrow: true,
@@ -53,18 +55,18 @@ export default function ReplitVerifier({
     }
     return {
       label: 'I made an account',
-      color: 'green',
+      color: 'success',
       variant: 'soft',
       tone: 'raised'
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [makeAccountOkayPressed, task.id]);
 
-  const SecondButton = useMemo(() => {
+  const SecondButton = useMemo<StepButton>(() => {
     if (!createReplOkayPressed) {
       return {
         label: 'Okay',
-        color: 'logoBlue',
+        color: 'theme',
         variant: 'soft',
         tone: 'raised',
         noArrow: true,
@@ -73,7 +75,7 @@ export default function ReplitVerifier({
     }
     return {
       label: 'Yes, I did',
-      color: 'green',
+      color: 'success',
       variant: 'soft',
       tone: 'raised'
     };

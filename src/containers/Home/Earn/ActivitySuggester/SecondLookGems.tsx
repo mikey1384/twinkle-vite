@@ -675,7 +675,6 @@ export default function SecondLookGems({ preview = false }: { preview?: boolean 
         <div className={actionsClass}>
           <Button
             onClick={() => onSetTopMenuSectionSection('subject')}
-            color="logoBlue"
             variant="solid"
             tone="raised"
             shape="rounded"

@@ -27,7 +27,6 @@ export default function FormModal({
   type: string;
   onHide: () => void;
 }) {
-  const doneColor = useKeyContext((v) => v.theme.done.color);
   const managementLevel = useKeyContext((v) => v.myState.managementLevel);
   const checkDobApprovalSubmission = useAppContext(
     (v) => v.requestHelpers.checkDobApprovalSubmission
@@ -177,7 +176,6 @@ export default function FormModal({
               !(approvalItem.value && !approvalItem.isSubmitted) ||
               (asksReason && !reason)
             }
-            color={doneColor}
             onClick={handleSubmit}
           >
             Submit

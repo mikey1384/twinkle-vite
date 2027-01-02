@@ -138,7 +138,7 @@ function Preference({ email }: { email: string }) {
                         </label>
                         <Button
                           variant="ghost"
-                          color="logoBlue"
+                          color="theme"
                           disabled={saving}
                           onClick={sendCode}
                         >
@@ -155,7 +155,6 @@ function Preference({ email }: { email: string }) {
           {failed ? (
             <Button
               variant="soft"
-              color="logoBlue"
               onClick={() => {
                 setFailed(false);
                 setAttempt((n) => n + 1);
@@ -166,7 +165,7 @@ function Preference({ email }: { email: string }) {
           ) : preference && (subscribed || eligible) ? (
             <Button
               variant="soft"
-              color={subscribed ? 'darkGray' : 'logoBlue'}
+              color={subscribed ? 'neutral' : 'theme'}
               loading={saving}
               disabled={
                 saving ||

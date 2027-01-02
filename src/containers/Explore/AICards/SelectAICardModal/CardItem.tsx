@@ -65,7 +65,7 @@ export default function CardItem({
       </div>
       <div style={{ marginTop: '1rem' }}>
         <Button
-          color={selected ? successColor : 'black'}
+          color={selected ? 'success' : 'neutral'}
           variant={selected ? 'solid' : 'soft'}
           tone="raised"
           mobilePadding="0.5rem"

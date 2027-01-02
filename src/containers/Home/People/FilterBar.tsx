@@ -38,7 +38,7 @@ export default function PeopleFilterBar({
       <DropdownButton
         variant="solid"
         tone="flat"
-        color="darkerGray"
+        color="neutral"
         icon="caret-down"
         text={orderByText}
         menuProps={[

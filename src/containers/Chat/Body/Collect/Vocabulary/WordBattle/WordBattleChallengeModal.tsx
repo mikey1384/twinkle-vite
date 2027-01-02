@@ -441,7 +441,7 @@ function WordBattleReportModal({
       closeOnBackdropClick={!submitting}
       footer={
         sent ? (
-          <Button buttonRef={doneButton} color="blue" onClick={close}>
+          <Button buttonRef={doneButton} onClick={close}>
             Done
           </Button>
         ) : (
@@ -450,7 +450,6 @@ function WordBattleReportModal({
               Cancel
             </Button>
             <Button
-              color="blue"
               loading={submitting}
               disabled={!note.trim() || submitting}
               onClick={() => void handleSubmit()}

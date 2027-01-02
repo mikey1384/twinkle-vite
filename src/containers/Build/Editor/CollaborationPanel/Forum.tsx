@@ -6,8 +6,7 @@ import Icon from '~/components/Icon';
 import ProfilePic from '~/components/ProfilePic';
 import RichText from '~/components/Texts/RichText';
 import UsernameText from '~/components/Texts/UsernameText';
-import { mobileMaxWidth, Theme } from '~/constants/css';
-import { useKeyContext } from '~/contexts';
+import { mobileMaxWidth } from '~/constants/css';
 import { getBuildBranchDisplayTitle } from '~/helpers/buildRelationshipHelpers';
 import { timeSince } from '~/helpers/timeStampHelpers';
 import type { User } from '~/types';
@@ -1286,16 +1285,11 @@ function ForumLikeButton({
   loading?: boolean;
   onToggle: () => void;
 }) {
-  const profileTheme = useKeyContext((v) => v.myState.profileTheme);
-  const {
-    likeButtonPressed: { color: likeButtonPressedColor }
-  } = Theme(profileTheme);
   return (
     <Button
       aria-label={ariaLabel}
       aria-pressed={liked}
       size="sm"
-      color={likeButtonPressedColor}
       variant={liked ? 'solid' : 'soft'}
       tone="raised"
       loading={loading}

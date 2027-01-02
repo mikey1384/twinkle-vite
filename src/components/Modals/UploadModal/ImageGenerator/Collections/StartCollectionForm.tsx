@@ -65,7 +65,7 @@ export default function StartCollectionForm({
           </small>
         </div>
         <Button
-          color={themeColor}
+          theme={themeColor}
           style={{ ...chatTopicButtonStyle(themeColor), minHeight: 44 }}
           uppercase={false}
           disabled={!value.trim() || tooLong || starting}

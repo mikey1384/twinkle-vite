@@ -286,7 +286,7 @@ export default function useProjectFileActions({
       title: 'Delete project file',
       description: `Delete ${filePath}?`,
       descriptionFontSize: '1.4rem',
-      confirmButtonColor: 'red',
+      confirmButtonColor: 'danger',
       confirmButtonLabel: 'Delete'
     });
     if (!confirmed) return;

@@ -74,7 +74,6 @@ export default function TakeScreenshot({
           <Button
             variant="soft"
             tone="raised"
-            color="logoBlue"
             style={{ fontSize: '2rem' }}
             onClick={() => setIsReady(true)}
           >
@@ -140,7 +139,6 @@ export default function TakeScreenshot({
             <Button
               variant="soft"
               tone="raised"
-              color="logoBlue"
               style={{ fontSize: '2rem' }}
               onClick={() => FileInputRef.current.click()}
             >

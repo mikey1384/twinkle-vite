@@ -115,9 +115,6 @@ export default function BuildRewardApprovals() {
   const { colorKey: tableHeaderColor } = useRoleColor('tableHeader', {
     fallback: 'logoBlue'
   });
-  const { colorKey: successColor } = useRoleColor('success', {
-    fallback: 'green'
-  });
   const loadQueue = useAppContext(
     (v) => v.requestHelpers.loadBuildReviewRequests
   );
@@ -222,7 +219,7 @@ export default function BuildRewardApprovals() {
         button={
           <Button
             loading={pendingAction === 'refresh'}
-            color="darkerGray"
+            color="neutral"
             variant="solid"
             tone="raised"
             disabled={busy}
@@ -419,7 +416,6 @@ export default function BuildRewardApprovals() {
               </div>
               <Button
                 variant="ghost"
-                color="darkerGray"
                 onClick={() => setSelectedRef(null)}
               >
                 <Icon icon="times" />
@@ -485,7 +481,6 @@ export default function BuildRewardApprovals() {
                 ) : null}
                 <Button
                   variant="ghost"
-                  color="darkerGray"
                   disabled={busy}
                   onClick={() => setSelectedRef(null)}
                 >
@@ -583,7 +578,7 @@ export default function BuildRewardApprovals() {
                   <Button
                     loading={pendingAction === 'workspace'}
                     variant="outline"
-                    color="logoBlue"
+                    color="theme"
                     disabled={busy}
                     onClick={handleOpenProposalWorkspace}
                   >
@@ -597,7 +592,6 @@ export default function BuildRewardApprovals() {
                   {selected.proposalBuildId ? (
                     <Button
                       loading={pendingAction === 'propose'}
-                      color="logoBlue"
                       variant="solid"
                       tone="raised"
                       disabled={busy}
@@ -665,7 +659,7 @@ export default function BuildRewardApprovals() {
                     <>
                       <Button
                         loading={pendingAction === 'decision:approve'}
-                        color={successColor}
+                        color="success"
                         variant="solid"
                         tone="raised"
                         disabled={busy}
@@ -681,7 +675,7 @@ export default function BuildRewardApprovals() {
                       <Button
                         loading={pendingAction === 'decision:reject'}
                         variant="outline"
-                        color="redOrange"
+                        color="danger"
                         disabled={busy || !reason.trim()}
                         onClick={() => handleDecision('reject')}
                       >
@@ -692,7 +686,7 @@ export default function BuildRewardApprovals() {
                     <Button
                       loading={pendingAction === 'decision:revoke'}
                       variant="outline"
-                      color="redOrange"
+                      color="danger"
                       disabled={busy || !reason.trim()}
                       onClick={() => handleDecision('revoke')}
                     >
@@ -1027,7 +1021,7 @@ function ReviewerContext({ review }: { review: RewardReview }) {
               {changes.length > 0 && (
                 <Button
                   variant="outline"
-                  color="logoBlue"
+                  color="theme"
                   onClick={() => setChangesOpen(true)}
                 >
                   See what changed

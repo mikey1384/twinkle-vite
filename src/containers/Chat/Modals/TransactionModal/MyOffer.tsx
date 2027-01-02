@@ -55,7 +55,6 @@ export default function MyOffer({
   }, [isSelectAICardModalShown]);
 
   const twinkleCoins = useKeyContext((v) => v.myState.twinkleCoins);
-  const profileTheme = useKeyContext((v) => v.myState.profileTheme);
   const selectedGroups = useMemo(
     () => selectedGroupIds.map((id) => groupObjs[id]).filter(Boolean),
     [selectedGroupIds, groupObjs]
@@ -156,7 +155,6 @@ export default function MyOffer({
                         fontSize: '3.5rem',
                         padding: '1.5rem'
                       }}
-                      color={profileTheme}
                       onClick={onShowAICardSelector}
                     >
                       <Icon icon="cards-blank" />
@@ -191,7 +189,6 @@ export default function MyOffer({
                         fontSize: '3.5rem',
                         padding: '1.5rem'
                       }}
-                      color={profileTheme}
                       onClick={onShowGroupSelector}
                     >
                       <Icon icon="users" />
@@ -227,7 +224,6 @@ export default function MyOffer({
                     fontSize: '3.5rem',
                     padding: '1.5rem'
                   }}
-                  color={profileTheme}
                   onClick={onShowAICardSelector}
                 >
                   <Icon icon="cards-blank" />
@@ -258,7 +254,6 @@ export default function MyOffer({
                     fontSize: '3.5rem',
                     padding: '1.5rem'
                   }}
-                  color={profileTheme}
                   onClick={onShowGroupSelector}
                 >
                   <Icon icon="users" />

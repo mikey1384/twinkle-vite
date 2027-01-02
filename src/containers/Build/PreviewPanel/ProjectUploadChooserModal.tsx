@@ -88,7 +88,6 @@ export default function ProjectUploadChooserModal({
           <Button
             variant="soft"
             tone="raised"
-            color="logoBlue"
             onClick={onChooseProjectFiles}
             style={optionButtonStyle}
           >
@@ -103,7 +102,7 @@ export default function ProjectUploadChooserModal({
           <Button
             variant="soft"
             tone="raised"
-            color="green"
+            color="success"
             onClick={onChooseAssets}
             style={optionButtonStyle}
           >
@@ -119,7 +118,7 @@ export default function ProjectUploadChooserModal({
           <Button
             variant="soft"
             tone="raised"
-            color="pink"
+            color="partner"
             onClick={onChooseProjectFolder}
             style={optionButtonStyle}
           >

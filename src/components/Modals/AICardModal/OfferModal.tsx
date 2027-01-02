@@ -131,7 +131,6 @@ export default function OfferModal({
             />
             <Button
               variant="solid"
-              color="oceanBlue"
               loading={posting}
               onClick={handlePostOffer}
               disabled={!amount || !myId || !!banned?.aiCards}

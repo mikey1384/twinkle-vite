@@ -52,7 +52,7 @@ export default function DeleteModal({
             Cancel
           </Button>
           <Button
-            color="red"
+            color="danger"
             variant="solid"
             disabled={!matches}
             loading={loading}

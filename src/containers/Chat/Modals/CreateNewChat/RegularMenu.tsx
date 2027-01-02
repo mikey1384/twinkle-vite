@@ -11,7 +11,6 @@ export default function RegularMenu({ creatingChat, onHide, onDone }: {
   onDone: (value: any) => void | Promise<void>;
 }) {
   const userId = useKeyContext((v) => v.myState.userId);
-  const doneColor = useKeyContext((v) => v.theme.done.color);
   const [channelName, setChannelName] = useState('');
   const [isClosed, setIsClosed] = useState(false);
   // Off by default: a group is private unless its creator opens it up.
@@ -45,7 +44,7 @@ export default function RegularMenu({ creatingChat, onHide, onDone }: {
     </main>
     <ModalFooter>
       <Button variant="ghost" disabled={busy} onClick={onHide}>Cancel</Button>
-      <Button loading={busy} color={doneColor}
+      <Button loading={busy}
         disabled={!valid} aria-busy={busy} aria-describedby={request.error ? request.errorId : undefined} aria-label={busy ? 'Creating group' : 'Create group'} onClick={handleDone}>{busy ? 'Creating…' : 'Create group'}</Button>
     </ModalFooter>
   </section>;

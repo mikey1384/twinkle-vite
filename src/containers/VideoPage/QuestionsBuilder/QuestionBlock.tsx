@@ -174,7 +174,7 @@ export default function QuestionBlock({
         <div>
           {!onEdit && !deleted && (
             <Button
-              color="pink"
+              color="danger"
               variant="soft"
               tone="raised"
               onClick={() => onRemove(questionId)}
@@ -186,7 +186,7 @@ export default function QuestionBlock({
             <Button
               variant="solid"
               tone="raised"
-              color="darkerGray"
+              color="neutral"
               onClick={() => onUndoRemove(questionId)}
             >
               {undoLabel}
@@ -249,7 +249,6 @@ export default function QuestionBlock({
               {cancelLabel}
             </Button>
             <Button
-              color="blue"
               style={{ marginLeft: '1rem' }}
               onClick={handleEditDone}
             >

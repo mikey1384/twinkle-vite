@@ -68,7 +68,6 @@ export default function EmailVerifier() {
           onSetEmail={setEmail}
           onSetEmailSent={setEmailSent}
           onSetDeliveryCheckToken={setDeliveryCheckToken}
-          submitButtonColor={successColor}
         />
       )}
       {emailSent && (

@@ -5,7 +5,6 @@ import { useNavigate } from 'react-router-dom';
 import Button from '~/components/Button';
 import Icon from '~/components/Icon';
 import { useAppContext } from '~/contexts';
-import { useRoleColor } from '~/theme/hooks/useRoleColor';
 import { Color, mobileMaxWidth } from '~/constants/css';
 import { timeSince } from '~/helpers/timeStampHelpers';
 import {
@@ -25,9 +24,6 @@ export default function ReviewRequestDetail({
 }) {
   const { pendingAction, runAction } = usePendingAction();
   const navigate = useNavigate();
-  const { colorKey: successColor } = useRoleColor('success', {
-    fallback: 'green'
-  });
   const loadRequest = useAppContext(
     (v) => v.requestHelpers.loadBuildReviewRequest
   );
@@ -184,7 +180,7 @@ export default function ReviewRequestDetail({
             {item.decisions.includes('approve') ? (
               <Button
                 loading={pendingAction === 'decision:approve'}
-                color={successColor}
+                color="success"
                 variant="solid"
                 tone="raised"
                 disabled={busy}
@@ -198,7 +194,7 @@ export default function ReviewRequestDetail({
               <Button
                 loading={pendingAction === 'decision:reject'}
                 variant="outline"
-                color="redOrange"
+                color="danger"
                 disabled={busy || (needsNote && !note.trim())}
                 onClick={() => handleDecision('reject')}
               >
@@ -209,7 +205,7 @@ export default function ReviewRequestDetail({
               <Button
                 loading={pendingAction === 'decision:revoke'}
                 variant="outline"
-                color="redOrange"
+                color="danger"
                 disabled={busy || !note.trim()}
                 onClick={() => handleDecision('revoke')}
               >
@@ -219,7 +215,7 @@ export default function ReviewRequestDetail({
             {item.buildId ? (
               <Button
                 variant="ghost"
-                color="logoBlue"
+                color="theme"
                 onClick={() => navigate(`/build/${item.buildId}`)}
               >
                 <Icon icon="external-link-alt" />

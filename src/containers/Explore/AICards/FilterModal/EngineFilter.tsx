@@ -72,8 +72,6 @@ export default function EngineFilter({
     }));
   }, [onSelectEngine, selectedEngine]);
 
-  const buttonColor = 'darkerGray';
-  const buttonVariant = 'solid';
 
   return (
     <div
@@ -91,9 +89,8 @@ export default function EngineFilter({
       <div style={{ marginLeft: '1rem' }}>
         <DropdownButton
           isMenuShownWhenMounted={selectedFilter === 'engine'}
-          variant={buttonVariant}
+          variant="outline"
           tone="raised"
-          color={buttonColor}
           icon="caret-down"
           text={selectedEngine === 'any' ? 'Any' : selectedEngine}
           onDropdownShown={onDropdownShown}

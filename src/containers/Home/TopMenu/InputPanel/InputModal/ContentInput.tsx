@@ -87,7 +87,6 @@ function ContentInput({ onModalHide }: { onModalHide: () => void }) {
   const banned = useKeyContext((v) => v.myState.banned);
   const userId = useKeyContext((v) => v.myState.userId);
   const warningRole = useRoleColor('warning', { fallback: 'redOrange' });
-  const successRole = useRoleColor('success', { fallback: 'green' });
   const alreadyPostedByThisUserRole = useRoleColor('alreadyPostedByThisUser', {
     fallback: 'orange',
     opacity: 1
@@ -97,7 +96,6 @@ function ContentInput({ onModalHide }: { onModalHide: () => void }) {
     { fallback: 'logoBlue', opacity: 1 }
   );
   const warningColorKey = warningRole.colorKey;
-  const successColorKey = successRole.colorKey;
   const onLoadNewFeeds = useHomeContext((v) => v.actions.onLoadNewFeeds);
   const content = useInputContext((v) => v.state.content);
   const onResetContentInput = useInputContext(
@@ -430,7 +428,7 @@ function ContentInput({ onModalHide }: { onModalHide: () => void }) {
             <div className="button-container">
               <Button
                 variant="solid"
-                color={successColorKey}
+                color="success"
                 loading={submitting}
                 style={{ marginTop: '1rem' }}
                 disabled={buttonDisabled}

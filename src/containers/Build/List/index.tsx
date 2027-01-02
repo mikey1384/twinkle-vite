@@ -1042,7 +1042,6 @@ export default function BuildList({
               <b>{sayHiContinueBuild.title}</b> — Lumine is ready either way.
             </p>
             <Button
-              color="logoBlue"
               style={{ width: '100%', justifyContent: 'center' }}
               onClick={() => {
                 setSayHiContinueBuild(null);
@@ -1052,7 +1051,7 @@ export default function BuildList({
               Make a new app <Icon icon="arrow-right" />
             </Button>
             <Button
-              color="green"
+              color="success"
               variant="outline"
               style={{ width: '100%', justifyContent: 'center' }}
               onClick={() => {

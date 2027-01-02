@@ -67,14 +67,6 @@ export default function LegacyTopic({
       channelOwnerId: Number(currentChannel?.creatorId),
       isTwoPeople: false
     }) !== 'blocked';
-  const { colorKey: buttonColor } = useRoleColor('button', {
-    themeName: displayedThemeColor,
-    fallback: 'logoBlue'
-  });
-  const { colorKey: buttonHoverColor } = useRoleColor('buttonHovered', {
-    themeName: displayedThemeColor,
-    fallback: buttonColor || 'logoBlue'
-  });
   const { color: chatTopicColor } = useRoleColor('chatTopic', {
     themeName: displayedThemeColor,
     fallback: displayedThemeColor
@@ -230,8 +222,7 @@ export default function LegacyTopic({
         >
           <Button
             aria-label="Reply to featured topic"
-            color={buttonColor}
-            hoverColor={buttonHoverColor}
+            theme={displayedThemeColor}
             variant="solid"
             onClick={() => {
               onSetIsRespondingToSubject({

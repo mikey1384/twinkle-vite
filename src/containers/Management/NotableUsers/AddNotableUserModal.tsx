@@ -93,7 +93,6 @@ export default function AddNotableUserModal({
           <Button
             loading={loading}
             disabled={!selectedUser}
-            color="blue"
             onClick={handleSubmit}
           >
             Add

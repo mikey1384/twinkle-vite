@@ -2,6 +2,7 @@ import React, { useMemo } from 'react';
 import DropdownButton from '~/components/Buttons/DropdownButton';
 import { capitalize } from '~/helpers/stringHelpers';
 import { Color } from '~/constants/css';
+import { aiCardFilterInk } from '~/helpers/aiCardFilterInk';
 
 export default function ColorFilter({
   selectedColor,
@@ -48,14 +49,6 @@ export default function ColorFilter({
     }));
   }, [onSelectColor, selectedColor]);
 
-  const buttonColor =
-    selectedColor === 'any'
-      ? 'darkerGray'
-      : selectedColor === 'blue'
-      ? 'logoBlue'
-      : selectedColor;
-  const buttonVariant = buttonColor === 'darkerGray' ? 'solid' : 'soft';
-
   return (
     <div
       style={{
@@ -72,11 +65,10 @@ export default function ColorFilter({
       <div style={{ marginLeft: '1rem' }}>
         <DropdownButton
           isMenuShownWhenMounted={selectedFilter === 'color'}
-          variant={buttonVariant}
+          variant="outline"
           tone="raised"
-          color={buttonColor}
           icon="caret-down"
-          text={selectedColor}
+          text={<span style={{ color: aiCardFilterInk(selectedColor) }}>{selectedColor}</span>}
           onDropdownShown={onDropdownShown}
           menuProps={menuProps}
         />

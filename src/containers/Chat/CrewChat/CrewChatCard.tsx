@@ -68,7 +68,6 @@ export default function CrewChatCard({
       <CrewAskButtons crew={crew} />
       <Button
         size="sm"
-        color="logoBlue"
         onClick={() => {
           trackMeetupQuestView('crew_banner_open');
           navigate(`/achievements/bridge-builder/crew/${crewId}`);

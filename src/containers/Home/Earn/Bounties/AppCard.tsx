@@ -111,7 +111,6 @@ export default function AppCard({
       </div>
       <div className={actionsClass}>
         <Button
-          color="logoBlue"
           variant="solid"
           tone="flat"
           shape="rounded"

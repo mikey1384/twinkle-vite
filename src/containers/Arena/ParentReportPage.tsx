@@ -88,7 +88,6 @@ export default function ParentReportPage() {
                   닫으셔도 됩니다. 아무 일도 일어나지 않습니다.
                 </p>
                 <Button
-                  color="logoBlue"
                   size="lg"
                   loading={confirming}
                   onClick={handleConfirm}

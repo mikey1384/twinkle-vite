@@ -170,7 +170,7 @@ export default function ApproveModal({
           {revocation ? (
             target.status === 'pending' ? (
               <Button
-                color="rose"
+                color="danger"
                 variant="solid"
                 disabled={!fingerprint || reverting}
                 loading={reverting}
@@ -193,7 +193,7 @@ export default function ApproveModal({
               }}
             >
               <Button
-                color="rose"
+                color="danger"
                 variant="solid"
                 disabled={
                   submitting ||
@@ -215,7 +215,7 @@ export default function ApproveModal({
               <Button
                 style={{ marginLeft: '1.5rem' }}
                 variant="solid"
-                color={isStaffRequest ? 'logoBlue' : 'green'}
+                color={isStaffRequest ? 'theme' : 'success'}
                 disabled={
                   submitting ||
                   (target.type === 'meetup' && !fingerprint) ||
@@ -237,7 +237,7 @@ export default function ApproveModal({
                 <Button
                   style={{ marginLeft: '1.5rem' }}
                   variant="solid"
-                  color={isStaffRequest ? 'green' : 'logoBlue'}
+                  color={isStaffRequest ? 'success' : 'theme'}
                   disabled={submitting}
                   loading={submitting && asStaff}
                   onClick={() =>

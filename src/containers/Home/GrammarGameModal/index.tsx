@@ -422,7 +422,6 @@ export default function Grammarbles({ onHide }: { onHide: () => void }) {
                     style={{ marginTop: '1.5rem' }}
                     variant="soft"
                     tone="raised"
-                    color="logoBlue"
                     loading={retryingSave}
                     onClick={handleRetrySave}
                   >
@@ -489,7 +488,7 @@ export default function Grammarbles({ onHide }: { onHide: () => void }) {
           description={getCloseWarning()}
           descriptionFontSize="2rem"
           onConfirm={handleConfirmClose}
-          confirmButtonColor="red"
+          confirmButtonColor="danger"
           confirmButtonLabel="Close anyway"
           isReverseButtonOrder
         />

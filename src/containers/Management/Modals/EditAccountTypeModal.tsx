@@ -10,8 +10,6 @@ import ErrorBoundary from '~/components/ErrorBoundary';
 import { css } from '@emotion/css';
 import { stringIsEmpty } from '~/helpers/stringHelpers';
 import { useAppContext, useManagementContext } from '~/contexts';
-import { useRoleColor } from '~/theme/hooks/useRoleColor';
-import { Color } from '~/constants/css';
 
 export default function EditAccountTypeModal({
   onHide,
@@ -20,11 +18,6 @@ export default function EditAccountTypeModal({
   onHide: () => void;
   target: any;
 }) {
-  const doneRole = useRoleColor('done', { fallback: 'blue' });
-  const doneColor = useMemo(
-    () => doneRole.getColor() || Color.blue(),
-    [doneRole]
-  );
   const accountTypeObj = useMemo(() => {
     return target;
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -96,7 +89,7 @@ export default function EditAccountTypeModal({
             <div>
               <Button
                 variant="ghost"
-                color="red"
+                color="danger"
                 onClick={() => setDeleteModalShown(true)}
                 style={{ marginRight: '0.7rem' }}
               >
@@ -113,7 +106,6 @@ export default function EditAccountTypeModal({
                 Cancel
               </Button>
               <Button
-                color={doneColor}
                 loading={submitting}
                 disabled={disabled}
                 onClick={handleSubmit}

@@ -85,7 +85,7 @@ export default function ProfilePicModal({
           <Button
             variant="soft"
             tone="raised"
-            color="green"
+            color="success"
             onClick={handleUseThisImageClick}
             style={{
               padding: '1rem 3rem',
@@ -180,7 +180,6 @@ function SelectionScreen({
         <Button
           variant="soft"
           tone="raised"
-          color="logoBlue"
           onClick={onUploadSelect}
           style={{
             display: 'flex',
@@ -228,7 +227,7 @@ function SelectionScreen({
           <Button
             variant="soft"
             tone="raised"
-            color="pink"
+            color="partner"
             onClick={onEditSelect}
             style={{
               display: 'flex',

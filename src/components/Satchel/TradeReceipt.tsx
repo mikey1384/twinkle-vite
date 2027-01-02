@@ -68,7 +68,7 @@ export default function TradeReceipt({
         {onBackToRecipe && (
           <Button
             variant="solid"
-            color="green"
+            color="success"
             tone="flat"
             uppercase={false}
             onClick={onBackToRecipe}
@@ -78,7 +78,7 @@ export default function TradeReceipt({
         )}
         <Button
           variant={onBackToRecipe ? 'outline' : 'solid'}
-          color={onBackToRecipe ? 'darkerGray' : 'green'}
+          color={onBackToRecipe ? 'neutral' : 'success'}
           tone="flat"
           uppercase={false}
           onClick={onDone}
@@ -88,7 +88,6 @@ export default function TradeReceipt({
         {onOpenMyTrades && (
           <Button
             variant="outline"
-            color="darkerGray"
             tone="flat"
             uppercase={false}
             onClick={onOpenMyTrades}

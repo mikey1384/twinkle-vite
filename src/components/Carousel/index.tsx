@@ -220,7 +220,7 @@ export default function Carousel({
                 <Button
                   variant="solid"
                   tone="raised"
-                  color="darkerGray"
+                  color="neutral"
                   className={css`
                     position: absolute;
                     top: CALC(50% - 2rem);

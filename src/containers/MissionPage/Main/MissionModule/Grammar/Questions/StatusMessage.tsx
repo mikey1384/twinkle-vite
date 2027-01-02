@@ -45,7 +45,6 @@ export default function StatusMessage({
               onClick={onBackToStart}
               variant="soft"
               tone="raised"
-              color="logoBlue"
             >
               Back to Start Screen
             </Button>
@@ -72,7 +71,7 @@ export default function StatusMessage({
                 onClick={onBackToStart}
                 variant="soft"
                 tone="raised"
-                color="rose"
+                color="neutral"
               >
                 Back to Start Screen
               </Button>

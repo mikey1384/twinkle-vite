@@ -157,7 +157,6 @@ function ReviewRequestRow({
       {row.action ? (
         <Button
           variant="solid"
-          color="logoBlue"
           size="sm"
           loading={busy}
           onClick={handleClick}

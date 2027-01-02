@@ -58,7 +58,7 @@ export default function BlockUserModal({
             Cancel
           </Button>
           <Button
-            color={isBlock ? 'darkRed' : 'blue'}
+            color={isBlock ? 'danger' : 'theme'}
             loading={submitting}
             disabled={submitting}
             onClick={handleConfirm}

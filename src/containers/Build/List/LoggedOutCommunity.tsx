@@ -213,7 +213,7 @@ export default function LoggedOutCommunity({
           <Button
             variant="soft"
             tone="raised"
-            color="green"
+            color="success"
             size="lg"
             uppercase={false}
             onClick={onOpenSigninModal}

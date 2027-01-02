@@ -520,7 +520,6 @@ export default function TransactionModal({
               {!showHandler && !loadError && (
                 <Button
                   disabled={loading || !canReview}
-                  color="logoBlue"
                   onClick={handleReview}
                 >
                   {giftFromTrade

@@ -88,7 +88,7 @@ function QuestionReportModal({
       closeOnBackdropClick={!submitting}
       footer={
         sent ? (
-          <Button buttonRef={doneButton} color="blue" onClick={close}>
+          <Button buttonRef={doneButton} onClick={close}>
             Done
           </Button>
         ) : (
@@ -97,7 +97,6 @@ function QuestionReportModal({
               Cancel
             </Button>
             <Button
-              color="blue"
               loading={submitting}
               disabled={!note.trim() || submitting}
               onClick={handleSubmit}

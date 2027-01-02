@@ -234,7 +234,7 @@ export default function DraftTabs({
               </span>
             }
             confirmButtonLabel="Delete"
-            confirmButtonColor="rose"
+            confirmButtonColor="danger"
             onHide={() => setConfirmingKey(null)}
             onConfirm={async () => {
               try {

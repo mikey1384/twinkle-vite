@@ -181,7 +181,7 @@ function ChecklistRow({
         <div style={{ color: Color.gray(), marginTop: '0.2rem' }}>{detail}</div>
       </div>
       {!done && (
-        <Button variant="soft" color="logoBlue" onClick={onAction}>
+        <Button variant="soft" onClick={onAction}>
           {actionLabel}
         </Button>
       )}

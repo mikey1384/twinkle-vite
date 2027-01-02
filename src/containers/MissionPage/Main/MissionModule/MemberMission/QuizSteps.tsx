@@ -82,7 +82,7 @@ export default function QuizSteps({
         renderFinish(answered, check)
       ) : (
         <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-          <Button color="logoBlue" variant="solid" size="lg" loading={busy} disabled={!answered} onClick={check}>
+          <Button variant="solid" size="lg" loading={busy} disabled={!answered} onClick={check}>
             Check it
           </Button>
         </div>

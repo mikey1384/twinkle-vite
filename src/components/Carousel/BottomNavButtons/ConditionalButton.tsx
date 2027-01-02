@@ -13,7 +13,7 @@ export default function ConditionalButton({
   return conditionPassStatus === 'fail' ? null : (
     <Button
       disabled={nextButtonDisabled}
-      color={conditionPassStatus ? 'green' : 'logoBlue'}
+      color={conditionPassStatus ? 'success' : 'theme'}
       onClick={onCheckNavCondition}
     >
       {conditionPassStatus ? 'Continue' : 'Check'}

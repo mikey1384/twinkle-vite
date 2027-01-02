@@ -9,7 +9,6 @@ import Loading from '~/components/Loading';
 import { Color, mobileMaxWidth } from '~/constants/css';
 import { addCommasToNumber } from '~/helpers/stringHelpers';
 import { useAppContext, useKeyContext, useNotiContext } from '~/contexts';
-import { useRoleColor } from '~/theme/hooks/useRoleColor';
 
 export interface KarmaHistoryCursor {
   lastCreatedAt: number;
@@ -329,8 +328,6 @@ export default function KarmaHistoryModal({
   const onUpdateTodayStats = useNotiContext(
     (v) => v.actions?.onUpdateTodayStats
   );
-  const buttonRole = useRoleColor('button', { fallback: 'logoBlue' });
-  const buttonColor = buttonRole.colorKey;
 
   const [entries, setEntries] = useState<KarmaHistoryEntry[]>([]);
   const [totalKarmaPoints, setTotalKarmaPoints] = useState<number | null>(null);
@@ -551,7 +548,6 @@ export default function KarmaHistoryModal({
                   </div>
                 </div>
                 <Button
-                  color={buttonColor}
                   variant="soft"
                   tone="raised"
                   size="sm"
@@ -569,7 +565,6 @@ export default function KarmaHistoryModal({
                   <strong>Something went wrong</strong>
                   <p>{errorMessage}</p>
                   <Button
-                    color={buttonColor}
                     variant="soft"
                     tone="raised"
                     size="sm"
@@ -590,7 +585,6 @@ export default function KarmaHistoryModal({
                     help peers, or share Lumine apps.
                   </p>
                   <Button
-                    color={buttonColor}
                     variant="soft"
                     tone="raised"
                     size="sm"
@@ -622,7 +616,6 @@ export default function KarmaHistoryModal({
                         </div>
                       ) : null}
                       <Button
-                        color={buttonColor}
                         variant="soft"
                         tone="raised"
                         size="sm"

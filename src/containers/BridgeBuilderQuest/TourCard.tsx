@@ -98,7 +98,7 @@ export default function TourCard() {
               <span style={{ display: 'flex', gap: '0.6rem' }}>
                 <Button
                   size="sm"
-                  color="green"
+                  color="success"
                   loading={busy === `accept-${s.sessionId}`}
                   onClick={() => respond(s.sessionId, 'accept')}
                 >
@@ -107,7 +107,7 @@ export default function TourCard() {
                 <Button
                   size="sm"
                   variant="soft"
-                  color="darkGray"
+                  color="neutral"
                   loading={busy === `decline-${s.sessionId}`}
                   onClick={() => respond(s.sessionId, 'decline')}
                 >
@@ -136,7 +136,7 @@ export default function TourCard() {
               <Button
                 size="sm"
                 variant="soft"
-                color="darkGray"
+                color="neutral"
                 loading={busy === `end-${activeTour.sessionId}`}
                 onClick={() => respond(activeTour.sessionId, 'end')}
               >
@@ -170,7 +170,7 @@ export default function TourCard() {
               onChange={(e) => setFriendName(e.target.value)}
             />
             <Button
-              color="green"
+              color="success"
               disabled={!friendName.trim()}
               loading={busy === 'start'}
               onClick={start}
@@ -245,7 +245,7 @@ export default function TourCard() {
       {!tour.unlocked && (
         <div style={{ marginTop: '1.4rem' }}>
           <Button
-            color="green"
+            color="success"
             onClick={() => {
               trackMeetupQuestView('tour_world_open');
               navigate(MINECRAFT_TOUR_APP_PATH);

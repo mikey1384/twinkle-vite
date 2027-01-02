@@ -88,7 +88,6 @@ export default function CrewHubPanel({ crewId }: { crewId: number }) {
         {met && (
           <Button
             size="sm"
-            color="logoBlue"
             style={{ marginTop: '1rem', width: '100%' }}
             onClick={() => go(`/achievements/bridge-builder/crew/${crewId}`, 'crew_hub_open')}
           >

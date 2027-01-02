@@ -124,7 +124,7 @@ export default function Meetup({
               >
                 <Button
                   size="sm"
-                  color="green"
+                  color="success"
                   onClick={() => navigate(BRIDGE_BUILDER_QUEST_PATH)}
                 >
                   <Icon icon="arrow-right" style={{ marginRight: '0.5rem' }} />
@@ -134,7 +134,6 @@ export default function Meetup({
                   <Button
                     size="sm"
                     variant="soft"
-                    color="logoBlue"
                     onClick={() =>
                       navigate(
                         `${BRIDGE_BUILDER_QUEST_PATH}/crew/${quest.crewId}`

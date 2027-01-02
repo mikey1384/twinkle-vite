@@ -77,7 +77,7 @@ export default function Moderators({ canManage }: { canManage: boolean }) {
           canManage ? (
             <div style={{ display: 'flex', gap: '1rem' }}>
               <Button
-                color="darkerGray"
+                color="neutral"
                 variant="solid"
                 tone="raised"
                 onClick={() => setAddModeratorModalShown(true)}
@@ -87,7 +87,7 @@ export default function Moderators({ canManage }: { canManage: boolean }) {
               </Button>
               <Button
                 loading={pendingAction === 'handleDownloadCSV'}
-                color="darkerGray"
+                color="neutral"
                 variant="solid"
                 tone="raised"
                 onClick={handleDownloadCSV}

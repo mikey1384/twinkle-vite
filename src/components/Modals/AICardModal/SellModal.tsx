@@ -145,7 +145,6 @@ export default function SellModal({
             )}
             <Button
               variant="solid"
-              color="oceanBlue"
               onClick={handleCompleteListing}
               loading={posting}
               disabled={!amount || !offersLoaded}

@@ -910,7 +910,6 @@ export default function ImageEditModal({
               `}
             >
               <Button
-                color="logoBlue"
                 onClick={handleGenerate}
                 disabled={
                   aiModificationDisabled ||
@@ -970,7 +969,7 @@ export default function ImageEditModal({
       footer={
         <>
           <Button
-            color="orange"
+            color="neutral"
             onClick={handleDownload}
             disabled={!isImageReady}
           >
@@ -979,7 +978,7 @@ export default function ImageEditModal({
           </Button>
           {editedImageAction && (
             <Button
-              color="green"
+              color="success"
               style={{ marginLeft: '0.7rem' }}
               loading={usingEditedImage}
               disabled={

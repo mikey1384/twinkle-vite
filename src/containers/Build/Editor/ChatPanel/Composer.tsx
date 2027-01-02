@@ -304,7 +304,6 @@ export default function Composer({
             {energyModelSwitch.message}
           </span>
           <Button
-            color="orange"
             loading={energyModelSwitch.busy}
             onClick={energyModelSwitch.onSwitch}
           >

@@ -224,7 +224,6 @@ export default function AIStory({ onHide }: { onHide: () => void }) {
                         "Press the button below to preserve today's Daily Goals streak while AI Story is unavailable."}
                 </div>
                 <Button
-                  color="logoBlue"
                   loading={preservingDailyTask}
                   disabled={aiStoryTaskDone}
                   onClick={handleUnavailableAIStoryClear}
@@ -318,7 +317,7 @@ export default function AIStory({ onHide }: { onHide: () => void }) {
             description="If you leave the game, this story and all your related progress will be lost."
             descriptionFontSize="2rem"
             onConfirm={navigationGuard.proceed}
-            confirmButtonColor="red"
+            confirmButtonColor="danger"
             confirmButtonLabel="Leave anyway"
             isReverseButtonOrder
           />

@@ -31,7 +31,7 @@ export default function WelcomeMessage({
         <Button
           variant="soft"
           tone="raised"
-          color="green"
+          color="success"
           style={{ marginTop: '1rem' }}
           onClick={openSigninModal}
         >

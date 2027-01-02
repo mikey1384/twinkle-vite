@@ -429,7 +429,7 @@ export default function TodayStats({
           newStats: { showXPRankings: !todayStats?.showXPRankings }
         })
       }
-      color={buttonColor}
+      color="theme"
       style={{
         minWidth: '3.6rem',
         height: '3.2rem',
@@ -544,7 +544,6 @@ export default function TodayStats({
                 <LiveNow
                   apps={liveApps}
                   accentColor={todayProgressColor}
-                  buttonColor={buttonColor}
                   onPopupOpenChange={setLiveNowPopupOpen}
                 />
               ) : null}
@@ -568,7 +567,7 @@ export default function TodayStats({
                   <div className={aiEnergyPanelButtonWrapCls}>
                     <Button
                       color={
-                        buttonRole.themeName === 'logoBlue' ? 'gold' : 'partner'
+                        buttonRole.themeName === 'logoBlue' ? 'theme' : 'partner'
                       }
                       variant="soft"
                       tone="raised"

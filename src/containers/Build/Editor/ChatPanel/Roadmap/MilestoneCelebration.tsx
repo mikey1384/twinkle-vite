@@ -125,8 +125,7 @@ export default function MilestoneCelebration({
         {body ? <p className={textClass}>{body}</p> : null}
         {onPlay ? (
           <Button
-            color="white"
-            variant="solid"
+            variant="outline"
             uppercase={false}
             stretch
             className={`${roadmapButtonClass} ${playButtonClass}`}
@@ -144,7 +143,7 @@ export default function MilestoneCelebration({
         <>
           <div className={offerActionsClass}>
             <Button
-              color="violet"
+              color="plan"
               variant="solid"
               uppercase={false}
               className={`${roadmapButtonClass} ${primaryButtonClass}`}
@@ -155,7 +154,6 @@ export default function MilestoneCelebration({
               Start milestone {next.number}
             </Button>
             <Button
-              color="white"
               variant="outline"
               uppercase={false}
               className={`${roadmapButtonClass} ${ghostButtonClass}`}

@@ -378,7 +378,6 @@ export default function AIChatTopicMenu({
             <Button
               loading={generating}
               onClick={handleGenerateCustomInstructions}
-              color="darkerGray"
               variant="ghost"
               disabled={controlsDisabled}
               style={chatTopicActionStyle}
@@ -399,7 +398,6 @@ export default function AIChatTopicMenu({
               <Button
                 loading={improving}
                 onClick={handleImproveCustomInstructions}
-                color="darkerGray"
                 variant="ghost"
                 disabled={controlsDisabled || !!commentExceedsCharLimit}
                 style={chatTopicActionStyle}
@@ -467,7 +465,6 @@ export default function AIChatTopicMenu({
             <div className={topicSettingsActionsClass} style={{ justifyContent: 'space-between', marginTop: 8 }}>
               {hasDraftToRestore ? (
                 <Button
-                  color="orange"
                   variant="ghost"
                   onClick={handleRestoreDraft}
                   disabled={controlsDisabled}

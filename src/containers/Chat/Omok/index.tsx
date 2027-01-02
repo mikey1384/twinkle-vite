@@ -527,7 +527,7 @@ export default function Omok({
           <>
             {interactable && !onSetNewOmokState && pendingMove && (
               <div className={pendingButtonsClass}>
-                <Button color="green" onClick={handleConfirmMove}>
+                <Button color="success" onClick={handleConfirmMove}>
                   <Icon icon="check" />
                   <span style={{ marginLeft: '0.5rem' }}>Confirm move</span>
                 </Button>

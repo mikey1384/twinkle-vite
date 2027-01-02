@@ -129,12 +129,11 @@ export default function Diagnostics() {
           onChange={handleToggleLogging}
           small
         />
-        <Button color="darkerGray" variant="outline" onClick={handleRefresh}>
+        <Button variant="outline" onClick={handleRefresh}>
           <Icon icon="sync" />
           Refresh
         </Button>
         <Button
-          color="darkerGray"
           variant="outline"
           disabled={events.length === 0}
           onClick={handleDownloadCsv}
@@ -143,7 +142,7 @@ export default function Diagnostics() {
           CSV
         </Button>
         <Button
-          color="red"
+          color="danger"
           variant="outline"
           disabled={events.length === 0}
           onClick={handleClear}
@@ -157,7 +156,7 @@ export default function Diagnostics() {
   function renderAdminTelemetryActions() {
     return (
       <Button
-        color="red"
+        color="danger"
         variant="outline"
         disabled={adminTelemetryEvents.length === 0}
         onClick={onClearAdminTelemetry}

@@ -505,7 +505,6 @@ export function UpdateNoteDialogView({
             Cancel
           </Button>
           <Button
-            color="logoBlue"
             disabled={primaryDisabled}
             loading={primaryLoading}
             onClick={onUpdate}

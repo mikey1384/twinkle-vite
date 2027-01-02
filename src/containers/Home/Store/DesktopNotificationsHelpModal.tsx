@@ -69,7 +69,7 @@ export default function DesktopNotificationsHelpModal({
       title="Allow notifications"
       onClose={onHide}
       footer={
-        <Button color="logoBlue" variant="solid" onClick={onHide}>
+        <Button variant="solid" onClick={onHide}>
           Got it
         </Button>
       }

@@ -188,7 +188,7 @@ export default function BuildWorlds() {
               if (event.key === 'Enter') handleApplyBuildId();
             }}
           />
-          <Button color="logoBlue" onClick={handleApplyBuildId}>
+          <Button onClick={handleApplyBuildId}>
             Load
           </Button>
           {buildIdDirty && (
@@ -210,7 +210,6 @@ export default function BuildWorlds() {
         </div>
         <div className={actionsRowClass}>
           <Button
-            color="darkerGray"
             variant="outline"
             loading={loading}
             onClick={() => setReloadKey((key) => key + 1)}
@@ -219,7 +218,6 @@ export default function BuildWorlds() {
             <span style={{ marginLeft: '0.5rem' }}>Refresh</span>
           </Button>
           <Button
-            color="darkerGray"
             variant="outline"
             loading={exportingFormat === 'csv'}
             disabled={buildIdDirty}
@@ -229,7 +227,6 @@ export default function BuildWorlds() {
             <span style={{ marginLeft: '0.5rem' }}>CSV</span>
           </Button>
           <Button
-            color="darkerGray"
             variant="outline"
             loading={exportingFormat === 'json'}
             disabled={buildIdDirty}
@@ -239,7 +236,7 @@ export default function BuildWorlds() {
             <span style={{ marginLeft: '0.5rem' }}>JSON</span>
           </Button>
           <Button
-            color="rose"
+            color="danger"
             variant="outline"
             loading={clearing}
             disabled={buildIdDirty}

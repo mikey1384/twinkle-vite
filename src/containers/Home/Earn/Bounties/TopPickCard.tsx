@@ -106,7 +106,6 @@ export default function TopPickCard({
         <AppRewardsButton app={app} slot={slot} />
         <div className={actionsClass}>
           <Button
-            color="logoBlue"
             variant="solid"
             tone="flat"
             shape="rounded"

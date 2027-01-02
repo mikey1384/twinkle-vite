@@ -196,7 +196,7 @@ export default function StoryHallPage({ mode }: { mode: 'hall' | 'examples' }) {
               {stories && stories.length > 0 && <StoryCardGrid stories={stories} />}
               {nextBefore > 0 && (
                 <div style={{ display: 'flex', justifyContent: 'center', marginTop: '2rem' }}>
-                  <Button variant="soft" color="logoBlue" loading={loadingMore} onClick={loadMore}>
+                  <Button variant="soft" loading={loadingMore} onClick={loadMore}>
                     Show older stories
                   </Button>
                 </div>

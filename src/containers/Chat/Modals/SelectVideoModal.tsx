@@ -48,7 +48,6 @@ export function VideoPicker({
   onDone: (value: { videoId: number }) => void;
   onHide: () => void;
 }) {
-  const doneColor = useKeyContext((v) => v.theme.done.color);
   const loadUploads = useAppContext((v) => v.requestHelpers.loadUploads);
   const searchContent = useAppContext((v) => v.requestHelpers.searchContent);
   const onInitContent = useContentContext((v) => v.actions.onInitContent);
@@ -107,7 +106,6 @@ export function VideoPicker({
           </Button>
           <Button
             style={actionStyle}
-            color={doneColor}
             disabled={
               !selected || list.loading || composing || query.trim() !== search
             }

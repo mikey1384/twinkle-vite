@@ -156,7 +156,7 @@ function Comment({
           <DropdownButton
             variant="solid"
             tone="raised"
-            color="darkerGray"
+            color="neutral"
             style={{ position: 'absolute' }}
             menuProps={dropdownMenuItems}
           />

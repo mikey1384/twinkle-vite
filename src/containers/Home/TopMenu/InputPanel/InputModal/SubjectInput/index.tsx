@@ -60,7 +60,6 @@ import usePostDrafts, {
   type PostDraftText,
   type ServerPostDraft
 } from './usePostDrafts';
-import { useRoleColor } from '~/theme/hooks/useRoleColor';
 
 const BodyRef = document.scrollingElement || document.documentElement;
 const enterDescriptionOptionalLabel = `Enter Description (Optional, you don't need to write this)`;
@@ -196,8 +195,6 @@ function SubjectInput({
   const uploadContent = useAppContext((v) => v.requestHelpers.uploadContent);
   const banned = useKeyContext((v) => v.myState.banned);
   const userId = useKeyContext((v) => v.myState.userId);
-  const successRole = useRoleColor('success', { fallback: 'green' });
-  const successColorKey = successRole.colorKey;
   const fileUploadProgress = useHomeContext((v) => v.state.fileUploadProgress);
   const secretAttachmentUploadProgress = useHomeContext(
     (v) => v.state.secretAttachmentUploadProgress
@@ -730,7 +727,7 @@ function SubjectInput({
                 />
                 <Button
                   variant="solid"
-                  color={successColorKey}
+                  color="success"
                   loading={submittingSubject}
                   disabled={buttonDisabled || !!draftsBusy}
                   onClick={handleSubmit}

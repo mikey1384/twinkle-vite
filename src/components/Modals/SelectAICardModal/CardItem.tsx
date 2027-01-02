@@ -65,7 +65,7 @@ export default function CardItem({
           aria-label={`${selected ? 'Remove' : 'Select'} card #${card.id}`}
           aria-pressed={selected}
           uppercase={false}
-          color={selected ? successColor : 'black'}
+          color={selected ? 'success' : 'neutral'}
           variant={selected ? 'solid' : 'soft'}
           tone="raised"
           mobilePadding="0.5rem"

@@ -163,7 +163,7 @@ export default function Links() {
             <Button
               variant="solid"
               tone="raised"
-              color="darkerGray"
+              color="neutral"
               onClick={() => setAddLinkModalShown(true)}
             >
               + {addLinkLabel}

@@ -70,7 +70,6 @@ export default function WordleModal({
   onHide: () => void;
   theme: string;
 }) {
-  const doneColor = useKeyContext((v) => v.theme.done.color);
   const isStrictMode = useKeyContext((v) => v.myState.wordleStrictMode);
   const onApplyTodayStatsProgress = useNotiContext(
     (v) => v.actions.onApplyTodayStatsProgress
@@ -350,7 +349,6 @@ export default function WordleModal({
       >
         <Button
           variant="soft"
-          color={doneColor}
           onClick={() => setOverviewModalShown(true)}
         >
           {isGameOver ? 'Overview' : 'Stats'}

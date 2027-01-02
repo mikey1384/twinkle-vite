@@ -409,7 +409,7 @@ export default function OrgAsksPage() {
                   />
                   <Button
                     loading={pendingAction === 'recipient'}
-                    color="darkerGray"
+                    color="neutral"
                     disabled={busy || pendingAction !== null || recipientDraft.trim() === recipient}
                     onClick={handleSaveRecipient}
                   >
@@ -429,12 +429,11 @@ export default function OrgAsksPage() {
                 </span>
               )}
             </div>
-            <Button loading={pendingAction === 'copy'} color="darkerGray" disabled={busy || pendingAction !== null || !pickedList.length} onClick={copyDraft}>
+            <Button loading={pendingAction === 'copy'} color="neutral" disabled={busy || pendingAction !== null || !pickedList.length} onClick={copyDraft}>
               {copied ? 'Copied' : 'Copy'}
             </Button>
             <Button
               loading={pendingAction === 'open'}
-              color="logoBlue"
               variant="solid"
               disabled={busy || pendingAction !== null || !pickedList.length}
               onClick={openDraft}

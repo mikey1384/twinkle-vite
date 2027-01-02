@@ -118,7 +118,6 @@ export default function AskGuide({
           <Button
             type="submit"
             variant="solid"
-            color="logoBlue"
             loading={!!waiting}
             disabled={!text.trim()}
           >

@@ -80,7 +80,6 @@ export default function CodeSandbox({
           <Button
             loading={pendingAction === 'handleFormatCode'}
             style={{ fontSize: '1.3rem' }}
-            color="logoBlue"
             onClick={handleFormatCode}
           >
             <Icon icon="indent" />
@@ -88,7 +87,7 @@ export default function CodeSandbox({
           </Button>
           <Button
             style={{ marginLeft: '1rem', fontSize: '1.3rem' }}
-            color="orange"
+            color="neutral"
             onClick={handleReset}
           >
             <Icon icon="undo" />
@@ -99,7 +98,7 @@ export default function CodeSandbox({
           {onRunCode && !passed && (
             <Button
               disabled={runButtonDisabled || hasError}
-              color={hasError ? 'cranberry' : 'green'}
+              color={hasError ? 'danger' : 'success'}
               onClick={handleRunCode}
             >
               {!hasError && <Icon icon="play" />}

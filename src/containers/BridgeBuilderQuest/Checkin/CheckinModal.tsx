@@ -248,7 +248,6 @@ export default function CheckinModal({
             )}
             <LiveCode load={issueMeetupCheckinCode} />
             <Button
-              color="logoBlue"
               size="lg"
               onClick={() => {
                 setScanError('');
@@ -289,7 +288,6 @@ export default function CheckinModal({
               <b>Nothing is recorded.</b>
             </p>
             <Button
-              color="logoBlue"
               size="lg"
               style={{ width: '100%', minHeight: '5rem' }}
               onClick={() => {
@@ -303,7 +301,6 @@ export default function CheckinModal({
             </Button>
             <Button
               variant="ghost"
-              color="darkGray"
               onClick={() => {
                 setSoundPreference('off');
                 setMode('scan');
@@ -373,7 +370,6 @@ export default function CheckinModal({
             {scanError && <Banner tone="orange">{scanError}</Banner>}
             <Button
               variant="ghost"
-              color="darkGray"
               onClick={() => setMode('code')}
             >
               Show my code instead
@@ -416,7 +412,7 @@ export default function CheckinModal({
               `}
             >
               <Button
-                color="logoBlue"
+                color="theme"
                 variant={
                   result.kind === 'done' &&
                   !result.together &&
@@ -431,7 +427,7 @@ export default function CheckinModal({
               >
                 Check in with someone else
               </Button>
-              <Button variant="ghost" color="darkGray" onClick={onHide}>
+              <Button variant="ghost" onClick={onHide}>
                 Done
               </Button>
             </div>
@@ -558,7 +554,6 @@ function ResultView({
             their phone’s hotspot), then scan their code again. Your check-in is
             already saved.
             <Button
-              color="logoBlue"
               variant="soft"
               onClick={onScanAgain}
               style={{ marginTop: '0.8rem' }}
@@ -668,7 +663,7 @@ function ResultView({
         ) : (
           <>
             <p className={leadClass}>Add your birthdate for review.</p>
-            <Button color="orange" variant="soft" onClick={onAddBirthdate}>
+            <Button variant="soft" onClick={onAddBirthdate}>
               Add my birthdate
             </Button>
           </>
@@ -680,7 +675,6 @@ function ResultView({
             Show that you two are together to help Mikey review the meetup.
           </span>
           <Button
-            color="logoBlue"
             onClick={onShowTogether}
             style={{ marginTop: '0.8rem', width: '100%', minHeight: '4.8rem' }}
           >

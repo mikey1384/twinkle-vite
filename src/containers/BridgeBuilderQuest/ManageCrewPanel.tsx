@@ -114,7 +114,6 @@ export default function ManageCrewPanel({
         />
         <div>
           <Button
-            color="logoBlue"
             loading={profileAction.busy}
             disabled={profileAction.busy || !profileChanged}
             onClick={() =>
@@ -186,7 +185,6 @@ export default function ManageCrewPanel({
                     loading={inviteAction.pendingAction === 'cancel:' + invite.inviteId}
                     size="sm"
                     variant="ghost"
-                    color="darkGray"
                     disabled={inviteAction.busy}
                     onClick={() =>
                       inviteAction.run(() =>
@@ -239,7 +237,6 @@ export default function ManageCrewPanel({
                   <Button
                     size="sm"
                     variant="soft"
-                    color="logoBlue"
                     disabled={membersAction.busy}
                     onClick={() =>
                       setConfirm({ kind: 'founder', userId: member.userId, username: member.username })
@@ -250,7 +247,7 @@ export default function ManageCrewPanel({
                   <Button
                     size="sm"
                     variant="soft"
-                    color="red"
+                    color="danger"
                     disabled={membersAction.busy || frozen}
                     onClick={() =>
                       setConfirm({ kind: 'remove', userId: member.userId, username: member.username })
@@ -285,7 +282,7 @@ export default function ManageCrewPanel({
         </span>
         <div>
           <Button
-            color="red"
+            color="danger"
             variant="outline"
             disabled={frozen || disbandAction.busy}
             onClick={() => setConfirm({ kind: 'disband' })}
@@ -314,7 +311,7 @@ export default function ManageCrewPanel({
               ? `${confirm.username} will lead the crew: they can rename it, invite and remove members, and disband it. You stay in the crew as a member.`
               : 'This ends the crew for everyone. Members are notified on their page. It cannot be undone.'
           }
-          confirmButtonColor={confirm.kind === 'founder' ? 'logoBlue' : 'red'}
+          confirmButtonColor={confirm.kind === 'founder' ? 'theme' : 'danger'}
           confirmButtonLabel={
             confirm.kind === 'remove' ? 'Remove' : confirm.kind === 'founder' ? 'Make founder' : 'Disband'
           }

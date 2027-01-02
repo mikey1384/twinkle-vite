@@ -85,7 +85,7 @@ export default function CallScreen({ style }: { style?: React.CSSProperties }) {
           <Button
             variant="soft"
             tone="raised"
-            color="green"
+            color="success"
             onClick={handleShowIncoming}
           >
             <Icon icon="phone-volume" />

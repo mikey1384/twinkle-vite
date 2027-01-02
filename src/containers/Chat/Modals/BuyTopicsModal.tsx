@@ -89,7 +89,6 @@ export default function BuyTopicsModal({
           </Button>
           {userIsChannelOwner && !hasTopics && (
             <Button
-              color="blue"
               disabled={saving || insufficientFunds}
               aria-label={`Enable topics for ${priceTable.chatSubject.toLocaleString()} coins`}
               onClick={handleShowPurchase}

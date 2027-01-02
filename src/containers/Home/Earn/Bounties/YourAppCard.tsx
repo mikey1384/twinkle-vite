@@ -21,7 +21,7 @@ export default function YourAppCard() {
         <li>pay amounts that fit the effort</li>
       </ul>
       <Button
-        color="logoBlue"
+        color="theme"
         variant="outline"
         shape="pill"
         size="md"

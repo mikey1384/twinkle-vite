@@ -54,7 +54,6 @@ export default function DescriptionModal({
             Cancel
           </Button>
           <Button
-            color="logoBlue"
             loading={loading}
             disabled={!isTitleValid}
             onClick={handleSubmit}

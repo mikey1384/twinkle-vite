@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useState } from 'react';
 import Modal from '~/components/Modal';
 import LegacyModalLayout from '~/components/Modal/LegacyModalLayout';
 import Button from '~/components/Button';
@@ -9,7 +9,6 @@ import { Color } from '~/constants/css';
 import { useAppContext } from '~/contexts';
 import { css } from '@emotion/css';
 import AchievementBadges from '~/components/AchievementBadges';
-import { useRoleColor } from '~/theme/hooks/useRoleColor';
 
 const searchUsersLabel = 'Search Users';
 
@@ -20,11 +19,6 @@ export default function AwardUserAchievementModal({
   achievementType: string;
   onHide: () => void;
 }) {
-  const doneRole = useRoleColor('done', { fallback: 'blue' });
-  const doneColor = useMemo(
-    () => doneRole.getColor() || Color.blue(),
-    [doneRole]
-  );
   const grantAchievements = useAppContext(
     (v) => v.requestHelpers.grantAchievements
   );
@@ -195,7 +189,6 @@ export default function AwardUserAchievementModal({
               Close
             </Button>
             <Button
-              color={doneColor}
               onClick={handleSubmit}
               loading={posting}
               style={{ marginLeft: '1rem' }}

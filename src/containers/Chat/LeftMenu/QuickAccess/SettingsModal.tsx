@@ -31,7 +31,6 @@ export default function QuickAccessSettingsModal({
   initialPartners: ChatQuickAccessPartner[];
   onHide: () => void;
 }) {
-  const doneColor = useKeyContext((v) => v.theme.done.color);
   const userId = useKeyContext((v) => v.myState.userId);
   const searchChat = useAppContext((v) => v.requestHelpers.searchChat);
   const putFavoriteChannel = useAppContext(
@@ -201,7 +200,6 @@ export default function QuickAccessSettingsModal({
               Cancel
             </Button>
             <Button
-              color={doneColor}
               disabled={!hasChanges || resetting || favoritePartnerId !== null}
               loading={submitting}
               onClick={handleSave}

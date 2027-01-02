@@ -136,7 +136,7 @@ export default function FilterPanel({
   function renderModelFilter() {
     return (
       <DropdownButton
-        color={filters.engine ? 'logoBlue' : 'darkerGray'}
+        color={filters.engine ? 'theme' : 'neutral'}
         variant={filters.engine ? 'soft' : 'solid'}
         tone="raised"
         icon="caret-down"

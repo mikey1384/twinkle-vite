@@ -72,7 +72,7 @@ export default function WayInModal({
             We emailed your parent at {sentTo}. When they say yes, it turns on by
             itself.
           </p>
-          <Button stretch size="lg" color="green" variant="solid" onClick={onHide}>
+          <Button stretch size="lg" color="success" variant="solid" onClick={onHide}>
             OK
           </Button>
           {free}
@@ -83,7 +83,7 @@ export default function WayInModal({
       return (
         <>
           <p>This isn’t open for your account yet.</p>
-          <Button stretch size="lg" color="green" variant="solid" onClick={onHide}>
+          <Button stretch size="lg" color="success" variant="solid" onClick={onHide}>
             OK
           </Button>
           {free}
@@ -101,7 +101,7 @@ export default function WayInModal({
           <Button
             stretch
             size="lg"
-            color="green"
+            color="success"
             variant="solid"
             loading={busy}
             onClick={handleAsk}
@@ -168,7 +168,7 @@ export default function WayInModal({
         <Button
           stretch
           size="lg"
-          color="green"
+          color="success"
           variant="solid"
           type="submit"
           loading={busy}

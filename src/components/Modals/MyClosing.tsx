@@ -36,10 +36,10 @@ export default function MyClosing() {
       </p>
       {note ? <p role="alert">{note}</p> : null}
       <div className="row">
-        <Button color="logoBlue" variant="solid" disabled={busy} onClick={() => (sure ? setSure(false) : handleAnswer(false))}>
+        <Button variant="solid" disabled={busy} onClick={() => (sure ? setSure(false) : handleAnswer(false))}>
           {sure ? 'Go back' : 'Keep my account'}
         </Button>
-        <Button color="red" variant="soft" disabled={busy} onClick={() => (sure ? handleAnswer(true) : setSure(true))}>
+        <Button color="danger" variant="soft" disabled={busy} onClick={() => (sure ? handleAnswer(true) : setSure(true))}>
           {sure ? 'Yes, close it' : 'Close it'}
         </Button>
       </div>

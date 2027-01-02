@@ -440,7 +440,7 @@ export function AppHelperModal({ pairing }: { pairing: AppHelperPairing }) {
               Close
             </Button>
             <Button
-              color="rose"
+              color="danger"
               onClick={() => void pairing.disconnect()}
             >
               Disconnect
@@ -467,7 +467,7 @@ export function AppHelperModal({ pairing }: { pairing: AppHelperPairing }) {
               Close
             </Button>
             {state.phase !== 'creating' ? (
-              <Button color="purple" onClick={() => void pairing.start()}>
+              <Button onClick={() => void pairing.start()}>
                 {state.phase === 'idle' ? 'Get a code' : 'Get a new code'}
               </Button>
             ) : null}
@@ -490,7 +490,6 @@ export function AppHelperModal({ pairing }: { pairing: AppHelperPairing }) {
               your agent how to connect and read this tab.
             </p>
             <Button
-              color="purple"
               uppercase={false}
               onClick={() => void handleCopy('message', invitation.message)}
             >
@@ -543,7 +542,6 @@ export function AppHelperModal({ pairing }: { pairing: AppHelperPairing }) {
                 <div className={copyCodeRowClass}>
                   <Button
                     variant="soft"
-                    color="purple"
                     size="sm"
                     uppercase={false}
                     onClick={() => void handleCopy('code', state.code)}

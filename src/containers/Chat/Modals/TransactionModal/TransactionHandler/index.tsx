@@ -231,7 +231,6 @@ export default function TransactionHandler({
             <Button
               style={{ marginTop: '1rem', marginBottom: '1rem' }}
               variant="solid"
-              color="blue"
               onClick={() => {
                 setCancelReason('');
                 onSetPendingTransaction(null);

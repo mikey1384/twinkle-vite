@@ -273,7 +273,7 @@ export default function SponsoredHelpModal({
               Cancel
             </Button>
             <Button
-              color={persona === 'ciel' ? 'pink' : 'logoBlue'}
+              color={persona === 'ciel' ? 'ciel' : 'zero'}
               loading={working === 'save'}
               disabled={!canSave}
               onClick={handleSave}
@@ -293,7 +293,7 @@ export default function SponsoredHelpModal({
               Cancel
             </Button>
             <Button
-              color={persona === 'ciel' ? 'pink' : 'logoBlue'}
+              color={persona === 'ciel' ? 'ciel' : 'zero'}
               loading={working === 'insert'}
               disabled={!canInsert}
               onClick={handleInsert}
@@ -309,7 +309,7 @@ export default function SponsoredHelpModal({
               Edit
             </Button>
             <Button
-              color={persona === 'ciel' ? 'pink' : 'logoBlue'}
+              color={persona === 'ciel' ? 'ciel' : 'zero'}
               loading={working === 'send'}
               disabled={!preview.canSend || !!working}
               onClick={handleSend}
@@ -324,7 +324,7 @@ export default function SponsoredHelpModal({
               Cancel
             </Button>
             <Button
-              color={persona === 'ciel' ? 'pink' : 'logoBlue'}
+              color={persona === 'ciel' ? 'ciel' : 'zero'}
               loading={working === 'check'}
               disabled={!canCheck}
               onClick={cardsSupported ? handleCheck : handleLegacySend}

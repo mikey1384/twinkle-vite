@@ -42,7 +42,6 @@ export default function ShowMe({
     ) : (
       <Button
         variant="soft"
-        color="logoBlue"
         onClick={() => {
           countGuide('show_me');
           setOpen(true);
@@ -58,7 +57,7 @@ export default function ShowMe({
     if (!isWebsiteAgentEnabledFor(userId)) return null;
     if (feature)
       return (
-        <Button variant="soft" color="logoBlue" onClick={handleShow}>
+        <Button variant="soft" onClick={handleShow}>
           <AssistantFace assistant={assistant} size="2.2rem" />
           <span>{assistant}에게 안내받기</span>
         </Button>
@@ -70,7 +69,7 @@ export default function ShowMe({
           <b>모르는 기능이 있으면 Zero와 Ciel에게 물어보세요.</b> 언제든 그
           화면을 열어 하나씩 짚어 드려요. 한국어로 물어보셔도 돼요.
         </p>
-        <Button variant="solid" color="logoBlue" onClick={handleShow}>
+        <Button variant="solid" onClick={handleShow}>
           {assistant}에게 물어보기
         </Button>
       </section>
@@ -87,7 +86,6 @@ export default function ShowMe({
       </p>
       <Button
         variant="solid"
-        color="logoBlue"
         onClick={() => {
           countGuest('guide_join');
           onOpenSigninModal();

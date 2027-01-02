@@ -1,7 +1,6 @@
 import React, { useRef, useState } from 'react';
-import Button from '~/components/Button';
+import Button, { type ButtonColor, type ButtonProps } from '~/components/Button';
 import Icon from '~/components/Icon';
-import { useRoleColor } from '~/theme/hooks/useRoleColor';
 import { IconName } from '@fortawesome/fontawesome-svg-core';
 import UploadModal from '../Modals/UploadModal';
 
@@ -17,7 +16,6 @@ export default function UploadButton({
   iconSize = 'lg',
   text,
   color,
-  hoverColor,
   style,
   className,
   transparent = false,
@@ -46,8 +44,7 @@ export default function UploadButton({
   iconSize?: string;
   text?: string;
 
-  color?: string;
-  hoverColor?: string;
+  color?: ButtonColor;
   style?: React.CSSProperties;
   className?: string;
 
@@ -59,7 +56,7 @@ export default function UploadButton({
   title?: string;
   'aria-label'?: string;
 
-  buttonProps?: Record<string, any>;
+  buttonProps?: Partial<ButtonProps>;
 
   onMouseEnter?: () => void;
   onMouseLeave?: () => void;
@@ -70,18 +67,9 @@ export default function UploadButton({
 
   enableAIGeneration?: boolean;
 }) {
-  const { colorKey: defaultButtonColor } = useRoleColor('button', {
-    fallback: 'logoBlue'
-  });
-  const { colorKey: defaultHoverColor } = useRoleColor('buttonHovered', {
-    fallback: defaultButtonColor || 'logoBlue'
-  });
-
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [modalShown, setModalShown] = useState(false);
 
-  const appliedColor = color || defaultButtonColor;
-  const appliedHoverColor = hoverColor || defaultHoverColor || appliedColor;
   const {
     variant: overrideVariant,
     tone: overrideTone,
@@ -117,8 +105,7 @@ export default function UploadButton({
           disabled={disabled}
           onClick={handleButtonClick}
           onPointerDown={onPointerDown}
-          color={appliedColor}
-          hoverColor={appliedHoverColor}
+          color={color || 'theme'}
           mobilePadding={mobilePadding}
           style={style}
           className={className}

@@ -2,6 +2,7 @@ import React, { useMemo } from 'react';
 import DropdownButton from '~/components/Buttons/DropdownButton';
 import { capitalize } from '~/helpers/stringHelpers';
 import { Color } from '~/constants/css';
+import { aiCardFilterInk } from '~/helpers/aiCardFilterInk';
 
 export default function QualityFilter({
   selectedQuality,
@@ -53,18 +54,6 @@ export default function QualityFilter({
     }));
   }, [onSelectQuality, selectedQuality]);
 
-  const buttonColor =
-    selectedQuality === 'superior'
-      ? 'green'
-      : selectedQuality === 'rare'
-      ? 'purple'
-      : selectedQuality === 'elite'
-      ? 'redOrange'
-      : selectedQuality === 'legendary'
-      ? 'gold'
-      : 'darkerGray';
-  const buttonVariant = buttonColor === 'darkerGray' ? 'solid' : 'soft';
-
   return (
     <div
       style={{
@@ -81,11 +70,10 @@ export default function QualityFilter({
       <div style={{ marginLeft: '1rem' }}>
         <DropdownButton
           isMenuShownWhenMounted={selectedFilter === 'quality'}
-          variant={buttonVariant}
+          variant="outline"
           tone="raised"
-          color={buttonColor}
           icon="caret-down"
-          text={selectedQuality}
+          text={<span style={{ color: aiCardFilterInk(selectedQuality) }}>{selectedQuality}</span>}
           onDropdownShown={onDropdownShown}
           menuProps={menuProps}
         />

@@ -66,7 +66,6 @@ export default function CollectionRow({
       <div className={chatTopicActionsClass}>
         <Button
           aria-label="Collection settings"
-          color="darkerGray"
           style={chatTopicActionStyle}
           variant="ghost"
           onClick={onSettings}
@@ -77,7 +76,6 @@ export default function CollectionRow({
         {!isCurrent && onAdd && (
           <Button
             aria-label={`Use ${collection.name} too`}
-            color="darkerGray"
             style={chatTopicActionStyle}
             variant="ghost"
             onClick={onAdd}
@@ -89,7 +87,6 @@ export default function CollectionRow({
         {!isCurrent && (
           <Button
             aria-label={`Use ${collection.name}`}
-            color="darkerGray"
             style={chatTopicActionStyle}
             variant="ghost"
             onClick={onUse}

@@ -42,7 +42,7 @@ export default function AccountTypes({ canManage }: { canManage: boolean }) {
         button={
           canManage ? (
             <Button
-              color="darkerGray"
+              color="neutral"
               variant="solid"
               tone="raised"
               onClick={() => setAddAccountTypeModalShown(true)}

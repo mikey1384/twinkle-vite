@@ -40,7 +40,7 @@ export default function SkipShieldModal({
             <Button variant="ghost" onClick={onCloseAnyway}>
               Close anyway
             </Button>
-            <Button color="blue" onClick={onKeepPlaying}>
+            <Button onClick={onKeepPlaying}>
               Keep playing
             </Button>
           </div>

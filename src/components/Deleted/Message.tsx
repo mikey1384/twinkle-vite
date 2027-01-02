@@ -204,7 +204,7 @@ export default function DeletedMessage({
               {!isRecovered && (
                 <Button
                   onClick={() => setConfirmModalShown(true)}
-                  color="red"
+                  color="danger"
                   variant="soft"
                   tone="raised"
                 >
@@ -214,7 +214,7 @@ export default function DeletedMessage({
               <Button
                 loading={pendingAction === 'handleUndoDelete'}
                 onClick={() => handleUndoDelete({ redo: isRecovered })}
-                color="darkerGray"
+                color="neutral"
                 style={{ marginLeft: '1rem' }}
                 variant="solid"
                 tone="raised"

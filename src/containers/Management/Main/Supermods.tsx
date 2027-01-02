@@ -59,7 +59,7 @@ export default function Supermods({ canManage }: { canManage: boolean }) {
         button={
           canManage ? (
             <Button
-              color="darkerGray"
+              color="neutral"
               variant="solid"
               tone="raised"
               onClick={() => setAddSupermodModalShown(true)}

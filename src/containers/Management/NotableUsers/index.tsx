@@ -200,7 +200,7 @@ export default function NotableUsers() {
         button={
           <div style={{ display: 'flex', gap: '1rem' }}>
             <Button
-              color="darkerGray"
+              color="neutral"
               variant="solid"
               tone="raised"
               disabled={!loaded}
@@ -210,7 +210,7 @@ export default function NotableUsers() {
               <span style={{ marginLeft: '0.7rem' }}>Add User</span>
             </Button>
             <Button
-              color="darkerGray"
+              color="neutral"
               variant="solid"
               tone="raised"
               loading={downloading}

@@ -72,7 +72,7 @@ export default function Submitted({
                 justifyContent: 'center'
               }}
             >
-              <Button color="logoBlue" onClick={onTryAgain}>
+              <Button onClick={onTryAgain}>
                 Try again
               </Button>
             </div>

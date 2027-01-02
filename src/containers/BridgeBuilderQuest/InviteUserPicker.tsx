@@ -94,10 +94,10 @@ export default function InviteUserPicker({
               profilePicUrl={picked.profilePicUrl}
             />
           </span>
-          <Button size="sm" color="logoBlue" loading={busy} disabled={disabled || busy} onClick={handleInvite}>
+          <Button size="sm" loading={busy} disabled={disabled || busy} onClick={handleInvite}>
             Invite
           </Button>
-          <Button size="sm" variant="ghost" color="darkGray" disabled={busy} onClick={() => setPicked(null)}>
+          <Button size="sm" variant="ghost" disabled={busy} onClick={() => setPicked(null)}>
             <Icon icon="times" />
           </Button>
         </div>

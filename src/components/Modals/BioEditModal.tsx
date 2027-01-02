@@ -5,7 +5,6 @@ import useEditPolish from '~/helpers/hooks/useEditPolish';
 import { WritingPolishButton, WritingPolishPreview } from '~/components/WritingPolish';
 import Input from '~/components/Texts/Input';
 import { Color } from '~/constants/css';
-import { useRoleColor } from '~/theme/hooks/useRoleColor';
 import { css } from '@emotion/css';
 import { addEmoji, finalizeEmoji } from '~/helpers/stringHelpers';
 
@@ -22,9 +21,6 @@ export default function BioEditModal({
   secondLine?: string;
   thirdLine?: string;
 }) {
-  const { colorKey: doneColorKey } = useRoleColor('done', {
-    fallback: 'blue'
-  });
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [firstLine, setFirstLine] = useState(props.firstLine || '');
   const [secondLine, setSecondLine] = useState(props.secondLine || '');
@@ -47,7 +43,7 @@ export default function BioEditModal({
         Cancel
       </Button>
       <Button
-        color={doneColorKey && doneColorKey in Color ? doneColorKey : 'blue'}
+        color="theme"
         loading={isSubmitting}
         onClick={handleSubmit}
         disabled={

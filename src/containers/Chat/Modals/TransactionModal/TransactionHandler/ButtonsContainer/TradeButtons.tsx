@@ -180,7 +180,7 @@ export default function TradeButtons({
         <Button
           onClick={() => onWithdrawTransaction({ cancelReason: 'decline' })}
           loading={isDeclining}
-          color="darkGray"
+          color="neutral"
           variant="solid"
         >
           <Icon icon="xmark" />
@@ -189,7 +189,7 @@ export default function TradeButtons({
         <Button
           onClick={onCounterPropose}
           disabled={accepting}
-          color="pink"
+          color="partner"
           variant="solid"
         >
           <Icon icon="sparkles" />
@@ -199,7 +199,7 @@ export default function TradeButtons({
           loading={checking || accepting}
           disabled={isDisabled || checking || accepting}
           onClick={handleReviewClick}
-          color="green"
+          color="success"
           variant="solid"
         >
           <Icon icon="check" />

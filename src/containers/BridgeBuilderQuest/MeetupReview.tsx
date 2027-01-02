@@ -251,7 +251,7 @@ export default function MeetupReview({
           <>
             <Button
               size="sm"
-              color="rose"
+              color="danger"
               disabled={!evidence?.fingerprint || loading || saving}
               onClick={() => handleDecision(false)}
             >
@@ -259,7 +259,7 @@ export default function MeetupReview({
             </Button>
             <Button
               size="sm"
-              color="green"
+              color="success"
               disabled={!evidence?.fingerprint || loading || saving}
               onClick={() => handleDecision(true)}
             >

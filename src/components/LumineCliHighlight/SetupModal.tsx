@@ -538,7 +538,6 @@ export default function LumineCliSetupModal({
                   {t.promptBody}
                 </div>
                 <Button
-                  color="logoBlue"
                   variant="soft"
                   tone="flat"
                   size="sm"

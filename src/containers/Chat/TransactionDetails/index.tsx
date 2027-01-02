@@ -430,7 +430,6 @@ export default function TransactionDetails({
             >
               {canDecline && (
                 <Button
-                  color="darkerGray"
                   variant="outline"
                   loading={declining}
                   onClick={handleDecline}
@@ -442,7 +441,6 @@ export default function TransactionDetails({
                 </Button>
               )}
               <Button
-                color="logoBlue"
                 variant="solid"
                 disabled={declining}
                 onClick={onClick}

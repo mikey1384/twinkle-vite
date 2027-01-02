@@ -77,7 +77,7 @@ export default function ItemPanel({
             disabled={unlockProgress < 100}
             variant={unlockProgress < 100 ? 'soft' : 'solid'}
             tone={unlockProgress < 100 ? 'raised' : undefined}
-            color="green"
+            color="success"
             onClick={() => null}
           >
             <Icon icon="unlock" />

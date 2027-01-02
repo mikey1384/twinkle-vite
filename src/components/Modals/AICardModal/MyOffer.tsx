@@ -69,7 +69,6 @@ export default function MyOffer({
             }
           `}
           onClick={() => onSetWithdrawOfferModalShown(true)}
-          color="orange"
           variant="solid"
         >
           <Icon

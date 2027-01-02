@@ -5,7 +5,6 @@ import Button from '~/components/Button';
 import AICardsPreview from '~/components/AICardsPreview';
 import { addCommasToNumber } from '~/helpers/stringHelpers';
 import { useAppContext, useChatContext, useKeyContext } from '~/contexts';
-import { useRoleColor } from '~/theme/hooks/useRoleColor';
 import { css } from '@emotion/css';
 import { Color } from '~/constants/css';
 
@@ -30,9 +29,6 @@ export default function ConfirmSelectionModal({
 }) {
   const onSetUserState = useAppContext((v) => v.user.actions.onSetUserState);
   const userId = useKeyContext((v) => v.myState.userId);
-  const { color: doneColor } = useRoleColor('done', {
-    fallback: 'blue'
-  });
   const [confirming, setConfirming] = useState(false);
   const batchSellAICards = useAppContext(
     (v) => v.requestHelpers.batchSellAICards
@@ -146,7 +142,6 @@ export default function ConfirmSelectionModal({
           </Button>
           <Button
             loading={confirming}
-            color={doneColor}
             onClick={handleConfirm}
           >
             Confirm

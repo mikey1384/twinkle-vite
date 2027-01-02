@@ -118,7 +118,6 @@ export default function Editor({
             onClick={onGeneratePrompt}
             disabled={!canGenerate}
             loading={generating}
-            color="logoBlue"
             variant="solid"
             size="lg"
             tone="raised"
@@ -151,7 +150,6 @@ export default function Editor({
                 loading={improving}
                 onClick={onImprovePrompt}
                 disabled={improving || generating}
-                color="logoBlue"
                 variant="soft"
                 tone="raised"
                 style={{ padding: '0.7rem 1.3rem', fontSize: '1.5rem' }}
@@ -176,7 +174,6 @@ export default function Editor({
                 loading={generating}
                 onClick={onGeneratePrompt}
                 disabled={!canGenerate}
-                color="logoBlue"
                 variant="solid"
                 tone="raised"
                 style={{ padding: '0.7rem 1.3rem', fontSize: '1.5rem' }}

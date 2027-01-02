@@ -32,7 +32,6 @@ export default function CopyAndPaste({
 }) {
   const [submitDisabled, setSubmitDisabled] = useState(false);
   const userId = useKeyContext((v) => v.myState.userId);
-  const successColor = useKeyContext((v) => v.theme.success.color);
   const uploadMissionAttempt = useAppContext(
     (v) => v.requestHelpers.uploadMissionAttempt
   );
@@ -97,7 +96,7 @@ export default function CopyAndPaste({
               loading={submitDisabled}
               disabled={submitDisabled}
               onClick={handleSuccess}
-              color={successColor}
+              color="success"
               variant="solid"
               tone="raised"
             >

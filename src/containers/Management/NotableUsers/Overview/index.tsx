@@ -125,7 +125,6 @@ export default function Overview() {
           <div className={emptyStateClass}>
             <div>{error}</div>
             <Button
-              color="logoBlue"
               variant="soft"
               onClick={() => setReloadKey((k) => k + 1)}
             >

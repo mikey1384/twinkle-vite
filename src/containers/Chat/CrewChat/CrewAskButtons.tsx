@@ -5,7 +5,6 @@ import AssistantFace from '~/components/AssistantFace';
 import { useAppContext, useKeyContext } from '~/contexts';
 import { isWebsiteAgentEnabledFor } from '~/constants/defaultValues';
 import { useUserAssistant } from '~/helpers/assistantVoice';
-import { useRoleColor } from '~/theme/hooks/useRoleColor';
 import type { CrewView } from '~/containers/BridgeBuilderQuest/types';
 import {
   buildCrewAskText,
@@ -28,9 +27,6 @@ export default function CrewAskButtons({
   const trackMeetupQuestView = useAppContext(
     (v) => v.requestHelpers.trackMeetupQuestView
   );
-  const { colorKey: accent } = useRoleColor('logoTwin', {
-    fallback: 'logoBlue'
-  });
   const channelId = Number(crew.chat?.channelId || 0);
   // Zero and Ciel answer only in an active crew's chat (a finished crew's
   // members are no longer active), so the buttons show only there.
@@ -58,7 +54,6 @@ export default function CrewAskButtons({
       {assistants.map((assistant) => (
         <Button
           key={assistant}
-          color={accent}
           variant="soft"
           tone="raised"
           size="sm"

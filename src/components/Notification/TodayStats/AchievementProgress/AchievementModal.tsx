@@ -1,11 +1,9 @@
-import React, { useEffect, useMemo } from 'react';
+import React, { useEffect } from 'react';
 import Modal from '~/components/Modal';
 import LegacyModalLayout from '~/components/Modal/LegacyModalLayout';
 import Button from '~/components/Button';
 import AchievementItem from '~/components/AchievementItem';
 import NextMission from './NextMission';
-import { useRoleColor } from '~/theme/hooks/useRoleColor';
-import { Color } from '~/constants/css';
 
 export default function AchievementModal({
   achievement,
@@ -16,11 +14,6 @@ export default function AchievementModal({
   onHide: () => void;
   onShown: () => void;
 }) {
-  const doneRole = useRoleColor('done', { fallback: 'blue' });
-  const doneColor = useMemo(
-    () => doneRole.getColor() || Color.blue(),
-    [doneRole]
-  );
 
   useEffect(() => {
     onShown();
@@ -53,7 +46,7 @@ export default function AchievementModal({
           )}
         </main>
         <footer>
-          <Button color={doneColor} onClick={onHide}>
+          <Button onClick={onHide}>
             Ok
           </Button>
         </footer>

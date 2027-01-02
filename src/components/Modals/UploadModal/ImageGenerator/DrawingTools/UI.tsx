@@ -210,7 +210,7 @@ export default function DrawingToolsUI({
               <Button
                 onClick={onReset}
                 disabled={disabled}
-                color="orange"
+                color="neutral"
                 variant="soft"
                 tone="flat"
                 size="sm"
@@ -778,7 +778,6 @@ export default function DrawingToolsUI({
             <Button
               onClick={addTextToCanvas}
               disabled={!textInput.trim()}
-              color="blue"
             >
               Add Text
             </Button>

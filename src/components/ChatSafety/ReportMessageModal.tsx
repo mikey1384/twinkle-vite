@@ -118,7 +118,7 @@ export default function ReportMessageModal({
               {canOfferBlock && (
                 <Button
                   variant="ghost"
-                  color="darkRed"
+                  color="danger"
                   style={{ marginRight: '0.7rem' }}
                   onClick={() => setBlockModalShown(true)}
                 >
@@ -128,7 +128,7 @@ export default function ReportMessageModal({
                   </span>
                 </Button>
               )}
-              <Button buttonRef={doneButtonRef} color="blue" onClick={onHide}>
+              <Button buttonRef={doneButtonRef} onClick={onHide}>
                 {t.done}
               </Button>
             </>
@@ -143,7 +143,7 @@ export default function ReportMessageModal({
                 {t.cancel}
               </Button>
               <Button
-                color="darkRed"
+                color="danger"
                 disabled={!reason || submitting}
                 loading={submitting}
                 onClick={handleSubmit}

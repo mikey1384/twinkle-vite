@@ -128,7 +128,6 @@ export default function WhyHere({
               {failed && <p role="alert">{failed}</p>}
               <Button
                 type="submit"
-                color="logoBlue"
                 variant="solid"
                 loading={sending}
                 disabled={sending || !text.trim()}

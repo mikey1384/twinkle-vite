@@ -82,7 +82,7 @@ export default function ConnectedAppsItem({ loading }: { loading: boolean }) {
                 )}
                 <Button
                   variant="outline"
-                  color="rose"
+                  color="danger"
                   size="sm"
                   shape="rounded"
                   disabled={busy > 0}

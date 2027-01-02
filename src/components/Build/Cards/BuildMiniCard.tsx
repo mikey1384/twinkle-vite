@@ -570,7 +570,7 @@ export default function BuildMiniCard({
                     variant="compact"
                     buttonVariant="ghost"
                     buttonTone="flat"
-                    color="darkerGray"
+                    color="neutral"
                     linkPath={sharePath || `/app/${buildId}`}
                     {...(siteAddress ? { siteAddress } : { appBuildId: Number(buildId) || 0 })}
                     buttonStyle={{

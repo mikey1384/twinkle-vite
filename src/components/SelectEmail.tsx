@@ -47,7 +47,6 @@ export default function SelectEmail({
             style={{ marginLeft: '1rem' }}
             variant="soft"
             tone="raised"
-            color="orange"
             onClick={() => handleSendEmail('email')}
             disabled={!!emailSent.email}
           >
@@ -65,7 +64,6 @@ export default function SelectEmail({
             style={{ marginLeft: '1rem' }}
             variant="soft"
             tone="raised"
-            color="orange"
             onClick={() => handleSendEmail('verifiedEmail')}
             disabled={!!emailSent.verifiedEmail}
           >

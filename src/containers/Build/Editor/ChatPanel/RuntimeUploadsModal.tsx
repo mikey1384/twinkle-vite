@@ -439,7 +439,6 @@ export default function RuntimeUploadsModal({
             })}
             {runtimeUploadsNextCursor ? (
               <Button
-                color="blue"
                 variant="soft"
                 loading={runtimeUploadsLoadingMore}
                 onClick={onLoadMoreRuntimeUploads}

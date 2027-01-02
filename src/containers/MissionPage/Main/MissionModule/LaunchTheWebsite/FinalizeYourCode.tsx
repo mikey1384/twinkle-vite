@@ -8,7 +8,7 @@ import Button from '~/components/Button';
 import Icon from '~/components/Icon';
 import { Color, mobileMaxWidth } from '~/constants/css';
 import { css } from '@emotion/css';
-import { useAppContext, useKeyContext } from '~/contexts';
+import { useAppContext } from '~/contexts';
 
 export default function FinalizeYourCode({
   code,
@@ -24,7 +24,6 @@ export default function FinalizeYourCode({
   onSetCode: (v: any) => void;
 }) {
   const { pendingAction, runAction } = usePendingAction();
-  const doneColor = useKeyContext((v) => v.theme.done.color);
   const updateMissionStatus = useAppContext(
     (v) => v.requestHelpers.updateMissionStatus
   );
@@ -88,7 +87,6 @@ export default function FinalizeYourCode({
           style={{ marginTop: '2rem', marginBottom: '-0.5rem' }}
           variant="soft"
           tone="raised"
-          color={doneColor}
         >
           <Icon icon="save" />
           <span style={{ marginLeft: '0.7rem' }}>

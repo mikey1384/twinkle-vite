@@ -280,7 +280,7 @@ export function DailyPictureModal({
             )}
             {!isCurrent && (
               <Button
-                color="green"
+                color="success"
                 loading={using}
                 disabled={deleting}
                 onClick={handleUseThisPicture}
@@ -336,7 +336,7 @@ export function DeleteDailyPictureButton({
   return (
     <>
       <Button
-        color="red"
+        color="danger"
         variant="ghost"
         disabled={disabled || deleting}
         onClick={() => setConfirming(true)}
@@ -359,7 +359,7 @@ export function DeleteDailyPictureButton({
               ? 'It will be gone from your pictures and your reflection. Your words stay.'
               : 'It will be gone from your pictures.'
           }
-          confirmButtonColor="red"
+          confirmButtonColor="danger"
           confirmButtonLabel="Delete"
           onHide={() => {
             if (!deletingRef.current) setConfirming(false);

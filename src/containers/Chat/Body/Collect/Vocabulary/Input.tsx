@@ -46,11 +46,6 @@ export default function Input({
   );
   const searchRole = useRoleColor('search', { fallback: 'logoBlue' });
   const successRole = useRoleColor('success', { fallback: 'green' });
-  const alertRole = useRoleColor('alert', { fallback: 'gold' });
-  const successColorKey = successRole.colorKey;
-  const alertColorKey = alertRole.colorKey;
-  const themeIsGreen = successRole.themeName === 'green';
-  const sendButtonColorKey = themeIsGreen ? alertColorKey : successColorKey;
   const [localText, setLocalText] = useState('');
   const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const privateSlate = '#475569';
@@ -217,7 +212,7 @@ export default function Input({
             shape="rounded"
             size="sm"
             disabled={loading || isSubmitting || !!messageExceedsCharLimit}
-            color={isPrivateLookup ? 'neutral' : sendButtonColorKey}
+            color={isPrivateLookup ? 'neutral' : 'success'}
             onClick={handleSubmit}
             className={css`
               border-radius: 8px;

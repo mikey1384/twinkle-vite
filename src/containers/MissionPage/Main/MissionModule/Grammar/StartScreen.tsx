@@ -84,7 +84,7 @@ export default function StartScreen({
       >
         <Button
           loading={loading}
-          color="green"
+          color="success"
           variant="soft"
           tone="raised"
           disabled={loading}

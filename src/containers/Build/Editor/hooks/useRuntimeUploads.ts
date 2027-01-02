@@ -447,7 +447,7 @@ export default function useRuntimeUploads({
       title: 'Delete uploaded file',
       description: `Delete "${fileLabel}" from your ${SITE_NAME} uploads?`,
       descriptionFontSize: '1.35rem',
-      confirmButtonColor: 'red',
+      confirmButtonColor: 'danger',
       confirmButtonLabel: 'Delete',
       modalOverModal: true
     });

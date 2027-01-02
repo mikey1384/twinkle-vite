@@ -207,7 +207,7 @@ export default function RoadmapProposalCard({
       {canAct ? (
         <div className={actionsClass}>
           <Button
-            color="violet"
+            color="plan"
             variant="solid"
             uppercase={false}
             stretch
@@ -220,7 +220,6 @@ export default function RoadmapProposalCard({
           </Button>
           {view.smaller ? (
             <Button
-              color="logoBlue"
               variant="soft"
               uppercase={false}
               stretch
@@ -233,7 +232,6 @@ export default function RoadmapProposalCard({
             </Button>
           ) : null}
           <Button
-            color="white"
             variant="outline"
             uppercase={false}
             stretch

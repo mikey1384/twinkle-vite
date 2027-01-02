@@ -133,7 +133,6 @@ export default function BranchField({
           <span>Former Twinkle students count as Twinkle students.</span>
           <div className={formerButtonsClass}>
             <Button
-              color="logoBlue"
               variant="soft"
               onClick={() => {
                 setFormerCheck('former');
@@ -143,7 +142,7 @@ export default function BranchField({
               Yes, I used to be
             </Button>
             <Button
-              color="darkerGray"
+              color="neutral"
               variant="soft"
               onClick={() => {
                 setFormerCheck(null);

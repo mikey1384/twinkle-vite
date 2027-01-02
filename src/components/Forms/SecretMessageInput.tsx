@@ -80,12 +80,6 @@ export default function SecretMessageInput({
   const level = useKeyContext((v) => v.myState.level);
   const twinkleXP = useKeyContext((v) => v.myState.twinkleXP);
   const userId = useKeyContext((v) => v.myState.userId);
-  const { colorKey: buttonColorKey } = useRoleColor('button', {
-    fallback: 'logoBlue'
-  });
-  const { colorKey: buttonHoverColorKey } = useRoleColor('buttonHovered', {
-    fallback: buttonColorKey || 'logoBlue'
-  });
   const {
     defaultOpacity: skeuomorphicDisabledOpacity = 0.4,
     getColor: getSkeuomorphicDisabledColor
@@ -180,18 +174,7 @@ export default function SecretMessageInput({
               <Button
                 variant="soft"
                 tone="raised"
-                color={
-                  buttonColorKey &&
-                  Color[buttonColorKey as keyof typeof Color]
-                    ? buttonColorKey
-                    : 'logoBlue'
-                }
-                hoverColor={
-                  buttonHoverColorKey &&
-                  Color[buttonHoverColorKey as keyof typeof Color]
-                    ? buttonHoverColorKey
-                    : buttonColorKey || 'logoBlue'
-                }
+                color="theme"
                 onClick={() => {
                   if (!disabled) FileInputRef.current.click();
                   else if (!canHover()) setOnHover((shown) => !shown);

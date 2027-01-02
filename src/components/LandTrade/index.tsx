@@ -354,7 +354,7 @@ export default function LandTrade({
                       color={
                         a === 'sell' || a === 'takeover'
                           ? 'success'
-                          : 'blueGray'
+                          : 'neutral'
                       }
                       disabled={busy}
                       onClick={() => answer(o, a)}

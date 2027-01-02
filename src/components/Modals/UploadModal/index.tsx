@@ -93,7 +93,7 @@ export default function UploadModal({
           <Button
             variant="soft"
             tone="raised"
-            color="green"
+            color="success"
             onClick={handleUseThisImageClick}
             style={useThisImageButtonStyle as React.CSSProperties}
             mobilePadding="1rem"

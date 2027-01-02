@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import UsernameText from '~/components/Texts/UsernameText';
-import Button from '~/components/Button';
+import Button, { type ButtonColor } from '~/components/Button';
 import moment from 'moment';
 import DOMPurify from 'dompurify';
 import { useKeyContext } from '~/contexts';
@@ -67,8 +67,7 @@ export default function SubjectItem({
 
   const buttons = useMemo(() => {
     const result: {
-      color: string;
-      opacity: number;
+      color: ButtonColor;
       onClick: () => void;
       variant: 'solid' | 'soft' | 'outline' | 'ghost';
       tone: 'flat' | 'raised';
@@ -80,8 +79,7 @@ export default function SubjectItem({
       userIsOwner
     ) {
       result.push({
-        color: 'red',
-        opacity: 0.5,
+        color: 'danger',
         onClick: onDeleteSubject,
         variant: 'ghost',
         tone: 'flat',
@@ -90,8 +88,7 @@ export default function SubjectItem({
     }
     if (currentSubjectId !== id) {
       result.push({
-        color: 'darkerGray',
-        opacity: 0.5,
+        color: 'neutral',
         onClick: handleSelectSubject,
         disabled: selectButtonDisabled || Boolean(selectionDisabled),
         variant: 'ghost',

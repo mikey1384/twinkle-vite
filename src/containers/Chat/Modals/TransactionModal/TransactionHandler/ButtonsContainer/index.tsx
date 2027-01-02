@@ -57,12 +57,6 @@ export default function ButtonsContainer({
     }
     return 'sparkles';
   }, [isExpressionOfInterest, type]);
-  const withdrawColor = useMemo(() => {
-    if (type === 'trade' && !isExpressionOfInterest) {
-      return 'orange';
-    }
-    return 'blue';
-  }, [isExpressionOfInterest, type]);
   const withdrawLabel = useMemo(() => {
     if (type === 'trade' && !isExpressionOfInterest) {
       return 'Withdraw Proposal';
@@ -82,7 +76,7 @@ export default function ButtonsContainer({
           <Button
             loading={withdrawing}
             onClick={() => handleCloseTransaction({ cancelReason: 'withdraw' })}
-            color={withdrawColor}
+            color={type === 'trade' && !isExpressionOfInterest ? 'neutral' : 'theme'}
             variant="solid"
           >
             <Icon icon={withdrawIcon} />
@@ -113,7 +107,6 @@ export default function ButtonsContainer({
             <Button
               loading={withdrawing}
               onClick={handleCloseTransaction}
-              color="blue"
               variant="solid"
             >
               <Icon icon="check" />

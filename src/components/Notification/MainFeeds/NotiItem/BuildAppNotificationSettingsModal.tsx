@@ -156,7 +156,7 @@ export default function BuildAppNotificationSettingsModal({
       size="md"
       title="Notification settings"
       footer={
-        <Button color="darkerGray" onClick={onClose} size="sm" variant="soft">
+        <Button color="neutral" onClick={onClose} size="sm" variant="soft">
           Done
         </Button>
       }

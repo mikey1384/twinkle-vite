@@ -288,18 +288,18 @@ export default function WebsiteSuggestionDutyModal({
         )}
       </div>
       <ModalFooter>
-        <Button variant="ghost" color="darkGray" onClick={onClose}>
+        <Button variant="ghost" onClick={onClose}>
           Close
         </Button>
         {failed ? (
-          <Button variant="soft" color="logoBlue" onClick={() => void read()}>
+          <Button variant="soft" onClick={() => void read()}>
             Check again
           </Button>
         ) : (
           <Button
             variant="solid"
             tone="raised"
-            color={stopping ? 'redOrange' : 'logoBlue'}
+            color={stopping ? 'danger' : 'theme'}
             disabled={!changed || saving}
             loading={saving}
             onClick={submit}

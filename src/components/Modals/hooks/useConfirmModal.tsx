@@ -4,13 +4,14 @@ import React, {
   useRef,
   useState
 } from 'react';
+import { type ButtonColor } from '~/components/Button';
 import ConfirmModal from '../ConfirmModal';
 
 export interface ConfirmModalOptions {
   title: ReactNode;
   description?: ReactNode;
   descriptionFontSize?: string;
-  confirmButtonColor?: string;
+  confirmButtonColor?: ButtonColor;
   confirmButtonLabel?: string;
   isReverseButtonOrder?: boolean;
   modalOverModal?: boolean;

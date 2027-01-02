@@ -1095,7 +1095,7 @@ export default function CollaborationPanel({
         <ConfirmModal
           title="Replace Main?"
           descriptionFontSize="1.1rem"
-          confirmButtonColor="orange"
+          confirmButtonColor="danger"
           confirmButtonLabel="Replace Main"
           onHide={() =>
             actionLoading ? null : setReplaceMainConfirmShown(false)

@@ -213,7 +213,7 @@ export default function EditSubtitles({
       title: 'Remove subtitle block',
       description: 'Are you sure you want to remove this subtitle block?',
       descriptionFontSize: '1.35rem',
-      confirmButtonColor: 'red',
+      confirmButtonColor: 'danger',
       confirmButtonLabel: 'Remove'
     });
     if (!confirmed) {

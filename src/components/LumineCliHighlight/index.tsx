@@ -60,7 +60,6 @@ export default function LumineCliHighlight({
           </div>
           <div className={cx(actionClass, compact && compactActionClass)}>
             <Button
-              color="logoBlue"
               variant="soft"
               tone="flat"
               size="sm"

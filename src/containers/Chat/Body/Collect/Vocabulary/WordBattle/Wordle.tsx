@@ -93,7 +93,6 @@ export function WordleWordPopup({
         <div className={footerCls}>
           {finishFirst && onPlayWordle && (
             <Button
-              color="logoBlue"
               onClick={() => {
                 onHide();
                 onPlayWordle();

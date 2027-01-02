@@ -1534,7 +1534,6 @@ export default function TwinkleTradeWorkspace({
                                         </button>
                                       </div>
                                       <Button
-                                        color="purple"
                                         variant="solid"
                                         loading={disenchanting}
                                         disabled={

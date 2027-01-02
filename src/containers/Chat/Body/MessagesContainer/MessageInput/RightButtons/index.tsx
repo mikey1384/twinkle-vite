@@ -10,7 +10,6 @@ export default function RightButtons({
   askLumineDisabled = false,
   askLumineRunnerPicker,
   askLumineToggleShown = false,
-  buttonColor: _buttonColor,
   currentTransactionId,
   inputText,
   currentlyStreamingAIMsgId,
@@ -40,7 +39,6 @@ export default function RightButtons({
   askLumineDisabled?: boolean;
   askLumineRunnerPicker?: RenderAskRunner;
   askLumineToggleShown?: boolean;
-  buttonColor: string;
   currentTransactionId: number;
   inputText: string;
   currentlyStreamingAIMsgId: number;

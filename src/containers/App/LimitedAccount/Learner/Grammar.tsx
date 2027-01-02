@@ -28,7 +28,7 @@ export default function Grammar() {
         <>
           <LevelPicker level={level} disabled={busy} onPick={setLevel} />
           {error && <p role="alert">{error}</p>}
-          <Button color="logoBlue" loading={busy} disabled={busy} onClick={handleStart}>
+          <Button loading={busy} disabled={busy} onClick={handleStart}>
             Start
           </Button>
         </>

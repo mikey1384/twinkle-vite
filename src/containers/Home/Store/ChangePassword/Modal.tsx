@@ -31,8 +31,6 @@ export default function ChangePasswordModal({
   onHide: () => void;
 }) {
   const { pendingAction, runAction } = usePendingAction();
-  const doneRole = useRoleColor('done', { fallback: 'blue' });
-  const doneColorKey = doneRole.colorKey;
   const linkRole = useRoleColor('link', { fallback: 'logoBlue' });
   const linkColor = useMemo(
     () => linkRole.getColor() || Color.logoBlue(),
@@ -320,7 +318,7 @@ export default function ChangePasswordModal({
             <Button
               loading={pendingAction !== null}
               style={{ marginLeft: '1rem' }}
-              color={success ? 'green' : doneColorKey}
+              color={success ? 'success' : 'theme'}
               onClick={
                 currentPasswordVerified
                   ? handleSubmit

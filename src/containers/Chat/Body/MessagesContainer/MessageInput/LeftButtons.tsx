@@ -15,8 +15,6 @@ import {
 } from './composerStyles';
 
 export default function LeftButtons({
-  buttonColor: _buttonColor,
-  buttonHoverColor: _buttonHoverColor,
   hasWordleButton,
   isChessBanned,
   isRestrictedChannel,
@@ -30,8 +28,6 @@ export default function LeftButtons({
   onWordleButtonClick,
   topicId
 }: {
-  buttonColor: string;
-  buttonHoverColor: string;
   hasWordleButton: boolean;
   isChessBanned: boolean;
   isRestrictedChannel: boolean;

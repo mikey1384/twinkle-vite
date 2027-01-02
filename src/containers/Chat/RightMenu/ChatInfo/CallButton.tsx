@@ -1,6 +1,5 @@
 import React from 'react';
 import { css } from '@emotion/css';
-import { Color } from '~/constants/css';
 import ChatFlatButton from '../../FlatButton';
 
 const callLabel = 'Call';
@@ -20,8 +19,6 @@ export default function CallButton({
   disabled: boolean;
   onCall: () => void;
 }) {
-  const buttonColor = callOngoing ? Color.rose(0.9) : Color.darkBlue(0.9);
-  const buttonHoverColor = callOngoing ? Color.rose(1) : Color.darkBlue(1);
 
   return (
     <div
@@ -40,9 +37,7 @@ export default function CallButton({
                 : callLabel
         }
         onClick={onCall}
-        buttonColor={buttonColor}
-        buttonHoverColor={buttonHoverColor}
-        textColor="white"
+        buttonColor={callOngoing ? 'danger' : 'theme'}
         icon={
           ending || connecting
             ? 'spinner'

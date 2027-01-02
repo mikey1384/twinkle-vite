@@ -290,7 +290,7 @@ function Work({ maker, draftKey, busy, onAction }: { maker: MakerMission; draftK
   const checking = check.state === 'checking';
   return (
     <>
-      <Button color="logoBlue" onClick={() => navigate(`/build/${maker.app.id}`)}>
+      <Button onClick={() => navigate(`/build/${maker.app.id}`)}>
         Open in Lumine Studio
       </Button>
       <p style={{ marginTop: '1rem' }}>

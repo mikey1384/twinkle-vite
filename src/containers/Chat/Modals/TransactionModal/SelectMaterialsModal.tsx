@@ -213,7 +213,7 @@ export default function SelectMaterialsModal({
             <Button variant="ghost" onClick={onHide}>
               Cancel
             </Button>
-            <Button color="logoBlue" onClick={handleSave}>
+            <Button onClick={handleSave}>
               Done
             </Button>
           </div>

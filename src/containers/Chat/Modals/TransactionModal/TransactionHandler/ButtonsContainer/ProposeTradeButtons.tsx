@@ -71,7 +71,7 @@ export default function ProposeTradeButtons({
           <Button
             loading={withdrawing}
             onClick={onCloseTransaction}
-            color="darkGray"
+            color="neutral"
             variant="solid"
           >
             <Icon icon="xmark" />
@@ -80,7 +80,7 @@ export default function ProposeTradeButtons({
           <Button
             style={{ marginLeft: '1rem' }}
             onClick={onCounterPropose}
-            color="green"
+            color="success"
             variant="solid"
           >
             <Icon icon="check" />
@@ -92,7 +92,6 @@ export default function ProposeTradeButtons({
         <Button
           loading={withdrawing}
           onClick={onCloseTransaction}
-          color="blue"
           variant="solid"
         >
           <Icon icon="check" />

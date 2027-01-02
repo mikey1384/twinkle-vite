@@ -316,7 +316,7 @@ export default function useProjectFileUploads({
           collisionPaths
         )}`,
         descriptionFontSize: '1.3rem',
-        confirmButtonColor: 'orange',
+        confirmButtonColor: 'danger',
         confirmButtonLabel: 'Replace'
       });
       if (!shouldReplace) {

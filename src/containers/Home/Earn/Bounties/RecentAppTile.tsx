@@ -36,7 +36,6 @@ export default function RecentAppTile({ app }: { app: EarnHubApp }) {
         <div className={statusClass}>{status.line}</div>
       </div>
       <Button
-        color="logoBlue"
         variant="solid"
         tone="flat"
         shape="rounded"

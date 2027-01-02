@@ -749,7 +749,7 @@ function Reply({
                 variant="solid"
                 tone="raised"
                 icon="chevron-down"
-                color="darkerGray"
+                color="neutral"
                 listStyle={compactDropdownListStyle}
                 menuProps={dropdownMenuItems}
                 xAdjustment={compactMode ? -6 : undefined}

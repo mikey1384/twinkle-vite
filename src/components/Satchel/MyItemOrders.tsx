@@ -62,7 +62,6 @@ export default function MyItemOrders({
           </div>
           <Button
             variant="outline"
-            color="darkerGray"
             tone="flat"
             uppercase={false}
             size="sm"

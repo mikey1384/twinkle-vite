@@ -231,7 +231,6 @@ function RewardDigestCard({
       {appAvailable ? (
         <Button
           className="reward-digest-card__try"
-          color="logoBlue"
           variant="solid"
           tone="raised"
           size="sm"

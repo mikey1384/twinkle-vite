@@ -232,16 +232,16 @@ export default function DirectoryCard({
         )}
         <div style={{ marginTop: 'auto' }} onClick={(event) => event.stopPropagation()}>
           {crew.isMine ? (
-            <Button size="sm" variant="soft" color="green" stretch onClick={() => navigate(crewPath(crew.crewId))}>
+            <Button size="sm" variant="soft" color="success" stretch onClick={() => navigate(crewPath(crew.crewId))}>
               Your crew
             </Button>
           ) : crew.inviteId ? (
-            <Button size="sm" color="logoBlue" stretch onClick={() => onJoin(crew)}>
+            <Button size="sm" stretch onClick={() => onJoin(crew)}>
               <Icon icon="user-plus" style={{ marginRight: '0.5rem' }} />
               Accept invite
             </Button>
           ) : crew.joinable ? (
-            <Button size="sm" color="logoBlue" stretch onClick={() => onJoin(crew)}>
+            <Button size="sm" stretch onClick={() => onJoin(crew)}>
               <Icon icon="user-plus" style={{ marginRight: '0.5rem' }} />
               Join
             </Button>
@@ -249,7 +249,7 @@ export default function DirectoryCard({
             <Button
               size="sm"
               variant="soft"
-              color="darkGray"
+              color="neutral"
               stretch
               onClick={() => navigate(crewPath(crew.crewId))}
             >

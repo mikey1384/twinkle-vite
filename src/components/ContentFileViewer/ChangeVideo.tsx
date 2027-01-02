@@ -67,7 +67,7 @@ export default function ChangeVideo(props: {
         onChange={handleChange}
       />
       {progress === null ? (
-        <Button color="purple" onClick={() => input.current?.click()}>
+        <Button onClick={() => input.current?.click()}>
           <Icon icon="exchange-alt" />
           <span style={{ marginLeft: '0.7rem' }}>Change Video</span>
         </Button>
@@ -79,7 +79,7 @@ export default function ChangeVideo(props: {
             style={{ margin: '0 0 1rem' }}
             uploadProgress={progress}
           />
-          <Button color="gray" onClick={() => active.current?.abort()}>
+          <Button color="neutral" onClick={() => active.current?.abort()}>
             Cancel
           </Button>
         </>

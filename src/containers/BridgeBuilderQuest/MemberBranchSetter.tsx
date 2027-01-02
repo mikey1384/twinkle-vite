@@ -128,7 +128,6 @@ export default function MemberBranchSetter({
           <div style={{ display: 'flex', gap: '0.6rem', flexWrap: 'wrap' }}>
             <Button
               size="sm"
-              color="logoBlue"
               loading={busy}
               disabled={busy || unchanged}
               onClick={handleSave}
@@ -138,7 +137,6 @@ export default function MemberBranchSetter({
             <Button
               size="sm"
               variant="ghost"
-              color="darkerGray"
               disabled={busy}
               onClick={handleCancel}
             >
@@ -152,7 +150,7 @@ export default function MemberBranchSetter({
           <Button
             size="sm"
             variant="ghost"
-            color="logoBlue"
+            color="theme"
             disabled={busy}
             onClick={() => setOpen(true)}
           >

@@ -54,7 +54,7 @@ export default function GitHubVerifier({
             buttons={[
               {
                 label: 'I created a github account',
-                color: 'logoBlue',
+                color: 'theme',
                 variant: 'soft',
                 tone: 'raised'
               }

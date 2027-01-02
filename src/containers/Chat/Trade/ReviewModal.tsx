@@ -128,7 +128,7 @@ export default function ReviewModal({
               Back to {mode === 'accept' ? 'offer' : 'edit'}
             </Button>
             <Button
-              color={mode === 'send' ? 'orange' : 'logoBlue'}
+              color="theme"
               loading={submitting}
               disabled={isAICardModalShown || !giftOptionsReady}
               onClick={handleConfirm}

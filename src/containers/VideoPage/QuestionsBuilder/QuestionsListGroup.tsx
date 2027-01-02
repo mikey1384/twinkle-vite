@@ -44,7 +44,7 @@ export default function QuestionsListGroup({
         >
           Cancel
         </Button>
-        <Button color="blue" onClick={handleReorderDone}>
+        <Button onClick={handleReorderDone}>
           Done
         </Button>
       </div>

@@ -245,7 +245,6 @@ export default function Community({
                   {onClick ? (
                     <Button
                       className={requirementActionButtonCls}
-                      color="logoBlue"
                       variant="soft"
                       tone="raised"
                       size="sm"

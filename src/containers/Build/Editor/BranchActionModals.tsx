@@ -66,7 +66,7 @@ export default function BranchActionModals({
         <ConfirmModal
           title={`${replaceBranchButtonLabel}?`}
           descriptionFontSize="1.1rem"
-          confirmButtonColor="orange"
+          confirmButtonColor="danger"
           confirmButtonLabel={replaceBranchButtonLabel}
           onHide={onCloseReplaceMainConfirm}
           onConfirm={onReplaceMainWithCurrentBranch}
@@ -104,7 +104,7 @@ export default function BranchActionModals({
         <ConfirmModal
           title="Reset to Main?"
           descriptionFontSize="1.1rem"
-          confirmButtonColor="orange"
+          confirmButtonColor="danger"
           confirmButtonLabel="Reset to Main"
           onHide={onCloseResetBranchConfirm}
           onConfirm={onResetBranchToMain}

@@ -614,7 +614,6 @@ export default function PromptWorkshop({
             onClick={handleGeneratePrompt}
             disabled={!canGenerate}
             loading={generating}
-            color="darkBlue"
             variant="soft"
             tone="raised"
             style={{ marginTop: '0.5rem', fontSize: '1.1rem' }}
@@ -643,7 +642,7 @@ export default function PromptWorkshop({
                 loading={improving}
                 onClick={handleImprovePrompt}
                 disabled={improving || generating}
-                color="magenta"
+                color="theme"
                 variant="ghost"
                 style={{ padding: '0.4rem 0.8rem', fontSize: '1.1rem' }}
               >
@@ -658,7 +657,7 @@ export default function PromptWorkshop({
                 loading={generating}
                 onClick={handleGeneratePrompt}
                 disabled={!canGenerate}
-                color="darkBlue"
+                color="theme"
                 variant="ghost"
                 style={{ padding: '0.4rem 0.8rem', fontSize: '1.1rem' }}
               >
@@ -705,7 +704,7 @@ export default function PromptWorkshop({
             <div className={labelClass}>Test Chat</div>
             {chatMessages.length > 0 && (
               <Button
-                color="rose"
+                color="danger"
                 variant="ghost"
                 onClick={() => setChatMessages([])}
                 style={{ padding: '0.3rem 0.6rem', fontSize: '1.1rem' }}
@@ -798,7 +797,6 @@ export default function PromptWorkshop({
           />
           <Button
             loading={sending}
-            color="darkBlue"
             variant="soft"
             tone="raised"
             disabled={!canSend}
@@ -961,8 +959,7 @@ export default function PromptWorkshop({
             `}
           >
             <Button
-              color="darkBlue"
-              variant="solid"
+              variant="outline"
               tone="raised"
               loading={saveAction === 'save'}
               disabled={
@@ -978,7 +975,6 @@ export default function PromptWorkshop({
               Save
             </Button>
             <Button
-              color="logoBlue"
               variant="solid"
               tone="raised"
               loading={saveAction === 'share'}
@@ -1009,7 +1005,7 @@ export default function PromptWorkshop({
             `}
           >
             <Button
-              color="logoBlue"
+              color="zero"
               variant="solid"
               tone="raised"
               loading={applyingTarget === 'zero'}
@@ -1036,7 +1032,7 @@ export default function PromptWorkshop({
               Share with Zero
             </Button>
             <Button
-              color="purple"
+              color="ciel"
               variant="solid"
               tone="raised"
               loading={applyingTarget === 'ciel'}

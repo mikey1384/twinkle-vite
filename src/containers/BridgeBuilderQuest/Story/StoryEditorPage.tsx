@@ -261,7 +261,7 @@ export default function StoryEditorPage() {
           </p>
           <div style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap' }}>
             {data!.canStart && (
-              <Button color="green" loading={starting} onClick={handleStart}>
+              <Button color="success" loading={starting} onClick={handleStart}>
                 <Icon icon="pencil-alt" style={{ marginRight: '0.6rem' }} />
                 Start our story
               </Button>
@@ -479,7 +479,7 @@ export default function StoryEditorPage() {
           {saving}
         </span>
         {story.status === 'published' && (
-          <Button color="green" onClick={() => navigate(storyPath(story.storyId))}>
+          <Button color="success" onClick={() => navigate(storyPath(story.storyId))}>
             <Icon icon="eye" style={{ marginRight: '0.5rem' }} />
             See it live
           </Button>
@@ -661,13 +661,12 @@ export default function StoryEditorPage() {
               style={{ display: 'none' }}
               onChange={handleClipFile}
             />
-            <Button color="logoBlue" onClick={() => photoInputRef.current?.click()}>
+            <Button onClick={() => photoInputRef.current?.click()}>
               <Icon icon="image" style={{ marginRight: '0.6rem' }} />
               Add photos
             </Button>
             <Button
               variant="soft"
-              color="logoBlue"
               disabled={clipCount >= 3}
               onClick={() => clipInputRef.current?.click()}
             >
@@ -868,25 +867,24 @@ export default function StoryEditorPage() {
             {canEdit && (
               <span style={{ marginLeft: 'auto', display: 'flex', gap: '0.4rem' }}>
                 {item.kind === 'photo' && !isCover && (
-                  <Button disabled={pendingAction !== null} loading={pendingAction === 'cover:' + item.id} size="sm" variant="ghost" color="logoBlue" onClick={() => setCover(item.id)}>
+                  <Button disabled={pendingAction !== null} loading={pendingAction === 'cover:' + item.id} size="sm" variant="ghost" color="theme" onClick={() => setCover(item.id)}>
                     Make cover
                   </Button>
                 )}
-                <Button loading={pendingAction === 'move:' + item.id + ':-1'} size="sm" variant="ghost" color="darkGray" disabled={index === 0 || pendingAction !== null} onClick={() => move(item.id, -1)} aria-label="Move up">
+                <Button loading={pendingAction === 'move:' + item.id + ':-1'} size="sm" variant="ghost" disabled={index === 0 || pendingAction !== null} onClick={() => move(item.id, -1)} aria-label="Move up">
                   <Icon icon="arrow-up" />
                 </Button>
                 <Button
                   loading={pendingAction === 'move:' + item.id + ':1'}
                   size="sm"
                   variant="ghost"
-                  color="darkGray"
                   disabled={index === items.length - 1 || pendingAction !== null}
                   onClick={() => move(item.id, 1)}
                   aria-label="Move down"
                 >
                   <Icon icon="arrow-down" />
                 </Button>
-                <Button disabled={pendingAction !== null} loading={pendingAction === 'remove:' + item.id} size="sm" variant="ghost" color="red" onClick={() => remove(item.id)} aria-label="Remove">
+                <Button disabled={pendingAction !== null} loading={pendingAction === 'remove:' + item.id} size="sm" variant="ghost" color="danger" onClick={() => remove(item.id)} aria-label="Remove">
                   <Icon icon="trash-alt" />
                 </Button>
               </span>
@@ -986,7 +984,7 @@ export default function StoryEditorPage() {
         )}
         {canEdit && (
           <div>
-            <Button color="logoBlue" loading={asking} disabled={!completed || asking} onClick={handleAskParents}>
+            <Button loading={asking} disabled={!completed || asking} onClick={handleAskParents}>
               <Icon icon="paper-plane" style={{ marginRight: '0.6rem' }} />
               Ask our parents
             </Button>
@@ -1033,7 +1031,7 @@ export default function StoryEditorPage() {
           <QuestNote tone="success">Sent! The admins will look at it soon.</QuestNote>
         ) : (
           <div>
-            <Button color="green" loading={submitting} disabled={!!problem || submitting || !canEdit} onClick={handleSubmit}>
+            <Button color="success" loading={submitting} disabled={!!problem || submitting || !canEdit} onClick={handleSubmit}>
               <Icon icon="paper-plane" style={{ marginRight: '0.6rem' }} />
               Send for approval
             </Button>
@@ -1398,7 +1396,7 @@ function ParentEmailForm({
             if (event.key === 'Enter') save();
           }}
         />
-        <Button color="logoBlue" size="sm" loading={busy} disabled={busy || !email.trim()} onClick={() => save()}>
+        <Button size="sm" loading={busy} disabled={busy || !email.trim()} onClick={() => save()}>
           Save
         </Button>
       </div>

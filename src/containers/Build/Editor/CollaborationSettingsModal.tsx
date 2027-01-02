@@ -395,7 +395,6 @@ export default function CollaborationSettingsModal({
             Cancel
           </Button>
           <Button
-            color="logoBlue"
             loading={savingSettings}
             disabled={
               savingSettings ||

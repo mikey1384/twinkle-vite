@@ -50,7 +50,7 @@ export default function MyLimits() {
           {now.decides ? (
             <div className="row">
               {said !== 'yes' ? (
-                <Button color="green" variant="solid" disabled={busy} onClick={() => run(() => answer({ linkId, yes: true, limit }))}>
+                <Button color="success" variant="solid" disabled={busy} onClick={() => run(() => answer({ linkId, yes: true, limit }))}>
                   Yes, turn it on
                 </Button>
               ) : null}
@@ -73,7 +73,7 @@ export default function MyLimits() {
           {now.decides ? (
             <div className="row">
               {said !== 'yes' ? (
-                <Button color="green" variant="solid" disabled={busy} onClick={() => run(() => answerSetting({ linkId, kind, value, yes: true }))}>
+                <Button color="success" variant="solid" disabled={busy} onClick={() => run(() => answerSetting({ linkId, kind, value, yes: true }))}>
                   Yes, turn it on
                 </Button>
               ) : null}

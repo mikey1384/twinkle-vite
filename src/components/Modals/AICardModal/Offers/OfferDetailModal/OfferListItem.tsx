@@ -112,7 +112,6 @@ export default function OfferListItem({
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
               <Button
                 onClick={handleAcceptClick}
-                color="oceanBlue"
                 variant="solid"
                 mobilePadding="0.5rem"
                 style={{ borderRadius: 9 }}
@@ -132,7 +131,6 @@ export default function OfferListItem({
               {!isOwnOffer && (
                 <Button
                   onClick={handleToggleHide}
-                  color="darkGray"
                   variant="ghost"
                   mobilePadding="0.5rem"
                   style={{ borderRadius: 9 }}

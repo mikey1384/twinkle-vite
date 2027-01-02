@@ -40,7 +40,7 @@ export default function ChoiceRound({
         <h2>
           {score} of {round.total} right
         </h2>
-        <Button color="logoBlue" onClick={onAgain}>
+        <Button onClick={onAgain}>
           {againLabel}
         </Button>
       </section>
@@ -79,7 +79,7 @@ export default function ChoiceRound({
       </div>
       {error && <p role="alert">{error}</p>}
       {answered && (
-        <Button color="logoBlue" onClick={handleNext}>
+        <Button onClick={handleNext}>
           {answered.done ? 'See how I did' : 'Next'}
         </Button>
       )}

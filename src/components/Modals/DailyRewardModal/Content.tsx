@@ -238,7 +238,7 @@ export default function Content({
           variant="ghost"
           shape="pill"
           size="sm"
-          color={linkColor}
+          color="theme"
           onClick={onHideBonusSummary}
         >
           <Icon icon="chevron-left" /> Back to summary
@@ -343,7 +343,6 @@ export default function Content({
                     : `We couldn't load your bonus question. It may still be getting prepared, so try again in a moment.`}
               </p>
               <Button
-                color="logoBlue"
                 variant="solid"
                 onClick={
                   loadFailed

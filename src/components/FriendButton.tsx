@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import Button from '~/components/Button';
+import Button, { type ButtonProps } from '~/components/Button';
 import Icon from '~/components/Icon';
 import { useAppContext, useKeyContext } from '~/contexts';
 import { Color } from '~/constants/css';
@@ -37,8 +37,8 @@ export default function FriendButton({
   // the host's own button look (so it matches its neighbours); a function gets
   // the current state, so a host can tint "Friends" / "Requested"
   buttonProps?:
-    | Record<string, any>
-    | ((state: FriendState) => Record<string, any>);
+    | Partial<ButtonProps>
+    | ((state: FriendState) => Partial<ButtonProps>);
   // a list that already knows the state (the Friends page) skips the lookup
   initialState?: FriendState;
   // told after an add/remove succeeds (the Friends page re-sorts its lists)
@@ -276,7 +276,6 @@ export default function FriendButton({
       <Button
         variant="soft"
         tone="raised"
-        color="logoBlue"
         loading={busy}
         disabled={busy}
         {...(typeof buttonProps === 'function'

@@ -233,7 +233,6 @@ export default function SystemPromptShared() {
         </FilterBar>
         {newPromptsAvailable && (
           <Button
-            color="logoBlue"
             variant="soft"
             tone="raised"
             onClick={handleRefresh}
@@ -354,7 +353,6 @@ export default function SystemPromptShared() {
             <Button
               loading={loadingMore}
               variant="soft"
-              color="logoBlue"
               tone="raised"
               onClick={handleLoadMore}
               disabled={loadingMore}

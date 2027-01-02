@@ -81,7 +81,7 @@ export default function AiEnergySponsorButton({
           disabled={disabled}
           disabledOpacity={disabled ? 0.72 : undefined}
           onClick={sponsor}
-          color={themeName}
+          theme={themeName}
         >
           <Icon icon="bolt" />
           <span style={{ marginLeft: '0.6rem' }}>{buttonLabel}</span>

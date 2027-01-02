@@ -16,7 +16,6 @@ import {
 } from '~/constants/defaultValues';
 import { Color } from '~/constants/css';
 import { useAppContext, useManagementContext } from '~/contexts';
-import { useRoleColor } from '~/theme/hooks/useRoleColor';
 
 export default function EditSupermodModal({
   onHide,
@@ -26,11 +25,6 @@ export default function EditSupermodModal({
   target: any;
 }) {
   const { pendingAction, runAction } = usePendingAction();
-  const doneRole = useRoleColor('done', { fallback: 'blue' });
-  const doneColor = useMemo(
-    () => doneRole.getColor() || Color.blue(),
-    [doneRole]
-  );
   const onSetUserState = useAppContext((v) => v.user.actions.onSetUserState);
   const changeSupermodRole = useAppContext(
     (v) => v.requestHelpers.changeSupermodRole
@@ -116,7 +110,7 @@ export default function EditSupermodModal({
             variant="solid"
             tone="raised"
             text={selectedRole || 'Not Selected'}
-            color="darkerGray"
+            color="neutral"
             menuProps={editMenuItems}
             onDropdownShown={setDropdownShown}
           />
@@ -131,7 +125,6 @@ export default function EditSupermodModal({
           </Button>
           <Button
             loading={pendingAction === 'handleSubmit'}
-            color={doneColor}
             disabled={role === selectedRole}
             onClick={handleSubmit}
           >

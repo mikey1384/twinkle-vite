@@ -31,7 +31,7 @@ export default function RechargeAiEnergyConfirmModal({
         </div>
       }
       descriptionFontSize="1.35rem"
-      confirmButtonColor="orange"
+      confirmButtonColor="theme"
       confirmButtonLabel="Recharge"
       disabled={loading}
       onHide={onHide}

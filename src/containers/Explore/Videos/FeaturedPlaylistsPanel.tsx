@@ -70,7 +70,7 @@ export default function FeaturedPlaylistsPanel() {
         onClick: handleOpenSelectPlaylistsToPinModal,
         variant: 'soft' as const,
         tone: 'raised' as const,
-        color: 'darkerGray'
+        color: 'neutral' as const
       }
     ];
     if (featuredPlaylists?.length) {
@@ -79,7 +79,7 @@ export default function FeaturedPlaylistsPanel() {
         onClick: onOpenReorderFeaturedPlaylists,
         variant: 'soft' as const,
         tone: 'raised' as const,
-        color: 'darkerGray'
+        color: 'neutral' as const
       });
     }
     return buttons;

@@ -180,7 +180,7 @@ export default function Suggested({
             {mode === 'suggested' && (
               <div style={{ display: 'flex', gap: '0.6rem' }}>
                 <Button
-                  color="green"
+                  color="success"
                   variant="soft"
                   tone="raised"
                   disabled={busyUserId === member.userId}
@@ -192,7 +192,7 @@ export default function Suggested({
                   Add
                 </Button>
                 <Button
-                  color="darkerGray"
+                  color="neutral"
                   variant="soft"
                   tone="raised"
                   disabled={busyUserId === member.userId}
@@ -292,7 +292,7 @@ export default function Suggested({
               </span>
               <Button
                 loading={busyUserId === member.userId}
-                color="green"
+                color="success"
                 variant="soft"
                 tone="raised"
                 disabled={busyUserId === member.userId}
@@ -300,7 +300,7 @@ export default function Suggested({
               >
                 Confirm add
               </Button>
-              <Button color="darkerGray" variant="soft" tone="raised" onClick={() => setConfirmingAddId(0)}>
+              <Button color="neutral" variant="soft" tone="raised" onClick={() => setConfirmingAddId(0)}>
                 Cancel
               </Button>
             </div>
@@ -318,10 +318,10 @@ export default function Suggested({
                 }}
                 style={{ flex: 1, minWidth: '20rem', padding: '0.6rem 0.8rem', fontSize: '1.4rem' }}
               />
-              <Button loading={busyUserId === dismissing.userId} color="red" variant="soft" tone="raised" disabled={!dismissing.note.trim()} onClick={handleDismiss}>
+              <Button loading={busyUserId === dismissing.userId} color="danger" variant="soft" tone="raised" disabled={!dismissing.note.trim()} onClick={handleDismiss}>
                 Dismiss
               </Button>
-              <Button color="darkerGray" variant="soft" tone="raised" onClick={() => setDismissing(null)}>
+              <Button color="neutral" variant="soft" tone="raised" onClick={() => setDismissing(null)}>
                 Cancel
               </Button>
             </div>

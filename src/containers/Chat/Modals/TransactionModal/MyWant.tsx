@@ -5,7 +5,6 @@ import Button from '~/components/Button';
 import SelectedCards from './SelectedCards';
 import SelectedGroups from './SelectedGroups';
 import { css } from '@emotion/css';
-import { useKeyContext } from '~/contexts';
 import { borderRadius, Color } from '~/constants/css';
 import { SITE_NAME } from '~/constants/siteBrand';
 
@@ -38,7 +37,6 @@ export default function MyWant({
   selectedGroupIds: number[];
   groupObjs: Record<number, any>;
 }) {
-  const profileTheme = useKeyContext((v) => v.myState.profileTheme);
   const selectedGroups = useMemo(
     () => selectedGroupIds.map((id) => groupObjs[id]).filter(Boolean),
     [selectedGroupIds, groupObjs]
@@ -131,7 +129,6 @@ export default function MyWant({
                         fontSize: '3.5rem',
                         padding: '1.5rem'
                       }}
-                      color={profileTheme}
                       onClick={onShowAICardSelector}
                     >
                       <Icon icon="cards-blank" />
@@ -166,7 +163,6 @@ export default function MyWant({
                         fontSize: '3.5rem',
                         padding: '1.5rem'
                       }}
-                      color={profileTheme}
                       onClick={onShowGroupSelector}
                     >
                       <Icon icon="users" />
@@ -202,7 +198,6 @@ export default function MyWant({
                     fontSize: '3.5rem',
                     padding: '1.5rem'
                   }}
-                  color={profileTheme}
                   onClick={onShowAICardSelector}
                 >
                   <Icon icon="cards-blank" />
@@ -233,7 +228,6 @@ export default function MyWant({
                     fontSize: '3.5rem',
                     padding: '1.5rem'
                   }}
-                  color={profileTheme}
                   onClick={onShowGroupSelector}
                 >
                   <Icon icon="users" />

@@ -76,7 +76,7 @@ export default function NotesEditorModal({
             Cancel
           </Button>
           <Button
-            color={themeColor}
+            theme={themeColor}
             style={chatTopicButtonStyle(themeColor)}
             loading={saving}
             disabled={saving || tooLong || unchanged}

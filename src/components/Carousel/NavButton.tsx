@@ -24,7 +24,7 @@ export default function NavButton({
         `}
         variant="solid"
         tone="raised"
-        color="darkerGray"
+        color="neutral"
         onClick={handleClick}
       >
         <Icon icon={left ? 'chevron-left' : 'chevron-right'} />

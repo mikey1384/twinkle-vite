@@ -401,7 +401,6 @@ export default function LiveNowPicker({
   liveMembers,
   anchor,
   insideRefs,
-  buttonColor,
   onChoose,
   onOpenApp,
   onDismiss,
@@ -417,7 +416,6 @@ export default function LiveNowPicker({
   anchor: HTMLElement | null;
   // taps here are not "outside" (the row, which toggles the picker itself)
   insideRefs: React.RefObject<HTMLElement | null>[];
-  buttonColor: string;
   onChoose: (
     member: LiveNowMember,
     action: PrimaryJoinAction,
@@ -680,7 +678,7 @@ export default function LiveNowPicker({
                   </span>
                 </span>
                 <Button
-                  color={challengeAccepted ? 'green' : buttonColor}
+                  color={challengeAccepted ? 'success' : 'theme'}
                   variant={challengeAccepted ? 'solid' : 'soft'}
                   tone="raised"
                   size="sm"
@@ -704,7 +702,7 @@ export default function LiveNowPicker({
                 </Button>
                 {alsoWatch ? (
                   <Button
-                    color={buttonColor}
+                    color="theme"
                     variant="outline"
                     tone="flat"
                     size="sm"

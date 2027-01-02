@@ -77,7 +77,7 @@ export default function PasteCode({
             justifyContent: 'center'
           }}
         >
-          <Button variant="soft" tone="raised" color="green" onClick={() => setWatched(true)}>
+          <Button variant="soft" tone="raised" color="success" onClick={() => setWatched(true)}>
             I followed along the video. What now?
           </Button>
         </div>

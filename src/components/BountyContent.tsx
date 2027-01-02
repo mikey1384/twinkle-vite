@@ -11,7 +11,6 @@ import BountyChallenge, {
 } from '~/components/BountyChallenge';
 import BountySubjectPlayer from '~/components/BountySubjectPlayer';
 import { Color } from '~/constants/css';
-import { useRoleColor } from '~/theme/hooks/useRoleColor';
 import {
   canPlayBountySubject,
   getBountySubjectAppPath,
@@ -47,10 +46,6 @@ export default function BountyContent({
   theme?: string;
 }) {
   const navigate = useNavigate();
-  const { colorKey: buttonColor } = useRoleColor('button', {
-    themeName: theme,
-    fallback: 'logoBlue'
-  });
   const [playerShown, setPlayerShown] = useState(false);
   const appTitle = bounty.buildTitle || 'Lumine app';
   const appAvailable = !!(bounty.appAvailable && bounty.buildId);
@@ -154,7 +149,7 @@ export default function BountyContent({
           {playerSrc && !playerShown ? (
             <Button
               className="bounty-content__play"
-              color="pink"
+              color="partner"
               variant="solid"
               tone="raised"
               size={compact ? 'sm' : 'lg'}
@@ -169,7 +164,7 @@ export default function BountyContent({
           {appAvailable && (
             <Button
               className="bounty-content__try"
-              color={theme === 'gold' ? 'logoBlue' : buttonColor}
+              theme={theme}
               variant="solid"
               tone="raised"
               size={compact ? 'sm' : 'lg'}

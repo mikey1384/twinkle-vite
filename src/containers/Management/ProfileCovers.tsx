@@ -58,7 +58,7 @@ export default function ProfileCovers() {
                   alt={`${member.username}'s current cover photo`}
                   style={{ objectPosition: `${focalPoint(x)}% ${focalPoint(y)}%` }}
                 />
-                <Button color="red" onClick={() => setConfirmShown(true)}>
+                <Button color="danger" onClick={() => setConfirmShown(true)}>
                   Remove cover
                 </Button>
               </>
@@ -74,7 +74,7 @@ export default function ProfileCovers() {
           description={`Take down ${member.username}'s cover photo? They can add a new one.`}
           descriptionFontSize="1.7rem"
           confirmButtonLabel="Remove cover"
-          confirmButtonColor="red"
+          confirmButtonColor="danger"
           onHide={() => setConfirmShown(false)}
           onConfirm={() => handleRemoveCover(member, coverUrl)}
         />

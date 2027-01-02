@@ -129,7 +129,6 @@ export default function AppRewardsModal({
             context={rewardsAskContext(app)}
           />
           <Button
-            color="logoBlue"
             variant="solid"
             tone="flat"
             shape="rounded"

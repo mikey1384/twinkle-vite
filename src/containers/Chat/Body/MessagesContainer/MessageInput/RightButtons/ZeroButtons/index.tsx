@@ -5,12 +5,8 @@ import InfoModal from './InfoModal';
 import { addCommasToNumber } from '~/helpers/stringHelpers';
 
 export default function ZeroButtons({
-  buttonColor,
-  buttonHoverColor,
   zEnergy
 }: {
-  buttonColor: string;
-  buttonHoverColor: string;
   zEnergy: number;
 }) {
   const [infoModalShown, setInfoModalShown] = useState(false);
@@ -25,9 +21,7 @@ export default function ZeroButtons({
         variant="soft"
         tone="raised"
         onClick={() => setInfoModalShown(true)}
-        color={buttonColor}
         mobilePadding="0.5rem"
-        hoverColor={buttonHoverColor}
       >
         <Icon size="lg" icon={zEnergy ? 'battery-full' : 'battery-empty'} />
         <span style={{ marginLeft: '0.7rem' }}>{displayedZEnergy}</span>

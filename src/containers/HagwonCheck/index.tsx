@@ -158,7 +158,6 @@ export default function HagwonCheck() {
           <h1>{t('불러오지 못했습니다', 'We couldn’t load the list')}</h1>
           <Button
             variant="solid"
-            color="logoBlue"
             stretch
             style={{ minHeight: 52 }}
             onClick={() => {
@@ -222,12 +221,12 @@ export default function HagwonCheck() {
             </label>
           ))}
           <div className="answers">
-            <Button variant="solid" color="logoBlue" stretch loading={busy && !confirmNo} disabled={!ids.length} style={{ minHeight: 52 }} onClick={() => answer(true)}>
+            <Button variant="solid" stretch loading={busy && !confirmNo} disabled={!ids.length} style={{ minHeight: 52 }} onClick={() => answer(true)}>
               {ids.length ? t(`${ids.length}명, 저희 학생입니다`, `Yes, ${ids.length === 1 ? 'this is our student' : `these ${ids.length} are ours`}`) : t('저희 학생입니다', 'Our student')}
             </Button>
             <Button
               variant="soft"
-              color={confirmNo ? 'rose' : 'darkerGray'}
+              color={confirmNo ? 'danger' : 'neutral'}
               stretch
               loading={busy && confirmNo}
               disabled={!ids.length}
