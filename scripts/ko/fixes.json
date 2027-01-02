@@ -246,5 +246,7 @@
  "Branch ready to send": "보낼 브랜치가 준비됐어요",
  "Finish your message": "쓰던 메시지 마저 쓰기",
  "What should we change?": "무엇을 바꿔 볼까요?",
- "What should we make?": "무엇을 만들어 볼까요?"
+ "What should we make?": "무엇을 만들어 볼까요?",
+ "Calling...": "전화 거는 중...",
+ "(left)": "(나감)"
 }

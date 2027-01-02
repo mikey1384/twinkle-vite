@@ -4,7 +4,7 @@ import {
   activeWritingGap,
   writingProvenance
 } from '../src/helpers/hooks/useWritingProvenance';
-import { isPolishableText } from '../src/helpers/writingPolish';
+import { isPolishableText, ownWords } from '../src/helpers/writingPolish';
 
 test('only contiguous writing intervals count, including the final submit interval', () => {
   assert.equal(activeWritingGap(null, 6000), 0);
@@ -34,4 +34,13 @@ test('Polish takes 10 to 6,000 characters, counted like the API', () => {
   assert.equal(isPolishableText('😀'.repeat(9)), false);
   assert.equal(isPolishableText('😀'.repeat(6000)), true);
   assert.equal(isPolishableText('a'.repeat(6001)), false);
+});
+
+test('a sentence added after a polish stays with the author’s own words', () => {
+  const now = 'Polished text.\n\nOne more thing.';
+  assert.equal(ownWords('my text', 'Polished text.', now), 'my text\n\nOne more thing.');
+  assert.equal(ownWords('my text', 'Polished text.', 'Hi! Polished text.'), 'Hi! my text');
+  assert.equal(ownWords('my text', 'Polished text.', 'Polished text.'), 'my text');
+  // edited inside: the first draft is kept as it was
+  assert.equal(ownWords('my text', 'Polished text.', 'Polished new text.'), 'my text');
 });

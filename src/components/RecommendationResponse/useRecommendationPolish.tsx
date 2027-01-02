@@ -3,7 +3,7 @@ import { css, cx } from '@emotion/css';
 import { useAppContext } from '~/contexts';
 import { TactileActionButton } from '~/components/ContentActions';
 import { polishVisibilityCls } from '~/components/WritingPolish';
-import { isPolishableText } from '~/helpers/writingPolish';
+import { isPolishableText, ownWords } from '~/helpers/writingPolish';
 import { codePointLength, clampNote } from '~/helpers/recommendationNotes';
 import { RECOMMENDATION_REPLY_MAX } from '~/helpers/recommendationAuthorResponses';
 import {
@@ -66,23 +66,47 @@ export default function useRecommendationPolish({
   const [noteBeforePolish, setNoteBeforePolish] = useState<string | null>(
     original ?? null
   );
+  const [polishedNote, setPolishedNote] = useState(original ? noteText : '');
+  const changedSincePolish = noteText.trim() !== polishedNote.trim();
   const [notePolishHint, setNotePolishHint] = useState('');
   const polishRequest = useRef(0);
   const polishInFlight = useRef(false);
-  useEffect(() => () => { polishRequest.current++; }, []);
+  useEffect(
+    () => () => {
+      polishRequest.current++;
+    },
+    []
+  );
 
   return {
     pending: polishingNote,
     inFlight: polishInFlight,
     original: noteBeforePolish,
-    applied: noteBeforePolish !== null && noteText.trim() !== noteBeforePolish.trim(),
+    applied:
+      noteBeforePolish !== null && noteText.trim() !== noteBeforePolish.trim(),
     hint: notePolishHint,
     reset: resetNotePolish,
     recordEdit(value: string) {
-      if (!value.trim() || value.trim() === noteBeforePolish?.trim()) setNoteBeforePolish(null);
+      if (!value.trim() || value.trim() === noteBeforePolish?.trim())
+        setNoteBeforePolish(null);
       if (notePolishHint) setNotePolishHint('');
     },
-    button: isReply && noteBeforePolish !== null ? (
+    // words added after a polish can be polished too: Polish comes back beside Undo
+    button:
+      noteBeforePolish === null ? (
+        polishButton()
+      ) : changedSincePolish && canPolish ? (
+        <>
+          {polishButton()}
+          {undoButton()}
+        </>
+      ) : (
+        undoButton()
+      )
+  };
+
+  function undoButton() {
+    return isReply ? (
       <TactileActionButton
         type="button"
         variant="neutral"
@@ -94,7 +118,7 @@ export default function useRecommendationPolish({
       >
         Undo
       </TactileActionButton>
-    ) : noteBeforePolish !== null ? (
+    ) : (
       <button
         type="button"
         className={noteUndoCss}
@@ -103,7 +127,11 @@ export default function useRecommendationPolish({
       >
         Undo
       </button>
-    ) : (
+    );
+  }
+
+  function polishButton() {
+    return (
       <TactileActionButton
         type="button"
         variant="neutral"
@@ -111,7 +139,13 @@ export default function useRecommendationPolish({
         className={cx(notePolishBtnCss, polishVisibilityCls)}
         data-polish-idle={!canPolish && !polishingNote ? '' : undefined}
         title="Polish with AI"
-        aria-label={isReply ? 'Polish reply with AI' : singleLine ? 'Polish public line with AI' : 'Polish note with AI'}
+        aria-label={
+          isReply
+            ? 'Polish reply with AI'
+            : singleLine
+              ? 'Polish public line with AI'
+              : 'Polish note with AI'
+        }
         loading={polishingNote}
         disabled={saving || polishingNote || !canPolish}
         onClick={handlePolishNote}
@@ -119,8 +153,8 @@ export default function useRecommendationPolish({
         {!polishingNote && <span aria-hidden="true">✨</span>}
         <span>Polish</span>
       </TactileActionButton>
-    )
-  };
+    );
+  }
 
   async function handlePolishNote() {
     const source = noteText.trim();
@@ -131,19 +165,31 @@ export default function useRecommendationPolish({
     setError('');
     setNotePolishHint('');
     try {
-      const result = await polishWriting(source, isReply ? undefined : { context: 'recommendation_note' });
+      const result = await polishWriting(
+        source,
+        isReply ? undefined : { context: 'recommendation_note' }
+      );
       if (request !== polishRequest.current) return;
       const draft = String(result?.polishedText || '').trim();
-      const polished = clampNote(singleLine ? draft.replace(/[\r\n]+/gu, ' ') : draft).trim();
+      const polished = clampNote(
+        singleLine ? draft.replace(/[\r\n]+/gu, ' ') : draft
+      ).trim();
       if (isReply && codePointLength(polished) > RECOMMENDATION_REPLY_MAX) {
-        setNotePolishHint('The polished reply was too long. Your draft is unchanged.');
+        setNotePolishHint(
+          'The polished reply was too long. Your draft is unchanged.'
+        );
         return;
       }
       if (!polished || result?.unchanged || polished === source) {
-        setNotePolishHint(isReply ? 'Your reply reads well as it is.' : 'Your note reads well as it is.');
+        setNotePolishHint(
+          isReply
+            ? 'Your reply reads well as it is.'
+            : 'Your note reads well as it is.'
+        );
         return;
       }
-      setNoteBeforePolish(noteText);
+      setNoteBeforePolish(ownNote() ?? noteText);
+      setPolishedNote(polished);
       setNoteText(polished);
       reportFeatureHealth({
         feature: 'ai_polish_ui',
@@ -174,8 +220,9 @@ export default function useRecommendationPolish({
   }
 
   function handleUndoNotePolish() {
-    if (noteBeforePolish === null) return;
-    setNoteText(noteBeforePolish);
+    const own = ownNote();
+    if (own === null) return;
+    setNoteText(own);
     setNoteBeforePolish(null);
     setNotePolishHint('');
     focus?.();
@@ -184,6 +231,13 @@ export default function useRecommendationPolish({
       outcome: 'undone',
       detail: 'recommendation_note'
     });
+  }
+
+  // their own wording, with anything they added since the polish
+  function ownNote() {
+    return noteBeforePolish === null
+      ? null
+      : ownWords(noteBeforePolish, polishedNote, noteText);
   }
 
   function resetNotePolish() {

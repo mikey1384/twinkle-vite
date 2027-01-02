@@ -13,6 +13,7 @@ export default function useEditPolish(
     replaceText,
     initial: initialOriginal ? {
       originalContent: initialOriginal, polishedField: 'body',
+      polishedText: text,
       activeMs: 0, pastedChars: 0
     } : undefined
   });

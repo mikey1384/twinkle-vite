@@ -12,7 +12,7 @@ import Button from '~/components/Button';
 import FriendButton from '~/components/FriendButton';
 import ContentLink from '~/components/ContentLink';
 import { useAppContext } from '~/contexts';
-import { ko } from '~/ko';
+import { ko, koMix, nim, uiLang } from '~/ko';
 import { NoticeInKorean } from '~/ko/InKorean';
 import { useContributionInviteStatusUpdater } from '~/helpers/hooks/useContributionInviteStatusUpdater';
 import { resolveColorValue } from '~/theme/resolveColor';
@@ -29,6 +29,32 @@ import {
 } from '~/helpers/buildAppNotificationSummary';
 import { getRecommendationResponseNoticeText } from '~/helpers/recommendationAuthorResponses';
 import RecommendationResponseTargetLink from './RecommendationResponseTargetLink';
+
+// "liked your comment" is "내 댓글에 좋아요를 눌렀어요": what it was done to comes
+// first in Korean. {0} is what they did, {1} what they did it to.
+function InOrder({
+  korean,
+  before = '',
+  did,
+  between = '',
+  children
+}: {
+  korean: string;
+  before?: string;
+  did: React.ReactNode;
+  between?: string;
+  children: React.ReactNode;
+}) {
+  if (uiLang === 'ko') return <>{koMix(korean, did, children)}</>;
+  return (
+    <>
+      {before ? `${before} ` : ''}
+      {did} {between}
+      {between && children ? ' ' : ''}
+      {children}
+    </>
+  );
+}
 
 function NotiMessage({
   actionObj,
@@ -283,20 +309,24 @@ function NotiMessage({
         'sent an update';
       const buildTitle = targetObj.content || actionObj.eventLabel || 'Build';
       return (
-        <>
-          <span style={{ color: infoColorValue, fontWeight: 'bold' }}>
-            <NoticeInKorean text={summary} />
-          </span>
-          {summaryNamesApp(summary, buildTitle) ? null : (
+        <NoticeInKorean text={summary}>
+          {(shown) => (
             <>
-              {' '}
-              in{' '}
-              <span style={{ color: targetLinkColor, fontWeight: 'bold' }}>
-                {buildTitle}
+              <span style={{ color: infoColorValue, fontWeight: 'bold' }}>
+                {shown}
               </span>
+              {summaryNamesApp(summary, buildTitle) ? null : (
+                <>
+                  {' '}
+                  in{' '}
+                  <span style={{ color: targetLinkColor, fontWeight: 'bold' }}>
+                    {buildTitle}
+                  </span>
+                </>
+              )}
             </>
           )}
-        </>
+        </NoticeInKorean>
       );
     }
     case 'recommendationResponse': {
@@ -322,24 +352,31 @@ function NotiMessage({
         });
       return (
         <>
-          <span
-            style={{ color: infoColorValue, fontWeight: 'bold' }}
-            data-recommendation-response-kind={
-              actionObj.responseKind || 'thank'
+          <InOrder
+            korean={label ? '{1} 추천에 {0}' : '내 추천에 {0}'}
+            did={
+              <span
+                style={{ color: infoColorValue, fontWeight: 'bold' }}
+                data-recommendation-response-kind={
+                  actionObj.responseKind || 'thank'
+                }
+              >
+                {uiLang !== 'ko'
+                  ? action
+                  : actionObj.responseKind === 'reply'
+                    ? '답했어요'
+                    : '고맙다고 했어요'}
+              </span>
             }
+            between={context}
           >
-            {action}
-          </span>{' '}
-          {context}
-          {label && (
-            <>
-              {'\u00a0'}
+            {label && (
               <RecommendationResponseTargetLink
                 targetObj={targetObj}
                 label={label}
               />
-            </>
-          )}
+            )}
+          </InOrder>
           {actionObj.responseKind !== 'reply' && (
             <span aria-hidden="true" style={{ color: '#e11d48' }}>
               {'\u00a0♥'}
@@ -355,11 +392,15 @@ function NotiMessage({
     }
     case 'like':
       return (
-        <>
-          <span style={{ color: infoColorValue, fontWeight: 'bold' }}>
-            liked
-          </span>{' '}
-          <span>your</span>{' '}
+        <InOrder
+          korean="내 {1}에 {0}"
+          did={
+            <span style={{ color: infoColorValue, fontWeight: 'bold' }}>
+              liked
+            </span>
+          }
+          between="your"
+        >
           <ContentLink
             contentType={targetObj.contentType}
             rootType={targetObj.passType}
@@ -371,7 +412,7 @@ function NotiMessage({
             }}
             label=""
           />
-        </>
+        </InOrder>
       );
     case 'buildFavorite':
       return (
@@ -391,14 +432,18 @@ function NotiMessage({
       );
     case 'mention':
       return (
-        <>
-          <span style={{ color: mentionColorValue, fontWeight: 'bold' }}>
-            mentioned you
-          </span>{' '}
-          in{' '}
+        <InOrder
+          korean="{1}에서 {0}"
+          did={
+            <span style={{ color: mentionColorValue, fontWeight: 'bold' }}>
+              mentioned you
+            </span>
+          }
+          between="in"
+        >
           {targetObj.contentType === 'user' ? (
             <>
-              their{' '}
+              {uiLang === 'ko' ? '' : 'their '}
               <Link
                 style={{ color: contentLinkColor, fontWeight: 'bold' }}
                 to={`/users/${targetObj.content}`}
@@ -408,7 +453,7 @@ function NotiMessage({
             </>
           ) : (
             <>
-              a{' '}
+              {uiLang === 'ko' ? '' : 'a '}
               <ContentLink
                 contentType={targetObj.contentType}
                 content={{
@@ -422,7 +467,7 @@ function NotiMessage({
               />
             </>
           )}
-        </>
+        </InOrder>
       );
     case 'recommendation': {
       let contentPath;
@@ -438,11 +483,17 @@ function NotiMessage({
         contentPath = targetObj.id;
       }
       return (
-        <>
-          <span style={{ color: recommendationColorValue, fontWeight: 'bold' }}>
-            recommended
-          </span>{' '}
-          <span>your</span>{' '}
+        <InOrder
+          korean="내 {1}에 {0}"
+          did={
+            <span
+              style={{ color: recommendationColorValue, fontWeight: 'bold' }}
+            >
+              {uiLang === 'ko' ? '추천을 남겼어요' : 'recommended'}
+            </span>
+          }
+          between="your"
+        >
           {targetObj.contentType === 'xpChange' ? (
             <b
               style={{
@@ -464,7 +515,7 @@ function NotiMessage({
               label=""
             />
           )}
-        </>
+        </InOrder>
       );
     }
     case 'reward': {
@@ -503,37 +554,51 @@ function NotiMessage({
 
         return (
           <>
-            <b style={{ color: rewardColorValue }}>also recommended</b>{' '}
-            {rewardRootType === 'xpChange' ? (
-              <b
-                style={{ color: missionLinkColor }}
-              >{`${targetObj?.user?.username}'s Daily Tasks bonus`}</b>
-            ) : (
-              <ContentLink
-                style={{
-                  color:
+            <InOrder
+              korean="{1}에 {0}"
+              did={
+                <b style={{ color: rewardColorValue }}>
+                  {uiLang === 'ko'
+                    ? '함께 추천을 남겼어요'
+                    : 'also recommended'}
+                </b>
+              }
+            >
+              {rewardRootType === 'xpChange' ? (
+                <b
+                  style={{ color: missionLinkColor }}
+                >{`${targetObj?.user?.username}'s Daily Tasks bonus`}</b>
+              ) : (
+                <ContentLink
+                  style={{
+                    color:
+                      rewardRootType === 'pass'
+                        ? missionLinkColor
+                        : contentLinkColor
+                  }}
+                  content={{
+                    id: rewardRootId,
+                    title: `${
+                      rewardRootType === 'pass'
+                        ? uiLang === 'ko'
+                          ? `${targetObj?.user?.username}${nim(targetObj?.user?.username)}의`
+                          : `${targetObj?.user?.username}'s`
+                        : uiLang === 'ko'
+                          ? '이'
+                          : 'this'
+                    } ${rewardRootLabel}`,
+                    missionType: rewardRootMissionType
+                  }}
+                  contentType={
                     rewardRootType === 'pass'
-                      ? missionLinkColor
-                      : contentLinkColor
-                }}
-                content={{
-                  id: rewardRootId,
-                  title: `${
-                    rewardRootType === 'pass'
-                      ? `${targetObj?.user?.username}'s`
-                      : 'this'
-                  } ${rewardRootLabel}`,
-                  missionType: rewardRootMissionType
-                }}
-                contentType={
-                  rewardRootType === 'pass'
-                    ? rewardRootTargetType
-                    : rewardRootType
-                }
-                rootType={rewardRootTargetType}
-                label=""
-              />
-            )}{' '}
+                      ? rewardRootTargetType
+                      : rewardRootType
+                  }
+                  rootType={rewardRootTargetType}
+                  label=""
+                />
+              )}
+            </InOrder>{' '}
             <p style={{ fontWeight: 'bold', color: Color.brownOrange() }}>
               You earn {actionObj.amount} {SITE_NAME} Coin
               {actionObj.amount > 1 ? 's' : ''}!
@@ -702,18 +767,25 @@ function NotiMessage({
       );
     case 'subject':
       return (
-        <>
-          <span>added a </span>
-          <ContentLink
-            contentType="subject"
-            content={{
-              id: actionObj.id,
-              title: `subject (${truncatedActionText})`
-            }}
-            style={{ color: contentLinkColor }}
-            label=""
-          />{' '}
-          <span>to your </span>
+        <InOrder
+          korean="내 {1}에 새 주제글을 올렸어요: {0}"
+          before="added a"
+          did={
+            <ContentLink
+              contentType="subject"
+              content={{
+                id: actionObj.id,
+                title:
+                  uiLang === 'ko'
+                    ? truncatedActionText
+                    : `subject (${truncatedActionText})`
+              }}
+              style={{ color: contentLinkColor }}
+              label=""
+            />
+          }
+          between="to your"
+        >
           <ContentLink
             contentType={targetObj.contentType}
             content={{
@@ -733,7 +805,7 @@ function NotiMessage({
             }}
             label=""
           />
-        </>
+        </InOrder>
       );
     // "Ask my teacher" ended 12-24; older notices keep their line
     case 'classAsk':
@@ -803,13 +875,18 @@ function NotiMessage({
       return (
         <>
           <span style={{ color: mentionColorValue, fontWeight: 'bold' }}>
-            {declined ? 'has an update on your web address:' : 'sent your web address request to your parent:'}
+            {declined
+              ? 'has an update on your web address:'
+              : 'sent your web address request to your parent:'}
           </span>{' '}
           {targetObj.content || 'your web address'}
           {appPath && (
             <>
               {' '}
-              <Link to={appPath} style={{ color: targetLinkColor, fontWeight: 'bold' }}>
+              <Link
+                to={appPath}
+                style={{ color: targetLinkColor, fontWeight: 'bold' }}
+              >
                 {declined ? 'Send it again' : 'See its progress'}
               </Link>
             </>
@@ -832,18 +909,25 @@ function NotiMessage({
       return (
         <>
           <span style={{ color: mentionColorValue, fontWeight: 'bold' }}>
-            {verified ? 'says your web address is all set:' : 'says your web address has 1 step left:'}
+            {verified
+              ? 'says your web address is all set:'
+              : 'says your web address has 1 step left:'}
           </span>{' '}
           <b>{targetObj.content || 'your address'}</b>
           {verified
             ? '. Your email is confirmed.'
             : `. Check the email from the domain company and click its confirm link. ${
-                daysLeft > 0 ? `${daysLeft} day${daysLeft === 1 ? '' : 's'} left before the address is paused.` : 'Please do it today, or the address is paused.'
+                daysLeft > 0
+                  ? `${daysLeft} day${daysLeft === 1 ? '' : 's'} left before the address is paused.`
+                  : 'Please do it today, or the address is paused.'
               }`}
           {appPath && !verified && (
             <>
               {' '}
-              <Link to={appPath} style={{ color: targetLinkColor, fontWeight: 'bold' }}>
+              <Link
+                to={appPath}
+                style={{ color: targetLinkColor, fontWeight: 'bold' }}
+              >
                 Resend from your app
               </Link>
             </>
@@ -988,11 +1072,17 @@ function NotiMessage({
       );
     case 'buildCollaborationRequestAccepted':
       return (
-        <>
-          <span style={{ color: recommendationColorValue, fontWeight: 'bold' }}>
-            said yes to your join request
-          </span>{' '}
-          for{' '}
+        <InOrder
+          korean="{1} {0}"
+          did={
+            <span
+              style={{ color: recommendationColorValue, fontWeight: 'bold' }}
+            >
+              said yes to your join request
+            </span>
+          }
+          between="for"
+        >
           <Link
             to={`/build/${targetObj.id}`}
             state={{ openVersionsPanel: true }}
@@ -1001,18 +1091,28 @@ function NotiMessage({
             Build
             {targetObj.content ? ` (${truncatedTargetObjectText})` : ''}
           </Link>
-        </>
+        </InOrder>
       );
     case 'buildCeoStarted':
     case 'buildCeoEnded':
       return (
-        <>
-          <span style={{ color: recommendationColorValue, fontWeight: 'bold' }}>
-            {actionObj.contentType === 'buildCeoStarted'
-              ? 'made you CEO'
-              : 'turned off the CEO role'}
-          </span>{' '}
-          for{' '}
+        <InOrder
+          korean={
+            actionObj.contentType === 'buildCeoStarted'
+              ? '나를 {1} {0}'
+              : '{1} {0}'
+          }
+          did={
+            <span
+              style={{ color: recommendationColorValue, fontWeight: 'bold' }}
+            >
+              {actionObj.contentType === 'buildCeoStarted'
+                ? 'made you CEO'
+                : 'turned off the CEO role'}
+            </span>
+          }
+          between="for"
+        >
           <Link
             to={`/build/${targetObj.id}`}
             style={{ color: targetLinkColor, fontWeight: 'bold' }}
@@ -1020,15 +1120,19 @@ function NotiMessage({
             Build
             {targetObj.content ? ` (${truncatedTargetObjectText})` : ''}
           </Link>
-        </>
+        </InOrder>
       );
     case 'buildContributionSubmissionReminder':
       return (
-        <>
-          <span style={{ color: mentionColorValue, fontWeight: 'bold' }}>
-            is still waiting for you to look at their update
-          </span>{' '}
-          to{' '}
+        <InOrder
+          korean="{1} {0}"
+          did={
+            <span style={{ color: mentionColorValue, fontWeight: 'bold' }}>
+              is still waiting for you to look at their update
+            </span>
+          }
+          between="to"
+        >
           <Link
             to={
               // A since-deleted branch has no row (no branchNumber): open
@@ -1047,7 +1151,7 @@ function NotiMessage({
             Build
             {targetObj.content ? ` (${truncatedTargetObjectText})` : ''}
           </Link>
-        </>
+        </InOrder>
       );
     case 'buildContributionInvite': {
       const inviteId = Number(actionObj.id || 0);
@@ -1065,18 +1169,26 @@ function NotiMessage({
                 : 'pending');
       return (
         <>
-          <span style={{ color: recommendationColorValue, fontWeight: 'bold' }}>
-            invited you to join the team
-          </span>{' '}
-          for{' '}
-          <Link
-            to={`/build/${targetObj.id}`}
-            state={{ openVersionsPanel: true }}
-            style={{ color: targetLinkColor, fontWeight: 'bold' }}
+          <InOrder
+            korean="{1} {0}"
+            did={
+              <span
+                style={{ color: recommendationColorValue, fontWeight: 'bold' }}
+              >
+                invited you to join the team
+              </span>
+            }
+            between="for"
           >
-            Build
-            {targetObj.content ? ` (${truncatedTargetObjectText})` : ''}
-          </Link>
+            <Link
+              to={`/build/${targetObj.id}`}
+              state={{ openVersionsPanel: true }}
+              style={{ color: targetLinkColor, fontWeight: 'bold' }}
+            >
+              Build
+              {targetObj.content ? ` (${truncatedTargetObjectText})` : ''}
+            </Link>
+          </InOrder>
           {inviteStatus === 'pending' && inviteId && inviteBuildId ? (
             <span
               style={{

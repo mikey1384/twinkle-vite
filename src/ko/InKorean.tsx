@@ -9,7 +9,10 @@ import { uiLang } from './index';
 // and has a button under it. Each text is translated once for everyone
 // (twinkle-api helpers/user/inKorean.ts).
 type Ask = (texts: string[]) => Promise<{ korean: (string | null)[] }>;
-const done = new Map<string, string>();
+// short lines are kept in the browser, so a reload shows them in Korean at once
+// instead of English first
+const KEPT = 'twinkle-ko-lines';
+const done = new Map<string, string>(readKept());
 const asked = new Map<string, Promise<string | null>>();
 let queue: { text: string; answer: (korean: string | null) => void }[] = [];
 
@@ -41,10 +44,32 @@ async function send(ask: Ask) {
       .then((res) => res.korean)
       .catch(() => []);
     part.forEach(({ text, answer }, i) => {
-      if (korean[i]) done.set(text, korean[i]);
+      if (korean[i]) keep(text, korean[i]);
       else asked.delete(text); // may be asked again
       answer(korean[i] || null);
     });
+  }
+}
+
+function readKept(): [string, string][] {
+  try {
+    const rows = JSON.parse(window.localStorage.getItem(KEPT) || '[]');
+    return Array.isArray(rows)
+      ? rows.filter((row) => row?.length === 2 && row.every((x: unknown) => typeof x === 'string'))
+      : [];
+  } catch {
+    return [];
+  }
+}
+
+function keep(text: string, korean: string) {
+  done.set(text, korean);
+  if (text.length > 200) return;
+  try {
+    const rows = [...done].filter(([line]) => line.length <= 200).slice(-150);
+    window.localStorage.setItem(KEPT, JSON.stringify(rows));
+  } catch {
+    // no room or no storage: it is asked for again next time
   }
 }
 
@@ -63,10 +88,17 @@ function useReader() {
 }
 
 /** A short line from an app, in Korean once it is ready. */
-export function NoticeInKorean({ text }: { text: string }) {
+export function NoticeInKorean({
+  text,
+  children
+}: {
+  text: string;
+  children: (shown: string) => React.ReactNode;
+}) {
   const reads = useReader();
   const ask = useAppContext((v) => v.requestHelpers.putInKorean);
   const [korean, setKorean] = useState(() => done.get(text) || '');
+  const [original, setOriginal] = useState(false);
   const wanted = reads && isEnglish(text);
   useEffect(() => {
     setKorean(done.get(text) || '');
@@ -80,7 +112,25 @@ export function NoticeInKorean({ text }: { text: string }) {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [text, wanted]);
-  return <>{(wanted && korean) || text}</>;
+  if (!wanted || !korean || korean === text) return <>{children(text)}</>;
+  return (
+    <>
+      {children(original ? text : korean)}{' '}
+      {original ? null : <span className={markClass}>번역됨</span>}{' '}
+      <button
+        type="button"
+        className={buttonClass}
+        style={{ margin: 0, padding: '2px 4px', fontSize: '12px' }}
+        onClick={(event) => {
+          event.stopPropagation();
+          event.preventDefault();
+          setOriginal(!original);
+        }}
+      >
+        {original ? '번역 보기' : '원문 보기'}
+      </button>
+    </>
+  );
 }
 
 /** A post with "한국어로 보기" under it. */
@@ -102,6 +152,11 @@ export function PostInKorean({
   return (
     <div style={{ width: '100%', minWidth: 0 }}>
       {children(korean || text)}
+      {korean ? (
+        <span className={markClass} style={{ marginRight: '8px' }}>
+          AI가 번역했어요
+        </span>
+      ) : null}
       <button
         type="button"
         className={buttonClass}
@@ -129,6 +184,22 @@ export function PostInKorean({
     setShown(Boolean(answer));
   }
 }
+
+// translated words are always marked, so nobody takes them for the writer's own
+// (Mikey, 2027-01-02)
+const markClass = css`
+  display: inline-block;
+  padding: 1px 6px;
+  border: 1px solid #d1d5db;
+  border-radius: 4px;
+  background: #f9fafb;
+  color: #6b7280;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.5;
+  white-space: nowrap;
+  vertical-align: middle;
+`;
 
 const buttonClass = css`
   display: inline-block;

@@ -32,6 +32,15 @@ function isNestedInteractiveClick(event: React.SyntheticEvent<HTMLElement>) {
   return !!el?.closest?.('button, a, [data-feed-card-interactive="true"]');
 }
 
+// Korean: a notice says what the person did, so the name takes 이/가 ("Ann님이 친구
+// 요청을 보냈어요"). In these the person isn't the one doing it ("Ann님 요청이 있어요").
+const NAME_ALONE = new Set([
+  'classAsk',
+  'domainGuardianDeclined',
+  'domainVerify',
+  'karmaReversal'
+]);
+
 const buildAppItemClass = css`
   position: relative;
   cursor: pointer;
@@ -52,6 +61,8 @@ const buildAppContentRowClass = css`
 `;
 
 const notiBodyClass = css`
+  /* Korean words stay whole at the end of a line */
+  word-break: ${uiLang === 'ko' ? 'keep-all' : 'normal'};
   font-size: 1.35rem;
   line-height: 1.45;
   color: #475569;
@@ -159,6 +170,9 @@ function NotiItem({
       isBuildAppNotification
     ]
   );
+  const needsReview =
+    actionObj.contentType === 'ownerReview' &&
+    targetObj.reviewStatus === 'pending';
   const userLabel = useMemo(() => {
     if (actionObj.contentType !== 'pass' && actionObj.contentType !== 'fail') {
       return (
@@ -167,12 +181,17 @@ function NotiItem({
             user={user}
             color={resolveColorValue(linkColor) || linkColor}
           />
-          {uiLang === 'ko' ? nim(user?.username) : ''}{' '}
+          {uiLang === 'ko'
+            ? nim(
+                user?.username,
+                NAME_ALONE.has(actionObj.contentType) || needsReview ? '' : '이'
+              )
+            : ''}{' '}
         </div>
       );
     }
     return '';
-  }, [actionObj.contentType, linkColor, user]);
+  }, [actionObj.contentType, linkColor, needsReview, user]);
   const isToday = useMemo(() => {
     const d = new Date(Number(timeStamp) * 1000);
     const now = new Date();

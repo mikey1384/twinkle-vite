@@ -9,7 +9,7 @@ import {
   featureHealthErrorCode,
   reportFeatureHealth
 } from '~/helpers/featureHealthBeacon';
-import { isPolishableText } from '~/helpers/writingPolish';
+import { isPolishableText, ownWords } from '~/helpers/writingPolish';
 
 export interface WritingProvenance {
   typingDurationSec: number;
@@ -22,6 +22,8 @@ export interface WritingActivity {
   activeMs: number;
   pastedChars: number;
   originalContent?: string;
+  // the draft as the last polish left it, to see what was written since
+  polishedText?: string;
   polishedField?: 'title' | 'body';
 }
 
@@ -78,6 +80,8 @@ export default function useWritingProvenance({
     activity.current.polishedField ||
     (title !== undefined && !text.trim() ? 'title' : 'body');
   const source = field === 'title' ? title || '' : text;
+  const changedSincePolish =
+    polished && source.trim() !== activity.current.polishedText?.trim();
 
   // Closing the composer drops a polish still in flight: its late answer (or
   // rejection) is stale and never shows a notice or sends a health beacon.
@@ -122,6 +126,7 @@ export default function useWritingProvenance({
     if (!value && activity.current.polishedField === editedField) {
       delete activity.current.originalContent;
       delete activity.current.polishedField;
+      delete activity.current.polishedText;
       setPolished(false);
     }
     const now = Date.now();
@@ -180,8 +185,9 @@ export default function useWritingProvenance({
   function accept() {
     if (!preview || preview.before !== source || preview.field !== field)
       return;
-    activity.current.originalContent ??= preview.before;
+    activity.current.originalContent = originalNow() ?? preview.before;
     activity.current.polishedField = field;
+    activity.current.polishedText = preview.after;
     setPolished(true);
     replaceText(preview.after, field);
     invalidate();
@@ -194,12 +200,20 @@ export default function useWritingProvenance({
     }
   }
 
+  function originalNow() {
+    const { originalContent, polishedText } = activity.current;
+    return originalContent === undefined || polishedText === undefined
+      ? originalContent
+      : ownWords(originalContent, polishedText, source);
+  }
+
   function revert() {
-    const original = activity.current.originalContent;
+    const original = originalNow();
     const originalField = activity.current.polishedField;
     if (original === undefined || !originalField) return;
     delete activity.current.originalContent;
     delete activity.current.polishedField;
+    delete activity.current.polishedText;
     setPolished(false);
     replaceText(original, originalField);
     invalidate();
@@ -230,6 +244,7 @@ export default function useWritingProvenance({
         : null,
     pending,
     polished,
+    changedSincePolish,
     notice
   };
 }

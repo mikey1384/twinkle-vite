@@ -104,6 +104,13 @@ test('polish button separates the status prefix from the action label', () => {
   const idle = markup({ polished: false, canPolish: true, polish() {} });
   assert.match(idle, /<span data-polish-label="true">Polish<\/span>/);
   assert.doesNotMatch(idle, /data-polish-status/);
+
+  // a sentence added after the polish: Polish is back, with Undo beside it
+  const again = renderToStaticMarkup(WritingPolishButton({
+    writing: { polished: true, changedSincePolish: true, canPolish: true, polish() {}, revert() {} }
+  }));
+  assert.match(again, /data-polish-label="true">Polish<.*<span>Undo<\/span>/);
+  assert.doesNotMatch(again, /data-polish-status/);
 });
 
 test('comment composer toolbar wraps instead of clipping Submit and narrows polish copy', () => {

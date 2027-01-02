@@ -59,27 +59,34 @@ const strip = css`
 
 export function WritingPolishButton({ writing, disabled, edit }: Props) {
   const request = useAppContext((v) => v.requestHelpers.polishWriting);
-  if (writing.polished) {
-    return (
-      <TactileActionButton
-        variant="neutral"
-        className={polishBtnCls}
-        disabled={disabled}
-        onClick={writing.revert}
-      >
-        <span aria-hidden="true">✨</span>
-        {edit ? <span>Undo</span> : <span>
+  // Words added after a polish can be polished too, so Polish comes back beside
+  // Undo until they are (Mikey 2027-01-02).
+  const again =
+    writing.polished && writing.changedSincePolish && writing.canPolish;
+  const undo = writing.polished && (
+    <TactileActionButton
+      variant="neutral"
+      className={polishBtnCls}
+      disabled={disabled}
+      onClick={writing.revert}
+    >
+      {!again && <span aria-hidden="true">✨</span>}
+      {edit || again ? (
+        <span>Undo</span>
+      ) : (
+        <span>
           {/* Narrow composers hide the status prefix first ("✨ Revert"),
               keeping the action word itself readable. */}
           <span data-polish-status>AI-polished · </span>
           <span data-polish-action>Revert</span>
-        </span>}
-      </TactileActionButton>
-    );
-  }
+        </span>
+      )}
+    </TactileActionButton>
+  );
+  if (undo && !again) return undo;
   // Edit forms settle an open suggestion before polishing again.
   const usable = writing.canPolish && !(edit && writing.preview);
-  return (
+  const polish = (
     <TactileActionButton
       variant="neutral"
       className={cx(polishBtnCls, polishVisibilityCls)}
@@ -93,6 +100,14 @@ export function WritingPolishButton({ writing, disabled, edit }: Props) {
       {!writing.pending && <span aria-hidden="true">✨</span>}
       <span data-polish-label>Polish</span>
     </TactileActionButton>
+  );
+  return undo ? (
+    <>
+      {polish}
+      {undo}
+    </>
+  ) : (
+    polish
   );
 }
 
