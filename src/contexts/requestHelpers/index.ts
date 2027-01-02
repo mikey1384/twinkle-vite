@@ -1373,6 +1373,8 @@ registerMethods('user', [
   'searchUsers',
   'searchUsersWithAchievements',
   'sendVerificationEmail',
+  'recoverByEmail',
+  'askForAccountHelp',
   'sendVerificationOTPEmail',
   'sendVerificationOTPEmailForSignup',
   'checkEmailDomainHint',
