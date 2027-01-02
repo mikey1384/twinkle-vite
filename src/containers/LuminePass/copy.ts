@@ -98,7 +98,7 @@ export const PASS_COPY = {
     heroCtaPrimaryNote: '(카드 등록 불필요)',
     heroCtaSubscribe: '멤버십 시작하기',
     heroCtaManage: '이미 회원이신가요? 관리하기',
-    peekTitle: '이번 주 가족에게 보이는 모습',
+    peekTitle: '이번 주 부모님이 보시는 화면',
     peekSample: '예시',
     peekBubble: '“보스 점프가 이제 정말 재미있어!”',
     peekBubbleBy: '— v14를 플레이한 친구',
@@ -132,7 +132,7 @@ export const PASS_COPY = {
     activePassTrialLeft: (days: number) =>
       `무료 체험 ${days}일 남음 · 구독을 신청하지 않으면 결제되지 않습니다.`,
     plansEyebrow: '멤버십',
-    plansTitle: '두 가지 간단한 방법, 하나의 안전한 커뮤니티',
+    plansTitle: '시작하는 방법은 두 가지, 커뮤니티는 하나',
     plansSub:
       '지금 트윈클 어학원에 다니든, 세계 어디에서 가입하든 아이들은 같은 따뜻한 마을에서 만납니다.',
     academyPlanTitle: '트윈클 어학원 재원 가정',
@@ -163,13 +163,13 @@ export const PASS_COPY = {
     featureNotes: '주간 소식',
     featureDomain: '자녀만의 .app 또는 .com 도메인',
     featureKeep: '아이가 만든 모든 작품 보관',
-    switchTitle: '어학원과 멤버십 사이의 전환은 매끄럽습니다.',
+    switchTitle: '어학원을 그만두고 멤버십으로 바꿔도 그대로 이어집니다.',
     switchBody: '아이는 같은 계정, 친구, 게임, 도메인을 그대로 유지합니다. 결제 주체만 바뀝니다.',
     byoFreeTag: '트윈클 AI 에너지 소모 없음',
-    byoModeTag: '1클릭 연결 · 터미널 불필요',
+    byoModeTag: '클릭 한 번으로 연결 · 터미널 불필요',
     byoTitle: '이미 Claude, ChatGPT, Cursor, Gemini를 구독 중이신가요?',
     byoBody:
-      '터미널 없이 Claude, ChatGPT, Cursor, VS Code를 1클릭으로 연결하거나(아이패드·크롬북·웹 모두 가능), 컴퓨터에서 lumine-cli로 바로 작업할 수 있습니다. 가지고 계신 AI 구독으로 Lumine 앱을 만들고, 원하시면 읽기 전용 학습 기록도 함께 연결해 보세요.',
+      '터미널 없이 Claude, ChatGPT, Cursor, VS Code를 클릭 한 번으로 연결하거나(아이패드·크롬북·웹 모두 가능), 컴퓨터에서 lumine-cli로 바로 작업할 수 있습니다. 가지고 계신 AI 구독으로 Lumine 앱을 만들고, 원하시면 읽기 전용 학습 기록도 함께 연결해 보세요.',
     byoCtaSetup: '내 AI 연결 방법 보기',
     byoCtaManage: '연결된 AI 앱 관리',
     pillarsEyebrow: '포함 내용',
@@ -184,7 +184,7 @@ export const PASS_COPY = {
       '공개 작품이나 퍼즐 풀이에 새 소식이 있는 주에는 실제 활동을 바탕으로 아이와 나눌 질문을 보내 드립니다.',
     pillarPrivacyYou: '부모님이 보시는 것',
     pillarPrivacyPrivate: '비공개로 유지',
-    pillarPrivacyTitle: '엄격한 개인정보 보호벽',
+    pillarPrivacyTitle: '아이의 사생활은 지켜 드립니다',
     pillarPrivacyBody:
       '부모님께서는 아이가 만든 것과 성장 과정을 보십니다. 아이의 비공개 대화와 일기는 아이의 것으로 남습니다.',
     pillarDomainTitle: '자녀만의 .app 도메인',
@@ -204,7 +204,7 @@ export const PASS_COPY = {
       },
       {
         q: '부모로서 무엇을 볼 수 있고, 무엇이 비공개로 유지되나요?',
-        a: '부모님 홈에서는 아이가 만든 작품, 친구들의 반응, 익히고 있는 단어와 기술, 주간 소식을 보실 수 있습니다. 아이의 비공개 대화와 일기는 부모님을 포함해 누구에게도 보여지지 않습니다. 저희 팀은 안전이 우려되는 경우에만 개입합니다.'
+        a: '부모님 홈에서는 아이가 만든 작품, 친구들의 반응, 익히고 있는 단어와 기술, 주간 소식을 보실 수 있습니다. 아이의 비공개 대화와 일기는 부모님을 포함해 누구에게도 보이지 않습니다. 저희 팀은 안전이 우려되는 경우에만 개입합니다.'
       },
       {
         q: '어학원과 멤버십 사이를 옮기면 어떻게 되나요?',

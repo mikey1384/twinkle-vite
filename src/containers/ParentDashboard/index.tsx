@@ -942,7 +942,7 @@ export default function ParentDashboard({
       }
       const simulated = Boolean(res?.simulated);
       if (!res?.cheer || typeof res.cheersCount !== 'number') {
-        throw new Error(lang === 'ko' ? '응원 전송을 확인할 수 없습니다.' : 'Could not confirm your cheer.');
+        throw new Error(lang === 'ko' ? '응원이 전달되었는지 확인하지 못했습니다.' : 'Could not confirm your cheer.');
       }
       showToast(simulated ? t.cheerSavedSim : t.cheerSavedLive, simulated);
       // Close and clear only if the drawer still shows the app just cheered
@@ -1013,7 +1013,7 @@ export default function ParentDashboard({
       }
       // Canonical server state ONLY — apply exact server-validated preferences!
       if (!res?.preferences) {
-        throw new Error(lang === 'ko' ? '저장 결과를 확인할 수 없습니다.' : 'Could not confirm saved preferences.');
+        throw new Error(lang === 'ko' ? '저장되었는지 확인하지 못했습니다.' : 'Could not confirm saved preferences.');
       }
       setPrefDraft(res.preferences);
       setDashboard((prev) =>
