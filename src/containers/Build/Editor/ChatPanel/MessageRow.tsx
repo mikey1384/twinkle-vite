@@ -17,6 +17,8 @@ import {
   ChatPanelRunMode
 } from './types';
 import { isBuildAssistantPlaceholderContent } from './helpers/utils';
+import RunMessageStatus from './RunMessageStatus';
+import type { BuildRunMessage } from '../types';
 import AppReferenceChips from './AppReferenceChips';
 import { parseBuildAppReferenceMessage } from '../helpers/appReferences';
 
@@ -54,6 +56,11 @@ interface MessageRowProps {
   generatingStatus: string | null;
   assistantStatusSteps: string[];
   runQueue?: BuildRunQueue | null;
+  runMessage?: BuildRunMessage;
+  runMessageSwitching?: boolean;
+  onSwitchToRunMessage?: (messageId: number) => void;
+  runMessageStopping?: boolean;
+  onStopRunMessage?: (messageId: number) => void;
   onStopGeneration?: () => void;
   currentActivity: BuildCurrentActivity | null;
   statusStepEntries: BuildStatusStepEntry[];
@@ -78,6 +85,11 @@ export default function MessageRow({
   generatingStatus,
   assistantStatusSteps,
   runQueue = null,
+  runMessage,
+  runMessageSwitching = false,
+  onSwitchToRunMessage,
+  runMessageStopping = false,
+  onStopRunMessage,
   onStopGeneration,
   currentActivity,
   statusStepEntries,
@@ -242,6 +254,16 @@ export default function MessageRow({
             )}
           </div>
           )}
+          {runMessage && message.role === 'user' ? (
+            <RunMessageStatus
+              message={runMessage}
+              inLine={Boolean(runQueue)}
+              switching={runMessageSwitching}
+              onSwitch={isOwner && generating ? onSwitchToRunMessage : undefined}
+              stopping={runMessageStopping}
+              onStop={isOwner && !generating ? onStopRunMessage : undefined}
+            />
+          ) : null}
           <div
             className={cx(metaClass, metaTucked && tuckedMetaClass)}
           >

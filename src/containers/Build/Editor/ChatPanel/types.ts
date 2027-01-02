@@ -9,6 +9,7 @@ import type { BranchMainUpdateNoticeControl } from '../BranchMainUpdateNotice';
 import type {
   BuildExecutionPlan,
   BuildPlanAction,
+  BuildRunMessagesView,
   BuildRuntimeUploadGroup
 } from '../types';
 import type { RoadmapPublishControl } from './Roadmap/RoadmapCompleteCard';
@@ -412,6 +413,7 @@ export interface ChatPanelProps {
   assistantStatusSteps: string[];
   // Set while the request waits behind someone else's build.
   runQueue?: BuildRunQueue | null;
+  runMessages?: BuildRunMessagesView;
   requestId?: string | null;
   agentContext?: Record<string, any> | null;
   lifecycle?: Record<string, any> | null;

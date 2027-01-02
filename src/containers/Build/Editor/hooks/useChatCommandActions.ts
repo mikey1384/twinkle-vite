@@ -1,6 +1,8 @@
+import { useRef } from 'react';
 import { scanBuildSecret } from '~/helpers/buildSecretScan';
 import { socket } from '~/constants/sockets/api';
 import { runsRootApp } from '../helpers/branches';
+import { parseBuildAppReferenceMessage } from '../helpers/appReferences';
 import { LUMINE_MESSAGE_MAX_CHARS } from '../helpers/chatUploads';
 import {
   CURRENT_THREE_VENDOR_PREFIX,
@@ -81,6 +83,12 @@ interface UseChatCommandActionsOptions {
   runtimeFollowUp: ChatCommandRuntimeFollowUp;
   scheduleDedupedProcessingReconcile: (requestId: string) => void;
   scrollChatToBottom: (behavior?: ScrollBehavior) => void;
+  // Gives a message to the run that is working (useRunMessages.ts).
+  sendToRun: (message: {
+    requestId: string;
+    text: string;
+    messageContext?: string | null;
+  }) => Promise<'sent' | 'not_sent' | 'ordinary'>;
   setDismissedFollowUpPromptKey: (key: string) => void;
   setMobilePanelTab: (tab: MobilePanelTab) => void;
   lumineModelSelectionControl: LumineModelSelectionControl | null;
@@ -129,6 +137,7 @@ export default function useChatCommandActions({
   runtimeFollowUp,
   scheduleDedupedProcessingReconcile,
   scrollChatToBottom,
+  sendToRun,
   setDismissedFollowUpPromptKey,
   setMobilePanelTab,
   startGeneration,
@@ -141,6 +150,8 @@ export default function useChatCommandActions({
       scrollChatToBottom('smooth');
     });
   }
+
+  const stopPressesRef = useRef(0);
 
   async function handleSendMessage(messageText: string) {
     // A typed reply while an approval ask is pending counts as declining it
@@ -420,6 +431,36 @@ export default function useChatCommandActions({
           }
         : undefined;
     if (isRunActivityInFlight()) {
+      // Plain words only: an attachment, an app, a button or a plan step
+      // needs a run of its own, so it replaces this one as before.
+      const plainWords =
+        !options?.planAction &&
+        !options?.promptBinding &&
+        !options?.messageContext &&
+        !options?.existingUserMessageId &&
+        !options?.lumineModelSelection &&
+        !parseBuildAppReferenceMessage(trimmedMessage).apps.length;
+      const stopsBefore = stopPressesRef.current;
+      const handed = plainWords
+        ? await sendToRun({
+            requestId: getCurrentPageRunActivityRequestId(
+              getBuildRunIdentity(Number(getLatestBuild()?.id || build.id))
+            ),
+            text: trimmedMessage,
+            messageContext: enrichedMessageContext || null
+          })
+        : 'ordinary';
+      // Stop was pressed while this was on its way: it must not start a run.
+      if (
+        handed === 'ordinary' &&
+        plainWords &&
+        stopPressesRef.current !== stopsBefore
+      )
+        throw new Error('You pressed Stop, so this was not sent. Send it again if you still want it.');
+      if (handed === 'sent') scrollChatToBottom();
+      if (handed !== 'ordinary') return handed === 'sent';
+    }
+    if (isRunActivityInFlight()) {
       enqueueLatestBuildRequest(trimmedMessage, requestOptions);
       return true;
     }
@@ -452,6 +493,7 @@ export default function useChatCommandActions({
     }
     const stopReason =
       options?.stopReason === 'replacement' ? 'replacement' : 'user';
+    if (stopReason === 'user') stopPressesRef.current += 1;
     if (runOrchestration.isDedupedProcessingInFlight()) {
       runOrchestration.setUserRequestedStop(stopReason !== 'replacement');
       if (stopReason === 'replacement') {

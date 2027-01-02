@@ -356,6 +356,38 @@ export interface ChatMessage {
   runtimeObservationResolvedAt?: number | null;
 }
 
+// A message sent while Lumine works (hooks/useRunMessages.ts).
+export type BuildRunMessageStatus =
+  | 'waiting'
+  | 'read'
+  | 'deferred'
+  // Lumine asked for approval and waits for the answer.
+  | 'held'
+  | 'next'
+  | 'not_read'
+  // The run was refused before its first step.
+  | 'refused';
+
+export interface BuildRunMessage {
+  messageId: number;
+  clientMessageId: string;
+  content: string;
+  createdAt: number;
+  status: BuildRunMessageStatus;
+  requestId: string;
+  // The run it started, once that run is queued.
+  nextRequestId: string | null;
+}
+
+export interface BuildRunMessagesView {
+  byId: Record<number, BuildRunMessage>;
+  switchingId: number | null;
+  onSwitch: (messageId: number) => void;
+  // Calls off what would start by itself.
+  onStop: (messageId: number) => void;
+  stoppingId: number | null;
+}
+
 export interface BuildCopilotPolicy {
   limits: {
     maxProjectBytes: number;

@@ -70,6 +70,7 @@ import useChatScrollControls from './hooks/useChatScrollControls';
 import useCurrentRunIdentity from './hooks/useCurrentRunIdentity';
 import useLocalChatMessages from './hooks/useLocalChatMessages';
 import useQueuedRequests from './hooks/useQueuedRequests';
+import useRunMessages from './hooks/useRunMessages';
 import useRunFeedbackEvents from './hooks/useRunFeedbackEvents';
 import useRuntimeFollowUp from './hooks/useRuntimeFollowUp';
 import useRunStartActions from './hooks/useRunStartActions';
@@ -1212,6 +1213,12 @@ export default function BuildEditor({
     hasCurrentPageRunActivity: runOrchestration.hasCurrentPageRunActivity(),
     sharedBuildRun
   });
+  const { runMessages, sendToRun } = useRunMessages({
+    buildId: Number(build.id),
+    enabled: isOwner,
+    getLatestChatMessages,
+    replaceChatMessages
+  });
   const { startGeneration, startGreetingGeneration } = useRunStartActions({
     onSecretDetected: handleSecretDetected,
     aiFeaturesDisabled: AI_FEATURES_DISABLED,
@@ -1282,6 +1289,7 @@ export default function BuildEditor({
     runtimeFollowUp,
     scheduleDedupedProcessingReconcile,
     scrollChatToBottom,
+    sendToRun,
     setDismissedFollowUpPromptKey,
     setMobilePanelTab,
     startGeneration,
@@ -2344,6 +2352,7 @@ export default function BuildEditor({
     generatingStatus: currentBuildRunView.status,
     assistantStatusSteps: currentBuildRunView.assistantStatusSteps,
     runQueue: currentBuildRunView.queue,
+    runMessages,
     requestId: currentBuildRunView.requestId,
     agentContext: currentBuildRunView.agentContext,
     lifecycle: currentBuildRunView.lifecycle,

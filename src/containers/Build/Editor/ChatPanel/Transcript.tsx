@@ -17,6 +17,7 @@ import {
   ChatPanelRunMode
 } from './types';
 import { findLastIndex } from './helpers/utils';
+import type { BuildRunMessagesView } from '../types';
 
 interface TranscriptProps {
   messages: ChatMessage[];
@@ -25,6 +26,7 @@ interface TranscriptProps {
   generatingStatus: string | null;
   assistantStatusSteps: string[];
   runQueue?: BuildRunQueue | null;
+  runMessages?: BuildRunMessagesView;
   onStopGeneration?: () => void;
   currentActivity: BuildCurrentActivity | null;
   statusStepEntries: BuildStatusStepEntry[];
@@ -70,6 +72,7 @@ const Transcript = React.memo(function Transcript({
   generatingStatus,
   assistantStatusSteps,
   runQueue = null,
+  runMessages,
   onStopGeneration,
   currentActivity,
   statusStepEntries,
@@ -190,6 +193,11 @@ const Transcript = React.memo(function Transcript({
           generatingStatus={generatingStatus}
           assistantStatusSteps={assistantStatusSteps}
           runQueue={runQueue}
+          runMessage={runMessages?.byId[message.id]}
+          runMessageSwitching={runMessages?.switchingId === message.id}
+          onSwitchToRunMessage={runMessages?.onSwitch}
+          runMessageStopping={runMessages?.stoppingId === message.id}
+          onStopRunMessage={runMessages?.onStop}
           onStopGeneration={onStopGeneration}
           currentActivity={currentActivity}
           statusStepEntries={statusStepEntries}

@@ -224,6 +224,7 @@ export default function ChatPanel({
   generatingStatus,
   assistantStatusSteps,
   runQueue = null,
+  runMessages,
   requestId,
   agentContext,
   lifecycle,
@@ -1290,6 +1291,7 @@ export default function ChatPanel({
                 generatingStatus={generatingStatus}
                 assistantStatusSteps={assistantStatusSteps}
                 runQueue={generating ? runQueue : null}
+                runMessages={runMessages}
                 onStopGeneration={onStopGeneration}
                 currentActivity={currentActivity}
                 statusStepEntries={statusStepEntries}
