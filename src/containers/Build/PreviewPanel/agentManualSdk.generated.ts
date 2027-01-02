@@ -654,8 +654,8 @@ export const AGENT_MANUAL_SDK: AgentManualSdk = {
       name: "Twinkle.users",
       description: "Read-only user lookup and search.",
       methods: [
-        {"call":"await Twinkle.users.getUser(userId)","returns":"{ id, username, profilePicUrl, realName } | null","summary":"Read one Twinkle member's public profile (username, profile picture, real name) by user ID.","notes":["Scope: user:read"]},
-        {"call":"await Twinkle.users.getUsers({ search, userIds, cursor, limit } = {})","returns":"{ users: [{ id, username, profilePicUrl, realName }], cursor? }","summary":"Prefer explicit userIds when possible.","notes":["Scope: users:read","Search is prefix-based and requires at least 2 characters.","Use search sparingly and with small limits."]}
+        {"call":"await Twinkle.users.getUser(userId)","returns":"{ id, username, profilePicUrl } | null","summary":"Read one Twinkle member's public profile (username, profile picture) by user ID.","notes":["Scope: user:read"]},
+        {"call":"await Twinkle.users.getUsers({ search, userIds, cursor, limit } = {})","returns":"{ users: [{ id, username, profilePicUrl }], cursor? }","summary":"Prefer explicit userIds when possible.","notes":["Scope: users:read","Search is prefix-based and requires at least 2 characters.","Use search sparingly and with small limits."]}
       ]
     },
     {

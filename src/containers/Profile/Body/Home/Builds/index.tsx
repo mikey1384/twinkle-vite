@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { css } from '@emotion/css';
+import { mobileMaxWidth } from '~/constants/css';
 import ErrorBoundary from '~/components/ErrorBoundary';
 import SectionPanel from '~/components/SectionPanel';
 import { TactileActionButton } from '~/components/ContentActions';
@@ -23,8 +24,12 @@ import {
 const panelTitle = 'Builds';
 const defaultVisibleBuildCount = 3;
 const maxPinnedProfileBuilds = 10;
-const pinBuildsLabel = 'Pin Builds';
 const reorderBuildsLabel = 'Reorder';
+const wideOnlyClass = css`
+  @media (max-width: ${mobileMaxWidth}) {
+    display: none;
+  }
+`;
 const emptyOwnLabel = 'Pin your favorite public builds to show them here';
 const emptyVisitorLabel = 'No featured builds yet';
 
@@ -136,7 +141,7 @@ export default function Builds({
   const pinnedBuildCount = cachedIsTopBuilds
     ? 0
     : pinnedBuildIds.length || displayedBuilds.length;
-  const buttonLabel = `${pinBuildsLabel} (${pinnedBuildCount}/${maxPinnedProfileBuilds})`;
+  const pinCount = `(${pinnedBuildCount}/${maxPinnedProfileBuilds})`;
   const reorderButtonShown =
     !cachedIsTopBuilds &&
     pinnedBuildIds.length > 1 &&
@@ -255,7 +260,9 @@ export default function Builds({
             >
               <TactileActionButton onClick={() => setSelectModalShown(true)}>
                 <Icon icon={['fas', 'thumbtack']} />
-                <span>{buttonLabel}</span>
+                <span>
+                  Pin<span className={wideOnlyClass}> Builds</span> {pinCount}
+                </span>
               </TactileActionButton>
               {reorderButtonShown ? (
                 <TactileActionButton onClick={() => setReorderModalShown(true)}>

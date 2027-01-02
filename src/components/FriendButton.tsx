@@ -123,7 +123,14 @@ export default function FriendButton({
     setFetched(next);
     // every panel and hover card showing this person agrees at once
     if (next && typeof next.eligible === 'boolean') {
-      onSetUserState({ userId, newState: { friendStatus: next } });
+      onSetUserState({
+        userId,
+        newState: {
+          friendStatus: next,
+          // two friends always have a card
+          ...(next.state === 'friends' ? { canOpenFriendshipCard: true } : {})
+        }
+      });
     }
     // a list that knew the old state (the Friends page) re-sorts itself
     if (next?.state) onChange?.(next.state);

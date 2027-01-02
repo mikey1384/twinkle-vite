@@ -45,6 +45,14 @@ export const shelfGrid = css`
   }
   @media (max-width: 640px) {
     grid-template-columns: minmax(0, 1fr);
+    /* a short title keeps its buttons on the same line */
+    [data-section-panel] > header {
+      gap: 0.8rem;
+    }
+    [data-section-panel] > header > div:first-child {
+      min-width: 7rem;
+      flex: 1 1 7rem;
+    }
   }
 `;
 // The header link every Profile Showcase shelf uses ("See all →"), shared so

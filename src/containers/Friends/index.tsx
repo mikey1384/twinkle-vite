@@ -3,6 +3,7 @@ import UsernameText from '~/components/Texts/UsernameText';
 import { Link } from 'react-router-dom';
 import { css } from '@emotion/css';
 import ErrorBoundary from '~/components/ErrorBoundary';
+import KnownAs from '~/components/KnownAs';
 import FriendButton, { type FriendState } from '~/components/FriendButton';
 import LoggedOutPrompt from '~/components/LoggedOutPrompt';
 import Loading from '~/components/Loading';
@@ -14,7 +15,7 @@ import { pageWidthClass, sectionClass } from '~/containers/BridgeBuilderQuest/pa
 interface FriendRow {
   id: number;
   username: string;
-  realName: string;
+  knownAs?: string[];
   profilePicUrl: string;
   since: number;
 }
@@ -192,19 +193,14 @@ function Section({
                     {row.username}
                   </UsernameText>
                 </b>
-                {row.realName && (
-                  <span
-                    className={css`
-                      font-size: 1.25rem;
-                      color: ${Color.darkGray()};
-                      overflow: hidden;
-                      text-overflow: ellipsis;
-                      white-space: nowrap;
-                    `}
-                  >
-                    {row.realName}
-                  </span>
-                )}
+                <KnownAs
+                  short
+                  names={row.knownAs}
+                  className={css`
+                    font-size: 1.25rem;
+                    color: ${Color.darkGray()};
+                  `}
+                />
               </Link>
               <span style={{ flexShrink: 0, maxWidth: '55%' }}>
                 <FriendButton

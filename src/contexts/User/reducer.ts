@@ -1,3 +1,4 @@
+import { withoutViewerData } from './viewerData';
 import { initialMyState } from '../AppContext';
 import {
   achievementTypeToId,
@@ -480,41 +481,4 @@ export default function UserReducer(
     default:
       return state;
   }
-}
-
-// What one viewer was served about other people (their friend button state,
-// emails shown only to members) must not outlive that viewer's session: on a
-// shared classroom computer the next account would see it. Drops it from every
-// stored profile, and the Users page list (it reloads for whoever is signed in).
-function withoutViewerData(state: any, keepUserId?: number) {
-  const userObj: Record<string, any> = {};
-  for (const [id, user] of Object.entries(state.userObj || {})) {
-    if (!user || typeof user !== 'object' || Number(id) === keepUserId) {
-      userObj[id] = user;
-      continue;
-    }
-    const {
-      friendStatus: _friendStatus,
-      email: _email,
-      verifiedEmail: _verifiedEmail,
-      // members only: a visitor's answers never carry it
-      realName: _realName,
-      limitedAccountKind: _limitedAccountKind,
-      lockedFeatures: _lockedFeatures,
-      lockedChapters: _lockedChapters,
-      nextMission: _nextMission,
-      ownerChatPathId: _ownerChatPathId,
-      aiCardsOpen: _aiCardsOpen,
-      ...rest
-    } = user as Record<string, any>;
-    // reloaded for the next viewer (a profile page refetches only when not loaded)
-    userObj[id] = { ...rest, loaded: false };
-  }
-  return {
-    userObj,
-    profiles: [],
-    profilesLoaded: false,
-    searchedProfiles: [],
-    searchedProfilesFor: ''
-  };
 }

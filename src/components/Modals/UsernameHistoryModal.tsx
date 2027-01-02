@@ -128,7 +128,9 @@ export default function UsernameHistoryModal({
           <ConfirmModal
             modalOverModal
             onHide={() => setUsernameToDelete('')}
-            title="Delete previous username from history"
+            title="Remove this name from your history?"
+            description="It won’t show on your profile anymore. Friends and people you chatted with while you used it may still see it, and nobody else can take it."
+            descriptionFontSize="1.5rem"
             onConfirm={handleDeletePreviousUsername}
           />
         )}

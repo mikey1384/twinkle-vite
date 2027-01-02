@@ -171,10 +171,9 @@ export default function UsernameText({
 
   // The card is a child here, so Escape inside it arrives too.
   function handleEscape(event: React.KeyboardEvent<HTMLElement>) {
-    if (event.key !== 'Escape' || !shown) return;
+    if (event.key !== 'Escape' || !shown || !hide()) return;
     event.preventDefault();
     event.stopPropagation();
-    hide();
     UsernameTextRef.current
       ?.querySelector<HTMLElement>('[role="button"]')
       ?.focus();

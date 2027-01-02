@@ -1,6 +1,6 @@
 import { galleryPictureUrl } from '~/helpers/profileGalleryPicture';
 import { getAchievementBadge } from '~/components/AchievementItem/achievementBadges';
-import { Link } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
   AchievementShelf,
   ActivityShelf,
@@ -10,8 +10,6 @@ import {
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import SectionPanel from '~/components/SectionPanel';
 import Comments from '~/components/Comments';
-import { TactileActionButton } from '~/components/ContentActions';
-import Icon from '~/components/Icon';
 import Intro from './Intro';
 import ReflectionStats from './ReflectionStats';
 import FeaturedSubjects from './Activities/FeaturedSubjects';
@@ -41,7 +39,6 @@ import {
 import { css } from '@emotion/css';
 import { mobileMaxWidth } from '~/constants/css';
 const messageBoardLabel = 'Message Board';
-const reorderSectionsLabel = 'Arrange my profile';
 const EMPTY_PICTURES: any[] = [];
 
 export default function Home({
@@ -58,6 +55,7 @@ export default function Home({
   const userId = useKeyContext((v) => v.myState.userId);
   const checkUserChange = useKeyContext((v) => v.helpers.checkUserChange);
   const isOwnProfile = userId === profile.id;
+  const navigate = useNavigate();
   const onApplyCanonicalUserProfileState = useAppContext(
     (v) => v.user.actions.onApplyCanonicalUserProfileState
   );
@@ -114,7 +112,21 @@ export default function Home({
     });
   const [loadingComments, setLoadingComments] = useState(false);
   const [isNotablesLoading, setIsNotablesLoading] = useState(false);
+  // the cover's Arrange button opens it, also from another tab
+  const location = useLocation();
   const [arranging, setArranging] = useState(false);
+  const arrangeAsked = !!location.state?.arrangeProfile;
+  useEffect(() => {
+    if (!arrangeAsked || !isOwnProfile) return;
+    setSaveError('');
+    setArranging(true);
+    // going back or reloading must not open it again
+    navigate(`${location.pathname}${location.search}`, {
+      replace: true,
+      state: null
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [arrangeAsked, isOwnProfile]);
   const [savingLayout, setSavingLayout] = useState(false);
   const [saveError, setSaveError] = useState('');
   const [opened, setOpened] = useState<string[]>([]);
@@ -408,33 +420,12 @@ export default function Home({
         max-width: 1200px;
         @media (max-width: ${mobileMaxWidth}) {
           width: 100%;
+          /* one edge for every card on the page */
+          padding: 0 1rem;
         }
       `}
     >
       <div ref={profileHomeRef}>
-        {isOwnProfile && !arranging && (
-          <div
-            className={css`
-              display: flex;
-              justify-content: flex-end;
-              width: 100%;
-              margin-bottom: 1rem;
-              @media (max-width: ${mobileMaxWidth}) {
-                padding: 0 1.4rem;
-              }
-            `}
-          >
-            <TactileActionButton
-              onClick={() => {
-                setSaveError('');
-                setArranging(true);
-              }}
-            >
-              <Icon icon="sort" />
-              <span>{reorderSectionsLabel}</span>
-            </TactileActionButton>
-          </div>
-        )}
         {isOwnProfile && arranging && (
           <ArrangeProfile
             initialSectionOrder={sectionOrder}
@@ -480,6 +471,9 @@ export default function Home({
           })}
         </div>
         <div
+          className={`${shelfGrid} ${css`
+            grid-template-columns: minmax(0, 1fr);
+          `}`}
           data-scroll-anchor-id="profile-home:message-board"
           data-scroll-anchor-content-key="profile-section:message-board"
         >

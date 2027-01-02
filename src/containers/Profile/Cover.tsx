@@ -1,4 +1,9 @@
 import PagePin from '~/components/PagePin';
+import FriendshipCard from '~/components/FriendshipCard';
+import FriendshipCardButton from '~/components/FriendshipCard/OpenButton';
+import IdentityMarks from '~/components/IdentityMarks';
+import TeacherNameModal from '~/components/IdentityMarks/TeacherNameModal';
+import KnownAs from '~/components/KnownAs';
 import React, { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { useMatch, useNavigate } from 'react-router-dom';
 import ProfilePic from '~/components/ProfilePic';
@@ -49,6 +54,31 @@ const MyAvatarModal = lazy(() =>
   importWithRecovery(() => import('~/components/Avatar/MyAvatarModal'))
 );
 const deviceIsMobile = isMobile(navigator);
+const underNameClass = css`
+  margin-top: 0.5rem;
+  font-size: 1.5rem;
+  line-height: 1.3;
+  @media (max-width: ${mobileMaxWidth}) {
+    margin-top: 0.35rem;
+    font-size: 1.2rem;
+  }
+`;
+const teacherNameButtonClass = css`
+  padding: 0.3rem 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+`;
+const coverButtonsSpaceClass = css`
+  display: none;
+  @media (max-width: ${mobileMaxWidth}) {
+    display: block;
+    height: 5.2rem;
+  }
+`;
 const THEME_LADDER_COLORS = PROFILE_THEME_LADDER.map((t) => t.theme);
 const platinumSeenKey = (userId: number) => `platinum-unlock-seen:${userId}`;
 
@@ -85,6 +115,8 @@ export default function Cover({
   const [broughtFriendsModalShown, setBroughtFriendsModalShown] =
     useState(false);
   const [usernameHistoryShown, setUsernameHistoryShown] = useState(false);
+  const [friendshipCardShown, setFriendshipCardShown] = useState(false);
+  const [teacherNameShown, setTeacherNameShown] = useState(false);
   const [colorSelectorShown, setColorSelectorShown] = useState(false);
   // platinum stays marked New inside the panel that announced it
   const [platinumNewInPanel, setPlatinumNewInPanel] = useState(false);
@@ -163,6 +195,8 @@ export default function Cover({
 
   useEffect(() => {
     setAvatarModalShown(false);
+    setFriendshipCardShown(false);
+    setTeacherNameShown(false);
   }, [profileId, userId]);
 
   useEffect(() => {
@@ -206,6 +240,8 @@ export default function Cover({
   const coverTextShadowColor = resolveColor(themeRoles.coverText?.shadow, '');
 
   const isOwner = profile.id === userId;
+  const canOpenFriendshipCard =
+    !isOwner && !!userId && !!profile.canOpenFriendshipCard;
   const canEditCover = !useMatch('/users/:username/highlights') && isOwner;
   const cover = platinumCoverOf(profile, themeName);
   const coverPhoto = cover.photoUrl;
@@ -279,7 +315,9 @@ export default function Cover({
               cursor: ${reposition ? 'grabbing' : 'auto'};
             }
             @media (max-width: ${mobileMaxWidth}) {
-              height: 13rem;
+              /* as tall as the name, badges and buttons need */
+              display: block;
+              height: auto;
               margin-top: 0;
               overflow: visible;
             }
@@ -349,11 +387,13 @@ export default function Cover({
               text-overflow: ellipsis;
               text-shadow: ${coverShadowLarge};
               @media (max-width: ${mobileMaxWidth}) {
-                height: 100%;
-                justify-content: center;
-                margin-left: 15rem;
+                justify-content: flex-start;
+                min-height: 12rem;
+                margin-left: 11.4rem;
                 overflow: visible;
-                padding: 0.6rem 0;
+                padding: 1.2rem 1rem 0.8rem 0;
+                white-space: normal;
+                overflow-wrap: anywhere;
                 text-shadow: ${coverShadowSmall};
               }
             `}
@@ -366,9 +406,10 @@ export default function Cover({
                 min-height: 3rem;
 
                 @media (max-width: ${mobileMaxWidth}) {
-                  align-items: center;
-                  margin-bottom: 0.3rem;
-                  min-height: 2.4rem;
+                  /* the name comes first on a phone */
+                  order: 1;
+                  margin: 0.8rem 0 0;
+                  min-height: 0;
                   overflow: visible;
                 }
               `}
@@ -383,6 +424,8 @@ export default function Cover({
               )}
               <AchievementBadges
                 thumbSize={coverBadgeSize}
+                wrap
+                style={{ flex: '1 1 0', minWidth: 0, justifyContent: 'flex-start' }}
                 unlockedAchievementIds={unlockedAchievementIds}
                 onClick={handleAchievementsClick}
               />
@@ -392,7 +435,8 @@ export default function Cover({
                 font-size: 5rem;
                 line-height: 1;
                 @media (max-width: ${mobileMaxWidth}) {
-                  font-size: ${username?.length < 13 ? '2.5rem' : '1.8rem'};
+                  font-size: ${username?.length < 13 ? '2.5rem' : '2rem'};
+                  line-height: 1.15;
                 }
               `}
             >
@@ -423,22 +467,32 @@ export default function Cover({
                 `}`}
               />
             </div>
-            {/* signed-out visitors get no real name: no empty brackets */}
+            <IdentityMarks marks={profile.identityMarks} className={underNameClass}>
+              {isOwner && profile.identityMarks?.canSetTeacherName && (
+                <button
+                  type="button"
+                  className={teacherNameButtonClass}
+                  onClick={() => setTeacherNameShown(true)}
+                >
+                  {profile.identityMarks.teacherName
+                    ? 'Change teacher name'
+                    : 'Add your teacher name'}
+                </button>
+              )}
+            </IdentityMarks>
+            {!isOwner && (
+              <KnownAs names={profile.knownAs} className={underNameClass} />
+            )}
+            {/* only the member, their parent, teachers and staff are sent it */}
             {realName?.trim() ? (
-              <div
-                className={css`
-                  margin-bottom: 0;
-                  margin-top: 0.5rem;
-                  font-size: 1.7rem;
-                  line-height: 1.15;
-                  @media (max-width: ${mobileMaxWidth}) {
-                    font-size: 1.1rem;
-                    margin-bottom: 0;
-                    margin-top: 0.25rem;
-                  }
-                `}
-              >
-                ({realName})
+              <div className={underNameClass}>
+                {realName}{' '}
+                <span>
+                  <Icon icon="lock" />{' '}
+                  {isOwner
+                    ? 'Only you, your parent, teachers and staff see this'
+                    : 'Private'}
+                </span>
               </div>
             ) : null}
             <div
@@ -458,9 +512,29 @@ export default function Cover({
                 }}
               />
               <MemberTenureBadge joinDate={profile.joinDate} variant="cover" />
+              {canOpenFriendshipCard && (
+                <FriendshipCardButton
+                  size="cover"
+                  onClick={() => setFriendshipCardShown(true)}
+                />
+              )}
             </div>
           </div>
+          {/* On a phone the buttons have a row of their own under the name. */}
+          <div className={coverButtonsSpaceClass} />
           {!colorSelectorShown && !reposition && (
+            <div
+              className={css`
+                position: absolute;
+                z-index: 15;
+                right: 1rem;
+                bottom: ${canEditCover ? '5.5rem' : '1rem'};
+                @media (max-width: ${mobileMaxWidth}) {
+                  bottom: 0.6rem;
+                  ${canEditCover ? 'right: auto; left: 1rem;' : ''}
+                }
+              `}
+            >
             <ShareButton
               variant="full"
               buttonVariant="outline"
@@ -474,13 +548,8 @@ export default function Cover({
                 borderColor: 'rgba(203, 213, 225, 0.95)',
                 color: '#1e293b'
               }}
-              style={{
-                position: 'absolute',
-                bottom: canEditCover ? '5.5rem' : '1rem',
-                right: '1rem',
-                zIndex: 15
-              }}
             />
+            </div>
           )}
           {othersCoverPhotoShown && !reposition && (
             // top-right: Share holds the bottom-right corner
@@ -550,6 +619,11 @@ export default function Cover({
                   uploadProgress={platinumCover.uploadProgress}
                   onOpenAvatar={
                     look ? () => setAvatarModalShown(true) : undefined
+                  }
+                  onArrange={() =>
+                    navigate(`/users/${username}`, {
+                      state: { arrangeProfile: true }
+                    })
                   }
                   onOpenThemes={handleOpenThemes}
                   onPickPhoto={handlePickCoverPhoto}
@@ -639,8 +713,15 @@ export default function Cover({
             top: ${framed ? '9.5rem' : '7rem'};
             left: ${framed ? '5rem' : '3rem'};
             @media (max-width: ${mobileMaxWidth}) {
-              left: ${framed ? '2rem' : '1rem'};
-              top: ${framed ? '6rem' : '5rem'};
+              left: ${framed ? '1.8rem' : '1rem'};
+              top: ${framed ? '2rem' : '1.2rem'};
+              /* under the picture, clear of the badges beside it */
+              [data-status-pill] {
+                top: auto;
+                bottom: -1.2rem;
+                left: 50%;
+                transform: translateX(-50%);
+              }
             }
           `}
         >
@@ -651,7 +732,7 @@ export default function Cover({
               font-size: 2rem;
               z-index: 10;
               @media (max-width: ${mobileMaxWidth}) {
-                --profile-pic-size: ${framed ? '8.4rem' : '10rem'};
+                --profile-pic-size: ${framed ? '7.6rem' : '9.2rem'};
               }
             `}
             userId={profile.id}
@@ -724,6 +805,19 @@ export default function Cover({
             title="Image is too large (limit: 10mb)"
             content="Please select a smaller image"
             onHide={() => setAlertModalShown(false)}
+          />
+        )}
+        {teacherNameShown && isOwner && (
+          <TeacherNameModal
+            teacherName={profile.identityMarks?.teacherName || ''}
+            onHide={() => setTeacherNameShown(false)}
+          />
+        )}
+        {friendshipCardShown && canOpenFriendshipCard && (
+          <FriendshipCard
+            key={`${userId}-${profile.id}`}
+            friend={{ id: profile.id, username, profilePicUrl }}
+            onHide={() => setFriendshipCardShown(false)}
           />
         )}
         {usernameHistoryShown && (

@@ -84,11 +84,14 @@ export function useBlockActions() {
   const unblockUserRequest = useAppContext(
     (v) => v.requestHelpers.unblockUser
   );
+  const onSetUserState = useAppContext((v) => v.user.actions.onSetUserState);
   return { blockUser, unblockUser };
 
   async function blockUser(userId: number) {
     const data = await blockUserRequest(userId);
     applyBlockListResponse(myId, data);
+    // no friendship card across a block
+    onSetUserState({ userId, newState: { canOpenFriendshipCard: false } });
   }
 
   async function unblockUser(userId: number) {

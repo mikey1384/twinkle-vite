@@ -1,5 +1,6 @@
 import React, { type ComponentProps } from 'react';
 import { css } from '@emotion/css';
+import PartnerMarks from './PartnerMarks';
 import ChannelHeader from './ChannelHeader';
 import DisplayedMessages from './DisplayedMessages';
 import MessageInput from './MessageInput';
@@ -47,6 +48,9 @@ export default function Content({
   const headerAndMessages = (
     <>
       {!subchannel?.isRestricted && <ChannelHeader {...channelHeaderProps} />}
+      {channelHeaderProps.currentChannel.twoPeople && partner?.id && (
+        <PartnerMarks key={partner.id} userId={Number(partner.id)} />
+      )}
       <DisplayedMessages {...displayedMessagesProps} />
     </>
   );

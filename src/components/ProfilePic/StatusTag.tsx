@@ -113,6 +113,7 @@ export default function StatusTag({
 
   return showTextTag ? (
     <div
+      data-status-pill
       role="img"
       aria-label={label}
       className={css`

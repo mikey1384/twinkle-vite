@@ -149,20 +149,31 @@ export default function Body({
             @media (max-width: 1024px) {
               > .nav-section {
                 padding-left: 24rem;
+                overflow-x: auto;
+              }
+              /* a tab's word is never broken over two lines */
+              > .nav-section > nav {
+                flex: 1 0 auto;
+                padding-left: 0.8rem;
+                padding-right: 0.8rem;
+              }
+              > .nav-section > nav > a {
+                white-space: nowrap;
               }
             }
             @media (max-width: ${mobileMaxWidth}) {
               font-size: 1.25rem;
               > .nav-section {
-                padding-left: 12.2rem;
-                padding-right: 1rem;
-                gap: 0.25rem;
+                padding-left: 0.4rem;
+                padding-right: 0.4rem;
+                gap: 0;
+                justify-content: space-between;
                 overflow-x: auto;
                 -webkit-overflow-scrolling: touch;
               }
               > .nav-section > nav {
                 flex: 0 0 auto;
-                padding: 0.7rem 0.9rem;
+                padding: 0.9rem 0.5rem;
               }
               > .nav-section > nav > a {
                 white-space: nowrap;

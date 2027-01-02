@@ -22,13 +22,15 @@ export default function AchievementBadges({
   onClick,
   style,
   thumbSize,
-  unlockedAchievementIds = []
+  unlockedAchievementIds = [],
+  wrap = framed
 }: {
   framed?: boolean;
   onClick?: () => void;
   style?: React.CSSProperties;
   thumbSize?: string;
   unlockedAchievementIds: number[];
+  wrap?: boolean;
 }) {
   const achievementsObj = useAppContext((v) => v.user.state.achievementsObj);
   const achievements = useMemo(() => {
@@ -67,8 +69,8 @@ export default function AchievementBadges({
         style={{
           width: 'auto',
           display: 'flex',
-          flexWrap: framed ? 'wrap' : undefined,
-          justifyContent: 'center',
+          flexWrap: wrap ? 'wrap' : undefined,
+          justifyContent: wrap && !framed ? 'flex-start' : 'center',
           alignItems: 'center',
           gap: '0.5rem',
           cursor: onClick ? 'pointer' : undefined

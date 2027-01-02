@@ -98,6 +98,10 @@ export default function useUserPopupTrigger<T extends HTMLElement>({
     undefined
   );
   const mouseEntered = useRef(false);
+  // A window opened from the card (friendship card, username history) is a
+  // React child of the trigger, so its Escape and the pointer leaving it reach
+  // the trigger too. While one is open, neither closes the card under it.
+  const heldRef = useRef(false);
   const [popupContext, setPopupContext] = useState<PopupContext | null>(null);
   const shown = !!popupContext && (isLumine || !!user.id);
   const shownRef = useRef(false);
@@ -127,7 +131,7 @@ export default function useUserPopupTrigger<T extends HTMLElement>({
     },
     onMouseLeave: () => {
       hideTimerRef2.current = setTimeout(() => {
-        setPopupContext(null);
+        if (!heldRef.current) setPopupContext(null);
       }, HOVER_DELAY_MS);
     }
   };
@@ -141,6 +145,9 @@ export default function useUserPopupTrigger<T extends HTMLElement>({
   ) : popupContext && user.id ? (
     <UserPopup
       {...cardProps}
+      onHold={(held) => {
+        heldRef.current = held;
+      }}
       isLoading={loading}
       popupContext={popupContext}
       myId={myId}
@@ -162,12 +169,15 @@ export default function useUserPopupTrigger<T extends HTMLElement>({
   };
 
   // Closes the card and cancels a pending hover, for triggers whose tap does
-  // something else (a chat-switch portrait).
+  // something else (a chat-switch portrait). False: a window opened from it is
+  // up, and the key or tap belongs to that.
   function hide() {
+    if (heldRef.current) return false;
     mouseEntered.current = false;
     clearTimeout(loadTimerRef.current);
     clearTimeout(showTimerRef.current);
     setPopupContext(null);
+    return true;
   }
 
   function anchorRect(): PopupContext {
@@ -195,6 +205,7 @@ export default function useUserPopupTrigger<T extends HTMLElement>({
 
   function handleMouseEnter() {
     mouseEntered.current = true;
+    if (heldRef.current) return;
     if (!user.username || nobodyHasName || deviceIsMobile) return;
     const context = anchorRect();
     clearTimeout(hideTimerRef.current);
@@ -217,7 +228,7 @@ export default function useUserPopupTrigger<T extends HTMLElement>({
     event: React.MouseEvent<HTMLElement> | React.KeyboardEvent<HTMLElement>
   ) {
     event.stopPropagation();
-    if (!user.username || nobodyHasName) return;
+    if (!user.username || nobodyHasName || heldRef.current) return;
     const context = anchorRect();
     clearTimeout(loadTimerRef.current);
     if (shouldLoadProfile() && !shownRef.current) {
@@ -270,7 +281,7 @@ export default function useUserPopupTrigger<T extends HTMLElement>({
     clearTimeout(loadTimerRef.current);
     clearTimeout(showTimerRef.current);
     hideTimerRef.current = setTimeout(() => {
-      setPopupContext(null);
+      if (!heldRef.current) setPopupContext(null);
     }, HOVER_DELAY_MS);
   }
 }

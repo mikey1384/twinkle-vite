@@ -1,5 +1,9 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import FriendButton from '~/components/FriendButton';
+import FriendshipCard from '~/components/FriendshipCard';
+import FriendshipCardButton from '~/components/FriendshipCard/OpenButton';
+import IdentityMarks from '~/components/IdentityMarks';
+import KnownAs from '~/components/KnownAs';
 import Popup from './Popup';
 import Icon from '~/components/Icon';
 import ProfilePic from '~/components/ProfilePic';
@@ -79,6 +83,7 @@ export default function UserPopup({
   onHide,
   onMouseEnter,
   onMouseLeave,
+  onHold,
   onSetPopupContext,
   popupContext,
   triggerRef,
@@ -98,6 +103,8 @@ export default function UserPopup({
   onHide: () => void;
   onMouseEnter: () => void;
   onMouseLeave: () => void;
+  // told while a window opened from this card is up, and when it closes
+  onHold?: (held: boolean) => void;
   onSetPopupContext: (context: any) => void;
   popupContext: {
     x: number;
@@ -138,6 +145,16 @@ export default function UserPopup({
   const profileCoverShine = useAppContext(
     (v) => v.user.state.userObj[user.id]?.profileCoverShine
   );
+  const knownAs = useAppContext(
+    (v) => v.user.state.userObj[user.id]?.knownAs
+  );
+  const identityMarks = useAppContext(
+    (v) => v.user.state.userObj[user.id]?.identityMarks
+  );
+  const canOpenFriendshipCard = useAppContext(
+    (v) => v.user.state.userObj[user.id]?.canOpenFriendshipCard
+  );
+  const [friendshipCardShown, setFriendshipCardShown] = useState(false);
   const realName = useAppContext(
     (v) => v.user.state.userObj[user.id]?.realName
   );
@@ -164,6 +181,17 @@ export default function UserPopup({
   const userId = useKeyContext((v) => v.myState.userId);
   const [usernameHistoryShown, setUsernameHistoryShown] = useState(false);
   const [titleModalShown, setTitleModalShown] = useState(false);
+  const modalShown =
+    usernameHistoryShown || titleModalShown || friendshipCardShown;
+  useEffect(() => {
+    onHold?.(modalShown);
+    return () => onHold?.(false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [modalShown]);
+  // signed out, or somebody else signed in: their card goes with them
+  useEffect(() => {
+    if (!canOpenFriendshipCard) setFriendshipCardShown(false);
+  }, [canOpenFriendshipCard, myId]);
 
   const chatStatus = useChatContext((v) => v.state.chatStatus);
   const {
@@ -323,9 +351,8 @@ export default function UserPopup({
         boxShadow: '0 2px 10px rgba(0,0,0,0.1)',
         // The platinum frame's own reward: a lit platinum rim around the card.
         ...cardGlowStyle(look?.frame),
-        opacity: usernameHistoryShown || titleModalShown ? 0 : 1,
-        pointerEvents:
-          usernameHistoryShown || titleModalShown ? 'none' : undefined
+        opacity: modalShown ? 0 : 1,
+        pointerEvents: modalShown ? 'none' : undefined
       }}
     >
       {isLoading ? (
@@ -442,6 +469,22 @@ export default function UserPopup({
                     {appliedRealName}
                   </div>
                 ) : null}
+                <IdentityMarks
+                  marks={identityMarks}
+                  className={css`
+                    margin-top: 0.15rem;
+                    font-size: 1.2rem;
+                    color: ${Color.darkGray()};
+                  `}
+                />
+                <KnownAs
+                  names={knownAs}
+                  className={css`
+                    margin-top: 0.15rem;
+                    font-size: 1.2rem;
+                    color: ${Color.darkGray()};
+                  `}
+                />
                 <div
                   data-popup-row="metadata"
                   className={css`
@@ -481,6 +524,14 @@ export default function UserPopup({
                   onOpenOptions={() => onSetPopupContext(null)}
                   style={{ marginTop: '0.45rem' }}
                 />
+                {myId && user.id !== myId && canOpenFriendshipCard && (
+                  <div style={{ marginTop: '0.5rem' }}>
+                    <FriendshipCardButton
+                      size="popup"
+                      onClick={() => setFriendshipCardShown(true)}
+                    />
+                  </div>
+                )}
               </div>
             </div>
             {bio && (
@@ -644,6 +695,17 @@ export default function UserPopup({
           </div>
         </div>
       )}
+      {friendshipCardShown && myId && canOpenFriendshipCard && (
+        <FriendshipCard
+          key={`${myId}-${user.id}`}
+          friend={{
+            id: user.id,
+            username: user.username,
+            profilePicUrl: user.profilePicUrl || ''
+          }}
+          onHide={() => setFriendshipCardShown(false)}
+        />
+      )}
       {usernameHistoryShown ? (
         <UsernameHistoryModal
           userId={user.id}
@@ -654,7 +716,7 @@ export default function UserPopup({
   );
 
   function handleHide() {
-    if (!(usernameHistoryShown || titleModalShown)) {
+    if (!modalShown) {
       onHide();
     }
   }

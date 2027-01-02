@@ -1527,6 +1527,55 @@ export default function userRequestHelpers({
         return handleError(error);
       }
     },
+    async loadIdentityMarks(userId: number) {
+      try {
+        const { data } = await request.get(
+          `${URL}/user/identity-marks?userId=${userId}`,
+          auth()
+        );
+        return data;
+      } catch (error) {
+        return handleError(error);
+      }
+    },
+    async saveTeacherName(name: string) {
+      try {
+        const { data } = await request.put(
+          `${URL}/user/teacher-name`,
+          { name },
+          auth()
+        );
+        return data;
+      } catch (error) {
+        return handleError(error);
+      }
+    },
+    async loadFriendshipCard(otherId: number) {
+      try {
+        const { data } = await request.get(
+          `${URL}/user/friendship-card/${otherId}`,
+          auth()
+        );
+        return data;
+      } catch (error) {
+        return handleError(error);
+      }
+    },
+    async changeFriendshipCard(
+      otherId: number,
+      action: 'make' | 'put-away' | 'bring-back'
+    ) {
+      try {
+        const { data } = await request.post(
+          `${URL}/user/friendship-card/${otherId}${action === 'make' ? '' : `/${action}`}`,
+          {},
+          { ...auth(), timeout: 120_000 }
+        );
+        return data;
+      } catch (error) {
+        return handleError(error);
+      }
+    },
     async loadFriendStatus(targetId: number) {
       try {
         const { data } = await request.get(`${URL}/user/friends/status`, {

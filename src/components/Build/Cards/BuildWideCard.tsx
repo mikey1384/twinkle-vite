@@ -446,8 +446,8 @@ const actionRowClass = css`
     gap: 0.55rem;
 
     > span {
-      display: inline-flex;
-      width: auto;
+      display: inline-flex !important;
+      width: auto !important;
     }
 
     > span > button {

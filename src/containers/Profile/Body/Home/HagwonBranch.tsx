@@ -253,7 +253,7 @@ const cardClass = css`
     font-size: 1.6rem;
   }
   @media (max-width: ${mobileMaxWidth}) {
-    margin: 0 1rem 1.5rem;
+    margin: 0 0 1.2rem;
     padding: 1.4rem;
   }
 `;

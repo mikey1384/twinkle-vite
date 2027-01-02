@@ -14,6 +14,7 @@ export default function CoverControls({
   busy,
   uploading,
   uploadProgress,
+  onArrange,
   onOpenAvatar,
   onOpenThemes,
   onPickPhoto,
@@ -28,6 +29,7 @@ export default function CoverControls({
   busy: boolean;
   uploading: boolean;
   uploadProgress: number;
+  onArrange: () => void;
   // Missing while avatars are switched off for the site
   onOpenAvatar?: () => void;
   onOpenThemes: () => void;
@@ -108,6 +110,10 @@ export default function CoverControls({
           />
         </>
       )}
+      <button type="button" className={chipClass} onClick={onArrange}>
+        <Icon icon="sort" />
+        <span className={labelClass}>Arrange my profile</span>
+      </button>
       {onOpenAvatar && (
         <button
           type="button"
