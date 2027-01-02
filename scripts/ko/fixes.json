@@ -769,5 +769,17 @@
  "Session {0}": "세션 {0}",
  "Session {0}, Part {1}": "세션 {0}, {1}부",
  "PlaylistPage/BookFinder.tsx|Part {0}": "{0}부",
- "PlaylistPage/BookFinder.tsx|Watch": "보기"
+ "PlaylistPage/BookFinder.tsx|Watch": "보기",
+ "More exams ({0})": "시험 더 보기 ({0})",
+ "Show fewer exams": "접기",
+ "You've done every paper here. We're making a new one. Try another difficulty or length while you wait.": "여기 있는 시험지를 모두 풀었어요. 새 시험지를 만들고 있어요. 그동안 다른 난이도나 길이로 풀어 보세요.",
+ "New on Twinkle: cards, subjects, videos and apps. Tap anything you like.": "트윈클에 새로 올라온 카드, 주제, 영상, 앱이에요. 마음에 드는 것을 눌러 보세요.",
+ "Show me the first letter": "첫 글자 보기",
+ "{0} is in the right spot.": "{0}: 자리까지 맞았어요.",
+ "{0} is in the word, in another spot.": "{0}: 단어에 있지만 자리가 달라요.",
+ "{0} are not in the word.": "{0}: 단어에 없어요.",
+ "Today's word starts with {0}.": "오늘의 단어는 {0}(으)로 시작해요.",
+ "Guess the hidden word in 6 tries.": "숨은 단어를 6번 안에 맞혀 보세요.",
+ "Now type any word to start.": "아무 단어나 써서 시작해 보세요.",
+ "Age level: {0}": "권장 연령: {0}"
 }

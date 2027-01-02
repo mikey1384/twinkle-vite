@@ -76,11 +76,15 @@ export default function Battles({
     (battle) => battle.status === 'open' && battle.mode === 'battle'
   );
   const selectedExam = state?.exams.find((exam) => exam.key === examKey);
+  const [showMore, setShowMore] = useState(false);
+  const moreCount = examKey
+    ? 0
+    : (state?.exams || []).filter((exam) => exam.more).length;
   const visibleExams = examKey
     ? selectedExam
       ? [selectedExam]
       : []
-    : state?.exams || [];
+    : (state?.exams || []).filter((exam) => showMore || !exam.more);
 
   useEffect(() => {
     setCover(null);
@@ -272,7 +276,7 @@ export default function Battles({
                     </strong>
                     <ExamScope examKey={exam.key} />
                     {exam.mastery && <MasteryProgress progress={exam.mastery} />}
-                    {exam.ageLevel != null && <p className={introCls}>Age level: {exam.ageLevel >= 19 ? 'Adult' : exam.ageLevel}. A Full win counts for the daily Arena Basic goal; at your age level or higher it also earns Excellence.</p>}
+                    {exam.ageLevel != null && <p className={introCls}>Age level: {exam.ageLevel >= 19 ? 'Adult' : exam.ageLevel}</p>}
                     {exam.access && <div className={cooldownCls} role="status">
                       <p>{exam.access.message}</p>
                       {exam.access.prerequisites.map(prerequisite => <a key={prerequisite.key} href={arenaExamPath(prerequisite.key)}>{prerequisite.name} → </a>)}
@@ -354,6 +358,13 @@ export default function Battles({
           </div>
         </section>
       ))}
+      {moreCount > 0 && (
+        <div className={moreCls}>
+          <ArenaButton tone="ink" size="md" onClick={() => setShowMore((shown) => !shown)}>
+            {showMore ? 'Show fewer exams' : `More exams (${moreCount})`}
+          </ArenaButton>
+        </div>
+      )}
       {cover && coverExam && (!examKey || cover.examKey === examKey) && (
         <CoverPage
           key={`${cover.examKey}:${cover.length}:${cover.replayIntro ? 'intro' : 'cover'}`}
@@ -672,6 +683,12 @@ function ladder(exams: ArenaExamSummary[]) {
 
 const stageCls = css`
   margin-top: 2rem;
+`;
+
+const moreCls = css`
+  display: flex;
+  justify-content: center;
+  margin: 2.4rem 0 1rem;
 `;
 
 const stageTitleCls = css`

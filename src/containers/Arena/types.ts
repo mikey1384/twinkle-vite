@@ -84,6 +84,8 @@ export type ArenaBattlePreview =
 export interface ArenaExamSummary {
   key: string;
   ageLevel?: number;
+  // not for this member's age: listed behind "More exams"
+  more?: boolean;
   access?: { message: string; prerequisites: { key: string; name: string }[] } | null;
   mastery?: ArenaMasteryProgress;
   // boss codename, e.g. H3-3 with label 수능

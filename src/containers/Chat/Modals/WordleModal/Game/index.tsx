@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import ErrorBoundary from '~/components/ErrorBoundary';
 import Grid from './Grid';
 import Keyboard from './Keyboard';
+import { Example, FirstLetter } from './FirstGame';
 import { getGuessStatuses } from './helpers/statuses';
 import { useAgentScreenState } from '~/helpers/websiteAgentScreenState';
 import { WEBSITE_AGENT_STATE_SHOWN_ATTRIBUTE } from '~/helpers/websiteAgentPage';
@@ -49,6 +50,7 @@ export default function Game({
   attemptState,
   channelId,
   channelName,
+  firstGame = false,
   guesses = [],
   isGameOver,
   isGameWon,
@@ -70,6 +72,8 @@ export default function Game({
   attemptState: any;
   channelId: number;
   channelName?: string;
+  // no Wordle won yet
+  firstGame?: boolean;
   guesses: string[];
   isGameOver: boolean;
   isGameWon: boolean;
@@ -210,6 +214,9 @@ export default function Game({
         strictToggleSaving={savingStrictMode}
         onToggleStrictMode={handleToggleWordleStrictMode}
       />
+      {firstGame && !isGameOver && (
+        <FirstLetter key={nextDayTimeStamp} solution={solution} />
+      )}
       <div
         ref={playAreaRef}
         role="group"
@@ -229,16 +236,20 @@ export default function Game({
         }}
       >
         <ErrorBoundary componentPath="WordleModal/Game/Grid">
-          <Grid
-            guesses={guesses}
-            currentGuess={currentGuess}
-            isRevealing={isRevealing}
-            isWaving={isWaving}
-            currentRowClassName={currentRowClass}
-            maxWordLength={MAX_WORD_LENGTH}
-            solution={solution}
-            uiScale={uiScale}
-          />
+          {firstGame && !isGameOver && !guesses.length && !currentGuess ? (
+            <Example uiScale={uiScale} />
+          ) : (
+            <Grid
+              guesses={guesses}
+              currentGuess={currentGuess}
+              isRevealing={isRevealing}
+              isWaving={isWaving}
+              currentRowClassName={currentRowClass}
+              maxWordLength={MAX_WORD_LENGTH}
+              solution={solution}
+              uiScale={uiScale}
+            />
+          )}
         </ErrorBoundary>
         <Keyboard
           isChecking={isChecking || submissionPending || keyboardDisabled}

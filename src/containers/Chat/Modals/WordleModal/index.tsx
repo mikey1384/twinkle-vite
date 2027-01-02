@@ -514,6 +514,7 @@ export default function WordleModal({
                     onRefreshCanonicalState={refreshCanonicalWordleState}
                     channelName={channelName}
                     channelId={channelId}
+                    firstGame={!Number(wordleStats?.numSuccess)}
                     guesses={guesses}
                     isGameOver={isGameOver}
                     isGameWon={isGameWon}

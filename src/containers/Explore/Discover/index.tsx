@@ -49,6 +49,12 @@ const discoverWrapClass = css`
   }
 `;
 
+const introClass = css`
+  margin: 0 0 -12px;
+  font-size: 15px;
+  color: #475569;
+`;
+
 // Sticks to the top of the scroller so it stays in reach mid-scroll; the
 // shelves under it only change when the viewer taps it.
 const updatePillRowClass = css`
@@ -701,6 +707,9 @@ function DiscoverShelves() {
         className={discoverWrapClass}
         data-testid="explore-discover-view"
       >
+        <p className={introClass}>
+          New on Twinkle: cards, subjects, videos and apps. Tap anything you like.
+        </p>
         {pendingUpdate ? (
           <div className={updatePillRowClass}>
             <button
