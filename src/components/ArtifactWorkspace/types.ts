@@ -114,6 +114,8 @@ export interface ArtifactWorkspaceShellProps {
   /** Mobile (< 800px) slide-up bottom sheet controls. */
   mobileChatTriggerLabel?: string;
   mobileChatTriggerIcon?: string;
+  /** Drawn inside the trigger in place of its icon and label. */
+  mobileChatTrigger?: React.ReactNode;
   mobileSheetOpen?: boolean;
   onMobileSheetOpenChange?: (open: boolean) => void;
   /** The size it opens at. Dragging the handle moves between sizes. */

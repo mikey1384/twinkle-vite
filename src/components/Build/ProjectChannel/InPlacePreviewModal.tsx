@@ -8,6 +8,7 @@ import {
   type ArtifactWorkspaceTab,
   type ArtifactWorkspaceTabId
 } from '~/components/ArtifactWorkspace';
+import StudioChatTrigger from '~/components/Build/StudioChatTrigger';
 import Icon from '~/components/Icon';
 import PreviewPanel from '~/containers/Build/PreviewPanel';
 import type {
@@ -561,8 +562,12 @@ export default function InPlacePreviewModal({
       onReload={() => previewPanelRef.current?.reloadPreview()}
       onPortalContainerChange={onPortalContainerChange}
       enableFullscreen
-      mobileChatTriggerLabel="Team & Lumine"
-      mobileChatTriggerIcon="comments"
+      mobileChatTrigger={
+        <StudioChatTrigger
+          name="Team & Lumine"
+          line="Open the team chat"
+        />
+      }
       testId="chat-in-place-preview-shell"
       headerActions={
         <>

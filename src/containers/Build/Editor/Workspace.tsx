@@ -7,6 +7,7 @@ import {
   type ArtifactWorkspaceTabId
 } from '~/components/ArtifactWorkspace';
 import Icon from '~/components/Icon';
+import StudioChatTrigger from '~/components/Build/StudioChatTrigger';
 import { playBtnClass } from '~/components/Build/ProjectChannel/styles';
 import MainProjectButton from './MainProjectButton';
 import PreviewPanel from '../PreviewPanel';
@@ -29,6 +30,11 @@ import {
   resolveNextInitialStageTabTransition,
   type InitialStageTabIntent
 } from './helpers/initialStageTab';
+import {
+  getChatTriggerLine,
+  getNextRunWatch
+} from './helpers/chatTriggerLine';
+import { resolveIndexHtmlFromProjectFiles } from './helpers/projectFiles';
 import type { MobilePanelTab, MobilePanelTabIntent } from './types';
 
 const stageWrapperClass = css`
@@ -195,6 +201,36 @@ export default function Workspace({
     );
   }
 
+  const [savedRunWatch, setRunWatch] = useState({
+    buildId: chatPanelProps.buildId,
+    generating: chatPanelProps.generating,
+    unseenReply: false
+  });
+  const runWatch = getNextRunWatch({
+    watch: savedRunWatch,
+    buildId: chatPanelProps.buildId,
+    generating: chatPanelProps.generating,
+    chatOpen: mobileSheetOpen
+  });
+  if (runWatch !== savedRunWatch) setRunWatch(runWatch);
+  const chatTriggerLine = getChatTriggerLine({
+    isOwner: chatPanelProps.isOwner,
+    hasApp: Boolean(
+      resolveIndexHtmlFromProjectFiles(
+        previewPanelProps.projectFiles,
+        previewPanelProps.code || ''
+      ).trim()
+    ),
+    generating: chatPanelProps.generating,
+    waitingForAnswer: Boolean(chatPanelProps.pendingToolApproval),
+    planToApprove:
+      chatPanelProps.executionPlan?.status === 'awaiting_confirmation',
+    runFailed: Boolean(chatPanelProps.runError),
+    unseenReply: runWatch.unseenReply,
+    branchWaitingToSend,
+    hasDraft: Boolean(chatPanelProps.draftMessage.trim())
+  });
+
   const mainProjectNavigationShown =
     Boolean(showMainProjectNavigation) && Boolean(onOpenMainProject);
   const buildId = Number(previewPanelProps.build?.id || 0);
@@ -237,15 +273,22 @@ export default function Workspace({
         mobileSheetOpen={mobileSheetOpen}
         mobileSheetInitialSize="tall"
         onMobileSheetOpenChange={handleMobileSheetChange}
-        mobileChatTriggerLabel={
-          chatPanelProps.unifiedProjectChannelActive
-            ? 'Team & Lumine'
-            : branchWaitingToSend
-              ? 'Lumine & Team •'
-              : 'Lumine'
-        }
-        mobileChatTriggerIcon={
-          chatPanelProps.unifiedProjectChannelActive ? 'comments' : 'sparkles'
+        mobileChatTriggerLabel="Branches"
+        mobileChatTriggerIcon="code-branch"
+        mobileChatTrigger={
+          chatPanelProps.unifiedProjectChannelActive ? (
+            <StudioChatTrigger
+              name="Team & Lumine"
+              line={
+                chatPanelProps.generating
+                  ? 'Lumine is working'
+                  : 'Open the team chat'
+              }
+              working={chatPanelProps.generating}
+            />
+          ) : chatPanelProps.luminePanelOverride ? null : (
+            <StudioChatTrigger {...chatTriggerLine} />
+          )
         }
         headerActions={
           <>

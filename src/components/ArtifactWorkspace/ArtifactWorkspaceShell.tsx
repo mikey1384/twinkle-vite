@@ -125,6 +125,7 @@ export default function ArtifactWorkspaceShell({
   conversationAriaLabel = 'Conversation',
   mobileChatTriggerLabel = 'Open conversation',
   mobileChatTriggerIcon = 'comment',
+  mobileChatTrigger,
   mobileSheetOpen: controlledSheetOpen,
   onMobileSheetOpenChange,
   mobileSheetInitialSize = 'half',
@@ -722,8 +723,12 @@ export default function ArtifactWorkspaceShell({
                 }
               }}
             >
-              <Icon icon={mobileChatTriggerIcon} />
-              <span>{mobileChatTriggerLabel}</span>
+              {mobileChatTrigger || (
+                <>
+                  <Icon icon={mobileChatTriggerIcon} />
+                  <span>{mobileChatTriggerLabel}</span>
+                </>
+              )}
             </button>
           </div>
         ) : null}

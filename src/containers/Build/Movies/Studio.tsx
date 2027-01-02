@@ -11,6 +11,7 @@ import {
   headerChipClass
 } from '~/components/Build/HeaderChip';
 import GameCTAButton from '~/components/Buttons/GameCTAButton';
+import StudioChatTrigger from '~/components/Build/StudioChatTrigger';
 import Icon from '~/components/Icon';
 import Modal from '~/components/Modal';
 import ContributorInvitePicker from '../Editor/ContributorInvitePicker';
@@ -432,8 +433,12 @@ export default function Studio({
             historyLabel: 'Version history'
           }}
           enableFullscreen
-          mobileChatTriggerLabel="Team & Lumine"
-          mobileChatTriggerIcon="comments"
+          mobileChatTrigger={
+            <StudioChatTrigger
+              name="Team & Lumine"
+              line="Open the team chat"
+            />
+          }
           conversationSlot={
             <ProjectChannel
               surface="studio"
