@@ -150,8 +150,11 @@ export default function StatusTag({
       role="img"
       aria-label={label}
       style={{
-        top: 'var(--profile-status-dot-top, 70%)',
-        left: 'var(--profile-status-dot-left, 67%)',
+        // Centered on the circle's lower-right edge (the XP frame's ring, when
+        // there is one) at every picture size, mirroring ActivityBadge.
+        right: '14.65%',
+        bottom: '14.65%',
+        transform: 'translate(50%, 50%)',
         background: '#fff',
         position: 'absolute',
         border: `${large ? '3px' : '2px'} solid #fff`,

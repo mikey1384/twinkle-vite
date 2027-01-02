@@ -239,8 +239,6 @@ const profileEmbedCardClass = css`
   .profile-embed-card__avatar {
     width: 100%;
     max-width: 100%;
-    --profile-status-dot-top: 78%;
-    --profile-status-dot-left: 78%;
   }
   .profile-embed-card__details {
     display: flex;
