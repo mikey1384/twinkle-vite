@@ -76,7 +76,7 @@ export interface BattleLogTurn {
 // The monster's last word, if it came to that.
 export interface BattleLogLastWord {
   questionIndex: number;
-  // 0 both right, 1 only the first, 2 only the second, 3 neither.
+  // The ticked definitions: 0 both, 1 only the first, 2 only the second, 3 neither.
   picked: number | null;
   correctIndex: number;
   correct: boolean;

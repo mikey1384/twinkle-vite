@@ -264,26 +264,6 @@ export function heartsText(halfHearts: number) {
   return `${whole}${halfHearts % 2 ? '½' : ''} ${halfHearts > 2 ? 'hearts' : 'heart'}`;
 }
 
-// What a missed last word would do right now, said before the member answers.
-export function lastWordDanger({
-  php,
-  questionsLeft,
-  shielded
-}: {
-  php: number;
-  questionsLeft?: number;
-  shielded?: boolean;
-}) {
-  const over = questionsLeft === 0 ? ' No questions are left, so it would get away.' : '';
-  if (shielded) {
-    return php > 2
-      ? { tag: 'MISS: LOSE 1 HEART', line: `Miss it and you lose 1 heart. Your Aegis Feather blocks the rest.${over}` }
-      : { tag: 'MISS: HALF A HEART', line: `Miss it and your Aegis Feather leaves you half a heart.${over}` };
-  }
-  if (php <= 1) return { tag: 'MISS: KNOCKED OUT', line: 'Miss it and you’re knocked out!' };
-  return { tag: 'MISS: HALF A HEART', line: `Miss it and you drop to half a heart!${over}` };
-}
-
 // Where a missed last word left things.
 export function lastWordAftermath(
   { php, mhp, questionsLeft, status }: { php: number; mhp: number; questionsLeft?: number; status?: string },
@@ -307,7 +287,7 @@ export function survivorLines({ php }: { php: number }) {
 export function openingTip(meter: BattleMeter) {
   return [
     meter.hunt ? huntTip(meter.hunt) : '',
-    meter.lastWord === 'waiting' ? 'At 0 HP it gets a last word. Miss that and you drop to half a heart!' : ''
+    meter.lastWord === 'waiting' ? 'At 0 HP it gets a last word.' : ''
   ]
     .filter(Boolean)
     .join(' ');

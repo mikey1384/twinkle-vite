@@ -129,16 +129,6 @@ export function TelegraphBanner({
   );
 }
 
-// The same warning while a last word is on screen: what a miss will do.
-export function DesperationBanner({ paused = false }: { paused?: boolean }) {
-  return (
-    <div className={cx(telegraphBannerCls, desperationBannerCls, paused && pausedAnimCls)} data-testid="battle-desperation-charge">
-      <span className={telegraphHeadCls}>⚠ DESPERATION ATTACK CHARGING!</span>
-      <span className={telegraphSubCls}>RIGHT ANSWER STOPS IT</span>
-    </div>
-  );
-}
-
 // Compact Hunt Streak aura badge tucked cleanly at bottom-left of the scene.
 export function HuntStreakBadge({
   streak,
@@ -450,15 +440,6 @@ const telegraphBannerCls = css`
 `;
 
 // Low in the scene, clear of the hearts and HP bar above it.
-const desperationBannerCls = css`
-  top: auto;
-  bottom: 8px;
-  width: max-content;
-  @media (max-width: 480px) {
-    top: auto;
-    bottom: 5px;
-  }
-`;
 
 const telegraphHeadCls = css`
   font-family: ${PIXEL_FONT};

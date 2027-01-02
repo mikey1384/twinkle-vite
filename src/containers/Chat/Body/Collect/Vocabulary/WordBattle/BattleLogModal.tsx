@@ -19,6 +19,7 @@ import {
   type WordBattleChallengeResult,
   type WordBattleLogMode
 } from './wordBattleChallengeStore';
+import { wasTicked } from './LastWordWindow';
 import { heartsText } from './turns';
 
 const PIXEL_FONT = "'Press Start 2P', monospace";
@@ -297,8 +298,6 @@ export default function BattleLogModal({
 }
 
 function LastWordCard({ said }: { said: BattleLogLastWord }) {
-  const [first, second] = said.words;
-  const choices = ['Both are right', `Only ${first?.word} is right`, `Only ${second?.word} is right`, 'Both are wrong'];
   return (
     <article className={cx(turnCardCls, said.correct ? turnRightCls : turnWrongCls)} data-testid="wb-log-last-word">
       <div className={turnHeadCls}>
@@ -316,27 +315,20 @@ function LastWordCard({ said }: { said: BattleLogLastWord }) {
         </div>
       )}
       <div className={choicesListCls}>
-        {said.words.map(({ word, shown, right }) => (
-          <div key={word} className={choiceRowCls}>
-            <span className={choiceTextCls}>
-              <b>{word}</b>: {shown}
-            </span>
-            <span className={cx(miniTagCls, right ? miniTagGoodCls : miniTagBadCls)}>{right ? 'Right' : 'Wrong'}</span>
-          </div>
-        ))}
-        {[...new Set([said.correctIndex, said.picked])].map((i) =>
-          i === null ? null : (
-            <div key={i} className={cx(choiceRowCls, i === said.correctIndex ? choiceKeyCls : choiceWrongPickCls)}>
-              <span className={choiceTextCls}>{choices[i]}</span>
+        {said.words.map(({ word, shown, right }, i) => {
+          const ticked = wasTicked(said.picked, i);
+          return (
+            <div key={word} className={cx(choiceRowCls, right ? choiceKeyCls : ticked && choiceWrongPickCls)}>
+              <span className={choiceTextCls}>
+                <b>{word}</b>: {shown}
+              </span>
               <span className={choiceTagsCls}>
-                {i === said.picked && (
-                  <span className={cx(miniTagCls, said.correct ? miniTagGoodCls : miniTagBadCls)}>Your pick</span>
-                )}
-                {i === said.correctIndex && <span className={cx(miniTagCls, miniTagKeyCls)}>Correct</span>}
+                {ticked && <span className={cx(miniTagCls, right ? miniTagGoodCls : miniTagBadCls)}>Your pick</span>}
+                {right && <span className={cx(miniTagCls, miniTagKeyCls)}>Correct</span>}
               </span>
             </div>
-          )
-        )}
+          );
+        })}
       </div>
     </article>
   );

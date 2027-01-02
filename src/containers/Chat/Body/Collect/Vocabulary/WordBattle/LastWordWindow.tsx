@@ -1,5 +1,5 @@
 import { css, cx } from '@emotion/css';
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { MeaningText, WordMeaningView } from './WordMeaning';
 
 export interface LastWordChallenge {
@@ -10,7 +10,8 @@ export interface LastWordChallenge {
 }
 
 export interface LastWordResult {
-  // The choices: 0 both right, 1 only the first, 2 only the second, 3 neither.
+  // Which definitions were ticked: 0 both, 1 only the first, 2 only the second,
+  // 3 neither (answerOf and wasTicked below).
   picked: number | null;
   correctIndex: number;
   correct: boolean;
@@ -22,14 +23,21 @@ export interface LastWordResult {
 const PIXEL_FONT = "'Press Start 2P', monospace";
 // A tap meant for the screen before this one never answers it.
 const ARM_MS = 400;
-const CHOICES = [0, 1, 2, 3];
 
-// A regular's last word: two hard words with a meaning each, and one choice
-// about both. Afterwards both real meanings stay up until Next.
+// The server takes the ticks as one number, and gives it back the same way.
+function answerOf([first, second]: boolean[]) {
+  return first ? (second ? 0 : 1) : second ? 2 : 3;
+}
+export function wasTicked(picked: number | null, i: number) {
+  return picked === 0 || picked === i + 1;
+}
+
+// A regular's last word: two hard words with a definition each. The member
+// ticks every correct one (maybe neither), then presses one button. Afterwards
+// both real meanings stay up until Next.
 export default function LastWordWindow({
   challenge,
   result,
-  danger,
   aftermath,
   busy,
   onAnswer,
@@ -37,8 +45,7 @@ export default function LastWordWindow({
 }: {
   challenge: LastWordChallenge | null;
   result: LastWordResult | null;
-  // What a miss would do, and what it did.
-  danger?: string;
+  // What a miss did. Never said before the answer: members learn it by playing.
   aftermath?: string;
   busy: boolean;
   onAnswer: (answer: number, elapsedMs: number) => void;
@@ -48,13 +55,21 @@ export default function LastWordWindow({
   const shownAt = useRef(0);
   const onAnswerRef = useRef(onAnswer);
   onAnswerRef.current = onAnswer;
+  const [ticked, setTicked] = useState([false, false]);
+  const tickedRef = useRef(ticked);
+  tickedRef.current = ticked;
 
   useEffect(() => {
     if (!challenge) return;
     shownAt.current = Date.now();
+    setTicked([false, false]);
     boxRef.current?.scrollIntoView?.({ block: 'nearest' });
     const left = Math.max(0, challenge.limitMs - (challenge.agoMs || 0));
-    const timer = window.setTimeout(() => onAnswerRef.current(-1, challenge.limitMs), left);
+    // Out of time: what is ticked counts as the answer; nothing ticked is a miss.
+    const timer = window.setTimeout(
+      () => onAnswerRef.current(tickedRef.current.includes(true) ? answerOf(tickedRef.current) : -1, challenge.limitMs),
+      left
+    );
     return () => window.clearTimeout(timer);
   }, [challenge]);
 
@@ -62,23 +77,50 @@ export default function LastWordWindow({
   if (words.length < 2) return null;
   const left = challenge ? Math.max(0, challenge.limitMs - (challenge.agoMs || 0)) : 0;
 
+  const armed = () => Date.now() - shownAt.current >= ARM_MS;
+
   const cards = result
-    ? result.words.map((entry, i) => (
-        <div key={entry.word} className={cardCls} data-testid="battle-last-word-meaning">
-          <div className={shownCls}>
-            <span className={cx(pillCls, entry.right ? rightPillCls : wrongPillCls)}>{entry.right ? 'RIGHT' : 'WRONG'}</span>
-            <span className={shownTextCls}>
-              <b className={nameCls[i]}>{entry.word.toUpperCase()}</b>: {entry.shown}
-            </span>
+    ? result.words.map((entry, i) => {
+        const tick = wasTicked(result.picked, i);
+        const judged = !result.timedOut && tick === entry.right;
+        return (
+          <div
+            key={entry.word}
+            className={cx(cardCls, !result.timedOut && (judged ? cardGoodCls : cardBadCls))}
+            data-testid="battle-last-word-meaning"
+          >
+            <div className={shownCls}>
+              <span className={cx(boxCls, tick && boxOnCls)} aria-label={tick ? 'You ticked it' : 'You left it unticked'} role="img">
+                {tick ? '✓' : ''}
+              </span>
+              <span className={shownTextCls}>{entry.shown}</span>
+              <span className={cx(pillCls, entry.right ? rightPillCls : wrongPillCls)}>{entry.right ? 'CORRECT' : 'NOT IT'}</span>
+            </div>
+            {entry.meaning ? <MeaningText meaning={entry.meaning} /> : <b>{entry.word.toUpperCase()}</b>}
           </div>
-          {entry.meaning && <MeaningText meaning={entry.meaning} />}
-        </div>
-      ))
+        );
+      })
     : words.map(({ word, shown }, i) => (
-        <div key={word} className={cardCls}>
-          <div className={cx(wordCls, nameCls[i])}>{word.toUpperCase()}</div>
-          <div className={meaningCls}>{shown}</div>
-        </div>
+        <button
+          key={word}
+          type="button"
+          role="checkbox"
+          aria-checked={ticked[i]}
+          className={cx(cardCls, pickCls, ticked[i] && pickOnCls)}
+          data-testid={`battle-last-word-pick-${i}`}
+          disabled={busy}
+          onClick={() => {
+            if (armed()) setTicked((now) => now.map((on, j) => (j === i ? !on : on)));
+          }}
+        >
+          <span className={cx(boxCls, ticked[i] && boxOnCls)} aria-hidden>
+            {ticked[i] ? '✓' : ''}
+          </span>
+          <span className={shownTextCls}>
+            <span className={wordCls}>{word.toUpperCase()}</span>
+            <span className={meaningCls}>{shown}</span>
+          </span>
+        </button>
       ));
 
   return (
@@ -89,13 +131,8 @@ export default function LastWordWindow({
             ? result.correct
               ? 'RIGHT! YOU KNEW BOTH'
               : `${result.timedOut ? 'TOO SLOW!' : 'MISSED!'} DESPERATION ATTACK!`
-            : 'LAST WORD! ARE THESE MEANINGS RIGHT?'}
+            : 'LAST WORD! CHOOSE ALL THE CORRECT DEFINITIONS'}
         </div>
-        {!result && danger && (
-          <div className={dangerCls} data-testid="battle-last-word-danger">
-            {danger}
-          </div>
-        )}
         {result && !result.correct && aftermath && (
           <div className={aftermathCls} data-testid="battle-last-word-aftermath">
             {aftermath}
@@ -110,41 +147,20 @@ export default function LastWordWindow({
           />
         </div>
       )}
-      {!result && cards}
-      <div className={choicesCls}>
-        {CHOICES.map((i) => {
-          const isRight = result?.correctIndex === i;
-          const isPick = result?.picked === i;
-          // Once it is over, only the right choice and the member's own stay.
-          if (result && !isRight && !isPick) return null;
-          return (
-            <button
-              key={i}
-              type="button"
-              data-testid={`battle-last-word-${i}`}
-              className={cx(choiceCls, isRight && choiceRightCls, isPick && !isRight && choiceWrongCls)}
-              disabled={busy || !!result}
-              onClick={() => {
-                const elapsed = Date.now() - shownAt.current;
-                if (elapsed >= ARM_MS) onAnswer(i, elapsed + (challenge?.agoMs || 0));
-              }}
-            >
-              {i === 0 || i === 3 ? (
-                <>
-                  <b>BOTH</b> are <span className={cx(pillCls, i ? wrongPillCls : rightPillCls)}>{i ? 'WRONG' : 'RIGHT'}</span>
-                </>
-              ) : (
-                <>
-                  Only <b className={nameCls[i - 1]}>{words[i - 1].word.toUpperCase()}</b> is{' '}
-                  <span className={cx(pillCls, rightPillCls)}>RIGHT</span>
-                </>
-              )}
-              {result && <span className={markCls}>{isRight ? '✓' : '✗ your pick'}</span>}
-            </button>
-          );
-        })}
-      </div>
-      {result && cards}
+      {cards}
+      {!result && (
+        <button
+          type="button"
+          className={submitCls}
+          data-testid="battle-last-word-submit"
+          disabled={busy}
+          onClick={() => {
+            if (armed()) onAnswer(answerOf(ticked), Date.now() - shownAt.current + (challenge?.agoMs || 0));
+          }}
+        >
+          {ticked.includes(true) ? 'Done' : 'Neither is correct'}
+        </button>
+      )}
       {result && (
         <button type="button" className={continueCls} onClick={onContinue} data-testid="battle-last-word-continue">
           Next →
@@ -179,18 +195,6 @@ const headCls = css`
 const headHitCls = css`
   color: #ff8095;
 `;
-const dangerCls = css`
-  margin-top: 5px;
-  padding: 4px 9px;
-  font-size: 15px;
-  font-weight: bold;
-  line-height: 1.35;
-  color: #fff;
-  background: #a3122f;
-  @media (max-width: 480px) {
-    font-size: 14px;
-  }
-`;
 const aftermathCls = css`
   margin-top: 4px;
   font-size: 15px;
@@ -221,27 +225,59 @@ const cardCls = css`
   background: #171126;
   border: 2px solid #3a3150;
 `;
+const cardGoodCls = css`
+  border-color: #3ad16f;
+`;
+const cardBadCls = css`
+  border-color: #ff3b5c;
+`;
+const pickCls = css`
+  display: flex;
+  align-items: flex-start;
+  gap: 11px;
+  width: 100%;
+  min-height: 44px;
+  text-align: left;
+  color: #fff;
+  border-color: #5b4a8a;
+  cursor: pointer;
+  touch-action: manipulation;
+  &:disabled {
+    cursor: default;
+  }
+`;
+const pickOnCls = css`
+  background: #2a1d4a;
+  border-color: #c27bff;
+`;
+const boxCls = css`
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  font-size: 17px;
+  font-weight: bold;
+  line-height: 1;
+  border: 2px solid #8f7cc4;
+`;
+const boxOnCls = css`
+  color: #1b0b33;
+  background: #c27bff;
+  border-color: #fff;
+`;
 const wordCls = css`
+  display: block;
   font-size: 18px;
   font-weight: bold;
   overflow-wrap: anywhere;
 `;
-// Each word keeps its own colour in the choices.
-const nameCls = [
-  css`
-    color: #7fd0ff;
-    overflow-wrap: anywhere;
-  `,
-  css`
-    color: #ffb36b;
-    overflow-wrap: anywhere;
-  `
-];
 const meaningCls = css`
+  display: block;
   margin-top: 2px;
   font-size: 15px;
   line-height: 1.4;
-  overflow-wrap: anywhere;
 `;
 const shownCls = css`
   display: flex;
@@ -276,42 +312,21 @@ const wrongPillCls = css`
   color: #fff;
   background: #d92b4c;
 `;
-const choicesCls = css`
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 7px;
-  @media (max-width: 480px) {
-    grid-template-columns: 1fr;
-    gap: 6px;
-  }
-`;
-const choiceCls = css`
-  min-height: 44px;
-  padding: 7px 12px;
-  text-align: left;
-  font-size: 15px;
-  line-height: 1.5;
-  color: #fff;
-  background: #1e1830;
-  border: 2px solid #5b4a8a;
+const submitCls = css`
+  min-height: 46px;
+  padding: 10px;
+  font-family: ${PIXEL_FONT};
+  font-size: 12px;
+  line-height: 1.4;
+  color: #3b2200;
+  background: #ffd34d;
+  border: 2px solid #fff;
   cursor: pointer;
   touch-action: manipulation;
-  overflow-wrap: anywhere;
   &:disabled {
+    opacity: 0.6;
     cursor: default;
   }
-`;
-const choiceRightCls = css`
-  border-color: #3ad16f;
-  background: #173d2a;
-`;
-const choiceWrongCls = css`
-  border-color: #ff3b5c;
-  background: #4a1626;
-`;
-const markCls = css`
-  float: right;
-  font-weight: bold;
 `;
 const continueCls = css`
   position: sticky;

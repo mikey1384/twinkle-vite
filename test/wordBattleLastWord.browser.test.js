@@ -70,7 +70,7 @@ const stubs = {
     const S = P.get('s');
     const old = S === 'oldserver';
     const flow = { momentum: 1, momentumMax: 3, momentumMultiplier: 1, fever: false, guard: 0, guardMax: 0, weakType: null, staggered: false };
-    let bars = { mhp: 8, mmax: 8, php: S === 'resume-ko' ? 1 : 6, lastWord: old ? undefined : 'waiting' };
+    let bars = { mhp: 8, mmax: 8, php: S === 'resume-ko' ? 5 : 6, lastWord: old ? undefined : 'waiting' };
     const battle = (turn) => ({ ...bars, pmax: 6, focus: 0, turn, questionsLeft: S !== 'resume-none' ? 4 : bars.lastWord === 'missed' ? 1 : 0, maxQuestions: 5, firstBattle: false, plain: false, stunned: false, flow });
     const base = () => ({ ...ready, status: 'active', engine: 2, playId: 1, hearts: Math.ceil(bars.php / 2), totalQuestions: 5, servedAgoMs: 0, huntStreak: { count: 4, tier: 'spark' }, ...(S === 'resume-feather' && !spent ? { aegisActive: true } : {}) });
     let spent = false;
@@ -126,7 +126,7 @@ const stubs = {
         lastDue = false;
         const correct = answer === 1, timedOut = answer === -1;
         const was = bars.php;
-        bars = correct ? { ...bars, mhp: 0, lastWord: 'said' } : { ...bars, mhp: 2, php: S === 'resume-feather' ? bars.php - 2 : bars.php > 1 ? 1 : 0, lastWord: 'missed' };
+        bars = correct ? { ...bars, mhp: 0, lastWord: 'said' } : { ...bars, mhp: 2, php: S === 'resume-feather' ? bars.php - 2 : Math.max(0, bars.php - 5), lastWord: 'missed' };
         const lost = was - bars.php, feather = S === 'resume-feather' ? { shielded: true } : {};
         if (!correct) spent = true;
         const more = {
@@ -251,6 +251,14 @@ const inView = (page, id) =>
     const r = document.querySelector(`[data-testid="${testId}"]`).getBoundingClientRect();
     return r.top >= 0 && r.bottom <= innerHeight + 1 && r.left >= 0 && r.right <= innerWidth + 1;
   }, id);
+// Ticks the definitions the old number stood for, then presses the one button.
+const answerLast = async (page, answer) => {
+  for (const i of [0, 1]) if (answer === 0 || answer === i + 1) await page.getByTestId(`battle-last-word-pick-${i}`).click();
+  await page.getByTestId('battle-last-word-submit').click();
+};
+// What a miss costs is found out by playing, never said before the answer.
+const noWarning = async (page) =>
+  assert.doesNotMatch(await page.evaluate(() => document.body.innerText + document.body.innerHTML.match(/title="[^"]*"/g)), /miss it|desperation|half a heart|knocked out/i);
 const seen = async (page) => (await calls(page)).filter((c) => !/^(load|xp)/.test(c));
 async function withPage(scenario, viewport, run, motion) {
   const browser = await launchBrowser();
@@ -267,13 +275,9 @@ for (const [size, viewport] of [['phone', PHONE], ['small', SMALL], ['390', { wi
   test(`${size}: a right answer shows the meaning until Next, then the last word, then the recap`, { timeout: 120000 }, () =>
     withPage('last-right', viewport, async (page) => {
       await page.getByText('soft and quiet').waitFor({ timeout: 30000 });
-      // Only the small label until the last word; the warning is its tooltip
-      // and is read out.
       const tag = page.getByTestId('battle-last-word-tag');
       await tag.waitFor();
-      assert.equal(await tag.locator('small').count(), 0);
-      assert.equal(await tag.getAttribute('title'), 'Miss it and you drop to half a heart!');
-      assert.match(await tag.textContent(), /^LAST WORD\. Miss it and you drop to half a heart!$/);
+      assert.equal(await tag.textContent(), 'LAST WORD');
       assert.ok((await tag.boundingBox()).height < 26, 'one small line');
       await shoot(page, `question-${size}`);
       await firstRight(page);
@@ -302,10 +306,10 @@ for (const [size, viewport] of [['phone', PHONE], ['small', SMALL], ['390', { wi
       const last = page.getByTestId('battle-last-word');
       await last.getByText('CIRCUMLOCUTION').first().waitFor({ timeout: 30000 });
       await page.waitForTimeout(600);
-      await tag.getByText('MISS: HALF A HEART').waitFor();
+      await noWarning(page);
       assert.equal(await overflow(page), false, 'all of it fits the screen');
       await shoot(page, `last-word-${size}`);
-      await page.getByTestId('battle-last-word-1').click();
+      await answerLast(page, 1);
       await last.getByText('RIGHT! YOU KNEW BOTH').waitFor();
       assert.equal(await page.getByTestId('battle-last-word-meaning').count(), 2);
       await last.getByText(/^A way of speaking or writing/).waitFor();
@@ -363,13 +367,12 @@ for (const [size, viewport] of [['phone', PHONE], ['desktop', DESKTOP]]) {
   test(`${size}: a missed last word is its desperation attack; surviving it on half a heart can still win`, { timeout: 120000 }, () =>
     withPage('resume-wrong', viewport, async (page) => {
       const last = page.getByTestId('battle-last-word');
-      // The danger is said before the answer.
-      await last.getByText('Miss it and you drop to half a heart!', { exact: true }).waitFor({ timeout: 30000 });
-      await page.getByTestId('battle-desperation-charge').waitFor();
+      await page.getByTestId('battle-last-word-submit').waitFor({ timeout: 30000 });
+      await noWarning(page);
       await page.waitForTimeout(600);
       assert.equal(await overflow(page), false);
-      assert.equal(await inView(page, 'battle-last-word-3'), true, 'every choice fits the screen');
-      await page.getByTestId('battle-last-word-0').click();
+      assert.equal(await inView(page, 'battle-last-word-submit'), true, 'every choice fits the screen');
+      await answerLast(page, 0);
       await last.getByText('MISSED! DESPERATION ATTACK!').waitFor();
       await page.getByTestId('battle-stamp-desperation').waitFor();
       await page.waitForTimeout(450);
@@ -377,7 +380,8 @@ for (const [size, viewport] of [['phone', PHONE], ['desktop', DESKTOP]]) {
       assert.ok(await page.getByLabel('0.5 hearts left', { exact: false }).evaluate((e) => e.getBoundingClientRect().top >= 0), 'the hearts are on screen as they break');
       await page.getByLabel('0.5 hearts left', { exact: false }).waitFor();
       await last.getByText(/still standing on half a heart. BRISK has 2 HP. Finish it!/).waitFor();
-      await last.getByText('✗ your pick').waitFor();
+      assert.deepEqual(await last.getByRole('img', { name: 'You ticked it' }).count(), 2, 'its ticks stay');
+      assert.deepEqual(await last.getByText(/^(CORRECT|NOT IT)$/).allTextContents(), ['CORRECT', 'NOT IT']);
       assert.equal(await page.getByTestId('battle-last-word-meaning').count(), 2);
       assert.equal(await inView(page, 'battle-last-word-continue'), true, 'Next needs no scrolling');
       await page.getByText('leaves you on half a heart!').waitFor();
@@ -402,12 +406,12 @@ for (const [size, viewport] of [['phone', PHONE], ['desktop', DESKTOP]]) {
     }, 'no-preference'));
 }
 
-test('320px: the danger and every choice stay inside the screen width', { timeout: 90000 }, () =>
+test('320px: every choice stays inside the screen width', { timeout: 90000 }, () =>
   withPage('resume-wrong', SMALL, async (page) => {
-    await page.getByTestId('battle-last-word-danger').waitFor({ timeout: 30000 });
+    await page.getByTestId('battle-last-word-submit').waitFor({ timeout: 30000 });
     await page.waitForTimeout(600);
     assert.equal(await overflow(page), false);
-    await page.getByTestId('battle-last-word-3').click();
+    await answerLast(page, 3);
     await page.getByTestId('battle-stamp-desperation').waitFor();
     assert.equal(await inView(page, 'battle-last-word-continue'), true);
     await shoot(page, 'attack-small');
@@ -415,12 +419,12 @@ test('320px: the danger and every choice stay inside the screen width', { timeou
 
 test('reduced motion: nothing shakes or breaks apart, and the words say it all', { timeout: 90000 }, () =>
   withPage('resume-wrong', PHONE, async (page) => {
-    await page.getByTestId('battle-last-word-danger').waitFor({ timeout: 30000 });
+    await page.getByTestId('battle-last-word-submit').waitFor({ timeout: 30000 });
     await page.waitForTimeout(600);
     const moving = () =>
       page.evaluate(() => document.getAnimations().map((a) => a.animationName).filter((n) => /charge|shake|heart-lost|hit-flash|stamp/.test(n || '')));
     assert.deepEqual(await moving(), []);
-    await page.getByTestId('battle-last-word-0').click();
+    await answerLast(page, 0);
     await page.getByTestId('battle-stamp-desperation').waitFor();
     assert.deepEqual(await moving(), []);
     await page.getByTestId('battle-last-word-aftermath').waitFor();
@@ -428,27 +432,28 @@ test('reduced motion: nothing shakes or breaks apart, and the words say it all',
 
 test('Next works during the attack, without waiting for its line', { timeout: 90000 }, () =>
   withPage('resume-wrong', PHONE, async (page) => {
-    await page.getByTestId('battle-last-word-danger').waitFor({ timeout: 30000 });
+    await page.getByTestId('battle-last-word-submit').waitFor({ timeout: 30000 });
     await page.waitForTimeout(600);
-    await page.getByTestId('battle-last-word-0').click();
+    await answerLast(page, 0);
     await page.getByTestId('battle-last-word-continue').click();
     const started = Date.now();
     await page.waitForFunction(() => window.calls.includes('continue'));
     assert.ok(Date.now() - started < 600, `${Date.now() - started} ms`);
   }, 'no-preference'));
 
-for (const [scenario, warning, after, ends] of [
-  ['resume-ko', 'Miss it and you’re knocked out!', 'BRISK knocked you out.', true],
-  ['resume-none', 'Miss it and you drop to half a heart! No questions are left, so it would get away.', 'You’re still standing on half a heart, but you have no questions left. BRISK gets away.', true],
-  ['resume-feather', 'Miss it and you lose 1 heart. Your Aegis Feather blocks the rest.', 'You’re still standing on 2 hearts. BRISK has 2 HP. Finish it!', false]
+for (const [scenario, after, ends] of [
+  ['resume-ko', 'BRISK knocked you out.', true],
+  ['resume-none', 'You’re still standing on half a heart, but you have no questions left. BRISK gets away.', true],
+  ['resume-feather', 'You’re still standing on 2 hearts. BRISK has 2 HP. Finish it!', false]
 ]) {
-  test(`${scenario}: the warning and the result say exactly what happens`, { timeout: 90000 }, () =>
+  test(`${scenario}: no warning, and the result says exactly what happened`, { timeout: 90000 }, () =>
     withPage(scenario, PHONE, async (page) => {
       const last = page.getByTestId('battle-last-word');
-      await last.getByText(warning, { exact: true }).waitFor({ timeout: 30000 });
+      await page.getByTestId('battle-last-word-submit').waitFor({ timeout: 30000 });
       await page.waitForTimeout(600);
+      await noWarning(page);
       await shoot(page, `${scenario}-ask`);
-      await page.getByTestId('battle-last-word-0').click();
+      await answerLast(page, 0);
       await last.getByText(after, { exact: true }).waitFor();
       await page.waitForTimeout(300);
       await shoot(page, `${scenario}-hit`);
@@ -467,6 +472,33 @@ test('time running out is a miss, and both meanings still show', { timeout: 9000
     assert.equal(await page.getByTestId('battle-last-word-meaning').count(), 2);
     assert.deepEqual(await seen(page), ['start', 'last:open', 'last:-1']);
   }));
+
+test('ticks can be changed, the button says what it means, and time running out keeps them', { timeout: 90000 }, async () => {
+  await withPage('resume-wrong', PHONE, async (page) => {
+    const submit = page.getByTestId('battle-last-word-submit');
+    await submit.waitFor({ timeout: 30000 });
+    await page.waitForTimeout(600);
+    assert.equal(await submit.textContent(), 'Neither is correct');
+    const second = page.getByRole('checkbox', { name: /CIRCUMLOCUTION/ });
+    await second.click();
+    assert.equal(await second.getAttribute('aria-checked'), 'true');
+    assert.equal(await submit.textContent(), 'Done');
+    await shoot(page, 'ticked-phone');
+    await second.click();
+    assert.equal(await submit.textContent(), 'Neither is correct');
+    await submit.click();
+    await page.getByTestId('battle-last-word').getByText('MISSED! DESPERATION ATTACK!').waitFor();
+    assert.deepEqual(await seen(page), ['start', 'last:open', 'last:3']);
+  });
+  await withPage('resume-last-late', PHONE, async (page) => {
+    const first = page.getByTestId('battle-last-word-pick-0');
+    await first.waitFor({ timeout: 60000 });
+    await page.waitForTimeout(450);
+    await first.click();
+    await page.getByText('RIGHT! YOU KNEW BOTH').waitFor();
+    assert.deepEqual(await seen(page), ['start', 'last:open', 'last:1']);
+  });
+});
 
 // Claims as long as the longest 1% of the stored ones. 'short': what a small
 // phone's browser leaves between its bars.

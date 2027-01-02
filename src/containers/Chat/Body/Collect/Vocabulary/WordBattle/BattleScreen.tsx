@@ -23,7 +23,6 @@ import {
   commandTelegraphCls,
   commandWeaknessCls,
   counterTagChipCls,
-  DesperationBanner,
   FlowImpactStamp,
   FlowStamp,
   hitStopFlashCls,
@@ -65,7 +64,6 @@ import {
   turnFlagText,
   answerVerdict,
   lastWordAftermath,
-  lastWordDanger,
   openingTip,
   survivorLines
 } from './turns';
@@ -2097,18 +2095,8 @@ export default function BattleScreen({
             )}
             <BossGuardMeter flow={meter?.flow} paused={hidden} />
             {meter?.lastWord === 'waiting' && (
-              <span
-                className={lastWordTagCls}
-                title={lastWordDanger({ php: meter.php, shielded: aegisActive }).line}
-                data-testid="battle-last-word-tag"
-              >
+              <span className={lastWordTagCls} data-testid="battle-last-word-tag">
                 LAST WORD
-                {/* The red line waits for the last word: it covers the monster. */}
-                {lastWord ? (
-                  <small>{lastWordDanger({ php: meter.php, shielded: aegisActive }).tag}</small>
-                ) : (
-                  <span className={srOnlyCls}>. {lastWordDanger({ php: meter.php, shielded: aegisActive }).line}</span>
-                )}
               </span>
             )}
           </div>
@@ -2163,7 +2151,6 @@ export default function BattleScreen({
             paused={hidden}
           />
         )}
-        {lastWord && <DesperationBanner paused={hidden} />}
         {isTelegraphTurn && question?.telegraph && !cardEvent && !stunStamp && !flowStamp ? (
           <TelegraphBanner moveName={question.telegraph.moveName} exam={question.telegraph.exam} paused={hidden} />
         ) : (
@@ -2221,7 +2208,6 @@ export default function BattleScreen({
             if (answer >= 0) playBattleSound('select');
             lastWordAnswerRef.current?.({ answer, elapsedMs });
           }}
-          danger={meter ? lastWordDanger({ ...meter, shielded: aegisActive }).line : undefined}
           aftermath={lastWordAfter}
           onContinue={() => {
             // Next never waits for the attack's line to finish.
@@ -3768,17 +3754,6 @@ const lastWordTagCls = css`
   background: #c27bff;
   white-space: nowrap;
   text-align: center;
-  small {
-    display: block;
-    margin: 3px -5px -3px;
-    padding: 3px 4px;
-    font-family: Arial, sans-serif;
-    font-size: 10px;
-    font-weight: bold;
-    line-height: 1.1;
-    color: #ffffff;
-    background: #a3122f;
-  }
 `;
 
 // Charging its desperation attack (transform only: this runs for a while).
