@@ -195,7 +195,7 @@ test('editing a comment patches its canonical entry and each embedded copy', () 
   const reduce = compile('src/contexts/Content/reducer.ts', {
     '~/helpers/recommendationAuthorResponses': {},
     '~/constants/defaultValues': {defaultContentState:{comments:[],subjects:[]}},
-    uuid:{}, './idListHelpers':{}, '~/helpers/liveComments':live,
+    uuid:{}, './idListHelpers':{}, './commentCounts':{}, '~/helpers/liveComments':live,
     '~/helpers/contentPageSeed':{}, './spoilerState':{}
   }).default;
   const actions = compile('src/contexts/Content/actions.ts', {
@@ -249,7 +249,7 @@ test('subject edits survive older hydration and a later request can refresh the 
   const reduce = compile('src/contexts/Content/reducer.ts', {
     '~/helpers/recommendationAuthorResponses': {},
     '~/constants/defaultValues': { defaultContentState: {} },
-    uuid: {}, './idListHelpers': {}, '~/helpers/liveComments': live,
+    uuid: {}, './idListHelpers': {}, './commentCounts': {}, '~/helpers/liveComments': live,
     '~/helpers/contentPageSeed': {}, './spoilerState': {}
   }).default;
   const actions = compile('src/contexts/Content/actions.ts', {

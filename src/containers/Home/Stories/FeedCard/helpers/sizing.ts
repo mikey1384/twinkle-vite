@@ -1608,7 +1608,7 @@ function hasCommentPreview(content: any) {
   return getPreviewCommentCount(content) > 0;
 }
 
-function getPreviewCommentCount(content: any) {
+export function getPreviewCommentCount(content: any) {
   const count = Number(
     content?.numComments ??
       content?.commentCount ??
@@ -1620,7 +1620,9 @@ function getPreviewCommentCount(content: any) {
   );
   if (count > 0) return count;
 
-  return Array.isArray(content?.comments) ? content.comments.length : 0;
+  return Array.isArray(content?.comments)
+    ? content.comments.filter((comment: any) => !comment?.isDeleted).length
+    : 0;
 }
 
 function hasRichTextEmbed(content: any) {

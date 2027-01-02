@@ -531,7 +531,7 @@ function loadContentReducer() {
   return compile('src/contexts/Content/reducer.ts', {
     '~/helpers/recommendationAuthorResponses': {},
     '~/constants/defaultValues': { defaultContentState: { comments: [], subjects: [] } },
-    uuid: {}, './idListHelpers': {}, '~/helpers/liveComments': { getLiveObservedAt: () => 1 },
+    uuid: {}, './idListHelpers': {}, './commentCounts': {}, '~/helpers/liveComments': { getLiveObservedAt: () => 1 },
     '~/helpers/contentPageSeed': {}, './spoilerState': {}
   }).default;
 }

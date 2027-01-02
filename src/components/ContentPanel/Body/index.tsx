@@ -43,6 +43,13 @@ import { invalidateSecretVisibilityRequest } from '~/contexts/Content/secretVisi
 
 const settingCannotBeChangedLabel = 'This setting cannot be changed';
 
+const removeTitles: Record<string, string> = {
+  comment: 'Remove Comment',
+  subject: 'Remove Subject',
+  url: 'Remove Link',
+  video: 'Remove Video'
+};
+
 export default function Body({
   autoExpand = false,
   commentsShown = false,
@@ -618,23 +625,24 @@ export default function Body({
 
       {deleteConfirmModalShown && (
         <ConfirmModal
-          onConfirm={() => {
+          onConfirm={async () => {
+            await handleDeleteThisContent();
             setDeleteConfirmModalShown(false);
-            handleDeleteThisContent();
           }}
           onHide={() => setDeleteConfirmModalShown(false)}
           description={contentType === 'picture' ? 'Permanently delete this picture and its post from your profile and feeds?' : undefined}
-          title={`Remove ${
-            contentType.charAt(0).toUpperCase() + contentType.slice(1)
-          }`}
+          title={
+            removeTitles[contentType] ||
+            `Remove ${contentType.charAt(0).toUpperCase() + contentType.slice(1)}`
+          }
         />
       )}
 
       {closeConfirmModalShown && (
         <ConfirmModal
-          onConfirm={() => {
+          onConfirm={async () => {
+            await handleCloseThisContent();
             setCloseConfirmModalShown(false);
-            handleCloseThisContent();
           }}
           onHide={() => setCloseConfirmModalShown(false)}
           title={`${disableReason ? 'Reopen' : 'Close'} ${
@@ -719,11 +727,10 @@ export default function Body({
   async function handleDeleteThisContent() {
     const result = await deleteContent({ contentType, id });
     if (contentType === 'picture') {
-      if (!result?.success) return;
+      if (!result?.success) throw new Error('The picture was not deleted');
       onSetUserState({ userId: result.userId, newState: { pictures: result.pictures } });
     }
-    if (!mountedRef.current) return;
-
+    // it is gone even if this page is closed by now, so the feed drops it too
     if (contentType === 'comment') {
       onDeleteComment(id);
       onDeleteHomeFeedComment(id);

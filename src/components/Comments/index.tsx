@@ -330,8 +330,9 @@ function Comments({
 
   const handleDeleteComment = useCallback(
     async (commentId: number) => {
-      setDeleting(true);
       await deleteContent({ id: commentId, contentType: 'comment' });
+      // only once it is gone: a failed delete must not leave this waiting
+      setDeleting(true);
       onDelete(commentId);
       onDeleteHomeFeedComment(commentId);
     },

@@ -245,6 +245,13 @@ export default function ContentPage() {
           rootType={rootType}
         />
       </div>
+    ) : isDeleted ? (
+      // deleted while it was open: "page not found" reads like a failure
+      <InvalidPage
+        icon="trash-alt"
+        title="This was deleted"
+        text="It no longer shows on Twinkle."
+      />
     ) : (
       <InvalidPage />
     );

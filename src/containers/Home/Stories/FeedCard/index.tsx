@@ -55,7 +55,11 @@ import {
   popupDismissNavigationFeedCardTargetProps,
   shouldSuppressPopupDismissNavigation
 } from '~/helpers/popupDismissNavigation';
-import { getFeedCardSizing, type FeedCardSizing } from './helpers/sizing';
+import {
+  getFeedCardSizing,
+  getPreviewCommentCount,
+  type FeedCardSizing
+} from './helpers/sizing';
 import { latestArenaResult } from './helpers/arenaResult';
 import { chooseHomeFeedPreviewComment } from './helpers/previewComments';
 import { suppressGhostTapAfterNavigation } from './helpers/ghostTap';
@@ -419,7 +423,7 @@ function HomeFeedCard({
     contentId,
     userId
   );
-  const commentsCount = getHomeFeedPreviewCommentCount(appliedContent);
+  const commentsCount = getPreviewCommentCount(appliedContent);
   const shouldLoadPreviewComment =
     !showcase &&
     contentShown &&
@@ -1567,21 +1571,6 @@ function rememberHomeFeedLayoutCacheEntry<T>(
 
   const oldestKey = cache.keys().next().value;
   if (typeof oldestKey === 'string') cache.delete(oldestKey);
-}
-
-function getHomeFeedPreviewCommentCount(content: any) {
-  const count = Number(
-    content?.numComments ??
-      content?.commentCount ??
-      content?.numReplies ??
-      content?.replyCount ??
-      content?.numAnswers ??
-      content?.answerCount ??
-      0
-  );
-  if (count > 0) return count;
-
-  return Array.isArray(content?.comments) ? content.comments.length : 0;
 }
 
 function getHomeFeedSecretHidden({

@@ -2,6 +2,7 @@ import { defaultContentState } from '~/constants/defaultValues';
 import { v1 as uuidv1 } from 'uuid';
 import { Comment, Reward, RewardCaps, Subject } from '~/types';
 import { appendUniqueById, prependUniqueById } from './idListHelpers';
+import { countAddedComment, countDeletedComment } from './commentCounts';
 import {
   buildLiveCommentEntries,
   extractLiveCommentFields,
@@ -379,6 +380,15 @@ export default function ContentReducer(
     contentId: action.contentId,
     ...defaultContentState
   };
+  if (action.type === 'DELETE_COMMENT') {
+    state = countDeletedComment(state, action.commentId);
+  } else if (
+    ['UPLOAD_COMMENT', 'UPLOAD_REPLY', 'UPLOAD_TARGET_COMMENT'].includes(action.type)
+  ) {
+    for (const comment of [action.data, ...(action.data?.replies || [])]) {
+      state = countAddedComment(state, comment, contentKey);
+    }
+  }
   const prevContentState = state[contentKey] || defaultState;
   switch (action.type) {
     case 'RESET_CONTENT':

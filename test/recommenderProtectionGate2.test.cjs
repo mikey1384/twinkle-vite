@@ -16,7 +16,7 @@ function contentStore(initial) {
   let state = initial;
   const reduce = compile('src/contexts/Content/reducer.ts', {
     '~/constants/defaultValues': { defaultContentState: { comments: [], subjects: [] } },
-    uuid: {}, './idListHelpers': {}, '~/helpers/liveComments': { getLiveObservedAt: () => 1 },
+    uuid: {}, './idListHelpers': {}, './commentCounts': {}, '~/helpers/liveComments': { getLiveObservedAt: () => 1 },
     '~/helpers/contentPageSeed': {}, './spoilerState': {},
     '~/helpers/recommendationAuthorResponses': compile('src/helpers/recommendationAuthorResponses.ts', {})
   }).default;
