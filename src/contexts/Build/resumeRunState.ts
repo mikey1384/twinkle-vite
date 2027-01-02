@@ -7,6 +7,7 @@ import {
 } from './reducer';
 import {
   buildFallbackBuildRunEventId,
+  isSameBuildRunRequest,
   normalizeBuildRunEventCreatedAt,
   normalizeBuildRunEventId
 } from './runEventIdentity';
@@ -313,8 +314,11 @@ function normalizeBuildResumeRunEvents({
   buildId,
   runEvents
 }: Pick<BuildResumeRunStatePayload, 'requestId' | 'buildId' | 'runEvents'>) {
+  // The server fills a resumed run's events from the project's whole Lumine
+  // history, so the reply also carries the runs before it.
   return Array.isArray(runEvents)
     ? runEvents
+        .filter((event) => isSameBuildRunRequest(event?.requestId, requestId))
         .map((event, index) =>
           normalizeBuildRunEventEnvelope({
             event,
@@ -439,7 +443,12 @@ export function normalizeBuildResumeRunState(
     status: normalizedAssistantStatusSteps.status,
     assistantStatusSteps: normalizedAssistantStatusSteps.assistantStatusSteps,
     agentContext: normalizeBuildResumeRunRecord(payload.agentContext),
-    lifecycle: normalizeBuildResumeRunRecord(payload.lifecycle),
+    lifecycle: isSameBuildRunRequest(
+      payload.lifecycle?.requestId,
+      payload.requestId
+    )
+      ? normalizeBuildResumeRunRecord(payload.lifecycle)
+      : null,
     usageMetrics: normalizeBuildResumeRunUsageMetrics(payload.usageMetrics),
     runEvents: normalizeBuildResumeRunEvents(payload),
     streamUpdate: normalizeBuildResumeRunStreamUpdate(payload.streamUpdate),

@@ -6,6 +6,7 @@ import {
 } from '~/helpers/buildSummaryHelpers';
 import {
   getBuildRunEventLogicalIdentity,
+  isSameBuildRunRequest,
   normalizeBuildRunEventCreatedAt
 } from './runEventIdentity';
 import { createFallbackBuildRunMessageId } from './messageIdentity';
@@ -634,6 +635,19 @@ function getBuildRunLookupBuildId(
   const requestId = String(buildRun?.requestId || '').trim();
   if (!requestId) return 0;
   return Number(state.buildRunRequestMap[requestId] || 0) || 0;
+}
+
+// A project shows one run at a time, so an update finds it by project. What
+// names another run (one that was replaced, or an event carried in from an
+// earlier run) must not change this one; what names no run still applies.
+function isForAnotherBuildRun(
+  currentRun: BuildLiveRunState,
+  buildRun?: BuildLiveRunActionPayload
+) {
+  return (
+    !isSameBuildRunRequest(buildRun?.requestId, currentRun.requestId) ||
+    !isSameBuildRunRequest(buildRun?.event?.requestId, currentRun.requestId)
+  );
 }
 
 function getBuildRunKey(buildId: number) {
@@ -1910,7 +1924,9 @@ export default function BuildReducer(
       if (!buildId) return state;
       const key = getBuildRunKey(buildId);
       const currentRun = state.buildRuns[key];
-      if (!currentRun) return state;
+      if (!currentRun || isForAnotherBuildRun(currentRun, action.buildRun)) {
+        return state;
+      }
       const nextStatus =
         typeof action.buildRun?.status === 'string'
           ? action.buildRun.status
@@ -1937,7 +1953,9 @@ export default function BuildReducer(
       if (!buildId) return state;
       const key = getBuildRunKey(buildId);
       const currentRun = state.buildRuns[key];
-      if (!currentRun) return state;
+      if (!currentRun || isForAnotherBuildRun(currentRun, action.buildRun)) {
+        return state;
+      }
       const nextUpdatedAt = resolveBuildRunUpdatedAt(
         action.buildRun?.updatedAt
       );
@@ -1955,7 +1973,13 @@ export default function BuildReducer(
       const key = getBuildRunKey(buildId);
       const currentRun = state.buildRuns[key];
       const runningSnapshot = action.buildRun?.runningSnapshot;
-      if (!currentRun || !runningSnapshot) return state;
+      if (
+        !currentRun ||
+        !runningSnapshot ||
+        isForAnotherBuildRun(currentRun, action.buildRun)
+      ) {
+        return state;
+      }
       const nextStatus =
         typeof runningSnapshot.status === 'string'
           ? runningSnapshot.status
@@ -2001,7 +2025,9 @@ export default function BuildReducer(
       if (!buildId || !action.buildRun?.event) return state;
       const key = getBuildRunKey(buildId);
       const currentRun = state.buildRuns[key];
-      if (!currentRun) return state;
+      if (!currentRun || isForAnotherBuildRun(currentRun, action.buildRun)) {
+        return state;
+      }
       const nextEvent = action.buildRun.event;
       const nextEventIdentity = getBuildRunEventLogicalIdentity(nextEvent);
       let nextRunEvents: BuildLiveRunEvent[];
@@ -2082,7 +2108,9 @@ export default function BuildReducer(
       if (!buildId) return state;
       const key = getBuildRunKey(buildId);
       const currentRun = state.buildRuns[key];
-      if (!currentRun) return state;
+      if (!currentRun || isForAnotherBuildRun(currentRun, action.buildRun)) {
+        return state;
+      }
       const nextRequestMap = removeBuildRunRequestMapping(
         state.buildRunRequestMap,
         currentRun.requestId
@@ -2279,7 +2307,9 @@ export default function BuildReducer(
       if (!buildId) return state;
       const key = getBuildRunKey(buildId);
       const currentRun = state.buildRuns[key];
-      if (!currentRun) return state;
+      if (!currentRun || isForAnotherBuildRun(currentRun, action.buildRun)) {
+        return state;
+      }
       const nextRequestMap = removeBuildRunRequestMapping(
         state.buildRunRequestMap,
         currentRun.requestId
@@ -2370,7 +2400,9 @@ export default function BuildReducer(
       if (!buildId) return state;
       const key = getBuildRunKey(buildId);
       const currentRun = state.buildRuns[key];
-      if (!currentRun) return state;
+      if (!currentRun || isForAnotherBuildRun(currentRun, action.buildRun)) {
+        return state;
+      }
       const nextRequestMap = removeBuildRunRequestMapping(
         state.buildRunRequestMap,
         currentRun.requestId
@@ -2444,7 +2476,9 @@ export default function BuildReducer(
       if (!buildId) return state;
       const key = getBuildRunKey(buildId);
       const currentRun = state.buildRuns[key];
-      if (!currentRun) return state;
+      if (!currentRun || isForAnotherBuildRun(currentRun, action.buildRun)) {
+        return state;
+      }
       const messageId = Number(action.buildRun?.messageId || 0);
       const messageRole = action.buildRun?.messageRole || null;
       const clientMessageId = normalizeBuildRunClientMessageId(

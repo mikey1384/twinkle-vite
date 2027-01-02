@@ -8,6 +8,20 @@ export interface BuildRunEventIdentityLike {
   createdAt?: number | null;
 }
 
+// False only when both name a run and the runs differ.
+export function isSameBuildRunRequest(
+  requestId?: string | null,
+  runRequestId?: string | null
+) {
+  const normalizedRequestId = String(requestId || '').trim();
+  const normalizedRunRequestId = String(runRequestId || '').trim();
+  return (
+    !normalizedRequestId ||
+    !normalizedRunRequestId ||
+    normalizedRequestId === normalizedRunRequestId
+  );
+}
+
 export function normalizeBuildRunEventId(id?: string | null) {
   return typeof id === 'string' ? id.trim() : '';
 }
