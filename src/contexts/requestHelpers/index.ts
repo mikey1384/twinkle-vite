@@ -1454,6 +1454,8 @@ registerMethods('user', [
   'answerChildShowing',
   'markStudentsSeen',
   'loadShowings',
+  'loadTrailblazers',
+  'openTrailblazer',
   'chooseShowing',
   'finishGuardianCheck',
   'loadUserReferrals',
