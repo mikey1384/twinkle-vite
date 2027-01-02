@@ -1,3 +1,4 @@
+import { KoreanCardButton } from '~/ko/InKorean';
 import PagePin from '~/components/PagePin';
 import React, { useMemo, memo } from 'react';
 import ProfilePic from '~/components/ProfilePic';
@@ -178,6 +179,7 @@ function Heading({
                   <LiveDomainMilestonePill />
                 </>
               ) : null}
+              <KoreanCardButton />
             </small>
           ) : null}
         </div>

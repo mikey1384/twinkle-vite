@@ -1,3 +1,4 @@
+import { KoreanCard } from '~/ko/InKorean';
 import { embedOverlap, joinedEmbedCard } from '~/components/embedCardStyles';
 import useRefreshUnlockedComment from '~/helpers/hooks/useRefreshUnlockedComment';
 import MeetupStepDisplay from './Body/MainContent/ContentDisplay/MeetupStepDisplay';
@@ -392,6 +393,10 @@ export default function ContentPanel({
         overflow-wrap: break-word;
         word-break: break-word;
       }
+      .timestamp:has(.korean-card-control) {
+        display: inline-flex;
+        row-gap: 0.4rem;
+      }
       .timestamp {
         display: inline-block;
         margin-top: 0.2rem;
@@ -500,7 +505,7 @@ export default function ContentPanel({
                   ) : null}
                   {!bodyShown && <Loading theme={theme || profileTheme} />}
                   {bodyShown && (
-                    <>
+                    <KoreanCard id={`${contentType}${contentId}`}>
                       <Heading
                         isContentPage={isContentPage}
                         feedActivityType={feedActivityType}
@@ -540,7 +545,7 @@ export default function ContentPanel({
                           theme={theme || profileTheme}
                         />
                       </div>
-                    </>
+                    </KoreanCard>
                   )}
                 </div>
                 {loaded && targetObj?.comment && (

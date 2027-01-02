@@ -11,10 +11,12 @@ export const SKIP = /\/src\/(ko|jsx|contexts|liteHost)\/|\/(ParentDashboard|Pare
 
 export function wrapStrings(code, id, phrases) {
   // plain words inside a sentence are looked up as it is shown (src/ko)
-  const wanted = findStrings(code, id).filter(({ text, kind, within }) => !(within && kind === 'value') && (kind === 'locale' || Object.hasOwn(phrases, within ? `${within}|${text}` : text)));
-  if (!wanted.length) return null;
-  // "MainNavs/index.tsx|Build": one word may need other Korean here
+  // "MainNavs/index.tsx|Build": one word may need other Korean here, or have
+  // Korean only here
   const here = id.split('/').slice(-2).join('/');
+  const known = (text, within) => Object.hasOwn(phrases, within ? `${within}|${text}` : text) || (!within && Object.hasOwn(phrases, `${here}|${text}`));
+  const wanted = findStrings(code, id).filter(({ text, kind, within }) => !(within && kind === 'value') && (kind === 'locale' || known(text, within)));
+  if (!wanted.length) return null;
   const out = new MagicString(code);
   const used = new Set();
   for (const { start, end, text, raw = text, kind, gaps = [], drop = [], name, not, within } of wanted) {

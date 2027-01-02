@@ -207,8 +207,8 @@ function useReady(text: string, wanted: boolean) {
   };
 }
 
-// A card on the home page has a fixed height, so a line under the text would be
-// cut off. Its texts share one control instead, in the card's row of buttons.
+// A post's title and text share one control, beside its time: on a card, which
+// has a fixed height with no room under the text, and on the post's own page.
 interface CardTexts {
   key: string;
   texts: Map<string, number>;
@@ -227,6 +227,11 @@ export function KoreanCard({
   return <CardContext.Provider value={card}>{children}</CardContext.Provider>;
 }
 
+/** What others wrote under a post (its comments) each keep their own control. */
+export function OutsideKoreanCard({ children }: { children: React.ReactNode }) {
+  return <CardContext.Provider value={null}>{children}</CardContext.Provider>;
+}
+
 function useCardText(card: CardTexts | null, text: string, wanted: boolean) {
   useEffect(() => {
     if (!card || !wanted) return;
@@ -241,7 +246,32 @@ function useCardText(card: CardTexts | null, text: string, wanted: boolean) {
   }, [card, text, wanted]);
 }
 
-/** The card's one control: 한국어로 보기, then the mark and the way back. */
+/** Translated words say so and lead back to the writer's own, in one control. */
+function TranslatedPill({
+  label = 'AI 번역',
+  onOriginal
+}: {
+  label?: string;
+  onOriginal: (event: React.MouseEvent) => void;
+}) {
+  return (
+    <button
+      type="button"
+      className={pillClass}
+      aria-label={`${label}, 원문 보기`}
+      onClick={onOriginal}
+    >
+      <Icon icon="language" />
+      <span>{label}</span>
+      <span className="to">원문 보기</span>
+    </button>
+  );
+}
+
+/**
+ * The card's one control, beside the post's time and above its words:
+ * 한국어로 보기, then the mark and the way back.
+ */
 export function KoreanCardButton() {
   const card = useContext(CardContext);
   const ask = useAppContext((v) => v.requestHelpers.putInKorean);
@@ -258,27 +288,22 @@ export function KoreanCardButton() {
   const korean = status === 'korean' || status === 'some';
   return (
     <span
-      className={cardRowClass}
+      className={`korean-card-control ${cardRowClass}`}
       data-feed-card-interactive="true"
       onClick={(event) => event.stopPropagation()}
     >
-      {korean ? <span className={markClass}>AI 번역</span> : null}
       {korean ? (
-        <button
-          type="button"
-          className={buttonClass}
-          onClick={() => {
+        <TranslatedPill
+          onOriginal={() => {
             countKorean('post_original', card.key);
             flip(card.key);
           }}
-        >
-          원문 보기
-        </button>
+        />
       ) : null}
       {status === 'korean' ? null : (
         <button
           type="button"
-          className={koreanButtonClass}
+          className={pillClass}
           disabled={state === 'busy'}
           onClick={handleKorean}
         >
@@ -428,16 +453,11 @@ export function PostInKorean({
       {children(shown ? korean : text)}
       <div className={rowClass}>
         {shown ? (
-          <>
-            <span className={markClass}>AI가 번역했어요</span>
-            <button type="button" className={buttonClass} onClick={handleClick}>
-              원문 보기
-            </button>
-          </>
+          <TranslatedPill label="AI가 번역했어요" onOriginal={handleClick} />
         ) : (
           <button
             type="button"
-            className={koreanButtonClass}
+            className={pillClass}
             disabled={state === 'busy'}
             onClick={handleClick}
           >
@@ -517,21 +537,38 @@ const rowClass = css`
   margin-top: 8px;
 `;
 
-const koreanButtonClass = css`
+// blue like 한국어로 보기: grey and small, nobody saw it (Mikey, 2027-01-02)
+const pillClass = css`
+  position: relative;
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  min-height: 40px;
-  padding: 6px 16px;
+  gap: 6px;
+  padding: 3px 10px;
   border: 1px solid #93c5fd;
   border-radius: 999px;
   background: #eff6ff;
   color: #1d4ed8;
   font: inherit;
-  font-size: 15px;
+  /* comments set their own size for every button inside them */
+  && {
+    font-size: 13px;
+  }
   font-weight: 700;
   line-height: 1.4;
+  white-space: nowrap;
   cursor: pointer;
+  /* a finger gets more room than the eye needs */
+  &::after {
+    content: '';
+    position: absolute;
+    inset: -8px 0;
+  }
+  .to {
+    padding-left: 7px;
+    border-left: 1px solid #93c5fd;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
   &:hover:not(:disabled) {
     background: #dbeafe;
   }
@@ -546,20 +583,20 @@ const koreanButtonClass = css`
 
 const titleButtonClass = css`
   display: inline-block;
-  padding: 2px 6px;
-  border: 1px solid #d1d5db;
-  border-radius: 4px;
-  background: #f9fafb;
-  color: #6b7280;
+  padding: 2px 8px;
+  border: 1px solid #93c5fd;
+  border-radius: 999px;
+  background: #eff6ff;
+  color: #1d4ed8;
   font: inherit;
-  font-size: 11px;
-  font-weight: 600;
+  font-size: 12px;
+  font-weight: 700;
   line-height: 1.5;
   white-space: nowrap;
   vertical-align: middle;
   cursor: pointer;
   &:hover {
-    color: #374151;
+    background: #dbeafe;
   }
 `;
 

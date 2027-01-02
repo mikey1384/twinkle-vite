@@ -1361,7 +1361,8 @@ export function HomeFeedCommentPreview({
     : getPreviewCommentTextInfo(comment);
   const commentText = commentTextInfo.text;
   const commentTextIsMessage = commentTextInfo.isMessage;
-  const previewLabel = getPreviewCommentLabel(comment, contentType);
+  const isReplyPreview =
+    contentType === 'comment' || Number(comment.replyId || 0) > 0;
   const previewMedia = aiEnergyPlaceholderName
     ? null
     : getPreviewCommentMedia(comment);
@@ -1423,7 +1424,7 @@ export function HomeFeedCommentPreview({
                   ) : (
                     <b>{aiEnergyPlaceholderName}</b>
                   )}
-                  {previewLabel ? <span>{previewLabel}</span> : null}
+                  <span>{isReplyPreview ? 'replied' : 'commented'}</span>
                 </span>
                 <span className="home-feed-card__comment-preview-ai-energy-title">
                   {aiEnergyPlaceholderName} needs AI Energy
@@ -1443,7 +1444,7 @@ export function HomeFeedCommentPreview({
                 ) : (
                   <b>Someone</b>
                 )}
-                {previewLabel ? <span>{previewLabel}</span> : null}
+                <span>{isReplyPreview ? 'replied' : 'commented'}</span>
                 <EditedBadge editedAt={comment.editedAt} />
               </span>
               <span
@@ -2002,8 +2003,3 @@ function getPreviewCommentFileIcon(fileType: string) {
   return 'file';
 }
 
-function getPreviewCommentLabel(comment: Comment, contentType: string) {
-  return contentType === 'comment' || Number(comment.replyId || 0)
-    ? 'replied'
-    : 'commented';
-}

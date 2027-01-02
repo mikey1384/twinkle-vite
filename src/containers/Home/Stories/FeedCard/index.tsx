@@ -1930,6 +1930,17 @@ const cardClass = css`
     color: ${Color.gray()};
     font-size: 1.2rem;
   }
+  .heading:has(.korean-card-control) {
+    height: auto;
+    min-height: var(--home-feed-card-heading-height);
+    overflow: visible;
+    @media (max-width: ${mobileMaxWidth}) {
+      min-height: var(--home-feed-card-mobile-heading-height);
+    }
+    .timestamp {
+      display: flex;
+    }
+  }
   .heading:has(.timestamp-note) {
     height: auto;
     min-height: var(--home-feed-card-heading-height);

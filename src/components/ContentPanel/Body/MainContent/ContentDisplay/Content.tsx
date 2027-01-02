@@ -708,7 +708,10 @@ export default function Content({
               fontSize: '2.2rem'
             }}
           >
-            <TitleInKorean text={title} />
+            <TitleInKorean
+              text={title}
+              own={userId > 0 && uploader?.id === userId}
+            />
           </p>
         </div>
       )}

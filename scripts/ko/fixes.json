@@ -755,5 +755,7 @@
  "You owned the card": "이 카드를 가지고 있었어요",
  "You don't own the card": "이 카드를 가지고 있지 않아요",
  "Tap Here": "여기를 눌러 주세요",
- "ProfileWidget/WelcomeMessage.tsx|Log in": "로그인하고"
+ "ProfileWidget/WelcomeMessage.tsx|Log in": "로그인하고",
+ "Body/index.tsx|commented": "댓글",
+ "Body/index.tsx|replied": "답글"
 }

@@ -1,3 +1,4 @@
+import { OutsideKoreanCard } from '~/ko/InKorean';
 import React, { useContext, useEffect, useMemo, useRef, useState } from 'react';
 import LocalContext from '../Context';
 import UserListModal from '~/components/Modals/UserListModal';
@@ -550,6 +551,7 @@ export default function Body({
 
 
           {!isNotification && (
+            <OutsideKoreanCard>
             <Comments
               theme={theme}
               alwaysShowInput={!autoExpand}
@@ -595,6 +597,7 @@ export default function Body({
               }}
               userId={userId}
             />
+            </OutsideKoreanCard>
           )}
 
           {userListModalShown && (
