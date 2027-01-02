@@ -235,6 +235,8 @@ const Friends = lazyWithRetry(() => import('~/containers/Friends'));
 const Grammarbles = lazyWithRetry(() => import('~/containers/Grammarbles'));
 const Arena = lazyWithRetry(() => import('~/containers/Arena'));
 // the mock-exam result page a parent opens from their email (no account)
+const HagwonAsk = lazyWithRetry(() => import('~/containers/HagwonAsk'));
+const HagwonCheck = lazyWithRetry(() => import('~/containers/HagwonCheck'));
 const ArenaParentReportPage = lazyWithRetry(
   () => import('~/containers/Arena/ParentReportPage')
 );
@@ -585,6 +587,8 @@ export default function App() {
       location.pathname === '/signup/guardian' ||
       location.pathname === '/bridge-builder/consent' ||
       location.pathname === '/bridge-builder/grown-up' ||
+      location.pathname === '/hagwon-ask' ||
+      location.pathname === '/hagwon-check' ||
       location.pathname === '/exam-report')
   );
 
@@ -1861,6 +1865,8 @@ export default function App() {
       <Route path="/privacy" element={<Privacy />} />
       <Route path="/made/:key" element={<MadeApp />} />
       <Route path="/lumine-app/signin" element={<LumineAppSignIn />} />
+      <Route path="/hagwon-ask" element={<HagwonAsk />} />
+      <Route path="/hagwon-check" element={<HagwonCheck />} />
       <Route
         path="/exam-report"
         element={<ArenaParentReportPage />}

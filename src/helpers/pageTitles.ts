@@ -41,6 +41,8 @@ const sectionTitles = new Map([
   // a parent's Arena exam report (confirm page from the parent email)
   ['exam-report', 'Arena Exam Report'],
   ['explore', 'Explore'],
+  ['hagwon-ask', 'Ask the Branch'],
+  ['hagwon-check', 'Student Check'],
   ['friends', 'Friends'],
   ['magazine', 'Twinkle World'],
   ['grammarbles', 'Grammarbles'],

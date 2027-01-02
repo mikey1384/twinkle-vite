@@ -2,9 +2,11 @@ import React, { useEffect, useRef, useState } from 'react';
 import { css } from '@emotion/css';
 import Button from '~/components/Button';
 import ErrorBoundary from '~/components/ErrorBoundary';
-import { useAppContext } from '~/contexts';
+import { useAppContext, useKeyContext } from '~/contexts';
+import { ADMIN_USER_ID } from '~/constants/defaultValues';
 import { branchName, freeDay } from '../ParentDashboard/hagwonCopy';
 import { detectSavedParentLang, saveParentLang } from '../ParentDashboard/parentLang';
+import StaffActivity from './StaffActivity';
 import BranchSheet, { explain, type Translate } from './BranchSheet';
 import type { Config } from './branchPicker';
 interface Student {
@@ -61,6 +63,7 @@ const calm = (b: Branch) =>
 
 export default function HagwonStudents() {
   const api = useAppContext((v) => v.requestHelpers);
+  const userId = useKeyContext((v) => v.myState.userId);
   const [lang, setLang] = useState(detectSavedParentLang),
     [page, setPage] = useState<Page>(),
     [error, setError] = useState(false),
@@ -123,6 +126,13 @@ export default function HagwonStudents() {
               .map((b) => (
                 <Card key={b.branchKey} {...{ b, t, page, setPage }} />
               ))}
+            {userId === ADMIN_USER_ID ? (
+              <StaffActivity />
+            ) : page.branches.length ? (
+              <p className="small">
+                {t('이 페이지를 연 시간과 답변은 운영자가 볼 수 있습니다.', 'The Twinkle owner can see when this page was opened and your answers.')}
+              </p>
+            ) : null}
             {page.undoable.map((b) => (
               <article key={b.branchKey}>
                 {t(branchName(b.name, 'ko'), b.name)}{' '}

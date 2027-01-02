@@ -2,6 +2,7 @@ import HagwonDetail from '~/containers/ParentDashboard/HagwonDetail';
 import React, { useEffect, useState } from 'react';
 import { useAppContext } from '~/contexts';
 import type { ParentLang } from './copy';
+import AskBranch, { type Ask } from './AskBranch';
 import { branchName, freeDay, HAGWON_COPY, TWINKLE_QUESTION } from './hagwonCopy';
 
 const NONE = 'none';
@@ -27,6 +28,8 @@ interface ChildBranch {
   passphrase?: boolean;
   notFound: string | null;
   suggested: string | null;
+  // the branch hasn't confirmed them and it matters now
+  ask?: Ask | null;
 }
 
 export function BranchSelect({
@@ -152,6 +155,7 @@ export default function ChildHagwon({
 }) {
   const load = useAppContext((v) => v.requestHelpers.loadChildHagwon);
   const save = useAppContext((v) => v.requestHelpers.saveChildHagwon);
+  const askBranch = useAppContext((v) => v.requestHelpers.askChildBranch);
   const text = HAGWON_COPY[lang];
   const [now, setNow] = useState<ChildBranch | null>(null);
   const [editing, setEditing] = useState(false);
@@ -255,8 +259,18 @@ export default function ChildHagwon({
         <>
           <p role="status">
             <b>{text.label}</b> {status}
-            {now.waiting ? <span className="pd-card-note">{now.freeEnded ? text.freeEnded : learner ? text.waitingNoteLearner : text.waitingNote}</span> : null}
+            {now.waiting && !now.ask ? <span className="pd-card-note">{now.freeEnded ? text.freeEnded : learner ? text.waitingNoteLearner : text.waitingNote}</span> : null}
           </p>
+          {now.ask ? (
+            <AskBranch
+              lang={lang}
+              ask={now.ask}
+              send={async () => {
+                const { ask } = await askBranch(linkId);
+                setNow((current) => (current ? { ...current, ask } : current));
+              }}
+            />
+          ) : null}
           <button type="button" className="pd-make-change" onClick={handleEdit}>
             {text.change}
           </button>

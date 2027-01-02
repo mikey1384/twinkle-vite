@@ -824,6 +824,10 @@ registerMethods('notification', [
 ]);
 
 registerMethods('management', [
+  'loadHagwonStaffActivity',
+  'loadHagwonCheck',
+  'answerHagwonCheck',
+  'keepHagwonCheckStep',
   'answerAccountClosing',
   'answerParentProof',
   'loadBuildReviewRequests',
@@ -1464,6 +1468,9 @@ registerMethods('user', [
   'loadMyParentLinks',
   'loadSignupHagwonAnswer',
   'loadChildHagwon',
+  'askChildBranch',
+  'loadHagwonAsk',
+  'sendHagwonAsk',
   'saveChildHagwon',
   'loadChildAccounts',
   'askAboutChildAccount',

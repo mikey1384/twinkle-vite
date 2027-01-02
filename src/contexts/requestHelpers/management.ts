@@ -1549,6 +1549,24 @@ export default function managementRequestHelpers({
       );
       return data;
     },
+    // what branch staff did with their check emails (Mikey only)
+    async loadHagwonStaffActivity() {
+      const { data } = await request.get(`${URL}/management/hagwon-students/activity`, auth());
+      return data;
+    },
+    // the check email's own list: its token, never a session
+    async loadHagwonCheck(token: string) {
+      const { data } = await request.post(`${URL}/management/hagwon-check/list`, { token });
+      return data;
+    },
+    async answerHagwonCheck(answer: { token: string; userIds: number[]; yes: boolean }) {
+      const { data } = await request.post(`${URL}/management/hagwon-check/answer`, answer);
+      return data;
+    },
+    async keepHagwonCheckStep(step: { token: string; step: string; visit: string; phone: boolean }) {
+      const { data } = await request.post(`${URL}/management/hagwon-check/step`, step);
+      return data;
+    },
     // Mikey's own letter drafts (Mikey only; nothing is sent from here)
     async loadLetters() {
       try {

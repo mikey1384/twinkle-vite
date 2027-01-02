@@ -59,6 +59,8 @@ const HANDOFF_EXEMPT_PREFIXES = [
   '/lumine-pass/success',
   '/billing/manage',
   '/term-pass',
+  '/hagwon-ask',
+  '/hagwon-check',
   '/parent'
 ] as const;
 

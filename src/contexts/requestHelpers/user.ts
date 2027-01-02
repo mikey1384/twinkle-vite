@@ -4210,6 +4210,16 @@ export default function userRequestHelpers({
     async saveChildHagwon(answer: { linkId: number; branchKey: string | null; studentName?: string; hagwonDetail?:string; passphrase?: string }) {
       return parentLinkRequest('post', 'links/hagwon/save', answer);
     },
+    async askChildBranch(linkId: number) {
+      return parentLinkRequest('post', 'links/hagwon/ask', { linkId });
+    },
+    // the same from our email: its token, never a session
+    async loadHagwonAsk(token: string) {
+      return (await request.post(`${URL}/parent-dashboard/hagwon-ask`, { token })).data;
+    },
+    async sendHagwonAsk(token: string) {
+      return (await request.post(`${URL}/parent-dashboard/hagwon-ask/send`, { token })).data;
+    },
     // the child's other accounts, which share their parent's limits
     async loadChildAccounts(linkId: number) {
       return parentLinkRequest('post', 'links/accounts', { linkId });

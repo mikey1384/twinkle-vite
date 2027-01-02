@@ -16,6 +16,9 @@ export interface HagwonEnding {
     username: string;
     branch: string;
     until: number;
+    // their parent asked the branch, and when anyone there last opened a list
+    askedAt?: number | null;
+    staffOpenedAt?: number | null;
     state: 'ending' | 'ended' | 'extended' | 'confirmed' | 'gone';
   }[];
 }
@@ -74,6 +77,12 @@ export default function HagwonEndingCard({
               >
                 <span style={{ overflowWrap: 'anywhere' }}>
                   <b>{s.username}</b> · {s.branch} · {s.state === 'ending' ? `ends ${freeDay(s.until, 'en')}` : DONE[s.state]}
+                  {s.state === 'ending' || s.state === 'ended' ? (
+                    <small style={{ display: 'block', color: 'var(--tw-muted)' }}>
+                      {s.askedAt ? `Parent asked the branch on ${freeDay(s.askedAt, 'en')}` : 'Parent hasn’t asked the branch'} ·{' '}
+                      {s.staffOpenedAt ? `staff there last opened it ${freeDay(s.staffOpenedAt, 'en')}` : 'no one there has opened it, so our emails may not reach them'}
+                    </small>
+                  ) : null}
                 </span>
                 {open && left.length > 1 && left.includes(s) ? (
                   <Button variant="soft" style={{ minHeight: 44 }} loading={submitting === s.userId} disabled={!!submitting} onClick={() => handleAnswer(s.userId)}>

@@ -68,6 +68,8 @@ const sections = [
   'prompts',
   'bridge-builder',
   'exam-report',
+  'hagwon-ask',
+  'hagwon-check',
   'users'
 ];
 const tabs = [
