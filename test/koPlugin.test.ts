@@ -4,7 +4,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import ts from 'typescript';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { koFill, koMix } from '../src/ko';
+import { ko, koFill, koMix } from '../src/ko';
 // @ts-expect-error plain module
 import { SKIP, wrapStrings } from '../scripts/ko/plugin.mjs';
 // @ts-expect-error plain module
@@ -25,6 +25,18 @@ const A = ({ on }) => <p title="Save">{on ? 'Save' : 'Other'} <b>
   assert.match(out, /placeholder=\{__ko\("Type here"\)\}/);
 });
 
+test('spaces and line breaks in our words stay as written, in both languages', () => {
+  const was = { Was: '예전 이름', 'your pick': '내 선택', '{0} votes': '{0}표', 'One Two': '하나 둘' };
+  const wrapped = (code: string) => wrapStrings(code, 'a.tsx', was)!.code;
+  assert.match(wrapped("const A = <p>{short ? 'Was ' : 'x'}{name}</p>;"), /__ko\("Was "\)/);
+  assert.match(wrapped('const A = <p>{mine ? ` ${n} votes` : " your pick"}</p>;'), /__koFill\(" \{0\} votes", \(n\)\).*__ko\(" your pick"\)/);
+  assert.match(wrapped('const A = <p><Icon icon="a" /> Was</p>;'), /\{__ko\(" Was"\)\}/);
+  assert.match(wrapped("const A = <p>{'One\\nTwo'}</p>;"), /__ko\("One\\nTwo"\)/);
+  // no Korean loaded here, so this is what English readers get
+  assert.equal(ko(' your pick'), ' your pick');
+  assert.equal(koFill(' {0} votes', 3), ' 3 votes');
+});
+
 test('values the code works with, and what members write, are left alone', () => {
   const code = `const mode = 'Save'; send({ type: 'Home' }); const B = () => <p key="Save">{post.title}{mode === 'Save' && post.body}</p>;`;
   assert.equal(wrap(code), code);
@@ -40,7 +52,7 @@ test('a sentence with gaps is one phrase, and words inside a gap are wrapped too
 });
 
 test('an icon beside a word is not part of the phrase', () => {
-  assert.match(wrap('const C = () => <p><Icon icon="x" /> Save</p>;'), /\{" "\}\{__ko\("Save"\)\}/);
+  assert.match(wrap('const C = () => <p><Icon icon="x" /> Save</p>;'), /\{__ko\(" Save"\)\}/);
 });
 
 test('in English, a sentence with gaps reads exactly as written', () => {

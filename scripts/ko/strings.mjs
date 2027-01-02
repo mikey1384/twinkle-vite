@@ -42,6 +42,8 @@ function jsxWords(raw) {
 }
 
 /**
+ * text is the phrase to look up, raw the words exactly as written (edge spaces,
+ * line breaks), which is what English must keep showing.
  * kinds: text | attribute | value (plain words), fill (template literal), same (a label compared to words), mix (JSX with gaps)
  * @returns {{start:number,end:number,text:string,kind:string,gaps?:{start:number,end:number,kind:string,code:string}[],drop?:{start:number,end:number}[]}[]}
  */
@@ -58,12 +60,13 @@ export function findStrings(code, fileName) {
     if (ts.isParenthesizedExpression(node)) return shown(node.expression, kind, ok);
     if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) {
       const text = clean(node.text);
-      if (WORDS.test(text) && ok(text)) push({ start: node.getStart(file), end: node.end, text, kind });
+      if (WORDS.test(text) && ok(text)) push({ start: node.getStart(file), end: node.end, text, raw: node.text, kind });
     } else if (ts.isTemplateExpression(node)) {
-      const text = clean(node.head.text + node.templateSpans.map((span, i) => `{${i}}${span.literal.text}`).join(''));
+      const raw = node.head.text + node.templateSpans.map((span, i) => `{${i}}${span.literal.text}`).join('');
+      const text = clean(raw);
       if (!WORDS.test(text.replace(/\{\d+\}/g, '')) || /^(?:https?:|\/|#)|\{\d+\}(?:px|rem|%)/.test(text) || !ok(text)) return;
       push({
-        start: node.getStart(file), end: node.end, text, kind: 'fill',
+        start: node.getStart(file), end: node.end, text, raw, kind: 'fill',
         gaps: node.templateSpans.map(({ expression: e }) => ({ start: e.getStart(file), end: e.end, kind: 'value', code: e.getText(file) }))
       });
     } else if (ts.isConditionalExpression(node)) {
@@ -79,7 +82,7 @@ export function findStrings(code, fileName) {
     if (!words.length) return;
     const real = children.filter((c) => !ts.isJsxText(c) && !(ts.isJsxExpression(c) && !c.expression));
     if (!real.length || real.some((c) => ts.isJsxExpression(c) && c.dotDotDotToken)) {
-      for (const c of words) push({ start: c.pos, end: c.end, text: clean(jsxWords(c.text)), kind: 'text' });
+      for (const c of words) push({ start: c.pos, end: c.end, text: clean(jsxWords(c.text)), raw: jsxWords(c.text), kind: 'text' });
       return;
     }
     let text = '';
@@ -116,7 +119,7 @@ export function findStrings(code, fileName) {
     } else if (ts.isJsxAttribute(node) && (ATTRIBUTES.has(node.name.getText(file)) || MORE.has(node.name.getText(file)) || isLabel(node.name.getText(file))) && node.initializer) {
       if (ts.isStringLiteral(node.initializer)) {
         const text = clean(node.initializer.text);
-        if (WORDS.test(text)) push({ start: node.initializer.getStart(file), end: node.initializer.end, text, kind: 'attribute' });
+        if (WORDS.test(text)) push({ start: node.initializer.getStart(file), end: node.initializer.end, text, raw: node.initializer.text, kind: 'attribute' });
       } else if (node.initializer.expression) shown(node.initializer.expression, 'value');
     } else if (ts.isJsxExpression(node) && node.expression && (ts.isJsxElement(node.parent) || ts.isJsxFragment(node.parent))) {
       shown(node.expression, 'value');

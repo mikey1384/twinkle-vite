@@ -16,8 +16,9 @@ export function wrapStrings(code, id, phrases) {
   const here = id.split('/').slice(-2).join('/');
   const out = new MagicString(code);
   const used = new Set();
-  for (const { start, end, text, kind, gaps = [], drop = [], name, not } of wanted) {
-    const key = JSON.stringify(text);
+  for (const { start, end, text, raw = text, kind, gaps = [], drop = [], name, not } of wanted) {
+    // the words as written: ko() finds the phrase and keeps the spaces around it
+    const key = JSON.stringify(kind === 'mix' || kind === 'same' ? text : raw);
     if (kind === 'mix') {
       // the pieces stay where they are and become arguments, so words inside
       // them can be wrapped too
@@ -49,13 +50,7 @@ export function wrapStrings(code, id, phrases) {
       used.add('ko as __ko');
       const place = `${here}|${text}`;
       const call = Object.hasOwn(phrases, place) ? `__ko(${key}, ${JSON.stringify(place)})` : `__ko(${key})`;
-      if (kind === 'text') {
-        // JSX keeps a space only beside other things on the same line
-        const raw = code.slice(start, end);
-        const before = /^[^\S\n]+(?=\S)/.test(raw) ? '{" "}' : '';
-        const after = /\S[^\S\n]+$/.test(raw) ? '{" "}' : '';
-        out.update(start, end, `${before}{${call}}${after}`);
-      } else out.update(start, end, kind === 'attribute' ? `{${call}}` : call);
+      out.update(start, end, kind === 'attribute' || kind === 'text' ? `{${call}}` : call);
     }
   }
   out.prepend(`import { ${[...used].join(', ')} } from '~/ko';\n`);

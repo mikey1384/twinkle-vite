@@ -17,13 +17,18 @@ const phrases = typeof window === 'undefined' ? undefined : window.__twinkleKo;
 export const uiLang: UiLang = phrases ? 'ko' : 'en';
 
 /** `place` ("MainNavs/index.tsx|Build") is where one word needs other Korean. */
-export function ko(text: string, place = text): string {
-  return (
-    (phrases &&
-      ((Object.hasOwn(phrases, place) && phrases[place]) ||
-        (Object.hasOwn(phrases, text) && phrases[text]))) ||
-    text
-  );
+export function ko(text: string, place?: string): string {
+  if (!phrases) return text;
+  const find = (key?: string) =>
+    (key && Object.hasOwn(phrases, key) && phrases[key]) || '';
+  const exact = find(place) || find(text);
+  const korean = exact || find(text.replace(/\s+/g, ' ').trim());
+  if (!korean) return text;
+  if (korean !== korean.trim()) return korean;
+  // ' your pick' keeps the space that stands between it and a name
+  const [before] = text.match(/^\s*/)!;
+  const [after] = text.match(/\s*$/)!;
+  return before + korean + after;
 }
 
 /** Whether a label says this, in either language. */
