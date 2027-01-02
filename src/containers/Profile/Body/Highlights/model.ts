@@ -96,6 +96,8 @@ export interface Change {
   resetToSuggested?: boolean;
 }
 export interface HighlightsApi {
+  loadShowings(): Promise<Showings>;
+  chooseShowing(id: number, show: boolean): Promise<Showings>;
   loadHighlights: (username: string, token?: string) => Promise<ResponseData>;
   previewHighlights: (id: number, p: Preferences) => Promise<ResponseData>;
   saveHighlights: (id: number, change: Change) => Promise<ResponseData>;
@@ -156,4 +158,23 @@ export function consentChange(
     confirmVisibilityChange: true,
     previewHash: preview.previewHash
   };
+}
+
+type Said = Record<'ko' | 'en', string>;
+export interface Showings {
+  coinsPerViewer: number;
+  paidViewersPerDay: number;
+  items: Array<{
+    id: number;
+    subject: Said;
+    title: Said;
+    current: boolean;
+    url: string;
+    show: boolean | null;
+    state: 'ask' | 'off' | 'on' | 'needs_parent' | 'parent_asked' | 'parent_no';
+    member: { username: string; pictureUrl: string | null; since: Said };
+    today: number;
+    week: number;
+    coinsToday: number;
+  }>;
 }

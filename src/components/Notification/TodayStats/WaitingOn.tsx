@@ -98,6 +98,8 @@ export function trackerStatus(tracker: Tracker) {
             : 'Rewards waiting for review';
     case 'lumineRun':
       return tracker.stage === 'finished' ? 'Lumine finished. Take a look!' : 'Lumine is building';
+    case 'memberShowing':
+      return 'Your work was picked. Choose if people see it';
     default:
       return 'In progress';
   }
@@ -108,13 +110,14 @@ function trackerIcon(tracker: Tracker) {
   if (tracker.kind === 'approval') return 'certificate';
   if (tracker.kind === 'rewardReview') return 'coins';
   if (tracker.kind === 'lumineRun') return 'wand-magic-sparkles';
+  if (tracker.kind === 'memberShowing') return 'star';
   return 'hourglass-half';
 }
 
 // done / waiting / attention, for the row's small marker
 function trackerTone(tracker: Tracker): 'done' | 'wait' | 'act' | 'stop' {
   if (['live', 'approved', 'finished'].includes(tracker.stage)) return 'done';
-  if (['one_step_left', 'changes_requested', 'paused_verification'].includes(tracker.stage)) return 'act';
+  if (['one_step_left', 'changes_requested', 'paused_verification', 'choose'].includes(tracker.stage)) return 'act';
   if (['refunded', 'parent_declined', 'expired', 'rejected', 'declined', 'cancelled'].includes(tracker.stage)) return 'stop';
   return 'wait';
 }

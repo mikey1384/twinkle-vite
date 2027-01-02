@@ -1353,3 +1353,132 @@
     text-underline-offset: 4px;
   }
 }
+
+/* their work that other people are shown */
+.member-studio.showing {
+  padding: 16px;
+}
+.member-studio.showing p {
+  margin: 4px 0 0;
+  max-width: 62ch;
+  color: var(--dim);
+  font-size: 15px;
+}
+.showing-item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 24px;
+  margin-top: 18px;
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+}
+.showing-item h3 {
+  margin: 0;
+  font-size: 16px;
+}
+.showing-choices {
+  display: grid;
+  gap: 8px;
+  margin: 12px 0 0;
+  padding: 0;
+  border: 0;
+}
+.showing-choices label {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  padding: 8px 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  font-size: 15px;
+  cursor: pointer;
+}
+.showing-choices label:has(:checked) {
+  border-color: var(--blue);
+  background: var(--accent);
+}
+.showing-choices input {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--blue);
+}
+.member-studio .showing-wait {
+  margin-top: 10px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: #fff6df;
+  color: #5c4300;
+}
+.showing-nums {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 32px;
+  margin: 16px 0 0;
+}
+.showing-nums div {
+  display: flex;
+  flex-direction: column-reverse;
+}
+.showing-nums dt {
+  color: var(--dim);
+  font-size: 14px;
+}
+.showing-nums dd {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 750;
+  line-height: 1.25;
+  font-variant-numeric: tabular-nums;
+}
+.showing-card {
+  margin-top: 8px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.showing-card.is-off {
+  border-style: dashed;
+  color: var(--dim);
+  font-size: 15px;
+}
+.showing-card > div {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.showing-card img {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+.showing-card span b {
+  display: block;
+  font-size: 15px;
+}
+.showing-card em {
+  display: block;
+  color: var(--blue);
+  font-size: 14px;
+  font-style: normal;
+  font-weight: 700;
+}
+.showing-card strong {
+  font-size: 17px;
+  line-height: 1.45;
+}
+.member-studio .showing-link {
+  display: inline-flex;
+  min-height: 44px;
+  color: var(--blue);
+  font-weight: 650;
+}
+@container (max-width:640px) {
+  .showing-item {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

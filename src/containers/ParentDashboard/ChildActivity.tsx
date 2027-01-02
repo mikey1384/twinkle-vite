@@ -1,5 +1,6 @@
 import React from 'react';
 import type { ParentLang } from './copy';
+import ChildShowings from './ChildShowings';
 import ExamRecord from './ExamRecord';
 import Together from './Together';
 import { LEARNER_STARTS, STARTS } from './togetherCopy';
@@ -94,6 +95,7 @@ export default function ChildActivity({
       ) : dashboard.exams?.length ? null : (
         <p>{text.none}</p>
       )}
+      <ChildShowings key={`showing-${child.userId}`} lang={lang} dashboard={dashboard} />
       <ExamRecord key={child.userId} lang={lang} dashboard={dashboard} />
       {missions && started ? (
         <div className="pd-activity-missions">

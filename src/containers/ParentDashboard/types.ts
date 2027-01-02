@@ -29,6 +29,13 @@ export interface ExamResult {
 
 // How other students got where they are, approved before any parent sees it.
 // Each story opens a public page. Nobody is named.
+export interface ShownMember {
+  username: string;
+  pictureUrl: string | null;
+  since: Said;
+  url: string;
+}
+
 export interface StudentsWeek {
   from: string;
   to: string;
@@ -36,6 +43,7 @@ export interface StudentsWeek {
   items: Array<{
     slug: string;
     kind: string;
+    member: ShownMember;
     subject: Said;
     title: Said;
     // what a child who hasn't started this, or who has, can do next
@@ -109,6 +117,9 @@ export interface DashboardPayload {
   examsShared?: Said | null;
   // missing until a week is approved
   studentsWeek?: StudentsWeek | null;
+  // the child wants their name on work that others are shown, and a parent
+  // has to agree: null is not answered yet
+  childShowings?: Array<{ id: number; subject: Said; title: Said; said: boolean | null }> | null;
   // null until the new-member missions launch
   missions?: Array<{ key: string; done: number; total: number }> | null;
   portfolio: Array<{

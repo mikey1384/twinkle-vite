@@ -4420,6 +4420,32 @@ a.pd-work-show > img {
   font-weight: 700;
   text-underline-offset: 3px;
 }
+.pd-work-member {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  margin-bottom: 14px;
+  color: inherit;
+  text-decoration: none;
+}
+.pd-work-member img {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+.pd-work-member span {
+  font-size: 14px;
+}
+.pd-work-member b {
+  display: block;
+  color: var(--pd-ink);
+  font-size: 16px;
+}
+.pd-work-member:hover b {
+  text-decoration: underline;
+}
 .pd-work-subject {
   color: var(--pd-blue-ink);
   font-size: 14px;

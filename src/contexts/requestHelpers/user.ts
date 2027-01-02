@@ -3861,6 +3861,18 @@ export default function userRequestHelpers({
     async stopChildShare(childUserId: number) {
       return parentLinkRequest('post', 'links/share/stop', { childUserId });
     },
+    async answerChildShowing(childUserId: number, showingId: number, yes: boolean) {
+      return parentLinkRequest('post', 'links/showing', { childUserId, showingId, yes });
+    },
+    async markStudentsSeen(slugs: string[]) {
+      return parentLinkRequest('post', 'students/seen', { slugs });
+    },
+    async loadShowings() {
+      return (await request.get(`${URL}/user/showings`, auth())).data;
+    },
+    async chooseShowing(id: number, show: boolean) {
+      return (await request.post(`${URL}/user/showings/${id}`, { show }, auth())).data;
+    },
     async makeApprovedParentAccount(account: {
       token: string;
       username: string;

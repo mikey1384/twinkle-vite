@@ -1,4 +1,5 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
+import { useAppContext } from '~/contexts';
 import type { ParentLang } from './copy';
 import type { DashboardPayload, StudentsWeek } from './types';
 
@@ -33,6 +34,21 @@ export default function StudentsThisWeek({
   // the child on the page, when there is one
   dashboard?: DashboardPayload;
 }) {
+  const markStudentsSeen = useAppContext((v) => v.requestHelpers.markStudentsSeen);
+  const listRef = useRef<HTMLUListElement>(null);
+  const slugs = week?.items.map(({ slug }) => slug).join(' ');
+  // each story counts once it is really on the screen: its member earns Coins
+  useEffect(() => {
+    if (!slugs || !listRef.current) return;
+    const observer = new IntersectionObserver((entries) => {
+      const seen = entries.filter(({ isIntersecting }) => isIntersecting).map(({ target }) => target);
+      if (!seen.length) return;
+      seen.forEach((target) => observer.unobserve(target));
+      void markStudentsSeen(seen.map((target) => (target as HTMLElement).dataset.slug || '')).catch(() => undefined);
+    }, { threshold: 0.3 });
+    for (const story of listRef.current.children) observer.observe(story);
+    return () => observer.disconnect();
+  }, [markStudentsSeen, slugs]);
   if (!week?.items?.length) return null;
   const text = TEXT[lang];
   const started = new Set(dashboard?.activity?.flatMap(({ kinds }) => kinds.map(({ kind }) => kind)));
@@ -42,9 +58,9 @@ export default function StudentsThisWeek({
     <section className="pd-card pd-students" aria-labelledby="pd-students-title">
       <h2 id="pd-students-title">{text.title}</h2>
       <p>{text.lead}</p>
-      <ul className="pd-students-work">
-        {week.items.map(({ slug, kind, subject, title, question, app, steps, first, next, url }) => (
-          <li key={slug}>
+      <ul className="pd-students-work" ref={listRef}>
+        {week.items.map(({ slug, kind, subject, title, question, app, steps, first, next, url, member }) => (
+          <li key={slug} data-slug={slug}>
             {app ? (
               <a className="pd-work-show" href={app.playUrl} target="_blank" rel="noreferrer">
                 <img src={app.imageUrl} alt={app.title} loading="lazy" />
@@ -68,6 +84,13 @@ export default function StudentsThisWeek({
               </div>
             ) : null}
             <div className="pd-work-told">
+              <a className="pd-work-member" href={member.url} target="_blank" rel="noreferrer">
+                {member.pictureUrl ? <img src={member.pictureUrl} alt="" loading="lazy" /> : null}
+                <span>
+                  <b>{member.username}</b>
+                  {member.since[lang]}
+                </span>
+              </a>
               <p className="pd-work-subject">{subject[lang]}</p>
               <h3>{title[lang]}</h3>
               {steps?.length ? (
