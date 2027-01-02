@@ -6,6 +6,7 @@ import UsernameText from '~/components/Texts/UsernameText';
 import { truncateText } from '~/helpers/stringHelpers';
 import ContentLink from '~/components/ContentLink';
 import { ko, nim, uiLang } from '~/ko';
+import { useKoreanTitle } from '~/ko/InKorean';
 import { cardLevelHash, wordLevelHash } from '~/constants/defaultValues';
 import { useKeyContext } from '~/contexts';
 import { returnTheme } from '~/helpers';
@@ -755,7 +756,8 @@ export default function HeadingText({
     fallbackLabel?: string
   ) {
     return (
-      <ContentLink
+      <CompactContentLink
+        writerId={Number(content?.uploader?.id)}
         content={content}
         contentType={type}
         rootType={isPassType ? rootObj?.rootType : undefined}
@@ -906,6 +908,19 @@ function buildRelationshipBadgeStyle(
     verticalAlign: '0.08em',
     whiteSpace: 'nowrap'
   };
+}
+
+// in Korean for a teacher, like the post under it
+function CompactContentLink({
+  label,
+  writerId,
+  ...rest
+}: Omit<React.ComponentProps<typeof ContentLink>, 'label'> & {
+  label: string;
+  writerId: number;
+}) {
+  const userId = useKeyContext((v) => v.myState.userId);
+  return <ContentLink {...rest} label={useKoreanTitle(label, writerId === userId)} />;
 }
 
 function getCompactContentLabel(content: any, fallbackLabel = '') {

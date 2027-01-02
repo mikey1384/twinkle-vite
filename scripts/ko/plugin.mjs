@@ -10,13 +10,14 @@ import { findStrings } from './strings.mjs';
 export const SKIP = /\/src\/(ko|jsx|contexts|liteHost)\/|\/(ParentDashboard|Parents|Guide|GuardianConsent|HagwonCheck|HagwonAsk|Signin|LuminePass)\/|\/ParentEmailChoice\.tsx$|\.d\.ts$/;
 
 export function wrapStrings(code, id, phrases) {
-  const wanted = findStrings(code, id).filter(({ text, kind }) => kind === 'locale' || Object.hasOwn(phrases, text));
+  // plain words inside a sentence are looked up as it is shown (src/ko)
+  const wanted = findStrings(code, id).filter(({ text, kind, within }) => !(within && kind === 'value') && (kind === 'locale' || Object.hasOwn(phrases, within ? `${within}|${text}` : text)));
   if (!wanted.length) return null;
   // "MainNavs/index.tsx|Build": one word may need other Korean here
   const here = id.split('/').slice(-2).join('/');
   const out = new MagicString(code);
   const used = new Set();
-  for (const { start, end, text, raw = text, kind, gaps = [], drop = [], name, not } of wanted) {
+  for (const { start, end, text, raw = text, kind, gaps = [], drop = [], name, not, within } of wanted) {
     // the words as written: ko() finds the phrase and keeps the spaces around it
     const key = JSON.stringify(kind === 'mix' || kind === 'same' ? text : raw);
     if (kind === 'mix') {
@@ -33,10 +34,11 @@ export function wrapStrings(code, id, phrases) {
       }
       out.appendLeft(end, ')}');
     } else if (kind === 'fill') {
-      used.add('koFill as __koFill');
+      used.add(within ? 'koFillIn as __koFillIn' : 'koFill as __koFill');
+      const open = within ? `__koFillIn(${JSON.stringify(`${within}|${text}`)}, ${key}, (` : `__koFill(${key}, (`;
       let at = start;
       gaps.forEach((gap, i) => {
-        out.update(at, gap.start, i ? '), (' : `__koFill(${key}, (`);
+        out.update(at, gap.start, i ? '), (' : open);
         at = gap.end;
       });
       out.update(at, end, '))');

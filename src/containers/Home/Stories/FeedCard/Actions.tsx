@@ -1,5 +1,6 @@
 import React from 'react';
 import Icon from '~/components/Icon';
+import { KoreanCardButton } from '~/ko/InKorean';
 import LikeButton from '~/components/Buttons/LikeButton';
 import {
   ContentActionBar,
@@ -114,6 +115,7 @@ export default function Actions({
           />
         )}
         <ViewCountWell count={viewCount} minimumCount={10} />
+        <KoreanCardButton />
       </ContentActionGroup>
       <ContentActionSpacer />
       <TactileActionButton

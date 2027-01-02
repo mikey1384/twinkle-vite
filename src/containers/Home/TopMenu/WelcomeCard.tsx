@@ -1,10 +1,11 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { css } from '@emotion/css';
 import { Link } from 'react-router-dom';
 import AssistantFace from '~/components/AssistantFace';
 import Button from '~/components/Button';
 import { borderRadius, Color, mobileMaxWidth } from '~/constants/css';
 import { useAppContext } from '~/contexts';
+import { countGuest } from '~/helpers/koreanCounts';
 
 // What Twinkle is, for someone who isn't logged in. It takes the post box's
 // place, which they can't use yet, so the page is no longer (Mikey, 2027-01-02:
@@ -13,6 +14,11 @@ export default function WelcomeCard() {
   const onOpenSigninModal = useAppContext(
     (v) => v.user.actions.onOpenSigninModal
   );
+  useEffect(() => {
+    // not a member whose page is still finding out who they are
+    const timer = setTimeout(() => countGuest('card_seen'), 3000);
+    return () => clearTimeout(timer);
+  }, []);
   return (
     <section aria-label="Welcome to Twinkle" className={cardClass}>
       <h2>Kids use English here to make things, play and talk.</h2>
@@ -32,11 +38,14 @@ export default function WelcomeCard() {
         variant="solid"
         tone="raised"
         stretch
-        onClick={onOpenSigninModal}
+        onClick={() => {
+          countGuest('card_join');
+          onOpenSigninModal();
+        }}
       >
         Log in or join
       </Button>
-      <Link to="/guide" lang="ko">
+      <Link to="/guide" lang="ko" onClick={() => countGuest('card_guide')}>
         학부모님, 선생님을 위한 한국어 안내
       </Link>
     </section>

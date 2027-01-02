@@ -1,3 +1,4 @@
+import { KoreanCard } from '~/ko/InKorean';
 import WritingProvenanceBadge from '~/components/WritingProvenanceBadge';
 import React, { memo, useEffect, useMemo, useRef, useState } from 'react';
 import Heading from '~/components/ContentPanel/Heading';
@@ -730,6 +731,7 @@ function HomeFeedCard({
 
   return (
     <ErrorBoundary componentPath="Home/Stories/FeedCard">
+      <KoreanCard id={`${contentType}${contentId}`}>
       <div
         ref={VisibilityRef}
         style={{ position: 'relative', zIndex: totalCount - index }}
@@ -915,6 +917,7 @@ function HomeFeedCard({
           />
         )}
       </div>
+      </KoreanCard>
     </ErrorBoundary>
   );
 

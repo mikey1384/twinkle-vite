@@ -6,6 +6,9 @@ const phrases = JSON.parse(readFileSync('scripts/ko/phrases.json', 'utf8'));
 const missing = {};
 for (const file of globSync('src/**/*.{ts,tsx}')) {
   if (SKIP.test('/' + file)) continue;
-  for (const { text } of findStrings(readFileSync(file, 'utf8'), file).filter((s) => s.kind !== 'locale')) if (!Object.hasOwn(phrases, text)) (missing[text] ||= file);
+  for (const { text: words, within } of findStrings(readFileSync(file, 'utf8'), file).filter((s) => s.kind !== 'locale')) {
+    const text = within ? `${within}|${words}` : words;
+    if (!Object.hasOwn(phrases, text)) (missing[text] ||= file);
+  }
 }
 console.log(Object.entries(missing).map(([a, b]) => `${a}   [${b}]`).join('\n'));

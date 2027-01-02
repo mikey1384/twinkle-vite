@@ -4261,8 +4261,9 @@ export default function userRequestHelpers({
     },
     // Zero or Ciel explains anything on Twinkle to a parent account
     // posts and app notices for teachers (src/ko/InKorean.tsx)
-    async putInKorean(texts: string[]) {
-      return parentLinkRequest('post', '/user/in-korean', { texts });
+    // ready: only Korean that is already there; nothing is translated
+    async putInKorean(texts: string[], ready?: boolean) {
+      return parentLinkRequest('post', '/user/in-korean', { texts, ready });
     },
     async askTwinkleGuide(body: {
       question: string;

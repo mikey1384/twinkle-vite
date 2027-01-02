@@ -46,6 +46,8 @@ import {
   shouldShowRichTextFully
 } from './helpers/overflow';
 import { uiLang } from '~/ko';
+import { useKeyContext } from '~/contexts';
+import { useContentState } from '~/helpers/hooks';
 import { PostInKorean } from '~/ko/InKorean';
 import { createStringRevision } from '~/helpers/stringRevision';
 import {
@@ -1326,12 +1328,22 @@ function RichTextForReader(props: React.ComponentProps<typeof RichText>) {
   ) {
     return <RichText {...props} />;
   }
+  return <PostForReader {...props} />;
+}
+
+function PostForReader(props: React.ComponentProps<typeof RichText>) {
+  const text = props.children as string;
+  const userId = useKeyContext((v) => v.myState.userId);
+  const { uploader } = useContentState({
+    contentType: props.contentType,
+    contentId: props.contentId
+  });
   return (
-    <PostInKorean text={props.children}>
+    <PostInKorean text={text} own={Boolean(userId) && uploader?.id === userId}>
       {(shown) => (
         <RichText
           {...props}
-          key={shown === props.children ? 'original' : 'korean'}
+          key={shown === text ? 'original' : 'korean'}
         >
           {shown}
         </RichText>

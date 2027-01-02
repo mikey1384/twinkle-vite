@@ -243,9 +243,8 @@ export default function DailyRewardModal({
     if (currentIsCardOwned && !appliedIsCardOwned) {
       return `You didn't own the card when this reward was drawn`;
     }
-    return `You ${
-      appliedIsCardOwned ? '' : `don't `
-    }${!currentIsCardOwned && appliedIsCardOwned ? 'owned' : 'own'} the card`;
+    if (!appliedIsCardOwned) return `You don't own the card`;
+    return currentIsCardOwned ? 'You own the card' : 'You owned the card';
   }, [chosenCard?.ownerId, isCardOwned, userId]);
 
   const burnValue = useMemo(() => {

@@ -69,12 +69,34 @@ export function findStrings(code, fileName) {
         start: node.getStart(file), end: node.end, text, raw, kind: 'fill',
         gaps: node.templateSpans.map(({ expression: e }) => ({ start: e.getStart(file), end: e.end, kind: 'value', code: e.getText(file) }))
       });
+      for (const { expression } of node.templateSpans) chosen(expression, text);
     } else if (ts.isConditionalExpression(node)) {
       shown(node.whenTrue, kind, ok); shown(node.whenFalse, kind, ok);
     } else if (ts.isBinaryExpression(node) && [K.AmpersandAmpersandToken, K.BarBarToken, K.QuestionQuestionToken].includes(node.operatorToken.kind)) {
       if (node.operatorToken.kind !== K.AmpersandAmpersandToken) shown(node.left, kind, ok);
       shown(node.right, kind, ok);
     }
+  };
+  // words chosen inside a sentence: `${searching ? 'Searching' : 'Loading'} Users...`.
+  // Their Korean belongs to that sentence ("{0} Users...|Loading"), since the
+  // same word may need another form elsewhere.
+  const chosen = (node, within) => {
+    if (ts.isParenthesizedExpression(node)) return chosen(node.expression, within);
+    if (ts.isConditionalExpression(node)) { chosen(node.whenTrue, within); chosen(node.whenFalse, within); return; }
+    if (ts.isBinaryExpression(node) && [K.AmpersandAmpersandToken, K.BarBarToken, K.QuestionQuestionToken].includes(node.operatorToken.kind)) {
+      if (node.operatorToken.kind !== K.AmpersandAmpersandToken) chosen(node.left, within);
+      return chosen(node.right, within);
+    }
+    const plain = ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node);
+    if (!plain && !ts.isTemplateExpression(node)) return;
+    const raw = plain ? node.text : node.head.text + node.templateSpans.map((span, i) => `{${i}}${span.literal.text}`).join('');
+    const text = clean(raw);
+    if (!WORDS.test(text.replace(/\{\d+\}/g, ''))) return;
+    push({
+      start: node.getStart(file), end: node.end, text, raw, kind: plain ? 'value' : 'fill', within,
+      ...(plain ? {} : { gaps: node.templateSpans.map(({ expression: e }) => ({ start: e.getStart(file), end: e.end, kind: 'value', code: e.getText(file) })) })
+    });
+    if (!plain) for (const { expression } of node.templateSpans) chosen(expression, `${within}|${text}`);
   };
   const tagOf = (node) => (ts.isJsxSelfClosingElement(node) ? node.tagName : ts.isJsxElement(node) ? node.openingElement.tagName : null)?.getText(file);
   const run = (children) => {

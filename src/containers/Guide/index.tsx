@@ -7,6 +7,7 @@ import grammarbles from '~/assets/parents/grammarbles.jpg';
 import typing from '~/assets/parents/arcade-typing.jpg';
 import { isMikeyOperator } from '~/constants/defaultValues';
 import { useKeyContext } from '~/contexts';
+import { countGuest, countGuide } from '~/helpers/koreanCounts';
 import ShowMe from './ShowMe';
 import { GUIDE_CHAPTERS, type GuideFeature } from './content';
 
@@ -17,7 +18,8 @@ const PICTURES = { mathLab, grammarbles, typing };
 // A parent's own account can't open the students' pages, so no links there.
 export default function GuidePage({ canOpen = true }: { canOpen?: boolean }) {
   const { hash } = useLocation();
-  const isMikey = isMikeyOperator(useKeyContext((v) => v.myState.userId));
+  const userId = useKeyContext((v) => v.myState.userId);
+  const isMikey = isMikeyOperator(userId);
   const [asParent, setAsParent] = useState(false);
   useEffect(() => {
     const before = [document.title, document.documentElement.lang];
@@ -27,6 +29,13 @@ export default function GuidePage({ canOpen = true }: { canOpen?: boolean }) {
       [document.title, document.documentElement.lang] = before;
     };
   }, []);
+  useEffect(() => {
+    const timer = setTimeout(
+      () => (userId ? countGuide('opened') : countGuest('opened')),
+      3000
+    );
+    return () => clearTimeout(timer);
+  }, [userId]);
   useEffect(() => {
     if (hash) document.getElementById(hash.slice(1))?.scrollIntoView();
   }, [hash]);

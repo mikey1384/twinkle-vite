@@ -160,6 +160,8 @@ import useAccountAssistantSync from './hooks/useAccountAssistantSync';
 import usePhoneLandscape from '~/helpers/hooks/usePhoneLandscape';
 import { useOwnerTraceRoute } from '~/helpers/hooks/useOwnerTrace';
 import { usePublicDocument } from '~/helpers/hooks/usePublicDocument';
+import { useKoreanDay } from '~/helpers/koreanCounts';
+import { uiLang } from '~/ko';
 import { useUiLang } from '~/ko/useUiLang';
 import { noteOwnerWakeWork } from '~/helpers/ownerTrace';
 import { NavigationRouteReadyObserver } from './navigationFeedback';
@@ -560,6 +562,13 @@ export default function App() {
   useUiLang(
     Boolean(myState.loggedIn),
     Number(userId || 0),
+    userType,
+    limitedAccountKind
+  );
+  useKoreanDay(
+    Boolean(myState.loggedIn),
+    Number(userId || 0),
+    uiLang,
     userType,
     limitedAccountKind
   );

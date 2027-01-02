@@ -11,6 +11,7 @@ import {
   setAssistantDraft
 } from '~/containers/App/AssistantDock/dockState';
 import { useAppContext, useKeyContext } from '~/contexts';
+import { countGuest, countGuide } from '~/helpers/koreanCounts';
 import { useUserAssistant } from '~/helpers/assistantVoice';
 import AskGuide from './AskGuide';
 
@@ -39,7 +40,14 @@ export default function ShowMe({
     return open ? (
       <AskGuide about={feature.id} first={question} />
     ) : (
-      <Button variant="soft" color="logoBlue" onClick={() => setOpen(true)}>
+      <Button
+        variant="soft"
+        color="logoBlue"
+        onClick={() => {
+          countGuide('show_me');
+          setOpen(true);
+        }}
+      >
         <AssistantFace assistant="Zero" size="2.2rem" />
         <span>Zero와 Ciel에게 물어보기</span>
       </Button>
@@ -74,10 +82,17 @@ export default function ShowMe({
       <Faces />
       <p>
         <b>모르는 기능은 Zero와 Ciel이 하나씩 안내해 드려요.</b> 로그인하고
-        물어보세요. 처음이신 학부모님은{' '}
-        <Link to="/parent">학부모 계정</Link>을 먼저 만들어 주세요.
+        물어보세요. 처음이신 학부모님은 <Link to="/parent">학부모 계정</Link>을
+        먼저 만들어 주세요.
       </p>
-      <Button variant="solid" color="logoBlue" onClick={onOpenSigninModal}>
+      <Button
+        variant="solid"
+        color="logoBlue"
+        onClick={() => {
+          countGuest('guide_join');
+          onOpenSigninModal();
+        }}
+      >
         로그인
       </Button>
     </section>
@@ -86,6 +101,7 @@ export default function ShowMe({
   // The question is written for them and they press send: it uses their own
   // battery, like anything they ask.
   function handleShow() {
+    countGuide('show_me');
     const question = feature
       ? `${feature.name} 사용법을 화면에서 하나씩 보여 주세요.`
       : '';

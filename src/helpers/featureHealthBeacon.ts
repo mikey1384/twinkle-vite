@@ -53,6 +53,17 @@ export const FEATURE_HEALTH_CLIENT_EVENTS = {
   // detail: device:format. Says whether tags were found, never what they held
   video_location: ['removed', 'clean', 'failed', 'not_covered'],
   video_poster: ['failed'],
+  // detail: teacher, parent, student or mikey (koreanCounts.ts)
+  korean_site: [
+    'day_ko',
+    'day_en',
+    'to_korean',
+    'to_english',
+    'post_korean',
+    'post_original',
+    'post_failed'
+  ],
+  guide: ['opened', 'show_me'],
   // kept by member, not in the shared counters (Satchel/forgeTelemetry.ts)
   forge: ['opened', 'looked', 'stamp_set', 'blocked', 'no_answer']
 } as const;

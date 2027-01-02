@@ -1,3 +1,4 @@
+import { isEnglish, TitleInKorean } from '~/ko/InKorean';
 import {
   shouldEmitSpotlightLeave,
   spotlightVisit
@@ -1423,9 +1424,20 @@ function SpotlightCarousel({
                       />
                     )}
                   </span>
-                  <h3 className={titleClass}>{activeItem.title}</h3>
+                  <h3 className={titleClass}>
+                    <TitleInKorean
+                      text={activeItem.title}
+                      card={`spotlight ${activeItem.title}`}
+                    />
+                  </h3>
                   {activeItem.description ? (
-                    <p className={descClass}>{activeItem.description}</p>
+                    <p className={descClass}>
+                      <TitleInKorean
+                        text={activeItem.description}
+                        card={`spotlight ${activeItem.title}`}
+                        quiet={isEnglish(activeItem.title)}
+                      />
+                    </p>
                   ) : null}
                 </div>
               </Link>

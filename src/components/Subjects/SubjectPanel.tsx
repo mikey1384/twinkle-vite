@@ -1,3 +1,4 @@
+import { TitleInKorean } from '~/ko/InKorean';
 import SubjectPrestigeBadge from '~/components/SubjectPrestigeBadge';
 import useRecommenderProtection from '~/helpers/hooks/useRecommenderProtection';
 import RecommenderProtectionNotice from '~/components/RecommenderProtectionNotice';
@@ -276,7 +277,7 @@ export default function SubjectPanel({
                   fontWeight: 'bold'
                 }}
               >
-                {title}
+                <TitleInKorean text={title} />
               </Link>
               <SubjectPrestigeBadge
                 level={prestigeLevel}

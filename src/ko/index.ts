@@ -36,9 +36,20 @@ export function koIs(label: unknown, text: string): boolean {
   return label === text || label === ko(text);
 }
 
+// "{0} Users..." with "Searching" or "Loading" in the gap. Only the words listed
+// for that sentence ("{0} Users...|Loading") turn Korean, so a name or a title
+// stays as it was written.
+function koPart<T>(sentence: string, gap: T): T | string {
+  if (!phrases || typeof gap !== 'string' || !gap.trim()) return gap;
+  const place = `${sentence}|${gap}`.replace(/\s+/g, ' ').trim();
+  const key = place.replace(/ ?\| ?/g, '|');
+  return Object.hasOwn(phrases, key) ? ko(gap, key) : gap;
+}
+
 // A sentence with gaps: "{0} sent you {1} coins". Korean may move a gap or leave
 // one out (a plural "s").
 export function koMix(text: string, ...gaps: ReactNode[]): ReactNode {
+  gaps = gaps.map((gap) => koPart(text, gap));
   const parts = forBots(ko(text), gaps).split(/\{(\d+)\}/);
   return createElement(
     Fragment,
@@ -48,7 +59,21 @@ export function koMix(text: string, ...gaps: ReactNode[]): ReactNode {
 }
 
 export function koFill(text: string, ...gaps: unknown[]): string {
-  return forBots(ko(text), gaps).replace(/\{(\d+)\}/g, (_, n) =>
+  return fill(text, ko(text), gaps);
+}
+
+/** A part chosen inside a sentence; `place` is "the sentence|the part". */
+export function koFillIn(
+  place: string,
+  text: string,
+  ...gaps: unknown[]
+): string {
+  return fill(place, ko(text, place), gaps);
+}
+
+function fill(sentence: string, korean: string, gaps: unknown[]): string {
+  gaps = gaps.map((gap) => koPart(sentence, gap));
+  return forBots(korean, gaps).replace(/\{(\d+)\}/g, (_, n) =>
     String(gaps[Number(n)])
   );
 }

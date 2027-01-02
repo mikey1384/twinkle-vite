@@ -1,3 +1,4 @@
+import { TitleInKorean } from '~/ko/InKorean';
 import { SubjectSparkProgressBar } from '~/components/SubjectPrestigeBadge';
 import SparkTreeOwnerButton from '~/components/SubjectSparkForum/SparkTreeOwnerButton';
 import { getSubjectDisplayDescription } from '~/helpers/bookEmbedHelpers';
@@ -707,7 +708,7 @@ export default function Content({
               fontSize: '2.2rem'
             }}
           >
-            {title}
+            <TitleInKorean text={title} />
           </p>
         </div>
       )}

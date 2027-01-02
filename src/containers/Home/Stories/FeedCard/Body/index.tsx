@@ -1,3 +1,4 @@
+import { TitleInKorean } from '~/ko/InKorean';
 import EditedBadge from '~/components/EditedBadge';
 import SubjectPrestigeBadge from '~/components/SubjectPrestigeBadge';
 import { getSubjectDisplayDescription } from '~/helpers/bookEmbedHelpers';
@@ -491,7 +492,10 @@ export default function Body({
                   <h3
                     className={`${primaryPreviewTextClass} home-feed-card__subject-title`}
                   >
-                    {content.title}
+                    <TitleInKorean
+                      text={content.title}
+                      own={userId > 0 && content.uploader?.id === userId}
+                    />
                   </h3>
                 ) : null}
                 {hasDescriptionText ? (

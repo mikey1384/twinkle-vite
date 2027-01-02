@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { countKorean } from '~/helpers/koreanCounts';
 import { savedUiLang, saveUiLang, uiLang, type UiLang } from './index';
 
 // Korean by itself for supermods and parents, unless they picked English
@@ -55,5 +56,6 @@ export function switchUiLang(userId: number) {
   } catch {
     return;
   }
+  countKorean(next === 'ko' ? 'to_korean' : 'to_english');
   if (saveUiLang(next)) window.location.reload();
 }

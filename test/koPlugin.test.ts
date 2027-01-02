@@ -126,3 +126,22 @@ test('words in a variable that is only ever shown are wrapped, others are not', 
   const sent = "const A = () => { const s = on ? 'Save' : 'Home'; send(s); return <p>{s}</p>; }";
   assert.equal(wrap(sent), sent);
 });
+
+test('a word chosen inside a sentence has that sentence’s Korean', () => {
+  const phrases = {
+    '{0} Users...': '사용자 {0}...',
+    '{0} Users...|Loading': '불러오는 중',
+    'Seen{0}': '봤어요{0}',
+    'Seen{0}|by {0}': '({0}님)'
+  };
+  const code =
+    'export const A = () => <Loading text={`${busy ? "Searching" : "Loading"} Users...`} title={`Seen${who ? ` by ${who}` : ""}`} />;';
+  const out = wrapStrings(code, '/src/A.tsx', phrases).code;
+  assert.match(out, /__koFill\("\{0\} Users\.\.\.", \(busy \? "Searching" : "Loading"\)\)/);
+  assert.match(out, /__koFillIn\("Seen\{0\}\|by \{0\}", " by \{0\}", \(who\)\)/);
+  const found = findStrings(code, '/src/A.tsx').filter((s: any) => s.within);
+  assert.deepEqual(
+    found.map((s: any) => `${s.within}|${s.text}`),
+    ['{0} Users...|Searching', '{0} Users...|Loading', 'Seen{0}|by {0}']
+  );
+});

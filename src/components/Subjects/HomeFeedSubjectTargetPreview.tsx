@@ -1,3 +1,4 @@
+import { TitleInKorean } from '~/ko/InKorean';
 import { getSubjectDisplayDescription } from '~/helpers/bookEmbedHelpers';
 import React from 'react';
 import RichText from '~/components/Texts/RichText';
@@ -50,7 +51,7 @@ export default function HomeFeedSubjectTargetPreview({
         .join(' ')}
     >
       <div className="home-feed-card__target-copy">
-        {title ? <h4>{title}</h4> : null}
+        {title ? <h4><TitleInKorean text={title} /></h4> : null}
         {resolvedUploaderName ? (
           <span className="home-feed-card__target-subject-meta">
             Posted by {resolvedUploaderName}
