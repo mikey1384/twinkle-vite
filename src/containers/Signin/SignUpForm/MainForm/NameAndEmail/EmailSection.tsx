@@ -4,6 +4,7 @@ import GoogleAuthButton from '~/components/GoogleAuthButton';
 import Input from '~/components/Texts/Input';
 import {
   EmailDomainHintBanner,
+  EmailTypoBanner,
   useEmailDomainHint
 } from '~/components/EmailDeliveryNotice';
 import { getErrorMessage } from '~/helpers/errorMessageHelpers';
@@ -58,7 +59,12 @@ export default function EmailSection({
   const [verifyingGoogle, setVerifyingGoogle] = useState(false);
   const [sendVerificationButtonShown, setSendVerificationButtonShown] =
     useState(false);
-  const { domain: hintDomain, hint } = useEmailDomainHint(email);
+  const {
+    domain: hintDomain,
+    hint,
+    suggestion,
+    undeliverable
+  } = useEmailDomainHint(email);
 
   useEffect(() => {
     setSendVerificationButtonShown(false);
@@ -117,6 +123,14 @@ export default function EmailSection({
           }
         }}
       />
+      <EmailTypoBanner
+        email={email}
+        domain={hintDomain}
+        suggestion={suggestion}
+        undeliverable={undeliverable}
+        onFix={handleFixEmail}
+        lang={lang}
+      />
       <EmailDomainHintBanner
         hint={hint}
         domain={hintDomain}
@@ -161,6 +175,11 @@ export default function EmailSection({
       )}
     </section>
   );
+
+  function handleFixEmail(fixed: string) {
+    setEmailErrorMsg('');
+    onSetEmail(fixed);
+  }
 
   async function handleGoogleVerify(idToken: string) {
     setEmailErrorMsg('');

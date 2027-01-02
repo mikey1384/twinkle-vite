@@ -1235,7 +1235,7 @@ export default function managementRequestHelpers({
       }
     },
     // a parent named their child's hagwon branch: yes enrolls the child
-    async answerParentHagwon(answer: { itemId: number; yes: boolean }) {
+    async answerParentHagwon(answer: { itemId: number; yes: boolean; anyway?: boolean }) {
       try {
         const {
           data: { status }
@@ -1266,7 +1266,7 @@ export default function managementRequestHelpers({
         return handleError(error);
       }
     },
-    async answerParentProof(answer: { itemId: number; yes: boolean }) {
+    async answerParentProof(answer: { itemId: number; yes: boolean; anyway?: boolean }) {
       try {
         const {
           data: { status }

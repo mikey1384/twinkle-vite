@@ -2719,10 +2719,18 @@ export default function userRequestHelpers({
           hint: (data?.hint ?? null) as
             | 'observed_blocked'
             | 'school_pattern'
-            | null
+            | null,
+          suggestion:
+            typeof data?.suggestion === 'string' ? data.suggestion : null,
+          undeliverable: data?.undeliverable === true
         };
       } catch {
-        return { domain: '', hint: null as null };
+        return {
+          domain: '',
+          hint: null as null,
+          suggestion: null as null,
+          undeliverable: false
+        };
       }
     },
     async checkEmailDeliveryStatus(deliveryCheckToken: string) {

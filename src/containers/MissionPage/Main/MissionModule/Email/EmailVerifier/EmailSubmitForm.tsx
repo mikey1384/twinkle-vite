@@ -4,6 +4,7 @@ import Button from '~/components/Button';
 import GoogleAuthButton from '~/components/GoogleAuthButton';
 import {
   EmailDomainHintBanner,
+  EmailTypoBanner,
   useEmailDomainHint
 } from '~/components/EmailDeliveryNotice';
 import { Color, mobileMaxWidth } from '~/constants/css';
@@ -38,7 +39,12 @@ export default function EmailSubmitForm({
   const sendingEmailRef = useRef(false);
   const [errorMsg, setErrorMsg] = useState('');
   const emailIsValid = useMemo(() => isValidEmailAddress(email), [email]);
-  const { domain: hintDomain, hint } = useEmailDomainHint(email);
+  const {
+    domain: hintDomain,
+    hint,
+    suggestion,
+    undeliverable
+  } = useEmailDomainHint(email);
 
   return (
     <div
@@ -64,6 +70,13 @@ export default function EmailSubmitForm({
         placeholder="somebody@something.com"
         onChange={onSetEmail}
         value={email}
+      />
+      <EmailTypoBanner
+        email={email}
+        domain={hintDomain}
+        suggestion={suggestion}
+        undeliverable={undeliverable}
+        onFix={onSetEmail}
       />
       <EmailDomainHintBanner
         hint={hint}
@@ -133,6 +146,7 @@ export default function EmailSubmitForm({
 
   async function handleConfirmEmail(email: string) {
     if (sendingEmailRef.current) return;
+    setErrorMsg('');
     try {
       sendingEmailRef.current = true;
       setSendingEmail(true);
@@ -149,6 +163,12 @@ export default function EmailSubmitForm({
       sendingEmailRef.current = false;
       setSendingEmail(false);
       console.error(error);
+      setErrorMsg(
+        getErrorMessage(
+          error,
+          'An error occurred while sending a verification email'
+        )
+      );
     }
   }
 }

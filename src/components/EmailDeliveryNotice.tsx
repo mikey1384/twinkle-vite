@@ -18,7 +18,16 @@ export type EmailDeliveryStatus =
 export type EmailNoticeAudience = 'student' | 'work' | 'guardian';
 export type EmailNoticeLang = 'en' | 'ko';
 
-const domainHintCache = new Map<string, EmailDomainHint>();
+interface DomainHint {
+  hint: EmailDomainHint;
+  // the domain they probably meant, when this one looks mistyped
+  suggestion: string | null;
+  // no email can arrive there, so the server won't send one
+  undeliverable: boolean;
+}
+
+const NO_HINT: DomainHint = { hint: null, suggestion: null, undeliverable: false };
+const domainHintCache = new Map<string, DomainHint>();
 
 function extractNormalizedDomain(email: string): string {
   const trimmed = String(email || '')
@@ -31,40 +40,37 @@ function extractNormalizedDomain(email: string): string {
   return domain;
 }
 
-export function useEmailDomainHint(email: string): {
-  domain: string;
-  hint: EmailDomainHint;
-} {
+export function useEmailDomainHint(
+  email: string
+): { domain: string } & DomainHint {
   const checkEmailDomainHint = useAppContext(
     (v) => v.requestHelpers.checkEmailDomainHint
   );
   const domain = extractNormalizedDomain(email);
-  const [hint, setHint] = useState<EmailDomainHint>(() =>
-    domain && domainHintCache.has(domain)
-      ? domainHintCache.get(domain) ?? null
-      : null
-  );
+  const [found, setFound] = useState<{ domain: string } & DomainHint>(() => ({
+    domain,
+    ...(domainHintCache.get(domain) || NO_HINT)
+  }));
 
   useEffect(() => {
-    if (!domain) {
-      setHint(null);
-      return;
-    }
-    if (domainHintCache.has(domain)) {
-      setHint(domainHintCache.get(domain) ?? null);
+    const cached = domainHintCache.get(domain);
+    if (!domain || cached) {
+      setFound({ domain, ...(cached || NO_HINT) });
       return;
     }
     let cancelled = false;
     const timer = setTimeout(async () => {
       try {
         const result = await checkEmailDomainHint(domain);
-        const resolvedHint: EmailDomainHint = result?.hint ?? null;
-        domainHintCache.set(domain, resolvedHint);
-        if (!cancelled) {
-          setHint(resolvedHint);
-        }
+        const next: DomainHint = {
+          hint: result?.hint ?? null,
+          suggestion: result?.suggestion || null,
+          undeliverable: !!result?.undeliverable
+        };
+        domainHintCache.set(domain, next);
+        if (!cancelled) setFound({ domain, ...next });
       } catch {
-        if (!cancelled) setHint(null);
+        if (!cancelled) setFound({ domain, ...NO_HINT });
       }
     }, 450);
 
@@ -74,7 +80,8 @@ export function useEmailDomainHint(email: string): {
     };
   }, [domain, checkEmailDomainHint]);
 
-  return { domain, hint };
+  // what was found for the address before this letter says nothing about this one
+  return found.domain === domain ? found : { domain, ...NO_HINT };
 }
 
 const POLL_DELAYS_MS = [3_000, 7_000, 13_000, 22_000, 35_000];
@@ -125,7 +132,7 @@ export function useEmailDeliveryStatus(
         if (status !== 'pending') {
           setResult({ status, domain });
           if (status === 'policy_blocked' && domain) {
-            domainHintCache.set(domain, 'observed_blocked');
+            domainHintCache.set(domain, { ...NO_HINT, hint: 'observed_blocked' });
           }
           return;
         }
@@ -144,6 +151,73 @@ export function useEmailDeliveryStatus(
   }, [deliveryCheckToken, checkEmailDeliveryStatus]);
 
   return result;
+}
+
+// "Did you mean naver.com?" with the fix one tap away.
+export function EmailTypoBanner({
+  email,
+  domain,
+  suggestion,
+  undeliverable,
+  onFix,
+  lang = 'en'
+}: {
+  email: string;
+  domain: string;
+  suggestion: string | null;
+  undeliverable: boolean;
+  onFix: (email: string) => void;
+  lang?: EmailNoticeLang;
+}) {
+  if (!suggestion && !undeliverable) return null;
+  const fixed = suggestion
+    ? `${email.slice(0, email.lastIndexOf('@'))}@${suggestion}`
+    : '';
+  const title = suggestion
+    ? lang === 'ko'
+      ? `${suggestion}을 입력하려고 하셨나요?`
+      : `Did you mean ${suggestion}?`
+    : lang === 'ko'
+      ? '이메일 주소를 확인해 주세요'
+      : 'Check the email address';
+  const body = undeliverable
+    ? lang === 'ko'
+      ? `${domain} 주소로는 메일을 보낼 수 없습니다.`
+      : `${domain} can’t get email.`
+    : '';
+  return (
+    <div
+      role="status"
+      className={css`
+        margin-top: 0.8rem;
+        margin-bottom: 0.8rem;
+        padding: 1rem 1.3rem;
+        border-radius: ${borderRadius};
+        background: #fff8e6;
+        border: 1px solid #f2d79c;
+        color: #6b4a00;
+        font-size: 1.4rem;
+        line-height: 1.45;
+        text-align: left;
+        overflow-wrap: anywhere;
+      `}
+    >
+      <div style={{ fontWeight: 700 }}>{title}</div>
+      {body && <div>{body}</div>}
+      {fixed && (
+        <div style={{ marginTop: '0.8rem' }}>
+          <Button
+            variant="soft"
+            tone="raised"
+            color="logoBlue"
+            onClick={() => onFix(fixed)}
+          >
+            {lang === 'ko' ? `${fixed} 사용하기` : `Use ${fixed}`}
+          </Button>
+        </div>
+      )}
+    </div>
+  );
 }
 
 export function EmailDomainHintBanner({

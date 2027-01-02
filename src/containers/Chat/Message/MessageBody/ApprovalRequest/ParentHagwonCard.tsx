@@ -15,7 +15,7 @@ export interface ParentHagwon {
   branch: string;
   enrolledAt: string | null;
   otherParents: { username: string; branch: string | null }[];
-  // they answered the Twinkle question; without it only the branch can say yes
+  // they answered the Twinkle question; without it Mikey can still say yes anyway
   passphrase?: boolean;
   forNow?: boolean;
   freeUntil?: number | null;
@@ -59,18 +59,16 @@ export default function ParentHagwonCard({
         actions={
           waiting ? (
             <>
-              {hagwon.passphrase ? (
-                <GameCTAButton
-                  variant="success"
-                  size="md"
-                  icon="check"
-                  loading={submitting === 'yes'}
-                  disabled={!!submitting}
-                  onClick={() => handleAnswer(true)}
-                >
-                  Yes for 14 days
-                </GameCTAButton>
-              ) : null}
+              <GameCTAButton
+                variant={hagwon.passphrase ? 'success' : 'orange'}
+                size="md"
+                icon="check"
+                loading={submitting === 'yes'}
+                disabled={!!submitting}
+                onClick={() => handleAnswer(true)}
+              >
+                {hagwon.passphrase ? 'Yes for 14 days' : 'Yes anyway, for 14 days'}
+              </GameCTAButton>
               <GameCTAButton
                 variant="neutral"
                 size="md"
@@ -102,13 +100,12 @@ export default function ParentHagwonCard({
             </p>
           ))}
           {waiting ? (
-            hagwon.passphrase ? (
+            <>
+              {hagwon.passphrase ? null : <p>You can wait: free access starts by itself if {hagwon.branch} confirms.</p>}
               <p>
                 Yes gives {hagwon.child} the free full version for 14 days and stops any family plan charges. It ends then unless {hagwon.branch} confirms.
               </p>
-            ) : (
-              <p>Free access waits for {hagwon.branch} to confirm. Nothing for you to do, unless you know it’s not true.</p>
-            )
+            </>
           ) : null}
           {hagwon.state === 'confirmed' && hagwon.forNow ? (
             <p>
@@ -126,7 +123,7 @@ export default function ParentHagwonCard({
     setSubmitting(yes ? 'yes' : 'no');
     setFailed('');
     try {
-      onAnswered(await answerParentHagwon({ itemId: requestId, yes }));
+      onAnswered(await answerParentHagwon({ itemId: requestId, yes, anyway: yes && !hagwon.passphrase }));
     } catch (error: any) {
       console.error('Could not answer about the hagwon:', error);
       setFailed(error?.message || 'That didn’t go through. Try again.');

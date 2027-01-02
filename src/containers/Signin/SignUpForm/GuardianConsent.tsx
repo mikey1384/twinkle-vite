@@ -8,6 +8,7 @@ import Icon from '~/components/Icon';
 import {
   EmailBounceBanner,
   EmailDomainHintBanner,
+  EmailTypoBanner,
   useEmailDeliveryStatus,
   useEmailDomainHint
 } from '~/components/EmailDeliveryNotice';
@@ -178,7 +179,12 @@ export default function GuardianConsent({
     null
   );
   const checkingRef = useRef(false);
-  const { domain: hintDomain, hint } = useEmailDomainHint(guardianEmail);
+  const {
+    domain: hintDomain,
+    hint,
+    suggestion,
+    undeliverable
+  } = useEmailDomainHint(guardianEmail);
   const { status: deliveryStatus, domain: bounceDomain } =
     useEmailDeliveryStatus(deliveryCheckToken);
 
@@ -261,6 +267,14 @@ export default function GuardianConsent({
               setGuardianEmail(text.trim());
             }}
             onKeyDown={handleKeyDown}
+          />
+          <EmailTypoBanner
+            email={guardianEmail}
+            domain={hintDomain}
+            suggestion={suggestion}
+            undeliverable={undeliverable}
+            onFix={handleFixEmail}
+            lang={lang}
           />
           <EmailDomainHintBanner
             hint={hint}
@@ -429,6 +443,11 @@ export default function GuardianConsent({
     } finally {
       setSending(false);
     }
+  }
+
+  function handleFixEmail(email: string) {
+    setErrorMessage('');
+    setGuardianEmail(email);
   }
 
   function handleAskAgain() {
