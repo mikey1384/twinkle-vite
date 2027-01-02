@@ -13,13 +13,14 @@ import {
 } from '~/helpers/userDataHelpers';
 import { takeChildToLogIn, takeOpenToSignup } from '~/helpers/signupPasses';
 import { detectSavedParentLang } from '~/containers/ParentDashboard/parentLang';
+import { guestLead, guestText } from '~/ko/guestLang';
 import { SignupVoiceProvider, joinName } from './signupVoice';
 
-const TITLES: Record<string, string> = {
-  main: 'Log in or sign up',
-  login: 'Log in',
-  signUp: 'Create your account',
-  restore: 'Reset your password'
+const SIGN_UP_TITLE = 'Create your account';
+const TITLES: Record<string, [en: string, ko: string]> = {
+  main: ['Log in or sign up', '로그인 또는 가입'],
+  login: ['Log in', '로그인'],
+  restore: ['Reset your password', '계정 찾기']
 };
 
 export default function Signin({ onHide }: { onHide: () => void }) {
@@ -33,7 +34,7 @@ export default function Signin({ onHide }: { onHide: () => void }) {
   const [username, setUsername] = useState(childUsername);
   // an invite was just earned or followed, or the parent page sent them
   const [startAs] = useState(takeOpenToSignup);
-  const [signUpTitle, setSignUpTitle] = useState(TITLES.signUp);
+  const [signUpTitle, setSignUpTitle] = useState(SIGN_UP_TITLE);
   const [currentPage, setCurrentPage] = useState(() =>
     requiresCredentialReentry ||
     startAs === 'parentLogin' ||
@@ -43,11 +44,12 @@ export default function Signin({ onHide }: { onHide: () => void }) {
         ? 'signUp'
         : 'main'
   );
-  // parents who came from their own page, or from sign-up in Korean
-  const [loginLang, setLoginLang] = useState(() =>
+  // parents who came from their own page, or from sign-up in Korean. Anyone else:
+  // what this device reads
+  const [loginLang, setLoginLang] = useState<'ko' | 'en' | 'both'>(() =>
     startAs === 'parentLogin' || startAs === 'childLogin'
       ? detectSavedParentLang()
-      : 'en'
+      : guestLead
   );
   // as Google gave it: parents and staff write their name in any alphabet
   const [googleName, setGoogleName] = useState('');
@@ -103,9 +105,11 @@ export default function Signin({ onHide }: { onHide: () => void }) {
         title={
           isSignUp
             ? signUpTitle
-            : currentPage === 'login' && loginLang === 'ko'
-              ? '로그인'
-              : TITLES[currentPage]
+            : currentPage === 'login' && loginLang !== 'both'
+              ? loginLang === 'ko'
+                ? '로그인'
+                : 'Log in'
+              : guestText(...TITLES[currentPage])
         }
         style={{ maxWidth: 'calc(520 * var(--px))' }}
       >
@@ -149,8 +153,8 @@ export default function Signin({ onHide }: { onHide: () => void }) {
                   ? ''
                   : startAs
             }
-            onShowLoginForm={(lang = 'en') => {
-              setLoginLang(lang);
+            onShowLoginForm={(lang) => {
+              setLoginLang(lang === 'ko' ? 'ko' : guestLead);
               setCurrentPage('login');
             }}
           />

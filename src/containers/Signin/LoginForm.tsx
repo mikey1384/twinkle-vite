@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import Button from '~/components/Button';
 import ErrorBoundary from '~/components/ErrorBoundary';
 import GoogleAuthButton from '~/components/GoogleAuthButton';
+import { GuestWords } from '~/components/BothLanguages';
 import Input from '~/components/Texts/Input';
 import ModalFooter from '~/components/Modal/Footer';
 import GoogleResult from './GoogleResult';
@@ -53,7 +54,7 @@ export default function LoginForm({
   );
   const onSetUserState = useAppContext((v) => v.user.actions.onSetUserState);
   // Korean for parents who came from their own page
-  const { lang, say } = useSignupVoice();
+  const { lang, both, say } = useSignupVoice();
   const [loggingIn, setLoggingIn] = useState(false);
   const [password, setPassword] = useState('');
   const [errorMessage, setErrorMessage] = useSaidError();
@@ -73,9 +74,13 @@ export default function LoginForm({
         <StepHeading
           title={
             sessionInterruption?.title ||
-            (asChild
-              ? say('Log in as your child', '자녀 계정으로 로그인')
-              : say('Welcome back', '다시 오셨군요, 반갑습니다'))
+            (asChild ? (
+              say('Log in as your child', '자녀 계정으로 로그인')
+            ) : both ? (
+              <GuestWords en="Welcome back" ko="다시 오셨군요, 반갑습니다" />
+            ) : (
+              say('Welcome back', '다시 오셨군요, 반갑습니다')
+            ))
           }
         >
           {sessionInterruption?.message ||
@@ -153,10 +158,12 @@ export default function LoginForm({
           onClick={onShowForgotPasswordForm}
           className={linkButtonClass}
         >
-          {say(
-            'I forgot my username or password',
-            '아이디나 비밀번호를 잊으셨습니까?'
-          )}
+          {both
+            ? say('Find my account', '계정 찾기')
+            : say(
+                'I forgot my username or password',
+                '아이디나 비밀번호를 잊으셨습니까?'
+              )}
         </button>
         {(googleCandidates.length > 0 && googleIdToken) || googleNoAccount ? (
           <GoogleResult
@@ -213,9 +220,9 @@ export default function LoginForm({
           ? '아이디와 비밀번호를 확인해 주세요.'
           : error?.code === 'parent_set_password'
             ? '부모님이 새 비밀번호를 정하셨습니다. 부모님께 새 비밀번호를 여쭤보세요. 부모님이 바꾸신 게 아니라면 선생님께 말씀드리거나 mikey@twin-kle.com으로 알려 주세요.'
-          : error?.isTransportError
-            ? OFFLINE_KO
-            : '로그인하지 못했습니다. 잠시 후 다시 시도해 주세요.'
+            : error?.isTransportError
+              ? OFFLINE_KO
+              : '로그인하지 못했습니다. 잠시 후 다시 시도해 주세요.'
       );
     } finally {
       setLoggingIn(false);

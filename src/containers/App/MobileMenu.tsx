@@ -75,8 +75,8 @@ export default function MobileMenu({ onClose }: { onClose: () => void }) {
               overflow-y: scroll;
             `}`}
           >
-            {userId && canSwitchUiLang(userId, userType) ? (
-              <LangSwitch wide userId={userId} />
+            {!userId || canSwitchUiLang(userId, userType) ? (
+              <LangSwitch wide userId={userId || 0} />
             ) : null}
             <ProfileWidget />
             <QuickAskMenuRow onOpen={onClose} />

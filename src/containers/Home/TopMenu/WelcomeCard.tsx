@@ -1,11 +1,14 @@
 import React, { useEffect } from 'react';
 import { css } from '@emotion/css';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import AssistantFace from '~/components/AssistantFace';
+import { GuestWords } from '~/components/BothLanguages';
 import Button from '~/components/Button';
 import { borderRadius, Color, mobileMaxWidth } from '~/constants/css';
 import { useAppContext } from '~/contexts';
 import { countGuest } from '~/helpers/koreanCounts';
+import LangSwitch from '~/ko/LangSwitch';
+import { guestLead } from '~/ko/guestLang';
 
 // What Twinkle is, for someone who isn't logged in. It takes the post box's
 // place, which they can't use yet, so the page is no longer (Mikey, 2027-01-02:
@@ -14,6 +17,7 @@ export default function WelcomeCard() {
   const onOpenSigninModal = useAppContext(
     (v) => v.user.actions.onOpenSigninModal
   );
+  const navigate = useNavigate();
   useEffect(() => {
     // not a member whose page is still finding out who they are
     const timer = setTimeout(() => countGuest('card_seen'), 3000);
@@ -21,15 +25,33 @@ export default function WelcomeCard() {
   }, []);
   return (
     <section aria-label="Welcome to Twinkle" className={cardClass}>
-      <h2>Kids use English here to make things, play and talk.</h2>
+      {/* phones have no header to hold it */}
+      <LangSwitch userId={0} className="phone-lang" />
+      <h2>
+        <GuestWords
+          en="Kids use English here to make things, play and talk."
+          ko="아이들이 영어로 만들고, 놀고, 이야기하는 곳이에요."
+        />
+      </h2>
       <div className="guides">
         <span className="faces">
           <AssistantFace assistant="Zero" size="4.4rem" />
           <AssistantFace assistant="Ciel" size="4.4rem" />
         </span>
         <p>
-          New here? <b>Zero</b> and <b>Ciel</b> can show you how anything
-          works.
+          <GuestWords
+            en={
+              <>
+                New here? <b>Zero</b> and <b>Ciel</b> can show you how anything
+                works.
+              </>
+            }
+            ko={
+              <>
+                처음이세요? 무엇이든 <b>Zero</b>와 <b>Ciel</b>이 안내해 드려요.
+              </>
+            }
+          />
         </p>
       </div>
       <Button
@@ -43,11 +65,26 @@ export default function WelcomeCard() {
           onOpenSigninModal();
         }}
       >
-        Log in or join
+        <GuestWords inline en="Log in or join" ko="로그인 또는 가입" />
       </Button>
-      <Link to="/guide" lang="ko" onClick={() => countGuest('card_guide')}>
-        학부모님, 선생님을 위한 한국어 안내
-      </Link>
+      {guestLead === 'en' ? (
+        <Link to="/guide" lang="ko" onClick={() => countGuest('card_guide')}>
+          학부모님, 선생님을 위한 한국어 안내
+        </Link>
+      ) : (
+        <Button
+          size="lg"
+          color="neutral"
+          variant="outline"
+          stretch
+          onClick={() => {
+            countGuest('card_guide');
+            navigate('/guide');
+          }}
+        >
+          <span lang="ko">학부모님, 선생님을 위한 안내</span>
+        </Button>
+      )}
     </section>
   );
 }
@@ -70,6 +107,9 @@ const cardClass = css`
     line-height: 1.25;
     letter-spacing: -0.01em;
     text-wrap: balance;
+  }
+  .phone-lang {
+    display: none;
   }
   .guides {
     display: flex;
@@ -105,5 +145,10 @@ const cardClass = css`
   }
   @media (max-width: ${mobileMaxWidth}) {
     padding: 2rem;
+    .phone-lang {
+      display: inline-flex;
+      justify-self: end;
+      margin: 0;
+    }
   }
 `;

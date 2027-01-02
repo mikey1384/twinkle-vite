@@ -6,6 +6,7 @@ import React, {
   useState
 } from 'react';
 import type { ParentLang } from '~/containers/ParentDashboard/copy';
+import { inLead, type GuestLead } from '~/ko/guestLang';
 
 // Who the sign-up form is talking to (Mikey, 2026-12-24). Parents and office
 // staff get formal Korean first, with English one tap away. Everyone else gets
@@ -15,12 +16,14 @@ export type SignupAudience = 'player' | 'parent' | 'teacher' | 'staff';
 interface SignupVoice {
   audience: SignupAudience;
   lang: ParentLang;
+  both: boolean;
   say: (en: string, ko: string) => string;
 }
 
 const Voice = createContext<SignupVoice>({
   audience: 'player',
   lang: 'en',
+  both: false,
   say: (en) => en
 });
 
@@ -34,15 +37,17 @@ export function SignupVoiceProvider({
   children
 }: {
   audience: SignupAudience;
-  lang: ParentLang;
+  // both: Korean with English after it, for the log-in page on a Korean device
+  lang: GuestLead;
   children: React.ReactNode;
 }) {
   const value = useMemo<SignupVoice>(() => {
     const spoken = speaksKorean(audience) ? lang : 'en';
     return {
       audience,
-      lang: spoken,
-      say: (en, ko) => (spoken === 'ko' ? ko : en)
+      lang: spoken === 'en' ? 'en' : 'ko',
+      both: spoken === 'both',
+      say: (en, ko) => inLead(spoken, en, ko)
     };
   }, [audience, lang]);
   return <Voice.Provider value={value}>{children}</Voice.Provider>;

@@ -18,8 +18,17 @@ import { getErrorMessage } from '~/helpers/errorMessageHelpers';
 import { setAnalyticsUser, trackEvent } from '~/helpers/analytics';
 import { useAppContext } from '~/contexts';
 import { SITE_NAME } from '~/constants/siteBrand';
+import { GuestWords } from '~/components/BothLanguages';
+import { guestLead, guestText } from '~/ko/guestLang';
 const createDevAccountLabel = 'Create dev account';
-const iForgotMyPasswordLabel = 'I forgot my username or password';
+
+// Where both languages show, the English takes the line under the choice.
+function choiceWords(title: [string, string], about: [string, string]) {
+  const [en, ko] = title;
+  return guestLead === 'both'
+    ? { title: ko, description: en }
+    : { title: guestText(en, ko), description: guestText(...about) };
+}
 
 export default function Main({
   onShowForgotPasswordForm,
@@ -65,11 +74,23 @@ export default function Main({
     <ErrorBoundary componentPath="Signin/Main">
       <div className={cx(pageClass, stepClass)}>
         <StepHeading
-          title={sessionInterruption?.title || `Welcome to ${SITE_NAME}`}
+          title={
+            sessionInterruption?.title || (
+              <GuestWords
+                en={`Welcome to ${SITE_NAME}`}
+                ko="트윈클에 오신 것을 환영합니다"
+              />
+            )
+          }
         >
-          {sessionInterruption
-            ? sessionInterruption.message
-            : 'Do you have an account?'}
+          {sessionInterruption ? (
+            sessionInterruption.message
+          ) : (
+            <GuestWords
+              en="Do you have an account?"
+              ko="계정이 있으신가요?"
+            />
+          )}
         </StepHeading>
         {errorMessage ? (
           <p role="alert" className={errorClass}>
@@ -79,14 +100,20 @@ export default function Main({
         <div className={choiceListClass}>
           <ChoiceRow
             icon="user"
-            title={sessionInterruption ? 'Sign in again' : 'Yes, log me in'}
-            description="With your username and password"
+            {...choiceWords(
+              sessionInterruption
+                ? ['Sign in again', '다시 로그인']
+                : ['Yes, log me in', '네, 로그인할게요'],
+              ['With your username and password', '아이디와 비밀번호로']
+            )}
             onClick={onShowLoginForm}
           />
           <ChoiceRow
             icon="user-plus"
-            title="No, I'm new here"
-            description="Create an account"
+            {...choiceWords(
+              ["No, I'm new here", '아니요, 처음이에요'],
+              ['Create an account', '계정 만들기']
+            )}
             onClick={onShowSignUpForm}
           />
         </div>
@@ -113,6 +140,7 @@ export default function Main({
         ) : (
           <GoogleAuthButton
             mode="signin"
+            lang={guestLead === 'en' ? undefined : 'ko'}
             disabled={loggingInWithGoogle}
             onCredential={(idToken) => handleGoogleLogin(idToken)}
             onError={(msg) => setErrorMessage(msg)}
@@ -132,7 +160,12 @@ export default function Main({
       </div>
       <ModalFooter>
         <Button variant="ghost" color="theme" onClick={onShowForgotPasswordForm}>
-          {iForgotMyPasswordLabel}
+          {guestLead === 'both'
+            ? guestText('Find my account', '계정 찾기')
+            : guestText(
+                'I forgot my username or password',
+                '아이디나 비밀번호를 잊었어요'
+              )}
         </Button>
       </ModalFooter>
     </ErrorBoundary>

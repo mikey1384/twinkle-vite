@@ -163,6 +163,7 @@ import { usePublicDocument } from '~/helpers/hooks/usePublicDocument';
 import { useKoreanDay } from '~/helpers/koreanCounts';
 import { uiLang } from '~/ko';
 import { useUiLang } from '~/ko/useUiLang';
+import { useGuestUiLang } from '~/ko/guestLang';
 import { noteOwnerWakeWork } from '~/helpers/ownerTrace';
 import { NavigationRouteReadyObserver } from './navigationFeedback';
 import {
@@ -565,6 +566,7 @@ export default function App() {
     userType,
     limitedAccountKind
   );
+  useGuestUiLang(!userId && !readAuthToken().token);
   useKoreanDay(
     Boolean(myState.loggedIn),
     Number(userId || 0),

@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { guestLead } from '~/ko/guestLang';
 import { reportFeatureHealth } from '~/helpers/featureHealthBeacon';
 
 // Do teachers and parents use the Korean site and the guide? Read by the daily
@@ -13,7 +14,13 @@ export type KoreanStep =
   | 'post_original'
   | 'post_failed';
 type GuestStep =
-  'card_seen' | 'card_join' | 'card_guide' | 'opened' | 'guide_join';
+  | 'card_seen'
+  | 'card_join'
+  | 'card_guide'
+  | 'opened'
+  | 'guide_join'
+  | 'to_korean'
+  | 'to_english';
 
 let who = '';
 export function readerKind(
@@ -65,13 +72,16 @@ export function countGuide(step: 'opened' | 'show_me') {
 
 /** Someone not logged in. Once a day for each step, and only which step it was. */
 export function countGuest(step: GuestStep) {
+  // the card in Korean first is counted apart from the English one
+  const name =
+    step.startsWith('card_') && guestLead !== 'en' ? `${step}_ko` : step;
   try {
     if (
       window.location.origin !== 'https://www.twin-kle.com' ||
       navigator.webdriver ||
       window.top !== window.self ||
       window.localStorage.getItem('twinkle-analytics-opt-out') === '1' ||
-      !oncePerDay(`guest:${step}`)
+      !oncePerDay(`guest:${name}`)
     )
       return;
     const api = import.meta.env?.VITE_URL || 'https://api.twinkle.network';
@@ -80,7 +90,7 @@ export function countGuest(step: GuestStep) {
       keepalive: true,
       credentials: 'omit',
       referrerPolicy: 'no-referrer',
-      body: JSON.stringify({ guest: step })
+      body: JSON.stringify({ guest: name })
     }).catch(() => {});
   } catch {
     // counting never gets in the way

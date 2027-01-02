@@ -753,5 +753,7 @@
  "Tick who can post. The topic's owner and the chat owner can always post.|You can always post.": "본인은 언제든 글을 쓸 수 있어요.",
  "You own the card": "지금 이 카드를 가지고 있어요",
  "You owned the card": "이 카드를 가지고 있었어요",
- "You don't own the card": "이 카드를 가지고 있지 않아요"
+ "You don't own the card": "이 카드를 가지고 있지 않아요",
+ "Tap Here": "여기를 눌러 주세요",
+ "ProfileWidget/WelcomeMessage.tsx|Log in": "로그인하고"
 }

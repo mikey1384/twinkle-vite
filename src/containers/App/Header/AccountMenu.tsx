@@ -183,8 +183,8 @@ export default function AccountMenu({
       className="desktop"
       style={{ display: 'flex', alignItems: 'center', flexShrink: 0 }}
     >
-      {userId && canSwitchUiLang(userId, userType) ? (
-        <LangSwitch userId={userId} />
+      {!userId || canSwitchUiLang(userId, userType) ? (
+        <LangSwitch userId={userId || 0} />
       ) : null}
       <QuickAskHeaderButton />
       {connectParentShown && (
